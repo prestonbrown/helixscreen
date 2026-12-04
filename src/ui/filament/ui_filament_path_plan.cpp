@@ -1043,6 +1043,41 @@ namespace {
 constexpr int32_t kHeadRowShareNum = 1, kHeadRowShareDen = 2;
 /// The gap a scaled row of heads' tool tags leaves above the canvas bottom.
 constexpr int32_t kHeadsFootMargin = 2;
+/// View units (path_view_scale.h) at and below which a per-lane path takes its compact runs,
+/// and at and above which its full ones.
+constexpr float kCompactViewUnit = 5.0f;
+constexpr float kRoomyViewUnit = 9.0f;
+/// A PARALLEL lane's least run from its outlet to its head, in view units: compact, roomy.
+constexpr float kParallelRunCompact = 6.0f, kParallelRunRoomy = 9.2f;
+/// The most a tool changer's heads grow past the view's own head, into the room their canvas
+/// leaves under the lanes.
+constexpr float kParallelHeadGrowMax = 1.6f;
+
+/// The least run, in pixels, of @p compact view units on a compact view and @p full on a roomy
+/// one: a compact view spends more of its column on text that does not shrink with it.
+float least_run_px(const FilamentPathData& data, float compact, float full) {
+    const float unit = view_unit(data);
+    const float roomy =
+        std::clamp((unit - kCompactViewUnit) / (kRoomyViewUnit - kCompactViewUnit), 0.0f, 1.0f);
+    return (compact + (full - compact) * roomy) * unit;
+}
+
+/// The width one head at @p scale takes in a row: its drawing and the gap to its neighbor.
+int32_t head_row_width(const FilamentPathData& data, int32_t scale) {
+    const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
+    return (b.right - b.left) + 4 * data.theme.sensor_radius;
+}
+
+/// The narrowest step between neighboring lanes of @p n; a lone lane's is the row's share of
+/// the canvas.
+int32_t narrowest_lane_pitch(const BaseGeometry& g, int n) {
+    if (n < 2)
+        return g.width * kHeadRowShareNum / kHeadRowShareDen;
+    int32_t pitch = INT32_MAX;
+    for (int i = 1; i < n; i++)
+        pitch = std::min(pitch, std::abs(g.slot_x[i] - g.slot_x[i - 1]));
+    return pitch;
+}
 
 /// The size of @p heads per-lane heads standing in a row: under a view scale the hub layout's
 /// (no taller than kHeadUnits), shrunk where the row would take more than kHeadRowShare of the
@@ -1052,10 +1087,7 @@ int32_t per_lane_tool_scale(const FilamentPathData& data, const BaseGeometry& g,
     if (data.view_hub_h <= 0)
         return std::min(base, LV_MAX(6, base * 2 / 3));
     const int32_t budget = g.width * kHeadRowShareNum / kHeadRowShareDen;
-    const auto row = [&](int32_t scale) {
-        const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
-        return heads * ((b.right - b.left) + 4 * data.theme.sensor_radius);
-    };
+    const auto row = [&](int32_t scale) { return heads * head_row_width(data, scale); };
     const float unit = view_unit(data);
     int32_t scale = head_scale_within_height(base, kHeadUnits * unit);
     while (heads > 1 && scale > kMinHeadScale && row(scale) > budget)
@@ -1069,31 +1101,7 @@ int32_t per_lane_heads_bottom(const FilamentPathData& data, const BaseGeometry& 
         return g.y_off + g.height - data.theme.tool_tag_h / 2 - kHeadsFootMargin;
     return g.y_off + (int32_t)(g.height * ratio);
 }
-} // namespace
 
-ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g) {
-    ParallelRows r;
-    r.tool_scale = per_lane_tool_scale(data, g, LV_MIN(g.slot_count, FilamentPathData::kMaxSlots));
-    r.entry_y = g.y_off + (int32_t)(g.height * kEntryYRatio);
-    r.toolhead_y = toolhead_standing_on(per_lane_heads_bottom(data, g, kParallelGlyphBottomRatio),
-                                        r.tool_scale);
-    r.sensor_y = row_between(r.entry_y, r.toolhead_y, kParallelSensorFraction);
-    // The tubes hang from the spools' bottom edge, the round cap's top on it.
-    if (const int32_t edge = box_edge_above(data, g, tube_cap(data), r.sensor_y);
-        edge != INT32_MIN) {
-        r.entry_y = edge;
-        r.sensor_y = row_between(r.entry_y, r.toolhead_y, kParallelSensorFraction);
-    }
-    // A lane's entry sensor clamps the tube three gauges below its cap, clear
-    // of the spool's glow, and keeps two gauges and a band of tube above the
-    // toolhead sensor. On a run too short for both it stands on the cap.
-    const int32_t gauge = data.theme.tube_gauge;
-    r.prep_y =
-        LV_MAX(r.entry_y, LV_MIN(r.entry_y + 3 * gauge, r.sensor_y - 2 * gauge - kBandThickness));
-    return r;
-}
-
-namespace {
 /// The columns a per-lane head stands in with its drawing, shifted by the art's inlet offset,
 /// and its tool tag, which overhangs the drawing's lower right, inside the canvas. A canvas
 /// narrower than the head keeps it at the left edge.
@@ -1116,12 +1124,71 @@ HeadColumns head_columns(const FilamentPathData& data, const BaseGeometry& g, in
     return {lo, std::max(lo, g.x_off + g.width - 1 - right)};
 }
 
+/// A tool changer's heads, one under each of @p n lanes, grown from @p base into the room they
+/// have under a view scale: no taller than the run from @p entry_y down to @p foot leaves over
+/// the lanes' least run, each with its gap no wider than the lanes' narrowest pitch and the
+/// outer ones, tool tags included, inside the canvas, so none moves off its lane; and at most
+/// kParallelHeadGrowMax times the view's head. Never below @p base.
+int32_t grown_parallel_scale(const FilamentPathData& data, const BaseGeometry& g, int n,
+                             int32_t base, int32_t entry_y, int32_t foot) {
+    if (data.view_hub_h <= 0 || n < 1)
+        return base;
+    const float room =
+        (float)(foot - entry_y) - least_run_px(data, kParallelRunCompact, kParallelRunRoomy);
+    const int32_t ceiling =
+        (int32_t)std::lround((float)data.theme.extruder_scale * kParallelHeadGrowMax);
+    if (ceiling <= base || room <= 0.0f)
+        return base;
+    int32_t scale = head_scale_within_height(ceiling, room);
+    const int32_t pitch = narrowest_lane_pitch(g, n);
+    const auto off_lane = [&](int32_t s) {
+        if (head_row_width(data, s) > pitch)
+            return true;
+        const HeadColumns c = head_columns(data, g, toolhead_standing_on(foot, s), s);
+        return g.slot_x[0] < c.lo || g.slot_x[n - 1] > c.hi;
+    };
+    while (scale > base && off_lane(scale))
+        --scale;
+    return std::max(scale, base);
+}
+
+} // namespace
+
+ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g) {
+    ParallelRows r;
+    const int n = LV_MIN(g.slot_count, FilamentPathData::kMaxSlots);
+    const int32_t foot = per_lane_heads_bottom(data, g, kParallelGlyphBottomRatio);
+    r.entry_y = g.y_off + (int32_t)(g.height * kEntryYRatio);
+    // A tool changer's heads take the room their lanes leave them, measured from the lowest
+    // the lanes may start: the spools' bottom edge, where they hang from it.
+    const int32_t lowest_entry = g.lane_entry_y == INT32_MIN
+                                     ? r.entry_y
+                                     : std::max(r.entry_y, g.lane_entry_y + tube_cap(data));
+    r.tool_scale =
+        grown_parallel_scale(data, g, n, per_lane_tool_scale(data, g, n), lowest_entry, foot);
+    r.toolhead_y = toolhead_standing_on(foot, r.tool_scale);
+    r.sensor_y = row_between(r.entry_y, r.toolhead_y, kParallelSensorFraction);
+    // The tubes hang from the spools' bottom edge, the round cap's top on it.
+    if (const int32_t edge = box_edge_above(data, g, tube_cap(data), r.sensor_y);
+        edge != INT32_MIN) {
+        r.entry_y = edge;
+        r.sensor_y = row_between(r.entry_y, r.toolhead_y, kParallelSensorFraction);
+    }
+    // A lane's entry sensor clamps the tube three gauges below its cap, clear
+    // of the spool's glow, and keeps two gauges and a band of tube above the
+    // toolhead sensor. On a run too short for both it stands on the cap.
+    const int32_t gauge = data.theme.tube_gauge;
+    r.prep_y =
+        LV_MAX(r.entry_y, LV_MIN(r.entry_y + 3 * gauge, r.sensor_y - 2 * gauge - kBandThickness));
+    return r;
+}
+
+namespace {
 /// The space a row of per-lane heads at @p scale keeps between neighbors' columns. Under a row
 /// of lanes that scrolls it is no more than the lanes' own pitch: they stand a usable pitch
 /// apart already, and a wider row of heads would drift off its lanes along the row.
 int32_t head_step(const FilamentPathData& data, const BaseGeometry& g, int32_t scale) {
-    const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
-    const int32_t step = (b.right - b.left) + 4 * data.theme.sensor_radius;
+    const int32_t step = head_row_width(data, scale);
     return g.scroll_pitch > 0 ? LV_MIN(step, g.scroll_pitch) : step;
 }
 
@@ -1169,13 +1236,6 @@ static int32_t mixed_hub_bus_top(const FilamentPathData& data, const MixedFrame&
     return (int32_t)std::ceil(pg::merge_bus_hub_top(&row, 1, 0.0f, hub_bus_fillet(data)));
 }
 
-namespace {
-/// View units (path_view_scale.h) at and below which a per-lane path takes its compact runs,
-/// and at and above which its full ones.
-constexpr float kCompactViewUnit = 5.0f;
-constexpr float kRoomyViewUnit = 9.0f;
-} // namespace
-
 int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g) {
     if (data.view_hub_h <= 0 || g.height <= 0)
         return 0;
@@ -1186,13 +1246,7 @@ int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g) {
     // The least runs in view units: a MIXED lane's holds its hub; a PARALLEL lane's only its
     // sensor. A compact view (few pixels to the unit) spends more of its column on text that
     // does not shrink with it, so its runs shorten toward the compact length.
-    const float unit = view_unit(data);
-    const float roomy =
-        std::clamp((unit - kCompactViewUnit) / (kRoomyViewUnit - kCompactViewUnit), 0.0f, 1.0f);
-    const auto run_units = [&](float compact, float full) {
-        return (compact + (full - compact) * roomy) * unit;
-    };
-    const int32_t run_need = (int32_t)std::lround(run_units(9.0f, 11.5f));
+    const int32_t run_need = (int32_t)std::lround(least_run_px(data, 9.0f, 11.5f));
     bool require_art = true;
     const auto fits = [&](int32_t height) {
         g.height = height;
@@ -1216,7 +1270,8 @@ int32_t per_lane_required_height(const FilamentPathData& data, BaseGeometry g) {
             spread =
                 std::max(spread, (float)std::abs(parallel_head_x(data, g, r, i) - g.slot_x[i]));
         const float lean = spread > 1.0f ? lane_lean_drop(spread) : 0.0f;
-        return (float)(head_top - r.entry_y) >= std::max(run_units(6.0f, 9.2f), lean);
+        return (float)(head_top - r.entry_y) >=
+               std::max(least_run_px(data, kParallelRunCompact, kParallelRunRoomy), lean);
     };
     const int32_t ceiling = height_search_ceiling(g.height, data);
     const int32_t own = g.height;

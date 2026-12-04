@@ -2129,12 +2129,16 @@ TEST_CASE("FilamentPath plan: on a compact view per-lane runs and heads shrink w
     CHECK(b.top - r.entry_y <= 6.0f * d->view_unit + 2);
 }
 
-TEST_CASE("FilamentPath plan: under a view scale a row of heads takes at most half the width",
+TEST_CASE("FilamentPath plan: under a view scale a row of heads on packed lanes takes at most "
+          "half the width",
           "[filament-path][plan][parallel][art-fit]") {
     auto d = make_data(helix::PathTopology::PARALLEL);
     d->view_hub_h = 24;
     d->view_unit = 20.0f; // a roomy view: the heads' height sets no limit here
     BaseGeometry g = geometry();
+    // Lanes closer than a head is wide: the heads spread and cannot grow into their pitch.
+    for (int i = 0; i < 4; ++i)
+        g.slot_x[i] = 120 + 12 * i;
     const auto row_w = [&](int32_t scale) {
         const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
         return 4 * ((b.right - b.left) + 4 * d->theme.sensor_radius);
@@ -2147,6 +2151,104 @@ TEST_CASE("FilamentPath plan: under a view scale a row of heads takes at most ha
     const int32_t scale = parallel_rows(*d, g).tool_scale;
     CHECK(scale < d->theme.extruder_scale);
     CHECK(row_w(scale) <= g.width / 2);
+}
+
+namespace {
+/// A tool changer's lanes under a view scale as the AMS panel lays them out at 800x480: six
+/// lanes 59 px apart over a canvas with height to spare under them.
+struct ToolRow {
+    std::unique_ptr<FilamentPathData> d = make_data(helix::PathTopology::PARALLEL);
+    BaseGeometry g = geometry();
+    ToolRow(int lanes, int32_t pitch, int32_t height) {
+        d->view_hub_h = 24;
+        d->view_unit = 9.5f;
+        d->slot_count = lanes;
+        d->theme.sensor_radius = 5;
+        d->theme.tool_tag_w = 16;
+        d->theme.tool_tag_h = 14;
+        d->theme.tool_tag_inset = 2;
+        g.width = 430;
+        g.height = height;
+        g.slot_count = lanes;
+        const int32_t first = g.width / 2 - pitch * (lanes - 1) / 2;
+        for (int i = 0; i < lanes; ++i)
+            g.slot_x[i] = first + pitch * i;
+    }
+    int32_t head_w(int32_t scale) const {
+        const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
+        return b.right - b.left;
+    }
+    /// One head's share of a row: its drawing and the gap to its neighbor.
+    int32_t step(int32_t scale) const {
+        return head_w(scale) + 4 * d->theme.sensor_radius;
+    }
+};
+} // namespace
+
+TEST_CASE("FilamentPath plan: a tool changer's heads grow into their lanes' pitch, each still "
+          "under its own lane",
+          "[filament-path][plan][parallel][art-fit]") {
+    ToolRow t(6, 59, 261);
+    const ParallelRows r = parallel_rows(*t.d, t.g);
+    // Wider than six heads in half the canvas: the row stands under its lanes, not beside them.
+    CHECK(6 * t.step(r.tool_scale) > t.g.width / 2);
+    // No wider than the pitch: one more step would crowd a neighbor.
+    CHECK(t.step(r.tool_scale) <= 59);
+    CHECK(t.step(r.tool_scale + 1) > 59);
+    for (int i = 0; i < 6; ++i) {
+        CAPTURE(i);
+        CHECK(parallel_head_x(*t.d, t.g, r, i) == t.g.slot_x[i]);
+    }
+}
+
+TEST_CASE("FilamentPath plan: a tool changer's heads grow no taller than the room over their "
+          "lanes' least run",
+          "[filament-path][plan][parallel][art-fit]") {
+    // Lanes far apart: only the height bounds the heads. They hang from the canvas top, or
+    // from a spool edge well down it.
+    ToolRow t(2, 200, 261);
+    const bool edge = GENERATE(false, true);
+    CAPTURE(edge);
+    if (edge)
+        t.g.lane_entry_y = 40;
+    t.g.height = per_lane_required_height(*t.d, t.g) + 12;
+    const ParallelRows r = parallel_rows(*t.d, t.g);
+    if (edge)
+        REQUIRE(r.entry_y > t.g.lane_entry_y);
+    const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, r.toolhead_y, r.tool_scale);
+    const float least_run = 9.2f * t.d->view_unit;
+    CHECK((float)(b.top - r.entry_y) >= least_run);
+    // Grown past the view's own head, which the least height holds, and short of the cap.
+    CHECK(r.tool_scale > t.d->theme.extruder_scale);
+    REQUIRE(r.tool_scale < 16);
+    // One step larger, standing on the same foot, would cut into the run.
+    const int32_t s = r.tool_scale + 1;
+    const int32_t top = toolhead_glyph_bounds(0, toolhead_standing_on(b.bottom, s), s).top;
+    CHECK((float)(top - r.entry_y) < least_run);
+}
+
+TEST_CASE("FilamentPath plan: a tool changer's heads grow to at most 1.6 times the view's head",
+          "[filament-path][plan][parallel][art-fit]") {
+    // Lanes far apart over a tall canvas: nothing but the cap bounds them.
+    ToolRow t(2, 200, 900);
+    CHECK(parallel_rows(*t.d, t.g).tool_scale == 16);
+}
+
+TEST_CASE("FilamentPath plan: a tool changer's outer heads, tags included, grow only while they "
+          "stay on their lanes",
+          "[filament-path][plan][parallel][art-fit]") {
+    // Wide lanes with the outer ones near the canvas edges: a larger head would step in from
+    // the edge and bend its tube.
+    ToolRow t(3, 70, 400);
+    t.g.slot_x[0] = 18;
+    t.g.slot_x[1] = 88;
+    t.g.slot_x[2] = 158;
+    t.g.width = 190;
+    const ParallelRows r = parallel_rows(*t.d, t.g);
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(parallel_head_x(*t.d, t.g, r, i) == t.g.slot_x[i]);
+    }
 }
 
 TEST_CASE("FilamentPath plan: under a view scale a MIXED hub's lanes reach it over a bus, "

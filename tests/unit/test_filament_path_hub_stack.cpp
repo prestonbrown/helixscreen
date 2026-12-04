@@ -740,6 +740,12 @@ TEST_CASE("Under a view scale per-lane paths keep their box-edge rule; a selecto
             static_cast<int>(mixed ? helix::PathTopology::MIXED : helix::PathTopology::PARALLEL);
         if (mixed)
             d.slot_is_hub_routed[0] = d.slot_is_hub_routed[1] = true;
+        // A tool changer's heads grow into the room under an edge, which moves their sensor row
+        // with it. Lanes packed closer than a head keep the heads at the view's size, so the
+        // sensor row stands still while only the edge moves.
+        if (!mixed)
+            for (int i = 0; i < 4; i++)
+                g.slot_x[i] = 384 + 12 * i;
         const auto rows = [&](int32_t entry) {
             g.lane_entry_y = entry;
             return mixed ? std::pair{compute_mixed_frame(d, g).entry_y,
