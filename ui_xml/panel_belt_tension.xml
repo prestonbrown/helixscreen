@@ -272,6 +272,10 @@
               </ui_button>
             </lv_obj>
           </lv_obj>
+          <!-- When the belts were last compared, as the other calibration intros say it -->
+          <text_small name="bt_last_check"
+                      width="100%" bind_text="bt_intro_caption" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted" long_mode="dots"/>
         </lv_obj>
         <!-- ============================================================ -->
         <!-- STATE 1: RUNNING - the frequency axis is the progress bar -->

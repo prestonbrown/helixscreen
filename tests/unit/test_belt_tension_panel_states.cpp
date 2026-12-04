@@ -45,6 +45,8 @@
 #include "app_globals.h"
 #include "belt_pluck_gate.h"
 #include "belt_tension_types.h"
+#include "calibration_history_store.h"
+#include "calibration_intro_text.h"
 #include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -169,6 +171,9 @@ class BeltPanelFixture : public XMLTestFixture {
 
     MoonrakerClientMock& mock() {
         return client_;
+    }
+    MoonrakerAPIMock& api() {
+        return api_;
     }
     lv_obj_t* view() {
         return view_;
@@ -487,6 +492,31 @@ TEST_CASE("belt tension panel binds only subjects that exist", "[belt][panel][xm
         INFO("retired subject still registered: " << name);
         CHECK(lv_xml_get_subject(nullptr, name) == nullptr);
     }
+}
+
+TEST_CASE("the start page says when the belts were last compared", "[belt][panel][xml]") {
+    BeltPanelFixture fx;
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    lv_obj_t* line = lv_obj_find_by_name(fx.view(), "bt_last_check");
+    REQUIRE(line != nullptr);
+
+    history.clear();
+    fx.reopen();
+    UpdateQueue::instance().drain();
+    const std::string never = fx.text("bt_intro_caption");
+    CHECK_FALSE(never.empty());
+    CHECK(std::string(lv_label_get_text(line)) == never);
+
+    history.record(fx.api(), "belt_compare", "", nlohmann::json::object());
+    fx.reopen();
+    UpdateQueue::instance().drain();
+    const auto when = helix::calibration::last_run_month_day("belt_compare");
+    REQUIRE(when.has_value());
+    const std::string checked = fx.text("bt_intro_caption");
+    CHECK(checked.find(*when) != std::string::npos);
+    CHECK(never.find(*when) == std::string::npos);
+    CHECK(std::string(lv_label_get_text(line)) == checked);
+    history.clear();
 }
 
 // ============================================================================
