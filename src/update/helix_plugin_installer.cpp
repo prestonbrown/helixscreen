@@ -661,6 +661,11 @@ bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loade
 }
 
 std::string moonraker_process_identity(const std::string& proc_root) {
+#if defined(ESP_PLATFORM)
+    // The firmware has no local Moonraker and no /proc to read one from.
+    (void)proc_root;
+    return "";
+#else
     std::vector<std::string> parts;
     for (const auto& proc : diag::select_moonraker_processes(proc::read_process_table(proc_root))) {
         if (!diag::is_moonraker_server(proc.cmdline)) {
@@ -686,6 +691,7 @@ std::string moonraker_process_identity(const std::string& proc_root) {
         identity += "/" + part;
     }
     return identity;
+#endif
 }
 
 std::string parse_plugin_version(std::string_view text) {
