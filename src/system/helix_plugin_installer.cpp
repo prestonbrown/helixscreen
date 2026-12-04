@@ -14,6 +14,7 @@
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "platform_info.h"
 #include "system/child_process.h"
+#include "system/moonraker_local_probe.h"
 #include "system/process_runner.h"
 #include "text_io.h"
 #include "version.h"
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -668,9 +670,82 @@ PluginRestartOutcome restart_moonraker_for_plugin(const std::string& script_path
     }
 }
 
-bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loaded) {
-    return outcome == PluginRestartOutcome::Restarted ||
-           (outcome == PluginRestartOutcome::NeedsManual && plugin_was_loaded);
+bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loaded,
+                             const std::string& process_before, const std::string& process_after) {
+    if (outcome == PluginRestartOutcome::Restarted) {
+        return true;
+    }
+    if (outcome != PluginRestartOutcome::NeedsManual || !plugin_was_loaded) {
+        return false;
+    }
+    if (process_before.empty() && process_after.empty()) {
+        return true;
+    }
+    return process_before != process_after;
+}
+
+namespace {
+/// The starttime field (22) of the /proc/<pid>/stat line @p line: clock ticks after
+/// boot the process started; empty when the line is cut short. Fields count from
+/// the LAST ')', since the comm before it may hold spaces and parentheses.
+std::string proc_stat_start_ticks(const std::string& line) {
+    const auto close = line.rfind(')');
+    if (close == std::string::npos) {
+        return "";
+    }
+    constexpr int kStartField = 22 - 3; // fields after the comm start at 3 (state)
+    size_t pos = close + 1;
+    for (int field = 0;; ++field) {
+        pos = line.find_first_not_of(' ', pos);
+        if (pos == std::string::npos) {
+            return "";
+        }
+        const auto end = line.find(' ', pos);
+        if (field == kStartField) {
+            std::string value =
+                line.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+            const bool digits =
+                !value.empty() && std::all_of(value.begin(), value.end(),
+                                              [](char c) { return c >= '0' && c <= '9'; });
+            return digits ? value : "";
+        }
+        if (end == std::string::npos) {
+            return "";
+        }
+        pos = end;
+    }
+}
+} // namespace
+
+std::string moonraker_process_identity(const std::string& proc_root) {
+    std::vector<std::string> parts;
+    for (const auto& proc : diag::select_moonraker_processes(diag::read_process_table(proc_root))) {
+        const bool moonraker = proc.cmdline.find("moonraker") != std::string::npos ||
+                               proc.cmdline.find("moonruster") != std::string::npos;
+        if (!moonraker || proc.cmdline.find("klippy") != std::string::npos) {
+            continue;
+        }
+        const std::string start = proc_stat_start_ticks(
+            text_io::read_file(proc_root + "/" + std::to_string(proc.pid) + "/stat", 4096)
+                .value_or(""));
+        if (start.empty()) {
+            continue;
+        }
+        parts.push_back(std::to_string(proc.pid) + "@" + start);
+    }
+    if (parts.empty()) {
+        return "";
+    }
+    std::sort(parts.begin(), parts.end());
+    std::string identity =
+        text_io::read_file(proc_root + "/sys/kernel/random/boot_id", 64).value_or("");
+    while (!identity.empty() && std::isspace(static_cast<unsigned char>(identity.back()))) {
+        identity.pop_back();
+    }
+    for (const auto& part : parts) {
+        identity += "/" + part;
+    }
+    return identity;
 }
 
 std::string parse_plugin_version(std::string_view text) {
@@ -718,7 +793,8 @@ PluginSelfHealStep decide_plugin_self_heal(const PluginSelfHealFacts& facts) {
     }
     if (facts.link == PluginLinkCheck::Current && version_differs &&
         facts.memory.restarted_for_bundled == facts.bundled_version &&
-        facts.memory.restarted_for_reported == facts.reported_version) {
+        facts.memory.restarted_for_reported == facts.reported_version &&
+        facts.memory.restarted_moonraker == facts.moonraker_process) {
         return PluginSelfHealStep::GiveUp;
     }
     if (facts.link == PluginLinkCheck::Relinked && !facts.plugin_file.empty() &&
@@ -743,6 +819,7 @@ PluginSelfHealMemory remember_plugin_self_heal(const PluginSelfHealFacts& facts,
         if (version_differs) {
             memory.restarted_for_bundled = facts.bundled_version;
             memory.restarted_for_reported = facts.reported_version;
+            memory.restarted_moonraker = facts.moonraker_process;
         }
         if (facts.link == PluginLinkCheck::Relinked) {
             memory.relinked_for = facts.plugin_file;
@@ -750,6 +827,7 @@ PluginSelfHealMemory remember_plugin_self_heal(const PluginSelfHealFacts& facts,
     } else if (!version_differs) {
         memory.restarted_for_bundled.clear();
         memory.restarted_for_reported.clear();
+        memory.restarted_moonraker.clear();
     }
     if (facts.link == PluginLinkCheck::Current) {
         memory.relinked_for.clear();

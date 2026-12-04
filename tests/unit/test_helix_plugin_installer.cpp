@@ -22,6 +22,7 @@
 #include "../test_helpers/plugin_script_sandbox.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 
 #include <chrono>
 #include <filesystem>
@@ -213,12 +214,26 @@ TEST_CASE("decide_plugin_self_heal: what the startup check does about the plugin
     SECTION("a mismatch an earlier start already restarted for is not restarted for again") {
         f.link = PluginLinkCheck::Current;
         f.reported_version = "1.1.0";
+        f.moonraker_process = "boot/3011@9000";
         f.memory.restarted_for_bundled = "1.2.0";
         f.memory.restarted_for_reported = "1.1.0";
+        f.memory.restarted_moonraker = "boot/3011@9000";
         CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::GiveUp);
         // ... nor while a job holds the machine.
         f.job_holds = true;
         CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::GiveUp);
+    }
+    SECTION("a new Moonraker process gets a fresh attempt at a pair already tried (#2252)") {
+        f.link = PluginLinkCheck::Current;
+        f.reported_version = "1.1.0";
+        f.memory.restarted_for_bundled = "1.2.0";
+        f.memory.restarted_for_reported = "1.1.0";
+        f.memory.restarted_moonraker = "boot/273@100";
+        f.moonraker_process = "boot/4120@20000";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+        // A memory kept before the process was recorded is a new attempt too.
+        f.memory.restarted_moonraker.clear();
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
     }
     SECTION("a new version pair gets one fresh attempt") {
         f.link = PluginLinkCheck::Current;
@@ -310,11 +325,13 @@ TEST_CASE("remember_plugin_self_heal: what the startup check keeps for the next 
     f.reported_version = "1.1.0";
     f.plugin_file = "/opt/helixscreen/moonraker-plugin/helix_print.py";
 
-    SECTION("a finished restart for a mismatch keeps the pair it was for") {
+    SECTION("a finished restart for a mismatch keeps the pair it was for, and the process") {
         f.link = PluginLinkCheck::Current;
+        f.moonraker_process = "boot/3011@9000";
         const auto m = remember_plugin_self_heal(f, true);
         CHECK(m.restarted_for_bundled == "1.2.0");
         CHECK(m.restarted_for_reported == "1.1.0");
+        CHECK(m.restarted_moonraker == "boot/3011@9000");
         CHECK(m.relinked_for.empty());
     }
     SECTION("a finished restart for a re-pointed link keeps the file") {
@@ -331,7 +348,7 @@ TEST_CASE("remember_plugin_self_heal: what the startup check keeps for the next 
     SECTION("a link found current forgets the file; agreeing versions forget the pair") {
         f.link = PluginLinkCheck::Current;
         f.reported_version = "1.2.0";
-        f.memory = {"1.2.0", "1.1.0", f.plugin_file};
+        f.memory = {"1.2.0", "1.1.0", f.plugin_file, "boot/3011@9000"};
         const auto m = remember_plugin_self_heal(f, false);
         CHECK(m == PluginSelfHealMemory{});
     }
@@ -606,23 +623,74 @@ TEST_CASE("restart_moonraker_for_plugin reads install.sh --restart-moonraker's e
 
 TEST_CASE("plugin_restart_finished: only a restart that happened is not repeated for the same "
           "versions",
-          "[plugin_installer][2090]") {
+          "[plugin_installer][2090][2252]") {
     using Outcome = helix::PluginRestartOutcome;
-    CHECK(helix::plugin_restart_finished(Outcome::Restarted, true));
-    CHECK(helix::plugin_restart_finished(Outcome::Restarted, false));
-    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true));
+    const std::string before = "boot/273@100";
+    const std::string after = "boot/3011@9000";
+    CHECK(helix::plugin_restart_finished(Outcome::Restarted, true, before, after));
+    CHECK(helix::plugin_restart_finished(Outcome::Restarted, false, before, before));
+    // A new process ran the old plugin: asking again would only restart it again.
+    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true, before, after));
+    // The same process never read the new file: an in-place restart, or a service
+    // restart Moonraker accepted and never carried out (#2252).
+    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, true, before, before));
+    // Neither process known: the script's word is taken.
+    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true, "", ""));
     // With no plugin loaded, a restart that did not load one is tried again.
-    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, false));
+    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, false, before, after));
     for (const bool loaded : {true, false}) {
         // Moonraker never went down: nothing restarted (#2090).
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NoService, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Refused, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::HeldForPrint, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::JobUnknown, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NotAnswering, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::TimedOut, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Failed, loaded));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NoService, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Refused, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::HeldForPrint, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::JobUnknown, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NotAnswering, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::TimedOut, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Failed, loaded, before, after));
     }
+}
+
+TEST_CASE("moonraker_process_identity names each Moonraker process by pid and start time "
+          "under the boot id",
+          "[plugin_installer][2252]") {
+    struct ProcTree {
+        std::string root = helix::test::unique_temp_dir("moonraker_identity");
+        ~ProcTree() {
+            std::error_code ec;
+            std::filesystem::remove_all(root, ec);
+        }
+        std::string path() const {
+            return root;
+        }
+        std::string file(const std::string& rel) const {
+            return root + "/" + rel;
+        }
+    } proc;
+    const auto write = [&proc](const std::string& rel, const std::string& text) {
+        std::filesystem::create_directories(std::filesystem::path(proc.file(rel)).parent_path());
+        std::ofstream(proc.file(rel), std::ios::binary) << text;
+    };
+    const auto stat_line = [](const char* pid, const char* comm, const char* start) {
+        return std::string(pid) + " (" + comm + ") S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 " +
+               start + " 1000 500";
+    };
+    write("sys/kernel/random/boot_id", "b00t\n");
+    using namespace std::string_literals;
+    write("273/cmdline", "/home/pi/moonraker-env/bin/python\0/home/pi/moonraker/moonraker/"
+                         "moonraker.py\0-d\0/home/pi/printer_data\0"s);
+    write("273/stat", stat_line("273", "python", "100"));
+    write("2876/cmdline", "python\0/home/pi/klipper/klippy/klippy.py\0"s);
+    write("2876/stat", stat_line("2876", "python", "500"));
+
+    CHECK(helix::moonraker_process_identity(proc.path()) == "b00t/273@100");
+
+    // The same pid started again is another process.
+    write("273/stat", stat_line("273", "python", "200"));
+    CHECK(helix::moonraker_process_identity(proc.path()) == "b00t/273@200");
+
+    // No Moonraker running: nothing to name.
+    std::filesystem::remove_all(proc.file("273"));
+    CHECK(helix::moonraker_process_identity(proc.path()).empty());
 }
 
 // ============================================================================
