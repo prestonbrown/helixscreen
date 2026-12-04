@@ -660,11 +660,12 @@ install_platform_hooks() {
         deploy_platform_hooks "$INSTALL_DIR" "$platform_hook"
         return
     fi
+    image_ships_helixscreen_units "$platform" || return 0
 
-    # A host that needs no hooks must not keep an earlier install's: the
-    # launcher sources platform/hooks.sh whenever it exists, and the recorded
-    # key, in the install dir or printer_data, has restore-user-config.sh copy
-    # it back after a web update.
+    # The image must not keep an earlier install's stock hooks: the launcher
+    # sources platform/hooks.sh whenever it exists, and the recorded key, in
+    # the install dir or printer_data, has restore-user-config.sh copy it back
+    # after a web update.
     local stale
     { echo "${INSTALL_DIR}/platform/hooks.sh"; _ledger_candidates .platform_hook; } |
         while IFS= read -r stale; do
@@ -745,6 +746,8 @@ print_platform_banner() {
 # every other platform.
 print_k2_stock_ai_notice() {
     [ "${1:-}" = "k2" ] || return 0
+    # The community image keeps its own stack: nothing stock was disabled.
+    image_ships_helixscreen_units "$1" && return 0
 
     log_warn "Creality's stock AI failure detection service is now DISABLED on this"
     log_warn "  printer: HelixScreen replaces the stock UI (/etc/init.d/app), which also"

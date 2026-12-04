@@ -184,6 +184,13 @@ Deploy directory: `/mnt/UDISK/helixscreen` (override with `K2_DEPLOY_DIR`). SSH 
 
 **Note**: The K2 uses BusyBox (OpenWrt), so deployment uses tar/ssh transfer instead of rsync.
 
+### Jacobean's systemd image
+
+Jacobean's K2 image boots with systemd and ships HelixScreen's own `helixscreen.service` and update watcher.
+
+- **The installer** recognizes the image by its `/etc/.k2_custom` marker (`scripts/lib/installer/common.sh#image_ships_helixscreen_units`) and installs the payload only. The image keeps its own `helixscreen.service` and update watcher. Its root is an overlay, so a unit written to `/etc/systemd/system` would shadow the image's copy until the next reflash. No platform hooks are deployed, and an earlier install's `<install dir>/platform/hooks.sh` and recorded hook key are removed. `hooks-k2.sh` is written for stock firmware: it waits for Moonraker and restarts wpa_supplicant against the stock config path. The stock camera switch to ustreamer and the K2 recovery helper are skipped too: the image runs its own cameras, and Klipper under systemd, which Moonraker's service restart covers (#2257).
+- **Hooks on deploy** come from the same rule: `deploy-k2` asks the device through `scripts/device-profile.sh` (`K2_HOOK_KEY`), so the image gets none and stock firmware gets `hooks-k2.sh`.
+
 ### What Happens on Deploy
 
 1. Stops any running HelixScreen processes

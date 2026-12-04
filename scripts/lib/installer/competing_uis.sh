@@ -425,7 +425,9 @@ stop_sovol_competing_uis() {
 # case. QIDI-class boxes resolve to pi, so they are matched by fingerprint.
 _host_ships_a_stock_ui() {
     case "${platform:-}" in
-        ad5m|ad5x|k1|k2|cc1|m1|snapmaker-u1) return 0 ;;
+        # The community K2 image ships no stock UI.
+        k2) ! image_ships_helixscreen_units k2; return ;;
+        ad5m|ad5x|k1|cc1|m1|snapmaker-u1) return 0 ;;
     esac
     command -v _is_qidi_class_sbc >/dev/null 2>&1 && _is_qidi_class_sbc
 }
