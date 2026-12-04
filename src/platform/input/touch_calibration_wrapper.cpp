@@ -143,9 +143,9 @@ void note_raw_sample(CalibrationContext& ctx, int raw_x, int raw_y) {
 /// ahead of lv_display_rotate_point(); the affine was solved against logical,
 /// post-rotation targets, so it is placed rather than applied directly.
 Point calibrate_panel_point(const CalibrationContext& ctx, Point panel_point) {
-    return apply_calibration_in_panel_space(ctx.calibration, panel_point,
-                                            ctx.calibration.capture_rotation, ctx.screen_width,
-                                            ctx.screen_height);
+    return apply_calibration_in_panel_space(calibration_at_scale(ctx.calibration, ctx.render_scale),
+                                            panel_point, ctx.calibration.capture_rotation,
+                                            ctx.screen_width, ctx.screen_height);
 }
 
 } // namespace
@@ -397,6 +397,7 @@ TouchCalibration load_touch_calibration() {
     cal.d = static_cast<float>(cfg->get<double>("/input/calibration/d", 0.0));
     cal.e = static_cast<float>(cfg->get<double>("/input/calibration/e", 1.0));
     cal.f = static_cast<float>(cfg->get<double>("/input/calibration/f", 0.0));
+    cal.capture_scale = static_cast<float>(cfg->get<double>("/input/calibration/scale", 1.0));
 
     if (!helix::is_calibration_valid(cal)) {
         spdlog::warn("[TouchCal] Stored calibration failed validation");
@@ -430,12 +431,14 @@ TouchCalibration load_touch_calibration() {
 }
 
 void install_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
-                                 const TouchCalibration& cal, int screen_w, int screen_h) {
+                                 const TouchCalibration& cal, int screen_w, int screen_h,
+                                 float render_scale) {
     ctx.calibration = cal;
     ctx.installed = true;
     ctx.original_read_cb = lv_indev_get_read_cb(indev);
     ctx.screen_width = screen_w;
     ctx.screen_height = screen_h;
+    ctx.render_scale = render_scale;
 
     {
         std::lock_guard<std::mutex> lock(s_diag_mutex);
@@ -448,9 +451,10 @@ void install_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
 }
 
 void reinstall_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
-                                   const TouchCalibration& stored, int screen_w, int screen_h) {
+                                   const TouchCalibration& stored, int screen_w, int screen_h,
+                                   float render_scale) {
     const TouchCalibration live = ctx.installed ? ctx.calibration : stored;
-    install_calibration_wrapper(indev, ctx, live, screen_w, screen_h);
+    install_calibration_wrapper(indev, ctx, live, screen_w, screen_h, render_scale);
 }
 
 void uninstall_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx) {

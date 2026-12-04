@@ -164,7 +164,25 @@ struct TouchCalibration {
     /// matrix only means anything relative to a rotation. Storing it lets the
     /// runtime place the matrix in the pre-rotation space it executes in.
     int capture_rotation = 0;
+
+    /// Render scale in effect when this calibration was solved (render_scale.h).
+    ///
+    /// The matrix maps lv_evdev's output, which lands in the display LVGL lays out
+    /// on: the panel divided by the render scale. Its offsets c and f are in those
+    /// pixels, so a calibration solved at one scale is moved to another by
+    /// calibration_at_scale() before it is applied. 1 for every record written
+    /// before the scale existed, which ran at the native size.
+    float capture_scale = 1.0f;
 };
+
+/**
+ * @brief @p cal moved to a display at render scale @p scale
+ *
+ * A uniform scale leaves a, b, d and e alone and multiplies the offsets by
+ * capture_scale / scale. A calibration already at @p scale, an invalid one, or a
+ * non-positive scale comes back unchanged.
+ */
+TouchCalibration calibration_at_scale(const TouchCalibration& cal, float scale);
 
 /**
  * @brief The measured factory touch fit for @p board, or nullopt when its panel has not

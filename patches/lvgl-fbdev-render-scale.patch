@@ -20,7 +20,18 @@ diff --git a/include/lvgl/drivers/display/lv_linux_fbdev.h b/include/lvgl/driver
 diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv_linux_fbdev.c
 --- a/src/drivers/display/fb/lv_linux_fbdev.c
 +++ b/src/drivers/display/fb/lv_linux_fbdev.c
-@@ -79,6 +79,11 @@
+@@ -32,6 +32,10 @@
+ #include "../../../draw/sw/lv_draw_sw.h"
+ #include "../../../misc/lv_area_private.h"
+ 
++/* HelixScreen's render-scale blit (include/render_scale.h, src/platform/render_scale.cpp):
++ * the upscale and the rotation in one pass, where the desktop unit tests run it. */
++#include "render_scale.h"
++
+ /*********************
+  *      DEFINES
+  *********************/
+@@ -79,6 +83,11 @@
      bool vsync_enabled;
      bool skip_unblank;
      bool swap_rb;
@@ -32,7 +43,7 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
  } lv_linux_fb_t;
  
  /**********************
-@@ -91,6 +96,7 @@
+@@ -91,6 +100,7 @@
  static void swap_rb_line_16(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
  static void swap_rb_line_24(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
  static void swap_rb_line_32(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
@@ -40,7 +51,7 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
  
  /**********************
   *  STATIC VARIABLES
-@@ -377,6 +383,30 @@
+@@ -377,6 +387,41 @@
      dsc->swap_rb = enabled;
  }
  
@@ -57,6 +68,17 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
 +        lv_display_set_resolution(disp, native_w, native_h);
 +        return;
 +    }
++#if !LV_LINUX_FBDEV_MMAP || LV_LINUX_FBDEV_RENDER_MODE != LV_DISPLAY_RENDER_MODE_PARTIAL
++    LV_LOG_WARN("Render scale needs a mapped framebuffer and partial render mode; drawing at the native size");
++    return;
++#else
++    const uint32_t px_size = lv_color_format_get_size(lv_display_get_color_format(disp));
++    if(px_size * 8 != dsc->vinfo.bits_per_pixel) {
++        LV_LOG_WARN("Render scale: the %u-byte color format does not match the %ubpp framebuffer; "
++                    "drawing at the native size", (unsigned)px_size, (unsigned)dsc->vinfo.bits_per_pixel);
++        return;
++    }
++#endif
 +    int32_t * cols = lv_realloc(dsc->render_cols, sizeof(int32_t) * (size_t)native_w);
 +    LV_ASSERT_MALLOC(cols);
 +    if(cols == NULL) return;
@@ -71,7 +93,7 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
  bool lv_linux_fbdev_get_swap_rb(lv_display_t * disp)
  {
      LV_CHECK_ARG(disp != NULL, return false);
-@@ -420,6 +450,7 @@
+@@ -420,6 +465,7 @@
      }
      if(dsc->rotated_buf) lv_free(dsc->rotated_buf);
      if(dsc->swap_line_buf) lv_free(dsc->swap_line_buf);
@@ -79,7 +101,7 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
      if(dsc->draw_buf_1) lv_free(dsc->draw_buf_1);
      if(dsc->draw_buf_2) lv_free(dsc->draw_buf_2);
      if(dsc->devname) lv_free((void *)dsc->devname);
-@@ -461,6 +492,11 @@
+@@ -461,6 +507,11 @@
          return;
      }
  
@@ -91,34 +113,10 @@ diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv
      const lv_color_format_t cf = lv_display_get_color_format(disp);
      const uint32_t px_size = lv_color_format_get_size(cf);
  
-@@ -598,6 +634,75 @@
+@@ -598,6 +649,51 @@
      lv_display_flush_ready(disp);
  }
  
-+/* The upscale and the rotation happen in one pass from the rendered area into the
-+ * framebuffer, in src/platform/render_scale.cpp so the desktop unit tests run it. */
-+typedef struct {
-+    int32_t x1;
-+    int32_t y1;
-+    int32_t x2;
-+    int32_t y2;
-+} helix_render_rect_t;
-+typedef struct {
-+    const uint8_t * src;
-+    int32_t src_stride;
-+    helix_render_rect_t area;
-+    int quarter_turns;
-+    int32_t logical_w;
-+    int32_t logical_h;
-+    int32_t native_w;
-+    int32_t native_h;
-+    uint8_t * dst;
-+    int32_t dst_stride;
-+    uint32_t px_size;
-+    bool swap_rb;
-+    int32_t * col_scratch;
-+} helix_render_blit_t;
-+extern helix_render_rect_t helix_render_blit(const helix_render_blit_t * b);
 +
 +/* True when the render scale is on and this flush went to the framebuffer scaled. */
 +static bool flush_scaled(lv_display_t * disp, lv_linux_fb_t * dsc, const lv_area_t * area, uint8_t * color_p)

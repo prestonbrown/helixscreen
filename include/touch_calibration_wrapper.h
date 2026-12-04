@@ -20,6 +20,9 @@ struct CalibrationContext {
     bool installed = false;
     int screen_width = 800;
     int screen_height = 480;
+    /// Render scale of the display the wrapper feeds; the calibration is moved to
+    /// it before it is applied (calibration_at_scale()).
+    float render_scale = 1.0f;
 
     /// Optional source of the PRE-SWAP, PRE-SCALE digitizer reading behind the
     /// coordinate the chained read callback just produced.
@@ -153,7 +156,8 @@ void save_touch_range(const TouchRangeSettings& range);
 /// is false (becomes a passthrough). There is only one calibrated touch indev
 /// per process.
 void install_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
-                                 const TouchCalibration& cal, int screen_w, int screen_h);
+                                 const TouchCalibration& cal, int screen_w, int screen_h,
+                                 float render_scale = 1.0f);
 
 /// install_calibration_wrapper() for a device reopened after LVGL deleted the one
 /// ctx served: the new device reads with the calibration ctx has live, so an
@@ -161,7 +165,8 @@ void install_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
 /// A device first seen on a reopen (absent at startup) has no live calibration
 /// yet and gets `stored`.
 void reinstall_calibration_wrapper(lv_indev_t* indev, CalibrationContext& ctx,
-                                   const TouchCalibration& stored, int screen_w, int screen_h);
+                                   const TouchCalibration& stored, int screen_w, int screen_h,
+                                   float render_scale = 1.0f);
 
 /// Tear down the wrapper installed by install_calibration_wrapper(): silence the
 /// calibrated read callback on `indev` and drop the active-context handle if it

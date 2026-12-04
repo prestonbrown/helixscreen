@@ -669,13 +669,18 @@ class DisplayBackend {
      *        @p scale and the backend upscales every flush (render_scale.h).
      *
      * Must be called before create_display(). The fbdev and DRM dumb-buffer
-     * backends honor it; the others keep the native size and log that they do.
+     * backends honor it. DRM on the EGL path logs that it ignores it; SDL (Android
+     * included, which has its own rule in the SDL driver) ignores it silently.
      */
     void set_render_scale(float scale) {
         render_scale_ = scale;
     }
     float requested_render_scale() const {
         return render_scale_;
+    }
+    /// The render scale the display runs at: 1 unless create_display() applied one.
+    float applied_render_scale() const {
+        return applied_render_scale_;
     }
 
     /**
@@ -931,8 +936,14 @@ class DisplayBackend {
         s_active = this;
     }
 
+    /// Records the scale create_display() applied, for applied_render_scale().
+    void set_applied_render_scale(float scale) {
+        applied_render_scale_ = scale;
+    }
+
   private:
     float render_scale_ = 1.0f;
+    float applied_render_scale_ = 1.0f;
     inline static DisplayBackend* s_active =
         nullptr; // ACTIVE_INSTANCE_OK: display callback context
 };
@@ -974,6 +985,19 @@ inline int display_rotation_degrees(lv_display_t* disp = nullptr) {
         return backend->applied_rotation_degrees(disp);
     }
     return DisplayBackend::lvgl_rotation_degrees(disp);
+}
+
+/**
+ * @brief Render scale the display runs at, 1 when no backend applied one
+ *
+ * Asks the live backend, like display_rotation_degrees(): the setting is the
+ * request, and a backend that cannot scale leaves the display at 1.
+ */
+inline float display_render_scale() {
+    if (const DisplayBackend* backend = DisplayBackend::active()) {
+        return backend->applied_render_scale();
+    }
+    return 1.0f;
 }
 
 /**
