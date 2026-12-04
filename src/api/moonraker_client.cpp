@@ -249,9 +249,13 @@ MoonrakerClient::~MoonrakerClient() {
     // Wait for any in-flight callbacks to finish. Callbacks hold a shared lock;
     // acquiring an exclusive lock here blocks until all shared locks are released.
     // Once acquired, no new callback can start (try_to_lock will fail).
+    // The two lines bracket the one wait here with no bound: a log that shows the
+    // first and not the second is a callback that never returned.
+    spdlog::debug("[Moonraker Client] Destroying: waiting for in-flight callbacks");
     {
         std::unique_lock<std::shared_mutex> lk(callback_lifecycle_mutex_);
     } // Release immediately — just needed to wait for in-flight callbacks
+    spdlog::debug("[Moonraker Client] Destroying: callbacks drained");
 
     // Now safe to reset the guard (no callbacks can be mid-execution). This is the
     // only place it is reset, so resetting it here is what signals object destruction
