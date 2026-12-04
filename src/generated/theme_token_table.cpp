@@ -1690,7 +1690,7 @@ const TokenEntry k_token_table[] = {
     {"px", "bt_start_button_h_large", "72"},
     {"px", "bt_start_button_h_xlarge", "80"},
     {"px", "bt_start_button_h_xxlarge", "96"},
-    {"px", "bt_pluck_strip_h", "56"},
+    {"px", "bt_sketch_thumb", "110"},
     {"px", "plugin_overview_col_min_small", "200"},
     {"px", "plugin_overview_col_min_medium", "220"},
     {"px", "plugin_overview_col_min_large", "280"},
