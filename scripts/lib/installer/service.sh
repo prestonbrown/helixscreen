@@ -242,6 +242,11 @@ install_service() {
         return
     fi
 
+    if image_ships_helixscreen_units "$platform"; then
+        log_info "This firmware ships HelixScreen's service: keeping its units"
+        return 0
+    fi
+
     if [ "$INIT_SYSTEM" = "systemd" ]; then
         install_service_systemd
     else

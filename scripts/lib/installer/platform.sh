@@ -1351,6 +1351,18 @@ set_install_paths() {
     detect_tmp_dir
 }
 
+# True when the firmware image ships HelixScreen's own systemd units and boots
+# the app without platform hooks. The community K2 image marks itself with
+# /etc/.k2_custom; its root is an overlay, so a unit the installer writes to
+# /etc/systemd/system shadows the image's copy for good. On such an image the
+# installer installs the payload only: the image's units stay, and no hooks
+# are deployed (#2257).
+#
+# $1 = platform (detect_platform's answer).
+image_ships_helixscreen_units() {
+    [ "${1:-}" = "k2" ] && [ -e "${HELIX_K2_IMAGE_SENTINEL:-/etc/.k2_custom}" ]
+}
+
 # Decide which platform-hook file a host needs, without installing anything.
 #
 # The ONE implementation of this rule. Two consumers: the installer, which
@@ -1376,7 +1388,7 @@ resolve_platform_hook_key() {
     case "$platform" in
         pi|pi32)       platform_hook="pi" ;;
         k1)            platform_hook="k1" ;;
-        k2)            platform_hook="k2" ;;
+        k2)            image_ships_helixscreen_units k2 || platform_hook="k2" ;;
         cc1)           platform_hook="cc1" ;;
         m1)            platform_hook="m1" ;;
         ad5x)          platform_hook="ad5x" ;;

@@ -658,7 +658,19 @@ install_platform_hooks() {
 
     if [ -n "$platform_hook" ]; then
         deploy_platform_hooks "$INSTALL_DIR" "$platform_hook"
+        return
     fi
+
+    # A host that needs no hooks must not keep an earlier install's: the
+    # launcher sources platform/hooks.sh whenever it exists, and the recorded
+    # key, in the install dir or printer_data, has restore-user-config.sh copy
+    # it back after a web update.
+    local stale
+    { echo "${INSTALL_DIR}/platform/hooks.sh"; _ledger_candidates .platform_hook; } |
+        while IFS= read -r stale; do
+            [ -e "$stale" ] || [ -L "$stale" ] || continue
+            rm -f "$stale" 2>/dev/null || $SUDO rm -f "$stale" 2>/dev/null || true
+        done
 }
 
 # Print the post-detection platform banner.
