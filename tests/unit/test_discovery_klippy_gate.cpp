@@ -10,6 +10,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "ams_types.h"
 #include "app_globals.h"
@@ -800,7 +801,7 @@ TEST_CASE("A Centauri Carbon's Bed Screws runs the wrapped builtin, or stock wit
         client.discover_printer_real([&completed]() { completed = true; },
                                      [](const std::string& reason) { FAIL(reason); });
         REQUIRE(completed);
-        api.hardware() = client.hardware();
+        helix::writable_hardware(api) = client.hardware();
         StandardMacros::instance().init(api.hardware(), "Elegoo Centauri Carbon");
         client.clear_gcode_script_history();
 

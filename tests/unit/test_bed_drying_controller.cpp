@@ -9,6 +9,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "bed_drying_controller.h"
@@ -219,7 +220,7 @@ TEST_CASE_METHOD(BedDryingFixture, "prepare parks over the plate, not in overtra
     vol.plate_x_max = 267;
     vol.plate_y_min = 3;
     vol.plate_y_max = 267;
-    api.hardware().set_build_volume(vol);
+    helix::writable_hardware(api).set_build_volume(vol);
 
     ctrl->prepare(kMaterials[0], false, nullptr, nullptr);
     drain();

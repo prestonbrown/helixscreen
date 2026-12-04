@@ -17,6 +17,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/printer_capture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/zoffset_calibration_test_access.h"
 #include "app_globals.h"
@@ -305,7 +306,7 @@ void discover_cc1_sensor_without_preset(helix::PrinterDiscovery& hw) {
 TEST_CASE_METHOD(StepFixture, "a preset applied during discovery sets the sensor roles at once",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     fresh.config().set_preset("cc1");
@@ -324,7 +325,7 @@ TEST_CASE_METHOD(StepFixture, "a preset applied during discovery sets the sensor
 TEST_CASE_METHOD(StepFixture, "a printer type chosen by the user sets the sensor roles at once",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     REQUIRE_FALSE(PrinterDetector::apply_type_choice(&fresh.config(), "Elegoo Centauri Carbon",
@@ -339,7 +340,7 @@ TEST_CASE_METHOD(StepFixture, "a printer type chosen by the user sets the sensor
 TEST_CASE_METHOD(StepFixture, "a migrated preset sensor block takes effect in the same session",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     helix::Config& config = fresh.config();
@@ -367,7 +368,7 @@ TEST_CASE_METHOD(StepFixture, "the filament_temperatures step publishes the firm
         {"snapmaker/filament_para_standard_08.json", "{}"},
         {"snapmaker/filament_para_high_flow_04.json", "{}"},
     });
-    api.hardware().parse_objects(json::array({"extruder", "filament_parameters"}));
+    helix::writable_hardware(api).parse_objects(json::array({"extruder", "filament_parameters"}));
 
     auto ctx = context(/*hw_changed=*/true);
     bool found = false;
@@ -459,10 +460,10 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(StepFixture,
                  "set_hardware hands the tachometer and heater-fan maps to the fan state",
                  "[discovery_steps][fan_tach]") {
-    api.hardware().parse_objects(json::array(
+    snapshot.parse_objects(json::array(
         {"fan", "output_pin fan2", "fan_feedback", "heater_fan hotend_a", "heater_fan hotend_b"}));
-    api.hardware().set_fan_tachometers({{"fan_feedback", "fan2_speed", "fan"}});
-    api.hardware().set_heater_fans({{"heater_fan hotend_b", {"extruder1"}}});
+    snapshot.set_fan_tachometers({{"fan_feedback", "fan2_speed", "fan"}});
+    snapshot.set_heater_fans({{"heater_fan hotend_b", {"extruder1"}}});
     auto ctx = context(/*hw_changed=*/true);
     bool ran_step = false;
     for (const DiscoveryStep& step : helix::discovery_core_steps()) {

@@ -296,7 +296,7 @@ class CapabilityChipsFixture : public LVGLUITestFixture {
 
     /// Discovery as the app hands it over: the API's copy, PrinterState and ToolState.
     void discover(const nlohmann::json& objects) {
-        api()->hardware().parse_objects(objects);
+        helix::writable_hardware(*api()).parse_objects(objects);
         state().set_hardware(api()->hardware());
         helix::ToolState::instance().init_tools(api()->hardware());
         helix::ui::UpdateQueue::instance().drain();
@@ -409,17 +409,17 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(CapabilityChipsFixture,
                  "PrinterManagerOverlay: chip text follows the printer on every activation",
                  "[printer_manager]") {
-    api()->hardware().set_kinematics("corexy");
+    helix::writable_hardware(*api()).set_kinematics("corexy");
     REQUIRE(show() != nullptr);
     CHECK(text_of("pm_chip_text_kinematics") == "CoreXY");
     CHECK(int_of("pm_has_kinematics") == 1);
 
-    api()->hardware().set_kinematics("cartesian");
+    helix::writable_hardware(*api()).set_kinematics("cartesian");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(text_of("pm_chip_text_kinematics") == "Cartesian");
 
-    api()->hardware().set_kinematics("");
+    helix::writable_hardware(*api()).set_kinematics("");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(int_of("pm_has_kinematics") == 0);
@@ -428,11 +428,11 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
 TEST_CASE_METHOD(CapabilityChipsFixture,
                  "PrinterManagerOverlay: new discovery while open re-texts the chips",
                  "[printer_manager]") {
-    api()->hardware().set_kinematics("corexy");
+    helix::writable_hardware(*api()).set_kinematics("corexy");
     REQUIRE(show() != nullptr);
     REQUIRE(text_of("pm_chip_text_kinematics") == "CoreXY");
 
-    api()->hardware().set_kinematics("delta");
+    helix::writable_hardware(*api()).set_kinematics("delta");
     state().capabilities_state().bump_hardware_generation();
     settle();
     CHECK(text_of("pm_chip_text_kinematics") == "Delta");

@@ -344,7 +344,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
     ContractClient client;
     ScopedMoonrakerClient installed_client(&client);
     MoonrakerAPI api(client, state);
-    api.hardware() = contract_printer();
+    helix::writable_hardware(api) = contract_printer();
     ScopedMoonrakerApi installed_api(&api);
     ScopedContractDisplay display;
 

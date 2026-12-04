@@ -5,6 +5,7 @@
 #include "ui_wizard_led_select.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -33,7 +34,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     MoonrakerAPIMock api{client, state};
-    api.hardware().parse_objects(
+    helix::writable_hardware(api).parse_objects(
         nlohmann::json::array({"led caselight", "neopixel chamber_light", "extruder"}));
     set_moonraker_api(&api);
     struct ApiGuard {
@@ -79,7 +80,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         return !lv_obj_is_hidden(obj);
     };
 
-    api.hardware().parse_objects(nlohmann::json::array({"heater_fan hotend_fan", "fan"}));
+    helix::writable_hardware(api).parse_objects(
+        nlohmann::json::array({"heater_fan hotend_fan", "fan"}));
     step->init_subjects();
     lv_obj_t* root = step->create(test_screen());
     REQUIRE(root != nullptr);
@@ -87,7 +89,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     step->cleanup();
     lv_obj_delete(root);
 
-    api.hardware().parse_objects(
+    helix::writable_hardware(api).parse_objects(
         nlohmann::json::array({"heater_fan hotend_fan", "fan", "fan_generic nevermore"}));
     step->init_subjects();
     root = step->create(test_screen());

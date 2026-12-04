@@ -532,7 +532,7 @@ StartOutcome start_calibration(std::optional<ZOffsetCalibrationStrategy> strateg
 
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, ps);
-    api.hardware() = std::move(hw);
+    helix::writable_hardware(api) = std::move(hw);
     ZOffsetCalibrationPanel panel;
     panel.init_subjects();
     panel.set_api(&api);
@@ -777,7 +777,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, ps);
-    api.hardware().parse_objects(
+    helix::writable_hardware(api).parse_objects(
         json::array({"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
     ZOffsetCalibrationPanel panel;
     panel.init_subjects();

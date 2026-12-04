@@ -550,9 +550,28 @@ class PrinterState {
      * Applies user-configured overrides from settings.json before updating subjects.
      * Called by the discovery sequence once printer discovery completes.
      *
-     * @param hardware PrinterDiscovery populated from printer.objects.list
+     * Main thread only.
+     *
+     * @param hardware The completed discovery pass; it becomes get_discovery()
      */
     void set_hardware(helix::PrinterDiscovery hardware);
+
+    /**
+     * @brief Publish the objects stage of a discovery pass, ahead of set_hardware()
+     *
+     * Main thread only. Replaces get_discovery() so every reader sees the objects the
+     * subsystems are initialized from, without re-deriving the capability subjects:
+     * those follow the completed pass in set_hardware().
+     */
+    void adopt_discovered_objects(helix::PrinterDiscovery hardware);
+
+    /**
+     * @brief Set the build volume's extents from a later read of the [stepper_*] travel
+     *
+     * Main thread only. The firmware's discovery does not read the configfile, so this
+     * is where its build volume comes from; on desktop it restates what discovery read.
+     */
+    void apply_stepper_travel(const helix::StepperTravel& travel);
 
     /**
      * @brief Set the led capability override, save it, and republish printer_has_led
@@ -605,13 +624,14 @@ class PrinterState {
     }
 
     /**
-     * @brief Get cached hardware discovery result
+     * @brief The live hardware discovery of the connected printer
      *
-     * Provides access to the full list of heaters and sensors discovered
-     * during hardware enumeration. Used by the chamber assignment UI to
-     * populate dropdown options.
+     * The one main-thread copy of the discovery: IMoonrakerAPI::hardware() and the
+     * capability overrides read this same object. Empty after a printer switch until the
+     * next printer's discovery arrives. Main thread only; a background thread takes a
+     * copy under the client's lock with IMoonrakerClient::hardware().
      *
-     * @return Reference to the cached PrinterDiscovery instance
+     * @return Reference to the live PrinterDiscovery
      */
     [[nodiscard]] const helix::PrinterDiscovery& get_discovery() const {
         return discovery_;

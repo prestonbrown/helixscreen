@@ -6,6 +6,7 @@
 #include "../../include/printer_state.h"
 #include "../../include/z_offset_utils.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
@@ -433,7 +434,7 @@ TEST_CASE_METHOD(ReforgeSaveFixture,
     }
     SECTION("Kalico: no restart, so nothing is reset and nothing is resent") {
         helix::ScopedEnv kalico{"HELIX_MOCK_KALICO", "1"};
-        api->hardware().apply_printer_info(
+        helix::writable_hardware(*api).apply_printer_info(
             json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
         save();
         REQUIRE(wait_until([&] { return saved; }, 3000));

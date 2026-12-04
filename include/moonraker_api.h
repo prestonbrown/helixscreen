@@ -600,28 +600,15 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     }
 
     /**
-     * @brief Get const reference to discovered hardware
+     * @brief The connected printer's discovered hardware
      *
-     * Provides read-only access to the printer hardware discovery data,
-     * including heaters, fans, sensors, LEDs, and capability flags.
-     * This data is populated during printer discovery via MoonrakerClient.
+     * Heaters, fans, sensors, LEDs and capability flags. This is PrinterState's live
+     * discovery (PrinterState::get_discovery()), not a copy of it. Main thread only.
      *
      * @return Const reference to PrinterDiscovery
      */
     [[nodiscard]] const helix::PrinterDiscovery& hardware() const override {
-        return hardware_;
-    }
-
-    /**
-     * @brief Get non-const reference to hardware for internal updates
-     *
-     * Used internally by discovery callbacks to populate hardware data.
-     * Application code should use the const accessor instead.
-     *
-     * @return Reference to PrinterDiscovery
-     */
-    helix::PrinterDiscovery& hardware() override {
-        return hardware_;
+        return state_.get_discovery();
     }
 
     /**
@@ -640,8 +627,8 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     /**
      * @brief Notify that build_volume has changed
      *
-     * Call this after updating hardware().set_build_volume() to notify
-     * observers that they should refresh any cached build volume data.
+     * Call this once the build volume is known to notify observers that they
+     * should refresh any cached build volume data.
      * Increments the build_volume_version_ subject.
      */
     void notify_build_volume_changed() override;
@@ -810,9 +797,6 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     std::string http_base_url_; ///< HTTP base URL for file transfers
     helix::IMoonrakerClient& client_;
     helix::PrinterState& state_;
-
-    /// Discovered printer hardware (heaters, fans, sensors, LEDs, capabilities)
-    helix::PrinterDiscovery hardware_;
 
     /// Subject for notifying when build_volume changes (version counter)
     helix::Subject build_volume_version_{};

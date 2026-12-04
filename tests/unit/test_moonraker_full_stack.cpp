@@ -33,6 +33,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../mocks/mock_printer_state.h"
 #include "../test_helpers/mock_personas.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 
@@ -97,7 +98,8 @@ class FullStackTestFixture : public LVGLTestFixture {
         client_.connect("ws://mock/websocket", []() {}, []() {});
 
         // Run discovery, then hand the hardware to the API as Application does
-        client_.discover_printer([this]() { api_->hardware() = client_.hardware(); });
+        client_.discover_printer(
+            [this]() { helix::writable_hardware(*api_) = client_.hardware(); });
     }
 
     ~FullStackTestFixture() {
@@ -477,7 +479,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Full stack: All printer types work correctly
 
             // Connect and discover, then hand the hardware to the API as Application does
             client.connect("ws://mock/websocket", []() {}, []() {});
-            client.discover_printer([&]() { api.hardware() = client.hardware(); });
+            client.discover_printer([&]() { helix::writable_hardware(api) = client.hardware(); });
 
             PrinterHardware hw(api.hardware().heaters(), api.hardware().sensors(),
                                api.hardware().fans(), api.hardware().leds());
@@ -633,7 +635,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Full stack: API error callbacks work correct
 
     MoonrakerAPIMock api(client, state);
 
-    client.discover_printer([&]() { api.hardware() = client.hardware(); });
+    client.discover_printer([&]() { helix::writable_hardware(api) = client.hardware(); });
 
     // Allow async discovery to populate hardware data
     std::this_thread::sleep_for(std::chrono::milliseconds(100));

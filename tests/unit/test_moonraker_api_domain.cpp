@@ -19,6 +19,7 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_personas.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 
@@ -49,7 +50,8 @@ class MoonrakerAPIDomainTestFixture : public LVGLTestFixture {
         api = std::make_unique<MoonrakerAPI>(mock_client, state);
 
         // Run discovery, then hand the hardware to the API as Application does
-        mock_client.discover_printer([this]() { api->hardware() = mock_client.hardware(); });
+        mock_client.discover_printer(
+            [this]() { helix::writable_hardware(*api) = mock_client.hardware(); });
     }
 
     ~MoonrakerAPIDomainTestFixture() {

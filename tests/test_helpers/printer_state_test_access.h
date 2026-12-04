@@ -4,6 +4,7 @@
 
 #include "capability_overrides.h"
 #include "core/update_queue.h"
+#include "i_moonraker_api.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 
@@ -145,6 +146,12 @@ class PrinterStateTestAccess {
                 &ps.profile_state_};
     }
 
+    /// The live discovery, writable: what a discovery pass would have stored, without
+    /// set_hardware()'s capability derivation.
+    static PrinterDiscovery& discovery(PrinterState& ps) {
+        return ps.discovery_;
+    }
+
     static PrinterFanState& get_fan_state(PrinterState& ps) {
         return ps.fan_state_;
     }
@@ -215,6 +222,12 @@ class PrinterStateTestAccess {
                                                                         IdleTimeoutBusy::kSettle);
     }
 };
+
+/// The hardware @p api reads, writable: its PrinterState's live discovery. For tests
+/// that stand in for a discovery pass.
+inline PrinterDiscovery& writable_hardware(IMoonrakerAPI& api) {
+    return PrinterStateTestAccess::discovery(api.printer_state());
+}
 
 } // namespace helix
 

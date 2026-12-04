@@ -13,6 +13,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/one_line_label.h"
 #include "../test_helpers/printer_capture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/wizard_printer_identify_test_access.h"
 #include "app_globals.h"
 #include "config.h"
@@ -494,7 +495,7 @@ class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture
         saved_name_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_NAME, "");
         config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type);
 
-        helix::PrinterDiscovery& hardware = api()->hardware();
+        helix::PrinterDiscovery& hardware = helix::writable_hardware(*api());
         hardware.parse_objects(nlohmann::json(objects));
         hardware.set_printer_objects(objects);
         hardware.set_hostname(hostname);

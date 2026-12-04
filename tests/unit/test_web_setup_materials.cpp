@@ -13,6 +13,7 @@
 #include "../fake_moonraker_client.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/material_settings_manager_test_access.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "core/temperature_units.h"
 #include "display_settings_manager.h"
@@ -43,7 +44,7 @@ struct WebMaterialsFixture : XMLTestFixture {
     WebMaterialsFixture() {
         clean();
         MaterialSettingsManager::instance().init();
-        api.hardware().parse_objects(
+        helix::writable_hardware(api).parse_objects(
             json{"extruder", "gcode_macro HEAT_PLA", "gcode_macro _HIDDEN_HELPER"});
     }
     ~WebMaterialsFixture() override {

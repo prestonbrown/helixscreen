@@ -562,11 +562,24 @@ void PrinterState::set_led_override(OverrideState state) {
                  CapabilityOverrides::state_to_string(state));
 }
 
+void PrinterState::adopt_discovered_objects(helix::PrinterDiscovery hardware) {
+    discovery_ = std::move(hardware);
+}
+
+void PrinterState::apply_stepper_travel(const helix::StepperTravel& travel) {
+    BuildVolume volume = discovery_.build_volume();
+    travel.apply_to(volume);
+    discovery_.set_build_volume(volume);
+    spdlog::debug("[PrinterState] Build volume from stepper config: X[{:.0f},{:.0f}] "
+                  "Y[{:.0f},{:.0f}] Z[0,{:.0f}]",
+                  volume.x_min, volume.x_max, volume.y_min, volume.y_max, volume.z_max);
+}
+
 void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     // Called directly from the main LVGL thread (hardware discovery callback).
     // No deferral needed — the caller is already inside a queue_update callback.
-    // Taken by value so we own a stable copy — the caller's source may alias
-    // api->hardware_ which can be written by other queued callbacks (#799).
+    // Taken by value so we own a stable copy: the caller's source may be discovery_
+    // itself, read through get_discovery() or IMoonrakerAPI::hardware() (#799).
     crash_handler::breadcrumb::note("disc", "sh_entry",
                                     static_cast<long>(hardware.macros().size()));
 

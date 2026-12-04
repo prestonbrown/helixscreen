@@ -181,7 +181,7 @@ lv_obj_t* MacrosPanel::create(lv_obj_t* parent) {
 
     // Rebuild reactively as macros arrive. When opened at startup (e.g.
     // `--test -p macros`) the panel is created before the queued
-    // `api->hardware() = snapshot` runs, so macros() is momentarily empty.
+    // discovery reaches PrinterState, so macros() is momentarily empty.
     // nav_buttons_enabled flips to 1 only after hardware is populated on the
     // main thread, so observing it re-runs rebuild_rows() once real macros
     // exist (this also covers reconnect / printer switch).

@@ -29,6 +29,7 @@
 #include "../test_helpers/input_shaper_panel_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/pid_calibration_panel_test_access.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
@@ -333,7 +334,8 @@ TEST_CASE_METHOD(ExpectedRestartFixture,
                  "Kalico: a bed-mesh save sends RESTART=0 and arms no restart contract",
                  "[expectedrestart][bedmesh][save_config_policy]") {
     helix::ScopedEnv kalico{"HELIX_MOCK_KALICO", "1"};
-    api.hardware().apply_printer_info(json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
+    helix::writable_hardware(api).apply_printer_info(
+        json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
     api.execute_gcode("BED_MESH_PROFILE SAVE=kalico", nullptr, nullptr);
     settle();
     client.clear_gcode_script_history();
@@ -357,7 +359,8 @@ TEST_CASE_METHOD(ExpectedRestartFixture,
                  "Kalico: a z-offset save restarts, because the probe reads z_offset at startup",
                  "[expectedrestart][zoffset][save_config_policy]") {
     helix::ScopedEnv kalico{"HELIX_MOCK_KALICO", "1"};
-    api.hardware().apply_printer_info(json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
+    helix::writable_hardware(api).apply_printer_info(
+        json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
     get_printer_state().init_subjects(false);
     get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
 
@@ -390,7 +393,8 @@ TEST_CASE_METHOD(ExpectedRestartFixture, "Kalico: a rejected no-restart save is 
     // Nothing pending, so the save goes out with RESTART=0. The mock answers
     // as mainline (no HELIX_MOCK_KALICO) and fails the rpc. With no restart
     // coming, that error is the save's real outcome and must not be waited out.
-    api.hardware().apply_printer_info(json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
+    helix::writable_hardware(api).apply_printer_info(
+        json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
     get_printer_state().init_subjects(false);
     get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
 
