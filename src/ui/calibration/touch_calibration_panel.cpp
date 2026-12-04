@@ -174,6 +174,7 @@ void TouchCalibrationPanel::capture_point(Point raw, const Point* device_raw) {
         // runtime needs it to place the matrix in the pre-rotation space it
         // actually executes in.
         calibration_.capture_rotation = display_rotation_degrees();
+        calibration_.capture_scale = display_render_scale();
 
         if (is_touch_debug_enabled()) {
             spdlog::warn("[TouchDebug] calibration computed for all 3 points:");

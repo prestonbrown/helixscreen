@@ -568,10 +568,18 @@ void DisplayBackendDRM::apply_render_scale() {
     const int logical_w = helix_render_logical_size(screen_width_, scale);
     const int logical_h = helix_render_logical_size(screen_height_, scale);
     lv_linux_drm_set_render_scale(display_, logical_w, logical_h);
+    const int display_w = lv_display_get_horizontal_resolution(display_);
+    const int display_h = lv_display_get_vertical_resolution(display_);
+    if (display_w == screen_width_ && display_h == screen_height_) {
+        spdlog::warn("[DRM Backend] Render scale {:.2f} refused by the driver (its log says "
+                     "why); drawing at {}x{}",
+                     scale, screen_width_, screen_height_);
+        return;
+    }
+    set_applied_render_scale(scale);
     spdlog::info("[DRM Backend] Render scale {:.2f}: LVGL draws {}x{}, upscaled to the {}x{} "
                  "mode on each frame",
-                 scale, lv_display_get_horizontal_resolution(display_),
-                 lv_display_get_vertical_resolution(display_), screen_width_, screen_height_);
+                 scale, display_w, display_h, screen_width_, screen_height_);
 #endif
 }
 
@@ -610,10 +618,11 @@ lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
     if (pointer_ != nullptr && !calibration_wrapper_installed_) {
         if (reopening) {
             helix::reinstall_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                                 panel_width_, panel_height_);
+                                                 panel_width_, panel_height_,
+                                                 applied_render_scale());
         } else {
             helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                               panel_width_, panel_height_);
+                                               panel_width_, panel_height_, applied_render_scale());
         }
         calibration_wrapper_installed_ = true;
     }
@@ -1032,10 +1041,12 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             // a capture's disabled affine included.
             if (reopening) {
                 helix::reinstall_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                                     panel_width_, panel_height_);
+                                                     panel_width_, panel_height_,
+                                                     applied_render_scale());
             } else {
                 helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                                   panel_width_, panel_height_);
+                                                   panel_width_, panel_height_,
+                                                   applied_render_scale());
             }
             calibration_wrapper_installed_ = true;
 
@@ -1286,8 +1297,9 @@ void DisplayBackendDRM::set_display_rotation(lv_display_t* disp, lv_display_rota
         lv_linux_drm_set_rotation(disp, drm_rot);
         plane_rotation_degrees_ = static_cast<int>(rot) * 90;
         // Touch turns in the panel LVGL lays out on, which a render scale shrinks.
-        panel_w_ = panel_width_ > 0 ? panel_width_ : phys_w;
-        panel_h_ = panel_height_ > 0 ? panel_height_ : phys_h;
+        const bool scaled = applied_render_scale() > 1.0f;
+        panel_w_ = helix::touch_panel_extent(scaled, panel_width_, phys_w);
+        panel_h_ = helix::touch_panel_extent(scaled, panel_height_, phys_h);
         spdlog::info("[DRM Backend] Plane rotation {}° (LVGL left unrotated, touch follows)",
                      plane_rotation_degrees_);
 #endif

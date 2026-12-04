@@ -124,6 +124,18 @@ Point transform_point(const TouchCalibration& cal, Point raw, int max_x, int max
     return result;
 }
 
+TouchCalibration calibration_at_scale(const TouchCalibration& cal, float scale) {
+    if (!cal.valid || scale <= 0.0f || cal.capture_scale <= 0.0f || cal.capture_scale == scale) {
+        return cal;
+    }
+    TouchCalibration out = cal;
+    const float k = cal.capture_scale / scale;
+    out.c = cal.c * k;
+    out.f = cal.f * k;
+    out.capture_scale = scale;
+    return out;
+}
+
 bool invert_transform_point(const TouchCalibration& cal, Point screen, Point& out_raw) {
     if (!cal.valid)
         return false;

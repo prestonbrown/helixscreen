@@ -248,13 +248,22 @@ void DisplayBackendFbdev::apply_render_scale() {
         const int logical_w = helix_render_logical_size(native_w, scale);
         const int logical_h = helix_render_logical_size(native_h, scale);
         lv_linux_fbdev_set_render_scale(display_, logical_w, logical_h);
+    }
+    const int display_w = static_cast<int>(lv_display_get_horizontal_resolution(display_));
+    const int display_h = static_cast<int>(lv_display_get_vertical_resolution(display_));
+    const bool scaled = display_w != native_w || display_h != native_h;
+    if (scaled) {
+        set_applied_render_scale(scale);
         spdlog::info("[Fbdev Backend] Render scale {:.2f}: LVGL draws {}x{}, upscaled to the "
                      "{}x{} framebuffer on each flush",
-                     scale, lv_display_get_horizontal_resolution(display_),
-                     lv_display_get_vertical_resolution(display_), native_w, native_h);
+                     scale, display_w, display_h, native_w, native_h);
+    } else if (scale > 1.0f) {
+        spdlog::warn("[Fbdev Backend] Render scale {:.2f} refused by the driver (its warning "
+                     "says why); drawing at {}x{}",
+                     scale, native_w, native_h);
     }
-    panel_width_ = static_cast<int>(lv_display_get_horizontal_resolution(display_));
-    panel_height_ = static_cast<int>(lv_display_get_vertical_resolution(display_));
+    panel_width_ = helix::touch_panel_extent(scaled, display_w, screen_width_);
+    panel_height_ = helix::touch_panel_extent(scaled, display_h, screen_height_);
 }
 
 lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
@@ -591,10 +600,10 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     // affine included.
     if (reopening) {
         helix::reinstall_calibration_wrapper(touch_, calibration_context_, calibration_,
-                                             panel_width_, panel_height_);
+                                             panel_width_, panel_height_, applied_render_scale());
     } else {
         helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
-                                           panel_height_);
+                                           panel_height_, applied_render_scale());
     }
     calibration_wrapper_installed_ = true;
 
@@ -989,7 +998,7 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
                      "installing at runtime (unexpected code path)");
 
         helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
-                                           panel_height_);
+                                           panel_height_, applied_render_scale());
         calibration_wrapper_installed_ = true;
 
         spdlog::info("[Fbdev Backend] Calibration callback installed at runtime: "

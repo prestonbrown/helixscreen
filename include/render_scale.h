@@ -87,6 +87,14 @@ int32_t render_native_start(int32_t logical, int32_t logical_len, int32_t native
 void render_rotate_area(helix_render_rect_t* area, int quarter_turns, int32_t panel_w,
                         int32_t panel_h);
 
+/// One axis of the panel the touch calibration wrapper works in. With a render
+/// scale applied it is the display LVGL lays out on (`display_extent`), which
+/// lv_evdev scales touch into; without one it is `requested_extent`, the size
+/// create_display() was asked for, so an unscaled display's touch path is unchanged.
+inline int touch_panel_extent(bool scaled, int display_extent, int requested_extent) {
+    return scaled ? display_extent : requested_extent;
+}
+
 /// Percent values the render-scale setting accepts besides 0 (automatic).
 inline constexpr int kRenderScalePercentMin = 100;
 inline constexpr int kRenderScalePercentMax = 400;

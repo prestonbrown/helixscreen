@@ -3,6 +3,7 @@
 
 #include "lvgl.h"
 #include "render_scale.h"
+#include "touch_calibration.h"
 
 #include <cstdint>
 #include <string>
@@ -259,4 +260,34 @@ TEST_CASE("Render scale blit swaps red and blue for a BGR framebuffer", "[render
     std::vector<uint32_t> dst(4, kSentinel);
     blit_area(f, 0, 0, 0, 0, 0, 1, 1, 2, 2, dst, true);
     CHECK(dst == std::vector<uint32_t>(4, 0xFF332211u));
+}
+
+TEST_CASE("A touch calibration moves between render scales by its offsets", "[render_scale]") {
+    helix::TouchCalibration ad5m; // the AD5M factory fit, solved native
+    ad5m.valid = true;
+    ad5m.a = 1.174004f;
+    ad5m.c = -79.064400f;
+    ad5m.e = -1.455497f;
+    ad5m.f = 570.492126f;
+
+    const helix::TouchCalibration at150 = helix::calibration_at_scale(ad5m, 1.5f);
+    CHECK(at150.a == ad5m.a);
+    CHECK(at150.e == ad5m.e);
+    CHECK(at150.c == Catch::Approx(-52.7096f));
+    CHECK(at150.f == Catch::Approx(380.3281f));
+    CHECK(at150.capture_scale == 1.5f);
+
+    const helix::TouchCalibration back = helix::calibration_at_scale(at150, 1.0f);
+    CHECK(back.c == Catch::Approx(ad5m.c));
+    CHECK(back.f == Catch::Approx(ad5m.f));
+
+    helix::TouchCalibration invalid = ad5m;
+    invalid.valid = false;
+    CHECK(helix::calibration_at_scale(invalid, 1.5f).f == ad5m.f);
+}
+
+TEST_CASE("Touch panel extent follows the display only when scaled", "[render_scale]") {
+    // Unscaled, the wrapper keeps the size create_display() was asked for.
+    CHECK(helix::touch_panel_extent(false, 1200, 1280) == 1280);
+    CHECK(helix::touch_panel_extent(true, 800, 1200) == 800);
 }

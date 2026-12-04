@@ -127,6 +127,32 @@ TEST_CASE_METHOD(TouchPointMappingFixture, "A gesture point carries the touch ca
     CHECK(d.y == 0);
 }
 
+TEST_CASE_METHOD(TouchPointMappingFixture,
+                 "A touch calibration solved at another render scale moves to the display's",
+                 "[gesture][render_scale]") {
+    helix::TouchCalibration cal;
+    cal.valid = true;
+    SECTION("solved native, display at 1.5x: offsets shrink by 1.5") {
+        cal.c = 30.0f;
+        cal.f = -60.0f;
+        helix::install_calibration_wrapper(touch, calibration, cal, kTestDisplayWidth,
+                                           kTestDisplayHeight, 1.5f);
+        const lv_point_t mapped = map_touch_point_to_screen(touch, A);
+        CHECK(mapped.x == A.x + 20);
+        CHECK(mapped.y == A.y - 40);
+    }
+    SECTION("solved at 1.5x, display native: offsets grow by 1.5") {
+        cal.c = 20.0f;
+        cal.f = 40.0f;
+        cal.capture_scale = 1.5f;
+        helix::install_calibration_wrapper(touch, calibration, cal, kTestDisplayWidth,
+                                           kTestDisplayHeight);
+        const lv_point_t mapped = map_touch_point_to_screen(touch, A);
+        CHECK(mapped.x == A.x + 30);
+        CHECK(mapped.y == A.y + 60);
+    }
+}
+
 #if LV_USE_GESTURE_RECOGNITION
 TEST_CASE_METHOD(TouchPointMappingFixture,
                  "The gesture reader hands out screen-frame pan and anchor on a rotated display",

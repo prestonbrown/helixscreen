@@ -23,6 +23,8 @@ void write_affine(Config& cfg, const TouchCalibration& cal) {
     // Without this the matrix is unplaceable: it was solved against logical,
     // post-rotation targets, so it only means anything relative to a rotation.
     cfg.set<int>("/input/calibration/rotation", cal.capture_rotation);
+    // The offsets are in the pixels of the render scale it was solved at.
+    cfg.set<double>("/input/calibration/scale", static_cast<double>(cal.capture_scale));
 }
 
 void restore_range(ICalibrationSink& sink, const LiveTouchRange& live) {
@@ -56,6 +58,7 @@ InstalledCalibration install_calibration_result(ICalibrationSink* sink, const To
     // stamped once, where the solve happens, and every form derived from it
     // inherits it here rather than depending on who chose to compute a range.
     out.affine.capture_rotation = cal.capture_rotation;
+    out.affine.capture_scale = cal.capture_scale;
 
     if (sink != nullptr) {
         if (out.affine.valid) {

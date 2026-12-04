@@ -25,7 +25,18 @@ diff --git a/include/lvgl/drivers/display/lv_linux_drm.h b/include/lvgl/drivers/
 diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv_linux_drm.c
 --- a/src/drivers/display/drm/lv_linux_drm.c
 +++ b/src/drivers/display/drm/lv_linux_drm.c
-@@ -52,6 +52,7 @@
+@@ -34,6 +34,10 @@
+ #include <xf86drmMode.h>
+ #include <drm_fourcc.h>
+ 
++/* HelixScreen's render-scale blit (include/render_scale.h, src/platform/render_scale.cpp):
++ * the upscale and the rotation in one pass, where the desktop unit tests run it. */
++#include "render_scale.h"
++
+ #if LV_USE_LINUX_DRM_GBM_BUFFERS
+     #include <gbm.h>
+     #include <linux/dma-buf.h>
+@@ -52,6 +56,7 @@
  #endif
  
  #define BUFFER_CNT 2
@@ -33,7 +44,7 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
  
  /**********************
   *      TYPEDEFS
-@@ -90,6 +91,21 @@
+@@ -90,6 +95,21 @@
      uint64_t plane_rotation; /* DRM_MODE_ROTATE_* bitmask, 0 = unset */
      uint32_t preferred_hdisplay; /* requested hdisplay for mode override, 0 = unset (#766) */
      uint32_t preferred_vdisplay; /* requested vdisplay for mode override, 0 = unset (#766) */
@@ -55,7 +66,7 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
  #if LV_USE_LINUX_DRM_GBM_BUFFERS
      struct gbm_device * gbm_device;
  #endif
-@@ -188,7 +204,10 @@
+@@ -188,7 +208,10 @@
      drm_dev = (drm_dev_t *) lv_display_get_driver_data(disp);
      act_buf = lv_display_get_buf_active(disp);
  
@@ -67,7 +78,7 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
  
          for(i = 0; i < BUFFER_CNT; i++) {
              if(act_buf->unaligned_data == drm_dev->drm_bufs[i].map) {
-@@ -286,6 +305,51 @@
+@@ -286,6 +309,51 @@
      LV_LOG_INFO("DRM preferred mode set to %ux%u", (unsigned)hdisplay, (unsigned)vdisplay);
  }
  
@@ -119,35 +130,11 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
  uint64_t lv_linux_drm_get_plane_rotation_mask(lv_display_t * disp)
  {
      drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
-@@ -1310,8 +1374,113 @@
+@@ -1310,8 +1378,103 @@
      }
  }
  
 +#if !LV_USE_LINUX_DRM_GBM_BUFFERS
-+/* The upscale and the rotation happen in one pass from LVGL's logical canvas into the
-+ * dumb buffer, in src/platform/render_scale.cpp so the desktop unit tests run it. */
-+typedef struct {
-+    int32_t x1;
-+    int32_t y1;
-+    int32_t x2;
-+    int32_t y2;
-+} helix_render_rect_t;
-+typedef struct {
-+    const uint8_t * src;
-+    int32_t src_stride;
-+    helix_render_rect_t area;
-+    int quarter_turns;
-+    int32_t logical_w;
-+    int32_t logical_h;
-+    int32_t native_w;
-+    int32_t native_h;
-+    uint8_t * dst;
-+    int32_t dst_stride;
-+    uint32_t px_size;
-+    bool swap_rb;
-+    int32_t * col_scratch;
-+} helix_render_blit_t;
-+extern helix_render_rect_t helix_render_blit(const helix_render_blit_t * b);
 +
 +static void drm_render_note_area(drm_dev_t * drm_dev, const lv_area_t * area)
 +{
@@ -198,12 +185,24 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
 +        for(int i = 0; i < drm_dev->render_prev_cnt; i++) drm_render_blit_area(disp, drm_dev, &drm_dev->render_prev[i]);
 +        for(int i = 0; i < drm_dev->render_cur_cnt; i++) drm_render_blit_area(disp, drm_dev, &drm_dev->render_cur[i]);
 +    }
-+    lv_memcpy(drm_dev->render_prev, drm_dev->render_cur, sizeof(lv_area_t) * (size_t)drm_dev->render_cur_cnt);
-+    drm_dev->render_prev_cnt = drm_dev->render_cur_cnt;
-+    drm_dev->render_prev_full = drm_dev->render_cur_full;
++}
++
++/* After a frame's commit: this frame's areas become the ones the other buffer lacks,
++ * and that buffer is drawn next. A failed commit leaves the frame in the same buffer,
++ * whose previous areas are then unknown, so the next frame repaints all of it. */
++static void drm_render_after_commit(drm_dev_t * drm_dev, bool committed)
++{
++    if(committed) {
++        lv_memcpy(drm_dev->render_prev, drm_dev->render_cur, sizeof(lv_area_t) * (size_t)drm_dev->render_cur_cnt);
++        drm_dev->render_prev_cnt = drm_dev->render_cur_cnt;
++        drm_dev->render_prev_full = drm_dev->render_cur_full;
++        drm_dev->render_next ^= 1;
++    }
++    else {
++        drm_dev->render_prev_full = true;
++    }
 +    drm_dev->render_cur_cnt = 0;
 +    drm_dev->render_cur_full = false;
-+    drm_dev->render_next ^= 1;
 +}
 +#endif
 +
@@ -223,8 +222,10 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
 +            drm_render_present(disp, scaled);
 +            if(drm_dmabuf_set_plane(scaled, scaled->act_buf)) {
 +                LV_LOG_ERROR("Flush fail");
++                drm_render_after_commit(scaled, false);
 +                return;
 +            }
++            drm_render_after_commit(scaled, true);
 +            scaled->act_buf = NULL;
 +            return;
 +        }
@@ -233,7 +234,7 @@ diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv
      if(!lv_display_flush_is_last(disp)) return;
  
      LV_UNUSED(area);
-@@ -1414,6 +1583,10 @@
+@@ -1414,6 +1577,10 @@
      }
  
  #else /* dumb buffers */
