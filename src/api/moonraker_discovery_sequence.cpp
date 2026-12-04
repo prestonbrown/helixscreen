@@ -77,8 +77,9 @@ namespace helix {
 bool probe_snapshot_reachable(const std::string& snapshot_url) {
 #ifdef __ANDROID__
     if (needs_platform_tls(snapshot_url, HV_WITH_SSL)) {
-        // This runs on the WebSocket thread, so the bridge gets the probe's total
-        // budget as one deadline over connect, handshake and response. The
+        // The bridge gets the probe's total budget as one deadline over
+        // connect, handshake and response, which bounds the HTTP worker it runs
+        // on. The
         // platform bridge has no separate connect budget, and accepts any 2xx.
         std::string body;
         const bool ok =
