@@ -39,7 +39,7 @@ struct Separable {
     int64_t base;
 };
 
-/// The inverse of helix_render_rotate_area() for one pixel, as byte offsets into
+/// The inverse of helix::render_rotate_area() for one pixel, as byte offsets into
 /// the area's buffer. Panel (px, py) is display:
 ///   0: (px, py)   90: (lh-1-py, px)   180: (lw-1-px, lh-1-py)   270: (py, lw-1-px)
 Separable source_offsets(const helix_render_blit_t& b) {
@@ -82,14 +82,12 @@ extern "C" float helix_render_scale_for_density(int native_w, float ddpi) {
     return kCandidates[sizeof(kCandidates) / sizeof(kCandidates[0]) - 1];
 }
 
-extern "C" int32_t helix_render_native_to_logical(int32_t native, int32_t native_len,
-                                                  int32_t logical_len) {
+int32_t helix::render_native_to_logical(int32_t native, int32_t native_len, int32_t logical_len) {
     return static_cast<int32_t>(floor_div((2 * static_cast<int64_t>(native) + 1) * logical_len,
                                           2 * static_cast<int64_t>(native_len)));
 }
 
-extern "C" int32_t helix_render_native_start(int32_t logical, int32_t logical_len,
-                                             int32_t native_len) {
+int32_t helix::render_native_start(int32_t logical, int32_t logical_len, int32_t native_len) {
     // Smallest n with (n + 0.5) * L / N >= logical: n >= (2 * logical * N - L) / 2L.
     const int64_t num = 2 * static_cast<int64_t>(logical) * native_len - logical_len;
     const int64_t den = 2 * static_cast<int64_t>(logical_len);
@@ -97,8 +95,8 @@ extern "C" int32_t helix_render_native_start(int32_t logical, int32_t logical_le
     return static_cast<int32_t>(n < 0 ? 0 : n);
 }
 
-extern "C" void helix_render_rotate_area(helix_render_rect_t* area, int quarter_turns,
-                                         int32_t panel_w, int32_t panel_h) {
+void helix::render_rotate_area(helix_render_rect_t* area, int quarter_turns, int32_t panel_w,
+                               int32_t panel_h) {
     const helix_render_rect_t a = *area;
     switch (quarter_turns & 3) {
     case 1:
@@ -117,7 +115,7 @@ extern "C" void helix_render_rotate_area(helix_render_rect_t* area, int quarter_
 
 extern "C" helix_render_rect_t helix_render_blit(const helix_render_blit_t* b) {
     helix_render_rect_t panel = b->area;
-    helix_render_rotate_area(&panel, b->quarter_turns, b->logical_w, b->logical_h);
+    helix::render_rotate_area(&panel, b->quarter_turns, b->logical_w, b->logical_h);
 
     // Clip to the panel: an area LVGL hands over is inside it, but the table below
     // must never index past the scratch.
@@ -131,10 +129,10 @@ extern "C" helix_render_rect_t helix_render_blit(const helix_render_blit_t* b) {
         panel.y2 = b->logical_h - 1;
 
     helix_render_rect_t out{};
-    out.x1 = helix_render_native_start(panel.x1, b->logical_w, b->native_w);
-    out.x2 = helix_render_native_start(panel.x2 + 1, b->logical_w, b->native_w) - 1;
-    out.y1 = helix_render_native_start(panel.y1, b->logical_h, b->native_h);
-    out.y2 = helix_render_native_start(panel.y2 + 1, b->logical_h, b->native_h) - 1;
+    out.x1 = helix::render_native_start(panel.x1, b->logical_w, b->native_w);
+    out.x2 = helix::render_native_start(panel.x2 + 1, b->logical_w, b->native_w) - 1;
+    out.y1 = helix::render_native_start(panel.y1, b->logical_h, b->native_h);
+    out.y2 = helix::render_native_start(panel.y2 + 1, b->logical_h, b->native_h) - 1;
     if (out.x2 < out.x1 || out.y2 < out.y1)
         return out;
 
@@ -142,7 +140,7 @@ extern "C" helix_render_rect_t helix_render_blit(const helix_render_blit_t* b) {
     const int32_t width = out.x2 - out.x1 + 1;
     int32_t* col = b->col_scratch;
     for (int32_t i = 0; i < width; ++i) {
-        const int32_t px = helix_render_native_to_logical(out.x1 + i, b->native_w, b->logical_w);
+        const int32_t px = helix::render_native_to_logical(out.x1 + i, b->native_w, b->logical_w);
         col[i] = static_cast<int32_t>(off.col_mul * px);
     }
 
@@ -152,7 +150,7 @@ extern "C" helix_render_rect_t helix_render_blit(const helix_render_blit_t* b) {
     int32_t last_py = -1;
     const uint8_t* row_src = nullptr;
     for (int32_t y = out.y1; y <= out.y2; ++y, row_dst += b->dst_stride) {
-        const int32_t py = helix_render_native_to_logical(y, b->native_h, b->logical_h);
+        const int32_t py = helix::render_native_to_logical(y, b->native_h, b->logical_h);
         if (py != last_py) {
             row_src = b->src + off.row_mul * py + off.base;
             last_py = py;

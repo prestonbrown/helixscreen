@@ -36,15 +36,6 @@ float helix_render_scale_for_density(int native_w, float ddpi);
 /// One axis of the logical canvas: `native / scale`, rounded to the nearest pixel.
 int helix_render_logical_size(int native, float scale);
 
-/// The logical pixel a native pixel shows, nearest neighbour by pixel centres:
-/// floor((native + 0.5) * logical_len / native_len). Always in [0, logical_len).
-int32_t helix_render_native_to_logical(int32_t native, int32_t native_len, int32_t logical_len);
-
-/// The first native pixel that shows logical pixel `logical`; `logical_len` maps
-/// to `native_len`. Logical pixels [a, b] cover native [start(a), start(b + 1)), so
-/// neighbouring areas tile the panel with no gap and no overlap.
-int32_t helix_render_native_start(int32_t logical, int32_t logical_len, int32_t native_len);
-
 /// An inclusive rectangle, LVGL's lv_area_t layout.
 typedef struct {
     int32_t x1;
@@ -52,12 +43,6 @@ typedef struct {
     int32_t x2;
     int32_t y2;
 } helix_render_rect_t;
-
-/// Turns an area in display coordinates into panel coordinates, as
-/// lv_display_rotate_area() does for a panel `panel_w` x `panel_h` (unrotated).
-/// `quarter_turns` is lv_display_rotation_t (0 to 3).
-void helix_render_rotate_area(helix_render_rect_t* area, int quarter_turns, int32_t panel_w,
-                              int32_t panel_h);
 
 /// One flushed area, copied to the native framebuffer rotated and upscaled in a
 /// single pass. Nearest neighbour: each native pixel takes the logical pixel under
@@ -86,6 +71,21 @@ helix_render_rect_t helix_render_blit(const helix_render_blit_t* b);
 }
 
 namespace helix {
+
+/// The logical pixel a native pixel shows, nearest neighbour by pixel centres:
+/// floor((native + 0.5) * logical_len / native_len). Always in [0, logical_len).
+int32_t render_native_to_logical(int32_t native, int32_t native_len, int32_t logical_len);
+
+/// The first native pixel that shows logical pixel `logical`; `logical_len` maps
+/// to `native_len`. Logical pixels [a, b] cover native [start(a), start(b + 1)), so
+/// neighbouring areas tile the panel with no gap and no overlap.
+int32_t render_native_start(int32_t logical, int32_t logical_len, int32_t native_len);
+
+/// Turns an area in display coordinates into panel coordinates, as
+/// lv_display_rotate_area() does for a panel `panel_w` x `panel_h` (unrotated).
+/// `quarter_turns` is lv_display_rotation_t (0 to 3).
+void render_rotate_area(helix_render_rect_t* area, int quarter_turns, int32_t panel_w,
+                        int32_t panel_h);
 
 /// Percent values the render-scale setting accepts besides 0 (automatic).
 inline constexpr int kRenderScalePercentMin = 100;

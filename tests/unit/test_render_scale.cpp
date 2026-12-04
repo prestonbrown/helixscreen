@@ -74,16 +74,16 @@ TEST_CASE("Linux render scale: the environment, then the setting, then 1", "[ren
 
 TEST_CASE("Render scale axis maps tile the native axis with no gap or overlap", "[render_scale]") {
     // Literal maps: 2 logical over 3 native, and the 1.5x Fire HD 10 axis.
-    CHECK(helix_render_native_to_logical(0, 3, 2) == 0);
-    CHECK(helix_render_native_to_logical(1, 3, 2) == 1);
-    CHECK(helix_render_native_to_logical(2, 3, 2) == 1);
-    CHECK(helix_render_native_to_logical(0, 1200, 800) == 0);
-    CHECK(helix_render_native_to_logical(1, 1200, 800) == 1);
-    CHECK(helix_render_native_to_logical(2, 1200, 800) == 1);
-    CHECK(helix_render_native_to_logical(1199, 1200, 800) == 799);
-    CHECK(helix_render_native_start(1, 800, 1200) == 1);
-    CHECK(helix_render_native_start(2, 800, 1200) == 3);
-    CHECK(helix_render_native_start(799, 800, 1200) == 1198);
+    CHECK(helix::render_native_to_logical(0, 3, 2) == 0);
+    CHECK(helix::render_native_to_logical(1, 3, 2) == 1);
+    CHECK(helix::render_native_to_logical(2, 3, 2) == 1);
+    CHECK(helix::render_native_to_logical(0, 1200, 800) == 0);
+    CHECK(helix::render_native_to_logical(1, 1200, 800) == 1);
+    CHECK(helix::render_native_to_logical(2, 1200, 800) == 1);
+    CHECK(helix::render_native_to_logical(1199, 1200, 800) == 799);
+    CHECK(helix::render_native_start(1, 800, 1200) == 1);
+    CHECK(helix::render_native_start(2, 800, 1200) == 3);
+    CHECK(helix::render_native_start(799, 800, 1200) == 1198);
 
     struct Axis {
         int logical;
@@ -92,16 +92,16 @@ TEST_CASE("Render scale axis maps tile the native axis with no gap or overlap", 
     const Axis axes[] = {{800, 1200}, {1280, 1920}, {801, 1201}, {3, 7}, {5, 5}, {7, 10}, {1, 4}};
     for (const Axis& a : axes) {
         INFO(a.logical << " logical over " << a.native << " native");
-        CHECK(helix_render_native_start(0, a.logical, a.native) == 0);
-        CHECK(helix_render_native_start(a.logical, a.logical, a.native) == a.native);
+        CHECK(helix::render_native_start(0, a.logical, a.native) == 0);
+        CHECK(helix::render_native_start(a.logical, a.logical, a.native) == a.native);
         std::string bad;
         for (int l = 0; l < a.logical; ++l) {
-            const int lo = helix_render_native_start(l, a.logical, a.native);
-            const int hi = helix_render_native_start(l + 1, a.logical, a.native);
+            const int lo = helix::render_native_start(l, a.logical, a.native);
+            const int hi = helix::render_native_start(l + 1, a.logical, a.native);
             if (hi <= lo)
                 bad += " empty@" + std::to_string(l);
             for (int n = lo; n < hi; ++n) {
-                if (helix_render_native_to_logical(n, a.native, a.logical) != l)
+                if (helix::render_native_to_logical(n, a.native, a.logical) != l)
                     bad += " n" + std::to_string(n);
             }
         }
@@ -125,7 +125,7 @@ TEST_CASE("Render scale area rotation matches LVGL's rotated area", "[render_sca
     for (const Row& r : rows) {
         INFO(r.turns * 90 << " degrees");
         helix_render_rect_t a = r.in;
-        helix_render_rotate_area(&a, r.turns, 4, 6);
+        helix::render_rotate_area(&a, r.turns, 4, 6);
         CHECK(a.x1 == r.want.x1);
         CHECK(a.y1 == r.want.y1);
         CHECK(a.x2 == r.want.x2);
