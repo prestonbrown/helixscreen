@@ -16,6 +16,9 @@
      unreachable printer to it); primary_bind_text retitles it live. The status
      line (status_subject, and status_sub_subject under it) carries the step's
      time: ui_calibration_time.h's "Runs on its own" / "Needs you" lines.
+     settings_micro_hidden="1" hides the right label and the settings at
+     480x272, for a step whose settings only describe it (numbered steps, a
+     paragraph): the badges then lead the column.
      Sizes: calibration_wizard_tokens.xml (its intro block). -->
 <component>
   <api>
@@ -28,6 +31,7 @@
     <prop name="left_label_tag" type="string" default=""/>
     <prop name="right_label" type="string" default=""/>
     <prop name="right_label_tag" type="string" default=""/>
+    <prop name="settings_micro_hidden" type="int" default="0"/>
     <prop name="secondary_text" type="string" default=""/>
     <prop name="secondary_tag" type="string" default=""/>
     <prop name="secondary_callback" type="string" default=""/>
@@ -87,14 +91,24 @@
               scrollable="false">
         <bind_style_if_eq name="right_grow" subject="ui_is_portrait" ref_value="0"/>
         <bind_style_if_eq name="right_full" subject="ui_is_portrait" ref_value="1"/>
-        <cal_intro_section_label name="cal_intro_right_label" text="$right_label" text_tag="$right_label_tag"/>
-        <lv_obj name="cal_intro_settings"
+        <!-- The label and its settings, hidden together at 480x272 when the step
+             says its settings only describe it (settings_micro_hidden). -->
+        <lv_obj name="cal_intro_right_body"
                 width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-                style_border_width="0" flex_flow="column" scrollable="false"/>
-        <!-- Pushes the badges to the column's foot. -->
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <bind_flag_if cond="ui_breakpoint eq 0 and ${settings_micro_hidden}" flag="hidden"/>
+          <cal_intro_section_label name="cal_intro_right_label" text="$right_label" text_tag="$right_label_tag"/>
+          <lv_obj name="cal_intro_settings"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false"/>
+        </lv_obj>
+        <!-- Pushes the badges to the column's foot; with the settings hidden the
+             badges lead the column instead. -->
         <lv_obj width="1"
                 height="0" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                clickable="false"/>
+                clickable="false">
+          <bind_flag_if cond="ui_breakpoint eq 0 and ${settings_micro_hidden}" flag="hidden"/>
+        </lv_obj>
         <lv_obj name="cal_intro_badges"
                 width="100%" height="content" style_pad_all="0" style_pad_bottom="#space_xs" style_pad_gap="#space_sm"
                 style_bg_opa="0" style_border_width="0" flex_flow="row_wrap" scrollable="false" clickable="false"/>
