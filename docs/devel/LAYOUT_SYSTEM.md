@@ -1130,7 +1130,7 @@ while the layout is still an unedited default on a known grid. Both skip while e
 open. No published layout, an unreadable payload or a newer schema falls back to the
 generator default without a message; a successful seed toasts.
 
-**`import_layout`.** `include/panel_widget_config.h#import_layout` takes the
+**`import_layout`.** `src/layout/panel_widget_config.cpp#import_layout` takes the
 parsed payload and the importing screen's grid. The payload is checked in full first, so a
 refused import (non-positive grid axis, or no page keeping a known widget) changes and saves
 nothing. On success the layout is loaded as authored for its source grid and ported to the
