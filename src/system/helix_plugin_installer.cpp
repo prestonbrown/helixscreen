@@ -720,9 +720,7 @@ std::string proc_stat_start_ticks(const std::string& line) {
 std::string moonraker_process_identity(const std::string& proc_root) {
     std::vector<std::string> parts;
     for (const auto& proc : diag::select_moonraker_processes(diag::read_process_table(proc_root))) {
-        const bool moonraker = proc.cmdline.find("moonraker") != std::string::npos ||
-                               proc.cmdline.find("moonruster") != std::string::npos;
-        if (!moonraker || proc.cmdline.find("klippy") != std::string::npos) {
+        if (!diag::is_moonraker_server(proc.cmdline)) {
             continue;
         }
         const std::string start = proc_stat_start_ticks(
