@@ -15,7 +15,7 @@
     <px name="bt_start_button_h_large" value="72"/>
     <px name="bt_start_button_h_xlarge" value="80"/>
     <px name="bt_start_button_h_xxlarge" value="96"/>
-    <!-- Portrait: the belt-path sketch as a thumbnail beside the Sweep title. -->
+    <!-- Portrait: the start cards' pictures as thumbnails beside their titles. -->
     <px name="bt_sketch_thumb" value="110"/>
   </consts>
   <subjects>
@@ -43,17 +43,26 @@
     <style name="bt_card_beside" width="0" height="100%" flex_grow="1"/>
     <style name="bt_card_stacked" width="100%" height="0" flex_grow="1"/>
     <style name="bt_card_stacked_fit" width="100%" height="content" flex_grow="0"/>
-    <!-- The Sweep card's top: the sketch over the title in landscape, the sketch
-         beside the title and its description in portrait. -->
-    <style name="bt_sweep_top_column"
+    <!-- Each start card's top: its picture over the title in landscape, the picture
+         as a thumbnail beside the title and its description in portrait. -->
+    <style name="bt_card_top_column"
            width="100%" height="0" flex_grow="1" layout="flex" flex_flow="column" pad_row="#space_xs"/>
-    <style name="bt_sweep_top_row"
+    <style name="bt_card_top_row"
            width="100%" height="content" flex_grow="0" layout="flex" flex_flow="row" pad_column="#space_md"
            flex_cross_place="center"/>
     <style name="bt_sketch_fill" width="100%" height="0" flex_grow="1"/>
     <style name="bt_sketch_thumb" width="#bt_sketch_thumb" height="#bt_sketch_thumb" flex_grow="0"/>
-    <style name="bt_sweep_titles_full" width="100%" flex_grow="0"/>
-    <style name="bt_sweep_titles_beside" width="0" flex_grow="1"/>
+    <style name="bt_card_titles_full" width="100%" flex_grow="0"/>
+    <style name="bt_card_titles_beside" width="0" flex_grow="1"/>
+    <!-- The pluck animation keeps its own aspect, so in portrait it sits centred in
+         a framed square the size of the sketch, which draws the same frame. -->
+    <style name="bt_anim_box_fill"
+           width="100%" height="0" flex_grow="1" border_width="0" layout="flex" flex_flow="column"/>
+    <style name="bt_anim_box_thumb"
+           width="#bt_sketch_thumb" height="#bt_sketch_thumb" flex_grow="0" border_width="2" border_color="#border"
+           radius="#space_sm" layout="flex" flex_flow="column" flex_main_place="center" flex_cross_place="center"/>
+    <style name="bt_anim_fill" height="0" flex_grow="1"/>
+    <style name="bt_anim_fit" flex_grow="0"/>
     <style name="bt_main_full" width="100%" height="100%" flex_grow="1" pad_all="0"/>
     <style name="bt_main_side"
            width="#belt_sidebar_w" height="100%" flex_grow="0" pad_top="0" pad_bottom="0" pad_right="0"
@@ -238,8 +247,8 @@
               <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
               <bind_style_if name="bt_card_stacked_fit" cond="ui_is_portrait eq 1"/>
               <lv_obj name="bt_sweep_top" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
-                <bind_style_if name="bt_sweep_top_column" cond="ui_is_portrait eq 0"/>
-                <bind_style_if name="bt_sweep_top_row" cond="ui_is_portrait eq 1"/>
+                <bind_style_if name="bt_card_top_column" cond="ui_is_portrait eq 0"/>
+                <bind_style_if name="bt_card_top_row" cond="ui_is_portrait eq 1"/>
                 <!-- The sketch draws its own frame -->
                 <belt_path_sketch name="bt_sketch">
                   <bind_style_if name="bt_sketch_fill" cond="ui_is_portrait eq 0"/>
@@ -248,8 +257,8 @@
                 <lv_obj height="content"
                         style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
                         flex_flow="column" scrollable="false">
-                  <bind_style_if name="bt_sweep_titles_full" cond="ui_is_portrait eq 0"/>
-                  <bind_style_if name="bt_sweep_titles_beside" cond="ui_is_portrait eq 1"/>
+                  <bind_style_if name="bt_card_titles_full" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_card_titles_beside" cond="ui_is_portrait eq 1"/>
                   <text_heading text="Sweep"/>
                   <text_small width="100%"
                               text="The toolhead shakes along each belt path and the two responses are compared. Hands off."
@@ -278,14 +287,31 @@
                     style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
                     scrollable="false">
               <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
-              <bind_style_if name="bt_card_stacked" cond="ui_is_portrait eq 1"/>
-              <pluck_animation name="bp_start_anim" width="100%" height="0" flex_grow="1"/>
-              <text_heading text="Pluck"/>
-              <text_small width="100%"
-                          text="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."
-                          style_text_color="#text_muted">
-                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-              </text_small>
+              <bind_style_if name="bt_card_stacked_fit" cond="ui_is_portrait eq 1"/>
+              <lv_obj name="bp_start_top" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+                <bind_style_if name="bt_card_top_column" cond="ui_is_portrait eq 0"/>
+                <bind_style_if name="bt_card_top_row" cond="ui_is_portrait eq 1"/>
+                <lv_obj name="bp_start_anim_box" style_pad_all="0" style_bg_opa="0" scrollable="false" clickable="false">
+                  <bind_style_if name="bt_anim_box_fill" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_anim_box_thumb" cond="ui_is_portrait eq 1"/>
+                  <pluck_animation name="bp_start_anim" width="100%">
+                    <bind_style_if name="bt_anim_fill" cond="ui_is_portrait eq 0"/>
+                    <bind_style_if name="bt_anim_fit" cond="ui_is_portrait eq 1"/>
+                  </pluck_animation>
+                </lv_obj>
+                <lv_obj height="content"
+                        style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                        flex_flow="column" scrollable="false">
+                  <bind_style_if name="bt_card_titles_full" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_card_titles_beside" cond="ui_is_portrait eq 1"/>
+                  <text_heading text="Pluck"/>
+                  <text_small width="100%"
+                              text="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."
+                              style_text_color="#text_muted">
+                    <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                  </text_small>
+                </lv_obj>
+              </lv_obj>
               <text_small width="100%"
                           text="You pluck, quiet, about 2 min" style_text_color="#text_muted" long_mode="dots"/>
               <!-- Until the belts are named, A and B mean nothing on this printer -->
