@@ -99,6 +99,7 @@ WATCHDOG_EXTRA_OBJS := $(BUILD_DIR)/watchdog/config.o \
                        $(BUILD_DIR)/watchdog/drm_mode_matching.o \
                        $(BUILD_DIR)/watchdog/fbdev_size_helper.o \
                        $(BUILD_DIR)/watchdog/fbdev_signal_clear.o \
+                       $(BUILD_DIR)/watchdog/render_scale.o \
                        $(BUILD_DIR)/watchdog/pending_startup_warnings.o \
                        $(BUILD_DIR)/watchdog/log_redact.o \
                        $(BUILD_DIR)/watchdog/platform_info.o \
@@ -222,6 +223,11 @@ $(BUILD_DIR)/watchdog/drm_mode_matching.o: src/platform/display/drm_mode_matchin
 
 # Fbdev kernel-size helper (pure, referenced by display_backend_fbdev.cpp). Added for #766.
 $(BUILD_DIR)/watchdog/fbdev_size_helper.o: src/platform/display/fbdev_size_helper.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/watchdog
+	@echo "[CXX] $< (watchdog)"
+	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# Render-scale blit and logical size (called by the fbdev and DRM drivers and backends)
+$(BUILD_DIR)/watchdog/render_scale.o: src/platform/render_scale.cpp $(ABI_STAMP) | $(BUILD_DIR)/watchdog
 	@echo "[CXX] $< (watchdog)"
 	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 

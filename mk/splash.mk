@@ -89,6 +89,7 @@ SPLASH_EXTRA_OBJS := \
     $(BUILD_DIR)/splash/drm_mode_matching.o \
     $(BUILD_DIR)/splash/fbdev_size_helper.o \
     $(BUILD_DIR)/splash/fbdev_signal_clear.o \
+    $(BUILD_DIR)/splash/render_scale.o \
     $(BUILD_DIR)/splash/pending_startup_warnings.o \
     $(BUILD_DIR)/splash/log_redact.o \
     $(BUILD_DIR)/splash/platform_info.o \
@@ -155,6 +156,11 @@ $(BUILD_DIR)/splash/drm_mode_matching.o: src/platform/display/drm_mode_matching.
 
 # Fbdev kernel-size helper (pure, referenced by display_backend_fbdev.cpp). Added for #766.
 $(BUILD_DIR)/splash/fbdev_size_helper.o: src/platform/display/fbdev_size_helper.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+	@echo "[CXX] $< (splash)"
+	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# Render-scale blit and logical size (called by the fbdev and DRM drivers and backends)
+$(BUILD_DIR)/splash/render_scale.o: src/platform/render_scale.cpp $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
