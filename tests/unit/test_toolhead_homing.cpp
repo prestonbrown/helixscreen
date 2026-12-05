@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <optional>
+#include <string>
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
@@ -121,6 +122,20 @@ TEST_CASE("ensure_homed_then with HomingPolicy::Always homes an already-homed to
     CHECK_FALSE(ran);
     REQUIRE(error);
     CHECK(*error == MoonrakerErrorType::CONNECTION_LOST);
+}
+
+TEST_CASE("RehomeZ sends a full G28 when the toolhead is not homed", "[homing][toolhead]") {
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, false)) == "G28");
+}
+
+TEST_CASE("RehomeZ homes only Z when the toolhead is already homed", "[homing][toolhead]") {
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true)) == "G28 Z");
+}
+
+TEST_CASE("the other policies keep their homing commands", "[homing][toolhead]") {
+    CHECK(helix::homing_gcode(helix::HomingPolicy::IfNeeded, true) == nullptr);
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::IfNeeded, false)) == "G28");
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::Always, true)) == "G28");
 }
 
 TEST_CASE("ensure_homed_then's continuation is not refused as someone else's busy",

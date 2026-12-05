@@ -69,10 +69,19 @@ class AsyncLifetimeGuard;
  * for work whose result depends on Z still matching the bed: turning a bed
  * screw moves the bed under a homed Z without clearing `homed_axes`.
  *
+ * `HomingPolicy::RehomeZ` homes Z on every call but X and Y only when the
+ * toolhead is not fully homed: a full `G28` then, `G28 Z` once all three axes
+ * report homed. A screw turn changes only the bed height, so a re-probe has no
+ * reason to move X and Y again.
+ *
  * @warning Call from the main thread only — checks `toolhead_is_homed()`,
  * which reads an LVGL subject.
  */
-enum class HomingPolicy { IfNeeded, Always };
+enum class HomingPolicy { IfNeeded, Always, RehomeZ };
+
+/// The homing command @p policy sends, or nullptr when none is needed.
+/// @p all_homed is whether the toolhead reports X, Y and Z homed.
+[[nodiscard]] const char* homing_gcode(HomingPolicy policy, bool all_homed);
 
 void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::function<void()> then,
                        std::function<void(const MoonrakerError&)> on_error,
