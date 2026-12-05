@@ -59,11 +59,21 @@ float helix::printable_axis_span(float min, float max) {
 }
 
 float BuildVolume::printable_x() const {
-    return declared_bed_x > 0.0f ? declared_bed_x : printable_axis_span(x_min, x_max);
+    if (declared_bed_x > 0.0f) {
+        return declared_bed_x;
+    }
+    return nominal_x > 0.0f ? nominal_x : printable_axis_span(x_min, x_max);
 }
 
 float BuildVolume::printable_y() const {
-    return declared_bed_y > 0.0f ? declared_bed_y : printable_axis_span(y_min, y_max);
+    if (declared_bed_y > 0.0f) {
+        return declared_bed_y;
+    }
+    return nominal_y > 0.0f ? nominal_y : printable_axis_span(y_min, y_max);
+}
+
+float BuildVolume::printable_z() const {
+    return nominal_z > 0.0f ? nominal_z : z_max;
 }
 
 // ============================================================================
@@ -1939,6 +1949,26 @@ PrinterDetector::get_belt_tensioner(const std::string& printer_name) {
 
 bool PrinterDetector::klipper_hides_dot_dirs(const std::string& printer_name) {
     return printer_flag(printer_name, "klipper_hides_dot_dirs");
+}
+
+void PrinterDetector::apply_nominal_build_volume(const std::string& printer_name,
+                                                 BuildVolume& volume) {
+    const EntryPtr block = printer_member(printer_name, "build_volume");
+    if (block == nullptr || !block->is_object()) {
+        return;
+    }
+    const float x = helix::json_util::safe_float(*block, "x");
+    const float y = helix::json_util::safe_float(*block, "y");
+    const float z = helix::json_util::safe_float(*block, "z");
+    if (x <= 0.0f || y <= 0.0f || z <= 0.0f) {
+        spdlog::warn("[PrinterDetector] Ignoring build_volume for '{}': x, y and z must all be "
+                     "positive",
+                     printer_name);
+        return;
+    }
+    volume.nominal_x = x;
+    volume.nominal_y = y;
+    volume.nominal_z = z;
 }
 
 bool PrinterDetector::firmware_owns_error_heaters(const std::string& printer_name) {

@@ -1708,13 +1708,15 @@ nlohmann::json TelemetryManager::build_session_event() const {
             printer["kinematics"] = hw.kinematics();
         }
 
-        const auto& bv = hw.build_volume();
+        BuildVolume bv = hw.build_volume();
+        PrinterDetector::apply_nominal_build_volume(
+            get_printer_state().profile_state().printer_type(), bv);
         if (bv.x_max > 0 && bv.y_max > 0) {
             // Format as "XxYxZ" using integer dimensions
             std::string vol = std::to_string(static_cast<int>(bv.printable_x())) + "x" +
                               std::to_string(static_cast<int>(bv.printable_y()));
-            if (bv.z_max > 0) {
-                vol += "x" + std::to_string(static_cast<int>(bv.z_max));
+            if (bv.printable_z() > 0) {
+                vol += "x" + std::to_string(static_cast<int>(bv.printable_z()));
             }
             printer["build_volume"] = vol;
         }
@@ -2200,12 +2202,14 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             // Read from IMoonrakerAPI (not client): the build volume a later
             // configfile read sets lands in the main thread's discovery only
             auto* api = get_moonraker_api();
-            const auto& bv = api ? api->hardware().build_volume() : hw.build_volume();
+            BuildVolume bv = api ? api->hardware().build_volume() : hw.build_volume();
+            PrinterDetector::apply_nominal_build_volume(
+                get_printer_state().profile_state().printer_type(), bv);
             if (bv.x_max > 0 && bv.y_max > 0) {
                 json build_volume;
                 build_volume["x_mm"] = static_cast<int>(bv.printable_x());
                 build_volume["y_mm"] = static_cast<int>(bv.printable_y());
-                build_volume["z_mm"] = static_cast<int>(bv.z_max);
+                build_volume["z_mm"] = static_cast<int>(bv.printable_z());
                 event["build_volume"] = build_volume;
             }
 
