@@ -2553,6 +2553,7 @@ translations:
   High-temp: 'Высокотемп.'
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
+  Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
   Holds temperature better when the fan changes · +3 min: Лучше держит температуру при смене оборотов вентилятора · +3 мин

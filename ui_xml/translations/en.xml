@@ -2373,6 +2373,7 @@
   <translation tag="High-temp" en="High-temp"/>
   <translation tag="Hold anywhere to cancel" en="Hold anywhere to cancel"/>
   <translation tag="Hold slicer prints that do not fit" en="Hold slicer prints that do not fit"/>
+  <translation tag="Hold to stop" en="Hold to stop"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." en="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool."/>
   <translation tag="Holding nozzle at {} to purge previous filament." en="Holding nozzle at {} to purge previous filament."/>
   <translation tag="Holds temperature better when the fan changes · +3 min" en="Holds temperature better when the fan changes · +3 min"/>

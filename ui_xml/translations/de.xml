@@ -2373,6 +2373,7 @@
   <translation tag="High-temp" de="Hochtemperatur"/>
   <translation tag="Hold anywhere to cancel" de="Zum Abbrechen an beliebiger Stelle gedrückt halten"/>
   <translation tag="Hold slicer prints that do not fit" de="Slicer-Drucke zurückhalten, die nicht passen"/>
+  <translation tag="Hold to stop" de="Zum Stoppen gedrückt halten"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." de="Halten Sie {} vollständig an den Werkzeugkopf. Die Verriegelung rastet ein und es wird zum montierten Werkzeug."/>
   <translation tag="Holding nozzle at {} to purge previous filament." de="Düse wird bei {} gehalten, um vorheriges Filament auszuspülen."/>
   <translation tag="Holds temperature better when the fan changes · +3 min" de="Hält die Temperatur besser, wenn sich der Lüfter ändert · +3 Min."/>

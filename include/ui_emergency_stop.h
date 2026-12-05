@@ -104,6 +104,11 @@ static constexpr uint32_t kRestartFlagTimeout = EXTRA;
  */
 class EmergencyStopOverlay {
   public:
+    /// How long the lock screen's E-Stop must be held before it fires. A locked
+    /// screen guards against stray touches, and a confirmation dialog would open
+    /// behind the lock layer, so the hold is the confirmation.
+    static constexpr uint32_t kLockEstopHoldMs = 2000;
+
     /**
      * @brief Get singleton instance
      * @return Reference to the global EmergencyStopOverlay instance
@@ -347,6 +352,12 @@ class EmergencyStopOverlay {
     char recovery_code_buf_[64]{};
     helix::Subject recovery_has_code_{}; // 1=code present, 0=none (hides the label)
 
+    // Lock screen E-Stop hold: 0-100 percent of kLockEstopHoldMs, 0 when not held.
+    helix::Subject lock_estop_hold_progress_{};
+    // Main thread only, touched by the lock screen E-Stop's press events.
+    bool lock_hold_armed_ = false;
+    uint32_t lock_hold_start_tick_ = 0;
+
     bool subjects_initialized_ = false;
 
     // Holds taken through acquire_machine_busy(). Main thread only.
@@ -364,6 +375,10 @@ class EmergencyStopOverlay {
     // Event handlers
     void handle_click();
     void execute_emergency_stop();
+    void begin_lock_hold();
+    /// Advances the hold's fill; true when it completed and fired the stop.
+    bool advance_lock_hold();
+    void reset_lock_hold();
     void confirm_emergency_stop(); ///< Close the confirmation, then stop
     void show_confirmation_dialog();
     void dismiss_confirmation_dialog();
@@ -440,7 +455,9 @@ class EmergencyStopOverlay {
   private:
     // Static callbacks
     static void emergency_stop_clicked(lv_event_t* e);
-    static void lock_screen_estop_clicked(lv_event_t* e);
+    static void lock_screen_estop_pressed(lv_event_t* e);
+    static void lock_screen_estop_pressing(lv_event_t* e);
+    static void lock_screen_estop_released(lv_event_t* e);
     static void estop_dialog_cancel_clicked(lv_event_t* e);
     static void estop_dialog_confirm_clicked(lv_event_t* e);
     static void recovery_restart_klipper_clicked(lv_event_t* e);

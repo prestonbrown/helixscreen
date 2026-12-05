@@ -2373,6 +2373,7 @@
   <translation tag="High-temp" ja="高温"/>
   <translation tag="Hold anywhere to cancel" ja="どこかを長押ししてキャンセル"/>
   <translation tag="Hold slicer prints that do not fit" ja="合わないスライサーの印刷を保留"/>
+  <translation tag="Hold to stop" ja="長押しで停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ja="{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." ja="前のフィラメントをパージするためノズルを {} に保持しています。"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" ja="ファンが変わっても温度を保ちやすくなります · +3分"/>

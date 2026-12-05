@@ -2489,6 +2489,7 @@ translations:
   High-temp: 'Hochtemperatur'
   Hold anywhere to cancel: Zum Abbrechen an beliebiger Stelle gedrückt halten
   Hold slicer prints that do not fit: 'Slicer-Drucke zurückhalten, die nicht passen'
+  Hold to stop: Zum Stoppen gedrückt halten
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Halten Sie {} vollständig an den Werkzeugkopf. Die Verriegelung rastet ein und es wird zum montierten Werkzeug.
   Holding nozzle at {} to purge previous filament.: Düse wird bei {} gehalten, um vorheriges Filament auszuspülen.
   Holds temperature better when the fan changes · +3 min: Hält die Temperatur besser, wenn sich der Lüfter ändert · +3 Min.

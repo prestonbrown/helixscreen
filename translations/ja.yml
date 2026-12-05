@@ -2489,6 +2489,7 @@ translations:
   High-temp: '高温'
   Hold anywhere to cancel: どこかを長押ししてキャンセル
   Hold slicer prints that do not fit: '合わないスライサーの印刷を保留'
+  Hold to stop: 長押しで停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。'
   Holding nozzle at {} to purge previous filament.: 前のフィラメントをパージするためノズルを {} に保持しています。
   Holds temperature better when the fan changes · +3 min: ファンが変わっても温度を保ちやすくなります · +3分
