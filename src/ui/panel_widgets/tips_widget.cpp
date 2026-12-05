@@ -41,8 +41,9 @@ static constexpr uint32_t kTipRotationIntervalMs = 60000;
 
 static constexpr uint32_t kTipFadeDurationMs = 300;
 
-// How often an active widget asks Moonraker for a featured line
-static constexpr uint32_t kFeaturedPollIntervalMs = 15000;
+// Consecutive polls that found no featured record, shared by every instance: the
+// poll slows while no writer exists (featured_tip::poll_interval_ms).
+static int s_featured_misses = 0;
 
 // The featured line last shown or passed over, shared by every instance so a
 // recycled widget does not show it again.
@@ -201,8 +202,8 @@ void TipsWidget::on_activate() {
                       kTipRotationIntervalMs);
     }
     if (!featured_poll_timer_) {
-        featured_poll_timer_ =
-            lv_timer_create(featured_poll_timer_cb, kFeaturedPollIntervalMs, this);
+        featured_poll_timer_ = lv_timer_create(
+            featured_poll_timer_cb, featured_tip::poll_interval_ms(s_featured_misses), this);
     }
     poll_featured_tip();
 }
@@ -396,14 +397,27 @@ void TipsWidget::poll_featured_tip() {
     api->database_get_item(
         featured_tip::kNamespace, featured_tip::kKey,
         lifetime_.bg_cb("TipsWidget::featured_tip",
-                        [this](const nlohmann::json& value) { apply_featured_tip(value); }),
+                        [this](const nlohmann::json& value) {
+                            s_featured_misses = 0;
+                            set_featured_poll_interval();
+                            apply_featured_tip(value);
+                        }),
         // No featured line: Moonraker answers a missing key with an
         // error, which is the normal state without a writer, and
         // after a switch to a printer that has none.
         lifetime_.bg_cb("TipsWidget::featured_tip_missing", [this](const MoonrakerError& err) {
             spdlog::trace("[TipsWidget] No featured tip: {}", err.message);
+            ++s_featured_misses;
+            set_featured_poll_interval();
             drop_featured_tip();
         }));
+}
+
+void TipsWidget::set_featured_poll_interval() {
+    if (featured_poll_timer_) {
+        lv_timer_set_period(featured_poll_timer_,
+                            featured_tip::poll_interval_ms(s_featured_misses));
+    }
 }
 
 void TipsWidget::apply_featured_tip(const nlohmann::json& value) {

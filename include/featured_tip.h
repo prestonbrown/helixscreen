@@ -30,6 +30,16 @@ inline constexpr double kMaxAgeSeconds = 600.0;
 /// posting does not pin one line to the screen forever.
 inline constexpr double kReplaceMaxAgeSeconds = 7.0 * 24 * 3600;
 
+/// How long the tips widget waits before asking for the record again, after
+/// @p misses consecutive answers that the key does not exist. No writer is the
+/// normal state, and each miss is a line in Moonraker's log, so the wait doubles
+/// from kPollIntervalMs up to kMaxPollIntervalMs. A record that appears is shown
+/// at the next poll, so the cap is also the longest a new line waits; it stays
+/// well inside kMaxAgeSeconds, so a line found late is still fresh.
+inline constexpr uint32_t kPollIntervalMs = 15000;
+inline constexpr uint32_t kMaxPollIntervalMs = 300000;
+uint32_t poll_interval_ms(int misses);
+
 /// Tips-widget config key: true lets featured lines replace the tips while one
 /// is current; false (or absent) mixes each one in for a single rotation.
 inline constexpr const char* kConfigFeaturedOnly = "featured_only";

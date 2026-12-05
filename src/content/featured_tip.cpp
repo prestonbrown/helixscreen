@@ -65,4 +65,12 @@ const lv_font_t* fit_font(const std::string& text, const std::vector<const lv_fo
     return faces.empty() ? nullptr : faces.back();
 }
 
+uint32_t poll_interval_ms(int misses) {
+    uint64_t interval = kPollIntervalMs;
+    for (int i = 0; i < misses && interval < kMaxPollIntervalMs; ++i) {
+        interval *= 2;
+    }
+    return interval > kMaxPollIntervalMs ? kMaxPollIntervalMs : static_cast<uint32_t>(interval);
+}
+
 } // namespace helix::featured_tip

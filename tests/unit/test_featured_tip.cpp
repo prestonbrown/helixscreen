@@ -45,6 +45,24 @@ TEST_CASE("featured_tip: optional fields default when missing or mistyped", "[fe
     CHECK(tip->posted_at == 0.0);
 }
 
+TEST_CASE("featured_tip: the poll slows while no record exists and a late line is still fresh",
+          "[featured_tip][tips]") {
+    using namespace helix::featured_tip;
+    CHECK(poll_interval_ms(0) == kPollIntervalMs);
+    CHECK(poll_interval_ms(1) == 2 * kPollIntervalMs);
+    CHECK(poll_interval_ms(2) == 4 * kPollIntervalMs);
+    // Capped, however long the key stays missing, and never overflowing.
+    CHECK(poll_interval_ms(100) == kMaxPollIntervalMs);
+    // The cap is the longest a newly written line waits: it must still be fresh
+    // when found, even by a poll that just missed it.
+    CHECK(kMaxPollIntervalMs / 1000.0 < kMaxAgeSeconds);
+    uint32_t prev = 0;
+    for (int m = 0; m < 20; ++m) {
+        CHECK(poll_interval_ms(m) >= prev);
+        prev = poll_interval_ms(m);
+    }
+}
+
 TEST_CASE("featured_tip: freshness", "[featured_tip]") {
     featured_tip::FeaturedTip tip{"x", "t", "", "", 1000.0};
     CHECK(featured_tip::is_fresh(tip, 1000.0 + featured_tip::kMaxAgeSeconds));

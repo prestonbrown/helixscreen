@@ -79,6 +79,7 @@ class TipsWidget : public PanelWidget {
 
     static void tip_rotation_timer_cb(lv_timer_t* timer);
     static void featured_poll_timer_cb(lv_timer_t* timer);
+    void set_featured_poll_interval();
 };
 
 } // namespace helix
