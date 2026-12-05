@@ -736,7 +736,7 @@ void present_connection_failed(const std::string& title, const std::string& mess
     // Klipper prints from its own virtual SD card, so Moonraker's absence does not
     // stop a print; the last state the app saw says whether one is running.
     const bool printing =
-        get_printer_state().print_state().get_print_job_state() == PrintJobState::PRINTING;
+        get_printer_state().print_state().get_print_lifecycle() == PrintState::Printing;
     auto down_message = [printing](const char* text) {
         std::string m = text;
         if (printing) {
