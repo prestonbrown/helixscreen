@@ -93,7 +93,7 @@ static constexpr int kFillMaxSpoolImgPx = 120;
 /// the home tray's largest spool, so a fill tray's larger spools keep a badge
 /// that reads without covering the spool.
 static int lane_badge_px(int spool_size) {
-    return std::min(spool_size, helix::ui_px(kMaxSpoolImgPx)) * 2 / 5;
+    return std::min<int>(spool_size, helix::ui_px(kMaxSpoolImgPx)) * 2 / 5;
 }
 
 // Per-widget user data
@@ -1485,7 +1485,7 @@ static GridChoice plan_scroll(const GridInputs& in, const std::vector<UnitSpan>&
          {std::pair{1, true}, std::pair{2, true}, std::pair{1, false}, std::pair{2, false}}) {
         GridChoice c = type_on_rung(k, remaining);
         const helix::ui::AmsMiniGridMetrics m =
-            grid_metrics(in, titled, c, std::min(in.max_spool, helix::ui_px(kMaxSpoolImgPx)));
+            grid_metrics(in, titled, c, std::min<int>(in.max_spool, helix::ui_px(kMaxSpoolImgPx)));
         const int min_cell_w = std::max(text_cell_w(in, c), usable + m.badge_margin);
         c.plan = helix::ui::plan_ams_mini_scroll(unit_lanes, in.avail_h, min_cell_w, in.scrollbar_h,
                                                  usable, m);
