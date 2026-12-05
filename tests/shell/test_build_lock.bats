@@ -22,12 +22,16 @@ SHELL := /bin/bash
 OBJ_DIR ?= obj
 include mk/build-lock.mk
 now = $$(date +%s.%N)
-.PHONY: FORCE all t nested par clean
+.PHONY: FORCE all t nested par clean run
 ifndef _P2
 all bin/prog nested par: FORCE
 	@exec $(BUILD_LOCK_EXEC) $(MAKE) --no-print-directory _P2=1 $@
 clean:
 	@$(call build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _P2=1 $@
+run:
+	@$(MAKE) --no-print-directory all
+	@sh -c 'echo "app-start $(now) locks $$(find /proc/$$$$/fd -lname "*/.build-lock.*" 2>/dev/null | wc -l)"; \
+	  sleep $${APP:-0}; echo "app-end $(now)"' $(RUN_CLOSE)
 else
 all: bin/prog
 bin/prog: FORCE
@@ -102,6 +106,31 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     run cat "$W/b.out"
     contains "bin/prog for fbdev waits for .build-lock.fb_obj" "$output"
     not_before "$W/a.out" link-end "$W/b.out" build-start
+}
+
+@test "make run builds under the lock and the app it starts holds none" {
+    # The real run recipe builds through a sub-make and closes the lock's descriptors for the app.
+    grep -q '^	$(Q)$(MAKE) --no-print-directory all$' "$REPO/mk/rules.mk"
+    local close
+    close=$(sed -n 's/^	$(Q)$(TARGET) \([0-9>& -]*\)$/\1/p' "$REPO/mk/rules.mk")
+    [ -n "$close" ]
+    # Started from under a holder, the build passes through and the app still holds nothing.
+    run timeout 20 "$W/scripts/build-lock.sh" exec "$W/.build-lock.obj" outer -- \
+        make -s -C "$W" run RUN_CLOSE="$close"
+    [ "$status" -eq 0 ]
+    contains "build-end" "$output"
+    contains "locks 0" "$output"
+    # A build started while the app runs never waits on it.
+    APP=3 mk run RUN_CLOSE="$close" >"$W/a.out" 2>&1 &
+    local a=$! i=0
+    while ! grep -q app-start "$W/a.out" && [ "$i" -lt 50 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    HELIX_BUILD_LOCK_TIMEOUT=1 run mk bin/prog
+    wait "$a"
+    [ "$status" -eq 0 ]
+    lacks "waits for" "$output"
 }
 
 @test "a make reaching the exec point under its own lock does not wait on itself" {
