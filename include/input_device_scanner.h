@@ -140,6 +140,22 @@ std::optional<ScannedDevice> find_keyboard_device(const std::string& dev_base,
                                                   const std::string& exclude_vendor_product = "",
                                                   const std::vector<std::string>& blacklist = {});
 
+/// Linux evdev codes for the volume keys (linux/input-event-codes.h), spelled out
+/// so code that decodes them builds where that header is absent.
+inline constexpr int kKeyVolumeDown = 114;
+inline constexpr int kKeyVolumeUp = 115;
+
+/// Whether a device's sysfs key capability bitmap carries KEY_VOLUMEDOWN or
+/// KEY_VOLUMEUP.
+bool has_volume_keys(const std::string& key_caps);
+
+/// Scan /dev/input/event* for every readable device that has_volume_keys():
+/// a tablet's volume rocker, a media keyboard's consumer-control node. Any bus;
+/// the capability decides, never the name. Sorted by event number.
+std::vector<ScannedDevice> find_volume_key_devices();
+std::vector<ScannedDevice> find_volume_key_devices(const std::string& dev_base,
+                                                   const std::string& sysfs_base);
+
 /// Scan /dev/input/event* for USB HID keyboard-like devices suitable for barcode scanning.
 /// Returns ALL matching devices (USB/BT bus, has KEY_A, not a touchscreen).
 /// Prioritizes devices with "barcode"/"scanner" in name, then any other HID keyboard.

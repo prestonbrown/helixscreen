@@ -768,14 +768,30 @@ void DisplaySleepController::finish_owed_wake_frame() {
     spdlog::info("[DisplaySleep] Display woken from sleep, brightness restored to {}%", brightness);
 }
 
-bool DisplaySleepController::note_press(int x, int y) {
+bool DisplaySleepController::request_wake_for_press() {
     // The caller hides this press from LVGL, so it never reaches LVGL's activity clock;
     // m_wake_requested is how the next idle tick learns of it.
     if (!m_display_sleeping && !m_display_dimmed) {
         return false;
     }
     m_wake_requested = true;
+    return true;
+}
+
+bool DisplaySleepController::note_press(int x, int y) {
+    if (!request_wake_for_press()) {
+        return false;
+    }
     spdlog::info("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
+                 m_display_sleeping ? "sleeping" : "dimmed");
+    return true;
+}
+
+bool DisplaySleepController::note_key_press(const char* key) {
+    if (!request_wake_for_press()) {
+        return false;
+    }
+    spdlog::info("[DisplaySleep] Wake by {} while {}: swallowed until release", key,
                  m_display_sleeping ? "sleeping" : "dimmed");
     return true;
 }

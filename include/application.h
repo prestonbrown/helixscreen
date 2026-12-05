@@ -30,6 +30,10 @@
 namespace helix {
 class Config;
 }
+namespace helix::input {
+class VolumeKeyReader;
+} // namespace helix::input
+
 #if HELIX_HAS_PLUGINS
 namespace helix::plugin {
 class PluginHost;
@@ -123,6 +127,7 @@ class Application {
     // connection and the UI.
     void init_process_services();
     void init_sound_services();
+    void init_volume_keys();
     void init_monitoring_services();
 
     /// True from the moment the platform says the app is entering the
@@ -147,6 +152,8 @@ class Application {
 
     std::unique_ptr<DisplayManager> m_display;
     std::unique_ptr<helix::XmlHotReloader> m_hot_reloader;
+    /// Hardware volume keys on a framebuffer or DRM display; null elsewhere.
+    std::unique_ptr<helix::input::VolumeKeyReader> m_volume_keys;
 
     helix::Config* m_config = nullptr; // Singleton, not owned
     helix::CliArgs m_args;

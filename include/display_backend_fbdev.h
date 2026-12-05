@@ -64,6 +64,9 @@ class DisplayBackendFbdev : public DisplayBackend {
     std::vector<helix::InputWakeSource> input_wake_sources() const override {
         return input_wake_sources_.sources();
     }
+    void add_input_wake_source(lv_indev_t* indev, int fd) override {
+        input_wake_sources_.add(indev, fd);
+    }
     lv_indev_t* reopen_input_pointer() override;
     bool can_reopen_input_pointer() const override {
         return true;

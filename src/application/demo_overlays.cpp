@@ -23,6 +23,7 @@
 #include "ui_runout_guidance_modal.h"
 #include "ui_runout_other_head_modal.h"
 #include "ui_spaghetti_detection_modal.h"
+#include "ui_volume_hud.h"
 
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
@@ -545,6 +546,13 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // so no Load reaches the manual load there. This opens it on the active nozzle,
         // against the mock's heater: Heating, then the hand push.
         return helix::ui::GuidedLoadModal::show_manual(-1);
+    }
+
+    if (name == "volume-up" || name == "volume-down") {
+        // One press of a hardware volume key: the HUD on a desktop build, where
+        // no evdev volume rocker exists and the dummy SDL driver sends no keys.
+        helix::ui::VolumeHud::instance().step(name == "volume-up" ? 1 : -1);
+        return true;
     }
 
     if (name == "ams-error-toast") {

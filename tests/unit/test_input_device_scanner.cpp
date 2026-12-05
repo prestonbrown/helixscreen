@@ -11,6 +11,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <map>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -1033,4 +1034,26 @@ TEST_CASE("enumerate_usb_hid_devices returns devices with vendor/product IDs", "
         auto result = enumerate_usb_hid_devices(tree.dev_dir, tree.sysfs_dir);
         REQUIRE(result.empty());
     }
+}
+
+TEST_CASE("find_volume_key_devices picks devices by their volume key capability", "[input]") {
+    using helix::input::find_volume_key_devices;
+
+    MockInputTree tree("volume_keys");
+    tree.add_device(0, "mtk-pmic-keys", {{"key", caps_string({102, 116})}}, "0019");
+    tree.add_device(1, "generic ft5x06 (79)", {{"key", caps_string({330})}, {"abs", "3"}}, "0018");
+    tree.add_device(2, "mt6779-keypad", {{"key", caps_string({114, 115})}}, "0019");
+    tree.add_device(3, "USB Keyboard", {{"key", caps_string({30})}});
+    tree.add_device(4, "Consumer Control", {{"key", caps_string({115})}});
+    tree.add_device(5, "Volume Down Button", {{"key", caps_string({114})}}, "0019");
+
+    const auto found = find_volume_key_devices(tree.dev_dir, tree.sysfs_dir);
+    std::vector<int> events;
+    for (const auto& d : found) {
+        events.push_back(d.event_num);
+    }
+    CHECK(events == std::vector<int>{2, 4, 5});
+    REQUIRE_FALSE(found.empty());
+    CHECK(found.front().name == "mt6779-keypad");
+    CHECK(found.front().path == tree.dev_dir + "/event2");
 }

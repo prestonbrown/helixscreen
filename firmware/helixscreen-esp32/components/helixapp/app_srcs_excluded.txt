@@ -31,6 +31,7 @@ src/calibration/motor_ripple_plan.cpp  # not in the v1 Core+AMS cut
 src/calibration/motor_ripple_runner.cpp  # not in the v1 Core+AMS cut
 src/core/environment_config.cpp  # not in the v1 Core+AMS cut
 src/platform/input/keyboard_shortcuts.cpp  # not in the v1 Core+AMS cut
+src/platform/input/volume_key_reader.cpp  # not in the v1 Core+AMS cut
 src/mock/ripple_batch_source_mock.cpp  # not in the v1 Core+AMS cut
 src/remote/  # all 7 src/ files beneath
 src/update/timelapse_local_installer.cpp  # not in the v1 Core+AMS cut
@@ -350,6 +351,7 @@ src/ui/filament/ui_ams_tool_text.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_language_refresh.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_crash_report_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_fatal_error.cpp  # not in the v1 Core+AMS cut
+src/ui/notify/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_frequency_response_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_loader.cpp  # not in the v1 Core+AMS cut
 src/ui/printers/ui_overlay_printer_image_tagger.cpp  # compiled out by HELIX_HAS_IMAGE_TAGGER=0

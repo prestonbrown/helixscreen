@@ -143,6 +143,26 @@ TEST_CASE_METHOD(LVGLTestFixture, "a wake source whose fd closed is dropped, not
     wait.end();
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a disabled input device is not waited on while asleep",
+                 "[sleep][sleep_input_wait]") {
+    helix::main_loop_wake::drain();
+    FakeEvdev dev;
+    SleepInputWait wait;
+    wait.begin({dev.source()});
+    REQUIRE(dev.timer_paused());
+
+    // A disabled device is never read, so its pending input would answer every wait
+    // at once and spin the sleeping loop.
+    lv_indev_enable(dev.indev, false);
+    dev.touch();
+    wait.wait(0);
+    CHECK_FALSE(wait.wait(0));
+    CHECK(dev.reads == 0);
+    CHECK_FALSE(dev.timer_paused());
+    lv_indev_enable(dev.indev, true);
+    wait.end();
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a backend's wake sources forget a device LVGL deleted",
                  "[sleep][sleep_input_wait]") {
     helix::InputWakeSourceList list;

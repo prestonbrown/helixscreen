@@ -15,6 +15,7 @@
 #include "ui_panel_print_select.h"
 #include "ui_touch_calibration_overlay.h"
 #include "ui_update_notify_modal.h"
+#include "ui_volume_hud.h"
 #include "ui_wizard.h"
 #include "ui_wizard_language_chooser.h"
 #include "ui_wizard_touch_calibration.h"
@@ -30,6 +31,7 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
+#include "input_device_scanner.h"
 #include "lvgl_log_handler.h"
 #include "main_loop_heartbeat.h"
 #include "memory_monitor.h"
@@ -38,6 +40,7 @@
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
 #include "printer_state.h"
+#include "refresh_period_hold.h"
 #include "remote_screen_service.h"
 #include "runtime_config.h"
 #include "sound_manager.h"
@@ -46,6 +49,7 @@
 #include "system/telemetry_manager.h"
 #include "system/update_checker.h"
 #include "translation_loader.h"
+#include "volume_key_reader.h"
 #include "wifi_link_monitor.h"
 #include "wifi_manager.h"
 #include "wizard_config_paths.h"
@@ -377,6 +381,34 @@ void Application::init_sound_services() {
     if (SoundManager::instance().has_backend()) {
         get_printer_state().capabilities_state().set_sound_backend_available(true);
     }
+}
+
+void Application::init_volume_keys() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    // SDL delivers its own volume keys (application_sdl_shortcuts.cpp); reading the
+    // evdev nodes as well would step twice per press.
+    DisplayBackend* backend = m_display ? m_display->backend() : nullptr;
+    if (!backend || backend->type() == DisplayBackendType::SDL) {
+        return;
+    }
+    helix::ui::VolumeHud::instance().set_wake_check(
+        [this] { return m_display && m_display->note_wake_key("volume key"); });
+    m_volume_keys = std::make_unique<helix::input::VolumeKeyReader>(
+        [](int direction, int value) {
+            helix::ui::VolumeHud::instance().key_event(direction, value);
+        },
+        [] {
+            std::vector<std::string> paths;
+            for (const auto& device : helix::input::find_volume_key_devices()) {
+                paths.push_back(device.path);
+            }
+            return paths;
+        },
+        [backend](lv_indev_t* indev, int fd) { backend->add_input_wake_source(indev, fd); });
+    m_volume_keys->start();
+    // Its input device was made after the refresh pacing was applied to the others.
+    helix::apply_refresh_timing(m_display->refresh_timing());
+#endif
 }
 
 void Application::report_main_loop_stall(uint32_t stalled_ms) {

@@ -520,6 +520,52 @@ std::optional<ScannedDevice> find_keyboard_device() {
                                 read_device_blacklist_from_config());
 }
 
+bool has_volume_keys(const std::string& key_caps) {
+    return check_capability_bit(key_caps, kKeyVolumeDown) ||
+           check_capability_bit(key_caps, kKeyVolumeUp);
+}
+
+std::vector<ScannedDevice> find_volume_key_devices(const std::string& dev_base,
+                                                   const std::string& sysfs_base) {
+    std::vector<ScannedDevice> found;
+    auto dir = std::unique_ptr<DIR, decltype(&closedir)>(opendir(dev_base.c_str()), closedir);
+    if (!dir) {
+        spdlog::debug("[InputScanner] Cannot open {}", dev_base);
+        return found;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dir.get())) != nullptr) {
+        int event_num = -1;
+        if (strncmp(entry->d_name, "event", 5) != 0 ||
+            sscanf(entry->d_name, "event%d", &event_num) != 1 || event_num < 0) {
+            continue;
+        }
+
+        std::string device_path = dev_base + "/" + entry->d_name;
+        if (access(device_path.c_str(), R_OK) != 0) {
+            continue;
+        }
+
+        if (!has_volume_keys(read_sysfs_capability(sysfs_base, event_num, "key"))) {
+            continue;
+        }
+
+        std::string name = read_device_name(sysfs_base, event_num);
+        spdlog::trace("[InputScanner] Found volume keys: {} ({})", device_path, name);
+        found.push_back(ScannedDevice{device_path, name, event_num});
+    }
+
+    std::sort(found.begin(), found.end(), [](const ScannedDevice& a, const ScannedDevice& b) {
+        return a.event_num < b.event_num;
+    });
+    return found;
+}
+
+std::vector<ScannedDevice> find_volume_key_devices() {
+    return find_volume_key_devices("/dev/input", "/sys/class/input");
+}
+
 std::vector<ScannedDevice> find_hid_keyboard_devices(const std::string& dev_base,
                                                      const std::string& sysfs_base,
                                                      const std::vector<std::string>& blacklist) {

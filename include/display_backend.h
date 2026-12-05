@@ -486,6 +486,14 @@ class DisplayBackend {
         return {};
     }
 
+    /// Adds @p indev, read from @p fd, to input_wake_sources() until LVGL deletes it:
+    /// an input device opened outside the backend (the volume keys). A backend
+    /// without wake sources ignores it.
+    virtual void add_input_wake_source(lv_indev_t* indev, int fd) {
+        (void)indev;
+        (void)fd;
+    }
+
     /// Whether reopen_input_pointer() can ever bring a pointer back. DisplayManager
     /// arms its retry only on a backend that says yes.
     virtual bool can_reopen_input_pointer() const {

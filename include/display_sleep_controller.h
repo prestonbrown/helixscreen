@@ -112,6 +112,10 @@ class DisplaySleepController {
     /// lifts (helix::WakeTouchLatch).
     bool note_press(int x, int y);
 
+    /// A hardware key outside LVGL's input (a volume key) was pressed: the key
+    /// counterpart of note_press(), which @p key names in the log.
+    bool note_key_press(const char* key);
+
     /// LVGL deleted the touch pointer. Under panel power-off that asks for a wake, so the
     /// panel powers on and a touch controller it powers can return, and the wake ends
     /// power-off for the session (helix::pointer_loss_ends_power_off).
@@ -127,6 +131,9 @@ class DisplaySleepController {
     friend class ::DisplayManagerTestAccess;
 
     void enter_sleep(int timeout_sec);
+
+    /// While asleep or dimmed: asks the next tick to wake and returns true.
+    bool request_wake_for_press();
 
     /// Undoes enter_sleep()'s panel output (unblank / power on / overlay removal), before
     /// the post-wake repaint so the framebuffer is ready when LVGL paints.

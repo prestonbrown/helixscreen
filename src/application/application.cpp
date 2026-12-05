@@ -209,6 +209,7 @@
 #include "theme_manager.h"
 #include "u1_stock_detection_source.h"
 #include "upgrade_banner.h"
+#include "volume_key_reader.h"
 #include "wifi_link_monitor.h"
 #include "wifi_manager.h"
 
@@ -733,6 +734,7 @@ int Application::run(int argc, char** argv) {
         shutdown();
         return 1;
     }
+    init_volume_keys();
 
     // Post-UI safety net: phases 11-16b run finalize_setup,
     // overlay construction, and the first synchronous render. Any std::exception

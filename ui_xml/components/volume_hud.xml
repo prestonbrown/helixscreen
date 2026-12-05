@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- The volume HUD a hardware volume key raises: speaker icon, level bar and
+       percent, on a card floating at the top of lv_layer_top(). VolumeHud
+       builds it on a press and deletes it after the fade, so it never sits
+       hidden in the tree. Nothing in it is clickable: touches pass through to
+       the screen underneath.
+       The icon goes to volume_off at 0% or with sounds switched off, since a
+       press then plays nothing. -->
+  <view name="volume_hud"
+        extends="ui_card" width="40%" height="content" align="top_mid" y="#space_2xl" style_shadow_width="#space_2xl"
+        style_shadow_spread="#space_xs" style_shadow_opa="120" style_shadow_offset_y="#space_xs" flex_flow="row"
+        style_flex_main_place="start" style_flex_cross_place="center">
+    <icon name="volume_hud_icon_off" src="volume_off" size="sm" variant="muted" clickable="false">
+      <bind_flag_if cond="settings_volume gt 0 and settings_sounds_enabled eq 1" flag="hidden"/>
+    </icon>
+    <icon name="volume_hud_icon_low" src="volume_low" size="sm" clickable="false">
+      <bind_flag_if cond="settings_volume eq 0 or settings_volume ge 50 or settings_sounds_enabled eq 0" flag="hidden"/>
+    </icon>
+    <icon name="volume_hud_icon_high" src="volume_high" size="sm" clickable="false">
+      <bind_flag_if cond="settings_volume lt 50 or settings_sounds_enabled eq 0" flag="hidden"/>
+    </icon>
+    <progress_bar name="volume_hud_bar" flex_grow="1" bind_value="settings_volume" clickable="false"/>
+    <text_body name="volume_hud_percent" bind_text="settings_volume" bind_text-fmt="%d%%" clickable="false"/>
+  </view>
+</component>
