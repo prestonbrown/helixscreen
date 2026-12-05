@@ -80,9 +80,11 @@ ifneq ($(YOCTO_BUILD),yes)
 		touch "$(DEPS_CHECKED_MARKER)"; \
 	fi
 endif
-	@# Auto-parallelize: add a -j unless bounded -jN already set
+	@# Auto-parallelize: add a -j unless bounded -jN already set. Phase 2 builds
+	@# `all` alone, under the object directory's lock (mk/build-lock.mk); the
+	@# other goals (a `make all t` run's shards) run in this make once it ends.
 	@if echo "$(MAKEFLAGS)" | grep -q 'jobserver'; then \
-		exec $(MAKE) _PARALLEL_CHECKED=1 $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 $@; \
 	else \
 		j=$(JOBS_SH); \
 		if echo "$(MAKEFLAGS)" | grep -q 'j'; then \
@@ -90,7 +92,7 @@ endif
 			echo "$(YELLOW)$(BOLD)⚠️  'make -j' (unlimited) detected - auto-fixing to -j$$j$(RESET)"; \
 			echo ""; \
 		fi; \
-		exec $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $@; \
 	fi
 else
 # Phase 2: Actual build (only runs when _PARALLEL_CHECKED is set)
@@ -160,7 +162,7 @@ endif
 # never write the same file, and the trap removes it when the link fails or is
 # interrupted. The expansion is one shell command list; a recipe appends its
 # own `|| { ...; exit 1; }`.
-atomic-link = tmp='$(dir $@).$(notdir $@).link.'$$$$; \
+atomic-link = $(build_lock_link) tmp='$(dir $@).$(notdir $@).link.'$$$$; \
 	trap 'rm -f "$$tmp"' EXIT; trap 'exit 1' INT TERM HUP; \
 	$(1) -o "$$tmp" $(2) && mv -f "$$tmp" '$@'
 
@@ -530,14 +532,24 @@ $(OBJ_DIR)/assets/fonts/%.o: assets/fonts/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_S
 	}
 	$(call emit-compile-command,$(call FONT_COMPILE),$<,$@)
 
-# Run the prototype
-run: $(TARGET)
+# Run the prototype. A sub-make builds it, under the build lock (mk/build-lock.mk)
+# for the build alone, and the app runs with the lock's descriptors (5-8,
+# scripts/build-lock.sh) closed, so an app left open never holds up the next
+# make in this tree, even when `make run` starts under a build that holds it.
+run:
+	$(Q)$(MAKE) --no-print-directory all
 	$(ECHO) "$(CYAN)Running UI prototype...$(RESET)"
-	$(Q)$(TARGET)
+	$(Q)$(TARGET) 5>&- 6>&- 7>&- 8>&-
 
 # Clean build artifacts
 # Note: Libraries are built in-tree (lib/*/), then copied to $(BUILD_DIR)/lib/
 # Clean removes both the output directory AND the in-tree build artifacts
+# It runs under the object directory's build lock (mk/build-lock.mk), so it
+# waits for a build there and a build waits for it.
+ifndef _OBJ_LOCKED
+clean:
+	@$(call build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 clean:
 	$(ECHO) "$(YELLOW)Cleaning build artifacts...$(RESET)"
 	$(Q)if [ -d "$(BUILD_DIR)" ]; then \
@@ -562,6 +574,7 @@ ifneq ($(UNAME_S),Darwin)
 		echo "$(YELLOW)→ Cleaning wpa_supplicant...$(RESET)"; \
 		$(MAKE) -C $(WPA_DIR)/wpa_supplicant clean; \
 	fi
+endif
 endif
 
 # Deep clean - reset to fresh checkout state

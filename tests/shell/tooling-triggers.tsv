@@ -32,6 +32,7 @@ tests/shell/test_audit_codebase_staged_content.bats	scripts/audit_codebase.sh
 tests/shell/test_bats_inert_assertions_gate.bats	scripts/check_bats_inert_assertions.py scripts/qc/bats_inert.sh scripts/quality-checks.sh scripts/staged_content.py
 tests/shell/test_build_flags_stamp.bats	Makefile mk/rules.mk
 tests/shell/test_build_hosts_config.bats	mk/remote.mk scripts/lib/build_hosts.sh scripts/remote-build.sh
+tests/shell/test_build_lock.bats	mk/build-lock.mk mk/rules.mk mk/tests.mk scripts/bin-snapshot.sh scripts/build-lock.sh
 tests/shell/test_build_provenance.bats	.github/workflows/release.yml mk/cross.mk mk/pi-dual-link.mk mk/remote.mk mk/rules.mk scripts/gen-git-hash.sh
 tests/shell/test_cached_widget_pointers_gate.bats	scripts/check_cached_widget_pointers.py scripts/ratchet.py
 tests/shell/test_ccache_shared_config.bats	scripts/ccache-shared-config.sh
@@ -115,7 +116,7 @@ tests/shell/test_json_const_subscript_gate.bats	scripts/check_subscription_null_
 tests/shell/test_json_dump_utf8_gate.bats	scripts/check_source_rules.py scripts/source_strip.py
 tests/shell/test_keep_unchanged_mtimes.bats	Makefile mk/deps.mk scripts/keep-unchanged-mtimes.sh
 tests/shell/test_l081_gate.bats	scripts/check_l081_anti_pattern.py scripts/source_strip.py scripts/staged_content.py
-tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh
+tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh scripts/lib/stop_procs.sh
 tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py tests/ui/ ui_xml/ src/ include/
 tests/shell/test_latest_green_sha.bats	scripts/latest-green-sha.sh scripts/gate_select.py
 tests/shell/test_lfs_sites_gate.bats	mk/patches.mk mk/rules.mk patches/lvgl-drm-mmap64.patch scripts/check_lfs_sites.py
@@ -212,7 +213,7 @@ tests/shell/test_teardown_worktree_recovery.bats	lib/glm lib/helix-xml lib/lua l
 tests/shell/test_telemetry_pull_args.bats	scripts/telemetry-pull.sh tests/shell/helpers.bash
 tests/shell/test_telemetry_pull_download.bats	scripts/telemetry-pull.sh tests/shell/helpers.bash
 tests/shell/test_telemetry_update_printer_db.bats	scripts/telemetry-update-printer-db.py
-tests/shell/test_test_host_run_lock.bats	scripts/diff_base.py scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/mutate_diff.py scripts/test-host-run.sh tests/shell/test_host_run_drop.bash	mk/tests.mk
+tests/shell/test_test_host_run_lock.bats	scripts/diff_base.py scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/mutate_diff.py scripts/test-host-run.sh tests/shell/test_host_run_drop.bash	mk/tests.mk scripts/lib/stop_procs.sh
 tests/shell/test_test_host_run_mirror.bats	lib/lvgl scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/plugin-host-matrix.sh scripts/test-host-run.sh tests/shell/test_host_run_drop.bash
 tests/shell/test_test_host_setup.bats	scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/test-host-setup.sh
 tests/shell/test_test_tmp_paths_gate.bats	scripts/check_test_tmp_paths.py scripts/qc/_lib.sh scripts/qc/test_tmp_paths.sh scripts/quality-checks.sh scripts/source_strip.py scripts/staged_content.py

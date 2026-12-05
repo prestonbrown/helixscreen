@@ -918,6 +918,39 @@ make libs-clean     # Clean all library artifacts at once
 
 The link also compiles in `helix_build_tree_stamp`, the output of `scripts/tree_stamp.sh` taken when the test build's make starts, before anything compiles: the HEAD commit and a hash of every file the binary is built from whose content differs from it, tracked or untracked. "Built from" is the list `scripts/test_link_sources.py` derives from the link's objects and their `.d` files (`$(OBJ_DIR)/<binary>.stamp-paths`), so an app-only source such as `src/main.cpp` never marks the binary stale. At startup the binary runs `scripts/tree_stamp.sh --paths <that list> <that commit>` from its working directory and prints `WARNING: helix-tests is stale` when the answer differs, so running `./build/bin/helix-tests` after an edit without `make test` says so instead of quietly reporting the previous build's results. Measuring against the recorded commit keeps a commit of already-built edits from reading as stale. A source saved while the build ran leaves the binary stamped with the tree as the build started, and the link dates the binary back so the next `make test` relinks it. The stamp never forces a relink by itself, and `tree_stamp.sh` never writes the index (a refresh there would take `index.lock` in a shared tree). `HELIX_TESTS_NO_STALE_CHECK=1` skips the check, and `mk/tests.mk` exports it for every run make starts. `helix-screen` carries no stamp: its link rule is shared by every cross and packaging target, and `scripts/check_link_parity.py` requires the fbdev and EGL variant links to carry every object the main link has.
 
+### The build lock
+
+Two makes in one tree take turns where they would collide, through exclusive flock(1) locks on files beside the tree, `.build-lock.<path, / as _>` (gitignored; `mk/build-lock.mk`, `scripts/build-lock.sh`). A container that mounts the tree locks the same files.
+
+| Lock | Held by |
+|---|---|
+| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts; the re-execs of the goals that compile outside those (`moonraker-inspector`, `validate-xml-constants`, `validate-xml-attrs`, the `asan-app`/`tsan-app` builds); `clean` and `clean-tests`. A dual link (`pi-both`, `pi32-both`, `x86-both`) writes the fbdev build's binary, symbols and strip, so its Phase 2 also takes that build's object directory lock (`build/<platform>-fbdev/obj`), always after its own: two makes take the pair in one order |
+| one per binary (`build/bin/helix-tests`, `build/bin/helix-screen`, ...) | its link (`atomic-link`) |
+
+A run takes no lock. Every recipe that runs a test binary (the sweeps and their case selection, `t`, the tag targets, `suite-report`, `test-order-dependence`, the sanitizer runs, `cov-run`) runs a snapshot of it, a hard link under `<bin dir>/.runs/<pid namespace>_<shell pid>/` (`scripts/bin-snapshot.sh`; a reflink copy where a hard link fails). A link writes a new file and renames it into place, so the snapshot keeps the old binary whole: a relink in the middle of a sweep never hands its later shards a different binary, and no compile or link waits on a run. The run's shell drops its snapshot when it ends; the next snapshot, and `make clean-tests`, remove those of shells that no longer run, and any older than a day. A test that starts the binary again (`/proc/self/exe`) starts the snapshot. The app runs (`test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app`, `make run`) use the binary directly: the app finds its data root from its own path (`resolve_data_root_from_exe` strips `/build/bin`), which a snapshot under `.runs/` would break. `make run` builds through a sub-make (`make all`), which holds the lock for the build alone, and starts the app with the lock's descriptors (5-8) closed, so an app left open never holds up the next make, even when `make run` itself starts under a build that holds the lock.
+
+`make all t` builds `all` under the lock, and its Phase 2 builds `all` alone; `t` runs in the outer make after the lock is gone. `make land-gate`'s lanes overlap as before: the app lane and the C++ lane already build one after the other, and the runs take no lock.
+
+A lock is a descriptor (one of 5-8: the jobpool daemon closes 3-9 when it starts, and jobpool uses 9 for a lock of its own), so everything make starts under it inherits it and it lasts until the last of those exits: a make killed outright still holds it through the compilers it left running. Python's subprocess closes inherited descriptors by default, so what a Python harness starts (xdist workers, the tests/ui app, mutate_diff's suite runs) never holds a lock. A make that already inherits the lock, a sub-make reaching the exec point again, passes straight through. The Phase 1 recipe runs alone in make's implicit job slot, so a make waiting there holds no jobserver token. A dry run (`-n`, `-q`) never waits.
+
+A wait prints one line naming the live holders (each process with the lock, by pid and command), repeated every `HELIX_BUILD_LOCK_REPEAT` seconds (300):
+
+```
+[22:36:18] make: make t waits for .build-lock.build_obj, held by 561631 (make), 561702 (clang++) and 14 more; HELIX_BUILD_LOCK_TIMEOUT=<s> gives up, HELIX_BUILD_LOCK=0 skips it
+```
+
+`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and without flock(1), without `/proc/<pid>/fd` (macOS, bash 3.2), or with a lock file this user cannot open (left by a root build) a build warns once and runs unlocked.
+
+What the lock covers, and what it does not:
+
+| Covered | Not covered |
+|---|---|
+| the Phase 2 build of each object directory | `compile-prereqs` (the commit hook and the land gate's `no-mocks` step reach it; it builds libhv and writes stamps unlocked, as before) |
+| every link | an object named as the goal (`make build/obj/src/x.o`) |
+| the XML tools and the sanitizer app builds | anything started from Python, which never inherits the lock |
+| `clean`, `clean-tests` | the order of `make all install`, `strip` or `symbols`, which is make's own as before |
+| runs, through snapshots rather than the lock | `make clean` under a running sweep: it removes `build/` and the snapshots in it |
+
 ### What a landing gate runs
 
 `make land-gate` runs what a change can reach (#2004). The full C++ suite and every bats

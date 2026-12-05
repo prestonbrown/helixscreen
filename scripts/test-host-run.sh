@@ -140,6 +140,8 @@ fi
 
 # shellcheck source-path=SCRIPTDIR source=lib/build_hosts.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/build_hosts.sh"
+# The stopping rule job_kill_snippet ships into the container.
+STOP_PROCS_LIB="$(dirname "${BASH_SOURCE[0]}")/lib/stop_procs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/ccache_shared.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/ccache_shared.sh"
 
@@ -692,20 +694,8 @@ clone_mutate_checkout() {
 # environment and no cwd, so it never counts. No single quote: the container
 # half is itself single-quoted.
 #
-# A make gets its TERM only while no process of the job is its child. TERM'd,
-# make kills its children itself and then waits for them, returning each one's
-# jobserver token as it reaps it; and make 4.3 resets SIGTERM to its default
-# at the top of that handler and unblocks the fatal signals after every reap,
-# so a second TERM reaching it meanwhile kills it at once, with the tokens of
-# the children not reaped yet. A second TERM always can: a parent make forwards
-# its own to a sub-make in the same pass as this loop's TERM to it. A make
-# that gets no TERM leaves through die(2) once its children have died, which
-# returns every token; a make with no children holds none, so its TERM is safe.
-# A make whose only children are ones this cannot see (no tag, another cwd)
-# reads as childless, is TERM'd, and forwards the TERM to them itself.
-# No make here runs with -k: one that did would start new jobs after its
-# children died, and every round would only TERM those, so it would run
-# until the grace KILL and lose its tokens that way.
+# The stopping rule, a make TERM'd only once it has no child left, is
+# scripts/lib/stop_procs.sh, which land-gate.sh's stop_lanes shares.
 job_kill_snippet() {
     cat <<'SNIPPET'
 # An empty <dir> matches by tag alone.
@@ -717,33 +707,11 @@ pids() {
       [ -z "$dir" ] || find /proc/[0-9]*/cwd -maxdepth 0 \( -lname "$dir" -o -lname "$dir/*" -o -lname "$w*" \) 2>/dev/null | cut -d/ -f3
     } | sort -un
 }
-# comm and ppid of $1: /proc/<pid>/stat reads "pid (comm) state ppid ...".
-stat_of() {
-    s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
-    comm=${s#*(}; comm=${comm%%)*}
-    rest=${s##*) }; set -- $rest; ppid=$2
-}
-# $1 gets its TERM this round unless it is a make with a child still to be killed.
-term_ok() {
-    stat_of "$1" || return 1
-    case "$comm" in make | gmake) ;; *) return 0 ;; esac
-    case "$parents" in *" $1 "*) return 1 ;; esac
-    return 0
-}
-sent=" " t=0 n=0
-while p=$(pids) && [ -n "$p" ]; do
-    parents=" "
-    for i in $p; do stat_of "$i" && parents="$parents$ppid "; done
-    for i in $p; do
-        if [ "$t" -ge "$grace" ]; then kill -KILL "$i" 2>/dev/null
-        else case "$sent" in *" $i "*) ;; *) term_ok "$i" || continue
-                kill -TERM "$i" 2>/dev/null; sent="$sent$i "; n=$((n + 1)) ;; esac
-        fi
-    done
-    if [ "$t" -ge $((grace + 10)) ]; then echo "✗ still running in the container after ${t}s:" $p >&2; exit 1; fi
-    sleep 1; t=$((t + 1))
-done
-[ "$n" -eq 0 ] || echo "→ stopped $n process(es) of $tag in the container"
+SNIPPET
+    cat "$STOP_PROCS_LIB"
+    cat <<'SNIPPET'
+stop_procs "$grace" || exit 1
+[ "$stop_procs_stopped" -eq 0 ] || echo "→ stopped $stop_procs_stopped process(es) of $tag in the container"
 ' helix-job-kill "$2" "$3" "$4"
 }
 SNIPPET

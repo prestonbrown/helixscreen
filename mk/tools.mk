@@ -39,7 +39,7 @@ endif
 $(MOONRAKER_INSPECTOR): $(LIBHV_LIB) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS) -o $@ $(INSPECTOR_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS),$(INSPECTOR_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -131,7 +131,7 @@ VALIDATE_XML_LDFLAGS := $(LDFLAGS)
 $(VALIDATE_XML_BIN): $(TARGET) $(VALIDATE_XML_OBJ)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS) -o $@ $(VALIDATE_XML_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS),$(VALIDATE_XML_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -157,7 +157,12 @@ endif
 # the app and use `helix-screen ctl <cmd>` / `helix-screen repl` instead.
 tools: moonraker-inspector validate-xml-constants validate-xml-attrs
 
-# Individual tool targets
+# Individual tool targets. Each builds into the object directory outside the
+# Phase 1 re-exec, so it re-execs under the directory's lock (mk/build-lock.mk).
+ifndef _OBJ_LOCKED
+moonraker-inspector validate-xml-constants validate-xml-attrs:
+	@$(call build_lock_exec,$(OBJ_DIR),make $@) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 moonraker-inspector: $(MOONRAKER_INSPECTOR)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(MOONRAKER_INSPECTOR) <ip_address> [port] [options]$(RESET)"
 	$(ECHO) "$(CYAN)Example: $(YELLOW)./$(MOONRAKER_INSPECTOR) 192.168.1.100 7125 -i$(RESET)"
@@ -166,6 +171,7 @@ moonraker-inspector: $(MOONRAKER_INSPECTOR)
 validate-xml-constants: $(VALIDATE_XML_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_XML_BIN)$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate ui_xml/ constant sets$(RESET)"
+endif
 
 # XML Attribute Validator Tool
 # Pre-commit validation tool for catching unknown attributes in XML files
@@ -186,7 +192,7 @@ VALIDATE_ATTRS_LDFLAGS := -lexpat
 $(VALIDATE_ATTRS_BIN): $(VALIDATE_ATTRS_OBJ) $(VALIDATE_ATTRS_LIB_OBJ) $(SPDLOG_OBJS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $^ -o $@ $(VALIDATE_ATTRS_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $^,$(VALIDATE_ATTRS_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -213,9 +219,11 @@ $(VALIDATE_ATTRS_LIB_OBJ): $(VALIDATE_ATTRS_LIB_SRC) $(ABI_STAMP)
 # Phony target
 .PHONY: validate-xml-attrs
 
+ifdef _OBJ_LOCKED
 validate-xml-attrs: $(VALIDATE_ATTRS_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_ATTRS_BIN) [--warn-only] [--verbose] [files...]$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate XML attributes$(RESET)"
+endif
 
 # helix-xml-linter (Python)
 # Schema-driven Python linter for ui_xml/. Catches unknown attributes, invalid

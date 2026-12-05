@@ -22,8 +22,12 @@ abandoned spinners, and why a silent build is not a dead one: `docs/devel/SHARED
 
 ## Build parallelism
 
-- **Two `make`s in one tree delete each other's test binary.** Every shard then reports
-  `No such file or directory`; nothing is wrong with your code. Serialize, or use a worktree.
+- **A second `make` in one tree waits for the first's build**, naming the holder in a
+  timestamped `waits for .build-lock.<dir>` line (the build lock, `docs/devel/BUILD_SYSTEM.md`
+  § "The build lock"); runs use a snapshot of the binary, so a relink never pulls it from under
+  them. A make that seems stuck may be waiting: read that line before killing anything. Two builds
+  that must run at once, not in turn, need a worktree. Goals the lock does not cover
+  (`compile-prereqs`, a lone object, a standalone `splash` or `watchdog`) still race.
 - Plain `make` picks its own `-j`. Where jobpool is installed (thelio, zeus) `make` is its shim
   and every build on the box shares one pool. `docs/devel/BUILD_SYSTEM.md` § "Parallel Compilation".
 - **`scripts/helix-claim jobs` is make's `-j` only.** With a jobpool live it prints the whole pool,

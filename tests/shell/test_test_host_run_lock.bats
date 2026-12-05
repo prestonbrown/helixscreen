@@ -22,6 +22,21 @@
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
 
+# snippets <function>...: what those snippet functions of test-host-run.sh
+# print, the shell the test host is sent, run from the script's own text.
+snippets() {
+    (
+        STOP_PROCS_LIB="$WORKTREE_ROOT/scripts/lib/stop_procs.sh"
+        eval "$(awk -v want=" $* " '
+            match($0, /^[a-z_]+_snippet\(\) \{$/) { n = substr($0, 1, index($0, "(") - 1); f = index(want, " " n " ") > 0 }
+            f { print }
+            f && /<<.SNIPPET.$/ { h = 1; next }
+            h && /^SNIPPET$/ { h = 0; next }
+            f && !h && /^}$/ { f = 0 }' "$SCRIPT")"
+        for fn in "$@"; do "$fn"; done
+    )
+}
+
 setup() {
     load helpers
     load test_host_run_drop
@@ -1132,9 +1147,7 @@ watchdog_fixture() { # <heartbeat age in seconds>
     echo "$WRAPPER" > "$JOB/pid"
     touch -d "-$1 seconds" "$JOB/heartbeat"
     FUNCS="$BATS_TEST_TMPDIR/watchdog.sh"
-    awk '/^(job_kill|watchdog)_snippet\(\) \{$/ { f = 1; next }
-         f && /^SNIPPET$/ { f = 0 }
-         f && !/^    cat <<.SNIPPET.$/' "$SCRIPT" > "$FUNCS"
+    snippets job_kill_snippet watchdog_snippet > "$FUNCS"
     bash -n "$FUNCS"
     grep -q "^helix_job_watchdog()" "$FUNCS"
 }
@@ -1241,9 +1254,7 @@ pooled_job_fixture() { # <tokens>
       echo "	@sh -c 'trap \"sleep 2; exit 143\" TERM; sleep 600 & wait'"; } > "$POOL/sub.mk"
     TAG="kill-pool-$$"
     FUNCS="$BATS_TEST_TMPDIR/kill.sh"
-    awk '/^job_kill_snippet\(\) \{$/ { f = 1; next }
-         f && /^SNIPPET$/ { f = 0 }
-         f && !/^    cat <<.SNIPPET.$/' "$SCRIPT" > "$FUNCS"
+    snippets job_kill_snippet > "$FUNCS"
     bash -n "$FUNCS"
     grep -q "^helix_job_kill()" "$FUNCS"
     HELIX_TEST_JOB=$TAG bash -c 'if { exec 3<>"'"$POOL"'/fifo" 4<>"'"$POOL"'/fifo" && export MAKEFLAGS="-j --jobserver-auth=3,4" CARGO_MAKEFLAGS="-j --jobserver-auth=3,4"; } 2>/dev/null; then :; else exit 9; fi; cd "'"$POOL"'" && make -f top.mk all' > "$POOL/out.log" 2>&1 &

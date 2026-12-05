@@ -232,6 +232,8 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `resource-advisor.sh` | `PreToolUse` hook: suggests where a heavy command should run; never blocks |
 | `subagent-brief.sh` | `SubagentStart` hook: injects the shared-machine rules into every subagent |
 | `compile_command.py` | Which compile command describes a source today, for `-fsyntax-only` replays |
+| `build-lock.sh` | The build lock: an exclusive flock on a file beside the tree, taken by the Phase 1 re-execs and the links (`mk/build-lock.mk`) |
+| `bin-snapshot.sh` | The hard-link snapshot of a binary a run runs, so a relink never changes it under the run |
 | `tree_stamp.sh` | Content stamp of sources differing from a base; the stale helix-tests warning |
 | `test_link_sources.py` | The source files a link is built from, for the stale stamp |
 | `sync-worktree-mtimes.py` | Give unchanged worktree files the main tree's mtime so `build/obj/` is reusable |
@@ -242,6 +244,7 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `test-host-setup.sh` | Stand up a test host over ssh |
 | `lib/build_hosts.sh` | The one parser for the build-hosts file |
 | `ccache-shared-config.sh` | The one writer of shared-ccache settings across trees |
+| `lib/stop_procs.sh` | Stops a set of processes, TERMing a make only once it has no child left: the test host's job kill and land-gate's lanes |
 | `lib/mem_available.sh` | MemAvailable bounded by the cgroup cap, for sizing `-j` |
 | `lib/ccache_shared.sh` | Runs this tree's `ccache-shared-config.sh` in the test container |
 | `full-test-run.sh` | `make full-test-run`: unit sweep plus bats, local or on the test host |

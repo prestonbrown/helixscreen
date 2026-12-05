@@ -732,6 +732,22 @@ kill_lane_hook() {
     printf '%s' 'p=$PPID; while [ "${p:-1}" -gt 1 ]; do case "$(ps -o args= -p "$p")" in *"--lane '"$1"'"*) kill -9 "$p"; break ;; esac; p=$(ps -o ppid= -p "$p" | tr -d " "); done'
 }
 
+@test "a gate told to stop exits only once its lanes have" {
+    # The python step takes two seconds to stop after TERM, as a build does.
+    HOOK_test_python="trap 'sleep 2; touch \"$BATS_TEST_TMPDIR/lane-stopped\"; exit 1' TERM; sleep 30 & wait" \
+        "$GATE" >/dev/null 2>&1 &
+    local g=$!
+    local i=0
+    while ! grep -q "^start test-python" "$CALLS.order" 2>/dev/null && [ "$i" -lt 100 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    sleep 0.3
+    kill -TERM "$g"
+    wait "$g" || true
+    [ -e "$BATS_TEST_TMPDIR/lane-stopped" ]
+}
+
 @test "a second run of a commit whose lane dies leaves no earlier PASS standing" {
     stamp_tree
     gate_in_tree

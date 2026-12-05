@@ -914,9 +914,9 @@ gate_eta() {
 gate_eta
 tree_clean || judged+="+dirty"
 
-# Each lane is its own process group, so one signal reaches everything under
-# it: a test-host ssh, a build, a pytest and its app, a bats run. A lane left
-# behind keeps a mirror lock and a run nobody is waiting for.
+# Each lane is its own session, so stop_lanes finds everything under it: a
+# test-host ssh, a build, a pytest and its app, a bats run. A lane left behind
+# keeps a mirror lock and a run nobody is waiting for.
 PIDS=()
 start_lane() {
     if command -v setsid >/dev/null 2>&1; then
@@ -926,9 +926,31 @@ start_lane() {
     fi
     PIDS+=("$!")
 }
+# Each lane is a session of its own (start_lane), and its steps run under
+# timeout(1), which moves them into process groups of their own, so a lane's
+# processes are found by session. They stop by scripts/lib/stop_procs.sh's
+# rule (a make is TERM'd only once it has no child left, so no make dies with
+# its children's jobserver tokens unreturned), within LAND_GATE_STOP_GRACE
+# seconds (default 30), and the gate exits only once they are gone: a lane
+# left behind would go on building in the tree after the gate reported.
+# shellcheck source-path=SCRIPTDIR source=lib/stop_procs.sh
+. "$(dirname "$SELF")/lib/stop_procs.sh"
+# lane_pids: every process of the lanes' sessions. A session id stays in use,
+# and so cannot be a new process's pid, while any member lives; a live leader
+# must still be this gate's child, so a reused pid is never taken for a lane.
+lane_pids() {
+    local p parent
+    for p in "${PIDS[@]}"; do
+        parent=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+        [ -z "$parent" ] || [ "$parent" = $$ ] || continue
+        ps -eo pid=,sid= 2>/dev/null | awk -v s="$p" '$2 == s { print $1 }'
+    done | sort -un
+}
 stop_lanes() {
-    local p
-    for p in "${PIDS[@]}"; do kill -TERM -- "-$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null; done
+    # shellcheck disable=SC2317  # stop_procs calls it
+    pids() { lane_pids; }
+    stop_procs "${LAND_GATE_STOP_GRACE:-30}"
+    wait
     exit 130
 }
 trap stop_lanes INT TERM HUP
