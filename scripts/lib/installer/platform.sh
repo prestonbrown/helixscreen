@@ -404,6 +404,44 @@ detect_platform() {
     echo "unsupported"
 }
 
+# The platform an in-app update names for a host detection calls unsupported.
+# A host the running build already runs on is one that build installs on, even
+# with none of the markers detect_platform looks for (an Arch Linux ARM tablet
+# has no Debian os-release line, no dpkg and no SBC home). The running app
+# hands its build key in HELIX_APP_PLATFORM; an app too old to do that still
+# says HELIX_SELF_UPDATE=1, and then the --local package names its own build
+# (package_build_platform: its release_info.json, checked against its binary).
+# main() asks only after detection found nothing: an Artillery M1 runs the pi
+# build but needs the m1 hooks. Only the generic-host builds are taken, and
+# only on a CPU that runs them; a device platform (ad5m, k1, cc1, ...) needs
+# its firmware's paths, which only detection can find.
+#
+# Args: arch
+# Echoes "<platform> <where it came from>" for a hint this installer takes,
+# "- <why>" for one it refuses, and nothing when there is no hint. Logs
+# nothing: it runs in a subshell, whose log lines would be lost.
+platform_hint() {
+    local arch=$1 hint source
+    if [ -n "${HELIX_APP_PLATFORM:-}" ]; then
+        hint=$HELIX_APP_PLATFORM
+        source="the running HelixScreen"
+    elif _is_self_update && [ -n "${local_tarball:-}" ]; then
+        hint=$(package_build_platform "$local_tarball") || hint=""
+        source="the update package"
+        [ -n "$hint" ] || return 0
+    else
+        return 0
+    fi
+    case "$hint:$arch" in
+        pi:aarch64 | pi32:aarch64 | pi32:armv7l | x86:x86_64 | x86-desktop:x86_64)
+            echo "$hint $source"
+            ;;
+        *)
+            echo "- $source names $hint, which this installer does not install on $arch"
+            ;;
+    esac
+}
+
 # Map a detected platform to the platform key used for release downloads.
 #
 # Most platforms are 1:1 (pi → pi, ad5m → ad5m, …). The exception is platforms

@@ -1161,3 +1161,43 @@ _mock_m1_gate() {
     # future readers don't strip the pi/pi32 dispatch as dead code.
     grep -q '^[[:space:]]*m1)' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
+
+# ---------------------------------------------------------------------------
+# platform_hint: what an in-app update names for a host detection cannot
+# ---------------------------------------------------------------------------
+
+@test "app platform: the running app's pi build is taken on aarch64" {
+    unset HELIX_SELF_UPDATE
+    HELIX_APP_PLATFORM=pi run platform_hint aarch64
+    [ "$status" -eq 0 ]
+    [ "$output" = "pi the running HelixScreen" ]
+}
+
+@test "app platform: the running app's pi32 build is taken on armv7l and on aarch64" {
+    unset HELIX_SELF_UPDATE
+    HELIX_APP_PLATFORM=pi32 run platform_hint armv7l
+    [ "$output" = "pi32 the running HelixScreen" ]
+    HELIX_APP_PLATFORM=pi32 run platform_hint aarch64
+    [ "$output" = "pi32 the running HelixScreen" ]
+}
+
+@test "app platform: no hint and no self-update gives no answer" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    local_tarball=""
+    run platform_hint aarch64
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "app platform: a key that is not a generic host build, or not for this CPU, is refused" {
+    unset HELIX_SELF_UPDATE
+    for hint in ad5m armv7 mips k1 cc1 snapmaker-u1 bogus "pi;rm"; do
+        HELIX_APP_PLATFORM="$hint" run platform_hint aarch64
+        [ "$output" = "- the running HelixScreen names $hint, which this installer does not install on aarch64" ] ||
+            fail "hint $hint gave $output"
+    done
+    HELIX_APP_PLATFORM=pi run platform_hint armv7l
+    [ "${output%% *}" = "-" ]
+    HELIX_APP_PLATFORM=x86 run platform_hint aarch64
+    [ "${output%% *}" = "-" ]
+}
