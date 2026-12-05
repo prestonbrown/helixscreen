@@ -337,6 +337,7 @@ class CfsK2CalibHelper : public CfsCalibHelper {
         }
         helix::PrinterDiscovery hw;
         hw.parse_objects(objects);
+        hw.set_is_kalico(fork);
         set_discovery(hw);
     }
 

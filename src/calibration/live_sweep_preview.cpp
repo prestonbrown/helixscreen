@@ -73,7 +73,7 @@ std::string accel_chips_label(const ResonanceTesterConfig& cfg) {
     if (!x || !y) {
         return x ? *x : (y ? *y : std::string());
     }
-    return *x == *y ? *x : *x + ", " + *y;
+    return *x == *y ? *x : "X: " + *x + ", Y: " + *y;
 }
 
 std::optional<SweepPlan> sweep_plan_for(const ResonanceTesterConfig& cfg,
