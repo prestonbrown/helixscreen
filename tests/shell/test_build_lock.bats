@@ -9,6 +9,7 @@
 # reaches the tree under test. Every make that may wait runs under timeout, so
 # a regression fails the case instead of hanging the run.
 
+bats_require_minimum_version 1.5.0
 load helpers
 
 setup() {
@@ -94,6 +95,25 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     contains "waits for" "$(cat "$W/b.out")"
     sleep 0.2
     not_before "$W/a.out" build-end "$W/b.out" build-start
+}
+
+@test "a build killed with everything it started frees the lock at once" {
+    HOLD=30 mk bin/prog >"$W/a.out" 2>&1 &
+    local a=$! holders="" i=0
+    while [ -z "$holders" ] && [ "$i" -lt 50 ]; do
+        sleep 0.1
+        holders=$(find /proc/[0-9]*/fd -maxdepth 1 -lname "$(cd "$W" && pwd -P)/.build-lock.obj" 2>/dev/null | cut -d/ -f3 | sort -u)
+        i=$((i + 1))
+    done
+    [ -n "$holders" ]
+    # SIGKILL runs no handler: only the kernel closing each descriptor frees the lock.
+    # shellcheck disable=SC2086  # one pid per word
+    kill -9 $holders
+    wait "$a" || true
+    HELIX_BUILD_LOCK_TIMEOUT=2 run mk bin/prog
+    [ "$status" -eq 0 ]
+    lacks "waits for" "$output"
+    contains "link-end" "$output"
 }
 
 @test "a dual link also takes the fbdev build's object directory lock, after its own" {
