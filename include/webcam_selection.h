@@ -16,6 +16,7 @@
 
 #include "moonraker_types.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -107,6 +108,35 @@ namespace webcam {
 /// for an empty source and for a fallback to the auto-pick.
 [[nodiscard]] bool source_is_honored(const std::vector<WebcamInfo>& cams,
                                      const std::string& source);
+
+/// The snapshot an MJPEG camera serves by the mjpg-streamer convention, which
+/// ustreamer and crowsnest follow too: `action=snapshot` where the stream URL has
+/// `action=stream`, else `/?action=snapshot` on the stream's host and port. Empty
+/// for a non-MJPEG service or a stream URL that is not absolute http(s).
+[[nodiscard]] std::string conventional_snapshot_url(const WebcamInfo& cam);
+
+/// Answers whether an absolute URL is live (a 200 within the probe's budget).
+using UrlProbe = std::function<bool(const std::string&)>;
+
+/// Checks the auto-pick's absolute addresses and returns the auto-pick after.
+///
+/// A snapshot_url that answers, or a relative one, leaves the camera alone. When it
+/// does not, an MJPEG camera whose stream answers stays available: its snapshot
+/// becomes conventional_snapshot_url() if that answers, else none (stream only).
+/// A camera with neither is marked unavailable ("unreachable at <snapshot>") and
+/// the auto-pick moves on. @p stream_answers must read only the status line, since
+/// a live MJPEG body never ends. @p image_answers checks the conventional snapshot,
+/// which nobody registered, so it must be a picture and not any page that answers.
+/// The replacement lives only in this discovery's list; nothing writes it back.
+[[nodiscard]] std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
+                                                              const UrlProbe& snapshot_answers,
+                                                              const UrlProbe& stream_answers,
+                                                              const UrlProbe& image_answers);
+
+/// Whether discovery probes this machine's loopback camera ports: only when the
+/// board allows it (@p board_allows) and @p moonraker_host is this machine. On a
+/// screen that reaches a printer over the network, 127.0.0.1 is the screen.
+[[nodiscard]] bool should_probe_local_cameras(bool board_allows, const std::string& moonraker_host);
 
 } // namespace webcam
 } // namespace helix

@@ -18,13 +18,16 @@
 
 #include "../lvgl_test_fixture.h"
 #include "app_globals.h"
+#include "http_executor.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "webcam_selection.h"
 
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -89,6 +92,15 @@ struct DiscoveryRun {
     explicit DiscoveryRun(json webcams) : client(std::move(webcams)) {
         client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
         client.discover_printer_real();
+        // The reachability probes run on an HTTP worker, which hands the list to
+        // the update queue; publishing it there defers once more. Wait for the
+        // worker, then drain both hops.
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (helix::http::HttpExecutor::fast().inflight() != 0 &&
+               std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        helix::ui::UpdateQueue::instance().drain();
         helix::ui::UpdateQueue::instance().drain();
     }
     ~DiscoveryRun() {

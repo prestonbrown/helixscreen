@@ -12,7 +12,10 @@
  * everywhere.
  */
 
+#include "host_identity.h"
 #include "webcam_selection.h"
+
+#include <algorithm>
 
 #include "../catch_amalgamated.hpp"
 
@@ -203,4 +206,112 @@ TEST_CASE("webcam entry parsing reads Moonraker's fields", "[webcam][camera]") {
     CHECK(is_mjpeg_service("ustreamer"));
     CHECK_FALSE(is_mjpeg_service("webrtc-camerastreamer"));
     CHECK_FALSE(is_mjpeg_service(""));
+}
+
+namespace {
+
+/// The Fire tablet's printer: crowsnest ustreamer registered with absolute URLs.
+WebcamInfo lan_ustreamer() {
+    WebcamInfo cam;
+    cam.name = "webcam";
+    cam.service = "mjpegstreamer";
+    cam.stream_url = "http://192.168.1.52:8080/stream";
+    cam.snapshot_url = "http://192.168.1.52:8080/snapshot";
+    return cam;
+}
+
+/// A probe answering 200 exactly for the URLs listed: a fixed table, no logic.
+UrlProbe answers(std::vector<std::string> live) {
+    return [live = std::move(live)](const std::string& url) {
+        return std::find(live.begin(), live.end(), url) != live.end();
+    };
+}
+
+} // namespace
+
+TEST_CASE("webcam reachability: a hung snapshot never hides a stream that answers",
+          "[webcam][camera][discovery]") {
+    std::vector<WebcamInfo> cams = {lan_ustreamer()};
+    const UrlProbe stream_live = answers({"http://192.168.1.52:8080/stream"});
+
+    SECTION("the conventional snapshot answers: it replaces the dead one") {
+        auto pick = check_auto_pick_reachable(
+            cams, answers({}), stream_live, answers({"http://192.168.1.52:8080/?action=snapshot"}));
+        REQUIRE(pick == std::optional<size_t>(0));
+        CHECK(cams[0].unavailable_reason.empty());
+        CHECK(cams[0].snapshot_url == "http://192.168.1.52:8080/?action=snapshot");
+        CHECK(cams[0].stream_url == "http://192.168.1.52:8080/stream");
+    }
+    SECTION("no snapshot answers: stream only") {
+        auto pick = check_auto_pick_reachable(cams, answers({}), stream_live, answers({}));
+        REQUIRE(pick == std::optional<size_t>(0));
+        CHECK(cams[0].unavailable_reason.empty());
+        CHECK(cams[0].snapshot_url.empty());
+        CHECK(cams[0].stream_url == "http://192.168.1.52:8080/stream");
+    }
+    SECTION("neither answers: unreachable, as before") {
+        auto pick = check_auto_pick_reachable(cams, answers({}), answers({}), answers({}));
+        CHECK_FALSE(pick.has_value());
+        CHECK(cams[0].unavailable_reason == "unreachable at http://192.168.1.52:8080/snapshot");
+    }
+    SECTION("a conventional snapshot that answers but is no image: stream only") {
+        // Mainsail's nginx answers any path with its web page and a 200.
+        auto pick = check_auto_pick_reachable(
+            cams, answers({"http://192.168.1.52:8080/?action=snapshot"}), stream_live, answers({}));
+        REQUIRE(pick == std::optional<size_t>(0));
+        CHECK(cams[0].snapshot_url.empty());
+    }
+    SECTION("a snapshot that answers is left alone and the stream is not asked") {
+        bool stream_asked = false;
+        auto pick = check_auto_pick_reachable(
+            cams, answers({"http://192.168.1.52:8080/snapshot"}),
+            [&](const std::string&) {
+                stream_asked = true;
+                return true;
+            },
+            answers({}));
+        REQUIRE(pick == std::optional<size_t>(0));
+        CHECK(cams[0].snapshot_url == "http://192.168.1.52:8080/snapshot");
+        CHECK_FALSE(stream_asked);
+    }
+}
+
+TEST_CASE("webcam reachability: a non-MJPEG camera has no stream to fall back on",
+          "[webcam][camera][discovery]") {
+    WebcamInfo cam = webrtc("Chamber", "http://192.168.1.52/webrtc/");
+    std::vector<WebcamInfo> cams = {cam};
+    auto pick =
+        check_auto_pick_reachable(cams, answers({}), answers({cam.stream_url}), answers({}));
+    CHECK_FALSE(pick.has_value());
+    CHECK_FALSE(cams[0].unavailable_reason.empty());
+}
+
+TEST_CASE("webcam conventional snapshot follows the mjpg-streamer convention",
+          "[webcam][camera][discovery]") {
+    CHECK(conventional_snapshot_url(lan_ustreamer()) ==
+          "http://192.168.1.52:8080/?action=snapshot");
+    WebcamInfo crowsnest = lan_ustreamer();
+    crowsnest.stream_url = "http://printer.local/webcam/?action=stream";
+    CHECK(conventional_snapshot_url(crowsnest) == "http://printer.local/webcam/?action=snapshot");
+    // Relative URLs resolve against Moonraker and are never probed.
+    CHECK(conventional_snapshot_url(mjpeg("Nozzle")).empty());
+    CHECK(conventional_snapshot_url(webrtc("Chamber", "http://192.168.1.52/webrtc/")).empty());
+}
+
+TEST_CASE("local camera endpoints are probed only when Moonraker is this machine",
+          "[webcam][camera][discovery]") {
+    CHECK(should_probe_local_cameras(true, "127.0.0.1"));
+    CHECK(should_probe_local_cameras(true, "localhost"));
+    // A remote screen: 127.0.0.1 is the screen, not the printer.
+    CHECK_FALSE(should_probe_local_cameras(true, "192.0.2.52"));
+    // A board where probing loopback is unsafe never probes.
+    CHECK_FALSE(should_probe_local_cameras(false, "127.0.0.1"));
+
+    // This machine's mDNS name, as a wizard on a Pi often stores it.
+    const std::string own = helix::local_hostname();
+    REQUIRE_FALSE(own.empty());
+    CHECK(should_probe_local_cameras(true, own + ".local"));
+    CHECK(should_probe_local_cameras(true, own + ".LOCAL"));
+    CHECK_FALSE(should_probe_local_cameras(true, own + "-other.local"));
+    CHECK_FALSE(should_probe_local_cameras(false, own + ".local"));
 }
