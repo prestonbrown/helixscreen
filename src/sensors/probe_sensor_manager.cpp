@@ -123,7 +123,7 @@ template <typename Entries> auto* entry_named(Entries& entries, const std::strin
 
 ProbeSensorConfig config_of(const SensorEntry& entry) {
     ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
-    config.role = static_cast<ProbeSensorRole>(entry.role);
+    config.role = role_of<ProbeSensorRole>(entry);
     config.enabled = entry.enabled;
     return config;
 }
