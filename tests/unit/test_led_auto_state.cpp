@@ -591,3 +591,26 @@ TEST_CASE_METHOD(AutoStateTargetFixture,
     lv_subject_set_int(print_subj, static_cast<int>(helix::PrintJobState::STANDBY));
     auto_state.deinit();
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "LedAutoState: the chamber light falls back to the auto-state choice",
+                 "[led][auto_state][2244]") {
+    auto& ctrl = helix::led::LedController::instance();
+    ctrl.deinit();
+    ctrl.init(nullptr, nullptr);
+    for (const char* id : {"neopixel sb_leds", "neopixel bar"}) {
+        helix::led::LedStripInfo s;
+        s.id = id;
+        s.name = id;
+        s.backend = helix::led::LedBackendType::NATIVE;
+        ctrl.native().add_strip(s);
+    }
+    // No chamber spelling and no light word: the first strip, until the user's
+    // Automatic LED Control choice names another.
+    REQUIRE(ctrl.chamber_light() == "neopixel sb_leds");
+    helix::led::LedAutoState::instance().set_strips({"neopixel bar"});
+    CHECK(ctrl.chamber_light() == "neopixel bar");
+
+    helix::led::LedAutoState::instance().set_strips({});
+    ctrl.deinit();
+}

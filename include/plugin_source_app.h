@@ -6,6 +6,7 @@
 #include "ui_timer_guard.h"
 
 #include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
 #include "plugin_host.h"
 #include "plugin_source.h"
 
@@ -34,6 +35,13 @@ bool is_plugin_filelist_change(const json& msg);
 /// (`complete` true). A plugin that is a symlink into a git clone changes on such an
 /// update without any filelist event under the plugin folder. Pure.
 bool is_update_manager_finish(const json& msg);
+
+/// Register the client handlers that ask for a plugin sync: a filelist change in the
+/// plugin folder (is_plugin_filelist_change) and a finished update_manager job
+/// (is_update_manager_finish). @p on_change runs on the WebSocket thread; the caller
+/// hops to the main thread. unwatch_plugin_changes() removes both.
+void watch_plugin_changes(IMoonrakerClient& client, std::function<void()> on_change);
+void unwatch_plugin_changes(IMoonrakerClient& client);
 
 /// get_helix_cache_dir("plugins") + "/<printer_id>" ("default" when the id is empty),
 /// created so a boot-time load_from finds a directory. One cache per printer: a plugin
