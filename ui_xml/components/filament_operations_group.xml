@@ -28,12 +28,30 @@
          it leaves; a portrait card sizes to its rows, where growing would
          leave the rows no height at all. -->
     <style name="operations_body_fill" flex_grow="1"/>
+    <!-- Pick up / Park: labelled, both at one width; icon-only (bound after
+         it, so it wins), one touch target wide. -->
+    <style name="tool_action_label_w" min_width="#tool_action_btn_min_w"/>
+    <style name="tool_action_glyph_w" min_width="#touch_target_min"/>
   </styles>
   <api>
     <!-- The action rows' least height, and the extrude speed's height: one
          touch target, less where a column has no height to spare. -->
     <prop name="row_height" type="string" default="#touch_target_min"/>
     <prop name="length_height" type="string" default="#touch_target_min"/>
+    <!-- Where the heads crowd the tool cells, Pick up / Park show their glyph
+         alone: any row of heads below 800x480 (an ultrawide's row has the
+         width), more than four at 800x480, more than six above it. -->
+    <prop name="tool_action_crowded"
+          type="string"
+          default="(tool_switcher_heads gt 1 and ui_breakpoint le 2 and ui_is_ultrawide eq 0) or (tool_switcher_heads gt 4 and ui_breakpoint le 3) or tool_switcher_heads gt 6"/>
+    <!-- A landscape 480x400: the rows' column is too narrow for the lengths
+         and Extrude/Retract in one row, so Extrude/Retract join Purge/Clean. -->
+    <prop name="ops_narrow" type="string" default="ui_breakpoint eq 2 and ui_is_ultrawide eq 0 and ui_is_portrait eq 0"/>
+    <!-- Each length choice carries its unit, with no "mm" label beside them:
+         below 480x400, and at ops_narrow, whose expression this repeats. -->
+    <prop name="length_units_inline"
+          type="string"
+          default="ui_breakpoint lt 2 or (ui_breakpoint eq 2 and ui_is_ultrawide eq 0 and ui_is_portrait eq 0)"/>
   </api>
   <view name="operations_group"
         extends="ui_card" width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm"
@@ -118,18 +136,24 @@
       <bind_flag_if_eq subject="target_tool_multi_head" flag="hidden" ref_value="0"/>
       <tool_target_row name="tool_target_cells" width="0" labels="_row" flex_grow="1"/>
       <!-- Pick up / Park the tool the row aims at (hidden when neither
-           applies). Park carries the Home tool switcher's Park glyph. -->
+           applies). Park carries the Home tool switcher's Park glyph. Where
+           the heads crowd the cells (tool_action_crowded) both show the
+           glyph alone and give the cells the label's width. -->
       <ui_button name="btn_target_tool_pickup"
-                 width="content" height="#touch_target_min" style_min_width="#tool_action_btn_min_w"
-                 style_pad_hor="#space_sm" icon="swap_horizontal" text="Pick up" style_text_font="#font_small"
-                 moves_machine="true" hidden="true">
+                 width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="swap_horizontal"
+                 text="Pick up" style_text_font="#font_small" moves_machine="true" hidden="true"
+                 label_hidden_cond="$tool_action_crowded">
+        <style name="tool_action_label_w"/>
+        <bind_style_if name="tool_action_glyph_w" cond="$tool_action_crowded"/>
         <bind_flag_if_not_eq subject="filament_target_tool_action" flag="hidden" ref_value="1"/>
         <event_cb trigger="clicked" callback="on_filament_target_tool_action"/>
       </ui_button>
       <ui_button name="btn_target_tool_park"
-                 width="content" height="#touch_target_min" style_min_width="#tool_action_btn_min_w"
-                 style_pad_hor="#space_sm" icon="eject" text="Park" style_text_font="#font_small" moves_machine="true"
-                 hidden="true">
+                 width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="garage_variant" text="Park"
+                 style_text_font="#font_small" moves_machine="true" hidden="true"
+                 label_hidden_cond="$tool_action_crowded">
+        <style name="tool_action_label_w"/>
+        <bind_style_if name="tool_action_glyph_w" cond="$tool_action_crowded"/>
         <bind_flag_if_not_eq subject="filament_target_tool_action" flag="hidden" ref_value="2"/>
         <event_cb trigger="clicked" callback="on_filament_target_tool_action"/>
       </ui_button>
@@ -240,7 +264,7 @@
             <ui_button name="btn_purge"
                        width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto"
                        icon="trash_can_outline" text="Purge" style_text_font="#font_small"
-                       bind_op_state="filament_op_purge_state">
+                       label_hidden_cond="$ops_narrow" bind_op_state="filament_op_purge_state">
               <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_unload_disabled" state="disabled" ref_value="1"/>
@@ -249,10 +273,29 @@
             <!-- Runs the CleanNozzle macro slot, as a Quick Actions button would. -->
             <ui_button name="btn_clean_nozzle"
                        width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto" icon="nozzle"
-                       text="Clean" style_text_font="#font_small" hidden="true">
+                       text="Clean" style_text_font="#font_small" label_hidden_cond="$ops_narrow" hidden="true">
               <bind_flag_if_eq subject="filament_clean_nozzle_shown" flag="hidden" ref_value="0"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <event_cb trigger="clicked" callback="on_filament_clean_nozzle"/>
+            </ui_button>
+          </if>
+          <if cond="$ops_narrow">
+            <!-- DUPLICATE_NAME_OK: the lengths row's Extrude has the opposite condition -->
+            <ui_button name="btn_extrude"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon"
+                       icon="arrow_down" text="Extrude" style_text_font="#font_small"
+                       bind_op_state="filament_op_extrude_state">
+              <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
+              <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+              <event_cb trigger="clicked" callback="on_filament_extrude"/>
+            </ui_button>
+            <!-- DUPLICATE_NAME_OK: the lengths row's Retract has the opposite condition -->
+            <ui_button name="btn_retract"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_up"
+                       text="Retract" style_text_font="#font_small" bind_op_state="filament_op_retract_state">
+              <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
+              <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+              <event_cb trigger="clicked" callback="on_filament_retract"/>
             </ui_button>
           </if>
         </lv_obj>
@@ -260,18 +303,39 @@
              and Retract by that length. A landscape column 480 wide has no
              width for their labels beside the lengths, so there they show their
              arrows alone: the buttons keep the icon and drop the label when it
-             does not fit (icon_fit="icon"). -->
+             does not fit (icon_fit="icon"). At 480x400 (ops_narrow)
+             the lengths take the row and Extrude/Retract sit beside Purge/Clean. -->
         <lv_obj name="extrude_block"
                 width="100%" height="$row_height" style_min_height="$row_height" flex_grow="1" style_pad_all="0"
                 scrollable="false" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm">
           <!-- Where there is room the label carries the unit and the choices are
-               bare numbers; a narrow row has no room for the label, so each choice
-               carries its unit. The <if> has a container of its own because a
-               rebuilt body lands after its siblings. -->
+               bare numbers; a narrow row (length_units_inline) has no room for
+               the label, so each choice carries its unit. The <if> has a
+               container of its own because a rebuilt body lands after its
+               siblings. -->
           <lv_obj name="extrude_length_choices"
                   width="content" height="100%" flex_grow="0" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                   scrollable="false" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xxs">
-            <if cond="ui_breakpoint ge 2">
+            <if cond="$length_units_inline">
+              <choice_button name="extrude_length_0"
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_0" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="0" callback="on_filament_extrude_length_0">
+                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_0_hold"/>
+              </choice_button>
+              <choice_button name="extrude_length_1"
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_1" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="1" callback="on_filament_extrude_length_1">
+                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_1_hold"/>
+              </choice_button>
+              <choice_button name="extrude_length_2"
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_2" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="2" callback="on_filament_extrude_length_2">
+                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_2_hold"/>
+              </choice_button>
+              <else/>
               <choice_button name="extrude_length_0"
                              width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
                              bind_text="settings_extrude_length_0" bind_text-fmt="%d" style_text_font="#font_small"
@@ -291,41 +355,29 @@
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_2_hold"/>
               </choice_button>
               <text_small text="mm"/>
-              <else/>
-              <choice_button name="extrude_length_0"
-                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
-                             bind_text="settings_extrude_length_0" bind_text-fmt="%dmm" style_text_font="#font_small"
-                             subject="filament_extrude_length_index" value="0" callback="on_filament_extrude_length_0">
-                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_0_hold"/>
-              </choice_button>
-              <choice_button name="extrude_length_1"
-                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
-                             bind_text="settings_extrude_length_1" bind_text-fmt="%dmm" style_text_font="#font_small"
-                             subject="filament_extrude_length_index" value="1" callback="on_filament_extrude_length_1">
-                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_1_hold"/>
-              </choice_button>
-              <choice_button name="extrude_length_2"
-                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
-                             bind_text="settings_extrude_length_2" bind_text-fmt="%dmm" style_text_font="#font_small"
-                             subject="filament_extrude_length_index" value="2" callback="on_filament_extrude_length_2">
-                <event_cb trigger="long_pressed" callback="on_filament_extrude_length_2_hold"/>
-              </choice_button>
             </if>
           </lv_obj>
-          <ui_button name="btn_extrude"
-                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_down"
-                     text="Extrude" style_text_font="#font_small" bind_op_state="filament_op_extrude_state">
-            <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
-            <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
-            <event_cb trigger="clicked" callback="on_filament_extrude"/>
-          </ui_button>
-          <ui_button name="btn_retract"
-                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_up"
-                     text="Retract" style_text_font="#font_small" bind_op_state="filament_op_retract_state">
-            <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
-            <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
-            <event_cb trigger="clicked" callback="on_filament_retract"/>
-          </ui_button>
+          <if cond="$ops_narrow">
+            <!-- At ops_narrow Extrude and Retract stand beside Purge/Clean. -->
+            <else/>
+            <!-- DUPLICATE_NAME_OK: the Purge/Clean row's Extrude has the opposite condition -->
+            <ui_button name="btn_extrude"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon"
+                       icon="arrow_down" text="Extrude" style_text_font="#font_small"
+                       bind_op_state="filament_op_extrude_state">
+              <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
+              <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+              <event_cb trigger="clicked" callback="on_filament_extrude"/>
+            </ui_button>
+            <!-- DUPLICATE_NAME_OK: the Purge/Clean row's Retract has the opposite condition -->
+            <ui_button name="btn_retract"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_up"
+                       text="Retract" style_text_font="#font_small" bind_op_state="filament_op_retract_state">
+              <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
+              <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+              <event_cb trigger="clicked" callback="on_filament_retract"/>
+            </ui_button>
+          </if>
         </lv_obj>
       </lv_obj>
       <!-- Chevrons stream down the column while extruding, up while retracting -->

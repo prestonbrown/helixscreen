@@ -271,7 +271,10 @@ class MoonrakerClientMock::Impl {
     /// 1..kToolchangerMaxTools, else 8 for the VRTX persona and 4 otherwise. 4 when the
     /// toolchanger mock is not selected (Reforge's changer has four heads).
     [[nodiscard]] static int toolchanger_tool_count();
-    static constexpr int kToolchangerMaxTools = 8;
+    /// Nine: the most heads a shipping tool changer has (Bambu H3C).
+    static constexpr int kToolchangerMaxTools = 9;
+    /// The VRTX persona's heads.
+    static constexpr int kVrtxTools = 8;
     void start_temperature_simulation();
     void stop_temperature_simulation(bool during_destruction = false);
     void set_extruder_target(double target);

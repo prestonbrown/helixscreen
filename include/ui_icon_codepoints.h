@@ -149,6 +149,7 @@ inline constexpr IconMapping kIconMap[] = {
     {"folder_upload",      "\xF3\xB0\x89\x99"},  // F0259 folder-upload
     {"fridge_industrial",  "\xF3\xB1\x97\xAE"},  // F15EE fridge-industrial (chamber)
 
+    {"garage_variant",     "\xF3\xB1\x8B\x93"},  // F12D3 garage-variant (tool park)
     // Grid icons
     {"gauge",              "\xF3\xB0\x8A\x9A"},  // F029A gauge
     {"grid_large",         "\xF3\xB0\x9D\x98"},  // F0758 grid-large

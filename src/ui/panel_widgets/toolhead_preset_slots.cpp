@@ -185,7 +185,7 @@ const char* toolhead_preset_slot_icon(const ToolheadPresetSlot& slot) {
     case ToolheadPresetSlot::Kind::Park:
         return "home_import";
     case ToolheadPresetSlot::Kind::DockTool:
-        return "eject";
+        return "garage_variant";
     case ToolheadPresetSlot::Kind::ZUp:
         return "z_farther";
     case ToolheadPresetSlot::Kind::ZDown:

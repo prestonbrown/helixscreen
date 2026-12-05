@@ -42,7 +42,7 @@ int MoonrakerClientMock::Impl::toolchanger_tool_count() {
     }
     const char* env = std::getenv("HELIX_MOCK_TOOLCHANGER_TOOLS");
     const int requested = env ? helix::text_io::parse_leading<int>(env).value_or(0) : 0;
-    const int fallback = mock_vrtx_selected() ? kToolchangerMaxTools : 4;
+    const int fallback = mock_vrtx_selected() ? kVrtxTools : 4;
     return requested >= 1 && requested <= kToolchangerMaxTools ? requested : fallback;
 }
 
@@ -83,7 +83,7 @@ void MoonrakerClientMock::Impl::seed_tool_lane_records() {
     };
     static_assert(std::size(kMedusaLanes) == kMedusaMaxTools);
     // Spools 1-4 in order, the lanes the mock AMS seeds on every other mode,
-    // then four more spools of the mock Spoolman inventory for tools 5-8.
+    // then five more spools of the mock Spoolman inventory for tools 5-9.
     static constexpr Lane kToolChangerLanes[] = {
         {1, "PLA", "Polymaker", "Jet Black", "#1A1A2E", 850.0},
         {2, "Silk PLA", "eSUN", "Silk Blue", "#26DCD9", 750.0},
@@ -93,6 +93,7 @@ void MoonrakerClientMock::Impl::seed_tool_lane_records() {
         {6, "TPU", "Overture", "Clear", "#E8E8E8", 600.0},
         {13, "PETG", "Bambu Lab", "Translucent Green PETG", "#29A261", 1000.0},
         {15, "PLA", "Bambu Lab", "Red PLA", "#C12E1F", 1000.0},
+        {7, "ASA", "Bambu Lab", "Gray ASA", "#8A949E", 1000.0},
     };
     static_assert(std::size(kToolChangerLanes) == kToolchangerMaxTools);
 

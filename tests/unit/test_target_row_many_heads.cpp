@@ -74,7 +74,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target row: four heads still share a narrow
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Target row: eight heads in a narrow slot keep every badge legible and scroll",
+                 "Target row: eight heads in a narrow slot keep every badge legible and scroll, "
+                 "with no scrollbar",
                  "[target_tool][vrtx]") {
     RowRig r(*this, 8, kNarrowSlotPx);
     REQUIRE(lv_obj_get_child_count(r.row) == 8);
@@ -84,4 +85,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     CHECK(lv_obj_has_flag(r.row, LV_OBJ_FLAG_SCROLLABLE));
     CHECK(lv_obj_get_scroll_right(r.row) > 0);
+    // A drag scrolls it, with no scrollbar.
+    CHECK(lv_obj_get_scrollbar_mode(r.row) == LV_SCROLLBAR_MODE_OFF);
 }

@@ -64,6 +64,11 @@ TEST_CASE_METHOD(VrtxMockFixture,
         CHECK(client->hardware().tool_names().size() == 7);
         CHECK(client->hardware().tool_names().back() == "T6");
     }
+    SECTION("nine, a Bambu H3C's count") {
+        start("toolchanger", "9");
+        CHECK(client->hardware().tool_names().size() == 9);
+        CHECK(client->hardware().tool_names().back() == "T8");
+    }
     SECTION("out of range falls back") {
         start("toolchanger", "99");
         CHECK(client->hardware().tool_names().size() == 4);

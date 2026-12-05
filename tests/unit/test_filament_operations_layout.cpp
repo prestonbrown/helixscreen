@@ -27,12 +27,16 @@ struct OpsSize {
     const char* row_height;
     bool three_rows; ///< Purge and Clean share a row of their own
     bool icons;      ///< the action buttons are wide enough to show an icon beside the label
+    /// The row Extrude and Retract stand in: after the lengths, or beside Purge and Clean
+    /// where the lengths take their row's width.
+    const char* arrows_row;
 };
 
 constexpr OpsSize kSizes[] = {
-    {"800x480", 800, 480, "413", "287", "52", true, true},
-    {"480x320", 480, 320, "243", "192", "40", true, false},
-    {"480x272", 480, 272, "250", "144", "26", false, false},
+    {"800x480", 800, 480, "413", "287", "52", true, true, "extrude_block"},
+    {"480x400", 480, 400, "238", "230", "48", true, false, "purge_clean_row"},
+    {"480x320", 480, 320, "243", "192", "40", true, false, "extrude_block"},
+    {"480x272", 480, 272, "250", "144", "26", false, false, "extrude_block"},
 };
 
 lv_obj_t* require_named(lv_obj_t* card, const char* name) {
@@ -100,8 +104,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
             const bool in_heading = in_row(obj, card, "operations_heading_row");
             CHECK(lv_area_get_height(&a) >= (in_heading ? 40 : min_h));
         }
+        const bool arrows_beside_purge = std::string(s.arrows_row) == "purge_clean_row";
         for (const char* name : {"btn_load", "btn_unload", "btn_purge", "btn_clean_nozzle"}) {
             lv_obj_t* btn = require_named(card, name);
+            // Purge and Clean beside Extrude/Retract keep their glyphs alone.
+            const bool glyph_only = arrows_beside_purge && in_row(btn, card, "purge_clean_row");
+            if (glyph_only) {
+                CHECK(lv_obj_is_hidden(ui_button_get_label(btn)));
+                CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(btn)));
+                continue;
+            }
             helix::test::require_label_fits(ui_button_get_label(btn),
                                             std::string(s.what) + " " + name);
             if (std::string(name) != "btn_clean_nozzle" || s.three_rows) {
@@ -141,25 +153,42 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
             helix::test::require_label_fits(ui_button_get_label(chip),
                                             std::string(s.what) + " " + name);
         }
-        // The row's controls sit inside it, in order, without overlapping each
-        // other or the toolhead drawing beside the rows.
+        // The lengths, then Extrude and Retract in their own row, sit inside
+        // their row, in order, without overlapping each other or the toolhead
+        // drawing beside the rows.
+        CHECK(in_row(require_named(card, "btn_extrude"), card, s.arrows_row));
+        CHECK(in_row(require_named(card, "btn_retract"), card, s.arrows_row));
         {
-            lv_area_t row;
-            lv_obj_get_coords(require_named(card, "extrude_block"), &row);
             lv_area_t glyph;
             lv_obj_get_coords(require_named(card, "filament_motion_glyph"), &glyph);
+            // The lengths with their unit label stay inside their row.
+            lv_area_t lengths;
+            lv_area_t lengths_row;
+            lv_obj_get_coords(require_named(card, "extrude_length_choices"), &lengths);
+            lv_obj_get_coords(require_named(card, "extrude_block"), &lengths_row);
+            CHECK(lengths.x2 <= lengths_row.x2);
+            CHECK(lengths.x2 < glyph.x1);
             const char* order[] = {"extrude_length_0", "extrude_length_1", "extrude_length_2",
                                    "btn_extrude", "btn_retract"};
-            int32_t prev_x2 = row.x1 - 1;
+            int32_t prev_x2 = INT32_MIN;
+            const char* prev_row = nullptr;
             for (const char* name : order) {
                 INFO(name);
+                lv_obj_t* obj = require_named(card, name);
+                const char* row_name =
+                    in_row(obj, card, "extrude_block") ? "extrude_block" : s.arrows_row;
+                lv_area_t row;
+                lv_obj_get_coords(require_named(card, row_name), &row);
+                if (row_name != prev_row)
+                    prev_x2 = row.x1 - 1;
                 lv_area_t a;
-                lv_obj_get_coords(require_named(card, name), &a);
+                lv_obj_get_coords(obj, &a);
                 CHECK(a.x1 >= row.x1);
                 CHECK(a.x2 <= row.x2);
                 CHECK(a.x1 > prev_x2);
                 CHECK(a.x2 < glyph.x1);
                 prev_x2 = a.x2;
+                prev_row = row_name;
             }
         }
         // Extrude and Retract take what the chips leave and keep their arrows;
@@ -208,11 +237,75 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_delete(card);
 }
 
-// Purge and Clean each have a declaration per place. Whichever copy a layout
-// builds carries the same disabled rules: Purge while the nozzle is too cold,
-// while an operation runs, and with no filament to purge; Clean while an
-// operation runs.
-TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every copy",
+// Pick up and Park show their glyph alone where the heads crowd the tool row:
+// any row of heads below 800x480 but an ultrawide's, more than four at 800x480,
+// more than six above it. Alone, the button is no
+// wider than its glyph and padding, at least a touch target, and gives the cells
+// the label's width; the label keeps its
+// text, so the button still names its action.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Pick up and Park show their glyph alone where the heads crowd the tool row",
+                 "[filament][layout]") {
+    helix::test::ScopedIntSubject multi_head("target_tool_multi_head", 1);
+    struct Case {
+        const char* what;
+        int32_t w, h;
+        const char* card_w;
+        const char* card_h;
+        int heads;
+        int action; ///< filament_target_tool_action: 1 Pick up, 2 Park
+        bool glyph_only;
+    };
+    const Case cases[] = {
+        {"800x480 four heads", 800, 480, "413", "287", 4, 2, false},
+        {"800x480 five heads", 800, 480, "413", "287", 5, 2, true},
+        {"800x480 nine heads, Pick up", 800, 480, "413", "287", 9, 1, true},
+        {"480x272 six heads", 480, 272, "250", "144", 6, 2, true},
+        {"480x272 two heads", 480, 272, "250", "144", 2, 2, true},
+        {"480x400 two heads, Pick up", 480, 400, "238", "230", 2, 1, true},
+        {"1920x440 four heads", 1920, 440, "560", "230", 4, 2, false},
+        {"1280x720 six heads", 1280, 720, "640", "400", 6, 2, false},
+        {"1280x720 seven heads", 1280, 720, "640", "400", 7, 2, true},
+    };
+    const char* touch_c = lv_xml_get_const(nullptr, "touch_target_min");
+    REQUIRE(touch_c != nullptr);
+    const int touch_w = std::stoi(touch_c);
+    for (const Case& c : cases) {
+        INFO(c.what);
+        helix::test::ScopedGeometry screen(c.w, c.h);
+        helix::test::ScopedIntSubject heads("tool_switcher_heads", c.heads);
+        helix::test::ScopedIntSubject action("filament_target_tool_action", c.action);
+        const char* attrs[] = {"row_height", "40",     "length_height", "40",   "width",
+                               c.card_w,     "height", c.card_h,        nullptr};
+        lv_obj_t* card = static_cast<lv_obj_t*>(
+            lv_xml_create(test_screen(), "filament_operations_group", attrs));
+        REQUIRE(card != nullptr);
+        lv_obj_update_layout(test_screen());
+        lv_obj_t* btn =
+            require_named(card, c.action == 1 ? "btn_target_tool_pickup" : "btn_target_tool_park");
+        REQUIRE_FALSE(lv_obj_is_hidden(btn));
+        lv_obj_t* label = ui_button_get_label(btn);
+        CHECK(lv_obj_is_hidden(label) == c.glyph_only);
+        CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(btn)));
+        CHECK(std::string(lv_label_get_text(label)) == (c.action == 1 ? "Pick up" : "Park"));
+        if (c.glyph_only) {
+            CHECK(lv_obj_get_width(btn) >= touch_w);
+            CHECK(lv_obj_get_width(btn) < 112);
+        } else {
+            CHECK(lv_obj_get_width(btn) >= 112);
+            helix::test::require_label_fits(label, c.what);
+        }
+        lv_obj_delete(card);
+    }
+}
+
+// Purge, Clean, Extrude and Retract each have a declaration per place. Whichever
+// copy a layout builds carries the same disabled rules: Purge while the nozzle is
+// too cold, while an operation runs, and with no filament to purge; Clean while
+// an operation runs; Extrude and Retract while the nozzle is too cold or an
+// operation runs, each alone and both together.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Operations Purge, Clean, Extrude and Retract disable on every copy",
                  "[filament][layout]") {
     helix::test::ScopedIntSubject clean_shown("filament_clean_nozzle_shown", 1);
     helix::test::ScopedIntSubject cold("filament_safety_warning_visible", 0);
@@ -227,12 +320,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         int multi_head;
         const char* purge_row;
         const char* clean_row;
+        const char* arrows_row;
     };
     const Layout layouts[] = {
-        {"800x480", 800, 480, "413", "287", 0, "purge_clean_row", "purge_clean_row"},
-        {"480x272", 480, 272, "250", "144", 0, "filament_change_row", "operations_heading_row"},
+        {"800x480", 800, 480, "413", "287", 0, "purge_clean_row", "purge_clean_row",
+         "extrude_block"},
+        {"480x400", 480, 400, "238", "230", 0, "purge_clean_row", "purge_clean_row",
+         "purge_clean_row"},
+        {"480x272", 480, 272, "250", "144", 0, "filament_change_row", "operations_heading_row",
+         "extrude_block"},
         {"480x272 toolchanger", 480, 272, "250", "144", 1, "filament_change_row",
-         "filament_change_row"},
+         "filament_change_row", "extrude_block"},
     };
     for (const Layout& l : layouts) {
         INFO(l.what);
@@ -247,6 +345,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         lv_obj_t* clean = require_named(card, "btn_clean_nozzle");
         REQUIRE(in_row(purge, card, l.purge_row));
         REQUIRE(in_row(clean, card, l.clean_row));
+        lv_obj_t* extrude = require_named(card, "btn_extrude");
+        lv_obj_t* retract = require_named(card, "btn_retract");
+        REQUIRE(in_row(extrude, card, l.arrows_row));
+        REQUIRE(in_row(retract, card, l.arrows_row));
 
         auto disabled = [](lv_obj_t* o) { return lv_obj_has_state(o, LV_STATE_DISABLED); };
         CHECK_FALSE(disabled(purge));
@@ -262,6 +364,20 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
             lv_subject_set_int(s, 0);
             CHECK_FALSE(disabled(purge));
         }
+        // Extrude and Retract: each gate alone, then both.
+        lv_subject_t* cold_s = lv_xml_get_subject(nullptr, "filament_safety_warning_visible");
+        lv_subject_t* busy_s = lv_xml_get_subject(nullptr, "filament_operation_in_progress");
+        REQUIRE(cold_s != nullptr);
+        REQUIRE(busy_s != nullptr);
+        for (const auto [c, b] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) {
+            INFO("cold " << c << " busy " << b);
+            lv_subject_set_int(cold_s, c);
+            lv_subject_set_int(busy_s, b);
+            CHECK(disabled(extrude) == (c || b));
+            CHECK(disabled(retract) == (c || b));
+        }
+        lv_subject_set_int(cold_s, 0);
+        lv_subject_set_int(busy_s, 0);
 
         // Cleaning a cold nozzle is valid: with the cold-extrusion cover up,
         // a tap on Clean still reaches it.

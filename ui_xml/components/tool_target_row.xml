@@ -8,8 +8,8 @@
      switcher and its picker draw the same cells. Each cell is one touch
      target tall with its filament band as a plain strip, and ToolHeadsModel
      labels the cells for the width they get as the row resizes. A cell is never
-     narrower than its size subject's width; more heads than fit scroll the row
-     sideways. -->
+     narrower than its size subject's width; more heads than fit drag the row
+     sideways, with no scrollbar (a list may drag, never show a bar). -->
 <component>
   <api>
     <!-- The row label pool: "_row" (Filament panel) or "_row_graph"
@@ -23,7 +23,7 @@
   <view extends="lv_obj"
         width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="2" style_radius="#border_radius"
         style_clip_corner="true" style_bg_opa="0" style_border_width="0" scrollable="true" scroll_dir="hor"
-        scrollbar_mode="auto" clickable="false">
+        scrollbar_mode="off" clickable="false">
     <event_cb trigger="size_changed" callback="tool_target_row_resized" user_data="$labels"/>
     <repeat count="tool_switcher_heads">
       <tool_switcher_segment name="tool_target_cell_${i}"
