@@ -174,6 +174,14 @@ TEST_CASE("DebugBundleCollector: the system section names network drivers and th
     CHECK(sys["net_interfaces"][0] ==
           json({{"name", "eth1"}, {"driver", "cdc_ncm"}, {"usb_product", "USB 10/100 LAN"}}));
     CHECK(sys["net_interfaces"][1] == json({{"name", "lo"}}));
+
+    // A MAC-based interface name does not carry the MAC out.
+    census.net_interfaces = {{"enx00e04c680abc", "r8152", ""}, {"wlx7cdd90a1b2c3", "rtl8xxxu", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0].value("name", "") == "enx[MAC]");
+    CHECK(sys["net_interfaces"][1].value("name", "") == "wlx[MAC]");
+    CHECK(helix::DebugBundleCollector::redact_mac_interface_name("enxtoo_short") == "enxtoo_short");
 }
 
 TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section",

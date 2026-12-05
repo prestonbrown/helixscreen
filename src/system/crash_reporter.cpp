@@ -655,8 +655,14 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
     if (const std::string oom = oom_kill_summary(report); !oom.empty()) {
         ss << "Cause:     " << oom << "\n";
         if (report.kill.peak_rss_kb >= 0) {
-            ss << "Peak RSS:  " << report.kill.peak_rss_kb << " kB of " << report.kill.mem_total_kb
-               << " kB, " << report.kill.mem_available_kb << " kB available after the kill\n";
+            ss << "Peak RSS:  " << report.kill.peak_rss_kb << " kB";
+            if (report.kill.mem_total_kb > 0) {
+                ss << " of " << report.kill.mem_total_kb << " kB";
+            }
+            if (report.kill.mem_available_kb >= 0) {
+                ss << ", " << report.kill.mem_available_kb << " kB available after the kill";
+            }
+            ss << "\n";
         }
     }
     if (!report.exception_what.empty()) {

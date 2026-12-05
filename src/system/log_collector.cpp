@@ -73,6 +73,13 @@ bool is_helix_line(const std::string& line) {
            line.find("helix-splash") != std::string::npos;
 }
 
+/// A line one of our processes logged itself: its identifier with a pid.
+bool is_helix_process_line(const std::string& line) {
+    return line.find("helix-screen[") != std::string::npos ||
+           line.find("helix-watchdog[") != std::string::npos ||
+           line.find("helix-splash[") != std::string::npos;
+}
+
 } // namespace
 
 std::string run_capture_tail(const std::string& cmd, int max_lines, std::string_view source_tag,
@@ -265,7 +272,9 @@ std::string tail_syslog_from(const std::vector<std::string>& paths, int num_line
         std::deque<std::string> lines;
         std::string line;
         while (std::getline(file, line)) {
-            if (is_helix_line(line) &&
+            // Leaving out a pid means reading runs of our own processes, so only
+            // their own lines ("helix-screen[1234]:"), not other daemons' about them.
+            if ((excluded.empty() ? is_helix_line(line) : is_helix_process_line(line)) &&
                 (excluded.empty() || line.find(excluded) == std::string::npos)) {
                 push_bounded(lines, std::move(line), num_lines);
             }
@@ -312,9 +321,10 @@ std::string tail_previous_runs(int num_lines) {
         return result;
     }
     // The journal's short output spells the identifier the same way. Most of its
-    // newest lines are this run's, so read further back than the lines kept.
+    // newest lines are this run's, so read further back than the lines kept; a run
+    // that has already logged more than that leaves this empty.
     const std::string excluded = "helix-screen[" + std::to_string(self) + "]";
-    std::istringstream journal(tail_journal(num_lines * 4));
+    std::istringstream journal(tail_journal(num_lines * 8));
     std::deque<std::string> lines;
     std::string line;
     while (std::getline(journal, line)) {

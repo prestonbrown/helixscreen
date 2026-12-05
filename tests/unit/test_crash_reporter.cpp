@@ -214,6 +214,13 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(cr.report_to_text(report).find(summary) != std::string::npos);
     CHECK(cr.generate_github_url(report).find("Killed+by+the+kernel+OOM+killer") !=
           std::string::npos);
+
+    // Without meminfo the text names only what it has.
+    report.kill.mem_total_kb = -1;
+    report.kill.mem_available_kb = -1;
+    const std::string text = cr.report_to_text(report);
+    CHECK(text.find("Peak RSS:  48072 kB\n") != std::string::npos);
+    CHECK(text.find("-1") == std::string::npos);
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,

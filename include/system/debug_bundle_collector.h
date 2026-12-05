@@ -410,6 +410,9 @@ class DebugBundleCollector {
     /// A launcher start-to-exit cycle is a dozen lines, so this spans the last
     /// couple of dozen restarts and their exit codes.
     static constexpr int kLauncherLogMaxLines = 300;
+    /// @p name with the MAC address cut from a systemd MAC-based interface name
+    /// ("enx001122334455" -> "enx[MAC]"); any other name unchanged.
+    static std::string redact_mac_interface_name(const std::string& name);
     /// Syslog or journal lines kept from the runs before this one, when a crash
     /// record says the last one died: its [PrintHealth] memory samples and what
     /// it was doing.
