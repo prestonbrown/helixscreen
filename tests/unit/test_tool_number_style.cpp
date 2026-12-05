@@ -421,6 +421,27 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
           "3");
 }
 
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "the unit view draws each lane's head in its own extruder's colors",
+                 "[tool_state][toolhead-art]") {
+    // Slot 0 feeds the head on extruder2, slot 1 the one on extruder, slot 2 extruder1: the
+    // lanes' order is not the extruders'.
+    discover_changer(changer_named({"T0", "T1", "T2"}), 0);
+    const ReorderedHeads backend(true);
+    const helix::AmsSystemInfo info = backend.get_system_info();
+    lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    ams_detail_setup_path_canvas(canvas, nullptr, 0, &backend, info);
+    const char* expected[] = {"extruder2", "extruder", "extruder1"};
+    for (int slot = 0; slot < 3; ++slot) {
+        CAPTURE(slot);
+        char head[24] = {};
+        ui_filament_path_canvas_get_head_extruder(canvas, slot, head, sizeof(head));
+        CHECK(std::string(head) == expected[slot]);
+    }
+    lv_obj_delete(canvas);
+}
+
 TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the switcher does",
                  "[tool_state][tool_style][2030]") {
     // Three heads with extruder names, on a changer whose tools are its heads.

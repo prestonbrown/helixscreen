@@ -436,6 +436,9 @@ struct FilamentPathData {
     // the lane's mapped tool is drawn as its G-code name.
     static constexpr int kHeadBadgeBytes = 16;
     char head_badge[kMaxSlots][kHeadBadgeBytes] = {};
+    // The Klipper extruder of the toolhead each lane feeds (active_slot_head_extruder()), for
+    // the colors that head is drawn in. Empty = the active tool's head.
+    std::string head_extruder[kMaxSlots];
 
     // Bypass mode state
     bool bypass_active = false;       // External spool bypass mode

@@ -492,6 +492,12 @@ std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInf
 std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
                                          int slot);
 
+/// The Klipper extruder of the head @p slot feeds, found as active_slot_head_badge_label()
+/// finds that head: the backend's head where its extruder tells it apart, else the extruder of
+/// the slot's mapped tool (or tool @p slot's). Empty when none is known or @p slot is negative.
+std::string active_slot_head_extruder(const AmsBackend& backend, const AmsSystemInfo& info,
+                                      int slot);
+
 /// The badge on @p backend's head @p head, as active_slot_head_badge_label()
 /// badges the slots that feed it: what the load and unload pickers name a head
 /// by. A head whose extruder cannot tell it apart is badged as tool @p head.

@@ -483,6 +483,20 @@ std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSys
     return active_toolhead_badge_label_for_tool(mapped >= 0 ? mapped : slot);
 }
 
+std::string active_slot_head_extruder(const AmsBackend& backend, const AmsSystemInfo& info,
+                                      int slot) {
+    if (slot < 0)
+        return {};
+    if (const auto head = backend.head_for_slot(slot)) {
+        std::string extruder = backend_head_extruder(backend, info, *head);
+        if (!extruder.empty())
+            return extruder;
+    }
+    const SlotInfo* s = info.get_slot_global(slot);
+    const int mapped = s ? s->mapped_tool : -1;
+    return ToolState::instance().extruder_name_for_tool(mapped >= 0 ? mapped : slot);
+}
+
 std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInfo& info, int slot,
                                    ToolLabelForm form) {
     if (slot < 0)

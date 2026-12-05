@@ -5,6 +5,9 @@
 
 #include "ams_unit_shell.h"
 
+#include <string>
+#include <vector>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -682,6 +685,15 @@ void ui_filament_path_canvas_get_slot_upstream(lv_obj_t* obj, int slot, char* ou
  * tool's G-code name.
  */
 void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count);
+
+/// The Klipper extruder of the toolhead each lane feeds (active_slot_head_extruder()), lane
+/// by lane, for the colors that head is drawn in; a lane past the end, or named "", draws the
+/// active tool's head.
+void ui_filament_path_canvas_set_head_extruders(lv_obj_t* obj,
+                                                const std::vector<std::string>& extruders);
+
+/// The extruder handed in for @p slot's head, copied into @p out (empty when none).
+void ui_filament_path_canvas_get_head_extruder(lv_obj_t* obj, int slot, char* out, size_t out_size);
 
 /// The badge set for lane @p slot (empty when none), copied into @p out.
 void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size);
