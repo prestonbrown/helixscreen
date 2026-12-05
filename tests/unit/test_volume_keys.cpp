@@ -310,6 +310,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
             [&present] { return present; }, ready.fn());
         reader.start();
         REQUIRE(reader.device_count() == 0);
+        // A wake source before any node exists, so one plugged in asleep is waited on.
+        CHECK(ready.indev != nullptr);
 
         present = {node};
         reader.rescan();

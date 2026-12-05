@@ -40,6 +40,7 @@
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
 #include "printer_state.h"
+#include "refresh_period_hold.h"
 #include "remote_screen_service.h"
 #include "runtime_config.h"
 #include "sound_manager.h"
@@ -405,6 +406,8 @@ void Application::init_volume_keys() {
         },
         [backend](lv_indev_t* indev, int fd) { backend->add_input_wake_source(indev, fd); });
     m_volume_keys->start();
+    // Its input device was made after the refresh pacing was applied to the others.
+    helix::apply_refresh_timing(m_display->refresh_timing());
 #endif
 }
 

@@ -39,6 +39,9 @@ VolumeKeyReader::~VolumeKeyReader() {
 }
 
 void VolumeKeyReader::start() {
+    // The input device exists before any node does, so it is a wake source from the
+    // start and a node plugged in while the display sleeps joins a set already waited on.
+    ensure_indev();
     rescan();
     if (!rescan_timer_) {
         rescan_timer_.reset(lv_timer_create(
@@ -61,7 +64,10 @@ void VolumeKeyReader::rescan() {
         }
         const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
         if (fd < 0) {
-            spdlog::debug("[VolumeKeys] Cannot open {}: {}", path, strerror(errno));
+            // Once per node: the rescan asks again every kRescanMs.
+            if (unopenable_.insert(path).second) {
+                spdlog::debug("[VolumeKeys] Cannot open {}: {}", path, strerror(errno));
+            }
             continue;
         }
         if (add_fd(fd, path)) {

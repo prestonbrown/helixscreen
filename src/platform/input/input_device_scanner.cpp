@@ -552,7 +552,7 @@ std::vector<ScannedDevice> find_volume_key_devices(const std::string& dev_base,
         }
 
         std::string name = read_device_name(sysfs_base, event_num);
-        spdlog::debug("[InputScanner] Found volume keys: {} ({})", device_path, name);
+        spdlog::trace("[InputScanner] Found volume keys: {} ({})", device_path, name);
         found.push_back(ScannedDevice{device_path, name, event_num});
     }
 

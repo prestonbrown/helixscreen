@@ -9,6 +9,7 @@
 #include <functional>
 #include <lvgl.h>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -82,6 +83,7 @@ class VolumeKeyReader {
     ScanFn scan_;
     ReadyFn on_ready_;
     std::vector<Device> devices_;
+    std::set<std::string> unopenable_;
     int epoll_fd_ = -1;
     lv_indev_t* indev_ = nullptr;
     helix::ui::LvglTimerGuard rescan_timer_;
