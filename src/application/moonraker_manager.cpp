@@ -429,8 +429,13 @@ void MoonrakerManager::create_down_monitor(const RuntimeConfig& runtime_config) 
 #else
     using helix::moonraker_liveness::Evidence;
     helix::MoonrakerDownMonitor::ProbeFactory make_probe;
+#ifdef HELIX_ENABLE_MOCKS
     const std::string mock_down = runtime_config.mock_moonraker_down();
+#else
+    const std::string mock_down;
+#endif
     if (!mock_down.empty()) {
+#ifdef HELIX_ENABLE_MOCKS
         make_probe = [] {
             return [] {
                 Evidence e;
@@ -455,6 +460,7 @@ void MoonrakerManager::create_down_monitor(const RuntimeConfig& runtime_config) 
                 r.output = "HELIX_MOCK_MOONRAKER_DOWN: nothing run";
                 return r;
             });
+#endif
     } else if (runtime_config.should_mock_moonraker()) {
         return; // the mock printer's Moonraker never dies
     } else {
