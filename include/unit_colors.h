@@ -133,4 +133,8 @@ struct UnitColorLayer {
 /// masks or the user set no color for any it bakes, so the drawing stays as baked.
 std::vector<UnitColorLayer> unit_color_layers(uint8_t baked_masks, const UnitColors& colors);
 
+/// @p layers' depths, regions and colors folded into one key, so a drawing built with one set
+/// of fills tells itself from another; 0 for none.
+uint64_t unit_color_layers_key(const std::vector<UnitColorLayer>& layers);
+
 } // namespace helix

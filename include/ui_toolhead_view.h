@@ -16,9 +16,11 @@
 
 #include "lvgl/lvgl.h"
 #include "settings_manager.h"
+#include "unit_colors.h"
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace helix::ui {
 
@@ -38,6 +40,14 @@ struct ToolheadFit {
 /// glyph fits inside @p box, centred in it.
 [[nodiscard]] ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box,
                                        int32_t max_scale = 1000);
+
+/// The extruder that heats the head @p tool prints through, -1 meaning the active tool:
+/// the key a head's colors are saved under (SettingsManager::get_toolhead_colors).
+[[nodiscard]] std::string toolhead_extruder_for_tool(int tool = -1);
+
+/// The colors the user picked for the head @p tool prints through (-1: the active tool),
+/// when @p style's art bakes color regions; none for a stock head, which keeps its real colors.
+[[nodiscard]] UnitColors toolhead_colors_for_tool(ToolheadStyle style, int tool = -1);
 
 /// Toolhead glyph in the user's configured style. Applies the A4T style's 6/5
 /// scale boost internally: pass the base scale. @p filament is the colour at

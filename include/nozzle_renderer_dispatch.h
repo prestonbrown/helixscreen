@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "ui_toolhead_view.h"
+
 #include "nozzle_renderer_a4t.h"
 #include "nozzle_renderer_anthead.h"
 #include "nozzle_renderer_bambu.h"
@@ -17,12 +19,14 @@
 
 /// @brief Draw the nozzle matching the user's effective toolhead style setting
 /// @param filament Loaded filament color, or nullopt when no filament is at the nozzle
+/// @param tool The tool whose head is drawn, for its colors; -1 for the active tool
 inline void draw_nozzle_for_style(lv_layer_t* layer, int32_t cx, int32_t cy,
                                   std::optional<lv_color_t> filament, int32_t scale_unit,
-                                  lv_opa_t opa = LV_OPA_COVER) {
+                                  lv_opa_t opa = LV_OPA_COVER, int tool = -1) {
     const helix::ToolheadStyle style =
         helix::SettingsManager::instance().get_effective_toolhead_style();
-    if (helix::ui::draw_toolhead_art(layer, style, cx, cy, filament, scale_unit, opa))
+    if (helix::ui::draw_toolhead_art(layer, style, cx, cy, filament, scale_unit, opa,
+                                     helix::ui::toolhead_colors_for_tool(style, tool)))
         return;
     switch (style) {
     case helix::ToolheadStyle::A4T:

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_toolhead_badge.h"
+#include "ui_toolhead_view.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/config_test_access.h"
 #include "baked_art.h"
+#include "config.h"
+#include "settings_manager.h"
 #include "toolhead_art.h"
 #include "toolhead_style.h"
+#include "unit_colors.h"
 
 #include <fstream>
 #include <iterator>
@@ -44,18 +49,44 @@ struct Canvas {
         lv_obj_delete(obj);
         lv_draw_buf_destroy(buf);
     }
-    bool draw(ToolheadStyle style, std::optional<lv_color_t> filament, int32_t scale) {
+    bool draw(ToolheadStyle style, std::optional<lv_color_t> filament, int32_t scale,
+              const UnitColors& colors = {}) {
         lv_canvas_fill_bg(obj, lv_color_black(), LV_OPA_TRANSP);
         lv_layer_t layer;
         lv_canvas_init_layer(obj, &layer);
         const bool drawn =
-            draw_toolhead_art(&layer, style, 150, 150, filament, scale, LV_OPA_COVER);
+            draw_toolhead_art(&layer, style, 150, 150, filament, scale, LV_OPA_COVER, colors);
         lv_canvas_finish_layer(obj, &layer);
         return drawn;
     }
     const uint8_t* at(int32_t x, int32_t y) const {
         return buf->data + y * buf->header.stride + x * 4;
     }
+    std::vector<uint8_t> pixels() const {
+        std::vector<uint8_t> out;
+        for (int32_t y = 0; y < 300; ++y)
+            out.insert(out.end(), at(0, y), at(0, y) + 300 * 4);
+        return out;
+    }
+};
+
+/// One printer in the config, put back as it was on the way out.
+class OnePrinterConfig {
+  public:
+    OnePrinterConfig() : cfg_(Config::get_instance()) {
+        saved_data_ = ConfigTestAccess::data(*cfg_);
+        saved_active_ = ConfigTestAccess::active_printer_id(*cfg_);
+        setup_printer_data(*cfg_, json::object());
+    }
+    ~OnePrinterConfig() {
+        ConfigTestAccess::data(*cfg_) = saved_data_;
+        ConfigTestAccess::active_printer_id(*cfg_) = saved_active_;
+    }
+
+  private:
+    Config* cfg_;
+    json saved_data_;
+    std::string saved_active_;
 };
 
 } // namespace
@@ -85,6 +116,42 @@ TEST_CASE("toolhead art: resampling keeps colour and ignores transparent neighbo
     CHECK(dst[0] == 0);
     CHECK(dst[2] == 200);
     CHECK(dst[3] == Catch::Approx(127).margin(2));
+}
+
+TEST_CASE("toolhead art: a head's colors are saved per extruder", "[toolhead-art]") {
+    OnePrinterConfig config;
+    auto& settings = SettingsManager::instance();
+    UnitColors colors;
+    colors.main = 0x1C1C1C;
+    colors.accent = 0xD7262E;
+    settings.set_toolhead_colors("extruder1", colors);
+    CHECK(settings.get_toolhead_colors("extruder1") == colors);
+    CHECK(settings.get_toolhead_colors("extruder").empty());
+    CHECK(Config::get_instance()->get<json>("/printers/default/appearance/toolhead_colors") ==
+          json{{"extruder1", {{"main", "#1C1C1C"}, {"accent", "#D7262E"}}}});
+
+    settings.set_toolhead_colors("extruder1", UnitColors{});
+    CHECK(settings.get_toolhead_colors("extruder1").empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's colors",
+                 "[toolhead-art]") {
+    OnePrinterConfig config;
+    const ToolheadStyle style = ToolheadStyle::BAMBU;
+    const ToolheadArt* art = toolhead_art_for(style);
+    REQUIRE(art != nullptr);
+    REQUIRE(art->color_regions == 0);
+    const UnitColors picked{0x00ff00, 0x0000ff, 0xff00ff};
+    SettingsManager::instance().set_toolhead_colors("extruder", picked);
+    CHECK(toolhead_colors_for_tool(style).empty());
+
+    Canvas c(test_screen());
+    REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13));
+    const std::vector<uint8_t> baked = c.pixels();
+    const unsigned builds = toolhead_art_build_count();
+    REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13, picked));
+    CHECK(toolhead_art_build_count() == builds);
+    CHECK(c.pixels() == baked);
 }
 
 TEST_CASE("toolhead art: a style without art keeps its renderer", "[toolhead-art]") {

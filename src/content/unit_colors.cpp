@@ -173,4 +173,18 @@ std::vector<UnitColorLayer> unit_color_layers(uint8_t baked_masks, const UnitCol
     return layers;
 }
 
+uint64_t unit_color_layers_key(const std::vector<UnitColorLayer>& layers) {
+    if (layers.empty())
+        return 0;
+    constexpr uint64_t kFnvPrime = 1099511628211ull;
+    uint64_t key = 1469598103934665603ull;
+    for (const UnitColorLayer& layer : layers) {
+        key = (key ^
+               (static_cast<uint64_t>(layer.depth) << 8 | static_cast<uint64_t>(layer.region))) *
+              kFnvPrime;
+        key = (key ^ static_cast<uint64_t>(layer.color)) * kFnvPrime;
+    }
+    return key;
+}
+
 } // namespace helix

@@ -7,6 +7,8 @@
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
 #include "nozzle_renderer_dispatch.h"
 #include "settings_manager.h"
+#include "tool_state.h"
+#include "toolhead_art.h"
 
 #include <spdlog/spdlog.h>
 
@@ -21,6 +23,24 @@ helix::ToolheadStyle configured_style() {
 }
 
 } // namespace
+
+std::string toolhead_extruder_for_tool(int tool) {
+    const ToolState& tools = ToolState::instance();
+    std::string extruder;
+    if (tool >= 0) {
+        extruder = tools.extruder_name_for_tool(tool);
+    } else if (const ToolInfo* active = tools.active_tool()) {
+        extruder = active->extruder_name.value_or("");
+    }
+    return extruder.empty() ? std::string("extruder") : extruder;
+}
+
+UnitColors toolhead_colors_for_tool(ToolheadStyle style, int tool) {
+    const ToolheadArt* art = toolhead_art_for(style);
+    if (!art || art->color_regions == 0)
+        return {};
+    return helix::SettingsManager::instance().get_toolhead_colors(toolhead_extruder_for_tool(tool));
+}
 
 int32_t toolhead_drawn_scale(ToolheadStyle style, int32_t scale) {
     return style == ToolheadStyle::A4T ? scale * 6 / 5 : scale;
