@@ -39,6 +39,7 @@ class ProbeSensorManagerTestAccess {
         std::lock_guard<std::recursive_mutex> lock(obj.mutex());
         obj.readings_.clear();
         obj.folded_probe_.clear();
+        obj.probe_object_owner_.clear();
         obj.folded_z_offsets_.clear();
         obj.type_override_ = ProbeSensorType::STANDARD;
         obj.set_sync_mode(true);
@@ -741,6 +742,77 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - config-only probe
         REQUIRE(mgr().sensor_count() == 1);
         REQUIRE(mgr().get_sensors()[0].klipper_name == "load_cell_probe");
         REQUIRE(mgr().get_sensors()[0].type == ProbeSensorType::LOADCELL);
+    }
+}
+
+// A K2 Plus on Jacobean firmware with a Cartographer added: the Cartographer
+// registers Klipper's probe object, and the nozzle load cell stays a probe of
+// its own (#2263).
+TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - active probe", "[probe][active]") {
+    const json k2_plus = {{"cartographer", {{"register_as_probe", "True"}}},
+                          {"load_cell_probe", {{"register_as_probe", "False"}}},
+                          {"prtouch", {{"z_offset", "-0.125"}}}};
+
+    SECTION("the probe behind Klipper's probe object is active, and holds Z_PROBE") {
+        discover({"probe", "cartographer"}, k2_plus);
+        REQUIRE(mgr().sensor_count() == 2);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "cartographer");
+        CHECK(active->type == ProbeSensorType::CARTOGRAPHER);
+        CHECK(role_of("cartographer") == kZProbe);
+        CHECK(role_of("load_cell_probe") == kNone);
+    }
+
+    SECTION("a load cell that does not register as the probe stays a sensor of its own") {
+        discover({"probe", "cartographer"}, k2_plus);
+        SensorEntry load_cell;
+        REQUIRE(mgr().find("load_cell_probe", load_cell));
+        CHECK(static_cast<ProbeSensorType>(load_cell.type) == ProbeSensorType::LOADCELL);
+        SensorEntry probe;
+        CHECK_FALSE(mgr().find("probe", probe));
+    }
+
+    SECTION("a load cell that registers as the probe is the probe") {
+        discover({"probe", "cartographer"},
+                 json{{"cartographer", {{"register_as_probe", "False"}}},
+                      {"load_cell_probe", {{"register_as_probe", "True"}}}});
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "probe");
+        CHECK(active->type == ProbeSensorType::LOADCELL);
+        CHECK(role_of("probe") == kZProbe);
+    }
+
+    SECTION("an assigned role wins") {
+        discover({"probe", "cartographer"}, k2_plus);
+        set_role("load_cell_probe", ProbeSensorRole::Z_PROBE);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "load_cell_probe");
+    }
+
+    SECTION("with no role held, the probe behind Klipper's probe object is still active") {
+        discover({"probe", "cartographer"}, k2_plus);
+        set_role("cartographer", ProbeSensorRole::NONE);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "cartographer");
+    }
+
+    SECTION("a single sensor is active without a role") {
+        discover({"bltouch"});
+        set_role("bltouch", ProbeSensorRole::NONE);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "bltouch");
+    }
+
+    SECTION("no sensor, or several with no probe object and no role, is none") {
+        discover({});
+        CHECK_FALSE(mgr().active_probe().has_value());
+        discover_test_sensors();
+        CHECK_FALSE(mgr().active_probe().has_value());
     }
 }
 

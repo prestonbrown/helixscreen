@@ -377,9 +377,9 @@ CapabilityChipFacts gather_capability_chip_facts() {
     f.led_count = static_cast<int>(hw.leds().size());
     f.led_effect_count = static_cast<int>(hw.led_effects().size());
 
-    const auto probes = sensors::ProbeSensorManager::instance().get_sensors();
-    if (!probes.empty() && probes.front().type != sensors::ProbeSensorType::STANDARD) {
-        f.probe_type = sensors::probe_type_to_display_string(probes.front().type);
+    const auto probe = sensors::ProbeSensorManager::instance().active_probe();
+    if (probe && probe->type != sensors::ProbeSensorType::STANDARD) {
+        f.probe_type = sensors::probe_type_to_display_string(probe->type);
     }
 
     f.accel_count = static_cast<int>(sensors::AccelSensorManager::instance().sensor_count());

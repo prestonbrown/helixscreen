@@ -846,9 +846,8 @@ void ZOffsetCalibrationPanel::latch_run_strategy() {
 }
 
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::resolve_run_strategy() const {
-    const auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
-    const auto probe_type =
-        sensors.empty() ? helix::sensors::ProbeSensorType::STANDARD : sensors[0].type;
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
     return zoffset_cal::run_strategy(
         get_printer_state().profile_state().z_offset_calibration_strategy(), probe_type);
 }
@@ -930,11 +929,10 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
                          homed_dbg ? homed_dbg : "");
         }
 
-        auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
-        const auto probe_type =
-            sensors.empty() ? helix::sensors::ProbeSensorType::STANDARD : sensors[0].type;
+        const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+        const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
         const auto command = zoffset_cal::calibration_command(
-            strategy, probe_type, sensors.empty() ? "" : sensors[0].sensor_name);
+            strategy, probe_type, probe ? std::string_view(probe->sensor_name) : "");
         const std::string& calibrate_cmd = command.gcode;
         estimate_source_ = ztape::estimate_source_for(calibrate_cmd);
 

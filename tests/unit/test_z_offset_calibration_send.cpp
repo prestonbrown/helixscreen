@@ -635,6 +635,32 @@ TEST_CASE_METHOD(CalibrationSendFixture,
           "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
 }
 
+// A K2 Plus with a Cartographer added: the Cartographer registers Klipper's
+// probe object and the nozzle load cell stays a probe of its own (#2263).
+TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration start: the probe Klipper probes with picks the strategy",
+                 "[ui_integration][zoffset][zoffset_strategy][probe][2263]") {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"probe", "cartographer"}));
+    hw.parse_config_keys(json{{"cartographer", {{"register_as_probe", "True"}}},
+                              {"load_cell_probe", {{"register_as_probe", "False"}}}});
+    auto& probes = helix::sensors::ProbeSensorManager::instance();
+    probes.discover(hw);
+    REQUIRE(probes.get_sensors().size() == 2);
+
+    SECTION("the Cartographer runs its scan calibrate") {
+        CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED,
+                           "CARTOGRAPHER_SCAN_CALIBRATE") ==
+              "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nCARTOGRAPHER_SCAN_CALIBRATE");
+    }
+    SECTION("the load cell holding Z_PROBE keeps the manual gcode offset") {
+        probes.set_role("load_cell_probe",
+                        static_cast<uint8_t>(helix::sensors::ProbeSensorRole::Z_PROBE));
+        CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1") ==
+              "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
+    }
+}
+
 TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: an eddy probe on a firmware-managed printer saves its sweep",
                  "[ui_integration][zoffset][save-toggle][eddy][1994]") {

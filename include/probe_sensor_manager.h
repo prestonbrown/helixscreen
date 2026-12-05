@@ -39,6 +39,11 @@ class ProbeSensorManager : public SensorManager {
     /// Typed view of the entries, one config per physical probe.
     [[nodiscard]] std::vector<ProbeSensorConfig> get_sensors() const;
 
+    /// The probe that finds Z: the enabled Z_PROBE holder; else the sensor behind
+    /// Klipper's probe object (register_as_probe honored); else the only sensor;
+    /// else none. Every "which probe" question asks this, never get_sensors()[0].
+    [[nodiscard]] std::optional<ProbeSensorConfig> active_probe() const;
+
     /// Z offset in mm of the enabled, available Z_PROBE holder, or 0.0 when none.
     [[nodiscard]] float get_z_offset() const;
 
@@ -90,6 +95,8 @@ class ProbeSensorManager : public SensorManager {
     /// The probe object that config-only sections folded into, and the
     /// configured z_offset of each of those sections, by section name.
     std::string folded_probe_;
+    /// The entry behind Klipper's probe object, empty when none or ambiguous.
+    std::string probe_object_owner_;
     std::map<std::string, float> folded_z_offsets_;
     helix::Subject z_offset_{};
     /// From the printer database; STANDARD = none.
