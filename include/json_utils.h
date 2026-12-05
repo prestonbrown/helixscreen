@@ -537,8 +537,8 @@ nlohmann::json string_array(std::initializer_list<const char*> items);
  * `json{{"k", v}, ...}` constructs a `json_ref` per member at the call site and
  * the compiler inlines every one; each add() here is a call into one shared
  * function. Overloads exist for the member types the status and persistence
- * code stores, and any other type does not compile, so a new one is added here
- * once rather than converted at each call site.
+ * code stores, and any other type does not compile (nullptr stores JSON null), so a new one is
+ * added here once rather than converted at each call site.
  */
 class ObjectBuilder {
   public:
@@ -547,7 +547,10 @@ class ObjectBuilder {
     ObjectBuilder(const ObjectBuilder&) = delete;
     ObjectBuilder& operator=(const ObjectBuilder&) = delete;
 
+    /// A null @p value stores JSON null, as does the nullptr overload below, so an
+    /// absent C string reads the same as an explicit null.
     ObjectBuilder& add(const char* key, const char* value);
+    ObjectBuilder& add(const char* key, std::nullptr_t);
     ObjectBuilder& add(const char* key, const std::string& value);
     ObjectBuilder& add(const char* key, bool value);
     ObjectBuilder& add(const char* key, int value);
