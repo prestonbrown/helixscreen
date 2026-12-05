@@ -260,4 +260,4 @@ tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/perf-farm-check.sh config/perf_budgets.json config/restore-user-config.sh
 tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ scripts/helix-claim config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
-tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml
+tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml scripts/ci-docs-only.sh
