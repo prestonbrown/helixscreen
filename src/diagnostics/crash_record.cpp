@@ -6,6 +6,7 @@
 #include "core/file_io.h"
 #include "core/text_io.h"
 #include "platform_capabilities.h"
+#include "system/kernel_log.h"
 
 #include <cstdio>
 #include <fcntl.h>
@@ -216,13 +217,22 @@ OomCounters read_oom_counters() {
 
 namespace {
 
-/// The text after a dmesg "[  144335.510547] " stamp, or the whole line without one.
+/// The text after a dmesg "[  144335.510547] " stamp and, on a kernel built with
+/// CONFIG_PRINTK_CALLER, the "[ T1234] " / "[ C1] " caller id after it.
 std::string_view strip_kernel_stamp(std::string_view line) {
-    if (!line.empty() && line.front() == '[') {
-        const size_t close = line.find("] ");
-        if (close != std::string_view::npos && close < 20) {
-            line.remove_prefix(close + 2);
+    if (helix::kernel_log::stamp_seconds(line)) {
+        line.remove_prefix(line.find(']') + 1);
+        if (line.size() > 3 && line[0] == '[') {
+            const size_t close = line.find(']');
+            const std::string_view id = close == std::string_view::npos
+                                            ? std::string_view{}
+                                            : helix::text_io::trim(line.substr(1, close - 1));
+            if (id.size() >= 2 && (id[0] == 'T' || id[0] == 'C') &&
+                id.find_first_not_of("0123456789", 1) == std::string_view::npos) {
+                line.remove_prefix(close + 1);
+            }
         }
+        line = helix::text_io::trim(line);
     }
     return line;
 }
@@ -312,6 +322,11 @@ long killed_pid(std::string_view text) {
 
 void OomReportScanner::feed(std::string_view line) {
     const std::string_view text = strip_kernel_stamp(line);
+    const auto stamp = helix::kernel_log::stamp_seconds(line);
+    if (current_ && current_stamp_s_ && stamp && *stamp - *current_stamp_s_ > kMaxReportSpanS) {
+        current_.reset();
+        in_trace_ = false;
+    }
     constexpr std::string_view kInvoked = " invoked oom-killer:";
     if (const size_t at = text.find(kInvoked); at != std::string_view::npos) {
         OomInvocation inv;
@@ -324,27 +339,32 @@ void OomReportScanner::feed(std::string_view line) {
             }
         }
         current_ = std::move(inv);
+        current_stamp_s_ = stamp;
+        in_trace_ = false;
+        return;
+    }
+    if (const long pid = killed_pid(text); pid >= 0) {
+        if (pid == victim_pid_) {
+            victim_killed_ = true;
+            if (current_) {
+                result_ = std::move(current_);
+            }
+        }
+        current_.reset();
         in_trace_ = false;
         return;
     }
     if (!current_) {
         return;
     }
-    if (const long pid = killed_pid(text); pid >= 0) {
-        if (pid == victim_pid_) {
-            result_ = std::move(current_);
-        }
-        current_.reset();
-        in_trace_ = false;
-        return;
-    }
     constexpr std::string_view kWorkqueue = "Workqueue: ";
     if (text.compare(0, kWorkqueue.size(), kWorkqueue) == 0) {
-        // "Workqueue: events usbnet_deferred_kevent": the queue, then the work function.
-        const std::string_view rest = helix::text_io::trim(text.substr(kWorkqueue.size()));
-        const size_t space = rest.rfind(' ');
+        // "Workqueue: <queue> <function>[ [module]][ (description)]": the second word.
+        std::string_view rest = helix::text_io::trim(text.substr(kWorkqueue.size()));
+        const size_t space = rest.find(' ');
         if (space != std::string_view::npos) {
-            current_->function = std::string(helix::text_io::trim(rest.substr(space + 1)));
+            rest = helix::text_io::trim(rest.substr(space + 1));
+            current_->function = std::string(rest.substr(0, rest.find(' ')));
         }
         return;
     }
@@ -366,8 +386,13 @@ void OomReportScanner::feed(std::string_view line) {
 }
 
 bool killed_by_oom(const KillEvidence& ev) {
-    return counter_delta(ev.at_start.cgroup, ev.at_death.cgroup) > 0 ||
-           counter_delta(ev.at_start.system, ev.at_death.system) > 0;
+    return ev.oom_victim_logged != 0 &&
+           (counter_delta(ev.at_start.cgroup, ev.at_death.cgroup) > 0 ||
+            counter_delta(ev.at_start.system, ev.at_death.system) > 0);
+}
+
+bool killed_by_system_oom(const KillEvidence& ev) {
+    return killed_by_oom(ev) && counter_delta(ev.at_start.system, ev.at_death.system) > 0;
 }
 
 std::string format_kill_record(const KillEvidence& ev, const char* version, long timestamp,
@@ -386,12 +411,17 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     const long long cgroup_kills = counter_delta(ev.at_start.cgroup, ev.at_death.cgroup);
     const long long system_kills = counter_delta(ev.at_start.system, ev.at_death.system);
     const char* cause = "unknown";
-    if (cgroup_kills > 0) {
+    if (ev.oom_victim_logged == 0) {
+        // The counters moved for some other process's kill.
+    } else if (cgroup_kills > 0) {
         cause = "oom_kill_in_cgroup";
     } else if (system_kills > 0) {
         cause = "oom_kill_on_system";
     }
     add_line(out, "kill_cause", cause);
+    if (ev.oom_victim_logged >= 0) {
+        add_number(out, "kill_oom_victim_logged", ev.oom_victim_logged);
+    }
     if (cgroup_kills >= 0) {
         add_number(out, "kill_oom_kills_cgroup", cgroup_kills);
     }

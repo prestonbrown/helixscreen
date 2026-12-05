@@ -352,7 +352,10 @@ inline bool crash_loop_deadline_passed(bool crash_loop_detected, unsigned shown_
 /// Seconds with no new OOM kill on the machine before the app is relaunched after
 /// the OOM killer took it. Kills come in bursts tens of seconds apart, because the
 /// first victim rarely frees what the failing allocation needs (#2259), and a
-/// relaunch inside the burst is the next victim.
+/// relaunch inside the burst is the next victim. kOomFirstQuietSec applies while the
+/// app's kill is the only one; once another follows, the burst is known to be
+/// running and kOomQuietSec applies from the latest kill.
+inline constexpr int kOomFirstQuietSec = 30;
 inline constexpr int kOomQuietSec = 45;
 /// Longest wait, from the death, before relaunching whatever the kills are doing.
 inline constexpr int kOomSettleMaxSec = 180;
@@ -382,7 +385,8 @@ class OomEpisode {
         if (since_death_sec >= kOomSettleMaxSec) {
             return Verdict::Capped;
         }
-        return since_death_sec - last_kill_sec_ >= kOomQuietSec ? Verdict::Quiet : Verdict::Wait;
+        const int quiet = later_kills_ > 0 ? kOomQuietSec : kOomFirstQuietSec;
+        return since_death_sec - last_kill_sec_ >= quiet ? Verdict::Quiet : Verdict::Wait;
     }
 
     /// OOM kills seen after the app's.

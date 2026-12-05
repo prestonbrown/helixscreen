@@ -331,10 +331,10 @@ TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdo
     using V = OomEpisode::Verdict;
     OomEpisode ep(7);
 
-    SECTION("no further kill: quiet after the quiet period") {
+    SECTION("no further kill: quiet after the shorter first period") {
         CHECK(ep.observe(1, 7) == V::Wait);
-        CHECK(ep.observe(kOomQuietSec - 1, 7) == V::Wait);
-        CHECK(ep.observe(kOomQuietSec, 7) == V::Quiet);
+        CHECK(ep.observe(kOomFirstQuietSec - 1, 7) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, 7) == V::Quiet);
         CHECK(ep.later_kills() == 0);
     }
     SECTION("a later kill restarts the quiet period from that kill") {
@@ -354,8 +354,8 @@ TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdo
         CHECK(ep.observe(kOomSettleMaxSec, 99) == V::Capped);
     }
     SECTION("an unreadable counter neither restarts nor extends the wait") {
-        CHECK(ep.observe(30, -1) == V::Wait);
-        CHECK(ep.observe(kOomQuietSec, -1) == V::Quiet);
+        CHECK(ep.observe(kOomFirstQuietSec - 1, -1) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, -1) == V::Quiet);
         CHECK(ep.later_kills() == 0);
     }
 }
