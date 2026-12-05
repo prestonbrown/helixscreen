@@ -472,6 +472,15 @@ int colors_option(const char* head) {
     return dd ? static_cast<int>(lv_dropdown_get_selected(dd)) : -1;
 }
 
+void choose_colors(const char* head, int option) {
+    lv_obj_t* row = in_head(head, "colors_row");
+    lv_obj_t* dd = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
+    REQUIRE(dd != nullptr);
+    lv_dropdown_set_selected(dd, static_cast<uint32_t>(option));
+    lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
 } // namespace
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a swatch pick saves only that head's region",
@@ -515,4 +524,22 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a swatch pick saves only t
     CHECK(colors_option("head_1") == helix::unit_color_option_count() - 1);
     CHECK(colors_option("head_0") == 0);
     SettingsManager::instance().set_toolhead_colors("extruder1", {});
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: Custom saves nothing and lasts only while the page is open",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    const int custom = helix::unit_color_option_count() - 1;
+    choose_colors("head_0", custom);
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
+    CHECK(colors_option("head_0") == custom);
+
+    // The next printer's page, or this one opened again, starts from what is saved.
+    NavigationManager::instance().go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    CHECK(colors_option("head_0") == 0);
 }

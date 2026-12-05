@@ -103,7 +103,8 @@ class ToolheadSettingsOverlay : public OverlayBase {
         list_.reset();
     }
     helix::ui::WidgetRef list_;
-    /// Heads whose Colors dropdown shows Custom while their colors match no other option.
+    /// Heads whose Colors dropdown shows Custom while their colors match no other option,
+    /// for as long as the page stays open.
     std::set<std::string> custom_colors_;
     helix::ui::ColorPickerModal color_picker_;
 };
