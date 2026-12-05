@@ -9,6 +9,7 @@
 #include "ams_tool_map_sync.h"
 #include "cfs_status_parse.h"
 #include "core/error_reporting.h"
+#include "core/observer_factory.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
@@ -270,7 +271,9 @@ void AmsBackendCfs::on_started() {
         // A Klipper restart keeps the last answer until the new one lands; a
         // start has none.
         unit_registration_ = client_ ? UnitRegistration::Unknown : UnitRegistration::None;
+        last_print_lifecycle_.reset();
     }
+    watch_print_lifecycle();
     begin_unit_settle();
 
     open_lane_record_store("cfs");
@@ -278,6 +281,44 @@ void AmsBackendCfs::on_started() {
     // Query initial state explicitly since the subscription response may have
     // arrived before this backend registered its callback
     query_box_state();
+}
+
+void AmsBackendCfs::on_stopped() {
+    print_lifecycle_observer_.reset();
+    std::lock_guard<std::mutex> lock(mutex_);
+    last_print_lifecycle_.reset();
+}
+
+void AmsBackendCfs::watch_print_lifecycle() {
+    if (!api_ || !lv_is_initialized() || !api_->printer_state().are_subjects_initialized()) {
+        return;
+    }
+    auto& print = api_->printer_state().print_state();
+    print_lifecycle_observer_ = helix::ui::observe_print_lifecycle(
+        print.get_print_lifecycle_subject(), this,
+        [](AmsBackendCfs* self, PrintState state) { self->on_print_lifecycle_changed(state); },
+        print.get_static_subjects_lifetime());
+}
+
+void AmsBackendCfs::on_print_lifecycle_changed(PrintState state) {
+    std::string clear_gcode;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto prev = last_print_lifecycle_;
+        last_print_lifecycle_ = state;
+        const bool ended_abnormally = state == PrintState::Cancelled || state == PrintState::Error;
+        if (!running_ || !prev.has_value() || !job_holds_machine(*prev) || !ended_abnormally ||
+            schema_ == CfsSchema::Flat) {
+            return;
+        }
+        clear_gcode = reset_gcode(macro_variant_);
+    }
+    if (clear_gcode.empty()) {
+        return;
+    }
+    spdlog::info("{} Print ended ({}) — clearing latched box error ({})", backend_log_tag(),
+                 helix::print_state_name(state), clear_gcode);
+    execute_gcode(clear_gcode);
 }
 
 void AmsBackendCfs::on_lane_records_read_locked() {
@@ -2382,6 +2423,7 @@ void AmsBackendCfs::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         end_phase_tracking();
+        last_print_lifecycle_.reset();
     }
     // Discovery runs again on every Klipper start, and the address table may
     // have changed with the SAVE_CONFIG that restarted it.
