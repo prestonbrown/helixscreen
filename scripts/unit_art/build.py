@@ -113,16 +113,16 @@ def optimize_png(png_path):
 
 
 def own_region_pixels(base_path, regions):
-    """Give each pixel a layer's color regions share to one region, and fill it whole where that region owns it.
+    """Turn a layer's region masks into shares of what the layer draws, each pixel given to one region.
 
-    The runtime lays a region's fill over the baked layer, so a pixel the mask covers only partly keeps part of the
-    baked color. The masks are clipped to the layer's antialiased outline, so every edge pixel of a part, on the
-    silhouette, at a seam between its own polygons or against a part in front of it, would keep a line of the baked
-    color under any pick. A pixel where the regions make up at least half of what the layer draws goes to the region
-    with the most of it, as a full mask with its shading taken back out of the coverage; the other regions give it up,
-    so two fills never stack. A pixel mostly of another part keeps its partial mask, and one the layer leaves empty
-    takes no fill. base_path is the layer's own
-    PNG, regions a list of (mask path, shade path); only real renders are rewritten."""
+    The runtime recolors a region inside the drawing: it mixes the baked color toward the user's by the mask and
+    keeps the drawing's own alpha (baked_art_fill_regions), so a mask says how much of what the layer draws at a
+    pixel is the region. rsvg renders coverage instead, clipped to the layer's antialiased outline, which leaves
+    every edge pixel of a part partly covered. A pixel where the regions make up at least half of what the layer
+    draws goes whole to the region with the most of it; any other pixel keeps its region's coverage over the
+    layer's. Shades are taken over in the same proportion. The other regions give a pixel up, so two fills never
+    stack, and a pixel the layer leaves empty takes none. base_path is the layer's own PNG, regions a list of
+    (mask path, shade path); only real renders are rewritten."""
     from PIL import Image  # the bake's one dependency beyond rsvg-convert
 
     paths = [base_path] + [p for pair in regions for p in pair]
@@ -154,10 +154,10 @@ def own_region_pixels(base_path, regions):
             if k != owner:
                 alpha[k][i] = 0
                 shade[k][i] = 0
-        if 2 * min(total, a) >= a:
-            share = values[owner]
-            shade[owner][i] = min(255, round(shade[owner][i] * 255 / share))
-            alpha[owner][i] = 255
+        share = values[owner]
+        whole = share if 2 * min(total, a) >= a else a
+        shade[owner][i] = min(255, round(shade[owner][i] * 255 / whole))
+        alpha[owner][i] = min(255, round(share * 255 / whole))
     for (mask_path, shade_path), m, sh, a_mask, a_shade in zip(regions, masks, shades, alpha, shade):
         for img, channel, path in ((m, a_mask, mask_path), (sh, a_shade, shade_path)):
             out = Image.new("L", size)

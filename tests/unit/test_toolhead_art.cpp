@@ -189,6 +189,30 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "toolhead art: a printed head's colors keep the drawing's own outline",
+                 "[toolhead-art]") {
+    Canvas c(test_screen());
+    const UnitColors far{0x1C1C1C, 0x2040FF, 0xE8E8E8};
+    for (ToolheadStyle style : {ToolheadStyle::STEALTHBURNER, ToolheadStyle::MINI_STEALTHBURNER,
+                                ToolheadStyle::JABBERWOCKY}) {
+        for (int32_t scale : {7, 16}) {
+            INFO("style " << static_cast<int>(style) << " scale " << scale);
+            REQUIRE(c.draw(style, std::nullopt, scale));
+            const std::vector<uint8_t> plain = c.pixels();
+            REQUIRE(c.draw(style, std::nullopt, scale, far));
+            const std::vector<uint8_t> colored = c.pixels();
+            int grown = 0, recolored = 0;
+            for (size_t i = 3; i < plain.size(); i += 4) {
+                grown += colored[i] > plain[i] ? 1 : 0;
+                recolored += colored[i - 3] != plain[i - 3] ? 1 : 0;
+            }
+            CHECK(recolored > 50);
+            CHECK(grown == 0);
+        }
+    }
+}
+
 TEST_CASE("toolhead art: a style without art keeps its renderer", "[toolhead-art]") {
     CHECK(toolhead_art_for(ToolheadStyle::DEFAULT) == nullptr);
     CHECK(toolhead_art_for(ToolheadStyle::AUTO) == nullptr);
