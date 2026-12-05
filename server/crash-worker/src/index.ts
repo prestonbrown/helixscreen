@@ -29,7 +29,7 @@ import {
   addDuplicateComment,
   isKnownRelease,
 } from "./github-app";
-import { oomKill, oomKillSummary, oomPlatform } from "./oom-kill";
+import { appShareOfMemory, isAppOom, oomKill, oomKillSummary, oomPlatform } from "./oom-kill";
 import { resolveBacktrace, symbolMapName } from "./symbol-resolver";
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
 
@@ -282,7 +282,12 @@ function titleField(value: string): string {
 export function crashIssueTitle(report: CrashReport): string {
   const kill = oomKill(report);
   if (kill) {
-    // Every field in the summary and the platform passed a shape check.
+    // Every field in the summary and the platform passed a shape check, and
+    // app_version passed isVersionShapeValid().
+    if (isAppOom(kill)) {
+      const pct = Math.round(100 * (appShareOfMemory(kill) ?? 0));
+      return `HelixScreen used ${pct}% of memory: ${oomKillSummary(kill)} in v${report.app_version} on ${oomPlatform(report)}`;
+    }
     return `${oomKillSummary(kill)} on ${oomPlatform(report)}`;
   }
   const signal = titleField(report.signal_name || `SIG${report.signal}`);

@@ -37,6 +37,12 @@ function shaped(value: unknown, shape: RegExp): string | undefined {
   return typeof value === "string" && shape.test(value) ? value : undefined;
 }
 
+/** A task name GitHub would not turn into a link. */
+function invokerName(value: unknown): string | undefined {
+  const name = shaped(value, INVOKER_SHAPE);
+  return name && !name.includes("//") ? name : undefined;
+}
+
 function boundedInt(value: unknown, max: number): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max
     ? value
@@ -49,7 +55,7 @@ export function oomKill(report: CrashReport): OomKill | null {
   if (!OOM_CAUSES.has(report.kill_cause)) return null;
   const kill: OomKill = { cause: report.kill_cause };
   const fields: Array<[keyof OomKill, unknown]> = [
-    ["invoker", shaped(report.kill_oom_invoker, INVOKER_SHAPE)],
+    ["invoker", invokerName(report.kill_oom_invoker)],
     ["fn", shaped(report.kill_oom_function, FUNCTION_SHAPE)],
     ["order", boundedInt(report.kill_oom_order, MAX_ORDER)],
     ["peakRssKb", boundedInt(report.kill_peak_rss_kb, MAX_KB)],
@@ -87,7 +93,36 @@ export function oomPlatform(report: CrashReport): string {
   return shaped(report.platform || report.app_platform, PLATFORM_SHAPE) ?? "unknown";
 }
 
-/** The dedup fingerprint: one issue per platform, whatever the version or invoker. */
-export function oomFingerprint(report: CrashReport): string {
-  return `OOM/${oomPlatform(report)}`;
+/**
+ * Share of memory at or above which an OOM kill is helix-screen's own doing: the
+ * app was the hog, not a bystander. On the U1 a bystander kill took a 48 MB app
+ * on a 961 MB board (5%).
+ */
+export const APP_OOM_SHARE = 0.3;
+
+/** The app's peak RSS as a share of MemTotal; undefined when either is unknown. */
+export function appShareOfMemory(kill: OomKill): number | undefined {
+  if (kill.peakRssKb === undefined || !kill.memTotalKb) return undefined;
+  return kill.peakRssKb / kill.memTotalKb;
+}
+
+/** Whether the app itself held enough memory to be the cause of its OOM kill. */
+export function isAppOom(kill: OomKill): boolean {
+  return (appShareOfMemory(kill) ?? 0) >= APP_OOM_SHARE;
+}
+
+/**
+ * The dedup fingerprint. A bystander kill is the machine's problem: one issue per
+ * platform, whatever the version or invoker. A kill where the app held a large
+ * share of memory is a defect of that version and keys per version, so a leak
+ * gets an issue of its own. Each key ends in a word no platform key starts with,
+ * because GitHub's phrase search splits at punctuation and "OOM x86" would also
+ * match the start of "OOM x86 desktop".
+ */
+export function oomFingerprint(report: CrashReport, kill: OomKill): string {
+  const platform = oomPlatform(report);
+  // app_version passed isVersionShapeValid() before any issue work starts.
+  return isAppOom(kill)
+    ? `OOM-app/${platform}/${report.app_version}`
+    : `OOM/${platform}/system`;
 }

@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { crashFingerprint } from "../github-app";
 import { crashIssueTitle, formatIssueBody } from "../index";
-import { oomKill, oomKillSummary } from "../oom-kill";
+import { oomKill, oomKillSummary, appShareOfMemory } from "../oom-kill";
 import type { CrashReport } from "../symbol-resolver";
 
 const U1_KILL: CrashReport = {
@@ -61,6 +61,10 @@ describe("oomKill", () => {
     expect(k).toEqual({ cause: "oom_kill_on_system" });
   });
 
+  it("drops a URL-shaped task name", () => {
+    expect(oomKill({ ...U1_KILL, kill_oom_invoker: "http://ev.il/x" })?.invoker).toBeUndefined();
+  });
+
   it("drops an overlong task name", () => {
     expect(oomKill({ ...U1_KILL, kill_oom_invoker: "a".repeat(33) })?.invoker).toBeUndefined();
   });
@@ -90,13 +94,40 @@ describe("filing an OOM kill", () => {
   });
 
   it("keys every OOM kill on a platform to one issue, across versions", () => {
-    expect(crashFingerprint(U1_KILL)).toBe("OOM/snapmaker-u1");
+    expect(crashFingerprint(U1_KILL)).toBe("OOM/snapmaker-u1/system");
     expect(crashFingerprint({ ...U1_KILL, app_version: "1.2.0-alpha.7", kill_oom_order: 0 })).toBe(
-      "OOM/snapmaker-u1"
+      "OOM/snapmaker-u1/system"
     );
-    expect(crashFingerprint({ ...U1_KILL, platform: "pi" })).toBe("OOM/pi");
+    expect(crashFingerprint({ ...U1_KILL, platform: "pi" })).toBe("OOM/pi/system");
     expect(crashFingerprint({ ...U1_KILL, platform: "", app_platform: "Bad Key|x" })).toBe(
-      "OOM/unknown"
+      "OOM/unknown/system"
+    );
+  });
+
+  it("keeps one platform's key from being the start of another's", () => {
+    // GitHub's phrase search splits at punctuation: "OOM x86" also opens
+    // "OOM x86 desktop", so the key ends in a word no platform starts with.
+    const x86 = crashFingerprint({ ...U1_KILL, platform: "x86" });
+    const desktop = crashFingerprint({ ...U1_KILL, platform: "x86-desktop" });
+    const words = (fp: string) => fp.split(/[^A-Za-z0-9]+/).join(" ");
+    expect(words(desktop).startsWith(words(x86))).toBe(false);
+  });
+
+  it("files a kill where helix-screen held a large share of memory as the app's own, per version", () => {
+    const hog = { ...U1_KILL, kill_peak_rss_kb: 400000 };
+    expect(appShareOfMemory(oomKill(hog)!)).toBeCloseTo(0.406, 2);
+    expect(crashFingerprint(hog)).toBe("OOM-app/snapmaker-u1/1.2.0-alpha.6");
+    expect(crashFingerprint({ ...hog, app_version: "1.2.0-alpha.7" })).toBe(
+      "OOM-app/snapmaker-u1/1.2.0-alpha.7"
+    );
+    expect(crashIssueTitle(hog)).toBe(
+      "HelixScreen used 41% of memory: Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3) in v1.2.0-alpha.6 on snapmaker-u1"
+    );
+  });
+
+  it("calls a share it cannot compute a bystander's", () => {
+    expect(crashFingerprint({ ...U1_KILL, kill_mem_total_kb: undefined })).toBe(
+      "OOM/snapmaker-u1/system"
     );
   });
 

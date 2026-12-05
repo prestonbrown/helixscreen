@@ -127,14 +127,14 @@ export function normalizeSymbol(symbol: string | undefined): string {
  * Falls back to the old signal/version/PC shape when the top frame has no
  * symbol - no map published for that build, or a fault inside a shared library.
  *
- * An OOM kill has no crash symbol and is no defect of a version: every one on a
- * platform keys to `OOM/<platform>`, so repeats comment on one issue.
+ * An OOM kill has no crash symbol: see oomFingerprint() for its key.
  */
 export function crashFingerprint(
   report: CrashReport,
   resolved?: ResolvedBacktrace | null
 ): string {
-  if (oomKill(report)) return oomFingerprint(report);
+  const kill = oomKill(report);
+  if (kill) return oomFingerprint(report, kill);
   const ver = report.app_version || "unknown";
 
   const symbol = normalizeSymbol(resolved?.frames?.[0]?.symbol);
