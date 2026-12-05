@@ -684,3 +684,17 @@ TEST_CASE("no material alias shadows a real material name", "[filament][database
         CHECK(resolves);
     }
 }
+
+TEST_CASE("find_material - PEBA is a flexible TPU-group material",
+          "[filament][database][filament_database]") {
+    auto result = find_material("PEBA");
+    REQUIRE(result.has_value());
+    CHECK(std::string_view(result->name) == "PEBA");
+    CHECK(std::string_view(result->category) == "Flexible");
+    CHECK(std::string_view(result->compat_group) == "TPU");
+    CHECK(result->nozzle_min == 220);
+    CHECK(result->nozzle_max == 250);
+    CHECK(result->bed_temp == 50);
+    // The material Z offset screen prices a custom PEBA row from this bed temperature.
+    CHECK(find_material("peba").has_value());
+}

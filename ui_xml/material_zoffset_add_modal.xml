@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Add a material to Z Offset by Material: its name, then the keypad asks for the offset.
+     NOTE: Backdrop created programmatically by Modal system -->
+<component>
+  <view name="material_zoffset_add_modal" extends="dialog_frame" title="Add Material" icon="layers">
+    <text_small width="100%" text="The name your slicer sends as the material, for example PEBA." long_mode="wrap"/>
+    <text_input name="material_zoffset_add_input"
+                width="100%" height="#input_height" placeholder_text="Material name" placeholder_tag="Material name"
+                translation_tag="Material name" style_margin_top="#space_sm"/>
+    <dialog_frame-footer>
+      <modal_button_row primary_text="Next"
+                        secondary_text="Cancel" primary_callback="on_material_zoffset_add_confirm"
+                        secondary_callback="on_material_zoffset_add_cancel"/>
+    </dialog_frame-footer>
+  </view>
+</component>

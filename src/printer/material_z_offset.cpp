@@ -74,13 +74,19 @@ bool allowed(std::string_view key, std::string_view extra) {
 // variable_offset_PETG line reads back as offset_petg. offset_probe in the same
 // macro is not a material.
 
+/// `offset_*` variables the macro uses for something other than a material. A
+/// material named after one would read and overwrite it.
+bool vars_reserved(std::string_view key) {
+    return key == "probe";
+}
+
 std::optional<std::string> vars_key(std::string_view material) {
     std::string key = text_io::to_lower(text_io::trim(material));
     if (key.empty()) {
         return std::string(kDefaultKey);
     }
     // Anything a config option name and the Jinja lookup both carry intact.
-    if (!allowed(key, "+.-")) {
+    if (!allowed(key, "+.-") || vars_reserved(key)) {
         return std::nullopt;
     }
     return key;
@@ -98,7 +104,7 @@ bool vars_merge(const json& status, Table& table) {
             continue;
         }
         const std::string key = name.substr(std::char_traits<char>::length(kVarsPrefix));
-        if (key.empty() || key == "probe") {
+        if (key.empty() || vars_reserved(key)) {
             continue;
         }
         changed |= set_offset(table, key, to_microns(it->get<double>()));

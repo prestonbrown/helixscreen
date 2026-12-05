@@ -377,3 +377,13 @@ TEST_CASE("material zoffset: the material a fresh mesh belongs to", "[material_z
     CHECK(mz::closest_material(list, mz::usual_bed_temp("ABS") + 10) == "ABS");
     CHECK(mz::closest_material({"NOT-A-MATERIAL"}, 60).empty());
 }
+
+TEST_CASE("material_key: the macro's probe offset is not a material", "[material_zoffset]") {
+    helix::PrinterDiscovery vars;
+    nlohmann::json objects =
+        nlohmann::json::array({"gcode_macro START_PRINT", "gcode_macro _START_PRINT_VARS"});
+    vars.parse_objects(objects);
+    CHECK_FALSE(mz::material_key(vars, "PROBE").has_value());
+    CHECK_FALSE(mz::material_key(vars, " probe ").has_value());
+    CHECK(mz::material_key(vars, "PROBE2") == "probe2");
+}

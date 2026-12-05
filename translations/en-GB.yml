@@ -387,6 +387,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: ''
   Add Filament: ''
   Add Hidden Network: ''
+  Add Material: ''
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: "Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup."
   Add Part Fan to MPC: ''
   Add Printer: ''
@@ -396,6 +397,7 @@ translations:
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: ''
   Add and Restart: ''
   Add custom filament: ''
+  Add material: ''
   Add new: ''
   Add page: ''
   Add part fan to MPC?: ''
@@ -521,6 +523,7 @@ translations:
   : ""
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : ''
+  Applies after the next Klipper restart: ''
   Applies to: ''
   Apply: ''
   Apply a thin film of the lubricant your manual names.: ''
@@ -1805,6 +1808,7 @@ translations:
   Enter a DNS server address.: ''
   Enter a gateway address.: ''
   Enter a length between 100 and {:.0f}mm: ''
+  Enter a material name: ''
   Enter a multiplier between 0.5 and 2.0: ''
   Enter a name for this profile: ''
   'Enter a name for your custom theme:': ''
@@ -2315,6 +2319,7 @@ translations:
   Getting ready...: ''
   Getting worse as it climbs? Stop Tower and judge it.: ''
   GitHub response too large: ''
+  Give a material your slicer sends its own offset: ''
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: ''
   Glass Effects: ''
   Global: ''
@@ -3167,6 +3172,7 @@ translations:
   'Material Comfort:': ''
   Material Mismatch: ''
   Material Temperatures: ''
+  Material name: ''
   Material not recognized: Material not recognised
   'Material presets heat the bed and chamber': ''
   Max: ''
@@ -5531,6 +5537,7 @@ translations:
   The most this hotend melts, any material: ''
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : ''
+  The name your slicer sends as the material, for example PEBA.: ''
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: ''
   The new dock position is too far from the current one.: ''
   The nozzle cooled during the pause, so the firmware refused to resume.: ''

@@ -989,6 +989,13 @@
     "source": "helix-seed"
   },
   {
+    "id": "generic-peba",
+    "brand": "Generic",
+    "name": "PEBA",
+    "type": "PEBA",
+    "source": "helix-seed"
+  },
+  {
     "id": "generic-pet-gf",
     "brand": "Generic",
     "name": "PET-GF",

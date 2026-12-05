@@ -387,6 +387,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." pl="Dodaj „{1}” w sekcji [{2}] konfiguracji drukarki, a potem uruchom ponownie Klippera."/>
   <translation tag="Add Filament" pl="Dodaj filament"/>
   <translation tag="Add Hidden Network" pl="Dodaj ukrytą sieć"/>
+  <translation tag="Add Material" pl="Dodaj materiał"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." pl="Dodaj pliki PNG, JPG lub BMP do folderu icons w konfiguracji HelixScreen albo prześlij je w Web Setup."/>
   <translation tag="Add Part Fan to MPC" pl="Dodaj wentylator modelu do MPC"/>
   <translation tag="Add Printer" pl="Dodaj drukarkę"/>
@@ -396,6 +397,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" pl="Dodaj [include helix-plr/*.cfg] do printer.cfg, aby wznowienie wczytywało siatkę, z którą zaczął się druk"/>
   <translation tag="Add and Restart" pl="Dodaj i uruchom ponownie"/>
   <translation tag="Add custom filament" pl="Dodaj własny filament"/>
+  <translation tag="Add material" pl="Dodaj materiał"/>
   <translation tag="Add new" pl="Dodaj nowy"/>
   <translation tag="Add page" pl="Dodaj stronę"/>
   <translation tag="Add part fan to MPC?" pl="Dodać wentylator modelu do MPC?"/>
@@ -513,6 +515,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." pl="Zastosowano do {} jako linear_advance, czyli nachylenie modelu nieliniowego przy dużej prędkości. Klipper zapomina to po restarcie: wpisz {} jako linear_advance w sekcji ekstrudera w konfiguracji."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." pl="Zastosowano do {}. Klipper zapomina to po restarcie: wpisz {} jako Pressure advance w profilu filamentu w slicerze albo zapisz w szpuli."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." pl="Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji, wpisz jako Pressure advance w profilu filamentu w slicerze albo zapisz w danych szpuli."/>
+  <translation tag="Applies after the next Klipper restart" pl="Zacznie obowiązywać po następnym restarcie Klippera"/>
   <translation tag="Applies to" pl="Dotyczy"/>
   <translation tag="Apply" pl="Zastosuj"/>
   <translation tag="Apply a thin film of the lubricant your manual names." pl="Nałóż cienką warstwę smaru wskazanego w instrukcji."/>
@@ -1749,6 +1752,7 @@
   <translation tag="Enter a DNS server address." pl="Wpisz adres serwera DNS."/>
   <translation tag="Enter a gateway address." pl="Wpisz adres bramy."/>
   <translation tag="Enter a length between 100 and {:.0f}mm" pl="Wpisz długość od 100 do {:.0f}mm"/>
+  <translation tag="Enter a material name" pl="Wpisz nazwę materiału"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" pl="Wpisz mnożnik od 0,5 do 2,0"/>
   <translation tag="Enter a name for this profile" pl="Wpisz nazwę tego profilu"/>
   <translation tag="Enter a name for your custom theme:" pl="Wpisz nazwę własnego motywu:"/>
@@ -2258,6 +2262,7 @@
   <translation tag="Getting ready..." pl="Przygotowywanie..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." pl="Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją."/>
   <translation tag="GitHub response too large" pl="Odpowiedź GitHub jest zbyt duża"/>
+  <translation tag="Give a material your slicer sends its own offset" pl="Nadaj osobny offset materiałowi wysyłanemu przez slicer"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." pl="Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera."/>
   <translation tag="Glass Effects" pl="Efekty szkła"/>
   <translation tag="Global" pl="Globalny"/>
@@ -3101,6 +3106,7 @@
   <translation tag="Material Comfort:" pl="Komfort materiału:"/>
   <translation tag="Material Mismatch" pl="Niezgodność materiału"/>
   <translation tag="Material Temperatures" pl="Temperatury materiałów"/>
+  <translation tag="Material name" pl="Nazwa materiału"/>
   <translation tag="Material not recognized" pl="Nie rozpoznano materiału"/>
   <translation tag="Material presets heat the bed and chamber" pl="Presety materiałów grzeją stół i komorę"/>
   <translation tag="Max" pl="Maks."/>
@@ -5434,6 +5440,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" pl="Komunikat wyświetlany przez makra drukarki (M117)"/>
   <translation tag="The most this hotend melts, any material" pl="Najwięcej, ile topi ten hotend, dowolny materiał"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." pl="Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut."/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." pl="Nazwa, którą slicer wysyła jako materiał, na przykład PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." pl="Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie."/>
   <translation tag="The new dock position is too far from the current one." pl="Nowa pozycja doku jest za daleko od bieżącej."/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." pl="Dysza ostygła podczas pauzy, więc firmware odmówiło wznowienia."/>

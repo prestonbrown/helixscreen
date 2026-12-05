@@ -357,6 +357,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." fr="Ajoutez &apos;{1}&apos; sous [{2}] dans la configuration de l&apos;imprimante, puis redémarrez Klipper."/>
   <translation tag="Add Filament" fr="Ajouter un filament"/>
   <translation tag="Add Hidden Network" fr="Ajouter un réseau masqué"/>
+  <translation tag="Add Material" fr="Ajouter un matériau"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." fr="Ajoutez des fichiers PNG, JPG ou BMP au dossier icons de la configuration de HelixScreen, ou téléversez-les dans Web Setup."/>
   <translation tag="Add Part Fan to MPC" fr="Ajouter le ventilateur de pièce à MPC"/>
   <translation tag="Add Printer" fr="Ajouter une imprimante"/>
@@ -366,6 +367,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" fr="Ajoute [include helix-plr/*.cfg] à printer.cfg pour qu&apos;une reprise recharge le maillage avec lequel l&apos;impression a commencé"/>
   <translation tag="Add and Restart" fr="Ajouter et redémarrer"/>
   <translation tag="Add custom filament" fr="Ajouter un filament personnalisé"/>
+  <translation tag="Add material" fr="Ajouter un matériau"/>
   <translation tag="Add new" fr="Ajouter un nouveau"/>
   <translation tag="Add page" fr="Ajouter une page"/>
   <translation tag="Add part fan to MPC?" fr="Ajouter le ventilateur de pièce à MPC ?"/>
@@ -483,6 +485,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." fr="Appliqué à {} comme linear_advance, la pente à haute vitesse du modèle non linéaire. Klipper l&apos;oublie au redémarrage : saisissez {} comme linear_advance dans la section de l&apos;extrudeur de la configuration."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." fr="Appliqué à {}. Klipper l&apos;oublie au redémarrage : saisissez {} comme Pressure Advance dans le profil de filament de votre trancheur, ou enregistrez-le sur la bobine."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." fr="Appliqué à {}. Klipper oublie la valeur au redémarrage : enregistrez {} dans la config, saisissez-la comme Pressure advance dans le profil de filament de votre slicer ou enregistrez-la sur la bobine."/>
+  <translation tag="Applies after the next Klipper restart" fr="S&apos;applique après le prochain redémarrage de Klipper"/>
   <translation tag="Applies to" fr="S&apos;applique à"/>
   <translation tag="Apply" fr="Appliquer"/>
   <translation tag="Apply a thin film of the lubricant your manual names." fr="Appliquez un film fin du lubrifiant indiqué par le manuel."/>
@@ -1710,6 +1713,7 @@
   <translation tag="Enter a DNS server address." fr="Saisissez l&apos;adresse d&apos;un serveur DNS."/>
   <translation tag="Enter a gateway address." fr="Saisissez l&apos;adresse de la passerelle."/>
   <translation tag="Enter a length between 100 and {:.0f}mm" fr="Saisissez une longueur entre 100 et {:.0f}mm"/>
+  <translation tag="Enter a material name" fr="Saisissez un nom de matériau"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" fr="Saisissez un multiplicateur entre 0,5 et 2,0"/>
   <translation tag="Enter a name for this profile" fr="Entrez un nom pour ce profil"/>
   <translation tag="Enter a name for your custom theme:" fr="Entrez un nom pour votre thème personnalisé :"/>
@@ -2216,6 +2220,7 @@
   <translation tag="Getting ready..." fr="Préparation..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." fr="Ça empire en montant ? Arrêtez la tour et jugez-la."/>
   <translation tag="GitHub response too large" fr="Réponse GitHub trop volumineuse"/>
+  <translation tag="Give a material your slicer sends its own offset" fr="Donner son propre décalage à un matériau envoyé par votre slicer"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." fr="Donnez à chaque fonction sa propre broche et vérifiez son orthographe dans la configuration d&apos;exemple de la carte, puis redémarrez Klipper."/>
   <translation tag="Glass Effects" fr="Effets de verre"/>
   <translation tag="Global" fr="Global"/>
@@ -3059,6 +3064,7 @@
   <translation tag="Material Comfort:" fr="Confort du matériau :"/>
   <translation tag="Material Mismatch" fr="Matériau incompatible"/>
   <translation tag="Material Temperatures" fr="Températures des matériaux"/>
+  <translation tag="Material name" fr="Nom du matériau"/>
   <translation tag="Material not recognized" fr="Matériau non reconnu"/>
   <translation tag="Material presets heat the bed and chamber" fr="Les préréglages de matériau chauffent le plateau et l&apos;enceinte"/>
   <translation tag="Max" fr="Max"/>
@@ -5374,6 +5380,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" fr="Le message affiché par les macros de votre imprimante (M117)"/>
   <translation tag="The most this hotend melts, any material" fr="Le maximum que fond cette hotend, tout matériau"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." fr="La buse montée chauffe à {} puis refroidit pendant l&apos;ajustement du modèle de sécurité du chauffage. Laissez le ventilateur de pièce éteint et éloignez tout matériau inflammable de la tête. Cela prend plusieurs minutes."/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." fr="Le nom que votre slicer envoie comme matériau, par exemple PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." fr="Les nouveaux paramètres IPv4 n&apos;ont pas pu être marqués comme conservés ; le prochain démarrage les annulera."/>
   <translation tag="The new dock position is too far from the current one." fr="La nouvelle position du dock est trop éloignée de l&apos;actuelle."/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." fr="La buse a refroidi pendant la pause, le firmware a donc refusé de reprendre."/>

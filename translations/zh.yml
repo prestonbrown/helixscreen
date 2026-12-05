@@ -383,6 +383,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: 请在打印机配置的 [{2}] 下添加 '{1}'，然后重启 Klipper。
   Add Filament: 添加耗材
   Add Hidden Network: 添加隐藏网络
+  Add Material: "添加材料"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: '将 PNG、JPG 或 BMP 文件放入 HelixScreen 配置中的 icons 文件夹，或在 Web Setup 中上传。'
   Add Part Fan to MPC: '将模型风扇添加到 MPC'
   Add Printer: 添加打印机
@@ -392,6 +393,7 @@ translations:
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: 在 printer.cfg 中添加 [include helix-plr/*.cfg]，恢复时重新加载打印开始时的网格
   Add and Restart: "添加并重启"
   Add custom filament: 添加自定义耗材
+  Add material: "添加材料"
   Add new: "新增"
   Add page: '添加页面'
   Add part fan to MPC?: '将模型风扇添加到 MPC?'
@@ -514,6 +516,7 @@ translations:
   : '已应用到{}。Klipper重启后会丢失: 请在切片软件的耗材配置中将压力提前设为{},或保存到料盘。'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "已应用到 {}。Klipper 重启后会丢失该值：请将 {} 保存到配置中，或在切片软件的耗材配置中填写为 Pressure advance，或保存到料盘。"
+  Applies after the next Klipper restart: "将在下次重启 Klipper 后生效"
   Applies to: 适用于
   Apply: 应用
   Apply a thin film of the lubricant your manual names.: "薄薄涂一层手册指定的润滑剂。"
@@ -1810,6 +1813,7 @@ translations:
   Enter a DNS server address.: '请输入 DNS 服务器地址。'
   Enter a gateway address.: '请输入网关地址。'
   Enter a length between 100 and {:.0f}mm: '请输入 100 至 {:.0f}mm 之间的长度'
+  Enter a material name: "请输入材料名称"
   Enter a multiplier between 0.5 and 2.0: '请输入 0.5 至 2.0 之间的倍率'
   Enter a name for this profile: "输入此配置的名称"
   'Enter a name for your custom theme:': 输入自定义主题名称：
@@ -2322,6 +2326,7 @@ translations:
   Getting ready...: '正在准备...'
   Getting worse as it climbs? Stop Tower and judge it.: 越往上越差？停止测试塔并判断。
   GitHub response too large: 'GitHub 响应过大'
+  Give a material your slicer sends its own offset: "为切片软件发送的材料设置单独的偏移"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
   Glass Effects: 玻璃效果
   Global: 全局
@@ -3190,6 +3195,7 @@ translations:
   'Material Comfort:': 材料适配度：
   Material Mismatch: 材料不匹配
   Material Temperatures: 材料温度
+  Material name: "材料名称"
   Material not recognized: '无法识别材料'
   Material presets heat the bed and chamber: 材料预设加热热床和腔体
   Max: 最大
@@ -5561,6 +5567,7 @@ translations:
   The most this hotend melts, any material: "此热端能熔化的最大量,任何材料"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : 测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。
+  The name your slicer sends as the material, for example PEBA.: "切片软件作为材料发送的名称,例如 PEBA。"
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: '无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。'
   The new dock position is too far from the current one.: '新的停靠位置离当前位置太远。'
   The nozzle cooled during the pause, so the firmware refused to resume.: 暂停期间喷嘴已冷却，固件拒绝恢复。

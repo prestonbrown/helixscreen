@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "ui_widget_ref.h"
+
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -19,9 +21,11 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <deque>
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace helix::settings {
 
@@ -52,6 +56,15 @@ inline constexpr const char* kZOffsetSlicerLine = "MATERIAL={filament_type[initi
 /// entry), in microns; nullopt when the printer keeps none for it.
 std::optional<int> zoffset_stored_microns(const std::string& row_material);
 
+/// Every row the screen lists, in order: "DEFAULT", the common materials, then each
+/// other material the printer stores an offset for (or has just been given one),
+/// named as display_name() writes its key. Provider-neutral: the table's keys decide.
+[[nodiscard]] std::vector<std::string> zoffset_row_materials();
+
+/// @p material as part of a widget or subject name: letters and digits lower-cased, every
+/// other character an underscore escape (`_` itself `__`), so no two materials share a name.
+[[nodiscard]] std::string zoffset_name_part(const std::string& material);
+
 /// The note under a row, translated: the material's usual bed temperature, or what the
 /// DEFAULT entry is for.
 std::string zoffset_row_note(const std::string& row_material);
@@ -64,7 +77,7 @@ void save_zoffset_mm(const std::string& row_material, double mm,
 
 class MaterialZOffsetOverlay : public OverlayBase {
   public:
-    /// The rows: DEFAULT, then the common materials.
+    /// The common materials every printer lists first: DEFAULT, then these in order.
     static constexpr std::array<const char*, 8> kMaterials = {"DEFAULT", "PLA", "PETG", "ABS",
                                                               "ASA",     "TPU", "PA",   "PC"};
 
@@ -83,6 +96,11 @@ class MaterialZOffsetOverlay : public OverlayBase {
     /// Open the keypad for @p material's offset ("DEFAULT" for the fallback).
     void edit_offset(const std::string& material);
 
+    /// "Add material": ask for a name, then for its offset.
+    void show_add_material();
+    void confirm_add_material();
+    void cancel_add_material();
+
     /// Whether the print start macro calls the helper, as the page last read it;
     /// nullopt until it has (setup_steps counts that as not done).
     [[nodiscard]] std::optional<bool> print_start_calls() const {
@@ -100,12 +118,24 @@ class MaterialZOffsetOverlay : public OverlayBase {
     /// Read the print start macro to see whether it calls the helper yet.
     void check_print_start();
 
+    /// One row's subjects, named for its material. A deque keeps every entry at its address
+    /// (the subjects and the name strings the XML keeps point into it), and an entry stays
+    /// for the overlay's life so a row rebuilt later binds the same subjects.
+    struct RowSubjects {
+        std::string material;
+        std::string value_name, note_name, mesh_name;
+        helix::Subject value{}, note{}, mesh{};
+        char value_buf[64]{};
+        char note_buf[96]{};
+    };
+    RowSubjects& row_subjects(const std::string& material);
+    /// Rebuild the row widgets when the printer's materials changed.
+    void rebuild_rows();
+
     SubjectManager subjects_;
-    std::array<helix::Subject, kMaterials.size()> value_subjects_{};
-    std::array<helix::Subject, kMaterials.size()> temp_subjects_{};
-    std::array<helix::Subject, kMaterials.size()> mesh_subjects_{};
-    char value_bufs_[kMaterials.size()][64]{};
-    char temp_bufs_[kMaterials.size()][96]{};
+    std::deque<RowSubjects> row_subjects_;
+    std::vector<std::string> shown_materials_;
+    helix::ui::WidgetRef add_modal_;
     /// The setup's two lines of code, shown as written in every language.
     helix::Subject macro_line_subject_{};
     helix::Subject slicer_line_subject_{};

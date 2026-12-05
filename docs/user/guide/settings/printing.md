@@ -304,7 +304,7 @@ The screen shows one of three things:
 
 - **One-time setup**, when your printer has no per-material storage yet: install the helper macros, add one line to your `PRINT_START`, and have your slicer pass the material.
 - **Update the helper macros**, when they are installed but Klipper has no `[save_variables]` to keep the values in.
-- **The list**, with the **Z offset by material** switch, **Any other material** (the default) and PLA, PETG, ABS, ASA, TPU, PA and PC. Tap a value to type a new one. A grid mark means the material has a stored bed mesh.
+- **The list**, with the **Z offset by material** switch, **Any other material** (the default), PLA, PETG, ABS, ASA, TPU, PA and PC, then any other material your printer already stores an offset for. Tap a value to type a new one, or tap **Add material** to give another material, such as PEBA, its own offset. A grid mark means the material has a stored bed mesh.
 
 With helper macros 2.4.0 or later, the list also has a **Pressure advance by material** switch: on, each print starts with the pressure advance saved for its material from the tuner, or the config's for a material with none. Saving a tuner result for a material turns it on; see [Saving pressure advance for a material](../calibration.md#saving-pressure-advance-for-a-material).
 

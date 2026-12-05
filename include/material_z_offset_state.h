@@ -15,6 +15,7 @@
 
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -111,6 +112,15 @@ class MaterialZOffsetState {
     using Done = helix::SharedCallback<void(bool ok, const std::string& message)>;
     void save_offset(const std::string& material, int microns, Done done);
 
+    /// Offsets written to the config file this session that Klipper has not read
+    /// back yet (a material its macro does not declare takes effect at the next
+    /// restart), by storage key. They stay out of table(), whose entries the
+    /// write path treats as live; the screen lists them so a saved material
+    /// does not vanish. An entry goes once the table gains its key.
+    [[nodiscard]] const std::map<std::string, int>& restart_pending() const {
+        return restart_pending_;
+    }
+
     /// The table holds the printer's entries: a status frame arrived since the last
     /// printer scope reset. Until then an empty table means "not read yet", not "none".
     [[nodiscard]] bool table_loaded() const {
@@ -165,6 +175,7 @@ class MaterialZOffsetState {
         helix::SharedCallback<void(const std::string& path, const std::string& error)> then);
 
     Table table_;
+    std::map<std::string, int> restart_pending_;
     /// The current or last print's first filament; "known" once a print was seen.
     std::string print_first_;
     bool print_seen_ = false;

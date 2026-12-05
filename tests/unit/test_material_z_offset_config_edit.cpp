@@ -197,3 +197,15 @@ TEST_CASE("material zoffset config edit: finding the file through includes", "[m
     CHECK(mz::include_matches("timelapse.cf[g]", "timelapse.cfg"));
     CHECK_FALSE(mz::include_matches("k[12.cfg", "k1.cfg")); // an unclosed class matches nothing
 }
+
+TEST_CASE("a material named after the macro's probe offset is refused, not written over it",
+          "[material_zoffset][config_edit]") {
+    const std::string in = "[gcode_macro _start_print_vars]\n"
+                           "variable_offset_probe: 0.123\n"
+                           "variable_offset_PETG: 0.02\n"
+                           "gcode:\n";
+    CHECK_FALSE(refusal(in, "PROBE").empty());
+    CHECK_FALSE(refusal(in, "probe").empty());
+    // PETG still edits, and the probe line is never touched.
+    CHECK(edited(in, "PETG", 80).find("variable_offset_probe: 0.123") != std::string::npos);
+}
