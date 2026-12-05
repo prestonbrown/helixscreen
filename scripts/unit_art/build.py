@@ -627,7 +627,8 @@ def _head_frame(head):
 
 
 def bake_head(head, out_dir, render=rsvg_render):
-    """One head at each tier: its body, and the nozzle's tint and shade masks."""
+    """One head at each tier: its body, the nozzle's tint and shade masks, and a printed head's
+    color region masks."""
     target = Path(out_dir) / head.id
     target.mkdir(parents=True, exist_ok=True)
     frame = _head_frame(head)
@@ -641,7 +642,33 @@ def bake_head(head, out_dir, render=rsvg_render):
         render(scene.lane_color_svg(0, width), width, target / names["tint"])
         render(scene.lane_shade_svg(0, width), width, target / names["shade"])
         manifest["tiers"][tier] = {"width": width, "height": height, **names}
+        # A head is one layer, so its regions bake at the back depth, named as a unit's are:
+        # <tier>_back_<region>.png and its _shade.png. Masks of a region it no longer paints go.
+        for stale in target.glob(f"{tier}_back_*.png"):
+            stale.unlink()
+        regions = {}
+        for region in scene.regions("back"):
+            stem = f"{tier}_back_{region}"
+            render(scene.region_color_svg("back", region, width), width, target / f"{stem}.png")
+            render(scene.region_shade_svg("back", region, width), width, target / f"{stem}_shade.png")
+            regions[f"back_{region}"] = {"color": f"{stem}.png", "shade": f"{stem}_shade.png"}
+        if regions:
+            manifest["tiers"][tier]["regions"] = regions
     (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def head_color_regions(head):
+    """ToolheadArt::color_regions and color_defaults: the region masks both tiers of the head
+    bake and each region's color, in UNIT_COLOR_REGIONS order. Tiers that differ are refused."""
+    found = set()
+    for tier in HEAD_TIER_HEIGHT:
+        scene = kit.Scene(kit.ART_CAMERA)
+        head.draw_art(scene, tier)
+        bits = scene.color_regions()
+        found.add((bits, scene.region_bases() if bits else ()))
+    if len(found) != 1:
+        raise ValueError(f"{head.id}: its color regions differ between tiers: {sorted(found)}")
+    return found.pop()
 
 
 def generate_head_table(heads):
@@ -660,9 +687,12 @@ def generate_head_table(heads):
     for head in heads:
         frame = _head_frame(head)
         height = frame.world_height * head.size / HEAD_REFERENCE_HEIGHT
+        regions, bases = head_color_regions(head)
+        # A stock head leaves its region fields at their defaults.
+        colors = f", 0x{regions:02x}, {region_defaults(bases)}" if regions else ""
         out.append(
             f'    {{ToolheadStyle::{head.style}, "{head.id}", {frame.aspect:.4f}f, {frame.tip_x:.4f}f, {frame.tip_y:.4f}f, '
-            f"{height:.4f}f, {frame.entry_x:.4f}f, {frame.entry_y:.4f}f}},"
+            f"{height:.4f}f, {frame.entry_x:.4f}f, {frame.entry_y:.4f}f{colors}}},"
         )
     out += ["};", f"const int kToolheadArtCount = {len(heads)};", "", "} // namespace helix::ui", ""]
     return "\n".join(out)

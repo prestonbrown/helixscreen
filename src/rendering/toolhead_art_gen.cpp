@@ -7,7 +7,7 @@
 namespace helix::ui {
 
 const ToolheadArt kToolheadArt[] = {
-    {ToolheadStyle::STEALTHBURNER, "stealthburner", 0.6364f, 0.3326f, 0.9602f, 0.9775f, 0.4625f, 0.0876f},
+    {ToolheadStyle::STEALTHBURNER, "stealthburner", 0.6364f, 0.3326f, 0.9602f, 0.9775f, 0.4625f, 0.0876f, 0x03, {0x313235, 0xdc2e2e, 0x000000}},
     {ToolheadStyle::MINI_STEALTHBURNER, "mini_stealthburner", 0.6717f, 0.4089f, 0.9290f, 0.9498f, 0.4692f, 0.0986f},
     {ToolheadStyle::DRAGONBURNER, "dragonburner", 0.5424f, 0.3910f, 0.9892f, 1.0703f, 0.5307f, 0.0680f},
     {ToolheadStyle::A4T, "a4t", 0.6192f, 0.4110f, 0.9589f, 0.9310f, 0.4542f, 0.0161f},

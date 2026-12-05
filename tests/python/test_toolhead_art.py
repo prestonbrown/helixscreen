@@ -92,3 +92,65 @@ def test_no_printer_states_a_toolhead_style_twice():
         return dict(pairs)
 
     json.loads((REPO / "assets/config/printer_database.json").read_text(), object_pairs_hook=unique_style)
+
+
+# Printed (DIY) heads take their owner's colors; every other head is a stock part in its real colors.
+PRINTED_HEADS = {"stealthburner"}
+
+
+@pytest.mark.parametrize("h", HEADS, ids=lambda h: h.id)
+def test_only_a_printed_head_paints_color_regions(h):
+    for tier in build.HEAD_TIER_HEIGHT:
+        painted = _scene(h, tier).color_regions() != 0
+        assert painted == (h.id in PRINTED_HEADS), tier
+
+
+@pytest.mark.parametrize("h", [h for h in HEADS if h.id in PRINTED_HEADS], ids=lambda h: h.id)
+def test_a_printed_head_ships_the_region_masks_it_paints_at_both_tiers(h):
+    root = REPO / "assets/images/toolheads" / h.id
+    manifest = json.loads((root / "manifest.json").read_text())
+    on_disk = {f.name for f in root.glob("*_back_*.png")}
+    listed = set()
+    for tier in build.HEAD_TIER_HEIGHT:
+        drawn = {f"back_{r}" for r in _scene(h, tier).regions("back")}
+        regions = manifest["tiers"][tier].get("regions", {})
+        assert drawn and sorted(regions) == sorted(drawn), tier
+        for key, names in regions.items():
+            assert names == {"color": f"{tier}_{key}.png", "shade": f"{tier}_{key}_shade.png"}
+            listed |= set(names.values())
+    # No mask from a region the drawing no longer paints is left behind.
+    assert on_disk == listed
+
+
+def test_the_stealthburner_regions_follow_voron_colors():
+    """Main is the primary color (the rear cowl), accent the [a] front shell; no panels."""
+    from unit_art.heads import stealthburner
+
+    main, accent, panels = _scene(stealthburner.HEAD).region_bases()
+    assert kit.same_hue(accent, stealthburner.BODY)
+    # The cowl is near black: gray carries no hue to compare, so its lightness tells it apart.
+    assert main is not None and max(kit.rgb(main)) < 0x60
+    assert panels is None
+
+
+def test_the_head_table_records_a_printed_heads_regions_and_leaves_a_stock_heads_alone():
+    from unit_art.heads import bambu, stealthburner
+
+    table = build.generate_head_table([stealthburner.HEAD, bambu.HEAD])
+
+    def row(hid):
+        return next(line for line in table.splitlines() if f'"{hid}"' in line)
+
+    bits, bases = build.head_color_regions(stealthburner.HEAD)
+    assert bits == kit.unit_color_mask_bit("back", "main") | kit.unit_color_mask_bit("back", "accent")
+    assert row("stealthburner").rstrip().endswith(f"0x{bits:02x}, {build.region_defaults(bases)}}},")
+    assert row("bambu").rstrip().endswith("f},")
+
+
+def test_a_head_whose_tiers_paint_different_regions_is_refused():
+    def draw(scene, tier):
+        with scene.painted("main" if tier == "full" else "accent"):
+            scene.poly([(0, 0, 0), (1, 0, 0), (1, 0, 1)], "#336699")
+
+    with pytest.raises(ValueError):
+        build.head_color_regions(head.HeadDef("odd", "STEALTHBURNER", draw, (0.0, 0.0, 0.0)))

@@ -154,6 +154,41 @@ TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's
     CHECK(c.pixels() == baked);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "toolhead art: a printed head fills its regions with the picked colors",
+                 "[toolhead-art]") {
+    OnePrinterConfig config;
+    const ToolheadStyle style = ToolheadStyle::STEALTHBURNER;
+    const ToolheadArt* art = toolhead_art_for(style);
+    REQUIRE(art != nullptr);
+    REQUIRE(unit_color_region_drawn(art->color_regions, UnitColorRegion::Accent));
+    const UnitColors picked{std::nullopt, 0x2040ff, std::nullopt};
+    SettingsManager::instance().set_toolhead_colors("extruder", picked);
+    CHECK(toolhead_colors_for_tool(style) == picked);
+
+    Canvas c(test_screen());
+    const auto count = [&c](auto&& match) {
+        int n = 0;
+        for (int32_t y = 0; y < 300; ++y)
+            for (int32_t x = 0; x < 300; ++x)
+                n += c.at(x, y)[3] > 200 && match(c.at(x, y)) ? 1 : 0;
+        return n;
+    };
+    const auto blue = [](const uint8_t* p) { return p[0] > 140 && p[1] < 90 && p[2] < 60; };
+    const auto red = [](const uint8_t* p) { return p[2] > 140 && p[1] < 80 && p[0] < 80; };
+    // Both tiers: the path tier at the smaller scale, the full one at the larger.
+    for (int32_t scale : {7, 16}) {
+        INFO("scale " << scale);
+        REQUIRE(c.draw(style, std::nullopt, scale));
+        CHECK(count(blue) == 0);
+        const int shell = count(red);
+        CHECK(shell > 100);
+        REQUIRE(c.draw(style, std::nullopt, scale, picked));
+        CHECK(count(blue) > shell * 3 / 4);
+        CHECK(count(red) < shell / 20);
+    }
+}
+
 TEST_CASE("toolhead art: a style without art keeps its renderer", "[toolhead-art]") {
     CHECK(toolhead_art_for(ToolheadStyle::DEFAULT) == nullptr);
     CHECK(toolhead_art_for(ToolheadStyle::AUTO) == nullptr);
