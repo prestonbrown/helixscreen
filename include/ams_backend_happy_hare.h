@@ -488,6 +488,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     void track_drying_live_locked();
     /// Forget everything known of the running cycle once it ends. Caller holds mutex_.
     void forget_dry_cycle_locked();
+    /// Forget the clock and targets of the cycle HelixScreen started. Caller holds mutex_.
+    void forget_own_dry_cycle_locked();
+    /// Whether a report or HelixScreen's own start describes @p unit's cycle. Caller holds
+    /// mutex_.
+    [[nodiscard]] bool dry_cycle_described_locked(int unit) const;
     /// Ask Happy Hare, once per cycle, to describe a cycle nothing has described: one
     /// started while HelixScreen was not connected. Takes mutex_.
     void request_dry_report_if_undescribed();
@@ -763,12 +768,20 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// Cycles MMU_HEATER's console report described, by unit (-1: a report that names
     /// no gates), for a Happy Hare that publishes no `drying` status.
     std::map<int, ReportedDryCycle> reported_dry_cycles_;
-    /// Whether the last drying_state had a gate queued or active.
-    bool drying_live_ = false;
-    /// When a cycle that nothing described was first seen (0 = none), and whether the
-    /// one query asking Happy Hare to describe it has gone out.
-    std::time_t undescribed_dry_since_ = 0;
-    bool dry_report_requested_ = false;
+    /// One unit drying as drying_state shows it, for the query that asks Happy Hare to
+    /// describe a cycle nothing has described.
+    struct DryUnitWatch {
+        bool live = false;                 ///< a gate of the unit is queued or active
+        std::time_t undescribed_since = 0; ///< when the query may be considered, 0 = never
+        bool asked = false;                ///< the query for this cycle has gone out
+        int failed_sends = 0;
+    };
+    /// Units with a gate drying, by unit index.
+    std::map<int, DryUnitWatch> dry_units_;
+    /// Unit of the cycle HelixScreen started (-1: every unit).
+    int dry_unit_ = -1;
+    /// Until then, HelixScreen's own start may still be settling (see kOwnStartSettleS).
+    std::time_t own_start_settles_at_ = 0;
     /// Happy Hare publishes `drying` (development builds), so it is never asked for a report.
     bool firmware_publishes_drying_ = false;
     /// Whether a print job holds the machine, in place of PrinterState's answer; unset

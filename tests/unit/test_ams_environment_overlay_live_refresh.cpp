@@ -212,7 +212,7 @@ class RunningCycleMock : public AmsBackendMock {
 
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override {
         DryerInfo d = AmsBackendMock::get_dryer_info(unit);
-        d.active = true;
+        d.active = active;
         d.target_temp_c = 35.0f;
         d.remaining_min = remaining_min;
         d.duration_min = duration_min;
@@ -220,6 +220,7 @@ class RunningCycleMock : public AmsBackendMock {
         return d;
     }
 
+    bool active = true;
     int remaining_min = 0;
     int duration_min = 0;
     std::optional<float> humidity_target;
@@ -269,6 +270,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(text("duration_input") == "299");
     CHECK(text("humidity_target_input") == "15");
     CHECK(subject_string("ams_env_overlay_drying_text") == "Drying: 4:59 left");
+
+    // Once the cycle ends, its humidity target is not the next start's.
+    backend->active = false;
+    overlay.refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text("humidity_target_input").empty());
 
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();

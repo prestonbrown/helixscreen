@@ -732,8 +732,12 @@ namespace {
 constexpr std::string_view kReportStarted = "MMU filament drying cycle started:";
 constexpr std::string_view kReportStatus = "MMU is in filament drying cycle:";
 
-/// Minutes from Happy Hare's _format_minutes(): "N hour(s)", "N minute(s)", both in
-/// that order, or "<1 minute". Any other wording is nullopt.
+/// The most hours a report is believed for: ten years of drying.
+constexpr int kMaxReportHours = 24 * 365 * 10;
+
+/// Minutes from Happy Hare's _format_minutes(): "N hour(s)", "N minute(s)" (1 to 59, the
+/// remainder beside the hours), both in that order, or "<1 minute". Any other wording, or
+/// more hours than any cycle runs, is nullopt.
 std::optional<int> parse_report_minutes(std::string_view text) {
     text = tio::trim(text);
     if (text == "<1 minute") {
@@ -753,9 +757,9 @@ std::optional<int> parse_report_minutes(std::string_view text) {
         const std::string_view unit = words[i + 1];
         const bool hours = unit == (*n == 1 ? "hour" : "hours");
         const bool minutes = unit == (*n == 1 ? "minute" : "minutes");
-        if (hours && i == 0) {
+        if (hours && i == 0 && *n <= kMaxReportHours) {
             total += *n * 60;
-        } else if (minutes && !saw_minutes) {
+        } else if (minutes && !saw_minutes && *n < 60) {
             total += *n;
             saw_minutes = true;
         } else {

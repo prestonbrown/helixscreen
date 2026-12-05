@@ -799,10 +799,9 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
 
     if (dryer.active) {
-        // 0 is a cycle whose end the dryer does not report: no time left is shown.
-        if (dryer.remaining_min > 0) {
+        if (const int left = dryer.known_remaining_min(); left >= 0) {
             snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s: %d:%02d %s", lv_tr("Drying"),
-                     dryer.remaining_min / 60, dryer.remaining_min % 60, lv_tr("left"));
+                     left / 60, left % 60, lv_tr("left"));
         } else {
             snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s", lv_tr("Drying"));
         }
@@ -845,6 +844,12 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // second of them entering it.
     if (dryer.supported) {
         populate_presets();
+        // The humidity target a finished cycle left in its field applied to that cycle only.
+        if (!dryer.active && showing_cycle_ && humidity_target_input_ &&
+            !cycle_humidity_text_.empty() &&
+            cycle_humidity_text_ == lv_textarea_get_text(humidity_target_input_)) {
+            lv_textarea_set_text(humidity_target_input_, "");
+        }
         if (!dryer_inputs_edited_) {
             if (dryer.active) {
                 show_running_cycle_in_inputs(dryer);
@@ -852,6 +857,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
                 auto_select_preset();
             }
         }
+        showing_cycle_ = dryer.active;
     }
 
     // Cross-unit affordance: reached from the overview, Back is already the way to the
@@ -1054,6 +1060,7 @@ void AmsEnvironmentOverlay::show_running_cycle_in_inputs(const DryerInfo& dryer)
             snprintf(buf, sizeof(buf), "%.0f", *dryer.cycle_humidity_target);
         }
         lv_textarea_set_text(humidity_target_input_, buf);
+        cycle_humidity_text_ = buf;
     }
 }
 
