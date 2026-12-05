@@ -32,6 +32,7 @@
 #include "ui_plugin_menu_rows.h"
 #include "ui_printer_switch_menu.h"
 #include "ui_progress_bar.h"
+#include "ui_settings_fans.h"
 #include "ui_spinner.h"
 #include "ui_split_button.h"
 #include "ui_spool_canvas.h"
@@ -372,6 +373,7 @@ void register_xml_components() {
     helix::ui::register_plugin_menu_row_callbacks();
 
     register_fan_dial_callbacks(); // Register FanDial event callbacks
+    helix::settings::FanSettingsOverlay::register_rename_callbacks();
 
     // AMS Device Operations (accessed from Settings > AMS)
     helix::ui::get_ams_device_operations_overlay().register_callbacks();

@@ -46,6 +46,11 @@ class FanSettingsOverlay : public OverlayBase {
     /// Register event callbacks with lv_xml system
     void register_callbacks() override;
 
+    /// The rename modal's Rename and Cancel callbacks. Registered at startup as
+    /// well as with the overlay: a hold on the Fans control screen opens the same
+    /// modal before Settings > Fans may ever have been created.
+    static void register_rename_callbacks();
+
     /// Default create() plus the lookups for the dynamic row containers
     lv_obj_t* create(lv_obj_t* parent) override;
 

@@ -29,10 +29,16 @@ namespace helix::settings {
 
 using helix::ui::find_required;
 
-void FanSettingsOverlay::register_callbacks() {
+void FanSettingsOverlay::register_rename_callbacks() {
     register_xml_callbacks({
         {"on_fan_rename_confirm", [](lv_event_t*) { get_fan_settings_overlay().confirm_rename(); }},
         {"on_fan_rename_cancel", [](lv_event_t*) { get_fan_settings_overlay().cancel_rename(); }},
+    });
+}
+
+void FanSettingsOverlay::register_callbacks() {
+    register_rename_callbacks();
+    register_xml_callbacks({
         {"on_chamber_air_targets_commit",
          [](lv_event_t*) { get_printer_state().chamber_air().commit_targets(); }},
     });
