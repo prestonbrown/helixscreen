@@ -23,10 +23,15 @@
 #include "ams_device_action_value.h"
 #include "ams_error.h"
 #include "ams_state.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml_expr.h"
 #include "indx_contract.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "theme_manager.h"
 
@@ -67,11 +72,15 @@ class CountingMock : public AmsBackendMock, public ICfsCalibration {
         return tag == helix::type_tag<ICfsCalibration>() ? static_cast<ICfsCalibration*>(this)
                                                          : AmsBackendMock::capability(tag);
     }
-    AmsError calibrate_cutter(std::function<void(bool, const std::string&)>) override {
+    std::function<void(bool, const std::string&)> cutter_done;
+    std::function<void(bool, const std::string&)> belts_done;
+    AmsError calibrate_cutter(std::function<void(bool, const std::string&)> done) override {
+        cutter_done = std::move(done);
         ++cutter_calibrations;
         return AmsErrorHelper::success();
     }
-    AmsError tension_belts(std::function<void(bool, const std::string&)>) override {
+    AmsError tension_belts(std::function<void(bool, const std::string&)> done) override {
+        belts_done = std::move(done);
         ++belt_tensionings;
         return AmsErrorHelper::success();
     }
@@ -261,6 +270,46 @@ TEST_CASE_METHOD(GuidedFlowFixture, "CFS belt tensioning confirms first and shar
     click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
     CHECK(backend->belt_tensionings == 1);
     CHECK(backend->cutter_calibrations == 0);
+}
+#endif
+
+#if HELIX_HAS_CFS
+TEST_CASE_METHOD(GuidedFlowFixture,
+                 "a CFS menu calibration that finishes is recorded in the history",
+                 "[ams][guided-flow][k2cal][2262]") {
+    helix::ui::register_cfs_device_flows();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    helix::IMoonrakerAPI* previous = get_moonraker_api();
+    set_moonraker_api(&api);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    lv_obj_t* belts = open_section_and_find(
+        {button("tension_belts", "cfs_belt_tension"), button("calibrate_cutter", "cfs_cutter")},
+        "tension_belts");
+    click(belts);
+    click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
+    REQUIRE(backend->belts_done);
+    // A failed run is not a calibration.
+    backend->belts_done(false, "no response");
+    CHECK(history.entry("belt_tension") == nullptr);
+    backend->belts_done(true, "");
+    REQUIRE(history.entry("belt_tension") != nullptr);
+    CHECK(history.entry("cutter") == nullptr);
+
+    click(lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(),
+                              "calibrate_cutter"));
+    click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
+    REQUIRE(backend->cutter_done);
+    backend->cutter_done(true, "Found cut position X: 12.5");
+    REQUIRE(history.entry("cutter") != nullptr);
+    CHECK(history.entry("cutter")->summary.find("12.5") != std::string::npos);
+
+    history.clear();
+    set_moonraker_api(previous);
 }
 #endif
 
