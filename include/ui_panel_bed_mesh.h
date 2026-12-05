@@ -160,6 +160,8 @@ class BedMeshPanel : public OverlayBase {
     void set_heat_choice(int choice);
     /// The intro's duration chip for the picked choice: probing plus the bed's
     /// heat-up from where it is now, priced by ThermalRateManager.
+    /// Minutes the probing itself takes, from the probe type and the grid size.
+    [[nodiscard]] int probing_minutes_estimate() const;
     void refresh_intro_duration();
     /// The user's tap on a bed temperature: shows it and probes at it.
     void pick_heat_choice(int choice);
