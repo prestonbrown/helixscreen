@@ -40,6 +40,7 @@
 #include "logging_init.h"
 #include "proc_comm.h"
 #include "system/crash_record.h"
+#include "system/kernel_log.h"
 #include "system/update_rollback.h"
 #include "watchdog_isolated_dialog.h"
 #include "watchdog_restart_policy.h"
@@ -57,6 +58,7 @@
 #include <filesystem>
 #include <fstream>
 #include <lvgl.h>
+#include <optional>
 #include <signal.h>
 #include <string>
 #include <sys/reboot.h>
@@ -162,7 +164,8 @@ struct CrashInfo {
     std::string signal_name;
     time_t crash_time = 0;
     time_t started = 0; ///< wall clock at launch, for write_record_if_absent()
-    helix::crash_record::KillEvidence kill_evidence; ///< filled for a SIGKILL death only
+    std::chrono::steady_clock::time_point died_mono{}; ///< when the death was reaped
+    helix::crash_record::KillEvidence kill_evidence;   ///< filled for a SIGKILL death only
 };
 
 // =============================================================================
@@ -458,6 +461,108 @@ static helix::crash_record::DeathFacts death_facts(const CrashInfo& crash, const
 }
 
 /**
+ * @brief Fill @p ev with the kernel's account of the OOM kill that took @p victim_pid
+ *
+ * The OOM killer's report and its "Killed process" line are in the ring well before
+ * the victim is reaped. Reading needs what dmesg needs (root, or dmesg_restrict off);
+ * without it the record carries the counters alone.
+ */
+static void read_oom_invocation(pid_t victim_pid, helix::crash_record::KillEvidence& ev) {
+    helix::crash_record::OomReportScanner scanner(static_cast<long>(victim_pid));
+    const std::string source = helix::kernel_log::read_lines(
+        [&scanner](std::string line) { scanner.feed(line); },
+        [&scanner, victim_pid] {
+            scanner = helix::crash_record::OomReportScanner(static_cast<long>(victim_pid));
+        });
+    if (source.empty()) {
+        spdlog::info("[Watchdog] Kernel log unreadable; the OOM counters alone describe the kill");
+        return;
+    }
+    ev.oom_victim_logged = scanner.victim_killed() ? 1 : 0;
+    ev.oom = scanner.result();
+    if (ev.oom) {
+        spdlog::warn("[Watchdog] Kernel OOM report: {} invoked the OOM killer (function {}, "
+                     "order {}) and it killed PID {}",
+                     ev.oom->invoker, ev.oom->function.empty() ? "unknown" : ev.oom->function,
+                     ev.oom->order, victim_pid);
+    } else if (scanner.victim_killed()) {
+        spdlog::warn("[Watchdog] The OOM killer killed PID {}; its report header was not logged",
+                     victim_pid);
+    } else {
+        spdlog::warn("[Watchdog] An OOM kill happened during the run, but the kernel log ({}) "
+                     "does not name PID {}: not counted as an OOM kill",
+                     source, victim_pid);
+    }
+}
+
+/**
+ * @brief Hold the relaunch until the machine's OOM kills stop
+ *
+ * A relaunch inside the burst of kills that took the app becomes the next victim
+ * seconds into its startup. The recovery dialog has usually used up most of the
+ * wait by the time this runs. Reads /proc/vmstat once a second, for
+ * at most kOomSettleMaxSec, and yields at once to a shutdown request.
+ */
+static void wait_out_oom_episode(const helix::crash_record::KillEvidence& ev,
+                                 std::chrono::steady_clock::time_point died_at) {
+    using helix::watchdog::OomEpisode;
+    OomEpisode episode(ev.at_death.system);
+    spdlog::warn("[Watchdog] The kernel OOM killer took the app; holding the relaunch until no "
+                 "OOM kill for {}s, or {}s once another follows (at most {}s from the death)",
+                 helix::watchdog::kOomFirstQuietSec, helix::watchdog::kOomQuietSec,
+                 helix::watchdog::kOomSettleMaxSec);
+    auto verdict = OomEpisode::Verdict::Wait;
+    long waited = 0;
+    while (!g_quit) {
+        waited = static_cast<long>(std::chrono::duration_cast<std::chrono::seconds>(
+                                       std::chrono::steady_clock::now() - died_at)
+                                       .count());
+        const long long before = episode.later_kills();
+        verdict = episode.observe(waited, helix::crash_record::read_oom_counters().system);
+        if (episode.later_kills() > before) {
+            spdlog::warn("[Watchdog] {} more OOM kill(s) on the system {}s after the app's",
+                         episode.later_kills() - before, waited);
+        }
+        if (verdict != OomEpisode::Verdict::Wait) {
+            break;
+        }
+        sleep(1);
+    }
+    if (verdict == OomEpisode::Verdict::Quiet) {
+        spdlog::info("[Watchdog] OOM kills have stopped; relaunching {}s after the death ({} "
+                     "later kill(s))",
+                     waited, episode.later_kills());
+    } else if (verdict == OomEpisode::Verdict::Capped) {
+        spdlog::warn("[Watchdog] OOM kills still coming after {}s ({} later kill(s)); relaunching "
+                     "anyway",
+                     waited, episode.later_kills());
+    }
+}
+
+/**
+ * @brief After a kill by the machine's OOM killer, wait out the episode with the
+ *        splash on screen
+ *
+ * The splash is a static image in framebuffer memory, cheap during the shortage, and
+ * keeps the panel from sitting black or frozen, which invites a power cycle that
+ * would end a print Klipper is still running. A DRM board has no external splash
+ * (it would fight the app for the display), so its panel stays dark for whatever
+ * of the wait the dialog did not already cover.
+ */
+static void settle_before_relaunch(const WatchdogArgs& args, const CrashInfo& crash) {
+    if (g_quit || !crash.was_signaled || crash.signal_num != SIGKILL ||
+        !helix::crash_record::killed_by_system_oom(crash.kill_evidence)) {
+        return;
+    }
+    pid_t splash = 0;
+    if (!would_use_drm() && !args.splash_binary.empty()) {
+        splash = start_splash_process(args);
+    }
+    wait_out_oom_episode(crash.kill_evidence, crash.died_mono);
+    cleanup_splash(splash);
+}
+
+/**
  * @brief Fork and exec helix-screen, wait for it to exit
  * @param args Watchdog arguments
  * @param splash_pid PID of splash process to pass to helix-screen (0 if none)
@@ -623,6 +728,7 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
     }
 
     crash.crash_time = time(nullptr);
+    crash.died_mono = std::chrono::steady_clock::now();
 
     if (WIFEXITED(status)) {
         crash.exit_code = WEXITSTATUS(status);
@@ -645,6 +751,9 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
             ev.meminfo = helix::text_io::read_file("/proc/meminfo", 8192).value_or("");
             ev.pressure = helix::text_io::read_file("/proc/pressure/memory", 512).value_or("");
             ev.at_death = helix::crash_record::read_oom_counters();
+            if (helix::crash_record::killed_by_oom(ev)) {
+                read_oom_invocation(child_pid, ev);
+            }
         }
         // The app's handler records the crash signals it catches; one it does not
         // catch, or one that kills it before the handler writes, leaves no record
@@ -1483,10 +1592,12 @@ static int run_watchdog(WatchdogArgs args) {
             // the loop dialog if Safe Mode itself crashes once for unrelated
             // reasons (less likely without Moonraker, but possible).
             recent_crashes.clear();
+            settle_before_relaunch(args, crash);
             spdlog::info("[Watchdog] Restarting helix-screen in Safe Mode");
             continue;
         }
 
+        settle_before_relaunch(args, crash);
         // RESTART_APP: loop continues, will fork new child with splash
         spdlog::info("[Watchdog] Restarting helix-screen");
     }

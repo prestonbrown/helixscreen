@@ -15,6 +15,7 @@
 #include "platform_table.h"
 #include "printer_state.h"
 #include "system/debug_bundle_collector.h"
+#include "system/kernel_log.h"
 #include "system/log_collector.h"
 #include "system/update_checker.h"
 #include "test_helpers/scoped_env.h"
@@ -152,6 +153,35 @@ TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics"
     sys = helix::DebugBundleCollector::collect_system_info(diag, census);
     REQUIRE(sys.contains("pagetypeinfo"));
     CHECK(sys["pagetypeinfo"] == json("skipped: printing"));
+}
+
+TEST_CASE("DebugBundleCollector: the system section names network drivers and the free-memory "
+          "floor",
+          "[debug-bundle][oom_kill]") {
+    helix::diagnostics::Diagnostics diag;
+    helix::diag::HostCensus census;
+    json sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    CHECK_FALSE(sys.contains("min_free_kbytes"));
+    CHECK_FALSE(sys.contains("net_interfaces"));
+
+    census.min_free_kbytes = 3952;
+    census.net_interfaces = {{"eth1", "cdc_ncm", "USB 10/100 LAN"}, {"lo", "", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys.contains("min_free_kbytes"));
+    REQUIRE(sys.contains("net_interfaces"));
+    CHECK(sys["min_free_kbytes"] == json(3952));
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0] ==
+          json({{"name", "eth1"}, {"driver", "cdc_ncm"}, {"usb_product", "USB 10/100 LAN"}}));
+    CHECK(sys["net_interfaces"][1] == json({{"name", "lo"}}));
+
+    // A MAC-based interface name does not carry the MAC out.
+    census.net_interfaces = {{"enx00e04c680abc", "r8152", ""}, {"wlx7cdd90a1b2c3", "rtl8xxxu", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0].value("name", "") == "enx[MAC]");
+    CHECK(sys["net_interfaces"][1].value("name", "") == "wlx[MAC]");
+    CHECK(helix::DebugBundleCollector::redact_mac_interface_name("enxtoo_short") == "enxtoo_short");
 }
 
 TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section",
@@ -2626,6 +2656,30 @@ TEST_CASE("DebugBundleCollector: kernel_log keeps the newest OOM reports up to i
           std::string::npos);
 }
 
+TEST_CASE("DebugBundleCollector: kernel_log keeps the OOM report that killed helix-screen past the "
+          "cap",
+          "[debug-bundle][oom_kill]") {
+    using helix::DebugBundleCollector;
+    const size_t cap = DebugBundleCollector::kKernelOomReportMaxReports;
+    // Our kill first, then more of the burst than the cap holds.
+    std::string text =
+        oom_report(1000, "kworker/0:1", "rx_submit+0x44/0x30c", {}, 4000, "helix-screen");
+    for (size_t i = 1; i <= cap + 1; ++i) {
+        text += oom_report(1000 + static_cast<int>(i), "kworker/0:1", "rx_submit+0x44/0x30c", {},
+                           5000 + static_cast<int>(i), "python3");
+    }
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    const json& reports = section["oom_reports"];
+    REQUIRE(reports.size() == cap);
+    CHECK(reports[0][0].get<std::string>().rfind("[ 1000.", 0) == 0);
+    CHECK(reports[0].back().get<std::string>().find("(helix-screen)") != std::string::npos);
+    // The rest are the newest of the others.
+    CHECK(reports[cap - 1][0].get<std::string>().rfind("[ " + std::to_string(1000 + cap + 1) + ".",
+                                                       0) == 0);
+    CHECK(reports[1][0].get<std::string>().rfind("[ " + std::to_string(1000 + 3) + ".", 0) == 0);
+}
+
 TEST_CASE("DebugBundleCollector: kernel_log scrubs OOM report lines", "[debug-bundle][2248]") {
     using helix::DebugBundleCollector;
     const std::string text =
@@ -2847,11 +2901,11 @@ TEST_CASE("DebugBundleCollector: collect() skips /proc/pagetypeinfo while print_
 
 TEST_CASE("DebugBundleCollector: a /dev/kmsg record reads as a dmesg line", "[debug-bundle]") {
     using helix::DebugBundleCollector;
-    CHECK(DebugBundleCollector::kmsg_record_to_line(
+    CHECK(helix::kernel_log::kmsg_record_to_line(
               "3,812,5000200000,-;Out of memory: Killed process 812 (python3)\n") ==
           "[ 5000.200000] Out of memory: Killed process 812 (python3)");
-    CHECK(DebugBundleCollector::kmsg_record_to_line(" SUBSYSTEM=usb").empty());
-    CHECK(DebugBundleCollector::kmsg_record_to_line("garbage without separator").empty());
+    CHECK(helix::kernel_log::kmsg_record_to_line(" SUBSYSTEM=usb").empty());
+    CHECK(helix::kernel_log::kmsg_record_to_line("garbage without separator").empty());
 }
 
 TEST_CASE("DebugBundleCollector: collect() always carries a kernel_log section", "[debug-bundle]") {

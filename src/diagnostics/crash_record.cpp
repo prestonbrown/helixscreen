@@ -6,6 +6,7 @@
 #include "core/file_io.h"
 #include "core/text_io.h"
 #include "platform_capabilities.h"
+#include "system/kernel_log.h"
 
 #include <cstdio>
 #include <fcntl.h>
@@ -214,6 +215,186 @@ OomCounters read_oom_counters() {
     return c;
 }
 
+namespace {
+
+/// The text after a dmesg "[  144335.510547] " stamp and, on a kernel built with
+/// CONFIG_PRINTK_CALLER, the "[ T1234] " / "[ C1] " caller id after it.
+std::string_view strip_kernel_stamp(std::string_view line) {
+    if (helix::kernel_log::stamp_seconds(line)) {
+        line.remove_prefix(line.find(']') + 1);
+        if (line.size() > 3 && line[0] == '[') {
+            const size_t close = line.find(']');
+            const std::string_view id = close == std::string_view::npos
+                                            ? std::string_view{}
+                                            : helix::text_io::trim(line.substr(1, close - 1));
+            if (id.size() >= 2 && (id[0] == 'T' || id[0] == 'C') &&
+                id.find_first_not_of("0123456789", 1) == std::string_view::npos) {
+                line.remove_prefix(close + 1);
+            }
+        }
+        line = helix::text_io::trim(line);
+    }
+    return line;
+}
+
+bool is_symbol_char(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+           c == '.';
+}
+
+/// The function a call-trace line names: "  rx_submit+0x44/0x30c" (arm64, x86),
+/// "[<80123456>] rx_submit+0x44/0x30c" (MIPS), or "[<c010f9a8>] (rx_submit) from
+/// [<...>] (...)" (32-bit ARM). "" for anything else, including x86's unreliable
+/// "? frame" entries.
+std::string_view trace_frame_function(std::string_view text) {
+    text = helix::text_io::trim(text);
+    if (text.size() > 2 && text[0] == '[' && text[1] == '<') {
+        const size_t close = text.find(">]");
+        if (close == std::string_view::npos) {
+            return {};
+        }
+        text = helix::text_io::trim(text.substr(close + 2));
+    }
+    if (!text.empty() && text.front() == '(') {
+        text.remove_prefix(1);
+    }
+    size_t end = 0;
+    while (end < text.size() && is_symbol_char(text[end])) {
+        ++end;
+    }
+    if (end == 0 || end > 96) {
+        return {};
+    }
+    const char next = end < text.size() ? text[end] : '\0';
+    return (next == '+' || next == ')') ? text.substr(0, end) : std::string_view{};
+}
+
+/// Frames every OOM trace shares: the report's own printing, the OOM killer and the
+/// page allocator. The first frame past them is what wanted the memory.
+bool is_allocator_frame(std::string_view fn) {
+    static constexpr std::string_view kParts[] = {"dump_",
+                                                  "show_stack",
+                                                  "unwind_backtrace",
+                                                  "oom",
+                                                  "out_of_memory",
+                                                  "alloc_pages",
+                                                  "folio_alloc",
+                                                  "kmalloc",
+                                                  "kmem_cache_alloc",
+                                                  "get_free_pages",
+                                                  "warn_alloc"};
+    for (const auto part : kParts) {
+        if (fn.find(part) != std::string_view::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// @p value cut to characters that cannot end or open a record line, at most @p max of
+/// them: task names are chosen by whoever runs the task.
+std::string record_token(std::string_view value, size_t max) {
+    std::string out;
+    for (const char c : value) {
+        if (out.size() >= max) {
+            break;
+        }
+        if (is_symbol_char(c) || c == '/' || c == ':' || c == '-' || c == '+' || c == ' ') {
+            out += c;
+        }
+    }
+    return std::string(helix::text_io::trim(out));
+}
+
+/// The victim pid of an OOM killer's "Killed process <pid> (" line; -1 for any other.
+long killed_pid(std::string_view text) {
+    constexpr std::string_view kKilled = "Killed process ";
+    const size_t at = text.find(kKilled);
+    if (at == std::string_view::npos) {
+        return -1;
+    }
+    std::string_view rest = text.substr(at + kKilled.size());
+    const auto pid = helix::text_io::scan_number<long>(rest);
+    return (pid && rest.size() >= 2 && rest.substr(0, 2) == " (") ? *pid : -1;
+}
+
+} // namespace
+
+void OomReportScanner::feed(std::string_view line) {
+    const std::string_view text = strip_kernel_stamp(line);
+    const auto stamp = helix::kernel_log::stamp_seconds(line);
+    if (current_ && current_stamp_s_ && stamp && *stamp - *current_stamp_s_ > kMaxReportSpanS) {
+        current_.reset();
+        in_trace_ = false;
+    }
+    constexpr std::string_view kInvoked = " invoked oom-killer:";
+    if (const size_t at = text.find(kInvoked); at != std::string_view::npos) {
+        OomInvocation inv;
+        inv.invoker = std::string(text.substr(0, at));
+        constexpr std::string_view kOrder = "order=";
+        if (const size_t o = text.find(kOrder, at); o != std::string_view::npos) {
+            if (const auto order =
+                    helix::text_io::parse_leading<int>(text.substr(o + kOrder.size()))) {
+                inv.order = *order;
+            }
+        }
+        current_ = std::move(inv);
+        current_stamp_s_ = stamp;
+        in_trace_ = false;
+        return;
+    }
+    if (const long pid = killed_pid(text); pid >= 0) {
+        if (pid == victim_pid_) {
+            victim_killed_ = true;
+            if (current_) {
+                result_ = std::move(current_);
+            }
+        }
+        current_.reset();
+        in_trace_ = false;
+        return;
+    }
+    if (!current_) {
+        return;
+    }
+    constexpr std::string_view kWorkqueue = "Workqueue: ";
+    if (text.compare(0, kWorkqueue.size(), kWorkqueue) == 0) {
+        // "Workqueue: <queue> <function>[ [module]][ (description)]": the second word.
+        std::string_view rest = helix::text_io::trim(text.substr(kWorkqueue.size()));
+        const size_t space = rest.find(' ');
+        if (space != std::string_view::npos) {
+            rest = helix::text_io::trim(rest.substr(space + 1));
+            current_->function = std::string(rest.substr(0, rest.find(' ')));
+        }
+        return;
+    }
+    if (text.find("Call trace:") != std::string_view::npos ||
+        text.find("Call Trace:") != std::string_view::npos) {
+        in_trace_ = true;
+        return;
+    }
+    // 32-bit ARM prints its frames with no "Call trace:" header; "[<" opens a frame
+    // line on every architecture that prints addresses.
+    if (in_trace_ || text.compare(0, 2, "[<") == 0) {
+        const std::string_view fn = trace_frame_function(text);
+        if (fn.empty() && text.find("Mem-Info") != std::string_view::npos) {
+            in_trace_ = false;
+        } else if (!fn.empty() && current_->function.empty() && !is_allocator_frame(fn)) {
+            current_->function = std::string(fn);
+        }
+    }
+}
+
+bool killed_by_oom(const KillEvidence& ev) {
+    return ev.oom_victim_logged != 0 &&
+           (counter_delta(ev.at_start.cgroup, ev.at_death.cgroup) > 0 ||
+            counter_delta(ev.at_start.system, ev.at_death.system) > 0);
+}
+
+bool killed_by_system_oom(const KillEvidence& ev) {
+    return killed_by_oom(ev) && counter_delta(ev.at_start.system, ev.at_death.system) > 0;
+}
+
 std::string format_kill_record(const KillEvidence& ev, const char* version, long timestamp,
                                const char* writer) {
     std::string out;
@@ -230,12 +411,17 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     const long long cgroup_kills = counter_delta(ev.at_start.cgroup, ev.at_death.cgroup);
     const long long system_kills = counter_delta(ev.at_start.system, ev.at_death.system);
     const char* cause = "unknown";
-    if (cgroup_kills > 0) {
+    if (ev.oom_victim_logged == 0) {
+        // The counters moved for some other process's kill.
+    } else if (cgroup_kills > 0) {
         cause = "oom_kill_in_cgroup";
     } else if (system_kills > 0) {
         cause = "oom_kill_on_system";
     }
     add_line(out, "kill_cause", cause);
+    if (ev.oom_victim_logged >= 0) {
+        add_number(out, "kill_oom_victim_logged", ev.oom_victim_logged);
+    }
     if (cgroup_kills >= 0) {
         add_number(out, "kill_oom_kills_cgroup", cgroup_kills);
     }
@@ -262,6 +448,19 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
     }
     if (ev.peak_rss_kb > 0) {
         add_number(out, "kill_peak_rss_kb", ev.peak_rss_kb);
+    }
+    if (ev.oom) {
+        const std::string invoker = record_token(ev.oom->invoker, kOomInvokerMaxChars);
+        const std::string function = record_token(ev.oom->function, kOomFunctionMaxChars);
+        if (!invoker.empty()) {
+            add_line(out, "kill_oom_invoker", invoker);
+        }
+        if (!function.empty()) {
+            add_line(out, "kill_oom_function", function);
+        }
+        if (ev.oom->order >= 0 && ev.oom->order <= kOomMaxOrder) {
+            add_number(out, "kill_oom_order", ev.oom->order);
+        }
     }
     return out;
 }

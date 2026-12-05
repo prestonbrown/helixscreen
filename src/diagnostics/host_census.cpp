@@ -4,6 +4,7 @@
 #include "system/host_census.h"
 
 #include "core/file_io.h"
+#include "core/text_io.h"
 #include "system/log_collector.h"
 #include "system/moonraker_local_probe.h"
 #include "system_power.h"
@@ -159,6 +160,40 @@ std::string read_proc_table(const std::string& proc_root, const char* name, size
     return std::move(*body);
 }
 
+std::vector<NetInterface> read_net_interfaces(const std::string& sys_class_net) {
+    std::vector<NetInterface> out;
+    std::error_code ec;
+    fs::directory_iterator it(sys_class_net, ec);
+    for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
+        NetInterface nic;
+        nic.name = it->path().filename().string();
+        const fs::path device = it->path() / "device";
+        std::error_code link_ec;
+        const fs::path driver_link = fs::read_symlink(device / "driver", link_ec);
+        if (!link_ec) {
+            nic.driver = driver_link.filename().string();
+            // A USB interface's directory sits inside the USB device's, which
+            // carries the product string.
+            if (driver_link.string().find("/usb/") != std::string::npos) {
+                std::error_code canon_ec;
+                const fs::path real = fs::canonical(device, canon_ec);
+                if (!canon_ec) {
+                    if (auto product = helix::text_io::read_file(
+                            (real.parent_path() / "product").string(), 128)) {
+                        nic.usb_product = std::string(helix::text_io::trim(*product));
+                    }
+                }
+            }
+        }
+        out.push_back(std::move(nic));
+    }
+    std::sort(out.begin(), out.end(),
+              [](const NetInterface& a, const NetInterface& b) { return a.name < b.name; });
+    if (out.size() > kMaxNetInterfaces)
+        out.resize(kMaxNetInterfaces);
+    return out;
+}
+
 HostCensus collect_host_census(const std::string& root, bool printing) {
     HostCensus census;
     for (const char* rel : {"/etc/os-release", "/usr/lib/os-release"}) {
@@ -187,6 +222,12 @@ HostCensus collect_host_census(const std::string& root, bool printing) {
         census.pagetypeinfo_skipped = kPagetypeinfoSkippedPrinting;
     else
         census.pagetypeinfo = read_proc_table(proc_root, "pagetypeinfo", kMaxPagetypeinfoBytes);
+    if (auto body = helix::text_io::read_file(proc_root + "/sys/vm/min_free_kbytes", 64)) {
+        if (const auto kb = helix::text_io::parse_leading<long long>(helix::text_io::trim(*body));
+            kb && *kb >= 0)
+            census.min_free_kbytes = *kb;
+    }
+    census.net_interfaces = read_net_interfaces(root + "/sys/class/net");
     return census;
 }
 

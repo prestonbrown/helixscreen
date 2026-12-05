@@ -57,6 +57,36 @@
 
 set -e
 
+# MemTotal in kB from HELIX_MEMINFO_FILE (/proc/meminfo); prints nothing when
+# it is unreadable or not a number, so callers never act on a guess.
+helix_mem_total_kb() {
+    _hmt=$(awk '/^MemTotal:/ { print $2; exit }' "${HELIX_MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null) ||
+        _hmt=""
+    case "$_hmt" in
+        '' | *[!0-9]*) ;;
+        *) echo "$_hmt" ;;
+    esac
+    unset _hmt
+}
+
+# The oom_score_adj helix-screen takes on a board it shares with Klipper, for a
+# board of MemTotal $1 kB. Below HELIX_CONSTRAINED_MEM_KB (512 MB) the UI is a
+# real share of memory and killing it relieves real exhaustion, so it volunteers
+# first (+300). On a larger board it is a few percent of RAM, and an OOM kill
+# there is usually a high-order allocation that killing a 30 MB process cannot
+# satisfy (#2259), so it takes +100 instead. The kernel adds adj/1000 of RAM to
+# a process's resident size when it picks a victim: on a ~1 GB board +100 makes
+# a 30 MB helix-screen count as about 130 MB, behind a 150 MB Moonraker but
+# ahead of a 90 MB Klipper, which must outlive the UI because it cannot restart
+# mid-print. Unknown RAM keeps +300.
+helix_default_oom_score_adj() {
+    if [ -n "$1" ] && [ "$1" -ge "${HELIX_CONSTRAINED_MEM_KB:-524288}" ]; then
+        echo 100
+    else
+        echo 300
+    fi
+}
+
 # Co-hosted-with-Klipper detection — used below (just before exec) to decide
 # whether to nice the UI down and hand helix-screen a higher OOM score. Defined
 # here, called late, so platform hooks and the init script's
@@ -1354,17 +1384,11 @@ unset _arch _kernel _enable_heap_diag
 # A value already set (helixscreen.env or the environment) always wins.
 : "${HELIX_MEMINFO_FILE:=/proc/meminfo}"
 HELIX_CONSTRAINED_MEM_KB=${HELIX_CONSTRAINED_MEM_KB:-524288}
-if [ -z "${MALLOC_ARENA_MAX:-}" ] && [ -r "$HELIX_MEMINFO_FILE" ]; then
-    _mem_total_kb=$(awk '/^MemTotal:/ { print $2; exit }' "$HELIX_MEMINFO_FILE" 2>/dev/null || echo "")
-    # Ignore an unreadable or non-numeric MemTotal rather than guessing.
-    case "$_mem_total_kb" in
-        '' | *[!0-9]*) ;;
-        *)
-            if [ "$_mem_total_kb" -lt "$HELIX_CONSTRAINED_MEM_KB" ]; then
-                export MALLOC_ARENA_MAX=2
-            fi
-            ;;
-    esac
+if [ -z "${MALLOC_ARENA_MAX:-}" ]; then
+    _mem_total_kb=$(helix_mem_total_kb)
+    if [ -n "$_mem_total_kb" ] && [ "$_mem_total_kb" -lt "$HELIX_CONSTRAINED_MEM_KB" ]; then
+        export MALLOC_ARENA_MAX=2
+    fi
     unset _mem_total_kb
 fi
 
@@ -1604,10 +1628,10 @@ if helix_klipper_co_hosted; then
     fi
     unset _helix_nice
 
-    # Volunteer helix-screen as the kernel's first OOM victim. Co-hosted means
-    # Klipper is on this board, and Klipper cannot be restarted mid-print
-    # without ruining the job, while helix-screen has helix-watchdog sitting
-    # behind it. Measured on an AD5M (110MB total): every process sat at
+    # On a small board, volunteer helix-screen as the kernel's first OOM
+    # victim. Co-hosted means Klipper is on this board, and Klipper cannot be
+    # restarted mid-print without ruining the job, while helix-screen has
+    # helix-watchdog sitting behind it. Measured on an AD5M (110MB total): every process sat at
     # oom_score_adj 0, leaving the kill order Moonraker (score 156), Klipper
     # (92), helix-screen (69) — exactly backwards.
     #
@@ -1619,15 +1643,18 @@ if helix_klipper_co_hosted; then
     # volunteers. Raising the value is unprivileged, so this works as the
     # non-root service user; only lowering below 0 needs CAP_SYS_RESOURCE.
     #
-    # Not gated on RAM size: if Klipper is on this box then losing the UI is
-    # the cheaper outcome no matter how much memory the board has.
+    # The default follows total RAM (helix_default_oom_score_adj).
     # Override with HELIX_OOM_SCORE_ADJ=<n> in helixscreen.env (0 disables).
-    _helix_oom="${HELIX_OOM_SCORE_ADJ:-300}"
+    _helix_mem_kb=$(helix_mem_total_kb)
+    _helix_oom="${HELIX_OOM_SCORE_ADJ:-$(helix_default_oom_score_adj "$_helix_mem_kb")}"
+    _helix_mem_note="MemTotal ${_helix_mem_kb:-unknown} kB"
     if [ "${_helix_oom}" != "0" ]; then
         export HELIX_OOM_SCORE_ADJ="${_helix_oom}"
-        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj +${_helix_oom}"
+        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj +${_helix_oom} (${_helix_mem_note})"
+    else
+        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj 0 (${_helix_mem_note})"
     fi
-    unset _helix_oom
+    unset _helix_oom _helix_mem_kb _helix_mem_note
 fi
 
 # Runtime crash fallback predicate. Defined before the run loop so it is

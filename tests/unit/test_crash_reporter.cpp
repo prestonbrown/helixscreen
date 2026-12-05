@@ -182,6 +182,64 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(cr.generate_github_url(report).find("watchdog") != std::string::npos);
 }
 
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill is reported as one, with the kernel's account",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.uptime_sec = 16720;
+    ev.peak_rss_kb = 48072;
+    ev.meminfo = "MemTotal:         984740 kB\nMemAvailable:     127100 kB\n";
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.oom = cr_rec::OomInvocation{"kworker/0:1", "usbnet_deferred_kevent", 3};
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "oom_kill_on_system");
+    CHECK(report.kill.is_oom());
+
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_cause", "") == "oom_kill_on_system");
+    CHECK(j.value("kill_oom_invoker", "") == "kworker/0:1");
+    CHECK(j.value("kill_oom_function", "") == "usbnet_deferred_kevent");
+    CHECK(j.value("kill_oom_order", -1) == 3);
+    CHECK(j.value("kill_peak_rss_kb", -1) == 48072);
+    CHECK(j.value("kill_mem_total_kb", -1) == 984740);
+    CHECK(j.value("kill_mem_available_kb", -1) == 127100);
+
+    const std::string summary = "Killed by the kernel OOM killer (invoked by kworker/0:1 in "
+                                "usbnet_deferred_kevent, order 3)";
+    CHECK(cr.report_to_text(report).find(summary) != std::string::npos);
+    CHECK(cr.generate_github_url(report).find("Killed+by+the+kernel+OOM+killer") !=
+          std::string::npos);
+
+    // Without meminfo the text names only what it has.
+    report.kill.mem_total_kb = -1;
+    report.kill.mem_available_kb = -1;
+    const std::string text = cr.report_to_text(report);
+    CHECK(text.find("Peak RSS:  48072 kB\n") != std::string::npos);
+    CHECK(text.find("-1") == std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a SIGKILL no OOM counter explains is not called an OOM kill",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "unknown");
+    CHECK_FALSE(report.kill.is_oom());
+    CHECK(cr.report_to_json(report).value("kill_cause", "") == "unknown");
+    CHECK(cr.report_to_text(report).find("OOM killer") == std::string::npos);
+}
+
 // An AD5X debug bundle (v0.99.53) shipped a crash.txt
 // containing only "signal:\n" — the signal handler was killed mid-write before
 // the signum or any other field landed. Application::run still showed the

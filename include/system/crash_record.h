@@ -18,6 +18,7 @@
 #pragma once
 
 #include <csignal>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -76,20 +77,84 @@ struct OomCounters {
     long long cgroup = -1; ///< oom_kill in this process's cgroup v2 memory.events
 };
 
+/// Longest task name and function name a kill record carries; the kernel's own limits
+/// are 15 and about 64.
+inline constexpr size_t kOomInvokerMaxChars = 32;
+inline constexpr size_t kOomFunctionMaxChars = 64;
+/// Highest allocation order a kill record believes (MAX_PAGE_ORDER is 10 to 13).
+inline constexpr int kOomMaxOrder = 20;
+
+/// What the kernel's OOM report says about the allocation that killed a process.
+struct OomInvocation {
+    std::string invoker;  ///< the task whose allocation invoked the OOM killer ("kworker/0:1")
+    std::string function; ///< a kworker's work function, else the first call-trace frame past
+                          ///< the allocator ("usbnet_deferred_kevent"); "" when no trace
+    int order = -1;       ///< the order of the allocation that failed; -1 when unknown
+};
+
+/// Finds, in a kernel log fed one line at a time, the OOM report that ended by killing
+/// one process. Holds one report's header at a time, so a whole kernel ring streams
+/// through it in constant memory. The latest matching report wins.
+class OomReportScanner {
+  public:
+    explicit OomReportScanner(long victim_pid) : victim_pid_(victim_pid) {}
+
+    void feed(std::string_view line);
+
+    /// The invocation of the latest report that killed the victim; nullopt when none did.
+    [[nodiscard]] const std::optional<OomInvocation>& result() const {
+        return result_;
+    }
+
+    /// Whether the OOM killer logged killing the victim ("Killed process <pid> ("), with
+    /// or without a report header: a rate-limited kill logs that line alone.
+    [[nodiscard]] bool victim_killed() const {
+        return victim_killed_;
+    }
+
+    /// Seconds past a report's opening line after which a line no longer belongs to it,
+    /// so a header whose report never closed is not credited to a later kill.
+    static constexpr double kMaxReportSpanS = 10.0;
+
+  private:
+    long victim_pid_;
+    std::optional<OomInvocation> current_;
+    std::optional<double> current_stamp_s_;
+    bool in_trace_ = false;
+    std::optional<OomInvocation> result_;
+    bool victim_killed_ = false;
+};
+
 /// Evidence about a SIGKILL death. Every field is optional: -1 or "" when unknown.
 struct KillEvidence {
-    long uptime_sec = -1;       ///< seconds from launch to reaping, monotonic
-    long long peak_rss_kb = -1; ///< the child's peak RSS, from wait4()'s ru_maxrss
-    std::string meminfo;        ///< /proc/meminfo text when the death was seen
-    std::string pressure;       ///< /proc/pressure/memory text, when the kernel has PSI
-    OomCounters at_start;       ///< read just before the launch
-    OomCounters at_death;       ///< read when the death was seen
+    long uptime_sec = -1;             ///< seconds from launch to reaping, monotonic
+    long long peak_rss_kb = -1;       ///< the child's peak RSS, from wait4()'s ru_maxrss
+    std::string meminfo;              ///< /proc/meminfo text when the death was seen
+    std::string pressure;             ///< /proc/pressure/memory text, when the kernel has PSI
+    OomCounters at_start;             ///< read just before the launch
+    OomCounters at_death;             ///< read when the death was seen
+    std::optional<OomInvocation> oom; ///< the kernel's report of this kill, when readable
+    /// Whether the kernel log named the child as the OOM killer's victim: 1 yes, 0 the
+    /// log was read and did not, -1 the log could not be read.
+    int oom_victim_logged = -1;
 };
+
+/// Whether the kernel's OOM killer, not a `kill -9` or a stop timeout, sent the SIGKILL:
+/// an OOM-kill counter moved during the run, and the kernel log, when readable, names
+/// the child as the victim (a counter also moves for a kill of any other process).
+bool killed_by_oom(const KillEvidence& evidence);
+
+/// killed_by_oom(), by the machine-wide OOM killer rather than the app's memory cgroup:
+/// the case where other processes are being killed too.
+bool killed_by_system_oom(const KillEvidence& evidence);
 
 /// The record text for a SIGKILL death: signal 9, named SIGKILL, with each piece of
 /// evidence that is present as a number. kill_cause names the OOM killer only when an
 /// OOM-kill counter moved during the run, and is "unknown" otherwise: a `kill -9` and a
-/// stop timeout look the same from outside.
+/// stop timeout look the same from outside. The kernel's own account of the kill
+/// (kill_oom_invoker, kill_oom_function, kill_oom_order) follows when it was read; its
+/// task and function names are cut to a plain charset, so they can never start a line.
+/// kill_oom_victim_logged records whether the kernel log named the child.
 std::string format_kill_record(const KillEvidence& evidence, const char* version, long timestamp,
                                const char* writer);
 

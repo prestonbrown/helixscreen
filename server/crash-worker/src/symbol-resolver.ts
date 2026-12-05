@@ -93,6 +93,18 @@ export interface CrashReport {
   text_start?: string;
   text_end?: string;
 
+  // The watchdog's account of a SIGKILL (src/diagnostics/crash_record.cpp).
+  /** "oom_kill_on_system", "oom_kill_in_cgroup" or "unknown". */
+  kill_cause?: string;
+  /** The task whose allocation invoked the OOM killer ("kworker/0:1"). */
+  kill_oom_invoker?: string;
+  /** A kworker's work function, else the first call-trace frame past the allocator. */
+  kill_oom_function?: string;
+  kill_oom_order?: number;
+  kill_peak_rss_kb?: number;
+  kill_mem_total_kb?: number;
+  kill_mem_available_kb?: number;
+
   // Share code of a debug bundle uploaded alongside this crash report.
   debug_bundle_share_code?: string;
 }

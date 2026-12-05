@@ -253,6 +253,15 @@ CrashReporter::CrashReport CrashReporter::collect_report() {
     copy_field("event_code", report.event_code);
     copy_field("lvgl_version", report.lvgl_version);
 
+    // The watchdog's account of a SIGKILL
+    copy_field("kill_cause", report.kill.cause);
+    copy_field("kill_oom_invoker", report.kill.oom_invoker);
+    copy_field("kill_oom_function", report.kill.oom_function);
+    copy_field("kill_oom_order", report.kill.oom_order);
+    copy_field("kill_peak_rss_kb", report.kill.peak_rss_kb);
+    copy_field("kill_mem_total_kb", report.kill.mem_total_kb);
+    copy_field("kill_mem_available_kb", report.kill.mem_available_kb);
+
     // Heap snapshot (cached from main loop)
     auto copy_heap = [&](const char* key, long& dst) {
         if (const json* v = helix::json_util::find_member(crash_data, key)) {
@@ -397,6 +406,28 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["recorded_by"] = report.recorded_by;
     }
     j["uptime_seconds"] = report.uptime_sec;
+    if (!report.kill.cause.empty()) {
+        const auto& k = report.kill;
+        j["kill_cause"] = k.cause;
+        if (!k.oom_invoker.empty()) {
+            j["kill_oom_invoker"] = k.oom_invoker;
+        }
+        if (!k.oom_function.empty()) {
+            j["kill_oom_function"] = k.oom_function;
+        }
+        if (k.oom_order >= 0) {
+            j["kill_oom_order"] = k.oom_order;
+        }
+        if (k.peak_rss_kb >= 0) {
+            j["kill_peak_rss_kb"] = k.peak_rss_kb;
+        }
+        if (k.mem_total_kb >= 0) {
+            j["kill_mem_total_kb"] = k.mem_total_kb;
+        }
+        if (k.mem_available_kb >= 0) {
+            j["kill_mem_available_kb"] = k.mem_available_kb;
+        }
+    }
     j["backtrace"] = report.backtrace;
     j["platform"] = report.platform;
     j["printer_model"] = report.printer_model;
@@ -553,6 +584,28 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
     return j;
 }
 
+std::string CrashReporter::oom_kill_summary(const CrashReport& report) {
+    const auto& k = report.kill;
+    if (!k.is_oom()) {
+        return {};
+    }
+    std::string out = "Killed by the kernel OOM killer";
+    std::string detail;
+    if (!k.oom_invoker.empty()) {
+        detail = "invoked by " + k.oom_invoker;
+        if (!k.oom_function.empty()) {
+            detail += " in " + k.oom_function;
+        }
+    }
+    if (k.oom_order >= 0) {
+        detail += (detail.empty() ? "order " : ", order ") + std::to_string(k.oom_order);
+    }
+    if (!detail.empty()) {
+        out += " (" + detail + ")";
+    }
+    return out;
+}
+
 std::string CrashReporter::report_to_text(const CrashReport& report) {
     std::ostringstream ss;
 
@@ -565,6 +618,19 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
     ss << "Uptime:    " << report.uptime_sec << " seconds\n";
     if (!report.recorded_by.empty()) {
         ss << "Recorded:  by the " << report.recorded_by << " (no backtrace)\n";
+    }
+    if (const std::string oom = oom_kill_summary(report); !oom.empty()) {
+        ss << "Cause:     " << oom << "\n";
+        if (report.kill.peak_rss_kb >= 0) {
+            ss << "Peak RSS:  " << report.kill.peak_rss_kb << " kB";
+            if (report.kill.mem_total_kb > 0) {
+                ss << " of " << report.kill.mem_total_kb << " kB";
+            }
+            if (report.kill.mem_available_kb >= 0) {
+                ss << ", " << report.kill.mem_available_kb << " kB available after the kill";
+            }
+            ss << "\n";
+        }
     }
     if (!report.exception_what.empty()) {
         ss << "Exception: " << report.exception_what << "\n";
@@ -706,7 +772,9 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
     // Build a pre-filled GitHub issue URL
     // Must stay under ~2000 chars for QR code compatibility
 
-    std::string title = "Crash: " + report.signal_name + " in v" + report.app_version;
+    const std::string oom = oom_kill_summary(report);
+    std::string title = oom.empty() ? "Crash: " + report.signal_name + " in v" + report.app_version
+                                    : oom + " in v" + report.app_version;
 
     std::ostringstream body;
     body << "## Crash Summary\n";
@@ -717,6 +785,9 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
     body << "- **Uptime:** " << report.uptime_sec << "s\n";
     if (!report.recorded_by.empty()) {
         body << "- **Recorded by:** " << report.recorded_by << " (no backtrace)\n";
+    }
+    if (!oom.empty()) {
+        body << "- **Cause:** " << oom << "\n";
     }
     if (!report.exception_what.empty()) {
         body << "- **Exception:** " << report.exception_what << "\n";

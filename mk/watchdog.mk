@@ -88,6 +88,7 @@ WATCHDOG_EXTRA_OBJS := $(BUILD_DIR)/watchdog/config.o \
                        $(BUILD_DIR)/watchdog/data_root_resolver.o \
                        $(BUILD_DIR)/watchdog/helix_paths.o \
                        $(BUILD_DIR)/watchdog/crash_record.o \
+                       $(BUILD_DIR)/watchdog/kernel_log.o \
                        $(BUILD_DIR)/watchdog/text_io.o \
                        $(BUILD_DIR)/watchdog/helix_fs.o \
                        $(BUILD_DIR)/watchdog/logging_init.o \
@@ -154,6 +155,11 @@ $(BUILD_DIR)/watchdog/helix_paths.o: src/core/helix_paths.cpp $(ABI_STAMP) | $(B
 
 # The record the watchdog writes for a child killed by a signal it did not handle
 $(BUILD_DIR)/watchdog/crash_record.o: src/diagnostics/crash_record.cpp $(ABI_STAMP) | $(BUILD_DIR)/watchdog
+	@echo "[CXX] $< (watchdog)"
+	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# The kernel log, read after an OOM kill for the report that names its invoker
+$(BUILD_DIR)/watchdog/kernel_log.o: src/diagnostics/kernel_log.cpp $(ABI_STAMP) | $(BUILD_DIR)/watchdog
 	@echo "[CXX] $< (watchdog)"
 	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 

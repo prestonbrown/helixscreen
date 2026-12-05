@@ -345,6 +345,61 @@ inline bool crash_loop_deadline_passed(bool crash_loop_detected, unsigned shown_
     return crash_loop_detected && now_ms - shown_at_ms >= kCrashLoopDialogDeadlineMs;
 }
 
+// =============================================================================
+// Waiting out an OOM episode
+// =============================================================================
+
+/// Seconds with no new OOM kill on the machine before the app is relaunched after
+/// the OOM killer took it. Kills come in bursts tens of seconds apart, because the
+/// first victim rarely frees what the failing allocation needs (#2259), and a
+/// relaunch inside the burst is the next victim. kOomFirstQuietSec applies while the
+/// app's kill is the only one; once another follows, the burst is known to be
+/// running and kOomQuietSec applies from the latest kill.
+inline constexpr int kOomFirstQuietSec = 30;
+inline constexpr int kOomQuietSec = 45;
+/// Longest wait, from the death, before relaunching whatever the kills are doing.
+inline constexpr int kOomSettleMaxSec = 180;
+
+/// The machine's OOM kills after the one that took the app, read once a second.
+class OomEpisode {
+  public:
+    enum class Verdict {
+        Wait,   ///< a kill too recent to call the episode over
+        Quiet,  ///< kOomQuietSec with no new kill
+        Capped, ///< kOomSettleMaxSec since the death
+    };
+
+    /// @p count_at_death: /proc/vmstat oom_kill when the death was seen.
+    explicit OomEpisode(long long count_at_death) : last_count_(count_at_death) {}
+
+    /// One reading of the system's oom_kill counter (-1 when unreadable), taken
+    /// @p since_death_sec seconds after the death.
+    Verdict observe(long since_death_sec, long long count) {
+        if (count >= 0 && (last_count_ < 0 || count > last_count_)) {
+            if (last_count_ >= 0) {
+                later_kills_ += count - last_count_;
+                last_kill_sec_ = since_death_sec;
+            }
+            last_count_ = count;
+        }
+        if (since_death_sec >= kOomSettleMaxSec) {
+            return Verdict::Capped;
+        }
+        const int quiet = later_kills_ > 0 ? kOomQuietSec : kOomFirstQuietSec;
+        return since_death_sec - last_kill_sec_ >= quiet ? Verdict::Quiet : Verdict::Wait;
+    }
+
+    /// OOM kills seen after the app's.
+    [[nodiscard]] long long later_kills() const {
+        return later_kills_;
+    }
+
+  private:
+    long long last_count_;
+    long last_kill_sec_ = 0;
+    long long later_kills_ = 0;
+};
+
 } // namespace helix::watchdog
 
 #endif // HELIX_WATCHDOG_RESTART_POLICY_H

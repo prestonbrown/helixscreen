@@ -326,3 +326,36 @@ TEST_CASE("The crash-loop deadline survives the tick counter wrapping",
     CHECK_FALSE(crash_loop_deadline_passed(true, shown, shown + 2000u));
     CHECK(crash_loop_deadline_passed(true, shown, shown + kCrashLoopDialogDeadlineMs));
 }
+
+TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdog][oom_settle]") {
+    using V = OomEpisode::Verdict;
+    OomEpisode ep(7);
+
+    SECTION("no further kill: quiet after the shorter first period") {
+        CHECK(ep.observe(1, 7) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec - 1, 7) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, 7) == V::Quiet);
+        CHECK(ep.later_kills() == 0);
+    }
+    SECTION("a later kill restarts the quiet period from that kill") {
+        // A burst: the app's kill, then another 24 s later (#2259).
+        CHECK(ep.observe(24, 8) == V::Wait);
+        CHECK(ep.observe(kOomQuietSec, 8) == V::Wait);
+        CHECK(ep.observe(24 + kOomQuietSec - 1, 8) == V::Wait);
+        CHECK(ep.observe(24 + kOomQuietSec, 8) == V::Quiet);
+        CHECK(ep.later_kills() == 1);
+    }
+    SECTION("kills that never stop end the wait at its cap") {
+        long t = 0;
+        for (long long count = 8; t + 10 < kOomSettleMaxSec; ++count) {
+            t += 10;
+            CHECK(ep.observe(t, count) == V::Wait);
+        }
+        CHECK(ep.observe(kOomSettleMaxSec, 99) == V::Capped);
+    }
+    SECTION("an unreadable counter neither restarts nor extends the wait") {
+        CHECK(ep.observe(kOomFirstQuietSec - 1, -1) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, -1) == V::Quiet);
+        CHECK(ep.later_kills() == 0);
+    }
+}
