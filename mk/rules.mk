@@ -530,10 +530,13 @@ $(OBJ_DIR)/assets/fonts/%.o: assets/fonts/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_S
 	}
 	$(call emit-compile-command,$(call FONT_COMPILE),$<,$@)
 
-# Run the prototype
-run: $(TARGET)
+# Run the prototype. A sub-make builds it, under the build lock (mk/build-lock.mk)
+# for the build alone, and the app runs with the lock's descriptors (5-9) closed,
+# so an app left open never holds up the next make in this tree.
+run:
+	$(Q)$(MAKE) --no-print-directory all
 	$(ECHO) "$(CYAN)Running UI prototype...$(RESET)"
-	$(Q)$(TARGET)
+	$(Q)$(TARGET) 5>&- 6>&- 7>&- 8>&- 9>&-
 
 # Clean build artifacts
 # Note: Libraries are built in-tree (lib/*/), then copied to $(BUILD_DIR)/lib/
