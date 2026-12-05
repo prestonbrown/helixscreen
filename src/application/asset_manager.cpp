@@ -6,6 +6,7 @@
 #include "ui_fonts.h"
 
 #include "core/data_root_resolver.h"
+#include "display_metrics.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -167,6 +168,10 @@ int AssetManager::register_fonts_for_tier(int tier) {
     if (tier < to_int(UiBreakpoint::Micro))
         tier = to_int(UiBreakpoint::Micro);
     if (tier > to_int(UiBreakpoint::XXLarge))
+        tier = to_int(UiBreakpoint::XXLarge);
+    // A scaled UI steps each tier's face up to a larger one
+    // (DisplayMetrics::scaled_font_name), which can sit in any tier above it.
+    if (helix::DisplayMetrics::active_scale() > 1.0)
         tier = to_int(UiBreakpoint::XXLarge);
 
     const int prev = s_registered_font_tier;

@@ -8,6 +8,9 @@
     <str name="step_title" value="Printer Setup: Language" value_tag="Printer Setup: Language"/>
     <str name="step_subtitle" value="Select your preferred language" value_tag="Select your preferred language"/>
     <int name="step_order" value="1"/>
+    <!-- The flag images are 32x24, drawn into a box that grows with the UI scale. -->
+    <px name="language_flag_w" value="32"/>
+    <px name="language_flag_h" value="24"/>
   </consts>
   <view name="wizard_language_chooser_root"
         extends="lv_obj" width="100%" height="100%" style_bg_opa="0" style_border_width="0" style_pad_all="0"
@@ -34,7 +37,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="0"/>
-          <lv_image src="flag_en"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_en" inner_align="contain"/>
           <text_body text="English" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="0"/>
         </lv_button>
@@ -44,7 +47,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="1"/>
-          <lv_image src="flag_en-GB"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_en-GB" inner_align="contain"/>
           <text_body text="English (UK)" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="1"/>
         </lv_button>
@@ -54,7 +57,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="2"/>
-          <lv_image src="flag_de"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_de" inner_align="contain"/>
           <text_body text="Deutsch" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="2"/>
         </lv_button>
@@ -64,7 +67,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="3"/>
-          <lv_image src="flag_fr"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_fr" inner_align="contain"/>
           <text_body text="Français" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="3"/>
         </lv_button>
@@ -74,7 +77,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="4"/>
-          <lv_image src="flag_es"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_es" inner_align="contain"/>
           <text_body text="Español" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="4"/>
         </lv_button>
@@ -84,7 +87,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="5"/>
-          <lv_image src="flag_ru"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_ru" inner_align="contain"/>
           <text_body text="Русский" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="5"/>
         </lv_button>
@@ -94,7 +97,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="6"/>
-          <lv_image src="flag_pt"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_pt" inner_align="contain"/>
           <text_body text="Português" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="6"/>
         </lv_button>
@@ -104,7 +107,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="7"/>
-          <lv_image src="flag_it"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_it" inner_align="contain"/>
           <text_body text="Italiano" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="7"/>
         </lv_button>
@@ -114,7 +117,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="8"/>
-          <lv_image src="flag_pl"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_pl" inner_align="contain"/>
           <text_body text="Polski" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="8"/>
         </lv_button>
@@ -124,7 +127,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="9"/>
-          <lv_image src="flag_zh"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_zh" inner_align="contain"/>
           <text_body text="中文" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="9"/>
         </lv_button>
@@ -134,7 +137,7 @@
                    flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
           <style name="styles.picker_row_base"/>
           <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="10"/>
-          <lv_image src="flag_ja"/>
+          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_ja" inner_align="contain"/>
           <text_body text="日本語" flex_grow="1"/>
           <event_cb trigger="clicked" callback="on_language_selected" user_data="10"/>
         </lv_button>

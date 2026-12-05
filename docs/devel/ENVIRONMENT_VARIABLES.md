@@ -451,7 +451,7 @@ Size of LVGL's decoded-image cache. `0` (the built-in default) means no image is
 
 > Changed in 1.1: the DPI drives the UI scale. In 1.0 it only reached LVGL's built-in padding.
 
-Override the panel's physical DPI. It replaces the measured DPI as input to `DisplayMetrics::resolve_dpi` (`include/display_metrics.h`), and `ui_scale_for_dpi` turns that into the UI scale: `1.0` at or below 225 DPI, then +0.0032118 per DPI, capped at `2.0` (`500` is about 1.88x). The scale never drops below `1.0`, so a low DPI cannot shrink the UI. A non-Automatic `/display/ui_scale_percent` setting overrides the DPI-derived scale.
+Override the panel's physical DPI. It replaces the measured DPI as input to `DisplayMetrics::resolve_dpi` (`include/display_metrics.h`), and `ui_scale_for_dpi` turns that into the UI scale: `1.0` at or below 225 DPI, then DPI / 225, capped at `2.0` (`405` is 1.8x). The scale never drops below `1.0`, so a low DPI cannot shrink the UI. A non-Automatic `/display/ui_scale_percent` setting overrides the DPI-derived scale.
 
 | Property | Value |
 |----------|-------|

@@ -1834,6 +1834,8 @@ const TokenEntry k_token_table[] = {
     {"px", "bar_h", "6"},
     {"px", "back_size", "44"},
     {"px", "back_pull", "-10"},
+    {"px", "language_flag_w", "32"},
+    {"px", "language_flag_h", "24"},
     {"px", "zo_ctrl_gap", "6"},
     {"px", "zo_ctrl_h", "52"},
     {"px", "zo_ctrl_radius", "10"},

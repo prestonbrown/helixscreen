@@ -137,33 +137,13 @@ inline constexpr int kCardWidthTarget = 170;
  *
  * @param container_width Content width available for cards, in pixels
  * @param card_gap        Gap between columns, in pixels
+ * @param ui_scale        The UI scale (DisplayMetrics::active_scale()): the card
+ *                        bounds grow with it, as the card's contents do
  * @return Column count, or 0 when no count yields a card within the bounds
  */
-inline int choose_card_columns(int container_width, int card_gap) {
-    if (container_width <= 0 || card_gap < 0) {
-        return 0;
-    }
-
-    int best_cols = 0;
-    int best_distance = 0;
-
-    for (int cols = 1; cols <= 10; cols++) {
-        int total_gaps = (cols - 1) * card_gap;
-        int card_width = (container_width - total_gaps) / cols;
-
-        if (card_width < kCardWidthMin || card_width > kCardWidthMax) {
-            continue;
-        }
-
-        int distance = std::abs(card_width - kCardWidthTarget);
-        if (best_cols == 0 || distance < best_distance) {
-            best_cols = cols;
-            best_distance = distance;
-        }
-    }
-
-    return best_cols;
-}
+namespace helix {
+int choose_card_columns(int container_width, int card_gap, double ui_scale = 1.0);
+} // namespace helix
 
 /**
  * @brief Card width for a given column count, matching choose_card_columns().

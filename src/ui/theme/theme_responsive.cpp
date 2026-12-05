@@ -9,6 +9,7 @@
 #include "ui_switch.h"
 
 #include "asset_manager.h"
+#include "border_radius_sizes.h"
 #include "content_width_cap.h"
 #include "display_metrics.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -35,7 +36,9 @@ using helix::theme_detail::scale_px_token;
 // Returns the smaller dimension of the display — used for responsive breakpoint
 // selection so portrait layouts pick a breakpoint suited to the cramped axis.
 // Landscape: typically the height. Portrait: the width. Either way, the short
-// dimension is the one the design system has to fit content into.
+// dimension is the one the design system has to fit content into. Both axes are
+// in layout pixels (DisplayMetrics::layout_px): under a UI scale the tier is the
+// one whose scaled tokens fill the panel.
 int32_t responsive_dimension(lv_display_t* display) {
     lv_display_t* d = display ? display : lv_display_get_default();
     if (!d)
@@ -44,7 +47,8 @@ int32_t responsive_dimension(lv_display_t* display) {
     int32_t ver = lv_display_get_vertical_resolution(d);
     if (hor <= 0 || ver <= 0)
         return 600;
-    return hor < ver ? hor : ver;
+    return helix::DisplayMetrics::layout_px(hor < ver ? hor : ver,
+                                            helix::DisplayMetrics::active_scale());
 }
 
 // Returns the vertical resolution — the second responsive ladder (#1209).
@@ -56,7 +60,8 @@ int32_t responsive_vertical_dimension(lv_display_t* display) {
     if (!d)
         return 600; // safe fallback when no display is available
     int32_t ver = lv_display_get_vertical_resolution(d);
-    return ver > 0 ? ver : 600;
+    return ver > 0 ? helix::DisplayMetrics::layout_px(ver, helix::DisplayMetrics::active_scale())
+                   : 600;
 }
 
 // Breakpoint classification lives in ui_breakpoint.h as breakpoint_for() — the
@@ -73,29 +78,69 @@ namespace helix::theme_detail {
 /// the responsive half leaves the glyph overflowing its container.
 ///
 /// Opacities are declared as <px> too and must be left alone — an 0-255 alpha
-/// multiplied by 1.578 sails past opaque. `modal_backdrop_opacity` is the only
-/// one today; the suffix test keeps a future one safe without another audit.
+/// multiplied by 1.578 sails past opaque. They are named `*_opacity` or `*_opa`,
+/// with or without a breakpoint suffix after it.
 std::string scale_px_token(const std::string& name, const std::string& value, double scale) {
     if (scale <= 1.0) {
         return value;
     }
-    static constexpr const char* kOpacitySuffix = "_opacity";
-    const size_t suffix_len = std::strlen(kOpacitySuffix);
-    if (name.size() >= suffix_len &&
-        name.compare(name.size() - suffix_len, suffix_len, kOpacitySuffix) == 0) {
-        return value;
+    const std::string base = has_dynamic_suffix(name) ? name.substr(0, name.rfind('_')) : name;
+    for (const char* suffix : {"_opacity", "_opa"}) {
+        const size_t len = std::strlen(suffix);
+        if (base.size() >= len && base.compare(base.size() - len, len, suffix) == 0) {
+            return value;
+        }
     }
-    // Leave anything that is not a bare positive integer alone: percentages and
-    // sizing keywords are not lengths to multiply.
+    // Leave anything that is not a bare integer alone: percentages and sizing
+    // keywords are not lengths to multiply. A negative length (a pull-in
+    // margin) scales like a positive one.
     char* end = nullptr;
     const long authored = std::strtol(value.c_str(), &end, 10);
-    if (!end || *end != '\0' || authored <= 0) {
+    if (value.empty() || !end || *end != '\0' || authored == 0) {
         return value;
     }
     return std::to_string(helix::DisplayMetrics::scaled_px(static_cast<int32_t>(authored), scale));
 }
 
 } // namespace helix::theme_detail
+
+namespace {
+/// The helix-xml const hook behind helix::install_xml_px_scale(). The
+/// engine copies the returned string before the next call.
+const char* scale_component_px_const(const char* name, const char* value) {
+    static std::string scaled;
+    scaled =
+        scale_px_token(name ? name : "", value ? value : "", helix::DisplayMetrics::active_scale());
+    return scaled.c_str();
+}
+} // namespace
+
+namespace {
+/// A radius from the BorderRadiusSizes table at the UI scale; the pill
+/// sentinel stays a sentinel.
+int scaled_radius(int table_px) {
+    return table_px >= 9999 ? table_px : helix::ui_px(table_px);
+}
+} // namespace
+
+int helix::theme_border_radius_px(lv_display_t* display, int size_index) {
+    return scaled_radius(helix::BorderRadiusSizes::pixels(
+        size_index, theme_manager_get_breakpoint_suffix(responsive_dimension(display))));
+}
+
+int helix::theme_button_radius_px(lv_display_t* display, int size_index) {
+    return scaled_radius(helix::BorderRadiusSizes::button_pixels(
+        size_index, theme_manager_get_breakpoint_suffix(responsive_dimension(display))));
+}
+
+int32_t helix::ui_px(int32_t authored_px) {
+    return helix::DisplayMetrics::scaled_px(authored_px, helix::DisplayMetrics::active_scale());
+}
+
+void helix::install_xml_px_scale() {
+    lv_xml_set_px_const_transform(scale_component_px_const);
+    lv_xml_set_px_scale(helix::ui_px);
+}
 
 /**
  * Get the breakpoint suffix for a given resolution
@@ -258,9 +303,15 @@ helix::theme_manager_resolve_px_tables(const PxTierTables& t, lv_display_t* disp
     // it uses the vertical resolution to separate 480x272 from 480x320 and to
     // keep the strip slim on ultrawide panels.
     lv_display_t* d = display ? display : lv_display_get_default();
-    const char* nav_suffix = d ? helix::nav_width_suffix(lv_display_get_horizontal_resolution(d),
-                                                         lv_display_get_vertical_resolution(d))
-                               : "_medium";
+    // In layout pixels, like every other tier choice: the strip's width is a
+    // token the scale then multiplies.
+    const double nav_scale = helix::DisplayMetrics::active_scale();
+    const char* nav_suffix =
+        d ? helix::nav_width_suffix(
+                helix::DisplayMetrics::layout_px(lv_display_get_horizontal_resolution(d),
+                                                 nav_scale),
+                helix::DisplayMetrics::layout_px(lv_display_get_vertical_resolution(d), nav_scale))
+          : "_medium";
 
     std::unordered_map<std::string, std::string> resolved;
     for (const auto& [base_name, small_val] : t.small) {

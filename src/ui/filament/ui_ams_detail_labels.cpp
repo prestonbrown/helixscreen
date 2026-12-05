@@ -1474,7 +1474,8 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
 namespace {
 /// The room a spool in a row with no box takes beside its own ring: its badge's slack and a gap.
 int32_t loose_spool_slack() {
-    return helix::ui::kAmsLaneSpoolBadgeMarginPx + theme_manager_get_spacing("space_xs");
+    return helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx) +
+           theme_manager_get_spacing("space_xs");
 }
 } // namespace
 
@@ -1507,7 +1508,7 @@ AmsSlotLayout helix::ui::ams_detail_slot_layout(int32_t available_width, int slo
     if (!draws_tray())
         return calculate_ams_slot_layout(available_width, slot_count,
                                          (int32_t)spool + loose_spool_slack(),
-                                         helix::ui::kAmsUsableSpoolPx);
+                                         helix::ui_px(helix::ui::kAmsUsableSpoolPx));
     // Spools stand at the real units' pitch, each slot a spool wide, so neighbours
     // overlap. The drawn unit runs from the first lane's end cap to the last's plus
     // the right side face, and is centered in the width.

@@ -193,7 +193,7 @@ The scale is flat at exactly **1.0 up to 225 DPI**, which covers every shipping 
 so passing a printer's real DPI is a no-op. It only does something on phone-class panels:
 
 ```bash
-./build/bin/helix-screen --test -s 1080x2400 --dpi 405   # ~1.578x — a 405 DPI handset
+./build/bin/helix-screen --test -s 1080x2400 --dpi 405   # 1.8x, a 405 DPI handset
 ```
 
 Measured true DPI of the test fleet (over `FBIOGET_VSCREENINFO`, corrected against the

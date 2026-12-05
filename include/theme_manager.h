@@ -421,6 +421,37 @@ void theme_manager_deinit();
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
 
 /**
+ * @brief Make the XML engine's lengths follow the UI scale.
+ *
+ * Two hooks. Every `<px>` const a component declares (globals.xml's included)
+ * scales as the component registers: a component's consts shadow the scaled
+ * copies the theme registers, so without it they stay at their authored size
+ * while the fonts beside them grow. And every literal length an element or a
+ * `<style>` writes (`width="240"`, `style_pad_all="12"`) scales as it is parsed;
+ * which attributes are lengths is the engine's table (lv_xml_px_scale.h). The
+ * scale is read at each registration and parse; call this once before
+ * globals.xml registers.
+ */
+namespace helix {
+void install_xml_px_scale();
+
+/// An authored pixel length at the UI scale now in force
+/// (DisplayMetrics::scaled_px() at DisplayMetrics::active_scale()): the
+/// rounding every token and XML literal goes through, for a C++ layout
+/// constant that has to grow with them.
+int32_t ui_px(int32_t authored_px);
+
+/// A theme's surface corner radius (cards, dialogs, inputs) for its
+/// BorderRadiusSizes index, at @p display's tier and the UI scale; nullptr is
+/// the default display.
+int theme_border_radius_px(lv_display_t* display, int size_index);
+
+/// The same for a button, whose largest size is the pill sentinel (9999),
+/// which is not a length and is returned as is.
+int theme_button_radius_px(lv_display_t* display, int size_index);
+} // namespace helix
+
+/**
  * @brief Return the smaller dimension of the display (width or height).
  *
  * Used for responsive breakpoint selection so portrait layouts pick a breakpoint

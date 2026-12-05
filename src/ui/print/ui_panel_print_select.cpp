@@ -44,6 +44,7 @@
 #include "core/update_queue.h"
 #include "display_format.h"
 #include "display_manager.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "filament_chip_model.h"
 #include "filament_mapper.h"
@@ -2332,6 +2333,39 @@ void PrintSelectPanel::set_print_status_panel(lv_obj_t* panel) {
 
 // Internal Methods
 
+namespace helix {
+
+int choose_card_columns(int container_width, int card_gap, double ui_scale) {
+    if (container_width <= 0 || card_gap < 0) {
+        return 0;
+    }
+    const int width_min = helix::DisplayMetrics::scaled_px(kCardWidthMin, ui_scale);
+    const int width_max = helix::DisplayMetrics::scaled_px(kCardWidthMax, ui_scale);
+    const int width_target = helix::DisplayMetrics::scaled_px(kCardWidthTarget, ui_scale);
+
+    int best_cols = 0;
+    int best_distance = 0;
+
+    for (int cols = 1; cols <= 10; cols++) {
+        int total_gaps = (cols - 1) * card_gap;
+        int card_width = (container_width - total_gaps) / cols;
+
+        if (card_width < width_min || card_width > width_max) {
+            continue;
+        }
+
+        int distance = std::abs(card_width - width_target);
+        if (best_cols == 0 || distance < best_distance) {
+            best_cols = cols;
+            best_distance = distance;
+        }
+    }
+
+    return best_cols;
+}
+
+} // namespace helix
+
 CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     // Card thumbnails are pre-scaled to a fixed .bin size, so the processor has to know
     // how big a card really is — its own resolution ladder guessed too large and LVGL
@@ -2343,7 +2377,7 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     if (!card_view_container_) {
         spdlog::error("[{}] Cannot calculate dimensions: container is null", get_name());
-        return publish({4, 2, kCardMinWidth, kCardDefaultHeight});
+        return publish({4, 2, helix::ui_px(kCardMinWidth), helix::ui_px(kCardDefaultHeight)});
     }
 
     // Read gap from container's XML-defined style (respects design tokens)
@@ -2361,7 +2395,7 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     CardDimensions dims;
 
-    dims.num_rows = (available_height >= kRowCount3MinHeight) ? 3 : 2;
+    dims.num_rows = (available_height >= helix::ui_px(kRowCount3MinHeight)) ? 3 : 2;
 
     // Calculate card height based on rows
     // Each row takes card_height + gap (LVGL flex adds gap after each row)
@@ -2378,7 +2412,8 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     // Pick the column count whose card width lands nearest the size the card component
     // was designed for, rather than the count that fits the most columns.
-    int best_cols = choose_card_columns(container_width, card_gap);
+    int best_cols =
+        choose_card_columns(container_width, card_gap, helix::DisplayMetrics::active_scale());
     if (best_cols > 0) {
         dims.num_columns = best_cols;
         dims.card_width = card_width_for_columns(container_width, card_gap, best_cols);
@@ -2389,10 +2424,11 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     }
 
     // Fallback
-    dims.num_columns = container_width / (kCardMinWidth + card_gap);
+    const int card_min_width = helix::ui_px(kCardMinWidth);
+    dims.num_columns = container_width / (card_min_width + card_gap);
     if (dims.num_columns < 1)
         dims.num_columns = 1;
-    dims.card_width = kCardMinWidth;
+    dims.card_width = card_min_width;
 
     spdlog::warn("[{}] No optimal card layout found, using fallback: {} columns", get_name(),
                  dims.num_columns);

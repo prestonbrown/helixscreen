@@ -46,8 +46,14 @@ int tier_for_suffix(const char* suffix);
 /// A name that is only the suffix does not count.
 bool has_dynamic_suffix(const std::string& name);
 
-/// Apply the high-DPI UI scale to one authored px token. Opacities (`*_opacity`)
-/// and anything that is not a bare positive integer pass through unchanged.
+/// The face a font token holding @p face resolves to under the UI scale: the
+/// tier's face stepped up by DisplayMetrics::scaled_font_name() when that face is
+/// linked, else @p face itself. Every path that turns a tier's font name into a
+/// font goes through here, so none is left at the authored size.
+std::string scaled_linked_face(lv_xml_component_scope_t* scope, const char* face);
+
+/// Apply the high-DPI UI scale to one authored px token. Opacities (`*_opacity`,
+/// `*_opa`), zero and anything that is not a bare integer pass through unchanged.
 /// Shared by the responsive resolver and the static-constant registration so a
 /// fixed-size box and the scaled glyph inside it cannot disagree.
 std::string scale_px_token(const std::string& name, const std::string& value, double scale);

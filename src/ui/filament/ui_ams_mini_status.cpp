@@ -93,7 +93,7 @@ static constexpr int kFillMaxSpoolImgPx = 120;
 /// the home tray's largest spool, so a fill tray's larger spools keep a badge
 /// that reads without covering the spool.
 static int lane_badge_px(int spool_size) {
-    return std::min(spool_size, kMaxSpoolImgPx) * 2 / 5;
+    return std::min(spool_size, helix::ui_px(kMaxSpoolImgPx)) * 2 / 5;
 }
 
 // Per-widget user data
@@ -921,7 +921,7 @@ static void layout_bypass_cell(AmsMiniStatusData* data, lv_obj_t* row, int cell_
             lv_obj_set_hidden(data->bypass_cell, true);
         return;
     }
-    const int badge_margin = helix::ui::kAmsLaneSpoolBadgeMarginPx;
+    const int badge_margin = helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx);
     if (!data->bypass_cell) {
         data->bypass_divider =
             static_cast<lv_obj_t*>(lv_xml_create(row, "ams_mini_bypass_divider", nullptr));
@@ -1410,7 +1410,7 @@ static helix::ui::AmsMiniGridMetrics grid_metrics(const GridInputs& in, bool tit
     m.group_gap = theme_manager_get_spacing("space_xs");
     m.group_pad = titled ? in.gap : 0;
     m.title_h = titled ? line_h(theme_manager_get_font("font_xs"), 12) + in.gap : 0;
-    m.badge_margin = helix::ui::kAmsLaneSpoolBadgeMarginPx;
+    m.badge_margin = helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx);
     m.max_spool = max_spool;
     m.bypass = in.bypass;
     m.bypass_margin = in.bypass ? bypass_divider_margin() : 0;
@@ -1451,7 +1451,8 @@ static GridChoice plan_fit(const GridInputs& in, const std::vector<UnitSpan>& sp
         return c;
     };
     auto usable = [&](const GridChoice& c) {
-        return c.plan.spool >= helix::ui::kAmsUsableSpoolPx && text_cell_w(in, c) <= c.plan.cell_w;
+        return c.plan.spool >= helix::ui_px(helix::ui::kAmsUsableSpoolPx) &&
+               text_cell_w(in, c) <= c.plan.cell_w;
     };
     GridChoice best;
     // Larger type first while it costs the spool at most a tenth.
@@ -1479,12 +1480,12 @@ static GridChoice plan_fit(const GridInputs& in, const std::vector<UnitSpan>& sp
 static GridChoice plan_scroll(const GridInputs& in, const std::vector<UnitSpan>& spans) {
     const bool titled = spans.size() >= 2;
     const std::vector<int> unit_lanes = lanes_of(spans);
-    const int usable = helix::ui::kAmsUsableSpoolPx;
+    const int usable = helix::ui_px(helix::ui::kAmsUsableSpoolPx);
     for (const auto& [k, remaining] :
          {std::pair{1, true}, std::pair{2, true}, std::pair{1, false}, std::pair{2, false}}) {
         GridChoice c = type_on_rung(k, remaining);
         const helix::ui::AmsMiniGridMetrics m =
-            grid_metrics(in, titled, c, std::min(in.max_spool, kMaxSpoolImgPx));
+            grid_metrics(in, titled, c, std::min(in.max_spool, helix::ui_px(kMaxSpoolImgPx)));
         const int min_cell_w = std::max(text_cell_w(in, c), usable + m.badge_margin);
         c.plan = helix::ui::plan_ams_mini_scroll(unit_lanes, in.avail_h, min_cell_w, in.scrollbar_h,
                                                  usable, m);
@@ -1646,10 +1647,11 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
     in.gap = gap;
     in.bypass = bypass_cell;
     in.chip_h = chips ? helix::ui::tool_badge_look().height : 0;
-    in.max_spool = data->fill || data->fill_auto ? kFillMaxSpoolImgPx : kMaxSpoolImgPx;
+    in.max_spool =
+        helix::ui_px(data->fill || data->fill_auto ? kFillMaxSpoolImgPx : kMaxSpoolImgPx);
     in.scrollbar_h = scrollbar_room_px(sc, gap);
     const bool may_title = data->fill_auto && spans.size() >= 2;
-    const int usable = helix::ui::kAmsUsableSpoolPx;
+    const int usable = helix::ui_px(helix::ui::kAmsUsableSpoolPx);
 
     std::vector<UnitSpan> grid_spans = {all};
     GridChoice grid = plan_fit(in, {all});

@@ -386,9 +386,7 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
  * @brief Resolve border radius pixels from size index + current display breakpoint.
  */
 static int resolve_border_radius(const helix::ThemeProperties& props) {
-    int32_t resp_res = responsive_dimension(runtime().display);
-    const char* suffix = theme_manager_get_breakpoint_suffix(resp_res);
-    return helix::BorderRadiusSizes::pixels(props.border_radius_size, suffix);
+    return helix::theme_border_radius_px(runtime().display, props.border_radius_size);
 }
 
 /**
@@ -414,9 +412,8 @@ static ThemePalette convert_to_theme_palette(const theme_palette_t* p,
     palette.danger = p->danger;
     palette.focus = p->focus;
     palette.border_radius = resolve_border_radius(props);
-    palette.button_radius = helix::BorderRadiusSizes::button_pixels(
-        props.border_radius_size,
-        theme_manager_get_breakpoint_suffix(responsive_dimension(runtime().display)));
+    palette.button_radius =
+        helix::theme_button_radius_px(runtime().display, props.border_radius_size);
     palette.border_width = props.border_width;
     palette.border_opacity = props.border_opacity;
     palette.shadow_width = props.shadow_intensity;

@@ -4585,6 +4585,8 @@
     "keypad_width_small",
     "keypad_width_tiny",
     "keypad_width_xlarge",
+    "language_flag_h",
+    "language_flag_w",
     "layer_hint_room",
     "layer_hint_room_large",
     "layer_hint_room_medium",

@@ -191,8 +191,10 @@ static const lv_font_t* resolve_base_font(lv_display_t* display) {
         font_body_name = lv_xml_get_const(nullptr, "font_body");
     }
 
+    const std::string base_face =
+        font_body_name ? helix::theme_detail::scaled_linked_face(nullptr, font_body_name) : "";
     const lv_font_t* base_font =
-        font_body_name ? lv_xml_get_font(nullptr, font_body_name) : nullptr;
+        font_body_name ? lv_xml_get_font(nullptr, base_face.c_str()) : nullptr;
     if (!base_font) {
         // Resolve the fallback through the font REGISTRY (returns NULL if the
         // face isn't linked/registered — e.g. a pruned firmware tier has no
@@ -479,10 +481,8 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
     // Update border_radius constant for live preview (register_const is first-wins,
     // so we need update_const for subsequent changes)
     {
-        const char* bp_suffix =
-            theme_manager_get_breakpoint_suffix(responsive_dimension(runtime().display));
-        int radius_px = helix::BorderRadiusSizes::pixels(
-            helix::active_theme().properties.border_radius_size, bp_suffix);
+        const int radius_px = helix::theme_border_radius_px(
+            runtime().display, helix::active_theme().properties.border_radius_size);
         char radius_buf[16];
         snprintf(radius_buf, sizeof(radius_buf), "%d", radius_px);
         lv_xml_update_const(nullptr, "border_radius", radius_buf);

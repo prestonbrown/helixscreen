@@ -15,6 +15,7 @@
 #include "../catch_amalgamated.hpp"
 
 using Catch::Approx;
+using helix::choose_card_columns;
 using helix::display_format::format_filament_weight;
 using helix::display_format::format_file_size;
 using helix::display_format::format_print_time;

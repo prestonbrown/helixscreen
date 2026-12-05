@@ -49,8 +49,8 @@ constexpr FleetPanel kFleet[] = {
 /// The case that motivated the work: 1080x2400 phone at ~405 DPI.
 constexpr double kPhoneDpi = 405.0;
 
-/// GridLayout::GRID_CELL XXLarge track edge is 96; a cell is 2 tracks.
-constexpr int32_t kXXLargeCellPx = 192;
+/// A scale whose remaps land between rungs, for the font cases.
+constexpr double kRemapScale = 1.578;
 
 } // namespace
 
@@ -86,21 +86,25 @@ TEST_CASE("deadband ends just above the highest verified-good panel", "[display_
 // The high-DPI correction actually lands on target
 // ============================================================================
 
-TEST_CASE("405 DPI phone reaches the intended physical cell size", "[display_metrics][dpi]") {
+TEST_CASE("a high-DPI panel renders at the physical size of a 225 DPI panel",
+          "[display_metrics][dpi]") {
+    // The 405 DPI phone scales by 405/225: an authored length measures on it
+    // what it measures on the AD5M-class printer panels the deadband keeps.
     const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
-
-    // Target is ~1.578x, turning the 192px XXLarge cell into ~303px.
-    REQUIRE(scale == Catch::Approx(1.578).margin(0.01));
-
-    const int32_t cell = DisplayMetrics::scaled_px(kXXLargeCellPx, scale);
-    REQUIRE(cell >= 300);
-    REQUIRE(cell <= 306);
+    REQUIRE(scale == Catch::Approx(1.8));
+    const double phone_mm = DisplayMetrics::scaled_px(100, scale) / kPhoneDpi * 25.4;
+    const double panel_mm = 100.0 / DisplayMetrics::kScaleDeadbandDpi * 25.4;
+    CHECK(phone_mm == Catch::Approx(panel_mm).epsilon(0.01));
 }
 
-TEST_CASE("405 DPI phone body font grows into readable range", "[display_metrics][dpi]") {
-    // 40px body font at 405 DPI measures ~2.5mm cap height; scaled it clears 60px.
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
-    REQUIRE(DisplayMetrics::scaled_px(40, scale) >= 60);
+TEST_CASE("the scale is continuous where the deadband ends", "[display_metrics][dpi]") {
+    const double edge = DisplayMetrics::kScaleDeadbandDpi;
+    CHECK(DisplayMetrics::ui_scale_for_dpi(edge) == Catch::Approx(1.0));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(edge + 0.01) == Catch::Approx(1.0).epsilon(0.0001));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(270.0) == Catch::Approx(1.2));
+    // The cap.
+    CHECK(DisplayMetrics::ui_scale_for_dpi(450.0) == Catch::Approx(2.0));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(600.0) == Catch::Approx(2.0));
 }
 
 TEST_CASE("scale is monotonic and capped", "[display_metrics][dpi]") {
@@ -410,7 +414,7 @@ TEST_CASE("scaled_px rounds and never returns zero for a positive input",
 // ============================================================================
 
 TEST_CASE("font names remap to the nearest larger face", "[display_metrics][font]") {
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi); // ~1.578
+    const double scale = kRemapScale;
 
     // font_body_xxlarge: 32 * 1.578 = 50.5, nearest rung is 48.
     REQUIRE(DisplayMetrics::scaled_font_name("noto_sans_32", scale) == "noto_sans_48");
@@ -424,7 +428,7 @@ TEST_CASE("font names remap to the nearest larger face", "[display_metrics][font
 TEST_CASE("font remapping preserves weight", "[display_metrics][font]") {
     // Splitting on the FIRST underscore would turn light_26 into a regular
     // face; the prefix must be "noto_sans_light_", not "noto_sans_".
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
+    const double scale = kRemapScale;
     const std::string light = DisplayMetrics::scaled_font_name("noto_sans_light_20", scale);
     const std::string bold = DisplayMetrics::scaled_font_name("noto_sans_bold_32", scale);
     REQUIRE(light.rfind("noto_sans_light_", 0) == 0);
@@ -432,7 +436,7 @@ TEST_CASE("font remapping preserves weight", "[display_metrics][font]") {
 }
 
 TEST_CASE("icon fonts remap on their own rungs", "[display_metrics][font]") {
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
+    const double scale = kRemapScale;
     // 64 * 1.578 = 101; rungs are 80/96/128, so 96 wins.
     REQUIRE(DisplayMetrics::scaled_font_name("mdi_icons_64", scale) == "mdi_icons_96");
 }
@@ -552,7 +556,7 @@ TEST_CASE("an upscaled logical surface is scaled by its own pixel density",
     // the deadband; the native figure would nearly double the UI.
     const double flip = DisplayMetrics::logical_dpi(480.0, 2520, 1080, 1260, 540);
     CHECK(flip == Catch::Approx(240.0));
-    CHECK(DisplayMetrics::ui_scale_for_dpi(flip) < 1.06);
+    CHECK(DisplayMetrics::ui_scale_for_dpi(flip) == Catch::Approx(1.067).epsilon(0.001));
     CHECK(DisplayMetrics::ui_scale_for_dpi(480.0) > 1.8);
 
     // The panel's orientation and the surface's need not agree.
@@ -578,7 +582,7 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(unfolded.resolved.source == DpiSource::PlatformMeasured);
     CHECK(unfolded.resolved.dpi == Catch::Approx(240.0));
     CHECK(unfolded.ui_scale == Catch::Approx(DisplayMetrics::ui_scale_for_dpi(240.0)));
-    CHECK(unfolded.lvgl_dpi == 168);
+    CHECK(unfolded.lvgl_dpi == 171);
 
     // The same panel drawn at a different integer fraction after a fold or a
     // resize gets a different scale, which is what the resize path re-decides.

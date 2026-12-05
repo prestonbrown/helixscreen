@@ -6,16 +6,17 @@
  * @brief Physical display metrics and the UI scale factor derived from them.
  *
  * Every size constant in the UI is authored in pixels against a 160 DPI
- * reference, and the breakpoint ladder is selected from raw pixel dimensions.
+ * reference, and the breakpoint ladder is selected from pixel dimensions.
  * That makes resolution a proxy for physical screen size, and the proxy breaks
  * on high-DPI panels: proportions stay correct while everything shrinks
  * physically in lockstep. A 1080x2400 phone at ~405 DPI draws a 192px grid cell
  * that measures 12mm, against the ~30mm the ladder intends.
  *
  * The fix is a multiplicative UI scale factor applied on top of the existing
- * ladder. Breakpoint selection stays on raw pixels, so no existing device can
- * change tier: a tier regression is structurally impossible rather than
- * merely unlikely.
+ * ladder. The tier is chosen from the display size divided by the scale
+ * (layout_px), and every px token and font of that tier is multiplied by it, so
+ * a scaled UI fills its panel exactly as the unscaled tier fills a smaller one.
+ * At scale 1.0 (every printer panel in the fleet) both steps are identities.
  *
  * @note This scale is deliberately NOT fed to lv_display_set_dpi(). LVGL
  *       derives padding from its DPI via LV_DPX_CALC, so raising it would
@@ -109,18 +110,15 @@ class DisplayMetrics {
     /// AD5M 221) sits at or below this, so none of them move.
     static constexpr double kScaleDeadbandDpi = 225.0;
 
-    /// Growth per DPI above the deadband. Calibrated so 405 DPI yields 1.5781,
-    /// which turns the XXLarge 192px grid cell into 303px and the 40px body
-    /// font into ~63px — the intended physical size for a phone-class panel.
-    static constexpr double kScaleSlopePerDpi = 0.0032118;
-
     /// Ceiling, so an absurd measurement that still passes the plausibility
     /// band cannot produce a UI that cannot lay out.
     static constexpr double kMaxScale = 2.0;
 
-    /// The scale curve: flat across the verified-good band, then a gentle
-    /// linear ramp. Never returns less than 1.0, so a low-DPI panel can only
-    /// keep today's sizing, never shrink below it.
+    /// The scale curve: 1.0 through the deadband, then dpi / kScaleDeadbandDpi,
+    /// so a denser panel draws an authored length at the physical size a
+    /// 225 DPI printer panel draws it (a 405 DPI phone gets 1.8). Continuous at
+    /// the deadband's edge, capped at kMaxScale, and never below 1.0, so a
+    /// low-DPI panel can only keep today's sizing.
     static double ui_scale_for_dpi(double dpi);
 
     /// DPI of the pixels the UI draws in, when the platform presents a logical
@@ -179,8 +177,16 @@ class DisplayMetrics {
     /// call-site changes.
     static int32_t scaled_px(int32_t authored_px, double scale);
 
+    /// The layout size of @p device_px display pixels at @p scale: the inverse of
+    /// scaled_px(). Breakpoint tiers are chosen from it, so a 1920x1200 panel at
+    /// 1.5 lays out as the 1280x800 tier, and that tier's tokens times 1.5 fill
+    /// the panel exactly as they fill 1280x800. Choosing the tier from the device
+    /// pixels instead would multiply a ladder already authored to fill the panel.
+    /// A scale at or below 1.0 (or not finite) returns @p device_px unchanged.
+    static int32_t layout_px(int32_t device_px, double scale);
+
     /// Remap a font asset name to the face nearest the scaled size, e.g.
-    /// "noto_sans_32" at 1.578 becomes "noto_sans_48". Snaps to the NEAREST
+    /// "noto_sans_32" at 1.5 becomes "noto_sans_48". Snaps to the NEAREST
     /// available size rather than rounding down: a scaled 40 wants 63, and 64
     /// is off by 1 where the next rung down is off by 15.
     ///
@@ -189,6 +195,12 @@ class DisplayMetrics {
     /// the XXLarge tier are not linked on printer builds, but those never ask:
     /// their scale is pinned to 1.0 by the deadband.
     static std::string scaled_font_name(const std::string& font_name, double scale);
+
+    /// Whether @p value names a text or icon face ("noto_sans_bold_24",
+    /// "mdi_icons_64", "montserrat_14"), whatever the token holding it is
+    /// called. A font token is recognised by what it holds, so a component's
+    /// own "cal_font_title" scales like the global "font_body".
+    static bool is_font_face_name(const std::string& value);
 
     /// Stored UI-scale setting meaning "follow the panel's DPI".
     static constexpr int kScaleSettingAutomatic = 0;

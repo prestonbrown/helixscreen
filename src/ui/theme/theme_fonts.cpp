@@ -29,6 +29,19 @@
 using namespace helix;
 using helix::theme_detail::runtime;
 
+std::string helix::theme_detail::scaled_linked_face(lv_xml_component_scope_t* scope,
+                                                    const char* face) {
+    const double ui_scale = helix::DisplayMetrics::active_scale();
+    if (!face || ui_scale <= 1.0) {
+        return face ? face : "";
+    }
+    std::string scaled = helix::DisplayMetrics::scaled_font_name(face, ui_scale);
+    if (scaled != face && lv_xml_get_font_silent(scope, scaled.c_str()) != nullptr) {
+        return scaled;
+    }
+    return face;
+}
+
 /**
  * Register responsive font tokens from all XML files
  *
@@ -141,9 +154,12 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
 
             // Only apply font existence check to actual font constants.
             // Other string constants (e.g. icon_size_xlarge = "xl") are not
-            // font names and must be registered as-is.
-            bool is_font_constant =
-                (base_name.rfind("font_", 0) == 0) || (base_name.rfind("icon_font_", 0) == 0);
+            // font names and must be registered as-is. The value decides, not
+            // the name: a component's "cal_font_title" or "keypad_title_font"
+            // is as much a font as "font_body" and must scale with it.
+            bool is_font_constant = (base_name.rfind("font_", 0) == 0) ||
+                                    (base_name.rfind("icon_font_", 0) == 0) ||
+                                    helix::DisplayMetrics::is_font_face_name(value);
 
             // High-DPI UI scale: the tier picks the face, then the scale steps
             // it up to the nearest larger one so type grows with the layout
@@ -154,14 +170,8 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             // pointer into the token maps.
             std::string scaled_font_storage;
             if (is_font_constant) {
-                const double ui_scale = helix::DisplayMetrics::active_scale();
-                if (ui_scale > 1.0) {
-                    scaled_font_storage = helix::DisplayMetrics::scaled_font_name(value, ui_scale);
-                    if (scaled_font_storage != value &&
-                        lv_xml_get_font_silent(scope, scaled_font_storage.c_str()) != nullptr) {
-                        value = scaled_font_storage.c_str();
-                    }
-                }
+                scaled_font_storage = helix::theme_detail::scaled_linked_face(scope, value);
+                value = scaled_font_storage.c_str();
             }
 
             // Verify the selected font is actually linked. If not, fall back to
