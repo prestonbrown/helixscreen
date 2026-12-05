@@ -29,6 +29,11 @@ SourceDeps make_moonraker_source_deps(IMoonrakerAPI* api);
 /// item, or a move/copy source_item, sits in the config root under kPluginRootPath. Pure.
 bool is_plugin_filelist_change(const json& msg);
 
+/// True when a notify_update_response message reports an update_manager job finished
+/// (`complete` true). A plugin that is a symlink into a git clone changes on such an
+/// update without any filelist event under the plugin folder. Pure.
+bool is_update_manager_finish(const json& msg);
+
 /// get_helix_cache_dir("plugins") + "/<printer_id>" ("default" when the id is empty),
 /// created so a boot-time load_from finds a directory. One cache per printer: a plugin
 /// installed on one printer must not appear for another.

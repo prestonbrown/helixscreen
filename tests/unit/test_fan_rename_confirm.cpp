@@ -19,6 +19,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "printer_state.h"
+#include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
 
@@ -272,4 +273,38 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan rename logs the persist step and unknow
     }
 
     process_lvgl(100);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a rename opened from the Fans control screen works before Settings > Fans exists",
+                 "[fans][rename][modal][2245]") {
+    ScopedFanNameKey name_key;
+    name_key.set("");
+
+    // Stand-ins for whatever an earlier case left under these names: the app's
+    // startup registration has to install the real ones, with no overlay create.
+    const auto inert = [](lv_event_t*) {};
+    lv_xml_register_event_cb(nullptr, "on_fan_rename_confirm", inert);
+    lv_xml_register_event_cb(nullptr, "on_fan_rename_cancel", inert);
+    helix::register_xml_components();
+
+    auto& overlay = helix::settings::get_fan_settings_overlay();
+    overlay.cancel_rename();
+    get_printer_state().fan_state().init_fans({kFanObject});
+
+    // What FanControlOverlay::on_fan_rename_hold does.
+    overlay.handle_fan_rename(kFanObject, "Soc Fan");
+    lv_obj_t* input = live_modal_input();
+    REQUIRE(input != nullptr);
+    lv_textarea_set_text(input, "Garage Exhaust");
+
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* rename = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(rename != nullptr);
+    lv_obj_send_event(rename, LV_EVENT_CLICKED, nullptr);
+
+    CHECK(persisted_fan_name() == "Garage Exhaust");
+    process_lvgl(100);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
 }

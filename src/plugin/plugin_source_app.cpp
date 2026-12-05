@@ -10,6 +10,7 @@
 #include "core/file_io.h"
 #include "core/update_queue.h"
 #include "json_utils.h"
+#include "update_manager_status.h"
 
 #include <spdlog/spdlog.h>
 
@@ -37,6 +38,11 @@ bool is_plugin_filelist_change(const json& msg) {
     auto it = payload->find("item");
     auto src = payload->find("source_item");
     return (it != payload->end() && in_root(*it)) || (src != payload->end() && in_root(*src));
+}
+
+bool is_update_manager_finish(const json& msg) {
+    const auto response = helix::fwupdate::parse_update_response(msg);
+    return response && response->complete;
 }
 
 namespace {

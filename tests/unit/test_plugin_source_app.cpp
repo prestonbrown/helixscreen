@@ -176,6 +176,20 @@ TEST_CASE("is_plugin_filelist_change matches only the plugin folder", "[plugin][
     CHECK(is_plugin_filelist_change(moved));
 }
 
+TEST_CASE("is_update_manager_finish matches only a finished update", "[plugin][source_app]") {
+    auto msg = [](const json& payload) {
+        return json{{"method", "notify_update_response"}, {"params", json::array({payload})}};
+    };
+    CHECK(is_update_manager_finish(msg({{"application", "lanetag-helixscreen"},
+                                        {"message", "Update complete"},
+                                        {"complete", true}})));
+    CHECK_FALSE(is_update_manager_finish(msg({{"application", "lanetag-helixscreen"},
+                                              {"message", "Receiving objects"},
+                                              {"complete", false}})));
+    CHECK_FALSE(is_update_manager_finish(msg({{"application", "klipper"}})));
+    CHECK_FALSE(is_update_manager_finish(json::object()));
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "make_moonraker_source_deps lists only the plugin folder",
                  "[plugin][source_app]") {
     MoonrakerClientMock client;

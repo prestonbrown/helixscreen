@@ -356,6 +356,16 @@ the module's own setter for `runout_swap_enabled`; an unidentified flat module i
 again. It is not an endless-spool *edit* in the
 `set_endless_spool_backup()` sense, which is why editability stays `ReadOnly`.
 
+**A job that ends after a box fault clears it (#2250).** The stock box wrapper's `BoxSave`
+holds one error until `BOX_ERROR_CLEAR`; a later fault that finds it set returns early
+without `SET_FILAMENT_SENSOR ... ENABLE=1`, so the next print's runout is never caught and
+auto-refill never runs. Creality's master-server clears it on a cancel, and HelixScreen's
+install stops master-server, so the backend does it: it watches the print lifecycle, and when
+a job ends (any move out of Preparing, Printing or Paused) after the box reported a fault (a
+`filament_useup` rising edge, or a `key8xx` `!!` line) it sends `reset_gcode()`
+(`AmsBackendCfs::on_print_lifecycle_changed`). A job with no fault sends nothing, and the Fork
+dialect has no clear to send.
+
 ### Bypass / external spool
 
 Supported, with a different mechanism per dialect. `supports_bypass` starts `false`
@@ -405,8 +415,10 @@ The declaration lives in Moonraker, as the `cfs_bypass_declared` key in HelixScr
 every value OrcaSlicer reads as a record), because the box cannot
 hold it: on a K2 Plus `enable` returned to 1 by itself across a restart, with no host command,
 while the external spool was still feeding, so `enable` is not read as the declaration.
-`enable_bypass`/`disable_bypass` write and delete the key, a lane load that re-arms the box
-deletes it, and so does the drift guard below (a bay named active). It is read beside the lane
+`enable_bypass`/`disable_bypass` write it true and false, a lane load that re-arms the box
+writes it false, and so does the drift guard below (a bay named active). It is written false
+rather than deleted, and a poll that finds it missing writes it false once while no write of
+this client's is pending, because Moonraker logs every get of a missing key as a request error. It is read beside the lane
 records on every refresh and poll (`AmsBackendCfs::refresh_backend_keys`), so a restart
 and every other HelixScreen on the printer see the same declaration. A value this client wrote holds
 until a read returns it or the write fails (`bypass_declared_unconfirmed_`), so a read that
