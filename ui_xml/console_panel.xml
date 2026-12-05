@@ -12,9 +12,13 @@
       <text_small name="status_message" width="100%" text="" bind_text="console_status" style_text_align="center">
         <bind_flag_if_eq subject="console_status_visible" flag="hidden" ref_value="0"/>
       </text_small>
-      <!-- Console output (transparent — entries sit directly on the panel card) -->
+      <!-- Console output (transparent — entries sit directly on the panel card).
+           height="0": flex_grow alone sizes the log. A timestamped line re-measures itself
+           on every state change, a press included, and LVGL then sizes its parent from its
+           own height style for one layout pass; a content height there is the whole log,
+           and that pass resets the scroll to the top (#2270). -->
       <lv_obj name="console_container"
-              width="100%" flex_grow="1" style_bg_opa="0" style_pad_all="0" style_pad_right="#space_xs"
+              width="100%" height="0" flex_grow="1" style_bg_opa="0" style_pad_all="0" style_pad_right="#space_xs"
               scrollable="true" flex_flow="column" style_pad_gap="#space_xxs">
         <!-- Console entries populated dynamically by C++ (text_small labels) -->
         <!-- Empty state (shown when no history available, inside console bg) -->
