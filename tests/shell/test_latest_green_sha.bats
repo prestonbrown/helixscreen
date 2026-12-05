@@ -155,7 +155,7 @@ docs_history() {
 
 @test "a docs-only push is not judged by a push that is not its ancestor" {
     docs_history
-    other=$(git -C "$T" commit-tree -m other "$CODE^{tree}")
+    other=$(git -C "$T" -c user.email=t@t -c user.name=t commit-tree -m other "$CODE^{tree}")
     printf '%s\n' "$DOCS" "$other" >"$RUNS/pushes"
     green "$DOCS"; green "$other"
     run "$SCRIPT"
