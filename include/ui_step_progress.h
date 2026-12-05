@@ -9,7 +9,7 @@
  * Step states for progress indicator
  */
 namespace helix {
-enum class StepState { Pending = 0, Active = 1, Completed = 2 };
+enum class StepState { Pending = 0, Active = 1, Completed = 2, Failed = 3 };
 } // namespace helix
 
 /**
@@ -52,6 +52,15 @@ void ui_step_progress_set_current(lv_obj_t* widget, int step_index);
 void ui_step_progress_set_completed(lv_obj_t* widget, int step_index);
 
 /**
+ * Mark a specific step as failed: a warning-colored dot with a cross. Other steps
+ * keep their state.
+ *
+ * @param widget Step progress widget
+ * @param step_index 0-based step index to mark as failed
+ */
+void ui_step_progress_set_failed(lv_obj_t* widget, int step_index);
+
+/**
  * Update a step's label text
  *
  * @param widget Step progress widget
@@ -76,7 +85,7 @@ void ui_step_progress_set_current_label_only(lv_obj_t* widget, bool on);
 lv_obj_t* ui_step_progress_get_caption(lv_obj_t* widget);
 
 /**
- * Which step the caption names: the active step; with none active, the last one
+ * Which step the caption names: the active or failed step; with none, the last one
  * completed; with none completed either, the first. -1 for no steps.
  */
 // NAMESPACE_OK: the widget's C API, beside its siblings

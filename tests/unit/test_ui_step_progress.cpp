@@ -520,3 +520,32 @@ TEST_CASE_METHOD(XMLTestFixture,
         CHECK(shown_text.substr(shown_text.size() - 3) == "...");
     }
 }
+
+TEST_CASE_METHOD(XMLTestFixture, "step progress: a failed step shows the warning cross",
+                 "[ui][step][step_state][network]") {
+    lv_obj_t* parent = make_sized_parent(test_screen());
+    auto steps = make_vertical_steps();
+    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
+                                               /*horizontal=*/false);
+    REQUIRE(widget != nullptr);
+    ui_step_progress_set_completed(widget, 0);
+    ui_step_progress_set_failed(widget, 1);
+    lv_obj_update_layout(parent);
+
+    auto items = step_items(widget);
+    REQUIRE(items.size() == 4);
+    lv_obj_t* circle = part(items[1], "step_circle");
+    CHECK(rgb(lv_obj_get_style_bg_color(circle, LV_PART_MAIN)) == token("warning"));
+    CHECK(shown(part(items[1], "step_failed")));
+    CHECK_FALSE(shown(part(items[1], "step_number")));
+    CHECK_FALSE(shown(part(items[1], "step_check")));
+    // The steps around it keep their own look.
+    CHECK(rgb(lv_obj_get_style_bg_color(part(items[0], "step_circle"), LV_PART_MAIN)) ==
+          token("success"));
+    CHECK(rgb(lv_obj_get_style_bg_color(part(items[2], "step_circle"), LV_PART_MAIN)) ==
+          token("text_subtle"));
+
+    using helix::StepState;
+    const StepState failed[] = {StepState::Completed, StepState::Failed, StepState::Pending};
+    CHECK(ui_step_progress_caption_step(failed, 3) == 1);
+}

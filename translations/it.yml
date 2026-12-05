@@ -2697,6 +2697,7 @@ translations:
   Interface size. Applies after restart.: Dimensione dell'interfaccia. Attiva dopo il riavvio.
   'Internal error: API not available': 'Errore interno: API non disponibile'
   'Internal error: no scan result': 'Errore interno: nessun risultato scansione'
+  Internet unreachable (gateway OK): ''
   Interrupted: Interrotto
   Invalid Slot: 'Slot non valido'
   Invalid Tool: 'Strumento non valido'
@@ -3423,6 +3424,7 @@ translations:
   No color: Nessun colore
   No connection to the printer.: Nessuna connessione alla stampante.
   No day limit: "Nessun limite di giorni"
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Nessun essiccatore disponibile. Conserva il filamento in una scatola ermetica con essiccante per i migliori risultati.
   No effects available: Nessun effetto disponibile
   No events queued: Nessun evento in coda
@@ -3483,6 +3485,7 @@ translations:
   No prints this week: Nessuna stampa questa settimana
   No prints yet: Nessuna stampa
   No profiles available: Nessun profilo disponibile
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "Nessun sensore montato per questa distanza"
   No sensors detected: Nessun sensore rilevato
   No shared peaks: "Nessun picco comune"
@@ -5497,6 +5500,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "La differenza non si chiude. Qualcosa oltre alla tensione potrebbe influire."
   The gateway cannot be the printer's own address.: 'Il gateway non può essere l''indirizzo della stampante stessa.'
   The gateway cannot be the subnet's network or broadcast address.: 'Il gateway non può essere l''indirizzo di rete o di broadcast della sottorete.'
+  The gateway does not answer ping, but the internet works: ''
   The gateway is not a valid address.: 'Il gateway non è un indirizzo valido.'
   The gateway is not on the same subnet as the IP address.: 'Il gateway non è nella stessa sottorete dell''indirizzo IP.'
   The head did not go back into its dock.: 'La testina non è tornata nel suo dock.'

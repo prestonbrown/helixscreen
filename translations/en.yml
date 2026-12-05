@@ -2685,6 +2685,7 @@ translations:
   Interface size. Applies after restart.: Interface size. Applies after restart.
   'Internal error: API not available': 'Internal error: API not available'
   'Internal error: no scan result': 'Internal error: no scan result'
+  Internet unreachable (gateway OK): Internet unreachable (gateway OK)
   Interrupted: Interrupted
   Invalid Slot: Invalid Slot
   Invalid Tool: Invalid Tool
@@ -3401,6 +3402,7 @@ translations:
   No color: No color
   No connection to the printer.: No connection to the printer.
   No day limit: No day limit
+  No default gateway found: No default gateway found
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: No dryer available. Store filament in a sealed dry box with desiccant for best results.
   No effects available: No effects available
   No events queued: No events queued
@@ -3461,6 +3463,7 @@ translations:
   No prints this week: No prints this week
   No prints yet: No prints yet
   No profiles available: No profiles available
+  No reply from the gateway or the internet: No reply from the gateway or the internet
   No sensor fitted for this distance: No sensor fitted for this distance
   No sensors detected: No sensors detected
   No shared peaks: No shared peaks
@@ -5464,6 +5467,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: The gap is not closing. Something besides tension may be shaping it.
   The gateway cannot be the printer's own address.: The gateway cannot be the printer's own address.
   The gateway cannot be the subnet's network or broadcast address.: The gateway cannot be the subnet's network or broadcast address.
+  The gateway does not answer ping, but the internet works: The gateway does not answer ping, but the internet works
   The gateway is not a valid address.: The gateway is not a valid address.
   The gateway is not on the same subnet as the IP address.: The gateway is not on the same subnet as the IP address.
   The head did not go back into its dock.: The head did not go back into its dock.
