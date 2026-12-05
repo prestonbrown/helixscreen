@@ -2816,12 +2816,11 @@
 #define LV_SYMBOL_OK        "\xF3\xB0\xB8\x9E"  /* MDI check-bold (F0E1E) */
 #define LV_SYMBOL_SETTINGS  "\xF3\xB0\x92\x93"  /* MDI cog (F0493) */
 
-/* Camera support: platforms with networking and enough RAM. Camera JPEG frames
- * decode via libturbojpeg when it is present at runtime (dlopen), otherwise via
- * stb_image. */
+/* Camera support: off where the camera is not MJPEG (K2: Creality WebRTC) or RAM is
+ * constrained (ARMV7, AD5M, MIPS). Camera JPEG frames decode via libturbojpeg when it is
+ * present at runtime (dlopen), otherwise via stb_image. */
 #if defined(HELIX_PLATFORM_ARMV7) || defined(HELIX_PLATFORM_AD5M) || \
-    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2) || \
-    defined(HELIX_PLATFORM_SNAPMAKER_U1)
+    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2)
     #define HELIX_HAS_CAMERA 0
 #else
     #define HELIX_HAS_CAMERA 1

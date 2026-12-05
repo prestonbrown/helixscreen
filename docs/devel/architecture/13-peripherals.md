@@ -102,7 +102,7 @@ The roster, verified against the tree - one facade per subsystem, and note how d
 |-----------|-----------------|----------------|------------------------|-----------|
 | Bluetooth | `BluetoothLoader` (`::instance()`) | BusThread, inside the plugin | `libhelix-bluetooth.so` built only if libsystemd + libbluetooth exist; not loaded under `--test` unless `HELIX_BLUETOOTH=1` | [`../BLUETOOTH_SYSTEM.md`](../BLUETOOTH_SYSTEM.md) |
 | Label printers | `print_spool_label()` free function | per-print operation | always | [`../LABEL_PRINTER_SYSTEM.md`](../LABEL_PRINTER_SYSTEM.md) |
-| Camera stream | `CameraStream` (widget-owned) | decode thread | `HELIX_HAS_CAMERA` builds only (set per platform in `lv_conf.h`; off on AD5M, the `cc1` target, the MIPS targets, K2 and U1; the `yocto` target keeps it on) | none |
+| Camera stream | `CameraStream` (widget-owned) | decode thread | `HELIX_HAS_CAMERA` builds only (set per platform in `lv_conf.h`; off on AD5M, the `cc1` target, the MIPS targets and K2; the `yocto` target keeps it on) | none |
 | USB/HID scanners | `UsbScannerMonitor` (overlay-owned) | monitor thread | always | none |
 | Camera QR scanning | `SnapshotQrScanner` (overlay-owned) | poll thread | always | none |
 | USB drives | `UsbManager` (owned by `SubjectInitializer`) | mount-table monitor thread | always; `--test` swaps in a mock drive | [`../USB_MANAGEMENT.md`](../USB_MANAGEMENT.md) |

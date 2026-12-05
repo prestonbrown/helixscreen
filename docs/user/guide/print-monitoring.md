@@ -240,7 +240,7 @@ On a K2, the pre-print options of a file can also include an **AI detection** ti
 
 ### What happens on a detection
 
-- **Pause on Detection on**, or a printer that paused by itself: the print is paused and a **Print issue detected** dialog opens. On a screen that has the [camera view](camera.md), it also shows a small camera picture of the moment (not on the printer's own screen of a K2 or U1, which has no camera view). Below is a line of text: **Spaghetti detected (91%)** on a K2, where the model reports its confidence, or the printer's own message on a U1.
+- **Pause on Detection on**, or a printer that paused by itself: the print is paused and a **Print issue detected** dialog opens. On a screen that has the [camera view](camera.md), it also shows a small camera picture of the moment (not on the printer's own screen of a K2, which has no camera view). Below is a line of text: **Spaghetti detected (91%)** on a K2, where the model reports its confidence, or the printer's own message on a U1.
 - **Pause on Detection off:** a **Spaghetti detected** warning toast appears and the print keeps going. A U1 has already paused by itself, so it always gets the dialog.
 
 | Button | Action |

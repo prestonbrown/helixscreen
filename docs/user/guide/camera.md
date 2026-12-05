@@ -28,7 +28,6 @@ HelixScreen running on the printer's own screen is built without the camera view
 - Creality K2 series
 - FlashForge Adventurer 5M, Adventurer 5X and Creator 5
 - Elegoo Centauri Carbon
-- Snapmaker U1
 
 On these builds there is no Camera widget, no camera entry under **Settings > Devices**, and no camera on the print screen, even when Moonraker has a webcam. Your camera still works in Mainsail, Fluidd and other clients, and a separate screen pointed at the same printer shows it as usual. These boards share a small amount of memory and two slow processor cores with Klipper, so the live view is left out.
 
