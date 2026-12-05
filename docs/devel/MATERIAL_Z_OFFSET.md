@@ -214,8 +214,11 @@ Each one is a decision or a gap a reader will otherwise rediscover:
   is refused, and the user sees "Applied for this session only". No backup is written before
   an edit, deliberately, so a save per print does not litter the config directory.
 - **A new vendor-row material is file-only** until the next Klipper restart (`live_now`).
-- **Settings lists DEFAULT and seven materials** (`MaterialZOffsetOverlay::kMaterials`).
-  Entries for other materials apply and save through prints but have no row.
+- **Settings lists DEFAULT, the seven common materials** (`MaterialZOffsetOverlay::kMaterials`)
+  **and every other key the table holds** (`zoffset_row_materials()`), each a
+  `setting_value_row` created in C++. "Add material" asks for a name, then the keypad. A
+  vendor-row key written to the file but not yet read back by Klipper is kept in
+  `MaterialZOffsetState::restart_pending()` so its row stays, marked as applying after the restart.
 - **Key collisions.** HelixScreen's row folds `-`, ` `, `+` and `.` to `_`, so `PETG-CF` and
   `PETG CF` share an entry; any other non-alphanumeric character makes the material
   unstorable, and that print uses DEFAULT.

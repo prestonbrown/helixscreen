@@ -44,8 +44,8 @@ class ZOffsetEndpoint {
         std::function<std::pair<bool, bool>()> later_steps;
         std::string macro_line;
         std::string slicer_line;
-        /// The rows' materials, "DEFAULT" first.
-        std::vector<std::string> materials;
+        /// The rows' materials as the screen lists them now, "DEFAULT" first.
+        std::function<std::vector<std::string>()> materials;
         std::function<std::optional<int>(const std::string& material)> stored_microns;
         std::function<std::string(const std::string& material)> note;
         /// What a row's keypad confirm runs.

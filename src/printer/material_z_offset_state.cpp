@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <deque>
 #include <functional>
+#include <iterator>
 #include <lvgl.h>
 #include <map>
 #include <memory>
@@ -148,6 +149,7 @@ void MaterialZOffsetState::reset_printer_scope() {
     save_running_ = false;
     config_file_.clear();
     table_ = {};
+    restart_pending_.clear();
     table_loaded_ = false;
     print_first_.clear();
     print_seen_ = false;
@@ -181,6 +183,9 @@ void MaterialZOffsetState::update_from_status(const nlohmann::json& status) {
         }
     }
     if (merge_status(hw(), status, table_)) {
+        for (auto it = restart_pending_.begin(); it != restart_pending_.end();) {
+            it = table_.offsets.count(it->first) ? restart_pending_.erase(it) : std::next(it);
+        }
         spdlog::debug("[MaterialZOffset] Table: {} offsets, {} meshes, applied '{}' (#{})",
                       table_.offsets.size(), table_.meshes.size(), table_.applied,
                       table_.apply_count);
@@ -490,6 +495,20 @@ void MaterialZOffsetState::run_save(const std::string& material, int microns, Do
                  provider_name(hw()));
 
     const bool edits_file = plan->edits_config_file;
+    if (!plan->live_now) {
+        // Remembered once the file is written, so the screen keeps listing the material.
+        const auto key = material_key(hw(), material);
+        const auto inner = std::move(done);
+        done = [this, key, microns, inner](bool ok, const std::string& msg) {
+            if (ok && key) {
+                restart_pending_[*key] = microns;
+                bump();
+            }
+            if (inner) {
+                inner(ok, msg);
+            }
+        };
+    }
     auto after_gcode = [this, material, microns, message, edits_file, done]() {
         if (edits_file) {
             write_config_file(material, microns, message, done);

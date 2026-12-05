@@ -12,6 +12,8 @@
  * machine-wide save off the table.
  */
 
+#include "ui_settings_material_z_offset.h"
+
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
@@ -777,4 +779,92 @@ TEST_CASE_METHOD(MaterialStateFixture,
     CHECK_FALSE(state().table_loaded());
     status(kPetgApplied);
     CHECK(state().table_loaded());
+}
+
+TEST_CASE_METHOD(
+    MaterialStateFixture,
+    "material zoffset state: a material the table stores gets a row after the common ones",
+    "[material_zoffset][zoffset_rows]") {
+    using helix::settings::zoffset_row_materials;
+    const std::vector<std::string> common = {"DEFAULT", "PLA", "PETG", "ABS",
+                                             "ASA",     "TPU", "PA",   "PC"};
+
+    SECTION("_START_PRINT_VARS: offset_peba") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, false);
+        status(json{{"gcode_macro _START_PRINT_VARS",
+                     {{"offset_petg", 0.02}, {"offset_peba", 0.04}, {"offset_probe", 0.1}}}});
+        auto rows = zoffset_row_materials();
+        REQUIRE(rows.size() == common.size() + 1);
+        CHECK(std::vector<std::string>(rows.begin(), rows.begin() + 8) == common);
+        CHECK(rows.back() == "PEBA");
+        CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
+    }
+    SECTION("HELIX_MATERIAL_OFFSET: helix_zoffset_peba") {
+        discover_helix_macro();
+        status(
+            json{{"save_variables",
+                  {{"variables", {{"helix_zoffset_peba", 0.04}, {"helix_zoffset_pla", 0.01}}}}}});
+        auto rows = zoffset_row_materials();
+        REQUIRE(rows.size() == common.size() + 1);
+        CHECK(rows.back() == "PEBA");
+        CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
+    }
+    SECTION("no custom entry: only the common rows") {
+        discover_helix_macro();
+        status(kPetgApplied);
+        CHECK(zoffset_row_materials() == common);
+    }
+}
+
+TEST_CASE_METHOD(
+    MaterialStateFixture,
+    "material zoffset state: adding a material writes its new key and keeps listing it",
+    "[material_zoffset][zoffset_rows]") {
+    using helix::settings::zoffset_row_materials;
+    SECTION("HelixScreen's macro stores it live") {
+        discover_helix_macro();
+        status(kPetgApplied);
+        bool finished = false;
+        bool ok = false;
+        helix::settings::save_zoffset_mm("PEBA", 0.04, [&](bool success, const std::string&) {
+            finished = true;
+            ok = success;
+        });
+        REQUIRE(wait_until([&] { return finished; }, 5000));
+        CHECK(ok);
+        CHECK(api.sent ==
+              std::vector<std::string>{"SAVE_VARIABLE VARIABLE=helix_zoffset_peba VALUE=0.040"});
+        // The store reports the new variable back: the row appears.
+        status(json{{"save_variables", {{"variables", {{"helix_zoffset_peba", 0.04}}}}}});
+        CHECK(zoffset_row_materials().back() == "PEBA");
+    }
+    SECTION("_START_PRINT_VARS: an undeclared variable waits for Klipper's restart") {
+        discover({"START_PRINT", "_START_PRINT_VARS"}, false);
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
+        api.set_config_files(
+            {{"printer.cfg",
+              "[gcode_macro _START_PRINT_VARS]\nvariable_offset_PETG: 0.02\ngcode:\n"}});
+        bool finished = false;
+        bool ok = false;
+        helix::settings::save_zoffset_mm("PEBA", 0.04, [&](bool success, const std::string&) {
+            finished = true;
+            ok = success;
+        });
+        REQUIRE(wait_until([&] { return finished; }, 5000));
+        CHECK(ok);
+        // SET_GCODE_VARIABLE would be refused for a variable the macro does not declare.
+        CHECK(api.sent.empty());
+        const auto uploaded = api.get_uploaded_config("printer.cfg");
+        REQUIRE(uploaded.has_value());
+        CHECK(uploaded->find("variable_offset_PEBA: 0.040") != std::string::npos);
+        CHECK(zoffset_row_materials().back() == "PEBA");
+        CHECK(helix::settings::zoffset_stored_microns("PEBA") == 40);
+        CHECK(helix::settings::zoffset_row_note("PEBA").find("restart") != std::string::npos);
+
+        // After the restart Klipper reports it: one row, no longer pending.
+        status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_peba", 0.04}}}});
+        CHECK(state().restart_pending().empty());
+        const auto rows = zoffset_row_materials();
+        CHECK(std::count(rows.begin(), rows.end(), "PEBA") == 1);
+    }
 }

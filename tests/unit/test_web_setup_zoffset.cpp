@@ -51,7 +51,7 @@ struct FakePrinter {
         e.later_steps = [this] { return later; };
         e.macro_line = "MACRO LINE";
         e.slicer_line = "SLICER LINE";
-        e.materials = {"DEFAULT", "PLA", "PETG"};
+        e.materials = [] { return std::vector<std::string>{"DEFAULT", "PLA", "PETG"}; };
         e.stored_microns = [this](const std::string& m) -> std::optional<int> {
             const auto it = stored.find(m);
             return it == stored.end() ? std::nullopt : std::optional<int>(it->second);

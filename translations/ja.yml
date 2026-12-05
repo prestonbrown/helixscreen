@@ -383,6 +383,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: プリンター設定の [{2}] に '{1}' を追加してから、Klipper を再起動してください。
   Add Filament: フィラメントを追加
   Add Hidden Network: 非公開ネットワークを追加
+  Add Material: "素材を追加"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'PNG、JPG、BMP ファイルを HelixScreen の設定フォルダ内の icons フォルダに置くか、Web Setup でアップロードしてください。'
   Add Part Fan to MPC: 'パーツファンをMPCに追加'
   Add Printer: プリンターを追加
@@ -392,6 +393,7 @@ translations:
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直します
   Add and Restart: "追加して再起動"
   Add custom filament: カスタムフィラメントを追加
+  Add material: "素材を追加"
   Add new: "新規追加"
   Add page: 'ページを追加'
   Add part fan to MPC?: 'パーツファンをMPCに追加しますか?'
@@ -514,6 +516,7 @@ translations:
   : '{}に適用しました。Klipperは再起動で忘れます: スライサーのフィラメントプロファイルでPressure Advanceに{}を入力するか、スプールに保存してください。'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
+  Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象
   Apply: 適用
   Apply a thin film of the lubricant your manual names.: "マニュアル指定の潤滑剤を薄く塗ります。"
@@ -1810,6 +1813,7 @@ translations:
   Enter a DNS server address.: 'DNSサーバーのアドレスを入力してください。'
   Enter a gateway address.: 'ゲートウェイのアドレスを入力してください。'
   Enter a length between 100 and {:.0f}mm: '長さは 100〜{:.0f}mm にしてください'
+  Enter a material name: "素材名を入力してください"
   Enter a multiplier between 0.5 and 2.0: '倍率は 0.5〜2.0 にしてください'
   Enter a name for this profile: "このプロファイルの名前を入力"
   'Enter a name for your custom theme:': 'カスタムテーマの名前を入力してください:'
@@ -2322,6 +2326,7 @@ translations:
   Getting ready...: '準備中...'
   Getting worse as it climbs? Stop Tower and judge it.: 上に行くほど悪化しますか？ タワーを停止して判断してください。
   GitHub response too large: 'GitHubのレスポンスが大きすぎます'
+  Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
   Glass Effects: ガラス効果
   Global: グローバル
@@ -3188,6 +3193,7 @@ translations:
   'Material Comfort:': '素材の適合度:'
   Material Mismatch: 素材の不一致
   Material Temperatures: 素材温度
+  Material name: "素材名"
   Material not recognized: '素材を認識できません'
   Material presets heat the bed and chamber: 材料プリセットでベッドとチャンバーも加熱
   Max: 最大
@@ -5556,6 +5562,7 @@ translations:
   The most this hotend melts, any material: "このホットエンドが溶かせる最大量(全材料)"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。
+  The name your slicer sends as the material, for example PEBA.: "スライサーが素材として送る名前です。例: PEBA"
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: '新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。'
   The new dock position is too far from the current one.: '新しいドック位置が現在の位置から離れすぎています。'
   The nozzle cooled during the pause, so the firmware refused to resume.: 一時停止中にノズルが冷えたため、ファームウェアが再開を拒否しました。

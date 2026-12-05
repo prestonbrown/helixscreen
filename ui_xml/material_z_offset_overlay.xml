@@ -86,39 +86,15 @@
       <setting_group name="group_materials">
         <bind_flag_if_not_eq subject="material_zoffset_status" flag="hidden" ref_value="2"/>
         <setting_group_header title="OFFSET PER MATERIAL"/>
-        <setting_value_row name="row_zoffset_default"
-                           label="Any other material" bind_description="material_zoffset_temp_default"
-                           marker_icon="grid_large" marker_subject="material_zoffset_mesh_default"
-                           value_subject="material_zoffset_value_default" callback="on_material_zoffset_field_clicked"
-                           user_data="DEFAULT"/>
-        <setting_value_row name="row_zoffset_pla"
-                           label="PLA" bind_description="material_zoffset_temp_pla" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_pla" value_subject="material_zoffset_value_pla"
-                           callback="on_material_zoffset_field_clicked" user_data="PLA"/>
-        <setting_value_row name="row_zoffset_petg"
-                           label="PETG" bind_description="material_zoffset_temp_petg" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_petg" value_subject="material_zoffset_value_petg"
-                           callback="on_material_zoffset_field_clicked" user_data="PETG"/>
-        <setting_value_row name="row_zoffset_abs"
-                           label="ABS" bind_description="material_zoffset_temp_abs" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_abs" value_subject="material_zoffset_value_abs"
-                           callback="on_material_zoffset_field_clicked" user_data="ABS"/>
-        <setting_value_row name="row_zoffset_asa"
-                           label="ASA" bind_description="material_zoffset_temp_asa" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_asa" value_subject="material_zoffset_value_asa"
-                           callback="on_material_zoffset_field_clicked" user_data="ASA"/>
-        <setting_value_row name="row_zoffset_tpu"
-                           label="TPU" bind_description="material_zoffset_temp_tpu" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_tpu" value_subject="material_zoffset_value_tpu"
-                           callback="on_material_zoffset_field_clicked" user_data="TPU"/>
-        <setting_value_row name="row_zoffset_pa"
-                           label="PA" bind_description="material_zoffset_temp_pa" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_pa" value_subject="material_zoffset_value_pa"
-                           callback="on_material_zoffset_field_clicked" user_data="PA"/>
-        <setting_value_row name="row_zoffset_pc"
-                           label="PC" bind_description="material_zoffset_temp_pc" marker_icon="grid_large"
-                           marker_subject="material_zoffset_mesh_pc" value_subject="material_zoffset_value_pc"
-                           callback="on_material_zoffset_field_clicked" user_data="PC"/>
+        <!-- One setting_value_row per material, created by MaterialZOffsetOverlay from the
+             printer's table: the common materials, then any other the start macro stores. -->
+        <lv_obj name="zoffset_rows"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
+                flex_flow="column" scrollable="false"/>
+        <setting_action_row name="row_zoffset_add"
+                            label="Add material" icon="plus"
+                            description="Give a material your slicer sends its own offset"
+                            callback="on_material_zoffset_add_clicked"/>
       </setting_group>
       <info_note icon="grid_large"
                  icon_variant="muted"

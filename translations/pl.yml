@@ -432,6 +432,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Dodaj „{1}” w sekcji [{2}] konfiguracji drukarki, a potem uruchom ponownie Klippera.
   Add Filament: Dodaj filament
   Add Hidden Network: Dodaj ukrytą sieć
+  Add Material: "Dodaj materiał"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Dodaj pliki PNG, JPG lub BMP do folderu icons w konfiguracji HelixScreen albo prześlij je w Web Setup.'
   Add Part Fan to MPC: Dodaj wentylator modelu do MPC
   Add Printer: Dodaj drukarkę
@@ -441,6 +442,7 @@ translations:
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Dodaj [include helix-plr/*.cfg] do printer.cfg, aby wznowienie wczytywało siatkę, z którą zaczął się druk
   Add and Restart: Dodaj i uruchom ponownie
   Add custom filament: Dodaj własny filament
+  Add material: "Dodaj materiał"
   Add new: Dodaj nowy
   Add page: Dodaj stronę
   Add part fan to MPC?: Dodać wentylator modelu do MPC?
@@ -565,6 +567,7 @@ translations:
   : 'Zastosowano do {}. Klipper zapomina to po restarcie: wpisz {} jako Pressure advance w profilu filamentu w slicerze albo zapisz w szpuli.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : 'Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji, wpisz jako Pressure advance w profilu filamentu w slicerze albo zapisz w danych szpuli.'
+  Applies after the next Klipper restart: "Zacznie obowiązywać po następnym restarcie Klippera"
   Applies to: Dotyczy
   Apply: Zastosuj
   Apply a thin film of the lubricant your manual names.: Nałóż cienką warstwę smaru wskazanego w instrukcji.
@@ -1866,6 +1869,7 @@ translations:
   Enter a DNS server address.: Wpisz adres serwera DNS.
   Enter a gateway address.: Wpisz adres bramy.
   Enter a length between 100 and {:.0f}mm: Wpisz długość od 100 do {:.0f}mm
+  Enter a material name: "Wpisz nazwę materiału"
   Enter a multiplier between 0.5 and 2.0: Wpisz mnożnik od 0,5 do 2,0
   Enter a name for this profile: Wpisz nazwę tego profilu
   'Enter a name for your custom theme:': 'Wpisz nazwę własnego motywu:'
@@ -2404,6 +2408,7 @@ translations:
   Getting ready...: Przygotowywanie...
   Getting worse as it climbs? Stop Tower and judge it.: Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją.
   GitHub response too large: 'Odpowiedź GitHub jest zbyt duża'
+  Give a material your slicer sends its own offset: "Nadaj osobny offset materiałowi wysyłanemu przez slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
   Glass Effects: Efekty szkła
   Global: Globalny
@@ -3314,6 +3319,7 @@ translations:
   'Material Comfort:': 'Komfort materiału:'
   Material Mismatch: Niezgodność materiału
   Material Temperatures: Temperatury materiałów
+  Material name: "Nazwa materiału"
   Material not recognized: Nie rozpoznano materiału
   Material presets heat the bed and chamber: Presety materiałów grzeją stół i komorę
   Max: Maks.
@@ -5729,6 +5735,7 @@ translations:
   The most this hotend melts, any material: "Najwięcej, ile topi ten hotend, dowolny materiał"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut.
+  The name your slicer sends as the material, for example PEBA.: "Nazwa, którą slicer wysyła jako materiał, na przykład PEBA."
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie.
   The new dock position is too far from the current one.: Nowa pozycja doku jest za daleko od bieżącej.
   The nozzle cooled during the pause, so the firmware refused to resume.: Dysza ostygła podczas pauzy, więc firmware odmówiło wznowienia.

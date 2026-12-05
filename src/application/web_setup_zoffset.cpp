@@ -126,13 +126,13 @@ SetupReply ZOffsetEndpoint::get() const {
 
     nlohmann::json materials = nlohmann::json::array();
     if (status == 2) {
-        for (const std::string& m : env_.materials) {
+        for (const std::string& m : env_.materials()) {
             const auto stored = env_.stored_microns(m);
             // Applied as stored even outside today's bound; flagged so it is entered again.
             const bool out_of_range = stored && !settings::zoffset_in_range(*stored);
             materials.push_back(
                 {{"material", m},
-                 {"label", label(row_name(m), m)},
+                 {"label", label(row_name(m), m == "DEFAULT" ? "Any other material" : m)},
                  {"note", env_.note(m)},
                  {"offset_mm", stored ? nlohmann::json(mm_of(*stored)) : nlohmann::json(nullptr)},
                  {"out_of_range", out_of_range}});
@@ -196,14 +196,14 @@ SetupReply ZOffsetEndpoint::apply(const std::string& body) {
     }
     std::vector<std::pair<std::string, double>> offsets;
     if (const auto o = j.find("offsets"); o != j.end()) {
-        if (!o->is_object() || o->size() > env_.materials.size()) {
+        const std::vector<std::string> listed = env_.materials();
+        if (!o->is_object() || o->size() > listed.size()) {
             return json_reply(400, {{"error", "offsets needs an object of the listed materials"}});
         }
         const double scale = std::pow(10.0, env_.decimals);
         for (const auto& item : o->items()) {
             const std::string material = item.key();
-            if (std::find(env_.materials.begin(), env_.materials.end(), material) ==
-                env_.materials.end()) {
+            if (std::find(listed.begin(), listed.end(), material) == listed.end()) {
                 return json_reply(400, {{"error", "not a material this page lists"},
                                         {"material", material.substr(0, 32)}});
             }
@@ -337,9 +337,7 @@ ZOffsetEndpoint::Env app_zoffset_env() {
     };
     env.macro_line = settings::kZOffsetMacroLine;
     env.slicer_line = settings::kZOffsetSlicerLine;
-    for (const char* m : settings::MaterialZOffsetOverlay::kMaterials) {
-        env.materials.emplace_back(m);
-    }
+    env.materials = settings::zoffset_row_materials;
     env.stored_microns = settings::zoffset_stored_microns;
     env.note = settings::zoffset_row_note;
     env.save = [](const std::string& material, double mm, ZOffsetEndpoint::Done done) {

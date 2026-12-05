@@ -5,12 +5,14 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
+#include "ui_modal.h"
 #include "ui_panel_common.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "material_z_offset.h"
 #include "material_z_offset_state.h"
 #include "moonraker_error.h"
@@ -22,24 +24,20 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 namespace helix::settings {
 
 namespace {
 
-/// "material_zoffset_<kind>_<material>", static storage: the XML keeps the pointer.
-const char* subject_name(const char* kind, size_t row) {
-    static std::array<std::array<std::string, MaterialZOffsetOverlay::kMaterials.size()>, 3> names;
-    const size_t k = std::string(kind) == "value" ? 0 : std::string(kind) == "temp" ? 1 : 2;
-    std::string& name = names[k][row];
-    if (name.empty()) {
-        std::string material = MaterialZOffsetOverlay::kMaterials[row];
-        for (char& c : material) {
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        }
-        name = std::string("material_zoffset_") + kind + "_" + material;
+/// "material_zoffset_<kind>_<material>": lower case, anything a name cannot carry as '_'.
+std::string subject_name(const char* kind, const std::string& material) {
+    std::string name = std::string("material_zoffset_") + kind + "_";
+    for (char c : material) {
+        const auto u = static_cast<unsigned char>(c);
+        name += std::isalnum(u) ? static_cast<char>(std::tolower(u)) : '_';
     }
-    return name.c_str();
+    return name;
 }
 
 /// The material the state writes: "" is DEFAULT.
@@ -54,11 +52,48 @@ std::optional<int> zoffset_stored_microns(const std::string& row_material) {
     const auto key = material_zoffset::material_key(get_printer_state().get_discovery(),
                                                     stored_material(row_material));
     const auto it = key ? table.offsets.find(*key) : table.offsets.end();
-    return it == table.offsets.end() ? std::nullopt : std::optional<int>(it->second);
+    if (it != table.offsets.end()) {
+        return it->second;
+    }
+    // Written to the config file, not read back until Klipper restarts.
+    const auto& unread = material_zoffset::MaterialZOffsetState::instance().restart_pending();
+    const auto pending = key ? unread.find(*key) : unread.end();
+    return pending == unread.end() ? std::nullopt : std::optional<int>(pending->second);
+}
+
+std::vector<std::string> zoffset_row_materials() {
+    const auto& state = material_zoffset::MaterialZOffsetState::instance();
+    const auto& hw = get_printer_state().get_discovery();
+    std::set<std::string> listed;
+    std::vector<std::string> rows;
+    for (const char* m : MaterialZOffsetOverlay::kMaterials) {
+        rows.emplace_back(m);
+        if (const auto key = material_zoffset::material_key(hw, stored_material(m))) {
+            listed.insert(*key);
+        }
+    }
+    std::set<std::string> custom;
+    for (const auto& entry : state.table().offsets) {
+        custom.insert(entry.first);
+    }
+    for (const auto& entry : state.restart_pending()) {
+        custom.insert(entry.first);
+    }
+    for (const std::string& key : custom) {
+        if (!listed.count(key)) {
+            rows.push_back(material_zoffset::display_name(key));
+        }
+    }
+    return rows;
 }
 
 std::string zoffset_row_note(const std::string& row_material) {
     const std::string material = stored_material(row_material);
+    const auto& state = material_zoffset::MaterialZOffsetState::instance();
+    const auto key = material_zoffset::material_key(get_printer_state().get_discovery(), material);
+    if (key && state.restart_pending().count(*key)) {
+        return lv_tr("Applies after the next Klipper restart");
+    }
     const int bed = material.empty() ? -1 : material_zoffset::usual_bed_temp(material);
     if (bed > 0) {
         return fmt::format(fmt::runtime(lv_tr("Bed {} °C")), bed);
@@ -98,13 +133,6 @@ void save_zoffset_mm(const std::string& row_material, double mm,
 }
 
 void MaterialZOffsetOverlay::init_subjects() {
-    for (size_t i = 0; i < kMaterials.size(); ++i) {
-        UI_MANAGED_SUBJECT_STRING(value_subjects_[i], value_bufs_[i], "", subject_name("value", i),
-                                  subjects_);
-        UI_MANAGED_SUBJECT_STRING(temp_subjects_[i], temp_bufs_[i], "", subject_name("temp", i),
-                                  subjects_);
-        UI_MANAGED_SUBJECT_INT(mesh_subjects_[i], 0, subject_name("mesh", i), subjects_);
-    }
     UI_MANAGED_SUBJECT_STRING(macro_line_subject_, macro_line_buf_, kZOffsetMacroLine,
                               "material_zoffset_macro_line", subjects_);
     UI_MANAGED_SUBJECT_STRING(slicer_line_subject_, slicer_line_buf_, kZOffsetSlicerLine,
@@ -121,6 +149,12 @@ void MaterialZOffsetOverlay::register_callbacks() {
              const auto* material = static_cast<const char*>(lv_event_get_user_data(e));
              get_material_z_offset_overlay().edit_offset(material ? material : "");
          }},
+        {"on_material_zoffset_add_clicked",
+         [](lv_event_t*) { get_material_z_offset_overlay().show_add_material(); }},
+        {"on_material_zoffset_add_confirm",
+         [](lv_event_t*) { get_material_z_offset_overlay().confirm_add_material(); }},
+        {"on_material_zoffset_add_cancel",
+         [](lv_event_t*) { get_material_z_offset_overlay().cancel_add_material(); }},
         {"on_material_zoffset_enabled_changed",
          [](lv_event_t* e) {
              material_zoffset::MaterialZOffsetState::instance().set_enabled(
@@ -196,24 +230,122 @@ void MaterialZOffsetOverlay::on_ui_destroyed() {
     rev_observer_.reset();
 }
 
+MaterialZOffsetOverlay::RowSubjects&
+MaterialZOffsetOverlay::row_subjects(const std::string& material) {
+    for (auto& row : row_subjects_) {
+        if (row.material == material) {
+            return row;
+        }
+    }
+    RowSubjects& row = row_subjects_.emplace_back();
+    row.material = material;
+    row.value_name = subject_name("value", material);
+    row.note_name = subject_name("temp", material);
+    row.mesh_name = subject_name("mesh", material);
+    UI_MANAGED_SUBJECT_STRING(row.value, row.value_buf, "", row.value_name.c_str(), subjects_);
+    UI_MANAGED_SUBJECT_STRING(row.note, row.note_buf, "", row.note_name.c_str(), subjects_);
+    UI_MANAGED_SUBJECT_INT(row.mesh, 0, row.mesh_name.c_str(), subjects_);
+    return row;
+}
+
+void MaterialZOffsetOverlay::rebuild_rows() {
+    lv_obj_t* list = overlay_root_ ? lv_obj_find_by_name(overlay_root_, "zoffset_rows") : nullptr;
+    if (!list) {
+        return;
+    }
+    const std::vector<std::string> materials = zoffset_row_materials();
+    if (materials == shown_materials_ && lv_obj_get_child_count(list) == materials.size()) {
+        return;
+    }
+    helix::ui::safe_clean_children(list);
+    for (const std::string& material : materials) {
+        RowSubjects& row = row_subjects(material);
+        const std::string label =
+            material == "DEFAULT" ? std::string(lv_tr("Any other material")) : material;
+        const char* attrs[] = {"label",
+                               label.c_str(),
+                               "bind_description",
+                               row.note_name.c_str(),
+                               "marker_icon",
+                               "grid_large",
+                               "marker_subject",
+                               row.mesh_name.c_str(),
+                               "value_subject",
+                               row.value_name.c_str(),
+                               "callback",
+                               "on_material_zoffset_field_clicked",
+                               "user_data",
+                               material.c_str(),
+                               nullptr};
+        lv_obj_t* created = static_cast<lv_obj_t*>(lv_xml_create(list, "setting_value_row", attrs));
+        if (created) {
+            lv_obj_set_name(created,
+                            ("row_" + subject_name("zoffset", material).substr(17)).c_str());
+        }
+    }
+    shown_materials_ = materials;
+}
+
 void MaterialZOffsetOverlay::refresh_values() {
     refresh_setup_steps();
+    rebuild_rows();
     const auto& state = material_zoffset::MaterialZOffsetState::instance();
     const auto& hw = get_printer_state().get_discovery();
     const auto& table = state.table();
-    for (size_t i = 0; i < kMaterials.size(); ++i) {
-        const std::string material = stored_material(kMaterials[i]);
-        const auto key = material_zoffset::material_key(hw, material);
-        std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%s",
-                      zoffset_value_text(zoffset_stored_microns(kMaterials[i])).c_str());
-        lv_subject_set_string(&value_subjects_[i], value_bufs_[i]);
+    for (const std::string& material_name : shown_materials_) {
+        RowSubjects& row = row_subjects(material_name);
+        const auto key = material_zoffset::material_key(hw, stored_material(material_name));
+        std::snprintf(row.value_buf, sizeof(row.value_buf), "%s",
+                      zoffset_value_text(zoffset_stored_microns(material_name)).c_str());
+        lv_subject_set_string(&row.value, row.value_buf);
 
-        std::snprintf(temp_bufs_[i], sizeof(temp_bufs_[i]), "%s",
-                      zoffset_row_note(kMaterials[i]).c_str());
-        lv_subject_set_string(&temp_subjects_[i], temp_bufs_[i]);
+        std::snprintf(row.note_buf, sizeof(row.note_buf), "%s",
+                      zoffset_row_note(material_name).c_str());
+        lv_subject_set_string(&row.note, row.note_buf);
 
-        lv_subject_set_int(&mesh_subjects_[i], key && table.meshes.count(*key) ? 1 : 0);
+        lv_subject_set_int(&row.mesh, key && table.meshes.count(*key) ? 1 : 0);
     }
+}
+
+void MaterialZOffsetOverlay::show_add_material() {
+    add_modal_ = helix::ui::ComponentModal::show_owned("material_zoffset_add_modal");
+    if (!add_modal_) {
+        spdlog::error("[{}] Failed to show material_zoffset_add_modal", get_name());
+    }
+}
+
+void MaterialZOffsetOverlay::cancel_add_material() {
+    if (add_modal_) {
+        helix::ui::modal_hide(add_modal_);
+        add_modal_ = nullptr;
+    }
+}
+
+void MaterialZOffsetOverlay::confirm_add_material() {
+    lv_obj_t* input =
+        add_modal_ ? lv_obj_find_by_name(add_modal_, "material_zoffset_add_input") : nullptr;
+    const char* text = input ? lv_textarea_get_text(input) : nullptr;
+    const std::string name = material_zoffset::display_name(text ? text : "");
+    const auto key = material_zoffset::material_key(get_printer_state().get_discovery(), name);
+    cancel_add_material();
+    if (name.empty() || name == "DEFAULT" || !key) {
+        ToastManager::instance().show(
+            ToastSeverity::ERROR,
+            name.empty()
+                ? lv_tr("Enter a material name")
+                : fmt::format(fmt::runtime(lv_tr("{} cannot be stored on this printer.")), name)
+                      .c_str(),
+            4000);
+        return;
+    }
+    // A name that matches a listed row edits that row.
+    for (const std::string& row : zoffset_row_materials()) {
+        if (material_zoffset::material_key(get_printer_state().get_discovery(), row) == key) {
+            edit_offset(row);
+            return;
+        }
+    }
+    edit_offset(name);
 }
 
 void MaterialZOffsetOverlay::edit_offset(const std::string& row_material) {

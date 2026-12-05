@@ -383,6 +383,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Adicione '{1}' em [{2}] na configuração da impressora e reinicie o Klipper.
   Add Filament: Adicionar Filamento
   Add Hidden Network: Adicionar Rede Oculta
+  Add Material: "Adicionar material"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Adicione arquivos PNG, JPG ou BMP à pasta icons da configuração do HelixScreen, ou envie-os pelo Web Setup.'
   Add Part Fan to MPC: 'Adicionar ventoinha da peça ao MPC'
   Add Printer: Adicionar Impressora
@@ -392,6 +393,7 @@ translations:
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Adiciona [include helix-plr/*.cfg] ao printer.cfg para que uma retomada recarregue a malha com que a impressão começou
   Add and Restart: "Adicionar e reiniciar"
   Add custom filament: Adicionar filamento personalizado
+  Add material: "Adicionar material"
   Add new: "Adicionar novo"
   Add page: 'Adicionar página'
   Add part fan to MPC?: 'Adicionar ventoinha da peça ao MPC?'
@@ -514,6 +516,7 @@ translations:
   : 'Aplicado a {}. O Klipper esquece ao reiniciar: insira {} como Pressure Advance no perfil de filamento do seu fatiador, ou salve no carretel.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Aplicado a {}. O Klipper esquece o valor ao reiniciar: salve {} na configuração, informe-o como Pressure advance no perfil de filamento do seu slicer ou salve-o no carretel."
+  Applies after the next Klipper restart: "Aplica-se após a próxima reinicialização do Klipper"
   Applies to: Aplica-se a
   Apply: Aplicar
   Apply a thin film of the lubricant your manual names.: "Aplique uma camada fina do lubrificante indicado no manual."
@@ -1810,6 +1813,7 @@ translations:
   Enter a DNS server address.: 'Digite o endereço de um servidor DNS.'
   Enter a gateway address.: 'Digite o endereço do gateway.'
   Enter a length between 100 and {:.0f}mm: 'Insira um comprimento entre 100 e {:.0f}mm'
+  Enter a material name: "Digite um nome de material"
   Enter a multiplier between 0.5 and 2.0: 'Insira um multiplicador entre 0.5 e 2.0'
   Enter a name for this profile: "Digite um nome para este perfil"
   'Enter a name for your custom theme:': 'Digite um nome para seu tema personalizado:'
@@ -2322,6 +2326,7 @@ translations:
   Getting ready...: 'Preparando...'
   Getting worse as it climbs? Stop Tower and judge it.: Piora conforme sobe? Pare a torre e avalie.
   GitHub response too large: 'Resposta do GitHub grande demais'
+  Give a material your slicer sends its own offset: "Dê um offset próprio a um material que o seu slicer envia"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
   Glass Effects: Efeitos de Vidro
   Global: Global
@@ -3188,6 +3193,7 @@ translations:
   'Material Comfort:': 'Conforto do Material:'
   Material Mismatch: Material Incompatível
   Material Temperatures: Temperaturas de Material
+  Material name: "Nome do material"
   Material not recognized: 'Material não reconhecido'
   Material presets heat the bed and chamber: Predefinições de material aquecem a mesa e a câmara
   Max: Máx
@@ -5556,6 +5562,7 @@ translations:
   The most this hotend melts, any material: "O máximo que este hotend derrete, qualquer material"
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : O bico montado aquece até {} e esfria de novo enquanto o modelo de segurança do aquecedor é ajustado. Mantenha a ventoinha da peça desligada e material inflamável longe do cabeçote. Isso leva vários minutos.
+  The name your slicer sends as the material, for example PEBA.: "O nome que o seu slicer envia como material, por exemplo PEBA."
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Não foi possível marcar as novas configurações IPv4 como mantidas, então a próxima inicialização as desfaz.'
   The new dock position is too far from the current one.: 'A nova posição da doca está longe demais da atual.'
   The nozzle cooled during the pause, so the firmware refused to resume.: O bico esfriou durante a pausa, então o firmware se recusou a retomar.
