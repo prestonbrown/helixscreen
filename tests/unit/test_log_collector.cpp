@@ -344,7 +344,9 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
         ofs << "Dec  4 15:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
             << "Dec  4 15:33:01 host helix-watchdog[30014]: Child killed by signal 9\n"
             << "Dec  4 15:33:31 host helix-screen[5570]: [Application] init\n"
-            << "Dec  4 15:33:32 host helix-screen[55700]: other run\n";
+            << "Dec  4 15:33:32 host helix-screen[55700]: other run\n"
+            << "Dec  4 15:33:33 host systemd[1]: Started helix-screen.service\n"
+            << "Dec  4 15:33:34 host sudo: user : COMMAND=/usr/bin/helix-screen-tool\n";
     }
 
     const auto result = helix::logs::tail_syslog_from({path.string()}, 100, 5570);
@@ -352,4 +354,7 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
     CHECK(result.find("helix-watchdog[30014]") != std::string::npos);
     CHECK(result.find("helix-screen[55700]") != std::string::npos);
     CHECK(result.find("helix-screen[5570]:") == std::string::npos);
+    // Only our processes' own lines, not other daemons' lines about them.
+    CHECK(result.find("systemd[1]") == std::string::npos);
+    CHECK(result.find("sudo") == std::string::npos);
 }
