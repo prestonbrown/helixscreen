@@ -45,9 +45,23 @@ bool axis_is_homed(const PrinterState& ps, Axis axis) {
     return std::string(axes).find(c) != std::string::npos;
 }
 
+const char* homing_gcode(HomingPolicy policy, bool all_homed) {
+    switch (policy) {
+    case HomingPolicy::IfNeeded:
+        return all_homed ? nullptr : "G28";
+    case HomingPolicy::Always:
+        return "G28";
+    case HomingPolicy::RehomeZ:
+        // Klipper refuses G28 Z until X and Y are homed.
+        return all_homed ? "G28 Z" : "G28";
+    }
+    return "G28";
+}
+
 void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::function<void()> then,
                        std::function<void(const MoonrakerError&)> on_error, HomingPolicy policy) {
-    if (policy == HomingPolicy::IfNeeded && toolhead_is_homed(get_printer_state())) {
+    const char* gcode = homing_gcode(policy, toolhead_is_homed(get_printer_state()));
+    if (gcode == nullptr) {
         spdlog::debug("[ensure_homed_then] Already homed, proceeding");
         if (then) {
             then();
@@ -67,8 +81,8 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::funct
         return;
     }
 
-    spdlog::info("[ensure_homed_then] {}, sending G28",
-                 policy == HomingPolicy::Always ? "Homing required" : "Not fully homed");
+    spdlog::info("[ensure_homed_then] {}, sending {}",
+                 policy == HomingPolicy::IfNeeded ? "Not fully homed" : "Homing required", gcode);
 
     // Capture the caller's error-reporting intent BEFORE on_error is moved into
     // the wrapper below. The wrapper is non-null for every call — including the
@@ -83,7 +97,7 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::funct
     // motion guard refuses the continuation's move as an external operation.
     get_printer_state().app_motion_activity().note_episode_send();
     api->execute_gcode(
-        "G28",
+        gcode,
         guard.bg_cb("ensure_homed_then::g28_done",
                     [then = std::move(then)]() {
                         spdlog::info("[ensure_homed_then] G28 complete, proceeding");
