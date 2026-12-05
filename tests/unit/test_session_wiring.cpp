@@ -88,6 +88,9 @@ struct SessionWiringFixture : public LVGLTestFixture {
         drain();
         helix::init_subsystems_from_hardware(PrinterDiscovery{}, nullptr, nullptr);
         drain();
+        // A backend discovery built unregisters on `client` as it stops, so it
+        // stops here, while the client is still alive.
+        helix::AmsState::instance().clear_backends();
         helix::led::LedAutoState::instance().deinit();
         helix::led::LedController::instance().deinit();
         StandardMacros::instance().reset();
