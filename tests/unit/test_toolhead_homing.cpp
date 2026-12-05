@@ -9,6 +9,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "toolhead_homing.h"
 
@@ -18,6 +19,7 @@
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 TEST_CASE("toolhead_is_homed reads the live homed_axes subject", "[homing][toolhead]") {
     LVGLTestFixture fixture;
@@ -125,17 +127,43 @@ TEST_CASE("ensure_homed_then with HomingPolicy::Always homes an already-homed to
 }
 
 TEST_CASE("RehomeZ sends a full G28 when the toolhead is not homed", "[homing][toolhead]") {
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, false)) == "G28");
+    for (bool declared : {false, true}) {
+        CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, false, declared)) ==
+              "G28");
+    }
 }
 
-TEST_CASE("RehomeZ homes only Z when the toolhead is already homed", "[homing][toolhead]") {
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true)) == "G28 Z");
+TEST_CASE("RehomeZ homes only Z when homed and the config says where Z homes",
+          "[homing][toolhead]") {
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true, true)) == "G28 Z");
+}
+
+TEST_CASE("RehomeZ sends a full G28 when homed but nothing declares the Z home position",
+          "[homing][toolhead]") {
+    // A probe that is the Z endstop would home Z wherever the head stands.
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::RehomeZ, true, false)) == "G28");
+}
+
+TEST_CASE("a Z home position is declared by safe_z_home or homing_override only",
+          "[homing][toolhead]") {
+    const auto declared = [](std::initializer_list<const char*> names) {
+        nlohmann::json objects = nlohmann::json::array();
+        for (const char* n : names) {
+            objects.push_back(n);
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        return helix::declares_z_home_position(hw);
+    };
+    CHECK(declared({"toolhead", "safe_z_home"}));
+    CHECK(declared({"toolhead", "homing_override"}));
+    CHECK_FALSE(declared({"toolhead", "probe", "bed_mesh"}));
 }
 
 TEST_CASE("the other policies keep their homing commands", "[homing][toolhead]") {
-    CHECK(helix::homing_gcode(helix::HomingPolicy::IfNeeded, true) == nullptr);
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::IfNeeded, false)) == "G28");
-    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::Always, true)) == "G28");
+    CHECK(helix::homing_gcode(helix::HomingPolicy::IfNeeded, true, false) == nullptr);
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::IfNeeded, false, false)) == "G28");
+    CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::Always, true, false)) == "G28");
 }
 
 TEST_CASE("ensure_homed_then's continuation is not refused as someone else's busy",
