@@ -69,3 +69,65 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
         contains "test-shell, test-telemetry-worker" "$(needs $job)"
     done
 }
+
+# scripts/ci-docs-only.sh: a docs-only push skips the build only over a base whose Build succeeded.
+docs_push_repo() { # <docs|code>: BEFORE is a code commit, HEAD changes docs or code
+    T="$BATS_TEST_TMPDIR/push"
+    mkdir -p "$T/src" "$T/docs" "$T/scripts"
+    cp "$SELECT" "$T/scripts/"
+    git -C "$T" init -q
+    echo a >"$T/src/a.cpp"
+    git -C "$T" add -A
+    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m base
+    BEFORE=$(git -C "$T" rev-parse HEAD)
+    if [ "$1" = docs ]; then echo p >"$T/docs/P.md"; else echo b >"$T/src/b.cpp"; fi
+    git -C "$T" add -A
+    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m push
+}
+
+# The fake gh prints $RUNS_REPLY (the script's --jq output shape) or fails when it is "ERR".
+decide() { # <reply>
+    export RUNS_REPLY="$1" GITHUB_REPOSITORY=o/r
+    mock_command_script fake-gh 'if [ "$RUNS_REPLY" = ERR ]; then exit 1; fi; [ -z "$RUNS_REPLY" ] || printf "%b\n" "$RUNS_REPLY"'
+    GH=fake-gh run bash -c 'cd "$1" && cp "$2" scripts/ci-docs-only.sh && bash scripts/ci-docs-only.sh "$3"' _ \
+        "$T" "$REPO_ROOT/scripts/ci-docs-only.sh" "$BEFORE"
+}
+
+@test "a docs-only push over a base whose Build succeeded skips the build" {
+    docs_push_repo docs
+    decide 'completed/success'
+    [ "$output" = true ] || fail "$output"
+}
+
+@test "a docs-only push builds when the base's Build failed, was cancelled, is running or never ran" {
+    docs_push_repo docs
+    for reply in 'completed/failure' 'completed/cancelled' 'in_progress/' 'queued/' ''; do
+        decide "$reply"
+        [ "$output" = false ] || fail "reply '$reply' gave $output"
+    done
+}
+
+@test "any unsuccessful Build run for the base builds, even beside a successful one" {
+    docs_push_repo docs
+    decide 'completed/success\ncompleted/failure'
+    [ "$output" = false ] || fail "$output"
+}
+
+@test "a failing API call builds" {
+    docs_push_repo docs
+    decide ERR
+    [ "$output" = false ] || fail "$output"
+}
+
+@test "a push that changes code builds without asking the API" {
+    docs_push_repo code
+    decide 'completed/success'
+    [ "$output" = false ] || fail "$output"
+}
+
+@test "a new branch's all-zero before builds" {
+    docs_push_repo docs
+    BEFORE=0000000000000000000000000000000000000000
+    decide 'completed/success'
+    [ "$output" = false ] || fail "$output"
+}

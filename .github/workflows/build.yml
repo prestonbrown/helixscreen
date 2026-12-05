@@ -49,7 +49,8 @@ env:
 
 jobs:
   # Decides whether the push touched only documentation, by the same rule as
-  # the land gate (scripts/gate_select.py docs-only). A docs-only push skips the
+  # the land gate (scripts/gate_select.py docs-only), and only over a base whose
+  # own Build run succeeded (scripts/ci-docs-only.sh). A docs-only push skips the
   # compile, test, macOS, Android and link jobs; the shell, plugin and telemetry
   # suites still run, and Code Quality runs the doc gates in its own workflow.
   # Only pushes qualify: a pull request always builds. The range is the whole
@@ -60,6 +61,9 @@ jobs:
     name: Detect docs-only push
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
     steps:
@@ -71,13 +75,11 @@ jobs:
       id: detect
       env:
         BEFORE: ${{ github.event.before }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         docs_only=false
-        if [ "${{ github.event_name }}" = push ] && [ -n "$BEFORE" ] \
-           && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
-           && git fetch --no-tags --depth=1 origin "$BEFORE" \
-           && git diff --name-only --no-renames "$BEFORE" HEAD > "$RUNNER_TEMP/changed.txt"; then
-          docs_only=$(python3 scripts/gate_select.py docs-only --changed-from "$RUNNER_TEMP/changed.txt") || docs_only=false
+        if [ "${{ github.event_name }}" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+          docs_only=$(scripts/ci-docs-only.sh "$BEFORE") || docs_only=false
         fi
         echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
         echo "docs_only=$docs_only"
