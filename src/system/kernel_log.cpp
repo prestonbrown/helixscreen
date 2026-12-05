@@ -15,6 +15,33 @@
 
 namespace helix::kernel_log {
 
+std::optional<double> stamp_seconds(std::string_view line) {
+    if (line.empty() || line[0] != '[')
+        return std::nullopt;
+    size_t i = 1;
+    while (i < line.size() && line[i] == ' ')
+        ++i;
+    const size_t int_start = i;
+    double seconds = 0.0;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9') {
+        seconds = seconds * 10.0 + static_cast<double>(line[i] - '0');
+        ++i;
+    }
+    if (i == int_start || i >= line.size() || line[i] != '.')
+        return std::nullopt;
+    ++i;
+    const size_t frac_start = i;
+    double scale = 0.1;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9') {
+        seconds += static_cast<double>(line[i] - '0') * scale;
+        scale *= 0.1;
+        ++i;
+    }
+    if (i == frac_start || i >= line.size() || line[i] != ']')
+        return std::nullopt;
+    return seconds;
+}
+
 std::string kmsg_record_to_line(const std::string& record) {
     // Continuation lines (" SUBSYSTEM=...") carry device metadata, not events.
     if (record.empty() || record.front() == ' ')

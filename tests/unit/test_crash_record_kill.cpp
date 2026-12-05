@@ -331,3 +331,92 @@ TEST_CASE("Kill record: whether a kill was the OOM killer's", "[crash][kill_reco
     ev.at_death = {4, 1};
     CHECK(cr::killed_by_oom(ev));
 }
+
+TEST_CASE("Kill record: a work function printed with its module or a description is still the "
+          "function",
+          "[crash][kill_record][oom_invocation]") {
+    auto with_workqueue = [](const std::string& wq) {
+        std::string log = usbnet_oom_report(30015);
+        const std::string built_in = "Workqueue: events usbnet_deferred_kevent\n";
+        log.replace(log.find(built_in), built_in.size(), wq + "\n");
+        return scan_kernel_log(log, 30015);
+    };
+    CHECK(with_workqueue("Workqueue: events usbnet_deferred_kevent [usbnet]")->function ==
+          "usbnet_deferred_kevent");
+    CHECK(with_workqueue("Workqueue: writeback wb_workfn (flush-8:0)")->function == "wb_workfn");
+}
+
+TEST_CASE("Kill record: a caller-id stamp is not part of the invoker",
+          "[crash][kill_record][oom_invocation]") {
+    const std::string log =
+        "[  812.100000][ T1234] kworker/0:1 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), "
+        "order=3, oom_score_adj=0\n"
+        "[  812.100001][ T1234] Workqueue: events usbnet_deferred_kevent\n"
+        "[  812.100500][ T1234] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
+    const auto inv = scan_kernel_log(log, 77);
+    REQUIRE(inv);
+    CHECK(inv->invoker == "kworker/0:1");
+    CHECK(inv->function == "usbnet_deferred_kevent");
+}
+
+TEST_CASE("Kill record: a report header too old to be our kill's is not credited to it",
+          "[crash][kill_record][oom_invocation]") {
+    // A report whose closing line never came, then, much later, a rate-limited
+    // kill of ours that logged only its closing line.
+    const std::string log =
+        "[  100.000000] python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=2, "
+        "oom_score_adj=0\n"
+        "[ 5000.000000] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
+    cr::OomReportScanner scanner(77);
+    std::istringstream in(log);
+    std::string line;
+    while (std::getline(in, line)) {
+        scanner.feed(line);
+    }
+    CHECK_FALSE(scanner.result());
+    CHECK(scanner.victim_killed());
+}
+
+TEST_CASE("Kill record: the scanner says whether the kernel logged killing the child",
+          "[crash][kill_record][oom_invocation]") {
+    cr::OomReportScanner ours(30015);
+    cr::OomReportScanner other(1442);
+    std::istringstream in(usbnet_oom_report(30015));
+    std::string line;
+    while (std::getline(in, line)) {
+        ours.feed(line);
+        other.feed(line);
+    }
+    CHECK(ours.victim_killed());
+    CHECK_FALSE(other.victim_killed());
+}
+
+TEST_CASE("Kill record: an OOM kill elsewhere during the run is not our cause of death",
+          "[crash][kill_record]") {
+    cr::KillEvidence ev;
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.oom_victim_logged = 0; // the log was readable and never named the child
+    CHECK_FALSE(cr::killed_by_oom(ev));
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_cause:unknown\n") != std::string::npos);
+    CHECK(r.find("kill_oom_victim_logged:0\n") != std::string::npos);
+
+    ev.oom_victim_logged = 1;
+    CHECK(cr::killed_by_oom(ev));
+    CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
+              .find("kill_cause:oom_kill_on_system\n") != std::string::npos);
+
+    ev.oom_victim_logged = -1; // unreadable log: the counters decide alone
+    CHECK(cr::killed_by_oom(ev));
+}
+
+TEST_CASE("Kill record: only a kill on the machine starts an OOM episode", "[crash][kill_record]") {
+    cr::KillEvidence ev;
+    ev.at_start = {3, 0};
+    ev.at_death = {3, 1};
+    CHECK(cr::killed_by_oom(ev));
+    CHECK_FALSE(cr::killed_by_system_oom(ev));
+    ev.at_death = {4, 1};
+    CHECK(cr::killed_by_system_oom(ev));
+}
