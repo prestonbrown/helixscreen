@@ -2625,6 +2625,7 @@
   <translation tag="Interface size. Applies after restart." pl="Rozmiar interfejsu. Działa po restarcie."/>
   <translation tag="Internal error: API not available" pl="Błąd wewnętrzny: API niedostępne"/>
   <translation tag="Internal error: no scan result" pl="Błąd wewnętrzny: brak wyniku skanowania"/>
+  <translation tag="Internet unreachable (gateway OK)"/>
   <translation tag="Interrupted" pl="Przerwano"/>
   <translation tag="Invalid Slot" pl="Nieprawidłowy slot"/>
   <translation tag="Invalid Tool" pl="Nieprawidłowe narzędzie"/>
@@ -3338,6 +3339,7 @@
   <translation tag="No color" pl="Brak koloru"/>
   <translation tag="No connection to the printer." pl="Brak połączenia z drukarką."/>
   <translation tag="No day limit" pl="Bez limitu dni"/>
+  <translation tag="No default gateway found"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." pl="Brak suszarki. Najlepiej przechowuj filament w szczelnym pudełku z pochłaniaczem wilgoci."/>
   <translation tag="No effects available" pl="Brak dostępnych efektów"/>
   <translation tag="No events queued" pl="Brak zdarzeń w kolejce"/>
@@ -3401,6 +3403,7 @@
   <translation tag="No prints this week" pl="Brak wydruków w tym tygodniu"/>
   <translation tag="No prints yet" pl="Jeszcze brak wydruków"/>
   <translation tag="No profiles available" pl="Brak dostępnych profili"/>
+  <translation tag="No reply from the gateway or the internet"/>
   <translation tag="No sensor fitted for this distance" pl="Brak czujnika dla tego dystansu"/>
   <translation tag="No sensors detected" pl="Nie wykryto czujników"/>
   <translation tag="No shared peaks" pl="Brak wspólnych szczytów"/>
@@ -5379,6 +5382,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." pl="Różnica się nie zmniejsza. Coś poza napięciem może na nią wpływać."/>
   <translation tag="The gateway cannot be the printer&apos;s own address." pl="Brama sieciowa nie może być adresem samej drukarki."/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." pl="Brama sieciowa nie może być adresem sieci ani rozgłoszeniowym podsieci."/>
+  <translation tag="The gateway does not answer ping, but the internet works"/>
   <translation tag="The gateway is not a valid address." pl="Brama sieciowa nie jest prawidłowym adresem."/>
   <translation tag="The gateway is not on the same subnet as the IP address." pl="Brama sieciowa nie jest w tej samej podsieci co adres IP."/>
   <translation tag="The head did not go back into its dock." pl="Głowica nie wróciła do doku."/>

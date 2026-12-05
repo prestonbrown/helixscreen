@@ -2709,6 +2709,7 @@ translations:
   Interface size. Applies after restart.: Taille de l'interface. Effectif après redémarrage.
   'Internal error: API not available': 'Erreur interne : API non disponible'
   'Internal error: no scan result': 'Erreur interne : aucun résultat de scan'
+  Internet unreachable (gateway OK): ''
   Interrupted: Interrompu
   Invalid Slot: 'Slot non valide'
   Invalid Tool: 'Outil non valide'
@@ -3435,6 +3436,7 @@ translations:
   No color: Aucune couleur
   No connection to the printer.: Pas de connexion à l'imprimante.
   No day limit: "Sans limite de jours"
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Aucun sécheur disponible. Stockez le filament dans une boîte étanche avec du dessiccant pour de meilleurs résultats.
   No effects available: Aucun effet disponible
   No events queued: Aucun événement en file
@@ -3495,6 +3497,7 @@ translations:
   No prints this week: Aucune impression cette semaine
   No prints yet: Aucune impression
   No profiles available: Aucun profil disponible
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "Aucun capteur installé pour cette distance"
   No sensors detected: Aucun capteur détecté
   No shared peaks: "Aucun pic commun"
@@ -5509,6 +5512,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "L'écart ne se réduit pas. Autre chose que la tension peut en être la cause."
   The gateway cannot be the printer's own address.: 'La passerelle ne peut pas être l''adresse de l''imprimante elle-même.'
   The gateway cannot be the subnet's network or broadcast address.: 'La passerelle ne peut pas être l''adresse réseau ou de diffusion du sous-réseau.'
+  The gateway does not answer ping, but the internet works: ''
   The gateway is not a valid address.: 'La passerelle n''est pas une adresse valide.'
   The gateway is not on the same subnet as the IP address.: 'La passerelle n''est pas dans le même sous-réseau que l''adresse IP.'
   The head did not go back into its dock.: 'La tête n''est pas retournée dans son dock.'

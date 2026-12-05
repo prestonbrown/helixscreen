@@ -2697,6 +2697,7 @@ translations:
   Interface size. Applies after restart.: Tamanho da interface. Aplica-se após reiniciar.
   'Internal error: API not available': 'Erro interno: API não disponível'
   'Internal error: no scan result': 'Erro interno: sem resultado de análise'
+  Internet unreachable (gateway OK): ''
   Interrupted: Interrompido
   Invalid Slot: 'Slot inválido'
   Invalid Tool: 'Ferramenta inválida'
@@ -3423,6 +3424,7 @@ translations:
   No color: Sem cor
   No connection to the printer.: Sem conexão com a impressora.
   No day limit: "Sem limite de dias"
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Nenhum secador disponível. Armazene o filamento em uma caixa seca selada com dessecante para melhores resultados.
   No effects available: Nenhum efeito disponível
   No events queued: Nenhum evento na fila
@@ -3483,6 +3485,7 @@ translations:
   No prints this week: Sem impressões esta semana
   No prints yet: Sem impressões ainda
   No profiles available: Nenhum perfil disponível
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "Nenhum sensor instalado para esta distância"
   No sensors detected: Nenhum sensor detectado
   No shared peaks: "Nenhum pico em comum"
@@ -5497,6 +5500,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "A diferença não está diminuindo. Algo além da tensão pode estar influindo."
   The gateway cannot be the printer's own address.: 'O gateway não pode ser o próprio endereço da impressora.'
   The gateway cannot be the subnet's network or broadcast address.: 'O gateway não pode ser o endereço de rede ou de broadcast da sub-rede.'
+  The gateway does not answer ping, but the internet works: ''
   The gateway is not a valid address.: 'O gateway não é um endereço válido.'
   The gateway is not on the same subnet as the IP address.: 'O gateway não está na mesma sub-rede que o endereço IP.'
   The head did not go back into its dock.: 'O cabeçote não voltou para a doca.'

@@ -19,7 +19,7 @@ using namespace helix;
 namespace {
 
 // Internal widget data stored in user_data. Each bar names its own subjects
-// "<prefix>_<i>_state" (0 pending, 1 active, 2 done) and "<prefix>_<i>_label",
+// "<prefix>_<i>_state" (0 pending, 1 active, 2 done, 3 failed) and "<prefix>_<i>_label",
 // which its step components and connectors bind; a bar's prefix is unique for
 // the life of the process, so two bars on screen never share a subject.
 struct StepProgressData {
@@ -287,7 +287,7 @@ int ui_step_progress_caption_step(const StepState* states, int step_count) {
         return -1;
     int last_completed = -1;
     for (int i = 0; i < step_count; i++) {
-        if (states[i] == StepState::Active)
+        if (states[i] == StepState::Active || states[i] == StepState::Failed)
             return i;
         if (states[i] == StepState::Completed)
             last_completed = i;
@@ -394,6 +394,14 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index) {
     if (!data)
         return;
     set_state_at(data, step_index, StepState::Completed);
+    refresh_caption(data);
+}
+
+void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
+    StepProgressData* data = data_for_step(widget, step_index);
+    if (!data)
+        return;
+    set_state_at(data, step_index, StepState::Failed);
     refresh_caption(data);
 }
 

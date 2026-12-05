@@ -2577,6 +2577,7 @@
   <translation tag="Interface size. Applies after restart." en="Interface size. Applies after restart."/>
   <translation tag="Internal error: API not available" en="Internal error: API not available"/>
   <translation tag="Internal error: no scan result" en="Internal error: no scan result"/>
+  <translation tag="Internet unreachable (gateway OK)" en="Internet unreachable (gateway OK)"/>
   <translation tag="Interrupted" en="Interrupted"/>
   <translation tag="Invalid Slot" en="Invalid Slot"/>
   <translation tag="Invalid Tool" en="Invalid Tool"/>
@@ -3290,6 +3291,7 @@
   <translation tag="No color" en="No color"/>
   <translation tag="No connection to the printer." en="No connection to the printer."/>
   <translation tag="No day limit" en="No day limit"/>
+  <translation tag="No default gateway found" en="No default gateway found"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." en="No dryer available. Store filament in a sealed dry box with desiccant for best results."/>
   <translation tag="No effects available" en="No effects available"/>
   <translation tag="No events queued" en="No events queued"/>
@@ -3353,6 +3355,7 @@
   <translation tag="No prints this week" en="No prints this week"/>
   <translation tag="No prints yet" en="No prints yet"/>
   <translation tag="No profiles available" en="No profiles available"/>
+  <translation tag="No reply from the gateway or the internet" en="No reply from the gateway or the internet"/>
   <translation tag="No sensor fitted for this distance" en="No sensor fitted for this distance"/>
   <translation tag="No sensors detected" en="No sensors detected"/>
   <translation tag="No shared peaks" en="No shared peaks"/>
@@ -5313,6 +5316,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." en="The gap is not closing. Something besides tension may be shaping it."/>
   <translation tag="The gateway cannot be the printer&apos;s own address." en="The gateway cannot be the printer&apos;s own address."/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." en="The gateway cannot be the subnet&apos;s network or broadcast address."/>
+  <translation tag="The gateway does not answer ping, but the internet works" en="The gateway does not answer ping, but the internet works"/>
   <translation tag="The gateway is not a valid address." en="The gateway is not a valid address."/>
   <translation tag="The gateway is not on the same subnet as the IP address." en="The gateway is not on the same subnet as the IP address."/>
   <translation tag="The head did not go back into its dock." en="The head did not go back into its dock."/>

@@ -2577,6 +2577,7 @@
   <translation tag="Interface size. Applies after restart." ja="インターフェースの大きさ。再起動後に適用されます。"/>
   <translation tag="Internal error: API not available" ja="内部エラー: API を利用できません"/>
   <translation tag="Internal error: no scan result" ja="内部エラー: スキャン結果がありません"/>
+  <translation tag="Internet unreachable (gateway OK)"/>
   <translation tag="Interrupted" ja="中断"/>
   <translation tag="Invalid Slot" ja="無効なスロット"/>
   <translation tag="Invalid Tool" ja="無効なツール"/>
@@ -3290,6 +3291,7 @@
   <translation tag="No color" ja="色なし"/>
   <translation tag="No connection to the printer." ja="プリンターに接続されていません。"/>
   <translation tag="No day limit" ja="日数制限なし"/>
+  <translation tag="No default gateway found"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." ja="乾燥機がありません。最良の結果を得るには、乾燥剤入りの密封ドライボックスにフィラメントを保管してください。"/>
   <translation tag="No effects available" ja="利用可能なエフェクトがありません"/>
   <translation tag="No events queued" ja="キューにイベントはありません"/>
@@ -3353,6 +3355,7 @@
   <translation tag="No prints this week" ja="今週の印刷なし"/>
   <translation tag="No prints yet" ja="印刷履歴なし"/>
   <translation tag="No profiles available" ja="利用可能なプロファイルがありません"/>
+  <translation tag="No reply from the gateway or the internet"/>
   <translation tag="No sensor fitted for this distance" ja="この距離用のセンサーが取り付けられていません"/>
   <translation tag="No sensors detected" ja="センサーが検出されませんでした"/>
   <translation tag="No shared peaks" ja="共通のピークなし"/>
@@ -5313,6 +5316,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." ja="差が縮まりません。張力以外の何かが影響している可能性があります。"/>
   <translation tag="The gateway cannot be the printer&apos;s own address." ja="ゲートウェイにプリンター自身のアドレスは使用できません。"/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." ja="ゲートウェイにサブネットのネットワークアドレスまたはブロードキャストアドレスは使用できません。"/>
+  <translation tag="The gateway does not answer ping, but the internet works"/>
   <translation tag="The gateway is not a valid address." ja="ゲートウェイが有効なアドレスではありません。"/>
   <translation tag="The gateway is not on the same subnet as the IP address." ja="ゲートウェイがIPアドレスと同じサブネットにありません。"/>
   <translation tag="The head did not go back into its dock." ja="ヘッドがドックに戻りませんでした。"/>

@@ -2583,6 +2583,7 @@
   <translation tag="Interface size. Applies after restart." fr="Taille de l&apos;interface. Effectif après redémarrage."/>
   <translation tag="Internal error: API not available" fr="Erreur interne : API non disponible"/>
   <translation tag="Internal error: no scan result" fr="Erreur interne : aucun résultat de scan"/>
+  <translation tag="Internet unreachable (gateway OK)"/>
   <translation tag="Interrupted" fr="Interrompu"/>
   <translation tag="Invalid Slot" fr="Slot non valide"/>
   <translation tag="Invalid Tool" fr="Outil non valide"/>
@@ -3296,6 +3297,7 @@
   <translation tag="No color" fr="Aucune couleur"/>
   <translation tag="No connection to the printer." fr="Pas de connexion à l&apos;imprimante."/>
   <translation tag="No day limit" fr="Sans limite de jours"/>
+  <translation tag="No default gateway found"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." fr="Aucun sécheur disponible. Stockez le filament dans une boîte étanche avec du dessiccant pour de meilleurs résultats."/>
   <translation tag="No effects available" fr="Aucun effet disponible"/>
   <translation tag="No events queued" fr="Aucun événement en file"/>
@@ -3359,6 +3361,7 @@
   <translation tag="No prints this week" fr="Aucune impression cette semaine"/>
   <translation tag="No prints yet" fr="Aucune impression"/>
   <translation tag="No profiles available" fr="Aucun profil disponible"/>
+  <translation tag="No reply from the gateway or the internet"/>
   <translation tag="No sensor fitted for this distance" fr="Aucun capteur installé pour cette distance"/>
   <translation tag="No sensors detected" fr="Aucun capteur détecté"/>
   <translation tag="No shared peaks" fr="Aucun pic commun"/>
@@ -5319,6 +5322,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." fr="L&apos;écart ne se réduit pas. Autre chose que la tension peut en être la cause."/>
   <translation tag="The gateway cannot be the printer&apos;s own address." fr="La passerelle ne peut pas être l&apos;adresse de l&apos;imprimante elle-même."/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." fr="La passerelle ne peut pas être l&apos;adresse réseau ou de diffusion du sous-réseau."/>
+  <translation tag="The gateway does not answer ping, but the internet works"/>
   <translation tag="The gateway is not a valid address." fr="La passerelle n&apos;est pas une adresse valide."/>
   <translation tag="The gateway is not on the same subnet as the IP address." fr="La passerelle n&apos;est pas dans le même sous-réseau que l&apos;adresse IP."/>
   <translation tag="The head did not go back into its dock." fr="La tête n&apos;est pas retournée dans son dock."/>

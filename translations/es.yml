@@ -2697,6 +2697,7 @@ translations:
   Interface size. Applies after restart.: Tamaño de la interfaz. Se aplica tras reiniciar.
   'Internal error: API not available': 'Error interno: API no disponible'
   'Internal error: no scan result': 'Error interno: sin resultado de escaneo'
+  Internet unreachable (gateway OK): ''
   Interrupted: Interrumpido
   Invalid Slot: 'Ranura no válida'
   Invalid Tool: 'Herramienta no válida'
@@ -3423,6 +3424,7 @@ translations:
   No color: Sin color
   No connection to the printer.: Sin conexión con la impresora.
   No day limit: "Sin límite de días"
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Sin secador disponible. Almacena el filamento en una caja seca sellada con desecante para mejores resultados.
   No effects available: No hay efectos disponibles
   No events queued: No hay eventos en cola
@@ -3483,6 +3485,7 @@ translations:
   No prints this week: Sin impresiones esta semana
   No prints yet: Sin impresiones aún
   No profiles available: No hay perfiles disponibles
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "No hay sensor instalado para esta distancia"
   No sensors detected: No se detectaron sensores
   No shared peaks: "Sin picos comunes"
@@ -5497,6 +5500,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "La diferencia no se cierra. Algo distinto de la tensión puede estar influyendo."
   The gateway cannot be the printer's own address.: 'La puerta de enlace no puede ser la propia dirección de la impresora.'
   The gateway cannot be the subnet's network or broadcast address.: 'La puerta de enlace no puede ser la dirección de red ni la de difusión de la subred.'
+  The gateway does not answer ping, but the internet works: ''
   The gateway is not a valid address.: 'La puerta de enlace no es una dirección válida.'
   The gateway is not on the same subnet as the IP address.: 'La puerta de enlace no está en la misma subred que la dirección IP.'
   The head did not go back into its dock.: 'El cabezal no volvió a su base.'
