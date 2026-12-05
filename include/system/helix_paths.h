@@ -158,6 +158,15 @@ std::string xdg_data_home();
 std::string dirname(const std::string& path);
 
 /**
+ * @brief @p path with a leading "~" or "~/" replaced by @p home, as Python's
+ *        Path.expanduser() reads it for the current user (Moonraker's config does)
+ *
+ * Unchanged when @p home is empty or the path starts with anything else, a
+ * "~user" or "$HOME" among them: Moonraker expands neither for its own user.
+ */
+std::string expand_home(const std::string& path, const std::string& home);
+
+/**
  * @brief Strip trailing slashes but keep a lone "/".
  *
  * Converges on update_checker.cpp strip_trailing_slashes (the loop form, which

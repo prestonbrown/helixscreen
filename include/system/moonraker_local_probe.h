@@ -121,6 +121,16 @@ std::vector<std::string> listeners_on_port(uint16_t port);
  */
 std::vector<ProcMatch> select_moonraker_processes(const std::vector<ProcMatch>& candidates);
 
+/**
+ * @brief Whether @p cmdline (NULs collapsed to spaces) runs Moonraker itself
+ *
+ * moonruster as the program, a `moonraker.py` or `moonraker` script as the
+ * program or its interpreter's script, or `-m moonraker`. A companion whose name
+ * starts with "moonraker" (moonraker-obico, moonraker-telegram-bot) is not one,
+ * nor is any process that only names moonraker.conf in its arguments.
+ */
+bool is_moonraker_server(const std::string& cmdline);
+
 /// Every process under @p proc_root with a non-empty cmdline (kernel threads
 /// have none). Empty on a system without /proc.
 std::vector<ProcMatch> read_process_table(const std::string& proc_root = "/proc");

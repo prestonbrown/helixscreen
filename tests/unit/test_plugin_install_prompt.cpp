@@ -519,7 +519,36 @@ namespace {
 struct SelfHealFixture : PromptFixture {
     SelfHealFixture() {
         PluginSelfHealTestAccess::set_ran_this_start(false);
+        // No Moonraker process the check can see, until run_moonraker() starts one.
+        PluginSelfHealTestAccess::set_proc_root(proc_root());
         set_restart_exit(0);
+    }
+
+    ~SelfHealFixture() {
+        PluginSelfHealTestAccess::set_proc_root("/proc");
+    }
+
+    std::string proc_root() const {
+        return scripts.root + "/proc";
+    }
+
+    /// A Moonraker process, pid 273, that started @p start_ticks after boot.
+    void run_moonraker(const char* start_ticks) {
+        using namespace std::string_literals;
+        std::filesystem::create_directories(proc_root() + "/273");
+        std::ofstream(proc_root() + "/273/cmdline", std::ios::binary)
+            << "python\0/home/pi/moonraker/moonraker/moonraker.py\0"s;
+        std::ofstream(proc_root() + "/273/stat") << moonraker_stat(start_ticks);
+    }
+
+    static std::string moonraker_stat(const char* start_ticks) {
+        return std::string("273 (python) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 ") + start_ticks +
+               " 1000 500";
+    }
+
+    /// The next --restart-moonraker starts a new Moonraker process at @p start_ticks.
+    void restart_starts_moonraker(const char* start_ticks) {
+        std::ofstream(scripts.root + "/next_stat") << moonraker_stat(start_ticks);
     }
 
     void ship(const char* bundled, int relink_exit) {
@@ -527,8 +556,10 @@ struct SelfHealFixture : PromptFixture {
             << "import os\n\nPLUGIN_VERSION = \"" << bundled << "\"\n";
         scripts.write_script("printf '%s\\n' \"$*\" >> '" + calls_path() + "'\n" +
                              "[ \"$2\" = --relink ] && exit " + std::to_string(relink_exit) +
-                             "\n[ \"$1\" = --restart-moonraker ] && exit $(cat '" + scripts.root +
-                             "/restart_exit')\nexit 0");
+                             "\nif [ \"$1\" = --restart-moonraker ]; then\n" + "  [ ! -e '" +
+                             scripts.root + "/next_stat' ] || mv '" + scripts.root +
+                             "/next_stat' '" + proc_root() + "/273/stat'\n" + "  exit $(cat '" +
+                             scripts.root + "/restart_exit')\nfi\nexit 0");
     }
 
     void set_restart_exit(int code) {
@@ -973,6 +1004,36 @@ TEST_CASE_METHOD(SelfHealFixture,
     set_restart_exit(3);
     next_start();
     CHECK(restarts() == 4);
+}
+
+TEST_CASE_METHOD(SelfHealFixture,
+                 "a restart that kept Moonraker's process is asked again until a new one runs "
+                 "the old plugin (#2252)",
+                 "[plugin_installer][print_select][self_heal][2252]") {
+    ship("1.2.0", 0);
+    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", "1"); // the mock reports 1.0.1
+    auto next_start = [this]() {
+        PluginSelfHealTestAccess::set_ran_this_start(false);
+        set_plugin_installed(false);
+        run_plugin_probe();
+        settle();
+    };
+    run_moonraker("100");
+
+    // The script says Moonraker restarted, but the same process still runs.
+    set_restart_exit(3);
+    run_plugin_probe();
+    settle();
+    REQUIRE(restarts() == 1);
+    next_start();
+    REQUIRE(restarts() == 2);
+
+    // The restart brings up a new process, which still runs the old plugin: final.
+    restart_starts_moonraker("900");
+    next_start();
+    REQUIRE(restarts() == 3);
+    next_start();
+    CHECK(restarts() == 3);
 }
 
 TEST_CASE_METHOD(SelfHealFixture,

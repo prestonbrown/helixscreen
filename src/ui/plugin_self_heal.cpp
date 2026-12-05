@@ -33,9 +33,11 @@ constexpr uint32_t kUrlRecheckMs = 500;
 constexpr const char* kPrefRestartedForBundled = "/plugin_self_heal/restarted_for_bundled";
 constexpr const char* kPrefRestartedForReported = "/plugin_self_heal/restarted_for_reported";
 constexpr const char* kPrefRelinkedFor = "/plugin_self_heal/relinked_for";
+constexpr const char* kPrefRestartedMoonraker = "/plugin_self_heal/restarted_moonraker";
 } // namespace
 
 bool PluginSelfHeal::ran_this_start_ = false;
+std::string PluginSelfHeal::proc_root_ = "/proc";
 
 PluginSelfHeal::PluginSelfHeal(PrinterState& printer_state, HelixPluginInstaller& installer,
                                ScreenProbe screen)
@@ -101,7 +103,9 @@ void PluginSelfHeal::on_plugin_reported() {
     auto tok = lifetime_.token();
     http::HttpExecutor::slow().submit([this, tok, script]() {
         const PluginLinkCheck link = relink_plugin(script, kRelinkTimeoutSeconds);
-        tok.defer("PluginSelfHeal::relinked", [this, link]() { act(true, link); });
+        std::string process = moonraker_process_identity(proc_root_);
+        tok.defer("PluginSelfHeal::relinked",
+                  [this, link, process = std::move(process)]() { act(true, link, process); });
     });
 }
 
@@ -111,7 +115,7 @@ void PluginSelfHeal::log_keeping_newer(const std::string& reported, const std::s
                  reported, bundled);
 }
 
-void PluginSelfHeal::act(bool local, PluginLinkCheck link) {
+void PluginSelfHeal::act(bool local, PluginLinkCheck link, const std::string& moonraker_process) {
     checking_ = false;
     // A link of ours means the user installed the plugin: one that reads as
     // absent failed to load, which this check repairs, so offering an install
@@ -126,6 +130,7 @@ void PluginSelfHeal::act(bool local, PluginLinkCheck link) {
     facts.bundled_version = installer_.bundled_plugin_version();
     facts.plugin_file = installer_.bundled_plugin_file();
     facts.job_holds = job_holds_machine(printer_state_.print_state().get_print_lifecycle());
+    facts.moonraker_process = moonraker_process;
     facts.memory = load_memory();
 
     const PluginSelfHealStep step = decide_plugin_self_heal(facts);
@@ -145,8 +150,8 @@ void PluginSelfHeal::act(bool local, PluginLinkCheck link) {
             return;
         }
         spdlog::warn("[PluginSelfHeal] Moonraker still runs HelixPrint plugin {} after a restart "
-                     "for this app's {}; not restarting again until either version changes. "
-                     "Check which helix_print.py Moonraker loads",
+                     "for this app's {}; not restarting again until either version or the "
+                     "Moonraker process changes. Check which helix_print.py Moonraker loads",
                      facts.reported_version, facts.bundled_version);
         return;
     case PluginSelfHealStep::Nothing:
@@ -227,9 +232,16 @@ void PluginSelfHeal::restart_moonraker() {
     // restart rather than taking the one seen here.
     auto tok = lifetime_.token();
     http::HttpExecutor::slow().submit([this, tok, script]() {
+        // Read around the script, not when the restart was decided: a job can hold
+        // it off for hours, and Moonraker may restart on its own meanwhile.
+        std::string before = moonraker_process_identity(proc_root_);
         const PluginRestartOutcome outcome =
             restart_moonraker_for_plugin(script, kRestartTimeoutSeconds);
-        tok.defer("PluginSelfHeal::restarted", [this, outcome]() { on_restarted(outcome); });
+        std::string after = moonraker_process_identity(proc_root_);
+        tok.defer("PluginSelfHeal::restarted",
+                  [this, outcome, before = std::move(before), after = std::move(after)]() {
+                      on_restarted(outcome, before, after);
+                  });
     });
 }
 
@@ -239,6 +251,7 @@ PluginSelfHealMemory PluginSelfHeal::load_memory() {
     memory.restarted_for_bundled = config->get<std::string>(kPrefRestartedForBundled, "");
     memory.restarted_for_reported = config->get<std::string>(kPrefRestartedForReported, "");
     memory.relinked_for = config->get<std::string>(kPrefRelinkedFor, "");
+    memory.restarted_moonraker = config->get<std::string>(kPrefRestartedMoonraker, "");
     return memory;
 }
 
@@ -249,14 +262,23 @@ void PluginSelfHeal::remember(const PluginSelfHealFacts& facts, bool restart_fin
         config->set<std::string>(kPrefRestartedForBundled, memory.restarted_for_bundled);
         config->set<std::string>(kPrefRestartedForReported, memory.restarted_for_reported);
         config->set<std::string>(kPrefRelinkedFor, memory.relinked_for);
+        config->set<std::string>(kPrefRestartedMoonraker, memory.restarted_moonraker);
         config->save();
     }
 }
 
-void PluginSelfHeal::on_restarted(PluginRestartOutcome outcome) {
-    if (plugin_restart_finished(outcome, !restart_facts_.reported_version.empty())) {
+void PluginSelfHeal::on_restarted(PluginRestartOutcome outcome, const std::string& process_before,
+                                  const std::string& process_after) {
+    if (plugin_restart_finished(outcome, !restart_facts_.reported_version.empty(), process_before,
+                                process_after)) {
         restart_facts_.memory = load_memory();
+        restart_facts_.moonraker_process = process_after;
         remember(restart_facts_, true);
+    } else if (outcome == PluginRestartOutcome::NeedsManual && !process_before.empty() &&
+               process_before == process_after) {
+        spdlog::warn("[PluginSelfHeal] Moonraker kept the same process through the restart for "
+                     "the HelixPrint plugin, so it never read the new file; the next start "
+                     "tries again");
     }
     switch (outcome) {
     case PluginRestartOutcome::Restarted:

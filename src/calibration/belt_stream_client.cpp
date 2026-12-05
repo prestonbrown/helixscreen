@@ -91,7 +91,9 @@ int counter_delta(int raw, int& previous) {
 /// socket() + connect() to a UDS path. Returns -1 on failure, errno preserved.
 int connect_uds(const std::string& path) {
     sockaddr_un addr{};
-    if (!fill_sockaddr(BeltStreamClient::expand_home(path, helix::paths::home()), addr)) {
+    // Moonraker's klippy_uds_address may be written "~/printer_data/...", which
+    // Moonraker expands itself but connect() does not.
+    if (!fill_sockaddr(helix::paths::expand_home(path, helix::paths::home()), addr)) {
         errno = ENAMETOOLONG;
         return -1;
     }
@@ -134,13 +136,6 @@ std::string BeltStreamClient::endpoint_for_chip(const std::string& accel_chip) {
 
 std::string BeltStreamClient::sensor_key_for_chip(const std::string& accel_chip) {
     return last_token(accel_chip);
-}
-
-std::string BeltStreamClient::expand_home(const std::string& path, const std::string& home) {
-    if (home.empty() || path.rfind("~/", 0) != 0) {
-        return path;
-    }
-    return home + path.substr(1);
 }
 
 bool BeltStreamClient::socket_reachable(const std::string& socket_path) {
