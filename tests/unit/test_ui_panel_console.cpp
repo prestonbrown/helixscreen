@@ -432,3 +432,89 @@ TEST_CASE_METHOD(ConsoleOverlayFx,
     CHECK(toasts.seen[0].find("Unknown command: BOGUS") != std::string::npos);
     CHECK_FALSE(any_line_contains(console_lines(root), "Still running"));
 }
+
+namespace {
+
+/// The newest tappable command line that lies wholly inside the visible log.
+lv_obj_t* visible_command_line(lv_obj_t* container) {
+    lv_area_t view;
+    lv_obj_get_coords(container, &view);
+    for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(container)) - 1; i >= 0; --i) {
+        lv_obj_t* row = lv_obj_get_child(container, i);
+        lv_area_t a;
+        lv_obj_get_coords(row, &a);
+        if (lv_obj_is_clickable(row) && a.y1 >= view.y1 && a.y2 <= view.y2) {
+            return row;
+        }
+    }
+    return nullptr;
+}
+
+struct VirtualPointer {
+    VirtualPointer() {
+        UITest::init(lv_screen_active());
+    }
+    ~VirtualPointer() {
+        UITest::cleanup();
+    }
+};
+
+/// Every scroll offset @p container passes through while this is alive, so a
+/// jump shows even when a newer line pulls the log back to the bottom later.
+struct ScrollTrace {
+    lv_obj_t* container;
+    std::vector<int32_t> offsets;
+    explicit ScrollTrace(lv_obj_t* c) : container(c) {
+        lv_obj_add_event_cb(container, on_scroll, LV_EVENT_SCROLL, this);
+    }
+    ~ScrollTrace() {
+        lv_obj_remove_event_cb_with_user_data(container, on_scroll, this);
+    }
+    static void on_scroll(lv_event_t* e) {
+        auto* self = static_cast<ScrollTrace*>(lv_event_get_user_data(e));
+        self->offsets.push_back(lv_obj_get_scroll_y(self->container));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ConsoleOverlayFx,
+                 "Console: tapping a sent command leaves the log where it was (#2270)",
+                 "[ui][console_overlay][console]") {
+    lv_obj_t* root = open();
+    for (int i = 0; i < 24; ++i) {
+        type_and_send(root, ("M117 line " + std::to_string(i)).c_str());
+    }
+    process_lvgl(600);
+    // Drawn once, as on screen: LVGL restyles a widget for a state change only
+    // after the widget has been rendered.
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(nullptr);
+    lv_obj_t* container = named(root, "console_container");
+    const int32_t bottom = lv_obj_get_scroll_y(container);
+    // The log overflows and sits on its newest line, timestamped (a spangroup per line).
+    REQUIRE(bottom > 100);
+    lv_obj_t* line = visible_command_line(container);
+    REQUIRE(line != nullptr);
+    REQUIRE(lv_obj_check_type(line, &lv_spangroup_class));
+
+    VirtualPointer pointer;
+    ScrollTrace trace(container);
+    lv_area_t a;
+    lv_obj_get_coords(line, &a);
+    // Each step runs the layout pass the next frame would, so a size change the
+    // press set off shows up before the check, not at some later frame.
+    REQUIRE(UITest::press_at((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2));
+    REQUIRE(lv_obj_has_state(line, LV_STATE_PRESSED));
+    lv_obj_update_layout(container);
+    CHECK(trace.offsets.empty());
+    CHECK(lv_obj_get_scroll_y(container) == bottom);
+
+    REQUIRE(UITest::release());
+    lv_obj_update_layout(container);
+    process_lvgl(100);
+    CHECK(trace.offsets.empty());
+    CHECK(lv_obj_get_scroll_y(container) == bottom);
+    CHECK(std::string(lv_textarea_get_text(named(root, "gcode_input"))).rfind("M117 line ", 0) ==
+          0);
+}
