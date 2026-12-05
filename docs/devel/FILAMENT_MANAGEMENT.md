@@ -3297,7 +3297,7 @@ AMS panel env badges          AmsEnvironmentOverlay (Tabs / Single)
 | `allows_during_print` | bool | Can the cycle run while printing |
 | `current_temp_c` | float | Current chamber temperature (°C) |
 | `target_temp_c` | float | Target setpoint (°C, 0 = off) |
-| `duration_min` / `remaining_min` | int | Session length and countdown, minutes |
+| `duration_min` / `remaining_min` | int | Session length and countdown, minutes. `remaining_min` 0 is a time left the dryer does not report: `known_remaining_min()` reads it as -1, and every surface (status line, unit chip, home dryer widget, progress) shows no time for it |
 | `fan_pct` | int | Current fan speed, 0-100 |
 | `min_temp_c` / `max_temp_c` / `max_duration_min` | float / float / int | Hardware limits. The overlay clamps both the keypad and the Start command to exactly these |
 | `supports_fan_control` | bool | Can fan speed be set independently |

@@ -952,8 +952,20 @@ const char* const kConsoleDryStart = "// MMU filament drying cycle started:\n"
 const nlohmann::json kAllGatesDrying = {{"drying_state", {"active", "active", "active", "active"}}};
 const nlohmann::json kNoGateDrying = {{"drying_state", {"", "", "", ""}}};
 
+/// The read-only MMU_HEATER sends: no STOP, TEMP or DRY, whatever unit or gates they name.
+std::vector<std::string> heater_query_sends(const std::vector<std::string>& gcodes) {
+    std::vector<std::string> out;
+    for (const auto& g : gcodes) {
+        if (g.rfind("MMU_HEATER", 0) == 0 && g.find("STOP=") == std::string::npos &&
+            g.find("TEMP=") == std::string::npos && g.find("DRY=") == std::string::npos) {
+            out.push_back(g);
+        }
+    }
+    return out;
+}
+
 int heater_queries(const std::vector<std::string>& gcodes) {
-    return static_cast<int>(std::count(gcodes.begin(), gcodes.end(), "MMU_HEATER"));
+    return static_cast<int>(heater_query_sends(gcodes).size());
 }
 } // namespace
 
@@ -996,9 +1008,10 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described shows no time 
     HappyHareTestAccess::dryer_info(helper).supported = true;
     std::time_t wall = 1'000'000;
     helper.test_set_clock([&wall] { return wall; });
-    // HelixScreen's own earlier cycle, finished at the printer.
+    // HelixScreen's own earlier cycle, finished at the printer an hour later.
     REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
     helper.test_parse_mmu_state(kAllGatesDrying);
+    wall += 3600;
     helper.test_parse_mmu_state(kNoGateDrying);
     helper.clear_captured_gcodes();
 
@@ -1088,6 +1101,139 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare that publishes drying is never asked f
     helper.test_parse_mmu_state({{"action", "Idle"}});
     helix::ui::UpdateQueue::instance().drain();
     CHECK(heater_queries(helper.captured_gcodes) == 0);
+}
+
+TEST_CASE_METHOD(HhFourGates, "Happy Hare report missing a value keeps HelixScreen's own",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    std::time_t wall = 1'000'000;
+    helper.test_set_clock([&wall] { return wall; });
+    REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    // Per-gate heaters with one gate waiting: Happy Hare names no length and no end.
+    helper.feed_console("// MMU filament drying cycle started:\n"
+                        "// Drying filaments in gates: 0,1\n"
+                        "// Per-gate dryer mode (max concurrent heaters: 1). Humidity target "
+                        "20.0%\n"
+                        "// Gate 0: Drying PLA 41.0\xC2\xB0"
+                        "C (target 50.0\xC2\xB0"
+                        "C), 1 hour 29 minutes remaining\n"
+                        "// Gate 1: (queued waiting for heater slot, target 50.0\xC2\xB0"
+                        "C)");
+    const DryerInfo d = helper.get_dryer_info(0);
+    CHECK(d.remaining_min == 90);
+    CHECK(d.duration_min == 90);
+    CHECK(d.cycle_humidity_target == 20.0f);
+}
+
+TEST_CASE_METHOD(HhFourGates, "Happy Hare report with only its opening line describes nothing",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    std::time_t wall = 1'000'000;
+    helper.test_set_clock([&wall] { return wall; });
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    helper.feed_console("// MMU is in filament drying cycle:\n"
+                        "// Drying filaments in gates: 0,1,2,3");
+    wall += 5;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 1);
+}
+
+TEST_CASE_METHOD(HhFourGates, "Happy Hare query that fails to send is tried once more",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    std::time_t wall = 1'000'000;
+    helper.test_set_clock([&wall] { return wall; });
+    helper.fail_gcode = "MMU_HEATER";
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    for (int i = 0; i < 4; ++i) {
+        wall += 5;
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(heater_queries(helper.captured_gcodes) == 2);
+}
+
+TEST_CASE_METHOD(HhFourGates, "HelixScreen's own restart survives the old cycle's end",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    std::time_t wall = 1'000'000;
+    helper.test_set_clock([&wall] { return wall; });
+    REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
+    helper.test_parse_mmu_state(kAllGatesDrying);
+
+    // A restart: stop, then start at once. The old cycle's end reaches the screen after.
+    REQUIRE(helper.stop_drying(0).success());
+    REQUIRE(helper.start_drying(55.0f, 60, -1, 0).success());
+    helper.feed_console("// Cancelled drying cycle");
+    helper.test_parse_mmu_state(kNoGateDrying);
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    CHECK(helper.get_dryer_info(0).remaining_min == 60);
+    CHECK(helper.get_dryer_info(0).duration_min == 60);
+
+    // A cycle that ends once the restart has settled still ends.
+    wall += 60;
+    helper.test_parse_mmu_state(kNoGateDrying);
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    CHECK(helper.get_dryer_info(0).remaining_min == 0);
+    CHECK(helper.get_dryer_info(0).duration_min == 0);
+}
+
+namespace {
+/// Two four-gate units, each with its own heater, both drying a cycle started elsewhere.
+struct HhTwoUnitsDrying : HhHelper {
+    std::time_t wall = 1'000'000;
+    HhTwoUnitsDrying() {
+        helper.initialize_test_gates_multi({4, 4});
+        HappyHareTestAccess::dryer_info(helper).supported = true;
+        helper.test_set_clock([this] { return wall; });
+        helper.test_parse_mmu_state(
+            {{"drying_state",
+              {"active", "active", "active", "active", "active", "active", "active", "active"}}});
+    }
+    void settle() {
+        wall += 5;
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
+std::string unit_report(const char* gates) {
+    return std::string("// MMU is in filament drying cycle:\n// Drying filaments in gates: ") +
+           gates + "\n// Cycle time: 2 hours (remaining: 1 hour)";
+}
+} // namespace
+
+TEST_CASE_METHOD(HhTwoUnitsDrying, "Happy Hare asks each unit drying undescribed",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    settle();
+    const auto sends = heater_query_sends(helper.captured_gcodes);
+    REQUIRE(sends.size() == 2);
+    CHECK(sends[0] != sends[1]);
+}
+
+TEST_CASE_METHOD(HhTwoUnitsDrying, "Happy Hare end line on two drying units asks the one left",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    helper.feed_console(unit_report("0,1,2,3"));
+    helper.feed_console(unit_report("4,5,6,7"));
+    settle();
+    REQUIRE(heater_queries(helper.captured_gcodes) == 0);
+    REQUIRE(helper.get_dryer_info(1).remaining_min > 0);
+
+    // The line names no unit; the next frame says unit 0's cycle is the one that ended.
+    helper.feed_console("// Drying cycle terminated because humidity goal 25.0% reached");
+    CHECK(helper.get_dryer_info(1).remaining_min == 0);
+    helper.test_parse_mmu_state({{"drying_state",
+                                  {"complete", "complete", "complete", "complete", "active",
+                                   "active", "active", "active"}}});
+    settle();
+    const auto sends = heater_query_sends(helper.captured_gcodes);
+    REQUIRE(sends.size() == 1);
+    CHECK((sends[0].find("UNIT=1") != std::string::npos ||
+           sends[0].find("GATES=4,5,6,7") != std::string::npos));
+    helper.feed_console(unit_report("4,5,6,7"));
+    CHECK(helper.get_dryer_info(1).remaining_min == 60);
 }
 
 TEST_CASE_METHOD(HhFourGatesWithClient, "Happy Hare drying report arrives through the console",

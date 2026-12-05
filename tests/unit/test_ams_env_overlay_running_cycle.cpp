@@ -247,6 +247,37 @@ TEST_CASE_METHOD(RunningCycleFixture,
     CHECK(input_text("humidity_target_input") == "15");
 }
 
+TEST_CASE_METHOD(RunningCycleFixture,
+                 "A restart with no known time left is refused before anything stops",
+                 "[ams][dryer][overlay][dryer_cycle]") {
+    auto* backend = show(false, false, false);
+    backend->duration_min = 0;
+    backend->remaining_min = 0;
+    get_ams_environment_overlay().refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    type_temp_55();
+    press_apply();
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(backend->stops == 0);
+    CHECK(backend->starts.empty());
+}
+
+TEST_CASE_METHOD(RunningCycleFixture, "A finished cycle's humidity target is not the next start's",
+                 "[ams][dryer][overlay][dryer_cycle]") {
+    auto* backend = show(false, false, false);
+    backend->humidity_capable = true;
+    backend->humidity_target = 15.0f;
+    get_ams_environment_overlay().refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(input_text("humidity_target_input") == "15");
+
+    backend->active = false;
+    backend->humidity_target.reset();
+    get_ams_environment_overlay().refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(input_text("humidity_target_input").empty());
+}
+
 TEST_CASE_METHOD(RunningCycleFixture, "A cycle that starts while the page is open fills the fields",
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);

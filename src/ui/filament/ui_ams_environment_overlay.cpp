@@ -906,6 +906,12 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // second of them entering it.
     // While a cycle runs the fields show it: filled when it starts (or when the page
     // opens on one) and kept current until the user edits a value.
+    // The humidity target a finished cycle left in its field applied to that cycle only.
+    if (cycle_was_active_ && !dryer.active && humidity_target_input_ &&
+        !cycle_humidity_text_.empty() &&
+        cycle_humidity_text_ == lv_textarea_get_text(humidity_target_input_)) {
+        lv_textarea_set_text(humidity_target_input_, "");
+    }
     if (dryer.supported) {
         populate_presets();
         if (dryer.active && (!cycle_was_active_ || !dryer_inputs_edited_)) {
@@ -1345,6 +1351,11 @@ void AmsEnvironmentOverlay::handle_apply() {
         // An untouched duration restarts on what is left, never on the whole session.
         request.duration_min = dryer.remaining_min > 0 ? dryer.remaining_min : dryer.duration_min;
     }
+    // Neither typed nor reported: a restart would stop the cycle and then be refused.
+    if (request.duration_min <= 0) {
+        NOTIFY_WARNING("{}", lv_tr("Invalid duration"));
+        return;
+    }
 
     // The cycle's own target shows in the field; only a different one needs a restart.
     const bool humidity_changed =
@@ -1388,6 +1399,10 @@ void AmsEnvironmentOverlay::restart_cycle(const DryingRequest& request) {
     AmsBackend* backend = AmsState::instance().get_backend();
     IDryer* const drier = backend ? backend->as<IDryer>() : nullptr;
     if (!drier) {
+        return;
+    }
+    if (request.duration_min <= 0) {
+        NOTIFY_WARNING("{}", lv_tr("Invalid duration"));
         return;
     }
     spdlog::info("[AmsEnvironmentOverlay] Restarting drying: {}°C for {}min", request.temp_c,

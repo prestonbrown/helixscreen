@@ -663,6 +663,11 @@ TEST_CASE("Happy Hare drying report leaves unknown what it cannot read exactly",
             status_report("Cycle time: 5 hours (remaining: 30 minutes 4 hours)")->remaining_min);
         CHECK_FALSE(status_report("Cycle time: 5 hours")->remaining_min);
         CHECK_FALSE(status_report("Cycle time: 5 hours")->time_min);
+        // _format_minutes never prints 60 minutes or more beside the hours.
+        CHECK_FALSE(status_report("Cycle time: 5 hours (remaining: 75 minutes)")->remaining_min);
+        // A count no cycle runs for is not read, nor allowed to overflow.
+        CHECK_FALSE(status_report("Cycle time: 99999999999 hours (remaining: 1 hour)")->time_min);
+        CHECK_FALSE(status_report("Cycle time: 100000 hours (remaining: 1 hour)")->time_min);
     }
     SECTION("a temperature or humidity in another unit") {
         CHECK_FALSE(status_report("Drying temp: 95.0F (current: 80.0F)")->temp_c);
