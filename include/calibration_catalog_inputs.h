@@ -8,11 +8,19 @@
 #include <string>
 #include <vector>
 
+struct BedMeshProfile;
+
 namespace helix {
 class PrinterState;
 }
 
 namespace helix::calibration {
+
+/// Minutes a bed mesh spends probing on the connected printer: its Z probe's type
+/// and the grid of @p mesh (the last one it made; null when it has none). The
+/// catalog's Bed mesh step and the bed mesh screen both price probing here.
+/// Main thread only.
+[[nodiscard]] int bed_mesh_probing_minutes(const BedMeshProfile* mesh);
 
 /// The catalog inputs for the connected printer: its capabilities, its Z offset
 /// strategy, its probe and its database tiers. Main thread only.

@@ -5,10 +5,12 @@
 #include "async_lifetime_guard.h"
 #include "i_moonraker_api.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -45,15 +47,23 @@ bool axis_is_homed(const PrinterState& ps, Axis axis) {
     return std::string(axes).find(c) != std::string::npos;
 }
 
-const char* homing_gcode(HomingPolicy policy, bool all_homed) {
+bool declares_z_home_position(const PrinterDiscovery& hw) {
+    const auto& objects = hw.printer_objects();
+    return std::any_of(objects.begin(), objects.end(), [](const std::string& name) {
+        return name == "safe_z_home" || name == "homing_override";
+    });
+}
+
+const char* homing_gcode(HomingPolicy policy, bool all_homed, bool z_home_declared) {
     switch (policy) {
     case HomingPolicy::IfNeeded:
         return all_homed ? nullptr : "G28";
     case HomingPolicy::Always:
         return "G28";
     case HomingPolicy::RehomeZ:
-        // Klipper refuses G28 Z until X and Y are homed.
-        return all_homed ? "G28 Z" : "G28";
+        // A bare G28 Z homes where the toolhead stands. Only a declared Z home
+        // position (safe_z_home, homing_override) moves it over the bed first.
+        return all_homed && z_home_declared ? "G28 Z" : "G28";
     }
     return "G28";
 }
@@ -62,7 +72,8 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                        helix::SharedCallback<void()> then,
                        helix::SharedCallback<void(const MoonrakerError&)> on_error,
                        HomingPolicy policy) {
-    const char* gcode = homing_gcode(policy, toolhead_is_homed(get_printer_state()));
+    const char* gcode = homing_gcode(policy, toolhead_is_homed(get_printer_state()),
+                                     declares_z_home_position(get_printer_state().get_discovery()));
     if (gcode == nullptr) {
         spdlog::debug("[ensure_homed_then] Already homed, proceeding");
         if (then) {

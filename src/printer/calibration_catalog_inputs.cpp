@@ -4,8 +4,13 @@
 #include "ams_backend.h"
 #include "ams_state.h"
 #include "ams_tip_forming.h"
+#include "app_globals.h"
+#include "bed_mesh_probe_time.h"
 #include "calibration_config_results.h"
 #include "calibration_routines.h"
+#include "i_moonraker_api.h"
+#include "i_moonraker_sub_apis.h"
+#include "moonraker_types.h"
 #include "pid_calibrate_tolerance.h"
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
@@ -16,6 +21,7 @@
 #include "probe_sensor_manager.h"
 #include "temperature_rules.h"
 #include "thermal_rate_model.h"
+#include "z_offset_calibration_approach.h"
 
 namespace helix::calibration {
 
@@ -27,7 +33,19 @@ sensors::ProbeSensorType z_probe_type() {
     return probe ? probe->type : sensors::ProbeSensorType::STANDARD;
 }
 
+bool z_probe_scans() {
+    return zoffset_cal::is_scanning_probe(z_probe_type());
+}
+
+int mesh_points_of(const BedMeshProfile* mesh) {
+    return mesh ? mesh->x_count * mesh->y_count : 0;
+}
+
 } // namespace
+
+int bed_mesh_probing_minutes(const BedMeshProfile* mesh) {
+    return bed_mesh::probing_minutes(z_probe_scans(), mesh_points_of(mesh));
+}
 
 CatalogInputs catalog_inputs_from(const PrinterState& state) {
     const auto& caps = state.capabilities_state();
@@ -54,6 +72,10 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
 #endif
     in.z_offset_reapplied_per_head = profile.z_offset_reapplied_per_head();
     in.z_strategy = profile.z_offset_calibration_strategy();
+    in.scanning_probe = z_probe_scans();
+    if (IMoonrakerAPI* api = get_moonraker_api(); api && api->advanced().has_bed_mesh()) {
+        in.mesh_points = mesh_points_of(api->advanced().get_active_bed_mesh());
+    }
     const auto probe = z_probe_type();
     in.nozzle_contact_probe = sensors::probe_contacts_nozzle(probe);
     in.probe_sets_nozzle_height = sensors::probe_sets_nozzle_height(probe) ||
