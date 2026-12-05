@@ -11,7 +11,7 @@
 **Building, testing, landing, worktrees, build hosts or peer sessions: load the `helix-ops` skill** (`.claude/skills/helix-ops/SKILL.md`). Always on, wherever you are:
 
 - **Before compiling, check for a build already running**: `pgrep -x -d' ' 'make|clang++|cc1plus'` (never `pgrep -f`), `free -h` (Mem `available`), `jobpool status`; ask whoever is building (`ListAgents` + `SendMessage`). Plain `make`, never `-jN`.
-- **Two `make`s in one tree delete each other's test binary.** Shards then report `No such file or directory`; serialize, or use a worktree.
+- **A second `make` in one tree waits for the first's build**, naming the holder (the build lock, `docs/devel/BUILD_SYSTEM.md` § "The build lock"); runs use a snapshot of the binary, so a relink never pulls it from under them.
 - **Never `pkill helix-screen`** (nor `-x`, nor `-f`): it kills every session's instance. Resolve your PID from your own socket.
 - **The main working tree is live.** Commit with `git commit -- <paths>` (new file: `git add -N` first), never `git add` then commit; never let git autostash.
 
