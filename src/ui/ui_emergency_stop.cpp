@@ -324,7 +324,11 @@ void EmergencyStopOverlay::create() {
                        klippy_state == KlippyState::ERROR) {
                 // A restart that came back up into a fault is over: the user
                 // needs the recovery dialog and the Firmware Restart it offers.
-                if (self->restart_saw_startup_.load(std::memory_order_relaxed)) {
+                // Klipper reports ERROR only from a failed startup (the way
+                // down is SHUTDOWN or a disconnect), so an ERROR says so even
+                // when the STARTUP before it was never published.
+                if (klippy_state == KlippyState::ERROR ||
+                    self->restart_saw_startup_.load(std::memory_order_relaxed)) {
                     self->end_restart_window();
                 }
                 // Unified recovery path - all suppression checks are in show_recovery_for()

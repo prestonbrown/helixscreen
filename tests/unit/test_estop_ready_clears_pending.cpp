@@ -77,20 +77,16 @@ void tear_down(EmergencyStopOverlay& estop) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A restart that comes back into ERROR with no STARTUP shows the dialog once",
+                 "A restart that comes back into ERROR with no STARTUP shows the dialog at once",
                  "[recovery][restart_in_flight]") {
     auto& estop = EmergencyStopOverlay::instance();
     estop.init(state(), api());
     restart_from_ready(estop, state());
 
     // Klippy is back in its persistent fault; the STARTUP between was never
-    // published, so nothing marks this ERROR as where the restart landed.
+    // published. Klipper reports ERROR only from a failed startup, so the
+    // restart is over and the dialog shows without waiting out the window.
     state().set_klippy_state_sync(helix::KlippyState::ERROR);
-    process_lvgl(20);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(recovery_cards() == 0); // still inside the restart window
-
-    lv_tick_inc(recovery_suppression::kRestartFlagTimeout);
     process_lvgl(20);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(Access::recovery_reason(estop) == RecoveryReason::ERROR);
