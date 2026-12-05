@@ -275,6 +275,46 @@ TEST_CASE("Happy Hare classify_error: which lines it claims, what it says, how t
     }
 }
 
+TEST_CASE(
+    "Happy Hare classify_error: its notices are toasts and a bare load header waits for the dialog",
+    "[ams][happy_hare][error_classify]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
+    AmsBackendHappyHareTestHelper& hh = *hh_reg;
+    hh.initialize_test_gates(4);
+
+    struct Row {
+        const char* line;
+        helix::ErrorSeverity severity;
+        const char* detail;
+    };
+    const Row rows[] = {
+        {"!! Alert: Automatically heating extruder to gatemap temp (230C)",
+         helix::ErrorSeverity::WARNING, "Automatically heating extruder to gatemap temp (230C)"},
+        {"!! Warning: Klipper reported out of range gcode position (x:1, y:2)! Adjusted to (x:1, "
+         "y:1) "
+         "to prevent move failure",
+         helix::ErrorSeverity::WARNING,
+         "Klipper reported out of range gcode position (x:1, y:2)! Adjusted to (x:1, y:1) to "
+         "prevent move failure"},
+        {"!! Load sequence failed because:", helix::ErrorSeverity::INFO,
+         "Load sequence failed because:"},
+    };
+    for (const auto& row : rows) {
+        for (const bool paused : {false, true}) {
+            INFO(row.line << " paused=" << paused);
+            helix::ClassifyContext ctx;
+            ctx.is_printing = true;
+            ctx.is_paused = paused;
+            const auto ev = hh.classify_error(row.line, ctx);
+            REQUIRE(ev.has_value());
+            CHECK(ev->severity == row.severity);
+            CHECK_FALSE(ev->sticky);
+            CHECK(ev->recovery_actions.empty());
+            CHECK(ev->detail == row.detail);
+        }
+    }
+}
+
 TEST_CASE("Happy Hare classify_error: a runout pause is a CRITICAL fault resumed first",
           "[ams][happy_hare][error-center]") {
     helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;

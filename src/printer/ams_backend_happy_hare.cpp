@@ -1826,6 +1826,30 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
         return std::nullopt;
     }
 
+    // HH sends notices through log_error on purpose, so a console client shows
+    // them: `!! Alert: ...` (the heater auto-heated for a gate) and
+    // `!! Warning: ...` (a park position adjusted). Neither stops anything, so
+    // neither is the sticky error the generic `!!`-while-printing rule makes.
+    const std::string notice = helix::strip_bang_prefix(raw_line);
+    if (notice.rfind("Alert:", 0) == 0 || notice.rfind("Warning:", 0) == 0) {
+        helix::ErrorEvent ev;
+        ev.source = helix::ErrorSource::HAPPY_HARE;
+        ev.severity = helix::ErrorSeverity::WARNING;
+        ev.raw_detail = notice;
+        ev.detail = std::string(helix::text_io::trim(notice.substr(notice.find(':') + 1)));
+        return ev;
+    }
+    // The first line of a failed load's reason: the fault itself arrives as
+    // `MMU issue...` with the recovery actions, and that one is the dialog.
+    if (helix::text_io::trim(notice) == "Load sequence failed because:") {
+        helix::ErrorEvent ev;
+        ev.source = helix::ErrorSource::HAPPY_HARE;
+        ev.severity = helix::ErrorSeverity::INFO;
+        ev.raw_detail = notice;
+        ev.detail = notice;
+        return ev;
+    }
+
     std::lock_guard<std::mutex> lock(mutex_);
 
     // Every HH fault goes through its log_error as `!! MMU issue...`: in a print
