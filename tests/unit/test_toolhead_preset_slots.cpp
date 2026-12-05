@@ -177,7 +177,7 @@ TEST_CASE("toolhead presets: Dock tool reads and draws differently from Park",
     const auto park = of_kind(Kind::Park);
     CHECK(toolhead_preset_slot_label(dock) == "Dock tool");
     CHECK(toolhead_preset_slot_label(dock) != toolhead_preset_slot_label(park));
-    CHECK(std::string(toolhead_preset_slot_icon(dock)) == "eject");
+    CHECK(std::string(toolhead_preset_slot_icon(dock)) == "garage_variant");
     CHECK(std::string(toolhead_preset_slot_icon(dock)) != toolhead_preset_slot_icon(park));
     CHECK_FALSE(toolhead_slot_moves_toolhead(dock));
 }

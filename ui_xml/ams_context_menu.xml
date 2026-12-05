@@ -133,7 +133,7 @@
             <event_cb trigger="clicked" callback="ams_context_mount_cb"/>
           </ui_button>
           <ui_button name="btn_park"
-                     height="#button_height_sm" icon="eject" text="Park" variant="ghost" clickable="true"
+                     height="#button_height_sm" icon="garage_variant" text="Park" variant="ghost" clickable="true"
                      style_flex_main_place="start">
             <bind_flag_if_eq subject="ams_slot_park" flag="hidden" ref_value="0"/>
             <bind_state_if_eq subject="ams_slot_park" state="disabled" ref_value="1"/>

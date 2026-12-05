@@ -149,7 +149,7 @@
         <event_cb trigger="clicked" callback="on_filament_target_tool_action"/>
       </ui_button>
       <ui_button name="btn_target_tool_park"
-                 width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="eject" text="Park"
+                 width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="garage_variant" text="Park"
                  style_text_font="#font_small" moves_machine="true" hidden="true"
                  label_hidden_cond="$tool_action_crowded">
         <style name="tool_action_label_w"/>
