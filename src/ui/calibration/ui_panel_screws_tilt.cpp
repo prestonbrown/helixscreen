@@ -326,8 +326,8 @@ void ScrewsTiltPanel::probe_once_bed_clear() {
             on_screws_tilt_error(msg);
         },
         // Every probe after the first follows screw turns, which move the bed
-        // under a Z that still reads homed.
-        HomingPolicy::Always);
+        // under a Z that still reads homed. Only Z needs measuring again.
+        HomingPolicy::RehomeZ);
 }
 
 void ScrewsTiltPanel::start_screws_tilt_command() {

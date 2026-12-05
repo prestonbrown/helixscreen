@@ -31,6 +31,7 @@
 #include "bed_mesh_calibration_plan.h"
 #include "bed_mesh_portrait_layout.h"
 #include "bed_mesh_probe_temp.h"
+#include "bed_mesh_probe_time.h"
 #include "bed_mesh_profile_name.h"
 #include "bed_mesh_stats.h"
 #include "bed_plate_context.h"
@@ -55,6 +56,8 @@
 #include "moonraker_error.h"
 #include "printer_detector.h"
 #include "printer_state.h"
+#include "probe_sensor_manager.h"
+#include "probe_sensor_types.h"
 #include "standard_macros.h"
 #include "system/subject_registry.h"
 #include "temperature_controller.h"
@@ -63,6 +66,7 @@
 #include "thermal_rate_model.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
+#include "z_offset_calibration_approach.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -686,14 +690,27 @@ void BedMeshPanel::set_heat_choice(int choice) {
     lv_subject_set_string(&bed_mesh_intro_heat_, intro_heat_buf_);
 }
 
+int BedMeshPanel::probing_minutes_estimate() const {
+    const auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
+    const bool scanning =
+        !sensors.empty() && helix::zoffset_cal::is_scanning_probe(sensors[0].type);
+    // The last mesh's grid is the best size the panel has for the next one.
+    int points = 0;
+    if (api_ && api_->advanced().has_bed_mesh()) {
+        if (const BedMeshProfile* mesh = api_->advanced().get_active_bed_mesh()) {
+            points = mesh->x_count * mesh->y_count;
+        }
+    }
+    return helix::bed_mesh::probing_minutes(scanning, points);
+}
+
 void BedMeshPanel::refresh_intro_duration() {
     const int choice = lv_subject_get_int(&bed_mesh_heat_choice_);
     if (choice < 0 || choice >= static_cast<int>(heat_choice_bed_c_.size())) {
         return;
     }
     const int bed_c = heat_choice_bed_c_[static_cast<size_t>(choice)];
-    // The catalog's probing time, the one the guided run shows too.
-    int minutes = helix::calibration::step_default_minutes(helix::calibration::StepKind::BedMesh);
+    int minutes = probing_minutes_estimate();
     if (bed_c > 0) {
         // The shared thermal model prices every other warm-up in the app.
         const float current_c = temperature_rules::deci_to_degrees_f(

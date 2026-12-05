@@ -202,7 +202,7 @@ Tapping a row (or its Load icon) loads that profile.
 Assisted manual bed leveling:
 
 1. Navigate to **Advanced > Calibration > Bed screws**
-2. Tap **Start Probing**. The printer homes, then probes every bed screw position. It homes before every probe, Re-probe included, because turning a screw moves the bed under a Z position that still reads as homed
+2. Tap **Start Probing**. The printer homes, then probes every bed screw position. It homes Z again before every probe, Re-probe included, because turning a screw moves the bed under a Z position that still reads as homed. X and Y are homed again only if the printer is not already homed
 3. Read each screw's instruction, e.g. "Tighten 1/4 turn" or "Loosen 1/8 turn"
 4. Turn the screws, tap **Re-probe**, and repeat until the bed reads level
 
