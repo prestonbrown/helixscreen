@@ -114,7 +114,7 @@ detect_missing_runtime_deps() {
     # The libraries are named by Debian package, which only dpkg can answer
     # for. Without it (Arch Linux ARM) every one would read as missing, so the
     # check is left to verify_binary_deps, which asks the binary itself.
-    if ! dpkg-query --version >/dev/null 2>&1; then
+    if ! command -v dpkg-query >/dev/null 2>&1; then
         log_info "No dpkg on this host: runtime libraries are checked against the binary instead"
         return 0
     fi
