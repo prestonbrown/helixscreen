@@ -153,7 +153,8 @@ class DetailDownloadFixture : public LVGLUITestFixture {
     /// PrintSelectDetailView::canonical_gcode_path() names it.
     std::filesystem::path canonical_path_for(const std::string& key) const {
         return std::filesystem::path(::getenv("HELIX_CACHE_DIR")) / "gcode_temp" /
-               helix::ui::GcodePreviewFetcher::cache_file_name("detail_", key);
+               helix::ui::GcodePreviewFetcher::cache_file_name(helix::gcode::kPreviewCachePrefix,
+                                                               key);
     }
 
     bool ready() const {
@@ -969,4 +970,61 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     CHECK(subject_int("detail_gcode_viewer_mode") == helix::ui::kPreviewModeThumbnail);
 
     pop_and_drain();
+}
+
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "DetailView preserves the shared cache file on print start and respects leases",
+                 "[print_select][detail_view][gcode_cache]") {
+    CacheDirGuard guard;
+    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
+
+    const std::string asset = find_test_asset("u1_4color_ring.gcode");
+    REQUIRE_FALSE(asset.empty());
+    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
+    const std::string key = "u1_4color_ring.gcode";
+    const auto cached = canonical_path_for(key);
+
+    // Force whole-file download into gcode_temp via failed tail read.
+    transfers_.fail_tail_reads = true;
+
+    SECTION("closing normally deletes the cached file on teardown") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4243);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        pop_and_drain();
+        process_lvgl(300);
+
+        CHECK_FALSE(std::filesystem::exists(cached));
+    }
+
+    SECTION("hiding for a print start keeps the cached file for PrintStatus") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4244);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        view_.hold_picks_for_start(true);
+        pop_and_drain();
+        process_lvgl(300);
+
+        CHECK(std::filesystem::exists(cached));
+        std::filesystem::remove(cached);
+    }
+
+    SECTION("closing normally respects another owner's preview cache lease") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4245);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        helix::gcode::PreviewCacheLease print_status_lease(cached.string());
+        pop_and_drain();
+        process_lvgl(300);
+
+        CHECK(std::filesystem::exists(cached));
+        CHECK(print_status_lease.release_and_try_remove());
+        CHECK_FALSE(std::filesystem::exists(cached));
+    }
 }
