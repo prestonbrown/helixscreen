@@ -416,6 +416,19 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
     }
 
+    SECTION("a seed that fails is tried again by the next poll") {
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        rig.client.mock_db()["helix-screen"].erase("cfs_bypass_declared");
+        rig.client.fail_next("server.database.post_item");
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared").is_null());
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
+    }
+
     SECTION("a missing key never overwrites this client's pending declaration") {
         // A read of the seeded key first, so a missing one would be seeded again.
         rig.backend->refresh_lane_records();
@@ -441,6 +454,17 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         // without the key is another client's withdrawal.
         CfsTestAccess::adopt_bypass_declaration(*rig.backend, true);
         CfsTestAccess::adopt_bypass_declaration(*rig.backend, false);
+        CHECK_FALSE(rig.backend->is_bypass_active());
+    }
+
+    SECTION("a read issued after this client's write was acked adopts what the key holds") {
+        REQUIRE(rig.backend->enable_bypass().success());
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(rig.backend->is_bypass_active());
+        // Another screen's write lands after ours: the key now says false.
+        rig.client.mock_db_set("helix-screen", "cfs_bypass_declared", false);
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
         CHECK_FALSE(rig.backend->is_bypass_active());
     }
 

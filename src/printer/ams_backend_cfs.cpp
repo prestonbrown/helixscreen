@@ -2882,12 +2882,21 @@ void AmsBackendCfs::persist_bypass_declared_locked(bool declared) {
     if (!override_store_) {
         return;
     }
-    // The value written holds until a read returns it or the write fails, so
-    // a read that left before the write landed cannot flip the toggle back.
+    // The value written holds until a read returns it, the write fails, or a
+    // read issued after the write's ack returns something else, so a read that
+    // left before the write landed cannot flip the toggle back, and a later
+    // write from another screen still wins.
     bypass_declared_unconfirmed_ = declared;
+    bypass_write_acked_at_read_.reset();
     const auto settled = [this, token = lifetime_.token(), tag = backend_log_tag(),
                           declared](bool ok, const std::string& err) {
         if (ok) {
+            token.defer("AmsBackendCfs::bypass_declaration_acked", [this, declared]() {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (bypass_declared_unconfirmed_ == declared) {
+                    bypass_write_acked_at_read_ = bypass_reads_issued_;
+                }
+            });
             return;
         }
         spdlog::warn("{} bypass declaration {} not saved: {}", tag, declared ? "made" : "withdrawn",
@@ -2905,13 +2914,19 @@ void AmsBackendCfs::persist_bypass_declared_locked(bool declared) {
 }
 
 void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& store) {
-    store.load_key_async(kBypassDeclaredKey, [this,
-                                              token = lifetime_.token()](nlohmann::json value) {
-        token.defer("AmsBackendCfs::adopt_bypass_declaration", [this, value]() {
+    uint64_t read = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        read = ++bypass_reads_issued_;
+    }
+    store.load_key_async(kBypassDeclaredKey, [this, token = lifetime_.token(),
+                                              read](nlohmann::json value) {
+        token.defer("AmsBackendCfs::adopt_bypass_declaration", [this, value, read]() {
             bool changed = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
-                changed = adopt_bypass_declaration_locked(value.is_boolean() && value.get<bool>());
+                changed =
+                    adopt_bypass_declaration_locked(value.is_boolean() && value.get<bool>(), read);
                 // A printer nobody declared bypass on has no key, so it is
                 // written once, as false, while this client holds no
                 // declaration (a pending one of its own is held as declared).
@@ -2921,7 +2936,18 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
                     bypass_key_seeded_ = false;
                 } else if (!bypass_key_seeded_ && !bypass_declared_ && override_store_) {
                     bypass_key_seeded_ = true;
-                    override_store_->save_key_async(kBypassDeclaredKey, false, nullptr);
+                    // A failed seed is tried again by the next poll.
+                    override_store_->save_key_async(
+                        kBypassDeclaredKey, false,
+                        [this, token = lifetime_.token()](bool ok, const std::string&) {
+                            if (ok) {
+                                return;
+                            }
+                            token.defer("AmsBackendCfs::bypass_seed_failed", [this]() {
+                                std::lock_guard<std::mutex> lock(mutex_);
+                                bypass_key_seeded_ = false;
+                            });
+                        });
                 }
             }
             if (changed) {
@@ -2931,12 +2957,16 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
     });
 }
 
-bool AmsBackendCfs::adopt_bypass_declaration_locked(bool declared) {
+bool AmsBackendCfs::adopt_bypass_declaration_locked(bool declared, uint64_t read) {
     if (bypass_declared_unconfirmed_) {
-        if (*bypass_declared_unconfirmed_ != declared) {
+        // A read issued after this client's write was acked saw that write or a
+        // later one, so its answer stands even when it differs.
+        const bool after_ack = bypass_write_acked_at_read_ && read > *bypass_write_acked_at_read_;
+        if (*bypass_declared_unconfirmed_ != declared && !after_ack) {
             return false;
         }
         bypass_declared_unconfirmed_.reset();
+        bypass_write_acked_at_read_.reset();
     }
     if (declared == bypass_declared_ || schema_ == CfsSchema::Flat) {
         return false;
@@ -4145,6 +4175,11 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // duplicate that or silently replace it. The give-up messages below arrive
     // on the plain response channel instead, which no classifier looks at today.
     if (helix::is_bang_line(raw_line)) {
+        // The one side effect of classifying: a key8xx line marks a box fault
+        // the firmware may hold latched, for the job-end clear. Safe from every
+        // caller, including the router's synthesized RPC-rejection copy and the
+        // demo overlays: a mark too many costs one BOX_ERROR_CLEAR at the end of
+        // the job, which clears nothing when no error is latched.
         if (is_box_fault_line(raw_line)) {
             box_fault_reported_ = true;
         }
