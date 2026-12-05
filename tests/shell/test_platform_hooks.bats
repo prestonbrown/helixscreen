@@ -572,11 +572,16 @@ INIT_SCRIPT="config/helixscreen.init"
         HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
         LOGFILE="$stubdir/launcher.log"
         start_remote_screen >/dev/null
+        echo "PENDING-JOBS: $(jobs -p | tr "\n" " ")"
         wait
         [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
         echo "RELEASED"
         rm -rf "$stubdir"
     '
+    if [ "$status" -ne 0 ]; then
+        echo "fb-http failure diagnostics: status=$status (124 = timeout fired)" >&3
+        echo "$output" | sed 's/^/  output: /' >&3
+    fi
     [ "$status" -eq 0 ]
     contains "RELEASED" "$output"
     lacks "FIFO-LEFT" "$output"
