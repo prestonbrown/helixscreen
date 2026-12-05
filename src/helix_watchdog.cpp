@@ -164,7 +164,8 @@ struct CrashInfo {
     std::string signal_name;
     time_t crash_time = 0;
     time_t started = 0; ///< wall clock at launch, for write_record_if_absent()
-    helix::crash_record::KillEvidence kill_evidence; ///< filled for a SIGKILL death only
+    std::chrono::steady_clock::time_point died_mono{}; ///< when the death was reaped
+    helix::crash_record::KillEvidence kill_evidence;   ///< filled for a SIGKILL death only
 };
 
 // =============================================================================
@@ -487,6 +488,48 @@ static std::optional<helix::crash_record::OomInvocation> read_oom_invocation(pid
 }
 
 /**
+ * @brief Hold the relaunch until the machine's OOM kills stop
+ *
+ * A relaunch inside the burst of kills that took the app becomes the next victim
+ * seconds into its startup. Reads /proc/vmstat once a second, for
+ * at most kOomSettleMaxSec, and yields at once to a shutdown request.
+ */
+static void wait_out_oom_episode(const helix::crash_record::KillEvidence& ev,
+                                 std::chrono::steady_clock::time_point died_at) {
+    using helix::watchdog::OomEpisode;
+    OomEpisode episode(ev.at_death.system);
+    spdlog::warn("[Watchdog] The kernel OOM killer took the app; holding the relaunch until no "
+                 "OOM kill for {}s (at most {}s)",
+                 helix::watchdog::kOomQuietSec, helix::watchdog::kOomSettleMaxSec);
+    auto verdict = OomEpisode::Verdict::Wait;
+    long waited = 0;
+    while (!g_quit) {
+        waited = static_cast<long>(std::chrono::duration_cast<std::chrono::seconds>(
+                                       std::chrono::steady_clock::now() - died_at)
+                                       .count());
+        const long long before = episode.later_kills();
+        verdict = episode.observe(waited, helix::crash_record::read_oom_counters().system);
+        if (episode.later_kills() > before) {
+            spdlog::warn("[Watchdog] {} more OOM kill(s) on the system {}s after the app's",
+                         episode.later_kills() - before, waited);
+        }
+        if (verdict != OomEpisode::Verdict::Wait) {
+            break;
+        }
+        sleep(1);
+    }
+    if (verdict == OomEpisode::Verdict::Quiet) {
+        spdlog::info("[Watchdog] No OOM kill for {}s; relaunching {}s after the death ({} later "
+                     "kill(s))",
+                     helix::watchdog::kOomQuietSec, waited, episode.later_kills());
+    } else if (verdict == OomEpisode::Verdict::Capped) {
+        spdlog::warn("[Watchdog] OOM kills still coming after {}s ({} later kill(s)); relaunching "
+                     "anyway",
+                     waited, episode.later_kills());
+    }
+}
+
+/**
  * @brief Fork and exec helix-screen, wait for it to exit
  * @param args Watchdog arguments
  * @param splash_pid PID of splash process to pass to helix-screen (0 if none)
@@ -652,6 +695,7 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
     }
 
     crash.crash_time = time(nullptr);
+    crash.died_mono = std::chrono::steady_clock::now();
 
     if (WIFEXITED(status)) {
         crash.exit_code = WEXITSTATUS(status);
@@ -1306,6 +1350,13 @@ static int run_watchdog(WatchdogArgs args) {
                                  crash.kill_evidence.uptime_sec, crash.kill_evidence.peak_rss_kb);
                 }
             }
+        }
+
+        // The OOM killer's burst rarely ends with its first victim. Waiting it out
+        // keeps the relaunch, and the recovery dialog's own buffers, out of it.
+        if (crash.was_signaled && crash.signal_num == SIGKILL && !was_update_restart && !g_quit &&
+            helix::crash_record::killed_by_oom(crash.kill_evidence)) {
+            wait_out_oom_episode(crash.kill_evidence, crash.died_mono);
         }
 
         // Check if we're shutting down
