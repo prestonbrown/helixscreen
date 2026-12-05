@@ -18,6 +18,7 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | `scripts/perf-farm-scheduled.sh` | The same gate run unattended: a lock, a kept log per run, one JSON record per device per run in `~/.local/state/helix-perf-farm/results.jsonl`, and `--trend [device] [N]` |
 | `scripts/perf-farm/` | A systemd user timer for the scheduled run, not installed anywhere |
 | `config/perf_budgets.json` | Per-board budgets for that gate, with the calibration each budget came from |
+| `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against a baseline |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
 | `scripts/telemetry-pull.sh`, `scripts/telemetry-analyze.py` | Field memory and frame-time data from opted-in installs |
 | `include/refresh_timing.h` | Main-loop sleep caps and the timer periods that change while the display sleeps |
@@ -82,6 +83,60 @@ animation's `exec_cb` and its `var`'s name chain (`lv_obj_get_name` up the paren
 hidden flags). Symbolize the addresses with `nm -C build/mips/bin/helix-screen.debug`.
 Never commit the block. On x86, gdb against the full debug binary takes many minutes to
 load; `gdb --readnever` and raw struct reads are the fast path.
+
+## The nightly instruction and size trend
+
+`scripts/linux_perf_check.py` (#2217) watches the desktop build between farm runs. CPU percent
+needs a printer and moves by a point between identical runs; instructions retired by the
+main thread over a fixed window of a fixed scenario move by a few percent, so a nightly can
+read them. Each scenario is a fresh headless `--test` instance with its own config dir and
+socket, the AD5M preset at 800x480 and `--sim-speed 3`, checked to be on its screen before a
+30 s window is counted:
+
+| Scenario | What runs |
+|---|---|
+| `print-status` | `HELIX_MOCK_AUTO_PRINT=1` with 3DBenchy under a long overflowing name, on Print Status, animations off |
+| `print-status-anim` | the same, animations on, so the filename scroll and the print animations are in the count |
+| `home-idle` | no print, on Home, animations on |
+
+Two counters. `perf` reads the hardware `instructions:u` counter of every thread through
+`perf_event_open`, at full speed; it needs a PMU the kernel exposes and
+`perf_event_paranoid` of 2 or less, which GitHub's hosted runners are not known to give.
+`callgrind` runs the app under valgrind with instrumentation off until the window, then
+counts it. A callgrind count is only comparable to a native one while the slowed process
+keeps up with the wall-clock work (the mock's 2 Hz simulation tick, LVGL's 33 ms refresh
+timer, animations), so every result records frames drawn and process CPU percent: frames
+well below the native count, or CPU near 100, mean the run fell behind and counted less work.
+Baselines are kept per counter, and a count is only judged against its own counter's.
+
+Run to run, on a 32-thread desktop (2026-11-29, main-thread instructions per 30 s, three to
+five runs): `perf` print-status 277-283M, print-status-anim 997-1001M, home-idle 156-157M;
+`callgrind` print-status 268-271M, print-status-anim 1058-1088M, home-idle 130-144M. The
+callgrind runs drew the same frames as the native ones within about 5% at 8-22% of a core,
+so they kept up. Home under callgrind is bimodal: runs that drew 32 frames read 130M, runs
+that drew 37-39 read 141-144M, so its tolerance is wider. What still varies is anything paced
+by the wall clock rather than by work: the mock's simulation tick, LVGL's refresh timer, and
+where a periodic update falls relative to the window.
+
+Sizes are text+data as `size` counts them, read from the ELF section headers so a MIPS or
+ARM binary reads on any host: the native nightly binary, and in `release.yml` each
+platform's binary and release zip.
+
+```bash
+scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
+scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario all --runs 3 \
+    --counter callgrind --size native=build/bin/helix-screen --out /tmp/perf.json
+```
+
+A debug build loads slowly under valgrind; `objcopy --strip-debug` a copy and pass
+`--root <tree>` so it still finds `ui_xml/` and `assets/`.
+
+**Updating a baseline.** `tests/perf/linux_baseline.json` holds one median per scenario and
+counter and one byte count per size target, with `tolerance_pct` for instructions and
+`tolerance_kb` for sizes. A change that costs more on purpose raises the number in the same
+commit and says why in the body. `"mode": "warn"` reports an overrun as a warning and exits
+0; `"enforce"` fails the nightly `perf-size` job naming the scenario. It is never part of a
+landing gate.
 
 ## CPU, measured
 

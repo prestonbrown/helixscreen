@@ -1,0 +1,19 @@
+{
+  "_comment": "Baselines for scripts/linux_perf_check.py (#2217). Instructions: median main-thread user-space instructions over a 30 s window, per scenario and per counter (callgrind Ir and hardware instructions:u differ by a few percent, so neither is judged against the other). Sizes: bytes of text+data per ELF target, or of the file for a -zip target. Raise a number in the commit that justifies the growth and say why there.",
+  "_provenance": "PROVISIONAL. Measured 2026-11-29 on a 32-thread desktop from a main build of 1e106d7f1a (2026-11-22), not on a CI runner. Three runs each, except callgrind print-status-anim (two) and home-idle (five). perf: print-status 277-283M, print-status-anim 997-1001M, home-idle 156-157M. callgrind: print-status 268-271M, print-status-anim 1058-1088M, home-idle 130-144M, bimodal with frames drawn (32 frames read 130M, 37-39 read 141-144M), hence its wider tolerance. native size is that build's text+data. Replace every number with the nightly runner's once two nightly runs agree, then consider mode enforce.",
+  "mode": "warn",
+  "instructions": {
+    "tolerance_pct": 10,
+    "scenarios": {
+      "print-status": {"callgrind": 268612591, "perf": 278019024},
+      "print-status-anim": {"callgrind": 1072690827, "perf": 996810110},
+      "home-idle": {"callgrind": 140900213, "perf": 155942983, "tolerance_pct": 15}
+    }
+  },
+  "size": {
+    "tolerance_kb": 256,
+    "targets": {
+      "native": 46682351
+    }
+  }
+}

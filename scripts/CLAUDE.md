@@ -49,6 +49,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 ### Performance Measurement
 | Script | Purpose |
 |--------|---------|
+| `linux_perf_check.py` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against `tests/perf/linux_baseline.json` |
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
 

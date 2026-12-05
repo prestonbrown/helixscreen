@@ -463,6 +463,65 @@ jobs:
         retention-days: 7
 
   # ===========================================================================
+  # Main-thread instructions per scripted mock scenario, and the binary's
+  # text+data, against tests/perf/linux_baseline.json (#2217). The baseline's
+  # "mode" decides whether an overrun fails this job ("enforce") or only warns
+  # ("warn"); the job never feeds a landing gate.
+  # ===========================================================================
+  perf-size:
+    name: Perf and Size Trend
+    needs: build
+    runs-on: ubuntu-22.04
+    # Three scenarios under callgrind at about three minutes each, plus setup.
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    - name: Prepare apt
+      uses: ./.github/actions/apt-prepare
+
+    - name: Install runtime deps
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        sudo apt-get update
+        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200 valgrind
+
+    - name: Download build
+      uses: actions/download-artifact@v8
+      with:
+        name: nightly-build
+        path: build/bin/
+
+    - name: Fix permissions
+      run: chmod +x build/bin/helix-screen
+
+    # --counter auto takes the hardware counter when the runner exposes one and
+    # callgrind otherwise; the results JSON records which.
+    - name: Measure
+      timeout-minutes: 25
+      run: |
+        python3 -u scripts/linux_perf_check.py --binary build/bin/helix-screen \
+          --scenario all --counter auto \
+          --size native=build/bin/helix-screen \
+          --out perf-size.json --markdown "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload results
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: perf-size-${{ github.run_id }}
+        path: perf-size.json
+        if-no-files-found: ignore
+        retention-days: 90
+
+  # ===========================================================================
   # Shell / BATS tests (installer, service, platform scripts)
   # ===========================================================================
   test-shell:
@@ -1006,7 +1065,7 @@ jobs:
   nightly-status:
     name: Nightly Status
     runs-on: ubuntu-latest
-    needs: [build, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link, flake-hunt]
+    needs: [build, perf-size, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link, flake-hunt]
     if: always()
 
     steps:
@@ -1016,6 +1075,8 @@ jobs:
         echo "All C++ tests:    ${{ needs.test-all.result }}"
         echo "Event loop:       ${{ needs.test-eventloop.result }}"
         echo "Slow UI:          ${{ needs.test-ui-slow.result }}"
+        # Reported, not judged, while tests/perf/linux_baseline.json is in "warn" mode.
+        echo "Perf and size:    ${{ needs.perf-size.result }}"
         echo "Shell (BATS):     ${{ needs.test-shell.result }}"
         echo "ASAN:             ${{ needs.test-asan.result }}"
         echo "TSAN:             ${{ needs.test-tsan.result }}"

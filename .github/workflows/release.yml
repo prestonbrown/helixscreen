@@ -419,6 +419,17 @@ jobs:
           "build/${{ matrix.build_dir || matrix.platform }}/bin/helix-verify"
         make release-${{ matrix.platform }} HELIX_VERIFY_PINS=verify-pins.txt
 
+    # The binary's text+data and the zip's bytes against tests/perf/linux_baseline.json
+    # (#2217), into the job summary. A platform with no baseline entry is reported, not
+    # judged, and nothing here can hold up a release.
+    - name: Report ${{ matrix.platform }} size against the baseline
+      continue-on-error: true
+      run: |
+        python3 scripts/linux_perf_check.py \
+          --size "${{ matrix.platform }}=build/${{ matrix.build_dir || matrix.platform }}/bin/helix-screen" \
+          --file-size "${{ matrix.platform }}-zip=releases/helixscreen-${{ matrix.platform }}.zip" \
+          --markdown "$GITHUB_STEP_SUMMARY"
+
     - name: Upload ${{ matrix.platform }} artifact
       uses: actions/upload-artifact@v7
       with:
