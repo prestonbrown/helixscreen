@@ -229,3 +229,59 @@ for r in d.RULES:
 PY
     [ "$status" -eq 0 ] || fail "$output"
 }
+
+# AmsBackend's virtual count ratchets down: the header at its ceiling takes no net new hook.
+ams_header_at_ceiling() { # <extra-count>: the committed header holds ceiling+N virtuals
+    local ceiling n
+    ceiling=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import design_ratchets as d; print(d.AMS_BACKEND_VIRTUAL_CEILING)')
+    {
+        printf 'class AmsBackend {\npublic:\n    virtual ~AmsBackend() = default;\n'
+        for ((n = 1; n <= ceiling + ${1:-0}; n++)); do
+            printf '    [[nodiscard]] virtual int hook_%d() const { return 0; }\n' "$n"
+        done
+        printf '};\n'
+    } >"$REPO/include/ams_backend.h"
+    git -C "$REPO" add include/ams_backend.h
+    git -C "$REPO" commit -qm "the AMS base at its ceiling"
+}
+
+@test "a new AmsBackend virtual past the ceiling warns at its declaration" {
+    ams_header_at_ceiling
+    sed -i '$d' "$REPO/include/ams_backend.h"
+    printf '    virtual void vendor_only_hook() = 0;\n};\n' >>"$REPO/include/ams_backend.h"
+    git -C "$REPO" add include/ams_backend.h
+    ratchets --staged
+    [ "$status" -eq 3 ] || fail "$output"
+    contains "ams-backend-virtuals grew by 1" "$output"
+    contains "virtual void vendor_only_hook() = 0;" "$output"
+    lacks "hook_1()" "$output"
+}
+
+@test "a virtual that replaces another one at the ceiling stays quiet" {
+    ams_header_at_ceiling
+    sed -i 's/hook_1()/renamed_hook()/' "$REPO/include/ams_backend.h"
+    git -C "$REPO" add include/ams_backend.h
+    ratchets --staged
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "no new sites" "$output"
+}
+
+@test "a destructor, a comment and a plain method are not AmsBackend virtuals" {
+    ams_header_at_ceiling
+    sed -i '$d' "$REPO/include/ams_backend.h"
+    printf '    // virtual dispatch picks the backend\n    int plain() const;\n    virtual ~Other();\n};\n' >>"$REPO/include/ams_backend.h"
+    git -C "$REPO" add include/ams_backend.h
+    ratchets --staged
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "no new sites" "$output"
+}
+
+@test "the whole-tree report counts every AmsBackend virtual, destructor aside" {
+    ams_header_at_ceiling 2
+    run bash -c 'cd "$1" && python3 -c "
+import sys; sys.path.insert(0, \"scripts\")
+import design_ratchets as d
+from pathlib import Path
+print(len(d.ams_backend_virtual_sites(Path(\".\"), None)) - d.AMS_BACKEND_VIRTUAL_CEILING)"' _ "$REPO"
+    [ "$output" = 2 ] || fail "$output"
+}
