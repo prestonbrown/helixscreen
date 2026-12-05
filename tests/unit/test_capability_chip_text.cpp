@@ -83,6 +83,17 @@ TEST_CASE("capability_chip_text: build volume", "[capability_chip_text]") {
     f.build_volume.declared_bed_y = 350.0f;
     CHECK(capability_chip_text(CapChip::BuildVolume, f) == "350×350×350");
 
+    // The database's nominal size beats the travel on all three axes (#2264).
+    f.build_volume = volume(352.5f, 352.0f, 352.5f);
+    f.build_volume.nominal_x = 350.0f;
+    f.build_volume.nominal_y = 350.0f;
+    f.build_volume.nominal_z = 350.0f;
+    CHECK(capability_chip_text(CapChip::BuildVolume, f) == "350×350×350");
+    // ...but a bed the firmware declares still wins over it.
+    f.build_volume.declared_bed_x = 345.0f;
+    f.build_volume.declared_bed_y = 345.0f;
+    CHECK(capability_chip_text(CapChip::BuildVolume, f) == "345×345×350");
+
     f.build_volume = volume(350, 350, 0);
     CHECK(capability_chip_text(CapChip::BuildVolume, f).empty());
 }
