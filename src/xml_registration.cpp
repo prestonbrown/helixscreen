@@ -53,6 +53,7 @@
 #include "ui_plugin_menu_rows.h"
 #include "ui_printer_switch_menu.h"
 #include "ui_progress_bar.h"
+#include "ui_settings_fans.h"
 #include "ui_severity_card.h"
 #include "ui_spinner.h"
 #include "ui_split_button.h"
@@ -455,6 +456,7 @@ void register_xml_components() {
     register_fan_dial_callbacks(); // Register FanDial event callbacks
     // A hold on a fan dial or status card; renames the fan from the Fans overlay.
     lv_xml_register_event_cb(nullptr, "on_fan_rename_hold", FanControlOverlay::on_fan_rename_hold);
+    helix::settings::FanSettingsOverlay::register_rename_callbacks();
 
     // AMS Device Operations (accessed from Settings > AMS)
     helix::ui::get_ams_device_operations_overlay().register_callbacks();

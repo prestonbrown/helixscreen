@@ -54,6 +54,11 @@ class FanSettingsOverlay : public OverlayBase {
   public:
     void register_callbacks() override;
 
+    /// The rename modal's Rename and Cancel callbacks. Registered at startup as
+    /// well as with the overlay: a hold on the Fans control screen opens the same
+    /// modal before Settings > Fans may ever have been created.
+    static void register_rename_callbacks();
+
     /// Section count badges' subjects, and fan_settings_fan_count, which shows the
     /// empty state at 0
     void init_subjects() override;
