@@ -189,6 +189,55 @@ run_unnamed_arm_host() { # class machine args...
     contains "Unsupported platform: aarch64" "$output"
 }
 
+# package_build_platform in a fresh POSIX shell under set -eu, as install.sh
+# runs: $1 the shell command ("dash", "bash --posix"), $2 the archive. Prints
+# its answer, then "survived".
+build_platform_under_set_eu() {
+    # shellcheck disable=SC2086  # $1 is a command and its flags
+    run $1 -c '
+        set -eu
+        for m in common host_profile platform release; do . "$LIB/$m.sh"; done
+        package_build_platform "$1"
+        echo survived' _ "$2"
+}
+
+@test "reading the package's build never aborts a set -eu installer" {
+    local shells="" sh
+    command -v dash >/dev/null 2>&1 && shells="dash"
+    shells="$shells bash"
+    export LIB
+    for sh in $shells; do
+        [ "$sh" = bash ] && sh="bash --posix"
+        # A missing member: the archive carries no binary.
+        local pkg="$BATS_TEST_TMPDIR/nobin/helixscreen"
+        make_payload "$pkg" helixscreen-pi.zip
+        rm -f "$pkg/bin/helix-screen"
+        tar -czf "$DL/nobin.tar.gz" -C "$BATS_TEST_TMPDIR/nobin" helixscreen
+        build_platform_under_set_eu "$sh" "$DL/nobin.tar.gz"
+        [ "$status" -eq 0 ] || fail "$sh aborted on a missing member ($status): $output"
+        [ "$output" = survived ] || fail "$sh: $output"
+
+        # A zip reader that fails.
+        local zip
+        zip=$(FORMAT=zip make_arm_archive 02 b7)
+        mock_command_fail unzip
+        build_platform_under_set_eu "$sh" "$zip"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no zip reader ($status): $output"
+        [ "$output" = survived ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/unzip"
+
+        # No hexdump: the next reader takes over.
+        local tgz
+        tgz=$(make_arm_archive 02 b7)
+        mock_command_fail hexdump
+        build_platform_under_set_eu "$sh" "$tgz"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no hexdump ($status): $output"
+        [ "$output" = "pi
+survived" ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/hexdump"
+    done
+}
+
 @test "a manual install of the same package still needs detection" {
     unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
     run_unnamed_arm_host 02 b7

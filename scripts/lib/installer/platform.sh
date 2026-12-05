@@ -426,7 +426,7 @@ platform_hint() {
         hint=$HELIX_APP_PLATFORM
         source="the running HelixScreen"
     elif _is_self_update && [ -n "${local_tarball:-}" ]; then
-        hint=$(package_build_platform "$local_tarball")
+        hint=$(package_build_platform "$local_tarball") || hint=""
         source="the update package"
         [ -n "$hint" ] || return 0
     else
