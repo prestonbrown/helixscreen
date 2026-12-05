@@ -87,7 +87,16 @@ ObjectBuilder::ObjectBuilder() : object_(nlohmann::json::object()) {}
 ObjectBuilder::~ObjectBuilder() = default;
 
 ObjectBuilder& ObjectBuilder::add(const char* key, const char* value) {
-    object_[key] = value;
+    if (value == nullptr) {
+        object_[key] = nullptr;
+    } else {
+        object_[key] = value;
+    }
+    return *this;
+}
+
+ObjectBuilder& ObjectBuilder::add(const char* key, std::nullptr_t) {
+    object_[key] = nullptr;
     return *this;
 }
 

@@ -790,3 +790,14 @@ TEST_CASE("find_member hands back the member itself, mutable through the non-con
     CHECK(obj["k"] == 2);
     CHECK(helix::json_util::find_member(obj, "missing") == nullptr);
 }
+
+TEST_CASE("ObjectBuilder stores JSON null for nullptr and for a null C string",
+          "[json_utils][builder]") {
+    const char* absent = nullptr;
+    helix::json_util::ObjectBuilder b;
+    b.add("explicit", nullptr).add("absent", absent).add("present", "x");
+    const json built = b.build();
+    CHECK(built["explicit"].is_null());
+    CHECK(built["absent"].is_null());
+    CHECK(built["present"] == "x");
+}
