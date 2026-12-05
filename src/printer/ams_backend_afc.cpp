@@ -4095,7 +4095,8 @@ void AmsBackendAfc::probe_feature_level(const std::string& lane_object) {
     if (!client_ || feature_level_checked_) {
         return;
     }
-    nlohmann::json params = {{"objects", {{lane_object, nlohmann::json()}}}};
+    const nlohmann::json params =
+        helix::json_util::objects_params(helix::json_util::null_object({lane_object.c_str()}));
 
     auto token = lifetime_.token();
     client_->send_jsonrpc(
@@ -4322,9 +4323,8 @@ void AmsBackendAfc::query_initial_state() {
         objects_to_query[unit_info.klipper_key] = nullptr;
     }
 
-    nlohmann::json params = {{"objects", objects_to_query}};
-
     spdlog::debug("[AMS AFC] Querying initial state for {} objects", objects_to_query.size());
+    const nlohmann::json params = helix::json_util::objects_params(std::move(objects_to_query));
 
     auto token = lifetime_.token();
     client_->send_jsonrpc(
@@ -4588,7 +4588,7 @@ void AmsBackendAfc::query_afc_configfile_topology(std::function<void()> on_done)
     // returns the entire resolved config. Accepted once at startup because it is
     // the only place th_extruder_name and the [AFC_Toolchanger] section are
     // observable.
-    nlohmann::json params = {{"objects", nlohmann::json::object({{"configfile", {"settings"}}})}};
+    const nlohmann::json params = helix::json_util::configfile_params({"settings"});
 
     auto token = lifetime_.token();
     client_->send_jsonrpc(

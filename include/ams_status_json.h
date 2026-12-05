@@ -33,9 +33,8 @@ read_array(const nlohmann::json& obj, const char* key, Reader reader = read_scal
     }
     std::vector<std::optional<T>> out;
     out.reserve(it->size());
-    for (const auto& entry : *it) {
-        out.push_back(reader(entry));
-    }
+    helix::json_util::for_each_element(
+        *it, [&](const nlohmann::json& entry) { out.push_back(reader(entry)); });
     return out;
 }
 

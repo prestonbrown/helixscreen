@@ -369,7 +369,7 @@ SensorFrame parse_sensor_frame(const json& status) {
     f.head_detected = first_reading(status, {"filament_switch_sensor head_switch_sensor",
                                              "zmod_ifs_switch_sensor head_switch_sensor",
                                              "filament_switch_sensor toolhead"});
-    if (const auto extr = status.find("extruder"); extr != status.end()) {
+    if (const auto* extr = helix::json_util::find_member(status, "extruder")) {
         f.has_extruder = true;
         if (extr->is_object()) {
             if (const auto t = helix::json_util::read_field<double>(*extr, "target")) {
@@ -393,11 +393,11 @@ SaveVariables parse_save_variables(const json& vars, const std::string& known_pr
 
     if (auto* it = helix::json_util::find_array(vars, "bambufy_custom_types")) {
         std::vector<std::string> names;
-        for (const auto& t : *it) {
+        helix::json_util::for_each_element(*it, [&](const json& t) {
             if (t.is_string() && !t.get_ref<const std::string&>().empty()) {
                 names.push_back(t.get<std::string>());
             }
-        }
+        });
         out.custom_types = std::move(names);
     }
 
@@ -411,10 +411,10 @@ SaveVariables parse_save_variables(const json& vars, const std::string& known_pr
 
     const std::string p = out.prefix.value_or(known_prefix);
     const std::string other_p = (p == "bambufy") ? "less_waste" : "bambufy";
-    const auto self_tools = vars.find(p + "_tools");
-    const auto other_tools = vars.find(other_p + "_tools");
-    const bool have_self_tools = self_tools != vars.end() && self_tools->is_array();
-    const bool have_other_tools = other_tools != vars.end() && other_tools->is_array();
+    const auto* self_tools = helix::json_util::find_array(vars, p + "_tools");
+    const auto* other_tools = helix::json_util::find_array(vars, other_p + "_tools");
+    const bool have_self_tools = self_tools != nullptr;
+    const bool have_other_tools = other_tools != nullptr;
     out.tools_conflict = have_self_tools && have_other_tools && *self_tools != *other_tools;
 
     if (have_self_tools) {
@@ -455,33 +455,32 @@ std::optional<ToolMap> parse_ifs_tool_map(const json& ifs_object) {
     }
     ToolMap parsed{};
     parsed.fill(kUnmappedPort);
-    for (auto entry = it->begin(); entry != it->end(); ++entry) {
-        const auto tool_number = helix::text_io::parse_leading<int>(entry.key());
+    helix::json_util::for_each_member(*it, [&](const std::string& key, const json& lane) {
+        const auto tool_number = helix::text_io::parse_leading<int>(key);
         if (!tool_number || *tool_number < 0 || *tool_number >= kToolMapSize) {
-            continue;
+            return;
         }
-        const json& lane = entry.value();
         if (lane.is_number_integer()) {
             const int port = lane.get<int>();
             if (port >= 1 && port <= kDefaultPorts) {
                 parsed[static_cast<size_t>(*tool_number)] = port;
             }
         }
-    }
+    });
     return parsed;
 }
 
 StatusFrame parse_status_frame(const json& status, const std::string& known_prefix) {
     StatusFrame frame;
-    if (const auto sv = status.find("save_variables"); sv != status.end()) {
+    if (const auto* sv = helix::json_util::find_member(status, "save_variables")) {
         if (auto* vars = helix::json_util::find_object(*sv, "variables")) {
             frame.save_variables = parse_save_variables(*vars, known_prefix);
         }
     }
-    if (const auto macro = status.find("gcode_macro _ifs_vars"); macro != status.end()) {
+    if (const auto* macro = helix::json_util::find_member(status, "gcode_macro _ifs_vars")) {
         frame.ifs_vars_macro = parse_ifs_vars_macro(*macro);
     }
-    if (const auto ifs = status.find("ifs"); ifs != status.end()) {
+    if (const auto* ifs = helix::json_util::find_member(status, "ifs")) {
         frame.ifs_tool_map = parse_ifs_tool_map(*ifs);
     }
     frame.sensors = parse_sensor_frame(status);
@@ -493,8 +492,8 @@ std::optional<IfsVarsMacro> parse_ifs_vars_macro(const json& macro_status) {
         return std::nullopt;
     }
     const auto boolish = [&](const char* key) -> std::optional<bool> {
-        const auto it = macro_status.find(key);
-        if (it == macro_status.end()) {
+        const auto* it = helix::json_util::find_member(macro_status, key);
+        if (it == nullptr) {
             return std::nullopt;
         }
         if (it->is_boolean()) {
@@ -523,8 +522,8 @@ std::optional<FilamentEjectTable> parse_filament_json(const std::string& content
 
     // int field reader with a fallback, tolerant of numeric-as-string values.
     auto read_int = [](const json& obj, const char* key, int fallback) -> int {
-        auto it = obj.find(key);
-        if (it == obj.end())
+        const auto* it = helix::json_util::find_member(obj, key);
+        if (it == nullptr)
             return fallback;
         if (it->is_number_integer() || it->is_number_unsigned())
             return it->get<int>();
@@ -543,12 +542,12 @@ std::optional<FilamentEjectTable> parse_filament_json(const std::string& content
         def = {read_int(*def_it, "filament_tube_length", 1000),
                read_int(*def_it, "filament_ifs_speed", 1200)};
     }
-    for (auto it = root.begin(); it != root.end(); ++it) {
-        if (it.key() == "default" || !it.value().is_object())
-            continue;
-        table.materials[it.key()] = {read_int(it.value(), "filament_tube_length", def.first),
-                                     read_int(it.value(), "filament_ifs_speed", def.second)};
-    }
+    helix::json_util::for_each_member(root, [&](const std::string& key, const json& value) {
+        if (key == "default" || !value.is_object())
+            return;
+        table.materials[key] = {read_int(value, "filament_tube_length", def.first),
+                                read_int(value, "filament_ifs_speed", def.second)};
+    });
     return table;
 }
 
@@ -566,13 +565,14 @@ std::optional<AdventurerFile> parse_adventurer_json(const std::string& content) 
     file.has_ffm = true;
 
     for (int port = 1; port <= kMaxPorts; ++port) {
-        auto color_it = ffm.find("ffmColor" + std::to_string(port));
-        auto type_it = ffm.find("ffmType" + std::to_string(port));
-        if (color_it == ffm.end() && type_it == ffm.end())
+        const auto* color_it =
+            helix::json_util::find_member(ffm, "ffmColor" + std::to_string(port));
+        const auto* type_it = helix::json_util::find_member(ffm, "ffmType" + std::to_string(port));
+        if (color_it == nullptr && type_it == nullptr)
             continue;
 
         FfmPort entry;
-        if (color_it != ffm.end() && color_it->is_string()) {
+        if (color_it != nullptr && color_it->is_string()) {
             entry.hex = color_it->get<std::string>();
         }
         if (!entry.hex.empty() && entry.hex[0] == '#') {
@@ -584,7 +584,7 @@ std::optional<AdventurerFile> parse_adventurer_json(const std::string& content) 
         }
         entry.hex = helix::text_io::to_upper(entry.hex);
 
-        if (type_it != ffm.end() && type_it->is_string()) {
+        if (type_it != nullptr && type_it->is_string()) {
             entry.type = type_it->get<std::string>();
         }
         // Firmware-native unset sentinel: live stock ZMOD writes ffmType='?'

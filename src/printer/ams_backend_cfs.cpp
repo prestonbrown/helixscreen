@@ -192,12 +192,10 @@ std::optional<AmsAlert> CfsErrorDecoder::decode(const std::string& key_code, int
 // =============================================================================
 
 nlohmann::json AmsBackendCfs::required_status_objects(const helix::PrinterDiscovery& hw) {
-    nlohmann::json objects = nlohmann::json::object();
     if (hw.mmu_type() == AmsType::CFS) {
-        objects["box"] = nullptr;
-        objects["motor_control"] = nullptr;
+        return helix::json_util::null_object({"box", "motor_control"});
     }
-    return objects;
+    return nlohmann::json::object();
 }
 
 AmsBackendCfs::AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client)
@@ -291,14 +289,12 @@ void AmsBackendCfs::on_lane_records_read_locked() {
 }
 
 void AmsBackendCfs::query_box_state() {
-    nlohmann::json objects_to_query = nlohmann::json::object();
-    objects_to_query["box"] = nullptr;
-    objects_to_query["motor_control"] = nullptr;
-    objects_to_query["filament_switch_sensor filament_sensor"] = nullptr;
+    nlohmann::json objects_to_query = helix::json_util::null_object(
+        {"box", "motor_control", "filament_switch_sensor filament_sensor"});
     // Phase synthesis needs target rises to detect purge phase
     objects_to_query["extruder"] = helix::json_util::string_array({"target", "temperature"});
 
-    nlohmann::json params = {{"objects", objects_to_query}};
+    const nlohmann::json params = helix::json_util::objects_params(std::move(objects_to_query));
 
     // client_ null in test constructions (CfsRemapHelper passes nullptr).
     if (client_) {
@@ -335,7 +331,7 @@ CfsSchema AmsBackendCfs::detect_schema(const nlohmann::json& box_json) {
     // future firmware ever carried both, the stock parser has the richer decode
     // (material codes, RFID UIDs, tool map) so it should win.
     for (int n = 1; n <= 4; ++n) {
-        if (box_json.contains("T" + std::to_string(n))) {
+        if (helix::json_util::has_member(box_json, "T" + std::to_string(n))) {
             return CfsSchema::Stock;
         }
     }
@@ -888,14 +884,14 @@ namespace {
 /// The spool a stock box's tag record for one bay names. A flat-schema state
 /// has no `T<n>` units and names none.
 std::optional<int> stock_tag_spoolman_id(const nlohmann::json& box_state, int global_index) {
-    const auto unit = box_state.find("T" + std::to_string(global_index / 4 + 1));
-    if (unit == box_state.end() || !unit->is_object()) {
+    const auto* unit =
+        helix::json_util::find_object(box_state, "T" + std::to_string(global_index / 4 + 1));
+    if (unit == nullptr) {
         return std::nullopt;
     }
-    const auto vender = unit->find("vender");
+    const auto* vender = helix::json_util::find_array(*unit, "vender");
     const auto bay = static_cast<std::size_t>(global_index % 4);
-    if (vender == unit->end() || !vender->is_array() || bay >= vender->size() ||
-        !(*vender)[bay].is_string()) {
+    if (vender == nullptr || bay >= vender->size() || !(*vender)[bay].is_string()) {
         return std::nullopt;
     }
     return cfs::tag_record_spoolman_id((*vender)[bay].get<std::string>());
@@ -1167,9 +1163,10 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         if (!flat_box_state_.is_object()) {
             flat_box_state_ = nlohmann::json::object();
         }
-        for (const auto& [key, value] : box.items()) {
-            flat_box_state_[key] = value;
-        }
+        helix::json_util::for_each_member(box,
+                                          [&](const std::string& key, const nlohmann::json& value) {
+                                              flat_box_state_[key] = value;
+                                          });
     } else {
         if (!flat_box_state_.empty()) {
             flat_box_state_ = nlohmann::json::object();
@@ -1250,11 +1247,12 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
     file_box_readings(new_info, state);
 
     frame.is_flat = is_flat;
+    using helix::json_util::has_member;
     frame.states_refill_enable =
-        box.contains("auto_refill") || (is_flat && box.contains("runout_swap_enabled"));
-    frame.states_runout =
-        box.contains("filament_useup") || (is_flat && flat_gate_filament_present(box).has_value());
-    frame.states_runout_plan = is_flat && box.contains("runout");
+        has_member(box, "auto_refill") || (is_flat && has_member(box, "runout_swap_enabled"));
+    frame.states_runout = has_member(box, "filament_useup") ||
+                          (is_flat && flat_gate_filament_present(box).has_value());
+    frame.states_runout_plan = is_flat && has_member(box, "runout");
     if (frame.states_runout_plan) {
         frame.flat_runout_edges = parse_flat_runout_edges(state);
     }
@@ -1712,9 +1710,7 @@ void AmsBackendCfs::begin_unit_settle() {
     }
     // configfile has no sub-field selector in Moonraker: this is the whole
     // resolved config, once per settle window.
-    const nlohmann::json params = {
-        {"objects",
-         nlohmann::json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
+    const nlohmann::json params = helix::json_util::configfile_params({"settings"});
     client_->send_jsonrpc(
         "printer.objects.query", params,
         [this, token = lifetime_.token()](const nlohmann::json& response) {

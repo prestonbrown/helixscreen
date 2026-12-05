@@ -256,7 +256,8 @@ nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::Printer
     // Each head's toolchanger state, merged by discovery onto the extruder's heater fields.
     for (const auto& name : hw.heaters()) {
         if (is_extruder_name(name))
-            objects[name] = {"state", "park_pin", "active_pin", "activating_move"};
+            objects[name] = helix::json_util::string_array(
+                {"state", "park_pin", "active_pin", "activating_move"});
     }
     // The batch macro's `doing` variable drives batch-feed progress, so it needs a
     // subscription to be readable while a feed runs. Klipper keeps the config's case
@@ -4251,8 +4252,14 @@ namespace {
 constexpr const char* kRunningRecordsKey = "snapmaker/running_records";
 
 nlohmann::json record_to_json(const helix::runout_other_head::FilamentRecord& r) {
-    return {{"vendor", r.vendor}, {"type", r.type},   {"subtype", r.subtype},
-            {"colors", r.colors}, {"alpha", r.alpha}, {"multi_mode", r.multi_mode}};
+    helix::json_util::ObjectBuilder record;
+    record.add("vendor", r.vendor)
+        .add("type", r.type)
+        .add("subtype", r.subtype)
+        .add_strings("colors", r.colors)
+        .add("alpha", r.alpha)
+        .add("multi_mode", r.multi_mode);
+    return record.build();
 }
 
 std::optional<helix::runout_other_head::FilamentRecord> record_from_json(const nlohmann::json& j) {
@@ -4323,9 +4330,11 @@ void AmsBackendSnapmaker::store_persisted_running_records(
         for (const auto& r : saved->records) {
             heads.push_back(r ? record_to_json(*r) : nlohmann::json(nullptr));
         }
-        config->set<nlohmann::json>(key, {{"file", saved->file},
-                                          {"total_duration", saved->total_duration},
-                                          {"heads", std::move(heads)}});
+        helix::json_util::ObjectBuilder doc;
+        doc.add("file", saved->file)
+            .add("total_duration", saved->total_duration)
+            .add("heads", std::move(heads));
+        config->set<nlohmann::json>(key, doc.build());
     }
     config->save();
 }

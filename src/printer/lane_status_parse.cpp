@@ -146,19 +146,18 @@ std::vector<std::optional<LaneRecord>> join_lane_records(const json& namespace_d
         const auto it = std::find(lanes.begin(), lanes.end(), name);
         return it == lanes.end() ? -1 : static_cast<int>(it - lanes.begin());
     };
-    for (auto it = namespace_doc.begin(); it != namespace_doc.end(); ++it) {
-        const json& wire = it.value();
+    json_util::for_each_member(namespace_doc, [&](const std::string&, const json& wire) {
         if (!wire.is_object()) {
-            continue;
+            return;
         }
         const std::string lss = json_util::safe_string(wire, "lss_version");
         if (!lss.empty() && major_of(lss) != kSpecMajor) {
-            continue;
+            return;
         }
         const std::string writer = json_util::safe_string(wire, "writer");
         const bool legacy = writer.empty();
         if (!legacy && writer != producer) {
-            continue;
+            return;
         }
         const std::string lane_name = json_util::safe_string(wire, "lane_name");
         auto parsed = ams::from_lane_data_record(wire);
@@ -174,11 +173,11 @@ std::vector<std::optional<LaneRecord>> join_lane_records(const json& namespace_d
             idx = parsed->first < static_cast<int>(lanes.size()) ? parsed->first : -1;
         }
         if (idx < 0) {
-            continue;
+            return;
         }
         const auto slot = static_cast<std::size_t>(idx);
         if (legacy && from_producer[slot]) {
-            continue;
+            return;
         }
         LaneRecord record;
         if (parsed) {
@@ -188,7 +187,7 @@ std::vector<std::optional<LaneRecord>> join_lane_records(const json& namespace_d
         record.tool = tool_from(wire);
         out[slot] = std::move(record);
         from_producer[slot] = !legacy;
-    }
+    });
     return out;
 }
 

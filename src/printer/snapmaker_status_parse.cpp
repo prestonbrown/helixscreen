@@ -220,20 +220,19 @@ std::vector<ToolheadSensorDelta> parse_toolhead_sensors(const nlohmann::json& st
     // generic fallback) and any "e{N}_filament" / "e{N}" sensor name suffix.
     constexpr std::string_view motion_prefix = "filament_motion_sensor ";
     constexpr std::string_view switch_prefix = "filament_switch_sensor ";
-    for (auto it = status.begin(); it != status.end(); ++it) {
-        const std::string& key = it.key();
+    json_util::for_each_member(status, [&](const std::string& key, const nlohmann::json& value) {
         std::string_view sensor_name;
         if (key.compare(0, motion_prefix.size(), motion_prefix) == 0) {
             sensor_name = std::string_view(key).substr(motion_prefix.size());
         } else if (key.compare(0, switch_prefix.size(), switch_prefix) == 0) {
             sensor_name = std::string_view(key).substr(switch_prefix.size());
         } else {
-            continue;
+            return;
         }
         // Anything but "e{N}_filament" or "e{N}" (toolhead_sensor,
         // bypass_sensor, custom names) is unrelated to per-tool runout.
         if (sensor_name.size() < 2 || sensor_name[0] != 'e') {
-            continue;
+            return;
         }
         size_t digit_end = 1;
         while (digit_end < sensor_name.size() &&
@@ -241,19 +240,19 @@ std::vector<ToolheadSensorDelta> parse_toolhead_sensors(const nlohmann::json& st
             ++digit_end;
         }
         if (digit_end == 1) {
-            continue; // no digits
+            return; // no digits
         }
         const auto tool = text_io::parse_leading<int>(sensor_name.substr(1, digit_end - 1));
-        if (!tool || *tool < 0 || *tool >= kToolCount || !it.value().is_object()) {
-            continue;
+        if (!tool || *tool < 0 || *tool >= kToolCount || !value.is_object()) {
+            return;
         }
         ToolheadSensorDelta d;
         d.tool = *tool;
         d.object = key;
-        d.enabled = ams::read_field<bool>(it.value(), "enabled");
-        d.filament_detected = ams::read_field<bool>(it.value(), "filament_detected");
+        d.enabled = ams::read_field<bool>(value, "enabled");
+        d.filament_detected = ams::read_field<bool>(value, "filament_detected");
         sensors.push_back(std::move(d));
-    }
+    });
     return sensors;
 }
 
@@ -284,9 +283,9 @@ PrintTaskConfigDelta parse_print_task_config(const nlohmann::json& status) {
     if (const auto* extruders_used = json_util::find_array(ptc, "extruders_used")) {
         std::vector<bool> used;
         used.reserve(extruders_used->size());
-        for (const auto& entry : *extruders_used) {
+        helix::json_util::for_each_element(*extruders_used, [&](const nlohmann::json& entry) {
             used.push_back(entry.is_boolean() && entry.get<bool>());
-        }
+        });
         d.extruders_used = std::move(used);
     }
 

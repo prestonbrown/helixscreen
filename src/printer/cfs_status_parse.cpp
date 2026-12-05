@@ -100,16 +100,17 @@ bool is_tag_record(std::string_view v) {
 
 BoxFrameShape classify_box_frame(const nlohmann::json& box) {
     BoxFrameShape shape;
-    shape.has_top_level = box.contains("filament") || box.contains("map") ||
-                          box.contains("auto_refill") || box.contains("state");
-    shape.has_unit_data =
-        box.contains("T1") || box.contains("T2") || box.contains("T3") || box.contains("T4");
+    using json_util::has_member;
+    shape.has_top_level = has_member(box, "filament") || has_member(box, "map") ||
+                          has_member(box, "auto_refill") || has_member(box, "state");
+    shape.has_unit_data = has_member(box, "T1") || has_member(box, "T2") || has_member(box, "T3") ||
+                          has_member(box, "T4");
     return shape;
 }
 
 std::optional<FilamentSensorDelta> parse_filament_sensor(const nlohmann::json& params) {
-    const auto it = params.find("filament_switch_sensor filament_sensor");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "filament_switch_sensor filament_sensor");
+    if (it == nullptr) {
         return std::nullopt;
     }
     FilamentSensorDelta d;
@@ -120,8 +121,8 @@ std::optional<FilamentSensorDelta> parse_filament_sensor(const nlohmann::json& p
 }
 
 std::optional<ExtruderTempDelta> parse_extruder(const nlohmann::json& params) {
-    const auto it = params.find("extruder");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "extruder");
+    if (it == nullptr) {
         return std::nullopt;
     }
     ExtruderTempDelta d;
@@ -133,8 +134,8 @@ std::optional<ExtruderTempDelta> parse_extruder(const nlohmann::json& params) {
 }
 
 std::optional<MotorControlDelta> parse_motor_control(const nlohmann::json& params) {
-    const auto it = params.find("motor_control");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "motor_control");
+    if (it == nullptr) {
         return std::nullopt;
     }
     MotorControlDelta d;
@@ -254,9 +255,9 @@ std::optional<int> tag_record_spoolman_id(std::string_view vender) {
 std::vector<BayVender> parse_bay_venders(const nlohmann::json& box) {
     std::vector<BayVender> out;
     for (int n = 1; n <= 4; ++n) {
-        const auto unit_it =
-            box.find("T" + std::to_string(n)); // DISPLAY_NUMBERING_OK: firmware status key
-        if (unit_it == box.end() || !unit_it->is_object()) {
+        const auto* unit_it = json_util::find_object(
+            box, "T" + std::to_string(n)); // DISPLAY_NUMBERING_OK: firmware status key
+        if (unit_it == nullptr) {
             continue;
         }
         auto* vender_it = helix::json_util::find_array(*unit_it, "vender");
@@ -362,29 +363,31 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
 
     if (const auto* tool_map = helix::json_util::find_object(box_json, "map")) {
         int max_tool = -1;
-        for (const auto& [tnn_key, tnn_val] : tool_map->items()) {
-            int slot = CfsMaterialDb::tnn_to_slot(tnn_key);
-            if (slot >= 0 && slot > max_tool) {
-                max_tool = slot;
-            }
-        }
+        json_util::for_each_member(*tool_map,
+                                   [&](const std::string& tnn_key, const nlohmann::json&) {
+                                       int slot = CfsMaterialDb::tnn_to_slot(tnn_key);
+                                       if (slot >= 0 && slot > max_tool) {
+                                           max_tool = slot;
+                                       }
+                                   });
         if (max_tool >= 0) {
             info.tool_to_slot_map.resize(max_tool + 1, -1);
-            for (const auto& [tnn_key, tnn_val] : tool_map->items()) {
+            json_util::for_each_member(*tool_map, [&](const std::string& tnn_key,
+                                                      const nlohmann::json& tnn_val) {
                 // The map value is a "TnnA" string; anything else (null for an
                 // unmapped tool, or a number) would make get<std::string>()
                 // throw type_error.302 out of parse_box_status and drop the
                 // whole box frame. Skip the entry instead — same is_string()
                 // discipline as the same_material group parse below.
                 if (!tnn_val.is_string()) {
-                    continue;
+                    return;
                 }
                 int src = CfsMaterialDb::tnn_to_slot(tnn_key);
                 int dst = CfsMaterialDb::tnn_to_slot(tnn_val.get<std::string>());
                 if (src >= 0 && dst >= 0 && src < static_cast<int>(info.tool_to_slot_map.size())) {
                     info.tool_to_slot_map[src] = dst;
                 }
-            }
+            });
         }
     }
 

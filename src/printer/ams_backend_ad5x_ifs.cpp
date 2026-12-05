@@ -415,55 +415,50 @@ void AmsBackendAd5xIfs::on_started() {
         return;
 
     auto token = lifetime_.token();
-    json query_objects{{"save_variables", nullptr},
-                       // Verify _IFS_VARS macro actually exists (not just save_variables data)
-                       {"gcode_macro _ifs_vars", nullptr},
-                       // lessWaste plugin: per-port filament switch sensors
-                       {"filament_switch_sensor _ifs_port_sensor_1", nullptr},
-                       {"filament_switch_sensor _ifs_port_sensor_2", nullptr},
-                       {"filament_switch_sensor _ifs_port_sensor_3", nullptr},
-                       {"filament_switch_sensor _ifs_port_sensor_4", nullptr},
-                       // Shared: head switch sensor (both lessWaste and native ZMOD)
-                       {"filament_switch_sensor head_switch_sensor", nullptr},
-                       // Native ZMOD IFS: single motion sensor (replaces per-port sensors)
-                       {"filament_motion_sensor ifs_motion_sensor", nullptr},
-                       // Native Z-Mod custom-module namespaces — the live AD5X pushes
-                       // its head switch + motion sensor under zmod_ifs_* sections
-                       // (no stock filament_*_sensor section exists), so query both.
-                       {"zmod_ifs_switch_sensor head_switch_sensor", nullptr},
-                       {"zmod_ifs_motion_sensor ifs_motion_sensor", nullptr},
-                       // Extruder temp/target — primary signal for the load/unload
-                       // phase tracker (HEATING completion). Without this the IFS
-                       // unload silently heats for ~2.5 min with no feedback.
-                       {"extruder", helix::json_util::string_array({"target", "temperature"})},
-                       // Native ZMOD's own IFS objects, on firmware that publishes
-                       // them (ghzserg/z_ad5x#12). Moonraker drops objects this
-                       // printer does not have, which is how every other
-                       // mutually-exclusive pair in this list already works.
-                       {"zmod_ifs", nullptr},
-                       {"zmod_color", nullptr},
-                       // Standalone IFS module's objects - same drop-if-absent
-                       // rule, so one query serves either firmware. `ifs` doubles
-                       // as the remap capability gate: its tool_map key arms
-                       // set_tool_mapping(), and a frame without it leaves the
-                       // gate closed, same as a printer without the module.
-                       {"ifs", nullptr},
-                       {"ifs_materials", nullptr},
-                       {kZmodChangeMacro, nullptr},
-                       // The module's toolhead sensor registers under this stock
-                       // name ([ifs_toolhead_sensor toolhead]); its frames are the
-                       // head-presence authority on that firmware.
-                       {"filament_switch_sensor toolhead", nullptr},
-                       // Klippy state — GET_ZCOLOR SILENT=1 only works once zmod is
-                       // initialised, so we gate the initial query on webhooks.state == "ready".
-                       {"webhooks", nullptr}};
+    json query_objects = json_util::null_object(
+        {"save_variables",
+         // Verify _IFS_VARS macro actually exists (not just save_variables data)
+         "gcode_macro _ifs_vars",
+         // lessWaste plugin: per-port filament switch sensors
+         "filament_switch_sensor _ifs_port_sensor_1", "filament_switch_sensor _ifs_port_sensor_2",
+         "filament_switch_sensor _ifs_port_sensor_3", "filament_switch_sensor _ifs_port_sensor_4",
+         // Shared: head switch sensor (both lessWaste and native ZMOD)
+         "filament_switch_sensor head_switch_sensor",
+         // Native ZMOD IFS: single motion sensor (replaces per-port sensors)
+         "filament_motion_sensor ifs_motion_sensor",
+         // Native Z-Mod custom-module namespaces — the live AD5X pushes
+         // its head switch + motion sensor under zmod_ifs_* sections
+         // (no stock filament_*_sensor section exists), so query both.
+         "zmod_ifs_switch_sensor head_switch_sensor", "zmod_ifs_motion_sensor ifs_motion_sensor",
+         // Native ZMOD's own IFS objects, on firmware that publishes
+         // them (ghzserg/z_ad5x#12). Moonraker drops objects this
+         // printer does not have, which is how every other
+         // mutually-exclusive pair in this list already works.
+         "zmod_ifs", "zmod_color",
+         // Standalone IFS module's objects - same drop-if-absent
+         // rule, so one query serves either firmware. `ifs` doubles
+         // as the remap capability gate: its tool_map key arms
+         // set_tool_mapping(), and a frame without it leaves the
+         // gate closed, same as a printer without the module.
+         "ifs", "ifs_materials", kZmodChangeMacro,
+         // The module's toolhead sensor registers under this stock
+         // name ([ifs_toolhead_sensor toolhead]); its frames are the
+         // head-presence authority on that firmware.
+         "filament_switch_sensor toolhead",
+         // Klippy state — GET_ZCOLOR SILENT=1 only works once zmod is
+         // initialised, so we gate the initial query on webhooks.state == "ready".
+         "webhooks"});
+    // Extruder temp/target: primary signal for the load/unload phase tracker
+    // (HEATING completion). Without this the IFS unload silently heats for
+    // ~2.5 min with no feedback.
+    query_objects["extruder"] = json_util::string_array({"target", "temperature"});
     if (lane_writer_awaited_) {
         ++lane_writer_session_;
         register_lane_writer_ready_listener();
         query_lane_writer(1);
     }
     client_->send_jsonrpc(
-        "printer.objects.query", json{{"objects", std::move(query_objects)}},
+        "printer.objects.query", json_util::objects_params(std::move(query_objects)),
         [this, token](const json& response) {
             // BG THREAD: extract local copies of what we need; no `this` access.
             // save_variables may contain lessWaste/bambufy data from a partially
@@ -1635,14 +1630,11 @@ void AmsBackendAd5xIfs::query_lane_writer(int attempt) {
         return;
     }
     lane_writer_waits_for_klippy_ = false;
-    json objects = json::object();
-    for (const auto& name : lane_writer_objects_) {
-        objects[name] = nullptr;
-    }
+    json objects = json_util::null_object(lane_writer_objects_);
     auto token = lifetime_.token();
     const uint64_t session = lane_writer_session_;
     client_->send_jsonrpc(
-        "printer.objects.query", json{{"objects", std::move(objects)}},
+        "printer.objects.query", json_util::objects_params(std::move(objects)),
         [this, token, session](const json& response) {
             json status = json::object();
             if (const json* found = json_util::find_path(response, "result", "status")) {
@@ -1810,12 +1802,11 @@ bool AmsBackendAd5xIfs::written_by_helixscreen(const json& wire) {
     if (!wire.is_object()) {
         return false;
     }
-    for (auto it = wire.begin(); it != wire.end(); ++it) {
-        if (it.key().rfind("helix_", 0) == 0) {
-            return true;
-        }
-    }
-    return false;
+    bool helix_key = false;
+    json_util::for_each_member(wire, [&](const std::string& key, const json&) {
+        helix_key = helix_key || key.rfind("helix_", 0) == 0;
+    });
+    return helix_key;
 }
 
 void AmsBackendAd5xIfs::adopt_own_lane_extras(const json& namespace_doc) {
@@ -4810,7 +4801,8 @@ void AmsBackendAd5xIfs::recheck_ifs_vars_macro() {
 
     auto token = lifetime_.token();
     client_->send_jsonrpc(
-        "printer.objects.query", json{{"objects", json{{"gcode_macro _ifs_vars", nullptr}}}},
+        "printer.objects.query",
+        json_util::objects_params(json_util::null_object({"gcode_macro _ifs_vars"})),
         [this, token](const json& response) {
             // BG THREAD: extract macro_exists; no `this` access.
             // Same detection rule as on_started: key presence isn't enough
@@ -5177,7 +5169,7 @@ void AmsBackendAd5xIfs::refresh_zmod_status_objects(int attempt) {
     auto token = lifetime_.token();
     client_->send_jsonrpc(
         "printer.objects.query",
-        json{{"objects", json{{"zmod_ifs", nullptr}, {"zmod_color", nullptr}}}},
+        json_util::objects_params(json_util::null_object({"zmod_ifs", "zmod_color"})),
         [this, token, attempt](const json& response) {
             json status = json::object();
             if (const json* found = json_util::find_path(response, "result", "status")) {

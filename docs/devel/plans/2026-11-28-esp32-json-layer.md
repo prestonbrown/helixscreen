@@ -12,6 +12,7 @@ shared code, including every `required_status_objects` list. The `config.cpp` de
 smaller (6,569,040 to 6,563,776), and the inlined json.hpp bytes drop 4,341 B (60,769 to 56,428), all of it brace-init building. The
 string-list slice's own saving is not separable: reverting it on the base no longer builds. The
 `esp_moonraker_client.cpp` inlined bytes fell from 6,333 (census `cfd1ca8a2`) to 1,558 with it.
+Phase 4's first stage (the filament backends' status parsers) is built; see its section below.
 Phase 2 (measurement only) is still open.
 
 ## Summary
@@ -276,6 +277,37 @@ Parsed positive integers are `number_unsigned` where brace-init made them `numbe
 backends' status parsers first (AFC, CFS, Happy Hare, Snapmaker, AD5X IFS, OpenAMS: the hot path
 #1918 names, and the heaviest iteration sites), then the Moonraker API files, then the rest of the
 top 40. One landing per subsystem, each measured.
+
+**Phase 4, stage 1: the filament backends (built; the image is 8,240 B smaller).** Measured on
+K-Touch builds of main `39111ede41` (6,572,992 B) and the branch (6,564,752 B); the inlined json.hpp
+bytes fall 4,913 (56,707 to 51,794) and the out-of-line pool 159 (35,882 to 35,723). `json_util` gains out-of-line `for_each_member` / `for_each_element` (a non-owning
+`FunctionRef`, so a lambda costs no `std::function` thunk), `null_object` and `objects_params` for
+Moonraker `objects` maps, `configfile_params`, an `ObjectBuilder` for dynamic objects, `has_member`,
+and `find_member` itself moves out of line. Inlined json.hpp bytes per translation unit, baseline to
+branch (the LTO map cannot separate a `.cpp` from the parser it inlines, so a backend and its status
+parse are one row):
+
+| Translation unit | Before | After | Saved |
+|---|---|---|---|
+| `ams_backend_ad5x_ifs.cpp` (with `ad5x_status_parse.cpp`, 151 to 82) | 2,325 | 323 | 2,002 |
+| `ams_backend_snapmaker.cpp` (with `snapmaker_status_parse.cpp`) | 1,410 | 556 | 854 |
+| `afc_status_parse.cpp` | 805 | 247 | 558 |
+| `openams_status_parse.cpp` | 656 | 110 | 546 |
+| `ams_backend_cfs.cpp` (`cfs_status_parse.cpp` 108 to 118) | 1,270 | 805 | 465 |
+| `ams_backend_afc.cpp` | 715 | 462 | 253 |
+| `lane_status_parse.cpp` | 157 | 65 | 92 |
+| `ams_backend_openams.cpp` | 182 | 164 | 18 |
+| `happy_hare_status_parse.cpp` (no edit: `find_member` and `read_array` now out of line) | 739 | 632 | 107 |
+
+Image bytes by lever, from three builds of the same tree: everything except the final two small
+edits 6,565,184; the same with `find_member` inline again 6,565,344, so `find_member` out of line
+saves 160 B of image (107 of them in untouched files); the rest, 7,648 B, is the call-site
+conversions. `AD5X on_started`'s 20-name `objects` map held 1,221 B of inlined json_ref code before
+`null_object`. The remaining inlined bytes in these files are under 90 B per site, each
+loop with a `return` or `break` in its body (a lambda cannot express those without a flag) or a
+single `find`; they stay. Happy Hare is untouched here: its files are in
+`fix/hh-external-dry-cycle`, so its parsers move after that lands. Qidi's `on_started` (409 B) and
+the Moonraker API files (ten `configfile_params` sites among them) are the next stage.
 
 **Not planned:** options A, B (as a size lever) and F's flash variant. F's SAX variant waits for a
 heap measurement that asks for it. G moves to #1921.
