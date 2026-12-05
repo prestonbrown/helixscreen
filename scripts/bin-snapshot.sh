@@ -4,43 +4,66 @@
 # bin-snapshot.sh take BINARY OWNER  print the path of a snapshot of BINARY for
 #                                   process OWNER (the recipe shell) to run
 # bin-snapshot.sh drop PATH          remove a snapshot `take` printed
-# bin-snapshot.sh sweep DIR          remove the snapshots under DIR/.runs whose
-#                                   owner no longer runs (make clean-tests)
+# bin-snapshot.sh sweep DIR          remove the snapshots in DIR whose owner no
+#                                   longer runs (make clean-tests)
 #
 # A run (a sweep's shards, a tag run, a suite report) runs one snapshot from
 # start to end, so a relink in the middle of it never hands its later shards
 # a different binary, and the relink never waits for it. The snapshot is a
-# hard link in <BINARY's dir>/.runs/<pid namespace>_<OWNER>/, which costs nothing: a
-# link writes a new file and renames it into place (atomic-link), so the
-# snapshot keeps the old inode whole. Where a hard link fails it is a reflink
-# copy, a full copy on a filesystem without reflinks, which says so. A link can
-# race a relink renaming a new binary over BINARY, and fail for the moment the
-# name is between files, so it is tried three times first. A second `take` for
-# the same owner reuses its snapshot. Each `take` first sweeps: it removes the
-# snapshots of owners in its own pid namespace that no longer run (a container
-# that mounts the tree cannot see the host's processes, so it leaves theirs
-# alone), and any older than a day in every namespace (an owner killed outright,
-# or one in a container since restarted), as no run lasts that long.
+# hard link beside BINARY, <dir>/.<name>.run-<pid namespace>_<OWNER>, which
+# costs nothing: a link writes a new file and renames it into place
+# (atomic-link), so the snapshot keeps the old inode whole. It stays in
+# BINARY's directory because the binary finds its data root, its plugins and
+# moonraker-plugin/ from its own path (/proc/self/exe), so a snapshot anywhere
+# else would see another layout. Where a hard link fails it is a reflink copy,
+# a full copy on a filesystem without reflinks, which says so. A link can race
+# a relink renaming a new binary over BINARY, and fail for the moment the name
+# is between files, so it is tried three times first. A second `take` for the
+# same owner reuses its snapshot.
+#
+# Each owner also has a record, the empty directory <dir>/.runs/<ns>_<OWNER>,
+# made before its snapshot and removed after it: a hard link shares the
+# binary's times, so only the record says when the run began. Each `take`
+# first sweeps: it removes the snapshots of owners in its own pid namespace
+# that no longer run (a container that mounts the tree cannot see the host's
+# processes, so it leaves theirs alone), of any record older than a day in
+# every namespace (an owner killed outright, or one in a container since
+# restarted), as no run lasts that long, and any snapshot whose record is gone.
 #
 # A missing BINARY prints BINARY itself, so the run fails as it would without
 # a snapshot.
 
 set -u
 
-# sweep RUNS: drop the snapshots of dead owners in this pid namespace, and of
-# every owner after a day.
+# forget DIR ID: remove owner ID's snapshots in DIR, then its record.
+forget() {
+    rm -f -- "$1"/.*.run-"$2"
+    rm -rf -- "${1:?}/.runs/$2"
+}
+
+# sweep DIR: drop the snapshots of dead owners in this pid namespace, of every
+# owner after a day, and those left without a record.
 sweep() {
-    local runs=$1 ns d p
-    [ -d "$runs" ] || return 0
-    find "$runs" -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} + 2>/dev/null
-    ns=$(readlink /proc/self/ns/pid 2>/dev/null | tr -dc 0-9)
-    ns=${ns:-0}
-    for d in "$runs/${ns}_"*/; do
-        [ -d "$d" ] || continue
-        p=${d%/}
-        p=${p##*/"${ns}_"}
-        case "$p" in '' | *[!0-9]*) continue ;; esac
-        [ -d "/proc/$p" ] || kill -0 "$p" 2>/dev/null || rm -rf -- "${runs:?}/${ns}_$p"
+    local dir=$1 runs=$1/.runs ns d id f
+    if [ -d "$runs" ]; then
+        while IFS= read -r d; do
+            forget "$dir" "${d##*/}"
+        done < <(find "$runs" -mindepth 1 -maxdepth 1 -mmin +1440 2>/dev/null)
+        ns=$(readlink /proc/self/ns/pid 2>/dev/null | tr -dc 0-9)
+        ns=${ns:-0}
+        for d in "$runs/${ns}_"*/; do
+            [ -d "$d" ] || continue
+            id=${d%/}
+            id=${id##*/}
+            case "${id#"${ns}_"}" in '' | *[!0-9]*) continue ;; esac
+            [ -d "/proc/${id#"${ns}_"}" ] || kill -0 "${id#"${ns}_"}" 2>/dev/null || forget "$dir" "$id"
+        done
+    fi
+    for f in "$dir"/.*.run-*_*; do
+        [ -e "$f" ] || continue
+        id=${f##*.run-}
+        case "$id" in *[!0-9_]*) continue ;; esac
+        [ -d "$runs/$id" ] || rm -f -- "$f"
     done
 }
 
@@ -52,19 +75,16 @@ case "${1:-}" in
             echo "$bin"
             exit 0
         }
-        runs=$(dirname "$bin")/.runs
-        mkdir -p "$runs" 2>/dev/null || {
+        dir=$(dirname "$bin")
+        sweep "$dir"
+        ns=$(readlink /proc/self/ns/pid 2>/dev/null | tr -dc 0-9)
+        id=${ns:-0}_$owner
+        snap=$dir/.$(basename "$bin").run-$id
+        mkdir -p "$dir/.runs/$id" 2>/dev/null || {
             echo "$bin"
             exit 0
         }
-        sweep "$runs"
-        ns=$(readlink /proc/self/ns/pid 2>/dev/null | tr -dc 0-9)
-        snap=$runs/${ns:-0}_$owner/$(basename "$bin")
         if [ ! -f "$snap" ]; then
-            mkdir -p "${snap%/*}" || {
-                echo "$bin"
-                exit 0
-            }
             for _ in 1 2 3; do
                 ln -f "$bin" "$snap" 2>/dev/null && break
                 sleep 0.1
@@ -81,13 +101,22 @@ case "${1:-}" in
         ;;
     drop)
         snap=${2:?usage: bin-snapshot.sh drop PATH}
-        dir=${snap%/*}
-        case "${dir%/*}" in
-            */.runs) rm -rf -- "$dir" ;;
+        id=${snap##*.run-}
+        case "${snap##*/}" in
+            .*.run-*_*) ;;
+            *) exit 0 ;;
         esac
+        case "$id" in '' | *[!0-9_]*) exit 0 ;; esac
+        dir=$(dirname "$snap")
+        rm -f -- "$snap"
+        # The record goes once the owner has no snapshot left here.
+        for f in "$dir"/.*.run-"$id"; do
+            [ -e "$f" ] && exit 0
+        done
+        rm -rf -- "${dir:?}/.runs/$id"
         ;;
     sweep)
-        sweep "${2:?usage: bin-snapshot.sh sweep DIR}/.runs"
+        sweep "${2:?usage: bin-snapshot.sh sweep DIR}"
         ;;
     *)
         echo "usage: bin-snapshot.sh take BINARY OWNER | drop PATH | sweep DIR" >&2
