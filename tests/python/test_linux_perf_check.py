@@ -89,6 +89,8 @@ def test_settings_take_the_preset_and_the_animation_preference(tmp_path):
     assert data["config_version"] == 9
     assert data["display"]["animations_enabled"] is False
     assert data["printers"]["default"]["preset"] == "ad5m"
+    lpc.apply_settings(s, "", True)
+    assert json.loads(s.read_text())["display"]["animations_enabled"] is True
 
 
 def test_expected_screen_checks_the_overlay_or_the_bare_panel():
