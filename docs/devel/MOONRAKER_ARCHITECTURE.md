@@ -255,7 +255,7 @@ dropped by the Klippy epoch.
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
 `printer.info` answer to verify a restart instead of trusting that Moonraker accepted it:
 `firmware_restart`, then a poll for `ready`, escalating once to the platform's
-`<install_dir>/bin/helix-recover.sh` (written by `scripts/lib/installer/recovery.sh`) on an `error` or no `ready`, then one more poll after the script. The class
+`<install_dir>/bin/helix-recover.sh` (written from `assets/config/platform/klipper-recovery.sh` by the installer, and again by `config/restore-user-config.sh` after a Moonraker web update) on an `error` or no `ready`, then one more poll after the script. The class
 comment has the whole chain; its bounds are `RecoveryTiming` (one 120 s deadline from `recover()`,
 the script killed at 90 s), and `AbortManager`'s restart backstop is held above that worst case by
 a `static_assert` in `src/abort/abort_manager.cpp`. One chain runs at a time, and a chain whose
