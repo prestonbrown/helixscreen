@@ -60,6 +60,33 @@ class ProbeServer : public test::LoopbackHttpServer {
             resp->body = kJpegBody;
             return 200;
         });
+        service().GET("/moved", [](HttpRequest*, HttpResponse* resp) {
+            resp->headers["Location"] = "/fast.jpg";
+            return 302;
+        });
+        service().GET("/loop", [](HttpRequest*, HttpResponse* resp) {
+            resp->headers["Location"] = "/loop";
+            return 302;
+        });
+        service().GET("/image.jpg", [](HttpRequest*, HttpResponse* resp) {
+            resp->content_type = IMAGE_JPEG;
+            resp->body = kJpegBody;
+            return 200;
+        });
+        service().GET("/page", [](HttpRequest*, HttpResponse* resp) {
+            resp->content_type = TEXT_HTML;
+            resp->body = "<html>web interface</html>";
+            return 200;
+        });
+        // An MJPEG stream: headers, then a body that never ends.
+        service().GET("/stream", [](const HttpContextPtr& ctx) {
+            ctx->writer->Begin();
+            ctx->writer->WriteStatus(HTTP_STATUS_OK);
+            ctx->writer->WriteHeader("Content-Type", "multipart/x-mixed-replace; boundary=frame");
+            ctx->writer->EndHeaders();
+            ctx->writer->setKeepaliveTimeout(0);
+            return static_cast<int>(HTTP_STATUS_UNFINISHED);
+        });
         service().GET("/missing.jpg", [](HttpRequest*, HttpResponse* resp) {
             resp->body = "no such camera";
             return 404;
@@ -143,4 +170,37 @@ TEST_CASE("https goes to the platform TLS stack only when libhv has none",
 
     // With SSL compiled in, libhv handles https itself.
     REQUIRE_FALSE(needs_platform_tls("https://cam.example/snapshot", true));
+}
+
+TEST_CASE("Stream probe answers from the status line of a body that never ends",
+          "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+
+    bool reachable = false;
+    const long long elapsed_ms =
+        time_ms([&] { reachable = probe_stream_reachable(server.url("/stream")); });
+    REQUIRE(reachable);
+    // Reading the body would run out the whole response budget.
+    CHECK(elapsed_ms < kSnapshotProbeConnectTimeoutSec * 1000);
+}
+
+TEST_CASE("A probe follows a redirect to the answer", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK(probe_status_is_ok(server.url("/moved")));
+}
+
+TEST_CASE("An image probe wants an image, not any 200", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK(probe_image_reachable(server.url("/image.jpg")));
+    CHECK_FALSE(probe_image_reachable(server.url("/page")));
+    CHECK_FALSE(probe_image_reachable(server.url("/missing.jpg")));
+}
+
+TEST_CASE("A redirect loop ends the probe after a few hops", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK_FALSE(probe_status_is_ok(server.url("/loop")));
 }
