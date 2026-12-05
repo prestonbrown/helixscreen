@@ -9,8 +9,10 @@ build tooling cannot fail on a change the tooling never sees. The change is
 everything that differs from the base: committed since it, staged, unstaged and
 untracked.
 
-A change to what every file shares (tests/shell/helpers.bash, setup_suite.bash,
-fixtures/, the table or this script) runs everything, as does --all or
+A change to the table runs the files whose rows it added, removed or edited: a row
+only decides when its own file runs, and the table check below catches a broken
+one. A change to what every file shares (tests/shell/helpers.bash, setup_suite.bash,
+fixtures/ or this script) runs everything, as does --all or
 BATS_ALL=1. The nightly runs everything, so a trigger the table is missing is
 caught within a day.
 
@@ -53,7 +55,6 @@ RUN_ALL = (
     f'{SHELL_DIR}/helpers.bash',
     f'{SHELL_DIR}/setup_suite.bash',
     f'{SHELL_DIR}/fixtures/',
-    TABLE,
     'scripts/bats_select.py',
     'scripts/diff_base.py',
 )
@@ -109,10 +110,12 @@ def glob_re(pattern):
     return re.compile(out)
 
 
-def read_table(root):
-    """{bats file: [compiled trigger regexes]}, with the raw patterns for errors."""
+def read_table(root, text=None):
+    """{bats file: [trigger patterns]} from the table, or from `text` of another version."""
     rows = {}
-    for n, line in enumerate((root / TABLE).read_text().splitlines(), 1):
+    if text is None:
+        text = (root / TABLE).read_text()
+    for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith('#'):
             continue
         name, sep, rest = line.partition('\t')
@@ -122,6 +125,17 @@ def read_table(root):
             raise TableError(f'{TABLE}:{n}: {name} is listed twice')
         rows[name] = rest.split()
     return rows
+
+
+def changed_rows(root, base, rows):
+    """Bats files whose table row differs from the base's: added, removed or edited."""
+    if TABLE not in changed_paths(root, base):
+        return set()
+    try:
+        old = read_table(root, git(root, 'show', f'{base}:{TABLE}'))
+    except (RuntimeError, TableError):
+        old = {}
+    return {n for n in set(old) | set(rows) if old.get(n) != rows.get(n)}
 
 
 def in_git_tree(root):
@@ -177,7 +191,7 @@ def gate_wants_product(name, text, changed):
     return False, ''
 
 
-def select(all_files, rows, changed, run_all=False, gate_text=None):
+def select(all_files, rows, changed, run_all=False, gate_text=None, row_changes=()):
     """(files to run, why) for a change. Pure, for the tests.
 
     gate_text, a callable from a file to its text, turns on --gate's narrowing
@@ -196,7 +210,7 @@ def select(all_files, rows, changed, run_all=False, gate_text=None):
             products += 1
             if gate_text is None or gate_wants_product(f, gate_text(f), changed)[0]:
                 chosen.append(f)
-        elif f in changed or any(rx.fullmatch(c) for rx in triggers[f] for c in changed):
+        elif f in changed or f in row_changes or any(rx.fullmatch(c) for rx in triggers[f] for c in changed):
             chosen.append(f)
     tooling = sum(1 for f in chosen if f in triggers)
     product_note = (f'{len(chosen) - tooling} product file(s)' if gate_text is None else
@@ -257,7 +271,8 @@ def main(argv=None):
         base_note = diff_base.base_line(root, base, why)
     gate = args.gate or os.environ.get('BATS_GATE') == '1'
     gate_text = (lambda f: (root / f).read_text(errors='replace')) if gate else None
-    chosen, why = select(all_files, rows, changed, run_all, gate_text)
+    row_changes = changed_rows(root, base, rows) if changed else set()
+    chosen, why = select(all_files, rows, changed, run_all, gate_text, row_changes)
     if args.app:
         chosen = split_by_app(root, chosen, args.app)
         why += ('; only those that drive the built app' if args.app == 'needs'
