@@ -89,6 +89,20 @@ HELIX_INIT_SCRIPTS="/etc/init.d/S80helixscreen /etc/init.d/S90helixscreen /etc/i
 # shellcheck disable=SC2034  # consumed by service.sh and uninstall.sh (kill_process_by_name)
 HELIX_PROCESSES="helix-watchdog helix-screen helix-splash"
 
+# True when the firmware image ships HelixScreen's own systemd units and boots
+# the app without platform hooks. The community K2 image marks itself with
+# /etc/.k2_custom; its root is an overlay, so a unit the installer writes to
+# /etc/systemd/system shadows the image's copy for good. On such an image the
+# installer installs the payload only: the image's units stay, and no hooks,
+# stock camera switch or stock recovery helper are installed (#2257).
+# Defined here, in the first module, because service, camera, recovery,
+# competing-UI and main steps all ask it.
+#
+# $1 = platform (detect_platform's answer).
+image_ships_helixscreen_units() {
+    [ "${1:-}" = "k2" ] && [ -e "${HELIX_K2_IMAGE_SENTINEL:-/etc/.k2_custom}" ]
+}
+
 # Returns true when install.sh was spawned by helix-screen's in-app update.
 # Used by multiple modules (service.sh, competing_uis.sh) to skip operations
 # that are unnecessary or destructive during self-update.

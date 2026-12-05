@@ -2462,6 +2462,14 @@ K2_DEPLOY_DIR ?= /mnt/UDISK/helixscreen
 # Jacobean's K2 image; stock K2 firmware is OpenWrt with procd and SysV scripts.
 K2_SYSTEMD_TEST := [ -d /run/systemd/system ] && systemctl cat helixscreen >/dev/null 2>&1
 
+# The platform-hook key comes from the installer's own rule, asked of the device
+# by scripts/device-profile.sh: the community K2 image takes no hooks, stock
+# firmware takes the k2 ones. Lazily memoized like AD5M_PROFILE. A probe that
+# got no answer at all (no PLATFORM line) falls back to the stock key; an empty
+# key from a probe that answered is the image's answer and stays empty.
+K2_PROFILE = $(eval K2_PROFILE := $(shell scripts/device-profile.sh $(K2_SSH_TARGET) -o ConnectTimeout=5 2>/dev/null))$(K2_PROFILE)
+K2_HOOK_KEY = $(if $(call device-profile-value,PLATFORM,$(K2_PROFILE)),$(call device-profile-value,PLATFORM_HOOK_KEY,$(K2_PROFILE)),k2)
+
 # Start HelixScreen on the K2 the way its firmware does: through the systemd
 # unit where there is one, or by its launcher.
 define k2-start
@@ -2493,7 +2501,7 @@ deploy-k2:
 	$(call deploy-stop-app,$(K2_SSH_TARGET))
 	ssh $(K2_SSH_TARGET) "rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin $(K2_DEPLOY_DIR)/platform"
 	@# Platform hooks stop the stock display-server cleanly via procd.
-	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),k2)
+	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),$(K2_HOOK_KEY))
 	@# Transfer binaries via cat/ssh
 	@echo "$(DIM)Transferring binaries...$(RESET)"
 	cat build/k2/bin/helix-screen | ssh $(K2_SSH_TARGET) "cat > $(K2_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K2_DEPLOY_DIR)/bin/helix-screen"

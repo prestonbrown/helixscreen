@@ -658,6 +658,10 @@ PYEOF
 install_camera_k2() {
     local platform="${1:-}"
     [ "$platform" = "k2" ] || return 0
+    if image_ships_helixscreen_units "$platform"; then
+        log_info "This firmware runs its own cameras: leaving them as they are"
+        return 0
+    fi
 
     log_info "Configuring K2 ustreamer camera..."
 

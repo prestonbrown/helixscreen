@@ -1393,7 +1393,7 @@ resolve_platform_hook_key() {
     case "$platform" in
         pi|pi32)       platform_hook="pi" ;;
         k1)            platform_hook="k1" ;;
-        k2)            platform_hook="k2" ;;
+        k2)            image_ships_helixscreen_units k2 || platform_hook="k2" ;;
         cc1)           platform_hook="cc1" ;;
         m1)            platform_hook="m1" ;;
         ad5x)          platform_hook="ad5x" ;;
