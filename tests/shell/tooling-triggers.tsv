@@ -32,7 +32,7 @@ tests/shell/test_audit_codebase_staged_content.bats	scripts/audit_codebase.sh
 tests/shell/test_bats_inert_assertions_gate.bats	scripts/check_bats_inert_assertions.py scripts/qc/bats_inert.sh scripts/quality-checks.sh scripts/staged_content.py
 tests/shell/test_build_flags_stamp.bats	Makefile mk/rules.mk
 tests/shell/test_build_hosts_config.bats	mk/remote.mk scripts/lib/build_hosts.sh scripts/remote-build.sh
-tests/shell/test_build_lock.bats	mk/build-lock.mk scripts/build-lock.sh
+tests/shell/test_build_lock.bats	mk/build-lock.mk mk/rules.mk scripts/bin-snapshot.sh scripts/build-lock.sh
 tests/shell/test_build_provenance.bats	.github/workflows/release.yml mk/cross.mk mk/pi-dual-link.mk mk/remote.mk mk/rules.mk scripts/gen-git-hash.sh
 tests/shell/test_cached_widget_pointers_gate.bats	scripts/check_cached_widget_pointers.py scripts/ratchet.py
 tests/shell/test_ccache_shared_config.bats	scripts/ccache-shared-config.sh

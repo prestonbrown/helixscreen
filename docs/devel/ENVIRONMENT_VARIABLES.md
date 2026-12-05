@@ -2639,7 +2639,7 @@ These are set at compile time to enable/disable features:
 | Variable | Purpose | Default |
 |----------|---------|---------|
 | `HELIX_BUILD_LOCK` | `0` turns the build lock off, so a make never waits for another in the same tree | On where `flock(1)` exists |
-| `HELIX_BUILD_LOCK_TIMEOUT` | Seconds a make waits for a lock before it fails | `0` (waits) |
+| `HELIX_BUILD_LOCK_TIMEOUT` | Whole seconds a make waits for a lock before it fails | `0` (waits) |
 | `HELIX_BUILD_LOCK_REPEAT` | Seconds between repeats of the waiting line | `300` |
 
 ### Screenshot Script (`scripts/screenshot.sh`)

@@ -172,6 +172,8 @@ def make_commands(paths: list[str], make_root: str, make: str | None = None,
 
 # Set to 1 to make the prerequisites while another session builds in the tree.
 IGNORE_CLAIM_ENV = "HELIX_PREREQS_IGNORE_CLAIM"
+# What scripts/build-lock.sh says when compile-prereqs finds the lock held.
+BUILD_LOCK_REFUSAL = "another make is building in"
 
 
 def build_claim_holder(make_root: str) -> str | None:
@@ -196,9 +198,9 @@ def build_claim_holder(make_root: str) -> str | None:
 def run_prereqs(make_root: str, make: str | None = None) -> tuple[bool, str]:
     """(made, output) for ``make compile-prereqs`` in make_root.
 
-    Raises PrereqsRefused while another session holds the tree's build claim: a
-    second make in a tree that is building rewrites the stamps and headers under
-    its compilers.
+    Raises PrereqsRefused while another session holds the tree's build claim,
+    or another make holds its build lock: a second make in a tree that is
+    building rewrites the stamps and headers under its compilers.
     """
     if os.environ.get(IGNORE_CLAIM_ENV) != "1":
         holder = build_claim_holder(make_root)
@@ -214,7 +216,12 @@ def run_prereqs(make_root: str, make: str | None = None) -> tuple[bool, str]:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(exc)
-    return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
+    output = (proc.stdout + proc.stderr).strip()
+    # A make building in this tree holds its build lock, and compile-prereqs
+    # takes it only when it is free (mk/build-lock.mk).
+    if proc.returncode != 0 and BUILD_LOCK_REFUSAL in output:
+        raise PrereqsRefused(output)
+    return proc.returncode == 0, output
 
 
 def _borrow(sibling: dict, path: str, root: str) -> dict:

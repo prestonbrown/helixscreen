@@ -920,24 +920,26 @@ The link also compiles in `helix_build_tree_stamp`, the output of `scripts/tree_
 
 ### The build lock
 
-Two makes in one tree take turns where they would collide, through flock(1) locks on files beside the tree, `.build-lock.<path, / as _>` (gitignored; `mk/build-lock.mk`, `scripts/build-lock.sh`). A container that mounts the tree locks the same files.
+Two makes in one tree take turns where they would collide, through exclusive flock(1) locks on files beside the tree, `.build-lock.<path, / as _>` (gitignored; `mk/build-lock.mk`, `scripts/build-lock.sh`). A container that mounts the tree locks the same files.
 
-| Lock | Exclusive | Shared |
-|---|---|---|
-| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts | |
-| one per binary (`build/bin/helix-tests`, `build/bin/helix-screen`, ...) | its link (`atomic-link`) | every recipe that runs it: the sweeps and their case selection, `t`, the tag targets, `suite-report`, the sanitizer runs, `cov-run`, `test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app` |
+| Lock | Held by |
+|---|---|
+| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts; the re-execs of the goals that compile outside those (`moonraker-inspector`, `validate-xml-constants`, `validate-xml-attrs`, the `asan-app`/`tsan-app` builds); and, only when it is free, `compile-prereqs` |
+| one per binary (`build/bin/helix-tests`, `build/bin/helix-screen`, ...) | its link (`atomic-link`) |
 
-So a second build of one object directory waits for the first, a relink waits for the shards that started on the old binary, a run waits for a link in progress, and several runs and sweeps go together. A build with nothing to link never waits on a run, which keeps `make land-gate`'s lanes overlapping as before: the app lane and the C++ lane build one after the other already, and the tests/ui lane only shares the app binary's lock.
+A run takes no lock. Every recipe that runs a test binary (the sweeps and their case selection, `t`, the tag targets, `suite-report`, `test-order-dependence`, the sanitizer runs, `cov-run`) runs a snapshot of it, a hard link under `<bin dir>/.runs/<pid namespace>_<shell pid>/` (`scripts/bin-snapshot.sh`; a reflink copy where a hard link fails). A link writes a new file and renames it into place, so the snapshot keeps the old binary whole: a relink in the middle of a sweep never hands its later shards a different binary, and no compile or link waits on a run. The run's shell drops its snapshot when it ends, the next snapshot removes those of shells that no longer run, and `make clean-tests` removes them all. A test that starts the binary again (`/proc/self/exe`) starts the snapshot. The app runs (`test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app`, `make run`) use the binary directly: nothing relinks the app while they run, in a gate or a session.
 
-A lock is a descriptor (one of 5-9, which the jobpool daemon closes when it starts), so everything a build starts inherits it and it lasts until the last of those exits: a make killed outright still holds it through the compilers and shards it left running. A make that already inherits the lock, a sub-make reaching the exec point again, passes straight through. The Phase 1 recipe runs alone in make's implicit job slot, so a make waiting there holds no jobserver token; a link waiting on running shards holds the slot its recipe runs in. A dry run (`-n`, `-q`) never waits.
+`make all t` builds `all` under the lock, and its Phase 2 builds `all` alone; `t` runs in the outer make after the lock is gone. `make land-gate`'s lanes overlap as before: the app lane and the C++ lane already build one after the other, and the runs take no lock.
 
-A wait prints one line naming the last taker from `<lock>.owner` (a note, not used for correctness), repeated every `HELIX_BUILD_LOCK_REPEAT` seconds (300):
+A lock is a descriptor (one of 5-8: the jobpool daemon closes 3-9 when it starts, and jobpool uses 9 for a lock of its own), so everything make starts under it inherits it and it lasts until the last of those exits: a make killed outright still holds it through the compilers it left running. Python's subprocess closes inherited descriptors by default, so what a Python harness starts (xdist workers, the tests/ui app, mutate_diff's suite runs) never holds a lock. A make that already inherits the lock, a sub-make reaching the exec point again, passes straight through. The Phase 1 recipe runs alone in make's implicit job slot, so a make waiting there holds no jobserver token. A dry run (`-n`, `-q`) never waits.
+
+A wait prints one line naming the live holders (each process with the lock, by pid and command), repeated every `HELIX_BUILD_LOCK_REPEAT` seconds (300):
 
 ```
-[22:36:18] make: make t waits for the exclusive lock .build-lock.build_obj (last taken: exclusive make unit-sweep pid 561631, since 22:36:16); HELIX_BUILD_LOCK=0 skips it
+[22:36:18] make: make t waits for .build-lock.build_obj, held by 561631 (make), 561702 (clang++) and 14 more; HELIX_BUILD_LOCK_TIMEOUT=<s> gives up, HELIX_BUILD_LOCK=0 skips it
 ```
 
-`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and with no flock(1) (a Mac) or a lock file this user cannot open (left by a root build) a build warns once and runs unlocked. A goal that builds without the Phase 1 re-exec (a binary path named as the goal, a tool such as the XML validators) compiles without the object lock and locks only its link.
+`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and without flock(1), without `/proc/<pid>/fd` (macOS, bash 3.2), or with a lock file this user cannot open (left by a root build) a build warns once and runs unlocked. An object named as the goal (`make build/obj/src/x.o`) compiles without the object lock.
 
 ### What a landing gate runs
 

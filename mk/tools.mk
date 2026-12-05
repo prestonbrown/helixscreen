@@ -157,7 +157,12 @@ endif
 # the app and use `helix-screen ctl <cmd>` / `helix-screen repl` instead.
 tools: moonraker-inspector validate-xml-constants validate-xml-attrs
 
-# Individual tool targets
+# Individual tool targets. Each builds into the object directory outside the
+# Phase 1 re-exec, so it re-execs under the directory's lock (mk/build-lock.mk).
+ifndef _OBJ_LOCKED
+moonraker-inspector validate-xml-constants validate-xml-attrs:
+	@$(call build_lock_exec,$(OBJ_DIR),make $@) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 moonraker-inspector: $(MOONRAKER_INSPECTOR)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(MOONRAKER_INSPECTOR) <ip_address> [port] [options]$(RESET)"
 	$(ECHO) "$(CYAN)Example: $(YELLOW)./$(MOONRAKER_INSPECTOR) 192.168.1.100 7125 -i$(RESET)"
@@ -166,6 +171,7 @@ moonraker-inspector: $(MOONRAKER_INSPECTOR)
 validate-xml-constants: $(VALIDATE_XML_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_XML_BIN)$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate ui_xml/ constant sets$(RESET)"
+endif
 
 # XML Attribute Validator Tool
 # Pre-commit validation tool for catching unknown attributes in XML files
@@ -213,9 +219,11 @@ $(VALIDATE_ATTRS_LIB_OBJ): $(VALIDATE_ATTRS_LIB_SRC) $(ABI_STAMP)
 # Phony target
 .PHONY: validate-xml-attrs
 
+ifdef _OBJ_LOCKED
 validate-xml-attrs: $(VALIDATE_ATTRS_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_ATTRS_BIN) [--warn-only] [--verbose] [files...]$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate XML attributes$(RESET)"
+endif
 
 # helix-xml-linter (Python)
 # Schema-driven Python linter for ui_xml/. Catches unknown attributes, invalid

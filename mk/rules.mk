@@ -80,9 +80,11 @@ ifneq ($(YOCTO_BUILD),yes)
 		touch "$(DEPS_CHECKED_MARKER)"; \
 	fi
 endif
-	@# Auto-parallelize: add a -j unless bounded -jN already set
+	@# Auto-parallelize: add a -j unless bounded -jN already set. Phase 2 builds
+	@# `all` alone, under the object directory's lock (mk/build-lock.mk); the
+	@# other goals (a `make all t` run's shards) run in this make once it ends.
 	@if echo "$(MAKEFLAGS)" | grep -q 'jobserver'; then \
-		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 $@; \
 	else \
 		j=$(JOBS_SH); \
 		if echo "$(MAKEFLAGS)" | grep -q 'j'; then \
@@ -90,7 +92,7 @@ endif
 			echo "$(YELLOW)$(BOLD)⚠️  'make -j' (unlimited) detected - auto-fixing to -j$$j$(RESET)"; \
 			echo ""; \
 		fi; \
-		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $@; \
 	fi
 else
 # Phase 2: Actual build (only runs when _PARALLEL_CHECKED is set)
