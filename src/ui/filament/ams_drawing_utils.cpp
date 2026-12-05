@@ -10,6 +10,7 @@
 #include "display_numbering.h"
 #include "sort_small.h"
 #include "theme_manager.h"
+#include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -291,6 +292,22 @@ void apply_logo(lv_obj_t* image, const std::string& type_name) {
 }
 
 // System Tool Layout
+
+std::vector<std::string> compute_tool_extruders(const SystemToolLayout& layout) {
+    std::vector<std::string> out(static_cast<size_t>(std::max(layout.total_physical_tools, 0)));
+    for (size_t t = 0; t < out.size(); ++t) {
+        if (t < layout.physical_to_extruder_name.size() &&
+            !layout.physical_to_extruder_name[t].empty()) {
+            out[t] = layout.physical_to_extruder_name[t];
+            continue;
+        }
+        const int label =
+            t < layout.physical_to_virtual_label.size() ? layout.physical_to_virtual_label[t] : -1;
+        out[t] = helix::ToolState::instance().extruder_name_for_tool(
+            label >= 0 ? label : static_cast<int>(t));
+    }
+    return out;
+}
 
 SystemToolLayout compute_system_tool_layout(const helix::AmsSystemInfo& info,
                                             const helix::AmsBackend* backend) {
