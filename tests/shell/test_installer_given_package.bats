@@ -189,6 +189,13 @@ run_unnamed_arm_host() { # class machine args...
     contains "Unsupported platform: aarch64" "$output"
 }
 
+@test "the zip an in-app update stages names its build too" {
+    unset HELIX_APP_PLATFORM
+    FORMAT=zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi, from the update package" "$output"
+}
+
 # package_build_platform in a fresh POSIX shell under set -eu, as install.sh
 # runs: $1 the shell command ("dash", "bash --posix"), $2 the archive. Prints
 # its answer, then "survived".
