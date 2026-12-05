@@ -6,6 +6,7 @@
  *        size the head reports, and a pick that asks before it changes anything.
  */
 
+#include "ui_color_picker_view.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_settings_toolhead.h"
@@ -453,4 +454,65 @@ TEST_CASE_METHOD(ToolheadFixture,
     // Original returns the head to the drawing's own colors.
     pick(0);
     CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
+}
+
+namespace {
+
+lv_obj_t* on_screen(const char* name) {
+    for (lv_obj_t* root : {lv_layer_top(), lv_screen_active(), lv_layer_sys()}) {
+        if (lv_obj_t* obj = lv_obj_find_by_name(root, name))
+            return obj;
+    }
+    return nullptr;
+}
+
+int colors_option(const char* head) {
+    lv_obj_t* row = in_head(head, "colors_row");
+    lv_obj_t* dd = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
+    return dd ? static_cast<int>(lv_dropdown_get_selected(dd)) : -1;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a swatch pick saves only that head's region",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    SettingsManager::instance().set_toolhead_colors("extruder1", {});
+    open({"extruder", "extruder1"},
+         {{"extruder", {{"nozzle_diameter", 0.4}}}, {"extruder1", {{"nozzle_diameter", 0.4}}}});
+    const auto click_swatch = [this] {
+        lv_obj_t* swatch = in_head("head_1", "color_accent_swatch");
+        REQUIRE(swatch != nullptr);
+        lv_obj_send_event(swatch, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    };
+    const auto done = [this] {
+        lv_obj_t* button = on_screen("cpm_done");
+        REQUIRE(button != nullptr);
+        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    };
+
+    // Done on the color the swatch opened with saves nothing.
+    click_swatch();
+    done();
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder1").empty());
+
+    click_swatch();
+    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
+    REQUIRE(picker != nullptr);
+    picker->pick_cell(10);
+    const uint32_t picked = picker->color();
+    done();
+    const helix::UnitColors saved = SettingsManager::instance().get_toolhead_colors("extruder1");
+    CHECK(saved.accent == picked);
+    CHECK_FALSE(saved.main.has_value());
+    CHECK_FALSE(saved.panels.has_value());
+    // The other head keeps its own colors.
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
+    CHECK(colors_option("head_1") == helix::unit_color_option_count() - 1);
+    CHECK(colors_option("head_0") == 0);
+    SettingsManager::instance().set_toolhead_colors("extruder1", {});
 }
