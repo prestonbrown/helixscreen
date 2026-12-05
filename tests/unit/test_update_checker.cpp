@@ -2254,6 +2254,9 @@ TEST_CASE("The installer is told the platform of the build that runs it",
         unsetenv("HELIX_APP_PLATFORM");
         helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
         auto& checker = UpdateChecker::instance();
+        // A case that cancelled a download leaves the flag on the singleton, and a
+        // cancelled install never runs the installer.
+        UpdateCheckerTestAccess::clear_download_cancelled(checker);
         UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
         UpdateCheckerTestAccess::set_restart_action(checker, [] {});
         UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
