@@ -792,17 +792,49 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - active probe", "[
         CHECK(active->klipper_name == "load_cell_probe");
     }
 
-    SECTION("with no role held, the probe behind Klipper's probe object is still active") {
+    SECTION("a none the user chose on the probe behind Klipper's probe object leaves none") {
         discover({"probe", "cartographer"}, k2_plus);
+        mgr().update_from_status(json{{"probe", {{"z_offset", -0.25}}}});
         set_role("cartographer", ProbeSensorRole::NONE);
+        CHECK_FALSE(mgr().active_probe().has_value());
+        CHECK(z_offset_subject() == -1);
+    }
+
+    SECTION("saved roles of none leave the z_offset on the probe behind Klipper's probe object") {
+        discover({"probe", "cartographer"}, k2_plus);
+        probe_slot() =
+            json{{"sensors",
+                  json::array({json{{"klipper_name", "cartographer"}, {"role", "none"}},
+                               json{{"klipper_name", "load_cell_probe"}, {"role", "none"}}})}};
+        mgr().load_settings();
+        REQUIRE(role_of("cartographer") == kNone);
+        mgr().update_from_status(json{{"probe", {{"z_offset", -0.25}}}});
         const auto active = mgr().active_probe();
         REQUIRE(active.has_value());
         CHECK(active->klipper_name == "cartographer");
+        CHECK(mgr().has_z_offset());
+        CHECK(mgr().get_z_offset() == Catch::Approx(-0.25f));
+        CHECK(z_offset_subject() == -250);
     }
 
-    SECTION("a single sensor is active without a role") {
+    SECTION("the load cell's Settings row is a plain row") {
+        discover({"probe", "cartographer"}, k2_plus);
+        const auto entries = mgr().entries();
+        REQUIRE(entries.size() == 2);
+        REQUIRE(entries[1].klipper_name == "load_cell_probe");
+        CHECK(entries[1].available);
+        const auto view = mgr().row(1);
+        CHECK(view.name == "Load Cell");
+        CHECK(view.detail == "load_cell_probe");
+        CHECK(view.held_role_label.empty());
+    }
+
+    SECTION("a single sensor with a stored none is active") {
         discover({"bltouch"});
-        set_role("bltouch", ProbeSensorRole::NONE);
+        probe_slot() =
+            json{{"sensors", json::array({json{{"klipper_name", "bltouch"}, {"role", "none"}}})}};
+        mgr().load_settings();
+        REQUIRE(role_of("bltouch") == kNone);
         const auto active = mgr().active_probe();
         REQUIRE(active.has_value());
         CHECK(active->klipper_name == "bltouch");
@@ -1186,9 +1218,10 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         }
     }
 
-    SECTION("a saved role of none on a single probe stays none") {
+    SECTION("a user-chosen none on a single probe stays none") {
         probe_slot() = json{{"sensors", json::array({{{"klipper_name", "probe"},
                                                       {"role", "none"},
+                                                      {"role_user_set", true},
                                                       {"enabled", true},
                                                       {"type", "standard"}}})}};
         discover({"probe"});
@@ -1196,12 +1229,44 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         mgr().load_settings();
         REQUIRE(role_of("probe") == kNone);
         REQUIRE_FALSE(z_state().has_value());
+        REQUIRE_FALSE(mgr().active_probe().has_value());
     }
 
-    SECTION("a saved role of none survives the configfile pass and the next save") {
+    // A none stored without role_user_set was saved, not chosen.
+    SECTION("a stored none on a single probe still reads that probe") {
+        probe_slot() = json{{"sensors", json::array({{{"klipper_name", "probe"},
+                                                      {"role", "none"},
+                                                      {"enabled", true},
+                                                      {"type", "standard"}}})}};
+        discover({"probe"});
+        mgr().load_settings();
+        REQUIRE(role_of("probe") == kNone);
+        update_sensor_state("probe", 0.25f);
+        REQUIRE(z_state().has_value());
+        CHECK(z_state()->last_z_result == Catch::Approx(0.25f));
+        REQUIRE(mgr().active_probe().has_value());
+    }
+
+    SECTION("a stored none survives the configfile pass and the reading follows the probe") {
         probe_slot() = json{{"sensors", json::array({{{"enabled", true},
                                                       {"klipper_name", "probe"},
                                                       {"role", "none"},
+                                                      {"type", "standard"}}})}};
+        const std::string saved = probe_slot().dump();
+        discover({"probe"});
+        mgr().load_settings();
+        rediscover_from_config(discovery_of({"probe"}, json{{"probe", {{"z_offset", "-0.250"}}}}));
+        CHECK(role_of("probe") == kNone);
+        CHECK(z_offset_subject() == -250);
+        mgr().save_settings();
+        CHECK(probe_slot().dump() == saved);
+    }
+
+    SECTION("a user-chosen none survives the configfile pass and the next save") {
+        probe_slot() = json{{"sensors", json::array({{{"enabled", true},
+                                                      {"klipper_name", "probe"},
+                                                      {"role", "none"},
+                                                      {"role_user_set", true},
                                                       {"type", "standard"}}})}};
         const std::string saved = probe_slot().dump();
         // Connect: discover, then saved settings.
