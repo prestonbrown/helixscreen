@@ -104,8 +104,9 @@ TEST_CASE_METHOD(TableFixture, "orca_match_type handles non-catalog input", "[or
 // loaded from assets/filaments.json, not the hand-mirrored copy above.
 TEST_CASE("every catalog type resolves or is deliberately blank", "[orca_match][catalog]") {
     // Deliberately unmatchable — see the spec's safety rationale. PET is not
-    // PETG; PPS/PPA have no library equivalent and a wrong guess is unsafe.
-    const std::set<std::string> kMustNotGuess = {"PET", "PET-GF", "PPS", "PPS-CF", "PPA"};
+    // PETG; PPS/PPA have no library equivalent and a wrong guess is unsafe. PEBA is
+    // not in Orca's library either, and TPU would load a different polymer's profile.
+    const std::set<std::string> kMustNotGuess = {"PET", "PET-GF", "PPS", "PPS-CF", "PPA", "PEBA"};
 
     auto catalog = helix::printer::FilamentCatalog::load_full();
     auto products = catalog.all_products();
