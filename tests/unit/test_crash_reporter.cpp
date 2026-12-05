@@ -202,13 +202,13 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(report.kill.is_oom());
 
     const auto j = cr.report_to_json(report);
-    CHECK(j["kill_cause"] == "oom_kill_on_system");
-    CHECK(j["kill_oom_invoker"] == "kworker/0:1");
-    CHECK(j["kill_oom_function"] == "usbnet_deferred_kevent");
-    CHECK(j["kill_oom_order"] == 3);
-    CHECK(j["kill_peak_rss_kb"] == 48072);
-    CHECK(j["kill_mem_total_kb"] == 984740);
-    CHECK(j["kill_mem_available_kb"] == 127100);
+    CHECK(j.value("kill_cause", "") == "oom_kill_on_system");
+    CHECK(j.value("kill_oom_invoker", "") == "kworker/0:1");
+    CHECK(j.value("kill_oom_function", "") == "usbnet_deferred_kevent");
+    CHECK(j.value("kill_oom_order", -1) == 3);
+    CHECK(j.value("kill_peak_rss_kb", -1) == 48072);
+    CHECK(j.value("kill_mem_total_kb", -1) == 984740);
+    CHECK(j.value("kill_mem_available_kb", -1) == 127100);
 
     const std::string summary = "Killed by the kernel OOM killer (invoked by kworker/0:1 in "
                                 "usbnet_deferred_kevent, order 3)";
@@ -229,7 +229,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     auto report = cr.collect_report();
     CHECK(report.kill.cause == "unknown");
     CHECK_FALSE(report.kill.is_oom());
-    CHECK(cr.report_to_json(report)["kill_cause"] == "unknown");
+    CHECK(cr.report_to_json(report).value("kill_cause", "") == "unknown");
     CHECK(cr.report_to_text(report).find("OOM killer") == std::string::npos);
 }
 

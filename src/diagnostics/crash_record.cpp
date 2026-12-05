@@ -353,7 +353,9 @@ void OomReportScanner::feed(std::string_view line) {
         in_trace_ = true;
         return;
     }
-    if (in_trace_) {
+    // 32-bit ARM prints its frames with no "Call trace:" header; "[<" opens a frame
+    // line on every architecture that prints addresses.
+    if (in_trace_ || text.compare(0, 2, "[<") == 0) {
         const std::string_view fn = trace_frame_function(text);
         if (fn.empty() && text.find("Mem-Info") != std::string_view::npos) {
             in_trace_ = false;

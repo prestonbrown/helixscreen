@@ -312,13 +312,14 @@ TEST_CASE("Kill record: the OOM invocation reaches the record and reads back",
 
     const auto result = crash_handler::read_crash_file(dir.path());
     REQUIRE_FALSE(result.is_null());
-    CHECK(result["kill_cause"] == "oom_kill_on_system");
-    CHECK(result["kill_oom_invoker"] == "kworker/0:1");
-    CHECK(result["kill_oom_function"] == "usbnet_deferred_kevent");
-    CHECK(result["kill_oom_order"] == 3);
-    CHECK(result["kill_peak_rss_kb"] == 48072);
-    CHECK(result["kill_mem_total_kb"] == 997180);
-    CHECK(result["kill_mem_available_kb"] == 61344);
+    // value(), not [], so a missing key fails its check instead of aborting the run.
+    CHECK(result.value("kill_cause", "") == "oom_kill_on_system");
+    CHECK(result.value("kill_oom_invoker", "") == "kworker/0:1");
+    CHECK(result.value("kill_oom_function", "") == "usbnet_deferred_kevent");
+    CHECK(result.value("kill_oom_order", -1) == 3);
+    CHECK(result.value("kill_peak_rss_kb", -1) == 48072);
+    CHECK(result.value("kill_mem_total_kb", -1) == 997180);
+    CHECK(result.value("kill_mem_available_kb", -1) == 61344);
 }
 
 TEST_CASE("Kill record: a task name cannot forge record lines",
