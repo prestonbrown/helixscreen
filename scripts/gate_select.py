@@ -211,6 +211,26 @@ def is_doc(path):
     return path.startswith('docs/') or path.endswith('.md') or path in DOC_FILES
 
 
+# Under docs/ only prose and its pictures are documentation. The manifest,
+# generators and data files there are read by tools and tests.
+DOCS_PROSE_EXT = ('.md', '.png')
+
+
+def is_ci_doc(path):
+    """A path no build, compile or link step reads: a page under docs/, or a
+    document at the repo root. A Markdown file in a source directory
+    (translations/GLOSSARY.md, a test fixture's README) stays code here, though
+    is_doc counts it: the CI build skip is the stricter rule."""
+    if path.startswith('docs/'):
+        return path.endswith(DOCS_PROSE_EXT)
+    return '/' not in path and is_doc(path)
+
+
+def ci_docs_only(changed):
+    """True when every changed path is is_ci_doc. No paths is not docs-only."""
+    return bool(changed) and all(is_ci_doc(c) for c in changed)
+
+
 def is_test(path):
     """A test or test data: a tests-only change runs the light test gate."""
     return path.startswith('tests/') or path.startswith('moonraker-plugin/tests/')
@@ -830,7 +850,7 @@ def cmd_cxx(root, args, changed):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('command', choices=('plan', 'changed', 'cxx'))
+    ap.add_argument('command', choices=('plan', 'changed', 'cxx', 'docs-only'))
     ap.add_argument('--root', default='.')
     ap.add_argument('--base', help='diff the working tree against this commit')
     ap.add_argument('--changed', help='comma-separated changed paths instead of a git diff')
@@ -845,6 +865,9 @@ def main(argv=None):
         changed = read_changed(root, args)
         if args.command == 'changed':
             print('\n'.join(changed))
+            return 0
+        if args.command == 'docs-only':
+            print('true' if ci_docs_only(changed) else 'false')
             return 0
         if args.command == 'cxx':
             return cmd_cxx(root, args, changed)

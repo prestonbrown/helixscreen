@@ -105,3 +105,60 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "$C2" ]
 }
+
+# A history where C1 is code, D2 changes only a page under docs/ and D3 adds a
+# source file next to another page. origin/main is D3 unless a test moves it.
+docs_history() {
+    git -C "$T" reset -q --hard "$C1"
+    mkdir -p "$T/docs/devel" "$T/src"
+    echo a >"$T/src/a.cpp"; git -C "$T" add src/a.cpp
+    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m "code"
+    CODE=$(git -C "$T" rev-parse HEAD)
+    echo p >"$T/docs/devel/P.md"; git -C "$T" add docs/devel/P.md
+    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m "docs only"
+    DOCS=$(git -C "$T" rev-parse HEAD)
+    echo b >"$T/src/b.cpp"; echo q >"$T/docs/devel/Q.md"; git -C "$T" add src/b.cpp docs/devel/Q.md
+    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m "code and docs"
+    MIXED=$(git -C "$T" rev-parse HEAD)
+    git -C "$T" update-ref refs/remotes/origin/main "$MIXED"
+}
+
+@test "a docs-only push is judged by the code push under it, however its own run reads" {
+    docs_history
+    printf '%s\n' "$DOCS" "$CODE" "$C1" >"$RUNS/pushes"
+    green "$DOCS"; green "$CODE"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "${lines[-1]}" = "$CODE" ]
+    contains "docs-only over ${CODE:0:9}" "$output"
+}
+
+@test "a docs-only push over a red code push does not make it green" {
+    docs_history
+    printf '%s\n' "$DOCS" "$CODE" "$C1" >"$RUNS/pushes"
+    green "$DOCS"; green "$C1"
+    printf 'Build\tcompleted\tfailure\nCode Quality\tcompleted\tsuccess\n' >"$RUNS/$CODE"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "${lines[-1]}" = "$C1" ]
+    contains "Build failure" "$output"
+}
+
+@test "a push that mixes code and docs is judged on its own runs" {
+    docs_history
+    printf '%s\n' "$MIXED" "$DOCS" "$CODE" >"$RUNS/pushes"
+    green "$MIXED"; green "$DOCS"; green "$CODE"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$MIXED" ]
+}
+
+@test "a docs-only push is not judged by a push that is not its ancestor" {
+    docs_history
+    other=$(git -C "$T" commit-tree -m other "$CODE^{tree}")
+    printf '%s\n' "$DOCS" "$other" >"$RUNS/pushes"
+    green "$DOCS"; green "$other"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$DOCS" ]
+}
