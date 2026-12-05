@@ -51,6 +51,10 @@ nlohmann::json MoonrakerClientMockTestAccess::cfs_box_status(const MoonrakerClie
     return c.impl().cfs_box_status_json();
 }
 
+nlohmann::json MoonrakerClientMockTestAccess::afc_rig_status(const MoonrakerClientMock& c) {
+    return c.impl().afc_rig_status_json();
+}
+
 bool MoonrakerClientMockTestAccess::ifs_module_head_loaded(const MoonrakerClientMock& c) {
     return c.impl().ifs_module_head_loaded_.load();
 }
