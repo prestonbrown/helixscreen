@@ -1954,7 +1954,7 @@
   <translation tag="Interface size. Applies after restart." pl="Rozmiar interfejsu. Działa po restarcie."/>
   <translation tag="Internal error: API not available" pl="Błąd wewnętrzny: API niedostępne"/>
   <translation tag="Internal error: no scan result" pl="Błąd wewnętrzny: brak wyniku skanowania"/>
-  <translation tag="Internet unreachable (gateway OK)"/>
+  <translation tag="Internet unreachable (gateway OK)" pl="Brak dostępu do internetu (brama działa)"/>
   <translation tag="Interrupted" pl="Przerwano"/>
   <translation tag="Invalid Slot" pl="Nieprawidłowy slot"/>
   <translation tag="Invalid Tool" pl="Nieprawidłowe narzędzie"/>
@@ -2470,7 +2470,7 @@
   <translation tag="No clear peak in this zone" pl="Brak wyraźnego szczytu w tej strefie"/>
   <translation tag="No color" pl="Brak koloru"/>
   <translation tag="No connection to the printer." pl="Brak połączenia z drukarką."/>
-  <translation tag="No default gateway found"/>
+  <translation tag="No default gateway found" pl="Nie znaleziono domyślnej bramy"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." pl="Brak suszarki. Najlepiej przechowuj filament w szczelnym pudełku z pochłaniaczem wilgoci."/>
   <translation tag="No effects available" pl="Brak dostępnych efektów"/>
   <translation tag="No events queued" pl="Brak zdarzeń w kolejce"/>
@@ -2523,7 +2523,7 @@
   <translation tag="No prints this week" pl="Brak wydruków w tym tygodniu"/>
   <translation tag="No prints yet" pl="Jeszcze brak wydruków"/>
   <translation tag="No profiles available" pl="Brak dostępnych profili"/>
-  <translation tag="No reply from the gateway or the internet"/>
+  <translation tag="No reply from the gateway or the internet" pl="Brak odpowiedzi od bramy i z internetu"/>
   <translation tag="No sensor fitted for this distance" pl="Brak czujnika dla tego dystansu"/>
   <translation tag="No sensors detected" pl="Nie wykryto czujników"/>
   <translation tag="No shared peaks" pl="Brak wspólnych szczytów"/>
@@ -3967,7 +3967,7 @@
   <translation tag="The gap grew after loosening {0}. Check you turned {0}&apos;s tensioner." pl="Różnica wzrosła po poluzowaniu {0}. Sprawdź, czy kręcisz napinaczem {0}."/>
   <translation tag="The gap grew after tightening {0}. Check you turned {0}&apos;s tensioner." pl="Różnica wzrosła po dokręceniu {0}. Sprawdź, czy kręcisz napinaczem {0}."/>
   <translation tag="The gap is not closing. Something besides tension may be shaping it." pl="Różnica się nie zmniejsza. Coś poza napięciem może na nią wpływać."/>
-  <translation tag="The gateway does not answer ping, but the internet works"/>
+  <translation tag="The gateway does not answer ping, but the internet works" pl="Brama nie odpowiada na ping, ale internet działa"/>
   <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." pl="Podgrzewany stół i obudowa mogą suszyć szpule położone na stole. Uruchom cykl z okna suszenia na stole."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." pl="Nie można zmienić grzałki, gdy drukarka czeka."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." pl="Grzałka nie przyjęła danych uwierzytelniających drukarki."/>

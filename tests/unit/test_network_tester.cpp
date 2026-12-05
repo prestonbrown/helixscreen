@@ -103,6 +103,29 @@ TEST_CASE("network tester: a cancelled test stops without a final state",
     CHECK(states == std::vector<State>{State::TESTING_GATEWAY});
 }
 
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "network test modal: no default gateway leaves the gateway step pending, not spinning",
+    "[network][network_tester]") {
+    using Overlay = NetworkSettingsOverlay;
+    lv_obj_t* parent = lv_obj_create(test_screen());
+    ui_step_t steps[] = {{"Local", StepState::Pending},
+                         {"Gateway", StepState::Pending},
+                         {"Internet", StepState::Pending}};
+    lv_obj_t* widget = ui_step_progress_create(parent, steps, 3, false);
+    REQUIRE(widget != nullptr);
+
+    NetworkTester::TestResult r;
+    Overlay::apply_test_steps(widget, Overlay::test_step_states(State::TESTING_GATEWAY, r));
+    CHECK(ui_step_progress_test_get_state(widget, 1) == StepState::Active);
+
+    r.error_message = "No default gateway found";
+    Overlay::apply_test_steps(widget, Overlay::test_step_states(State::FAILED, r));
+    CHECK(ui_step_progress_test_get_state(widget, 0) == StepState::Failed);
+    CHECK(ui_step_progress_test_get_state(widget, 1) == StepState::Pending);
+    CHECK(ui_step_progress_test_get_state(widget, 2) == StepState::Pending);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "network test modal: each tester state maps to its three steps",
                  "[network][network_tester]") {
     using Overlay = NetworkSettingsOverlay;

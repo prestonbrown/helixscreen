@@ -100,6 +100,10 @@ class NetworkSettingsOverlay : public OverlayBase {
     static std::array<helix::StepState, 3>
     test_step_states(NetworkTester::TestState state, const NetworkTester::TestResult& result);
 
+    /// Shows @p steps on the test modal's step widget, leaving none in a state the
+    /// last update set and this one does not name.
+    static void apply_test_steps(lv_obj_t* widget, const std::array<helix::StepState, 3>& steps);
+
     /// The line under the test steps: the failure, the warning, or empty.
     static std::string test_result_message(NetworkTester::TestState state,
                                            const NetworkTester::TestResult& result);

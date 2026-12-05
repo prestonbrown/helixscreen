@@ -17,6 +17,7 @@
 #include "ams_types.h"
 #include "buffer_reading.h"
 #include "config.h"
+#include "error_classify.h"
 #include "filament_mapper.h"
 #include "hh_defaults.h"
 #include "lane_source_store.h"
@@ -8226,4 +8227,18 @@ TEST_CASE(
             CHECK(ev->detail == row.detail);
         }
     }
+}
+
+TEST_CASE("Happy Hare classify_error: a user macro's !! Warning is not claimed and stays CRITICAL",
+          "[ams][happy_hare][error_classify]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
+    AmsBackendHappyHareTestHelper& hh = *hh_reg;
+    hh.initialize_test_gates(4);
+    helix::ClassifyContext ctx;
+    ctx.is_printing = true;
+    const std::string line = "!! Warning: bed mesh missing, aborting PRINT_START";
+    CHECK_FALSE(hh.classify_error(line, ctx).has_value());
+    const auto ev = helix::error_classify::classify(line, ctx);
+    REQUIRE(ev.has_value());
+    CHECK(ev->severity == helix::ErrorSeverity::CRITICAL);
 }

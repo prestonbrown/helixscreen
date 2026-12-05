@@ -2116,7 +2116,7 @@ translations:
   Interface size. Applies after restart.: Oberflächengröße. Gilt nach Neustart.
   'Internal error: API not available': 'Interner Fehler: API nicht verfügbar'
   'Internal error: no scan result': 'Interner Fehler: kein Scan-Ergebnis'
-  Internet unreachable (gateway OK): ''
+  Internet unreachable (gateway OK): "Internet nicht erreichbar (Gateway in Ordnung)"
   Interrupted: Unterbrochen
   Invalid Slot: 'Ungültiger Slot'
   Invalid Tool: 'Ungültiges Werkzeug'
@@ -2661,7 +2661,7 @@ translations:
   No clear peak in this zone: "Keine klare Spitze in dieser Zone"
   No color: Keine Farbe
   No connection to the printer.: Keine Verbindung zum Drucker.
-  No default gateway found: ''
+  No default gateway found: "Kein Standard-Gateway gefunden"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Kein
     Trockner verfügbar. Filament in einer versiegelten Trockenbox mit Trockenmittel
     lagern.
@@ -2717,7 +2717,7 @@ translations:
   No prints this week: Keine Drucke diese Woche
   No prints yet: Noch keine Drucke
   No profiles available: Keine Profile verfügbar
-  No reply from the gateway or the internet: ''
+  No reply from the gateway or the internet: "Keine Antwort vom Gateway oder aus dem Internet"
   No sensor fitted for this distance: "Für diese Strecke ist kein Sensor verbaut"
   No sensors detected: Keine Sensoren erkannt
   No shared peaks: "Keine gemeinsamen Spitzen"
@@ -4263,7 +4263,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: "Der Abstand wuchs nach dem Lockern von {0}. Prüfe, ob du den Spanner von {0} gedreht hast."
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: "Der Abstand wuchs nach dem Spannen von {0}. Prüfe, ob du den Spanner von {0} gedreht hast."
   The gap is not closing. Something besides tension may be shaping it.: "Der Abstand schließt sich nicht. Etwas anderes als die Spannung könnte ihn prägen."
-  The gateway does not answer ping, but the internet works: ''
+  The gateway does not answer ping, but the internet works: "Das Gateway antwortet nicht auf Ping, aber das Internet funktioniert"
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'Heizbett und Gehäuse können Spulen trocknen, die auf dem Heizbett liegen. Starte einen Zyklus im Heizbett-Trocknungsdialog.'
   The heater can't be changed while the printer is waiting.: 'Die Heizung kann nicht geändert werden, während der Drucker wartet.'
   The heater did not accept the printer's credentials.: 'Die Heizung hat die Zugangsdaten des Druckers nicht akzeptiert.'

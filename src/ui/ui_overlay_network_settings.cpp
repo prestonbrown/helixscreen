@@ -690,6 +690,31 @@ NetworkSettingsOverlay::test_step_states(NetworkTester::TestState state,
     return {StepState::Pending, StepState::Pending, StepState::Pending};
 }
 
+void NetworkSettingsOverlay::apply_test_steps(lv_obj_t* widget,
+                                              const std::array<StepState, 3>& steps) {
+    // The active step first: set_current() marks every earlier step done and the
+    // later ones pending, and the rest then overwrite what they name.
+    for (int i = 0; i < 3; ++i) {
+        if (steps[static_cast<size_t>(i)] == StepState::Active)
+            ui_step_progress_set_current(widget, i);
+    }
+    for (int i = 0; i < 3; ++i) {
+        switch (steps[static_cast<size_t>(i)]) {
+        case StepState::Completed:
+            ui_step_progress_set_completed(widget, i);
+            break;
+        case StepState::Failed:
+            ui_step_progress_set_failed(widget, i);
+            break;
+        case StepState::Pending:
+            ui_step_progress_set_pending(widget, i);
+            break;
+        case StepState::Active:
+            break;
+        }
+    }
+}
+
 std::string NetworkSettingsOverlay::test_result_message(NetworkTester::TestState state,
                                                         const NetworkTester::TestResult& result) {
     if (state == NetworkTester::TestState::COMPLETED && !result.warning_message.empty()) {
@@ -1252,19 +1277,7 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
                 update_test_state(state, result);
 
                 if (step_widget_) {
-                    const auto steps = test_step_states(state, result);
-                    // The active step first: set_current() marks every earlier step done.
-                    for (int i = 0; i < 3; ++i) {
-                        if (steps[static_cast<size_t>(i)] == StepState::Active)
-                            ui_step_progress_set_current(step_widget_, i);
-                    }
-                    for (int i = 0; i < 3; ++i) {
-                        const StepState want = steps[static_cast<size_t>(i)];
-                        if (want == StepState::Completed)
-                            ui_step_progress_set_completed(step_widget_, i);
-                        else if (want == StepState::Failed)
-                            ui_step_progress_set_failed(step_widget_, i);
-                    }
+                    apply_test_steps(step_widget_, test_step_states(state, result));
                     if (state == NetworkTester::TestState::COMPLETED ||
                         state == NetworkTester::TestState::FAILED) {
                         lv_subject_set_int(&test_complete_, 1);

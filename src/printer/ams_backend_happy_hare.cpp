@@ -1706,10 +1706,13 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
 
     // HH sends notices through log_error on purpose, so a console client shows
     // them: `!! Alert: ...` (the heater auto-heated for a gate) and
-    // `!! Warning: ...` (a park position adjusted). Neither stops anything, so
-    // neither is the sticky error the generic `!!`-while-printing rule makes.
+    // `!! Warning: Klipper reported out of range gcode position ...` (a park
+    // position adjusted). Neither stops anything, so neither is the sticky error
+    // the generic `!!`-while-printing rule makes. Only those wordings: a user
+    // macro's own `!! Warning:` still reaches the generic rule.
     const std::string notice = helix::strip_bang_prefix(raw_line);
-    if (notice.rfind("Alert:", 0) == 0 || notice.rfind("Warning:", 0) == 0) {
+    if (notice.rfind("Alert:", 0) == 0 ||
+        notice.rfind("Warning: Klipper reported out of range gcode position", 0) == 0) {
         helix::ErrorEvent ev;
         ev.source = helix::ErrorSource::HAPPY_HARE;
         ev.severity = helix::ErrorSeverity::WARNING;

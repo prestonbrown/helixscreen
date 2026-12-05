@@ -691,6 +691,7 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index) {
     refresh_caption(data);
 }
 
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
     if (!widget)
         return;
@@ -705,6 +706,25 @@ void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
     apply_step_styling(data->step_items[step_index], StepState::Failed);
 
     // The connector leaving a failed step stays the pending color
+    if (step_index < data->step_count - 1 && data->connectors[step_index]) {
+        lv_obj_set_style_bg_color(data->connectors[step_index], color_pending, 0);
+    }
+    refresh_caption(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_step_progress_set_pending(lv_obj_t* widget, int step_index) {
+    if (!widget)
+        return;
+
+    step_progress_data_t* data = (step_progress_data_t*)lv_obj_get_user_data(widget);
+    if (!data || step_index < 0 || step_index >= data->step_count) {
+        spdlog::warn("[Step Progress] Invalid step index: {}", step_index);
+        return;
+    }
+
+    data->states[step_index] = StepState::Pending;
+    apply_step_styling(data->step_items[step_index], StepState::Pending);
     if (step_index < data->step_count - 1 && data->connectors[step_index]) {
         lv_obj_set_style_bg_color(data->connectors[step_index], color_pending, 0);
     }
@@ -730,6 +750,16 @@ void ui_step_progress_set_label(lv_obj_t* widget, int step_index, const char* ne
         lv_label_set_text(label, data->label_buffers[step_index]);
     }
     refresh_caption(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+helix::StepState ui_step_progress_test_get_state(lv_obj_t* widget, int step_index) {
+    if (!widget)
+        return StepState::Pending;
+    auto* data = (step_progress_data_t*)lv_obj_get_user_data(widget);
+    if (!data || step_index < 0 || step_index >= data->step_count)
+        return StepState::Pending;
+    return data->states[step_index];
 }
 
 lv_obj_t* ui_step_progress_test_get_connector(lv_obj_t* widget, int index) {
