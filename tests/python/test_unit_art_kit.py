@@ -1023,3 +1023,79 @@ def test_a_tray_color_tagged_with_a_region_must_be_a_shade_of_the_arts():
     stray = dataclasses.replace(box_turtle.UNIT.tray, regions={"lid": "main"})
     with pytest.raises(ValueError, match="tags only"):
         kit.classic_front(stray)
+
+
+def _region_layers():
+    """Every baked layer that carries color region masks: (base PNG, {region: (mask PNG, shade PNG)})."""
+    out = []
+    for manifest in sorted((REPO / "assets/images").glob("**/manifest.json")):
+        m = json.loads(manifest.read_text())
+        for tier, t in m["tiers"].items():
+            by_depth = {}
+            for key, names in t.get("regions", {}).items():
+                depth, region = key.split("_", 1)
+                by_depth.setdefault(depth, {})[region] = (manifest.parent / names["color"], manifest.parent / names["shade"])
+            for depth, regions in by_depth.items():
+                base = manifest.parent / (t["back"] if "lanes" not in m and depth == "back" else t[depth])
+                out.append(pytest.param(base, regions, id=f"{manifest.parent.relative_to(REPO / 'assets/images')}-{tier}-{depth}"))
+    return out
+
+
+def _alpha(path):
+    from PIL import Image
+
+    with Image.open(path) as im:
+        return list(im.convert("RGBA").getchannel("A").tobytes())
+
+
+@pytest.mark.parametrize("base, regions", _region_layers())
+def test_each_pixel_belongs_to_one_color_region(base, regions):
+    """Two fills laid over one pixel would mix: a pixel two regions share goes to one of them."""
+    masks = [_alpha(color) for color, _ in regions.values()]
+    for name, (_, shade) in regions.items():
+        assert len(_alpha(shade)) == len(masks[0]), name
+    shared = sum(1 for values in zip(*masks) if sum(1 for v in values if v) > 1)
+    assert shared == 0
+
+
+@pytest.mark.parametrize("base, regions", _region_layers())
+def test_a_pixel_a_region_owns_takes_none_of_the_baked_color_under_a_far_pick(base, regions):
+    """Every region filled near black: a pixel where the regions make up at least half of what the layer draws
+    shows the pick and its shading, never a line of the part's baked color along an edge or seam."""
+    import colorsys
+
+    from PIL import Image
+
+    with Image.open(base) as im:
+        layer = im.convert("RGBA")
+    raw = layer.tobytes()
+    px = [tuple(raw[i:i + 4]) for i in range(0, len(raw), 4)]
+    drawn = [p[3] for p in px]
+    fills = []
+    for color, shade in regions.values():
+        fills.append((_alpha(color), _alpha(shade)))
+    pick = (0x1C, 0x1C, 0x1C)
+
+    def over(d, c, a):
+        a /= 255.0
+        da = d[3] / 255.0
+        oa = a + da * (1 - a)
+        if oa == 0:
+            return d
+        return tuple(round((s * a + x * da * (1 - a)) / oa) for x, s in zip(d[:3], c)) + (round(oa * 255),)
+
+    kept = []
+    for i, p in enumerate(px):
+        share = sum(mask[i] for mask, _ in fills)
+        if drawn[i] == 0 or 2 * share < drawn[i]:
+            continue
+        for mask, shade in fills:
+            p = over(p, pick, mask[i])
+            p = over(p, (0, 0, 0), shade[i])
+        if p[3] < 128:
+            continue
+        _, lightness, saturation = colorsys.rgb_to_hls(*(c / 255 for c in p[:3]))
+        # The pick and its shading are gray; any hue left is the baked color showing through.
+        if saturation >= 0.3 and lightness > 0.08:
+            kept.append((i % layer.width, i // layer.width, p))
+    assert not kept, kept[:5]
