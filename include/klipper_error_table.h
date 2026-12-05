@@ -56,6 +56,9 @@ struct KlipperErrorEntry {
 /// without CFS compiled in must still be able to translate them.
 const KlipperErrorEntry* klipper_error_lookup(const std::string& key_code);
 
+/// A box hardware fault code (the `key8xx` family), table entry or not.
+[[nodiscard]] bool is_box_fault_code(const std::string& key_code);
+
 /// How the generic console-error classifier presents a code from this
 /// channel: everything about the code that is policy rather than text.
 struct KlipperErrorClassification {

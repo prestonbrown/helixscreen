@@ -8865,3 +8865,101 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
     CHECK(rig.backend->get_slot_info(1).material == "PLA");
 }
+
+// ============================================================================
+// #2250 — a job that ends after a box fault clears the latched box error
+// ============================================================================
+
+namespace {
+
+json useup_frame(int useup) {
+    json box =
+        make_unit_box_explicit({"101001", "-1", "-1", "-1"}, {"0FFFFFF", "-1", "-1", "-1"},
+                               {"unknown", "none", "none", "none"}, {"100", "-1", "-1", "-1"});
+    box["filament_useup"] = useup;
+    return make_cfs_notification(box);
+}
+
+long box_clears(const CfsLifecycleHelper& b) {
+    return std::count(b.captured.begin(), b.captured.end(), std::string("BOX_ERROR_CLEAR"));
+}
+
+void drive_job(CfsLifecycleHelper& b, PrintJobState s) {
+    helix::test::set_wire_state(b.state, s);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+TEST_CASE("CFS job end: only a job that ended after a box fault clears it", "[ams][cfs][2250]") {
+    using B = AmsBackendCfs;
+    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Cancelled, true));
+    CHECK(B::job_end_clears_box_error(PrintState::Paused, PrintState::Cancelled, true));
+    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Complete, true));
+    CHECK(B::job_end_clears_box_error(PrintState::Printing, PrintState::Error, true));
+    // A cancel macro that resets print_stats straight to standby still ends the job.
+    CHECK(B::job_end_clears_box_error(PrintState::Paused, PrintState::Idle, true));
+
+    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Printing, PrintState::Cancelled, false));
+    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Printing, PrintState::Paused, true));
+    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Idle, PrintState::Cancelled, true));
+    CHECK_FALSE(B::job_end_clears_box_error(PrintState::Complete, PrintState::Idle, true));
+}
+
+TEST_CASE("CFS job end: a key8xx `!!` line is a box fault", "[ams][cfs][2250]") {
+    CHECK(AmsBackendCfs::is_box_fault_line(R"(!! {"code":"key840","msg":"box state error"})"));
+    CHECK(AmsBackendCfs::is_box_fault_line(R"(!! {"code":"key899","values":[1,"B"]})"));
+    // A Klipper-layer code from the same table is not the box's.
+    CHECK_FALSE(AmsBackendCfs::is_box_fault_line(R"(!! {"code":"key111","msg":"preheat"})"));
+    CHECK_FALSE(AmsBackendCfs::is_box_fault_line(R"(// {"code":"key840","msg":"echo"})"));
+    CHECK_FALSE(AmsBackendCfs::is_box_fault_line("!! Move out of range: 0.000 0.000 -5.000"));
+}
+
+TEST_CASE("CFS job end: a runout during a cancelled job clears the box error once",
+          "[ams][cfs][2250]") {
+    CfsLifecycleHelper backend;
+    CfsTestAccess::start_load(backend);
+    drive_job(backend, PrintJobState::PRINTING);
+    CfsTestAccess::handle_status(backend, useup_frame(0));
+    CfsTestAccess::handle_status(backend, useup_frame(1));
+    REQUIRE(box_clears(backend) == 0);
+
+    drive_job(backend, PrintJobState::CANCELLED);
+    CHECK(box_clears(backend) == 1);
+
+    // The next job saw no fault, so its end sends nothing.
+    drive_job(backend, PrintJobState::PRINTING);
+    drive_job(backend, PrintJobState::COMPLETE);
+    CHECK(box_clears(backend) == 1);
+}
+
+TEST_CASE("CFS job end: a job with no box fault sends no clear", "[ams][cfs][2250]") {
+    CfsLifecycleHelper backend;
+    CfsTestAccess::start_load(backend);
+    drive_job(backend, PrintJobState::PRINTING);
+    CfsTestAccess::handle_status(backend, useup_frame(0));
+    drive_job(backend, PrintJobState::CANCELLED);
+    CHECK(box_clears(backend) == 0);
+}
+
+TEST_CASE("CFS job end: a box fault code mid-print clears at completion", "[ams][cfs][2250]") {
+    CfsLifecycleHelper backend;
+    CfsTestAccess::start_load(backend);
+    drive_job(backend, PrintJobState::PRINTING);
+    helix::ClassifyContext ctx;
+    ctx.is_printing = true;
+    (void)backend.classify_error(R"(!! {"code":"key840","msg":"box state error"})", ctx);
+    drive_job(backend, PrintJobState::COMPLETE);
+    CHECK(box_clears(backend) == 1);
+}
+
+TEST_CASE("CFS job end: the Fork dialect has no clear to send", "[ams][cfs][2250]") {
+    CfsLifecycleHelper backend;
+    CfsTestAccess::start_load(backend);
+    CfsTestAccess::set_macro_variant_fork(backend);
+    drive_job(backend, PrintJobState::PRINTING);
+    CfsTestAccess::handle_status(backend, useup_frame(0));
+    CfsTestAccess::handle_status(backend, useup_frame(1));
+    drive_job(backend, PrintJobState::CANCELLED);
+    CHECK(box_clears(backend) == 0);
+}

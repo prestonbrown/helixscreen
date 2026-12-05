@@ -74,10 +74,6 @@ constexpr KlipperErrorAction kMcuBridgeRecoverAction{TR_NOOP("Recover"), "",
 /// table still blocks, and its modal names the filament system.
 constexpr const char* kBoxFaultPrefix = "key8";
 
-bool is_box_fault(const std::string& key_code) {
-    return key_code.rfind(kBoxFaultPrefix, 0) == 0;
-}
-
 static const std::unordered_map<std::string, KlipperErrorEntry> KlipperErrorTable = {
     // Klipper-layer faults, reported with no filament hardware involved. These
     // are why the table cannot live behind HELIX_HAS_CFS: a machine with no CFS
@@ -301,6 +297,10 @@ const KlipperErrorEntry* klipper_error_lookup(const std::string& key_code) {
     return it == KlipperErrorTable.end() ? nullptr : &it->second;
 }
 
+bool is_box_fault_code(const std::string& key_code) {
+    return key_code.rfind(kBoxFaultPrefix, 0) == 0;
+}
+
 KlipperErrorClassification klipper_error_classify(const std::string& key_code) {
     KlipperErrorClassification c;
     // The table is the CFS family's code space, Klipper-layer codes included.
@@ -309,7 +309,7 @@ KlipperErrorClassification klipper_error_classify(const std::string& key_code) {
     if (entry) {
         c.severity = entry->severity;
     } else {
-        c.severity = is_box_fault(key_code) ? ErrorSeverity::CRITICAL : ErrorSeverity::WARNING;
+        c.severity = is_box_fault_code(key_code) ? ErrorSeverity::CRITICAL : ErrorSeverity::WARNING;
     }
     if (const char* title = klipper_error_modal_title(key_code)) {
         c.title = title;
@@ -322,7 +322,7 @@ KlipperErrorClassification klipper_error_classify(const std::string& key_code) {
 }
 
 const char* klipper_error_modal_title(const std::string& key_code) {
-    return is_box_fault(key_code) ? lv_tr("Filament System Error") : nullptr;
+    return is_box_fault_code(key_code) ? lv_tr("Filament System Error") : nullptr;
 }
 
 } // namespace helix::printer

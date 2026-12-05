@@ -19,6 +19,7 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "filament_variants.h"
+#include "firmware_error_envelope.h"
 #include "gcode_response_lines.h"
 #include "json_utils.h"
 #include "klipper_error_table.h"
@@ -28,6 +29,7 @@
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "macro_param_cache.h"
 #include "moonraker_error.h"
+#include "observer_factory.h"
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h" // PrintState, job_holds_machine
 #include "printer_detector.h"
@@ -429,6 +431,7 @@ void AmsBackendCfs::on_started() {
     begin_unit_settle();
 
     open_lane_record_store("cfs");
+    watch_print_lifecycle();
 
     // Query initial state explicitly since the subscription response may have
     // arrived before this backend registered its callback
@@ -1703,6 +1706,9 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
                           helix::json_util::safe_int(box, "enable", -1));
             const int prev_useup = last_filament_useup_;
             last_filament_useup_ = useup;
+            if (prev_useup == 0 && useup == 1) {
+                box_fault_reported_ = true;
+            }
 
             bool toolhead_has_filament = false;
             std::string slot_name;
@@ -4622,6 +4628,48 @@ std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
                                        system_info_.operation_detail, std::move(actions));
 }
 
+bool AmsBackendCfs::job_end_clears_box_error(PrintState prev, PrintState now,
+                                             bool box_fault_reported) {
+    return box_fault_reported && job_holds_machine(prev) && !job_holds_machine(now);
+}
+
+bool AmsBackendCfs::is_box_fault_line(const std::string& raw_line) {
+    if (!helix::is_bang_line(raw_line))
+        return false;
+    const auto env = helix::find_firmware_error_envelope(raw_line);
+    return env && env->scheme == helix::FirmwareCodeScheme::ErrorTable &&
+           helix::printer::is_box_fault_code(env->code);
+}
+
+void AmsBackendCfs::watch_print_lifecycle() {
+    if (!api_ || !lv_is_initialized())
+        return;
+    auto& print = api_->printer_state().print_state();
+    lv_subject_t* lifecycle = print.get_print_lifecycle_subject();
+    // A backend started ahead of PrinterState's subjects has no lifecycle to watch.
+    if (lifecycle == nullptr || lifecycle->type == LV_SUBJECT_TYPE_INVALID)
+        return;
+    last_lifecycle_ = print.get_print_lifecycle();
+    print_lifecycle_observer_ = helix::ui::observe_print_lifecycle(
+        lifecycle, this,
+        [](AmsBackendCfs* self, PrintState now) { self->on_print_lifecycle_changed(now); },
+        print.get_static_subjects_lifetime());
+}
+
+void AmsBackendCfs::on_print_lifecycle_changed(PrintState now) {
+    const PrintState prev = last_lifecycle_;
+    last_lifecycle_ = now;
+    if (!job_end_clears_box_error(prev, now, box_fault_reported_))
+        return;
+    const std::string clear = reset_gcode(macro_variant_);
+    if (clear.empty())
+        return;
+    box_fault_reported_ = false;
+    spdlog::info("{} Job ended after a box fault; clearing the latched box error",
+                 backend_log_tag());
+    execute_gcode(clear);
+}
+
 std::string AmsBackendCfs::reset_gcode(CfsMacroVariant variant) {
     return variant == CfsMacroVariant::Fork ? std::string{} : std::string{"BOX_ERROR_CLEAR"};
 }
@@ -4684,6 +4732,9 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // duplicate that or silently replace it. The give-up messages below arrive
     // on the plain response channel instead, which no classifier looks at today.
     if (helix::is_bang_line(raw_line)) {
+        if (is_box_fault_line(raw_line)) {
+            box_fault_reported_ = true;
+        }
         return std::nullopt;
     }
 
