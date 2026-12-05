@@ -94,6 +94,7 @@ SPLASH_EXTRA_OBJS := \
     $(BUILD_DIR)/splash/log_redact.o \
     $(BUILD_DIR)/splash/platform_info.o \
     $(BUILD_DIR)/splash/board_identity.o \
+    $(BUILD_DIR)/splash/json_utils.o \
     $(BUILD_DIR)/splash/display_metrics.o \
     $(BUILD_DIR)/splash/platform_table.o \
     $(BUILD_DIR)/splash/prerender_size_class.o \
@@ -201,6 +202,12 @@ $(BUILD_DIR)/splash/platform_info.o: src/platform/platform_info.cpp $(ABI_STAMP)
 # platform table, so both are link dependencies of every binary that links it.
 # It parses release_info.json with hv/json.hpp, which the libhv build installs.
 $(BUILD_DIR)/splash/board_identity.o: src/platform/board_identity.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
+	@echo "[CXX] $< (splash)"
+	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# board_identity.cpp reads release_info.json through json_util, whose lookups
+# are compiled once in json_utils.cpp, so it links with every binary that does.
+$(BUILD_DIR)/splash/json_utils.o: src/core/json_utils.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/splash
 	@echo "[CXX] $< (splash)"
 	$(Q)$(CXX) $(SPLASH_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
