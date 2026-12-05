@@ -625,6 +625,20 @@
       "max_volumetric_speed": 3.2
     },
     {
+      "name": "PEBA",
+      "category": "Flexible",
+      "nozzle_min": 220,
+      "nozzle_max": 250,
+      "bed": 50,
+      "chamber": 0,
+      "dry_temp": 60,
+      "dry_time": 360,
+      "density": 1.01,
+      "compat_group": "TPU",
+      "note": "Polyether block amide; Shore 70A-90A typical",
+      "max_volumetric_speed": 3.2
+    },
+    {
       "name": "TPU-95A",
       "category": "Flexible",
       "nozzle_min": 210,
@@ -1524,6 +1538,13 @@
         "cfs": "00016"
       },
       "source": "cfs-seed"
+    },
+    {
+      "id": "generic-peba",
+      "brand": "Generic",
+      "name": "PEBA",
+      "type": "PEBA",
+      "source": "helix-seed"
     },
     {
       "id": "generic-pet",
