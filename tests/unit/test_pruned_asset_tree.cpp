@@ -276,6 +276,33 @@ TEST_CASE("every platform resolves its printer image from what it ships",
     }
 }
 
+TEST_CASE("an unknown printer type shows the generic frame from the tier a package ships",
+          "[pruned-assets][printer_images]") {
+    const json manifest = load_manifest();
+    const auto ids = pruned_platforms(manifest);
+    REQUIRE_FALSE(ids.empty());
+    const std::string id = ids.front();
+    const int width = effective_width(manifest["platforms"][id]["panel"]);
+    const int size = kept_size(manifest, width);
+    PrunedTree tree("unknown_" + id, size, {"generic-corexy"});
+
+    const std::string expect = "generic-corexy-" + std::to_string(size) + ".bin";
+
+    SECTION("no database image") {
+        const std::string path = helix::printer_images::get_best_image_for_file("", width);
+        INFO("resolved to " << path);
+        REQUIRE(path.find(expect) != std::string::npos);
+        REQUIRE(helix::printer_images::image_file_exists(path));
+    }
+
+    SECTION("a printer type that was never set") {
+        const std::string path =
+            helix::PrinterImageManager::instance().get_detected_image_path(width);
+        INFO("resolved to " << path);
+        REQUIRE(path.find(expect) != std::string::npos);
+    }
+}
+
 TEST_CASE("a compressed tier can still be cached", "[pruned-assets][cache]") {
     const json manifest = load_manifest();
     PrunedTree tree("cache", 300, {kStem, "generic-corexy"});

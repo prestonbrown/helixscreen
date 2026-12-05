@@ -215,11 +215,10 @@ std::string PrinterImageManager::get_detected_image_path(int screen_width) {
     Config* config = Config::get_instance();
     const std::string printer_type =
         config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
-    if (printer_type.empty()) {
-        return printer_images::default_printer_image_path();
-    }
     return printer_images::get_best_image_for_file(
-        PrinterDetector::get_image_for_printer(printer_type, detected_hardware_facts()),
+        printer_type.empty()
+            ? std::string()
+            : PrinterDetector::get_image_for_printer(printer_type, detected_hardware_facts()),
         screen_width);
 }
 
