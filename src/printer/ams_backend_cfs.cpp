@@ -3514,7 +3514,18 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
                     bypass_key_seeded_ = false;
                 } else if (!bypass_key_seeded_ && !bypass_declared_ && override_store_) {
                     bypass_key_seeded_ = true;
-                    override_store_->save_key_async(kBypassDeclaredKey, false, nullptr);
+                    // A failed seed is tried again by the next poll.
+                    override_store_->save_key_async(
+                        kBypassDeclaredKey, false,
+                        [this, token = lifetime_.token()](bool ok, const std::string&) {
+                            if (ok) {
+                                return;
+                            }
+                            token.defer("AmsBackendCfs::bypass_seed_failed", [this]() {
+                                std::lock_guard<std::mutex> lock(mutex_);
+                                bypass_key_seeded_ = false;
+                            });
+                        });
                 }
             }
             if (changed) {

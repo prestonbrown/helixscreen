@@ -3630,6 +3630,19 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
     }
 
+    SECTION("a seed that fails is tried again by the next poll") {
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        rig.client.mock_db()["helix-screen"].erase("cfs_bypass_declared");
+        rig.client.fail_next("server.database.post_item");
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared").is_null());
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
+    }
+
     SECTION("a missing key never overwrites this client's pending declaration") {
         // A read of the seeded key first, so a missing one would be seeded again.
         rig.backend->refresh_lane_records();
