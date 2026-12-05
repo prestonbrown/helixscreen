@@ -351,6 +351,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." zh="请在打印机配置的 [{2}] 下添加 &apos;{1}&apos;，然后重启 Klipper。"/>
   <translation tag="Add Filament" zh="添加耗材"/>
   <translation tag="Add Hidden Network" zh="添加隐藏网络"/>
+  <translation tag="Add Material" zh="添加材料"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." zh="将 PNG、JPG 或 BMP 文件放入 HelixScreen 配置中的 icons 文件夹，或在 Web Setup 中上传。"/>
   <translation tag="Add Part Fan to MPC" zh="将模型风扇添加到 MPC"/>
   <translation tag="Add Printer" zh="添加打印机"/>
@@ -360,6 +361,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" zh="在 printer.cfg 中添加 [include helix-plr/*.cfg]，恢复时重新加载打印开始时的网格"/>
   <translation tag="Add and Restart" zh="添加并重启"/>
   <translation tag="Add custom filament" zh="添加自定义耗材"/>
+  <translation tag="Add material" zh="添加材料"/>
   <translation tag="Add new" zh="新增"/>
   <translation tag="Add page" zh="添加页面"/>
   <translation tag="Add part fan to MPC?" zh="将模型风扇添加到 MPC?"/>
@@ -477,6 +479,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." zh="已作为 linear_advance 应用到 {}，即非线性模型的高速斜率。Klipper 重启后会丢失该值：请在挤出机配置段中将 {} 填为 linear_advance。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." zh="已应用到{}。Klipper重启后会丢失: 请在切片软件的耗材配置中将压力提前设为{},或保存到料盘。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." zh="已应用到 {}。Klipper 重启后会丢失该值：请将 {} 保存到配置中，或在切片软件的耗材配置中填写为 Pressure advance，或保存到料盘。"/>
+  <translation tag="Applies after the next Klipper restart" zh="将在下次重启 Klipper 后生效"/>
   <translation tag="Applies to" zh="适用于"/>
   <translation tag="Apply" zh="应用"/>
   <translation tag="Apply a thin film of the lubricant your manual names." zh="薄薄涂一层手册指定的润滑剂。"/>
@@ -1704,6 +1707,7 @@
   <translation tag="Enter a DNS server address." zh="请输入 DNS 服务器地址。"/>
   <translation tag="Enter a gateway address." zh="请输入网关地址。"/>
   <translation tag="Enter a length between 100 and {:.0f}mm" zh="请输入 100 至 {:.0f}mm 之间的长度"/>
+  <translation tag="Enter a material name" zh="请输入材料名称"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" zh="请输入 0.5 至 2.0 之间的倍率"/>
   <translation tag="Enter a name for this profile" zh="输入此配置的名称"/>
   <translation tag="Enter a name for your custom theme:" zh="输入自定义主题名称："/>
@@ -2210,6 +2214,7 @@
   <translation tag="Getting ready..." zh="正在准备..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." zh="越往上越差？停止测试塔并判断。"/>
   <translation tag="GitHub response too large" zh="GitHub 响应过大"/>
+  <translation tag="Give a material your slicer sends its own offset" zh="为切片软件发送的材料设置单独的偏移"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
@@ -3051,6 +3056,7 @@
   <translation tag="Material Comfort:" zh="材料适配度："/>
   <translation tag="Material Mismatch" zh="材料不匹配"/>
   <translation tag="Material Temperatures" zh="材料温度"/>
+  <translation tag="Material name" zh="材料名称"/>
   <translation tag="Material not recognized" zh="无法识别材料"/>
   <translation tag="Material presets heat the bed and chamber" zh="材料预设加热热床和腔体"/>
   <translation tag="Max" zh="最大"/>
@@ -5363,6 +5369,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" zh="打印机宏显示的消息 (M117)"/>
   <translation tag="The most this hotend melts, any material" zh="此热端能熔化的最大量,任何材料"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." zh="测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。"/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." zh="切片软件作为材料发送的名称,例如 PEBA。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." zh="无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。"/>
   <translation tag="The new dock position is too far from the current one." zh="新的停靠位置离当前位置太远。"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." zh="暂停期间喷嘴已冷却，固件拒绝恢复。"/>

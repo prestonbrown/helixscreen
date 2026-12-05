@@ -387,6 +387,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." ru="Добавьте &apos;{1}&apos; в секцию [{2}] конфигурации принтера, затем перезапустите Klipper."/>
   <translation tag="Add Filament" ru="Добавить филамент"/>
   <translation tag="Add Hidden Network" ru="Добавить скрытую сеть"/>
+  <translation tag="Add Material" ru="Добавить материал"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ru="Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup."/>
   <translation tag="Add Part Fan to MPC" ru="Добавить вентилятор детали в MPC"/>
   <translation tag="Add Printer" ru="Добавить принтер"/>
@@ -396,6 +397,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" ru="Добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать"/>
   <translation tag="Add and Restart" ru="Добавить и перезапустить"/>
   <translation tag="Add custom filament" ru="Добавить свой филамент"/>
+  <translation tag="Add material" ru="Добавить материал"/>
   <translation tag="Add new" ru="Добавить новый"/>
   <translation tag="Add page" ru="Добавить страницу"/>
   <translation tag="Add part fan to MPC?" ru="Добавить вентилятор детали в MPC?"/>
@@ -513,6 +515,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ru="Применено к {} как linear_advance, наклон нелинейной модели на высокой скорости. Klipper забывает это при перезапуске: введите {} как linear_advance в секции экструдера конфигурации."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ru="Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ru="Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации, введите его как Pressure advance в профиле филамента слайсера или сохраните на катушке."/>
+  <translation tag="Applies after the next Klipper restart" ru="Применится после следующего перезапуска Klipper"/>
   <translation tag="Applies to" ru="Применяется к"/>
   <translation tag="Apply" ru="Применить"/>
   <translation tag="Apply a thin film of the lubricant your manual names." ru="Нанесите тонкий слой смазки, указанной в руководстве."/>
@@ -1749,6 +1752,7 @@
   <translation tag="Enter a DNS server address." ru="Введите адрес DNS-сервера."/>
   <translation tag="Enter a gateway address." ru="Введите адрес шлюза."/>
   <translation tag="Enter a length between 100 and {:.0f}mm" ru="Введите длину от 100 до {:.0f}мм"/>
+  <translation tag="Enter a material name" ru="Введите название материала"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" ru="Введите множитель от 0,5 до 2,0"/>
   <translation tag="Enter a name for this profile" ru="Введите имя для этого профиля"/>
   <translation tag="Enter a name for your custom theme:" ru="Введите название для вашей темы:"/>
@@ -2258,6 +2262,7 @@
   <translation tag="Getting ready..." ru="Подготовка..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ru="Становится хуже по мере роста? Остановите башню и оцените."/>
   <translation tag="GitHub response too large" ru="Ответ GitHub слишком большой"/>
+  <translation tag="Give a material your slicer sends its own offset" ru="Задать отдельное смещение для материала, который передаёт слайсер"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ru="Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper."/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
@@ -3099,6 +3104,7 @@
   <translation tag="Material Comfort:" ru="Комфорт материала:"/>
   <translation tag="Material Mismatch" ru="Несоответствие материала"/>
   <translation tag="Material Temperatures" ru="Температуры материалов"/>
+  <translation tag="Material name" ru="Название материала"/>
   <translation tag="Material not recognized" ru="Материал не распознан"/>
   <translation tag="Material presets heat the bed and chamber" ru="Пресеты материалов нагревают стол и камеру"/>
   <translation tag="Max" ru="Макс"/>
@@ -5429,6 +5435,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" ru="Сообщение, которое показывают макросы принтера (M117)"/>
   <translation tag="The most this hotend melts, any material" ru="Сколько этот хотенд плавит максимум, любой материал"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ru="Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут."/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." ru="Название, которое слайсер передаёт как материал, например PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ru="Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены."/>
   <translation tag="The new dock position is too far from the current one." ru="Новое положение дока слишком далеко от текущего."/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." ru="Сопло остыло во время паузы, поэтому прошивка отказалась продолжить печать."/>

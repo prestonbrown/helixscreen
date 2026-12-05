@@ -210,6 +210,7 @@ _SUFFIX_RE = re.compile(r"\s*@.*$")
 #                  different temps. The library has PET-CF but no plain PET.
 #   PPS, PPS-CF  : no library equivalent; high-temp engineering material where
 #   PPA          : a wrong guess risks a ruined print or a damaged hotend.
+#   PEBA         : not in the library; TPU would load a different polymer's profile.
 ORCA_TYPE_OVERRIDES = {
     "rPLA": "PLA",
     "rPETG": "PETG",

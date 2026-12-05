@@ -351,6 +351,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." ja="プリンター設定の [{2}] に &apos;{1}&apos; を追加してから、Klipper を再起動してください。"/>
   <translation tag="Add Filament" ja="フィラメントを追加"/>
   <translation tag="Add Hidden Network" ja="非公開ネットワークを追加"/>
+  <translation tag="Add Material" ja="素材を追加"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ja="PNG、JPG、BMP ファイルを HelixScreen の設定フォルダ内の icons フォルダに置くか、Web Setup でアップロードしてください。"/>
   <translation tag="Add Part Fan to MPC" ja="パーツファンをMPCに追加"/>
   <translation tag="Add Printer" ja="プリンターを追加"/>
@@ -360,6 +361,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" ja="printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直します"/>
   <translation tag="Add and Restart" ja="追加して再起動"/>
   <translation tag="Add custom filament" ja="カスタムフィラメントを追加"/>
+  <translation tag="Add material" ja="素材を追加"/>
   <translation tag="Add new" ja="新規追加"/>
   <translation tag="Add page" ja="ページを追加"/>
   <translation tag="Add part fan to MPC?" ja="パーツファンをMPCに追加しますか?"/>
@@ -477,6 +479,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ja="{} を linear_advance として適用しました。これは非線形モデルの高速域の傾きです。Klipper は再起動すると忘れます。プリンター設定のエクストルーダーのセクションに、linear_advance として {} を入力してください。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ja="{}に適用しました。Klipperは再起動で忘れます: スライサーのフィラメントプロファイルでPressure Advanceに{}を入力するか、スプールに保存してください。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ja="{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"/>
+  <translation tag="Applies after the next Klipper restart" ja="次回のKlipper再起動後に適用されます"/>
   <translation tag="Applies to" ja="適用対象"/>
   <translation tag="Apply" ja="適用"/>
   <translation tag="Apply a thin film of the lubricant your manual names." ja="マニュアル指定の潤滑剤を薄く塗ります。"/>
@@ -1704,6 +1707,7 @@
   <translation tag="Enter a DNS server address." ja="DNSサーバーのアドレスを入力してください。"/>
   <translation tag="Enter a gateway address." ja="ゲートウェイのアドレスを入力してください。"/>
   <translation tag="Enter a length between 100 and {:.0f}mm" ja="長さは 100〜{:.0f}mm にしてください"/>
+  <translation tag="Enter a material name" ja="素材名を入力してください"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" ja="倍率は 0.5〜2.0 にしてください"/>
   <translation tag="Enter a name for this profile" ja="このプロファイルの名前を入力"/>
   <translation tag="Enter a name for your custom theme:" ja="カスタムテーマの名前を入力してください:"/>
@@ -2210,6 +2214,7 @@
   <translation tag="Getting ready..." ja="準備中..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ja="上に行くほど悪化しますか？ タワーを停止して判断してください。"/>
   <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
+  <translation tag="Give a material your slicer sends its own offset" ja="スライサーが送る素材に専用のオフセットを設定します"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
@@ -3051,6 +3056,7 @@
   <translation tag="Material Comfort:" ja="素材の適合度:"/>
   <translation tag="Material Mismatch" ja="素材の不一致"/>
   <translation tag="Material Temperatures" ja="素材温度"/>
+  <translation tag="Material name" ja="素材名"/>
   <translation tag="Material not recognized" ja="素材を認識できません"/>
   <translation tag="Material presets heat the bed and chamber" ja="材料プリセットでベッドとチャンバーも加熱"/>
   <translation tag="Max" ja="最大"/>
@@ -5363,6 +5369,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" ja="プリンターのマクロが表示するメッセージ (M117)"/>
   <translation tag="The most this hotend melts, any material" ja="このホットエンドが溶かせる最大量(全材料)"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ja="ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。"/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." ja="スライサーが素材として送る名前です。例: PEBA"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ja="新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。"/>
   <translation tag="The new dock position is too far from the current one." ja="新しいドック位置が現在の位置から離れすぎています。"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." ja="一時停止中にノズルが冷えたため、ファームウェアが再開を拒否しました。"/>

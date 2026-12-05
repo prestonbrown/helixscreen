@@ -351,6 +351,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." en="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper."/>
   <translation tag="Add Filament" en="Add Filament"/>
   <translation tag="Add Hidden Network" en="Add Hidden Network"/>
+  <translation tag="Add Material" en="Add Material"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." en="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup."/>
   <translation tag="Add Part Fan to MPC" en="Add Part Fan to MPC"/>
   <translation tag="Add Printer" en="Add Printer"/>
@@ -360,6 +361,7 @@
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" en="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with"/>
   <translation tag="Add and Restart" en="Add and Restart"/>
   <translation tag="Add custom filament" en="Add custom filament"/>
+  <translation tag="Add material" en="Add material"/>
   <translation tag="Add new" en="Add new"/>
   <translation tag="Add page" en="Add page"/>
   <translation tag="Add part fan to MPC?" en="Add part fan to MPC?"/>
@@ -477,6 +479,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." en="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." en="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." en="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool."/>
+  <translation tag="Applies after the next Klipper restart" en="Applies after the next Klipper restart"/>
   <translation tag="Applies to" en="Applies to"/>
   <translation tag="Apply" en="Apply"/>
   <translation tag="Apply a thin film of the lubricant your manual names." en="Apply a thin film of the lubricant your manual names."/>
@@ -1704,6 +1707,7 @@
   <translation tag="Enter a DNS server address." en="Enter a DNS server address."/>
   <translation tag="Enter a gateway address." en="Enter a gateway address."/>
   <translation tag="Enter a length between 100 and {:.0f}mm" en="Enter a length between 100 and {:.0f}mm"/>
+  <translation tag="Enter a material name" en="Enter a material name"/>
   <translation tag="Enter a multiplier between 0.5 and 2.0" en="Enter a multiplier between 0.5 and 2.0"/>
   <translation tag="Enter a name for this profile" en="Enter a name for this profile"/>
   <translation tag="Enter a name for your custom theme:" en="Enter a name for your custom theme:"/>
@@ -2210,6 +2214,7 @@
   <translation tag="Getting ready..." en="Getting ready..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." en="Getting worse as it climbs? Stop Tower and judge it."/>
   <translation tag="GitHub response too large" en="GitHub response too large"/>
+  <translation tag="Give a material your slicer sends its own offset" en="Give a material your slicer sends its own offset"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." en="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper."/>
   <translation tag="Glass Effects" en="Glass Effects"/>
   <translation tag="Global" en="Global"/>
@@ -3051,6 +3056,7 @@
   <translation tag="Material Comfort:" en="Material Comfort:"/>
   <translation tag="Material Mismatch" en="Material Mismatch"/>
   <translation tag="Material Temperatures" en="Material Temperatures"/>
+  <translation tag="Material name" en="Material name"/>
   <translation tag="Material not recognized" en="Material not recognized"/>
   <translation tag="Material presets heat the bed and chamber" en="Material presets heat the bed and chamber"/>
   <translation tag="Max" en="Max"/>
@@ -5363,6 +5369,7 @@
   <translation tag="The message your printer&apos;s macros show (M117)" en="The message your printer&apos;s macros show (M117)"/>
   <translation tag="The most this hotend melts, any material" en="The most this hotend melts, any material"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." en="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes."/>
+  <translation tag="The name your slicer sends as the material, for example PEBA." en="The name your slicer sends as the material, for example PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." en="The new IPv4 settings could not be marked as kept, so the next start undoes them."/>
   <translation tag="The new dock position is too far from the current one." en="The new dock position is too far from the current one."/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." en="The nozzle cooled during the pause, so the firmware refused to resume."/>
