@@ -51,6 +51,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -207,6 +208,12 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         auto crash_txt = collect_crash_txt(config_dir);
         if (!crash_txt.empty()) {
             bundle["crash_txt"] = crash_txt;
+            // The dead run's own log: this process's ring starts after it, and on a
+            // syslog or journal target the lines before the death survive only there.
+            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines);
+            if (!previous.empty()) {
+                bundle["previous_run_log"] = sanitize_text_block(previous);
+            }
         }
 
         auto crash_history = CrashHistory::instance().to_json();
@@ -471,6 +478,22 @@ json DebugBundleCollector::collect_system_info(const diagnostics::Diagnostics& d
         sys["pagetypeinfo"] = sanitize_text_block(census.pagetypeinfo);
     else if (!census.pagetypeinfo_skipped.empty())
         sys["pagetypeinfo"] = "skipped: " + sanitize_value(census.pagetypeinfo_skipped);
+    if (census.min_free_kbytes >= 0)
+        sys["min_free_kbytes"] = census.min_free_kbytes;
+    // Which driver backs each interface: a USB NIC's receive-buffer refill is one
+    // of the kernel allocations that invokes the OOM killer on a fragmented box.
+    if (!census.net_interfaces.empty()) {
+        json nics = json::array();
+        for (const auto& nic : census.net_interfaces) {
+            json entry{{"name", sanitize_value(nic.name)}};
+            if (!nic.driver.empty())
+                entry["driver"] = sanitize_value(nic.driver);
+            if (!nic.usb_product.empty())
+                entry["usb_product"] = sanitize_value(nic.usb_product);
+            nics.push_back(std::move(entry));
+        }
+        sys["net_interfaces"] = std::move(nics);
+    }
 
     return sys;
 }
@@ -1444,7 +1467,28 @@ struct KernelKillLines {
         reports.push_back(std::move(report));
         report.clear();
         while (reports.size() > DebugBundleCollector::kKernelOomReportMaxReports)
-            reports.pop_front();
+            evict_one_report();
+    }
+
+    /// Whether @p r ended by killing helix-screen: the report a bundle about our
+    /// own death exists to carry.
+    static bool killed_helix(const std::vector<std::string>& r) {
+        const size_t from = r.size() > 4 ? r.size() - 4 : 0;
+        for (size_t i = from; i < r.size(); ++i) {
+            if (helix::text_io::contains_ignore_case(r[i], "killed process") &&
+                r[i].find("(helix-screen)") != std::string::npos)
+                return true;
+        }
+        return false;
+    }
+
+    /// Drop the oldest report, other than the newest, that did not kill
+    /// helix-screen; the oldest of all when every older one did.
+    void evict_one_report() {
+        const auto older_end = std::prev(reports.end());
+        const auto other = std::find_if(reports.begin(), older_end,
+                                        [](const auto& r) { return !killed_helix(r); });
+        reports.erase(other != older_end ? other : reports.begin());
     }
 
     void feed(std::string line, size_t max_lines) {

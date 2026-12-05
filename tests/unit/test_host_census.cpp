@@ -242,3 +242,57 @@ TEST_CASE("competing_ui_names matches the installer's COMPETING_UIS", "[bundle][
     std::sort(ours.begin(), ours.end());
     CHECK(ours == installer);
 }
+
+TEST_CASE("collect_host_census reads the allocator's free-memory floor", "[bundle][oom_kill]") {
+    FakeRoot box;
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
+    box.write("proc/sys/vm/min_free_kbytes", "3952\n");
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == 3952);
+    box.write("proc/sys/vm/min_free_kbytes", "lots\n");
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
+}
+
+TEST_CASE("collect_host_census names each network interface's driver and USB product",
+          "[bundle][oom_kill]") {
+    FakeRoot box;
+    // sysfs as the kernel lays it out: the class entry links into the device
+    // tree, the device's driver link names the driver, and a USB interface's
+    // parent directory is the USB device with its product string.
+    const fs::path usb_dev = "sys/devices/platform/usb/1-1";
+    box.write(usb_dev / "product", "AX88179 Gigabit Ethernet\n");
+    fs::create_directories(box.root / usb_dev / "1-1:1.0" / "net" / "eth1");
+    fs::create_directories(box.root / "sys/bus/usb/drivers/ax88179_178a");
+    fs::create_symlink("../../../../bus/usb/drivers/ax88179_178a",
+                       box.root / usb_dev / "1-1:1.0" / "driver");
+    const fs::path sdio_dev = "sys/devices/platform/mmc/wlan";
+    fs::create_directories(box.root / sdio_dev / "net" / "wlan0");
+    fs::create_directories(box.root / "sys/bus/sdio/drivers/aic8800");
+    fs::create_symlink("../../../../bus/sdio/drivers/aic8800", box.root / sdio_dev / "driver");
+    fs::create_directories(box.root / "sys/class/net");
+    fs::create_symlink("../../devices/platform/usb/1-1/1-1:1.0/net/eth1",
+                       box.root / "sys/class/net/eth1");
+    fs::create_symlink("../../devices/platform/mmc/wlan/net/wlan0",
+                       box.root / "sys/class/net/wlan0");
+    // The device link the kernel puts in each interface directory.
+    fs::create_symlink("../../../1-1:1.0", box.root / usb_dev / "1-1:1.0/net/eth1/device");
+    fs::create_symlink("../../../wlan", box.root / sdio_dev / "net/wlan0/device");
+    // A virtual interface has no device at all.
+    fs::create_directories(box.root / "sys/devices/virtual/net/tailscale0");
+    fs::create_symlink("../../devices/virtual/net/tailscale0",
+                       box.root / "sys/class/net/tailscale0");
+
+    const auto census = helix::diag::collect_host_census(box.root.string());
+    REQUIRE(census.net_interfaces.size() == 3);
+    const auto& eth = census.net_interfaces[0];
+    CHECK(eth.name == "eth1");
+    CHECK(eth.driver == "ax88179_178a");
+    CHECK(eth.usb_product == "AX88179 Gigabit Ethernet");
+    const auto& ts = census.net_interfaces[1];
+    CHECK(ts.name == "tailscale0");
+    CHECK(ts.driver.empty());
+    CHECK(ts.usb_product.empty());
+    const auto& wlan = census.net_interfaces[2];
+    CHECK(wlan.name == "wlan0");
+    CHECK(wlan.driver == "aic8800");
+    CHECK(wlan.usb_product.empty());
+}

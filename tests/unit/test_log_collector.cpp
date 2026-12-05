@@ -332,3 +332,24 @@ TEST_CASE("helix::logs::default_file_paths honors XDG_DATA_HOME when set", "[log
     }
     REQUIRE(found);
 }
+
+TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
+          "[log_collector][oom_kill]") {
+    // After the OOM killer took the app, the restarted one's bundle carries the
+    // dead run's lines: its own are already in the ring-buffer log tail.
+    TempDirGuard tmp;
+    auto path = tmp.path / "messages";
+    {
+        std::ofstream ofs(path);
+        ofs << "Dec  4 15:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
+            << "Dec  4 15:33:01 host helix-watchdog[30014]: Child killed by signal 9\n"
+            << "Dec  4 15:33:31 host helix-screen[5570]: [Application] init\n"
+            << "Dec  4 15:33:32 host helix-screen[55700]: other run\n";
+    }
+
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, 5570);
+    CHECK(result.find("helix-screen[30015]") != std::string::npos);
+    CHECK(result.find("helix-watchdog[30014]") != std::string::npos);
+    CHECK(result.find("helix-screen[55700]") != std::string::npos);
+    CHECK(result.find("helix-screen[5570]:") == std::string::npos);
+}

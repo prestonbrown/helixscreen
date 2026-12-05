@@ -155,6 +155,27 @@ TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics"
     CHECK(sys["pagetypeinfo"] == json("skipped: printing"));
 }
 
+TEST_CASE("DebugBundleCollector: the system section names network drivers and the free-memory "
+          "floor",
+          "[debug-bundle][oom_kill]") {
+    helix::diagnostics::Diagnostics diag;
+    helix::diag::HostCensus census;
+    json sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    CHECK_FALSE(sys.contains("min_free_kbytes"));
+    CHECK_FALSE(sys.contains("net_interfaces"));
+
+    census.min_free_kbytes = 3952;
+    census.net_interfaces = {{"eth1", "cdc_ncm", "USB 10/100 LAN"}, {"lo", "", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys.contains("min_free_kbytes"));
+    REQUIRE(sys.contains("net_interfaces"));
+    CHECK(sys["min_free_kbytes"] == json(3952));
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0] ==
+          json({{"name", "eth1"}, {"driver", "cdc_ncm"}, {"usb_product", "USB 10/100 LAN"}}));
+    CHECK(sys["net_interfaces"][1] == json({{"name", "lo"}}));
+}
+
 TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section",
           "[debug-bundle]") {
     json bundle = helix::DebugBundleCollector::collect();
@@ -2745,6 +2766,30 @@ TEST_CASE("DebugBundleCollector: kernel_log keeps the newest OOM reports up to i
     CHECK(reports[cap - 1].size() == 3);
     CHECK(reports[cap - 1][2].get<std::string>().find("Hardware name: Snapmaker U1 (DT)") !=
           std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps the OOM report that killed helix-screen past the "
+          "cap",
+          "[debug-bundle][oom_kill]") {
+    using helix::DebugBundleCollector;
+    const size_t cap = DebugBundleCollector::kKernelOomReportMaxReports;
+    // Our kill first, then more of the burst than the cap holds.
+    std::string text =
+        oom_report(1000, "kworker/0:1", "rx_submit+0x44/0x30c", {}, 4000, "helix-screen");
+    for (size_t i = 1; i <= cap + 1; ++i) {
+        text += oom_report(1000 + static_cast<int>(i), "kworker/0:1", "rx_submit+0x44/0x30c", {},
+                           5000 + static_cast<int>(i), "python3");
+    }
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    const json& reports = section["oom_reports"];
+    REQUIRE(reports.size() == cap);
+    CHECK(reports[0][0].get<std::string>().rfind("[ 1000.", 0) == 0);
+    CHECK(reports[0].back().get<std::string>().find("(helix-screen)") != std::string::npos);
+    // The rest are the newest of the others.
+    CHECK(reports[cap - 1][0].get<std::string>().rfind("[ " + std::to_string(1000 + cap + 1) + ".",
+                                                       0) == 0);
+    CHECK(reports[1][0].get<std::string>().rfind("[ " + std::to_string(1000 + 3) + ".", 0) == 0);
 }
 
 TEST_CASE("DebugBundleCollector: kernel_log scrubs OOM report lines", "[debug-bundle][2248]") {
