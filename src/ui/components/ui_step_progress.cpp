@@ -397,6 +397,7 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index) {
     refresh_caption(data);
 }
 
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
     StepProgressData* data = data_for_step(widget, step_index);
     if (!data)
@@ -405,6 +406,7 @@ void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
     refresh_caption(data);
 }
 
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_step_progress_set_pending(lv_obj_t* widget, int step_index) {
     StepProgressData* data = data_for_step(widget, step_index);
     if (!data)
@@ -421,6 +423,7 @@ void ui_step_progress_set_label(lv_obj_t* widget, int step_index, const char* ne
     refresh_caption(data);
 }
 
+// NAMESPACE_OK: the widget's C API, beside its siblings
 helix::StepState ui_step_progress_test_get_state(lv_obj_t* widget, int step_index) {
     StepProgressData* data = data_of(widget);
     if (!data || step_index < 0 || step_index >= data->step_count)
