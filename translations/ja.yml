@@ -1999,7 +1999,7 @@ translations:
   Interface size. Applies after restart.: インターフェースの大きさ。再起動後に適用されます。
   'Internal error: API not available': '内部エラー: API を利用できません'
   'Internal error: no scan result': '内部エラー: スキャン結果がありません'
-  Internet unreachable (gateway OK): ''
+  Internet unreachable (gateway OK): "インターネットに接続できません(ゲートウェイは正常)"
   Interrupted: 中断
   Invalid Slot: '無効なスロット'
   Invalid Tool: '無効なツール'
@@ -2522,7 +2522,7 @@ translations:
   No clear peak in this zone: "このゾーンに明確なピークなし"
   No color: 色なし
   No connection to the printer.: プリンターに接続されていません。
-  No default gateway found: ''
+  No default gateway found: "デフォルトゲートウェイが見つかりません"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: 乾燥機がありません。最良の結果を得るには、乾燥剤入りの密封ドライボックスにフィラメントを保管してください。
   No effects available: 利用可能なエフェクトがありません
   No events queued: キューにイベントはありません
@@ -2574,7 +2574,7 @@ translations:
   No prints this week: 今週の印刷なし
   No prints yet: 印刷履歴なし
   No profiles available: 利用可能なプロファイルがありません
-  No reply from the gateway or the internet: ''
+  No reply from the gateway or the internet: "ゲートウェイからもインターネットからも応答がありません"
   No sensor fitted for this distance: "この距離用のセンサーが取り付けられていません"
   No sensors detected: センサーが検出されませんでした
   No shared peaks: "共通のピークなし"
@@ -4048,7 +4048,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: "{0}を緩めた後に差が広がりました。{0}のテンショナーを回したか確認してください。"
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: "{0}を締めた後に差が広がりました。{0}のテンショナーを回したか確認してください。"
   The gap is not closing. Something besides tension may be shaping it.: "差が縮まりません。張力以外の何かが影響している可能性があります。"
-  The gateway does not answer ping, but the internet works: ''
+  The gateway does not answer ping, but the internet works: "ゲートウェイはpingに応答しませんが、インターネットは使えます"
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'ヒートベッドとエンクロージャーで、ベッドに置いたスプールを乾燥できます。ベッド乾燥ダイアログからサイクルを開始してください。'
   The heater can't be changed while the printer is waiting.: 'プリンターの待機中はヒーターを変更できません。'
   The heater did not accept the printer's credentials.: 'ヒーターがプリンターの認証情報を受け付けませんでした。'
