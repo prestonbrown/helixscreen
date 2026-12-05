@@ -103,6 +103,7 @@ WATCHDOG_EXTRA_OBJS := $(BUILD_DIR)/watchdog/config.o \
                        $(BUILD_DIR)/watchdog/log_redact.o \
                        $(BUILD_DIR)/watchdog/platform_info.o \
                        $(BUILD_DIR)/watchdog/board_identity.o \
+                       $(BUILD_DIR)/watchdog/json_utils.o \
                        $(BUILD_DIR)/watchdog/install_root_cwd.o \
                        $(BUILD_DIR)/watchdog/display_metrics.o \
                        $(BUILD_DIR)/watchdog/platform_table.o \
@@ -246,6 +247,12 @@ $(BUILD_DIR)/watchdog/platform_info.o: src/platform/platform_info.cpp $(ABI_STAM
 # platform table, so both are link dependencies of every binary that links it.
 # It parses release_info.json with hv/json.hpp, which the libhv build installs.
 $(BUILD_DIR)/watchdog/board_identity.o: src/platform/board_identity.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/watchdog
+	@echo "[CXX] $< (watchdog)"
+	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+# board_identity.cpp reads release_info.json through json_util, whose lookups
+# are compiled once in json_utils.cpp, so it links with every binary that does.
+$(BUILD_DIR)/watchdog/json_utils.o: src/core/json_utils.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/watchdog
 	@echo "[CXX] $< (watchdog)"
 	$(Q)$(CXX) $(WATCHDOG_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
