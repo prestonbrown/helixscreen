@@ -675,6 +675,7 @@
   <translation tag="Board &apos;{1}&apos; restarted on its own" ja="ボード &apos;{1}&apos; が勝手に再起動しました"/>
   <translation tag="Board firmware does not match" ja="ボードのファームウェアが一致しません"/>
   <translation tag="Board firmware needs updating" ja="ボードのファームウェアの更新が必要です"/>
+  <translation tag="Body" ja="ボディ"/>
   <translation tag="Body text supports longer guidance while staying readable." ja="本文テキストは読みやすさを保ちながら、より長い説明をサポートします。"/>
   <translation tag="Bold" ja="ボールド"/>
   <translation tag="Border Opacity" ja="境界線の不透明度"/>
@@ -3647,7 +3648,9 @@
   <translation tag="Pairing failed" ja="ペアリング失敗"/>
   <translation tag="Pairing..." ja="ペアリング中..."/>
   <translation tag="Panel Usage" ja="パネル使用状況"/>
+  <translation tag="Panels and Clips" ja="パネルとクリップ"/>
   <translation tag="Panels and Corners" ja="パネルとコーナー"/>
+  <translation tag="Panels, clips and covers" ja="パネル、クリップ、カバー"/>
   <translation tag="Paper Test Calibration" ja="紙テストキャリブレーション"/>
   <translation tag="Paper drags: done" ja="紙が引っかかる：完了"/>
   <translation tag="Parameters" ja="パラメータ"/>
@@ -3664,6 +3667,8 @@
   <translation tag="Part of the plugin is missing. Reinstall the plugin." ja="プラグインの一部が見つかりません。プラグインを再インストールしてください。"/>
   <translation tag="Part, hotend, and auxiliary fan speeds" ja="パーツ・ホットエンド・補助ファンの速度"/>
   <translation tag="Partial…" ja="使いかけ…"/>
+  <translation tag="Parts printed in the accent color" ja="アクセントカラーで印刷したパーツ"/>
+  <translation tag="Parts printed in the main color" ja="メインカラーで印刷したパーツ"/>
   <translation tag="Pass" ja="パス"/>
   <translation tag="Pass the missing parameter from the slicer&apos;s start G-code, or give it a default in the macro." ja="スライサーの開始 G-code から不足しているパラメーターを渡すか、マクロに既定値を設定してください。"/>
   <translation tag="Pass {}" ja="パス {}"/>
@@ -5238,6 +5243,7 @@
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." ja="チャンバーの循環ファンはオンですが、回転数が検出されません。"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." ja="変更は Klipper の再起動後に反映されます。Klipperファームウェアを再起動します。実行中の操作は中断されます。"/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ja="変更は適用されませんでした: 復元用に現在の設定を保存できませんでした。"/>
+  <translation tag="The colors this head was printed in" ja="このツールヘッドを印刷した色"/>
   <translation tag="The colors this unit was printed in" ja="このユニットを印刷した色"/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." ja="設定が存在しないファイルをインクルードまたは開こうとしています。削除したプラグインのインクルード行が残っていることがよくあります。Klipper のメッセージにファイル名が示されています。"/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." ja="設定でピン &apos;{1}&apos; が指定されていますが、ボード &apos;{2}&apos; にはそのピンがありません。"/>

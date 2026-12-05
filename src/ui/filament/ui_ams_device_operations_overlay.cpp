@@ -548,11 +548,8 @@ void AmsDeviceOperationsOverlay::update_unit_colors(const AmsSystemInfo& info, i
     unit_colors_baked_ =
         UnitColors{shell->color_defaults[0], shell->color_defaults[1], shell->color_defaults[2]};
 
-    std::string options = lv_tr("Original");
-    for (const UnitColorPreset& preset : unit_color_presets())
-        options += std::string("\n") + lv_tr(preset.name);
-    options += std::string("\n") + lv_tr("Custom");
-    snprintf(unit_colors_options_buf_, sizeof(unit_colors_options_buf_), "%s", options.c_str());
+    snprintf(unit_colors_options_buf_, sizeof(unit_colors_options_buf_), "%s",
+             unit_color_options_text().c_str());
     lv_subject_set_string(&unit_colors_options_subject_, unit_colors_options_buf_);
     set_int_and_notify(&unit_colors_option_subject_, unit_colors_custom_
                                                          ? unit_color_option_count() - 1
@@ -603,15 +600,11 @@ void AmsDeviceOperationsOverlay::on_unit_color_clicked(UnitColorRegion region) {
             if (identity != unit_type_identity_) {
                 return;
             }
-            // Done on the color the swatch already showed changes nothing, so it saves nothing.
-            const UnitColors shown = unit_colors_shown(unit_colors_picked_, unit_colors_baked_);
-            if (shown.get(region) == std::optional<uint32_t>(rgb & 0xFFFFFFu)) {
-                return;
-            }
-            // The other regions keep what they were: a region still unset keeps the art's own.
-            UnitColors colors = unit_colors_picked_;
-            colors.set(region, rgb);
-            save_unit_colors(colors);
+            // Done on the color the swatch already showed saves nothing; a region still unset
+            // keeps the art's own.
+            if (const auto colors =
+                    unit_colors_with_pick(unit_colors_picked_, unit_colors_baked_, region, rgb))
+                save_unit_colors(*colors);
         });
     unit_color_picker_.show_with_color(lv_screen_active(), shown.get(region).value_or(0));
 }

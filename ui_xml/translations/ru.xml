@@ -717,6 +717,7 @@
   <translation tag="Board &apos;{1}&apos; restarted on its own" ru="Плата &apos;{1}&apos; перезапустилась сама"/>
   <translation tag="Board firmware does not match" ru="Прошивка платы не совпадает"/>
   <translation tag="Board firmware needs updating" ru="Прошивку платы нужно обновить"/>
+  <translation tag="Body" ru="Корпус"/>
   <translation tag="Body text supports longer guidance while staying readable." ru="Основной текст поддерживает развёрнутые инструкции, оставаясь читаемым."/>
   <translation tag="Bold" ru="Жирный"/>
   <translation tag="Border Opacity" ru="Прозрачность границы"/>
@@ -3695,7 +3696,9 @@
   <translation tag="Pairing failed" ru="Ошибка сопряжения"/>
   <translation tag="Pairing..." ru="Сопряжение..."/>
   <translation tag="Panel Usage" ru="Использование панели"/>
+  <translation tag="Panels and Clips" ru="Панели и клипсы"/>
   <translation tag="Panels and Corners" ru="Панели и углы"/>
+  <translation tag="Panels, clips and covers" ru="Панели, клипсы и крышки"/>
   <translation tag="Paper Test Calibration" ru="Калибровка бумажным тестом"/>
   <translation tag="Paper drags: done" ru="Бумага цепляется: готово"/>
   <translation tag="Parameters" ru="Параметры"/>
@@ -3712,6 +3715,8 @@
   <translation tag="Part of the plugin is missing. Reinstall the plugin." ru="Часть плагина отсутствует. Переустановите плагин."/>
   <translation tag="Part, hotend, and auxiliary fan speeds" ru="Скорости вентиляторов обдува, хотэнда и дополнительного"/>
   <translation tag="Partial…" ru="Частично…"/>
+  <translation tag="Parts printed in the accent color" ru="Детали, напечатанные акцентным цветом"/>
+  <translation tag="Parts printed in the main color" ru="Детали, напечатанные основным цветом"/>
   <translation tag="Pass" ru="Проход"/>
   <translation tag="Pass the missing parameter from the slicer&apos;s start G-code, or give it a default in the macro." ru="Передайте недостающий параметр из стартового G-code слайсера или задайте для него значение по умолчанию в макросе."/>
   <translation tag="Pass {}" ru="Проход {}"/>
@@ -5304,6 +5309,7 @@
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." ru="Вентилятор циркуляции камеры включён, но скорость не определяется."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." ru="Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." ru="Изменение не применено: не удалось сохранить текущие настройки для отката."/>
+  <translation tag="The colors this head was printed in" ru="Цвета, в которых напечатана эта печатающая головка"/>
   <translation tag="The colors this unit was printed in" ru="Цвета, в которых напечатан этот блок"/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." ru="Конфигурация включает или открывает несуществующий файл, часто это строка include, оставшаяся от удалённого плагина. Файл указан в сообщении Klipper."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." ru="В конфигурации указан пин &apos;{1}&apos;, которого нет на плате &apos;{2}&apos;."/>

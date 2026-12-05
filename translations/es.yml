@@ -711,6 +711,7 @@ translations:
   Board '{1}' restarted on its own: La placa '{1}' se reinició sola
   Board firmware does not match: 'El firmware de la placa no coincide'
   Board firmware needs updating: Hay que actualizar el firmware de la placa
+  Body: 'Cuerpo'
   Body text supports longer guidance while staying readable.: El texto del cuerpo admite guías más largas mientras permanece legible.
   Bold: Grueso
   Border Opacity: Opacidad del Borde
@@ -3791,7 +3792,9 @@ translations:
   Pairing failed: Error al emparejar
   Pairing...: Emparejando...
   Panel Usage: Uso del panel
+  Panels and Clips: 'Paneles y clips'
   Panels and Corners: 'Paneles y esquinas'
+  Panels, clips and covers: 'Paneles, clips y cubiertas'
   Paper Test Calibration: Calibración con Prueba de Papel
   'Paper drags: done': "El papel roza: listo"
   Parameters: Parámetros
@@ -3808,6 +3811,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: "Falta una parte del plugin. Reinstala el plugin."
   Part, hotend, and auxiliary fan speeds: 'Velocidades de los ventiladores de pieza, hotend y auxiliar'
   Partial…: Parcial…
+  Parts printed in the accent color: 'Piezas impresas en el color de acento'
+  Parts printed in the main color: 'Piezas impresas en el color principal'
   Pass: "Pasada"
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: Pasa el parámetro que falta desde el G-code de inicio del laminador, o dale un valor por defecto en la macro.
   Pass {}: "Pasada {}"
@@ -5416,6 +5421,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : El cambio surte efecto cuando Klipper se reinicie. Se reiniciará el firmware de Klipper. Las operaciones activas se interrumpirán.
   'The change was not applied: the current settings could not be saved for a revert.': 'El cambio no se aplicó: no se pudo guardar la configuración actual para revertirla.'
+  The colors this head was printed in: 'Los colores en que se imprimió este cabezal'
   The colors this unit was printed in: 'Los colores en que se imprimió esta unidad'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : La configuración incluye o abre un archivo que no existe, a menudo la línea include que dejó un plugin eliminado. El mensaje de Klipper indica el archivo.

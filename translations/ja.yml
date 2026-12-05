@@ -711,6 +711,7 @@ translations:
   Board '{1}' restarted on its own: ボード '{1}' が勝手に再起動しました
   Board firmware does not match: 'ボードのファームウェアが一致しません'
   Board firmware needs updating: ボードのファームウェアの更新が必要です
+  Body: 'ボディ'
   Body text supports longer guidance while staying readable.: 本文テキストは読みやすさを保ちながら、より長い説明をサポートします。
   Bold: ボールド
   Border Opacity: 境界線の不透明度
@@ -3791,7 +3792,9 @@ translations:
   Pairing failed: ペアリング失敗
   Pairing...: ペアリング中...
   Panel Usage: パネル使用状況
+  Panels and Clips: 'パネルとクリップ'
   Panels and Corners: 'パネルとコーナー'
+  Panels, clips and covers: 'パネル、クリップ、カバー'
   Paper Test Calibration: 紙テストキャリブレーション
   'Paper drags: done': "紙が引っかかる：完了"
   Parameters: パラメータ
@@ -3808,6 +3811,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: "プラグインの一部が見つかりません。プラグインを再インストールしてください。"
   Part, hotend, and auxiliary fan speeds: 'パーツ・ホットエンド・補助ファンの速度'
   Partial…: 使いかけ…
+  Parts printed in the accent color: 'アクセントカラーで印刷したパーツ'
+  Parts printed in the main color: 'メインカラーで印刷したパーツ'
   Pass: "パス"
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: スライサーの開始 G-code から不足しているパラメーターを渡すか、マクロに既定値を設定してください。
   Pass {}: "パス {}"
@@ -5416,6 +5421,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 変更は Klipper の再起動後に反映されます。Klipperファームウェアを再起動します。実行中の操作は中断されます。
   'The change was not applied: the current settings could not be saved for a revert.': '変更は適用されませんでした: 復元用に現在の設定を保存できませんでした。'
+  The colors this head was printed in: 'このツールヘッドを印刷した色'
   The colors this unit was printed in: 'このユニットを印刷した色'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : 設定が存在しないファイルをインクルードまたは開こうとしています。削除したプラグインのインクルード行が残っていることがよくあります。Klipper のメッセージにファイル名が示されています。

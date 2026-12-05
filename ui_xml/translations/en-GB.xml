@@ -109,6 +109,8 @@
   <translation tag="Optimize Your Printing" en-GB="Optimise Your Printing"/>
   <translation tag="Optimizes temperature control for stable, consistent heating." en-GB="Optimises temperature control for stable, consistent heating."/>
   <translation tag="PC" en-GB="PC"/>
+  <translation tag="Parts printed in the accent color" en-GB="Parts printed in the accent colour"/>
+  <translation tag="Parts printed in the main color" en-GB="Parts printed in the main colour"/>
   <translation tag="Pick Color" en-GB="Pick Colour"/>
   <translation tag="Preheat canceled" en-GB="Preheat cancelled"/>
   <translation tag="Price per kWh" en-GB="Price per kWh"/>
@@ -143,6 +145,7 @@
   <translation tag="THEME COLORS" en-GB="THEME COLOURS"/>
   <translation tag="Temperature control optimized for {} at {}." en-GB="Temperature control optimised for {} at {}."/>
   <translation tag="That toolhead can no longer take over the print" en-GB="That toolhead can no longer take over the print"/>
+  <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." en-GB="The print is cancelled and you pick the best band from what has printed so far."/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." en-GB="The printable size in millimetres (X × Y × Z), from the axis limits in the printer&apos;s Klipper config."/>

@@ -3,8 +3,9 @@
 
 /**
  * @file ui_settings_toolhead.h
- * @brief Toolhead settings overlay: one card per physical head, with its nozzle size
- *        and, where the printer has flow variants, its flow type.
+ * @brief Toolhead settings overlay: one card per physical head, with its nozzle size,
+ *        where the printer has flow variants its flow type, and for a printed head whose
+ *        drawing bakes color regions the colors it was printed in.
  *
  * What a head offers comes from helix::nozzle_size (capability(), plan_change()); this
  * overlay lays the heads out, asks for the confirmation a plan calls for, and executes
@@ -18,6 +19,7 @@
 
 #pragma once
 
+#include "ui_color_picker_modal.h"
 #include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
@@ -26,8 +28,10 @@
 #include "nozzle_size.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
+#include "unit_colors.h"
 
 #include <lvgl.h>
+#include <set>
 #include <string>
 
 namespace helix::settings {
@@ -61,6 +65,10 @@ class ToolheadSettingsOverlay : public OverlayBase {
     void on_flow_picked(int extruder_index, int option);
     /// Opens the keypad for extruder @p extruder_index's max flow cap.
     void edit_max_flow(int extruder_index);
+    /// The tap on a head's Colors dropdown (unit_color_option order) and on a region's
+    /// swatch, which opens the color picker.
+    void on_colors_picked(int extruder_index, int option);
+    void on_color_clicked(int extruder_index, UnitColorRegion region);
 
   private:
     void populate();
@@ -95,6 +103,9 @@ class ToolheadSettingsOverlay : public OverlayBase {
         list_.reset();
     }
     helix::ui::WidgetRef list_;
+    /// Heads whose Colors dropdown shows Custom while their colors match no other option.
+    std::set<std::string> custom_colors_;
+    helix::ui::ColorPickerModal color_picker_;
 };
 
 inline ToolheadSettingsOverlay& get_toolhead_settings_overlay() {

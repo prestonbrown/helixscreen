@@ -767,6 +767,7 @@ translations:
   Board '{1}' restarted on its own: Плата '{1}' перезапустилась сама
   Board firmware does not match: 'Прошивка платы не совпадает'
   Board firmware needs updating: Прошивку платы нужно обновить
+  Body: 'Корпус'
   Body text supports longer guidance while staying readable.: Основной текст поддерживает развёрнутые инструкции, оставаясь читаемым.
   Bold: Жирный
   Border Opacity: Прозрачность границы
@@ -3855,7 +3856,9 @@ translations:
   Pairing failed: Ошибка сопряжения
   Pairing...: Сопряжение...
   Panel Usage: Использование панели
+  Panels and Clips: 'Панели и клипсы'
   Panels and Corners: 'Панели и углы'
+  Panels, clips and covers: 'Панели, клипсы и крышки'
   Paper Test Calibration: Калибровка бумажным тестом
   'Paper drags: done': "Бумага цепляется: готово"
   Parameters: Параметры
@@ -3872,6 +3875,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: "Часть плагина отсутствует. Переустановите плагин."
   Part, hotend, and auxiliary fan speeds: 'Скорости вентиляторов обдува, хотэнда и дополнительного'
   Partial…: Частично…
+  Parts printed in the accent color: 'Детали, напечатанные акцентным цветом'
+  Parts printed in the main color: 'Детали, напечатанные основным цветом'
   Pass: "Проход"
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: Передайте недостающий параметр из стартового G-code слайсера или задайте для него значение по умолчанию в макросе.
   Pass {}: "Проход {}"
@@ -5504,6 +5509,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
   'The change was not applied: the current settings could not be saved for a revert.': 'Изменение не применено: не удалось сохранить текущие настройки для отката.'
+  The colors this head was printed in: 'Цвета, в которых напечатана эта печатающая головка'
   The colors this unit was printed in: 'Цвета, в которых напечатан этот блок'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : Конфигурация включает или открывает несуществующий файл, часто это строка include, оставшаяся от удалённого плагина. Файл указан в сообщении Klipper.

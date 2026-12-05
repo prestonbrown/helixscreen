@@ -85,6 +85,15 @@ int unit_color_option(const UnitColors& colors);
 /// for Custom, which saves nothing until a swatch changes, and past the menu.
 std::optional<UnitColors> unit_colors_for_option(int option);
 
+/// The Colors menu's options as a dropdown lists them, translated: Original, each preset, Custom.
+std::string unit_color_options_text();
+
+/// What a swatch pick of @p rgb for @p region saves: @p picked with that region set, the others
+/// as they were. nullopt when the region already shows @p rgb (unit_colors_shown of @p picked
+/// over @p baked), since that changes nothing.
+std::optional<UnitColors> unit_colors_with_pick(const UnitColors& picked, const UnitColors& baked,
+                                                UnitColorRegion region, uint32_t rgb);
+
 /// What a part baked in @p baked shows when the user picks @p picked for its region, whose
 /// drawing color is @p region_color: the pick at the part's lightness against the region's
 /// color. The bake shades a region's masks by the same rule (scripts/unit_art/kit.py#region_gray).
