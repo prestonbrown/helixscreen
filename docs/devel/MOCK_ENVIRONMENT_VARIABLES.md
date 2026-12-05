@@ -432,6 +432,22 @@ The mock client connects over loopback, which always reads as same-host — this
 HELIX_MOCK_REMOTE_PRINTER=1 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_MOONRAKER_DOWN`
+
+**Dead Moonraker:** the mock never connects and leaves the outage as the real client's 60 s escalation does (`FAILED`), and the outage monitor reads "no Moonraker process, port refused, booted an hour ago". About 30 s after start the "Moonraker Isn't Running" prompt shows.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `unsupported`: the restart check answers "no known way", so the prompt offers Reconnect only; any other value but `0`: the prompt offers Restart Moonraker |
+| **Default** | unset (the mock Moonraker never dies) |
+| **File** | `include/runtime_config.h` (`mock_moonraker_down()`); consumed in `src/mock/moonraker_client_mock.cpp` and `src/application/moonraker_manager.cpp#create_down_monitor` |
+
+Nothing is executed: the restart script's runner is replaced, a restart takes a second and reports success, and the mock stays down, so the prompt comes back once the 120 s restart window ends. The remote variant (the host refused the port) is not simulated; `tests/unit/test_moonraker_down.cpp` covers it.
+
+```bash
+HELIX_MOCK_MOONRAKER_DOWN=1 ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_HOME_LAYOUT`
 
 **Published home layout:** Pre-seeds the mock Moonraker database's `helix-screen` / `home_layout` record, the one a printer's own screen publishes its home layout to.

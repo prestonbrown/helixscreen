@@ -65,6 +65,13 @@ platform_enable_backlight() {
     :
 }
 
+# Moonraker's init script, for bin/helix-moonraker-service.sh: a procd service
+# beside /etc/init.d/klipper and klipper_mcu. Not checked on a device: a printer
+# without it gets no restart button.
+platform_moonraker_init_script() {
+    echo /etc/init.d/moonraker
+}
+
 platform_wait_for_services() {
     # Wait for Moonraker to be ready (K2 Moonraker is on port 7125).
     # K2's dual Cortex-A7 is slow; Moonraker+Klipper cold-boot init routinely

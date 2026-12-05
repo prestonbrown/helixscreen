@@ -22,106 +22,19 @@
 [ -n "${_HELIX_RECOVERY_SOURCED:-}" ] && return 0
 _HELIX_RECOVERY_SOURCED=1
 
-# Per-platform `helix-recover.sh` body. Each function emits a stand-alone
-# POSIX-sh script that, when invoked by helix-screen, fully restarts the
-# platform's klippy + any host-side MCU daemons. Exit 0 = recovery launched
-# successfully (the platform's own init script handles the rest). Non-zero =
-# helix-screen surfaces a "Firmware restart failed" toast with stderr.
-
-# Common header — used at the top of every emitted script.
-_helix_recover_script_header() {
-    cat <<'EOF'
-#!/bin/sh
-# HelixScreen deep-recovery (managed). See:
-# https://github.com/prestonbrown/helixscreen/blob/main/scripts/lib/installer/recovery.sh
-#
-# Invoked by PrinterRecoveryService::run_local_recovery() when klippy_uds is
-# unreachable and printer.firmware_restart can't proxy a recovery. Do not
-# edit by hand — re-install HelixScreen to regenerate.
-set -u
-EOF
-}
-
-# Creality K2 series (K2 Plus / K2 Pro / K2 Max). Two host-side processes:
-# klippy.py and klipper_mcu (rpi virtual MCU bridging the RS-485 to CFS).
-# Bouncing klipper_mcu first clears the rpi-MCU-shutdown that traps
-# FIRMWARE_RESTART after a CFS fault (key298).
-helix_recover_script_k2() {
-    _helix_recover_script_header
-    cat <<'EOF'
-/etc/init.d/klipper_mcu restart
-sleep 2
-exec /etc/init.d/klipper restart
-EOF
-}
-
-# Snapmaker U1 (single-extruder, aarch64 Debian, BusyBox init). S60klipper
-# bounces both klippy_mcu (/home/lava/firmware_MCU/klippy_mcu) and the python
-# klippy host, and uses lava_io to power-cycle the MAIN_MCU and HEAD_MCU rails.
-# Verified live 2026-05-13.
-helix_recover_script_snapmaker_u1() {
-    _helix_recover_script_header
-    cat <<'EOF'
-exec /etc/init.d/S60klipper restart
-EOF
-}
-
-# Creality K1 / K1C / K1 Max (stock + Guilouz). Same klippy_mcu + klipper_service
-# split as K2 but with the SXX prefixes that Creality's BusyBox init expects.
-helix_recover_script_k1() {
-    _helix_recover_script_header
-    cat <<'EOF'
-/etc/init.d/S57klipper_mcu restart
-sleep 2
-exec /etc/init.d/S55klipper_service restart
-EOF
-}
-
-# Elegoo Centauri Carbon (COSMOS firmware, armv7l). Single klippy process,
-# no host-side mcu daemon. Init script handles a 10s SIGKILL fallback itself.
-helix_recover_script_cc1() {
-    _helix_recover_script_header
-    cat <<'EOF'
-exec /etc/init.d/klipper restart
-EOF
-}
-
-# FlashForge AD5M family (klipper_mod / ZMOD / ForgeX). Three community
-# firmwares with different klipper-start mechanisms — probe at runtime since
-# the script is generated once per install but the user can switch firmwares
-# without re-running helix-screen's installer.
-helix_recover_script_ad5m() {
-    _helix_recover_script_header
-    cat <<'EOF'
-if [ -x /opt/config/mod/.shell/restart_klipper.sh ]; then
-    exec /opt/config/mod/.shell/restart_klipper.sh
-fi
-if [ -x /etc/init.d/S55klipper_service ]; then
-    exec /etc/init.d/S55klipper_service restart
-fi
-if [ -x /root/printer_software/klipper/scripts/klipper-restart.sh ]; then
-    exec /root/printer_software/klipper/scripts/klipper-restart.sh
-fi
-echo "helix-recover: no known klipper restart mechanism on this FlashForge firmware" >&2
-exit 1
-EOF
-}
-
-# Return the script body for the detected platform, or empty when this
-# platform doesn't need a local helper (firmware_restart is sufficient).
-helix_recover_script_for_platform() {
-    local platform="$1"
-    case "$platform" in
-        k2)           helix_recover_script_k2 ;;
-        k1)           helix_recover_script_k1 ;;
-        cc1)          helix_recover_script_cc1 ;;
-        ad5m|ad5x)    helix_recover_script_ad5m ;;
-        snapmaker-u1) helix_recover_script_snapmaker_u1 ;;
-        # pi / pi32 / x86: stock systemd Klipper — `machine.services.restart`
-        # works because moonraker.conf has `provider: systemd_*`. Frontend
-        # never reaches the local-recovery branch.
-        *) : ;;
-    esac
+# The per-platform bodies and the writer live in the payload
+# (assets/config/platform/klipper-recovery.sh), so restore-user-config.sh can
+# write the same script back after a type:web update. Sourced on first use:
+# the bundled install.sh loads before the payload it installs exists.
+# HELIX_RECOVERY_LIB overrides the path for tests.
+_helix_recovery_lib() {
+    local lib="${HELIX_RECOVERY_LIB:-${INSTALL_DIR:-}/assets/config/platform/klipper-recovery.sh}"
+    if [ ! -f "$lib" ]; then
+        log_warn "Klipper recovery table not found at $lib"
+        return 1
+    fi
+    # shellcheck disable=SC1090  # payload path
+    . "$lib"
 }
 
 # Write $install_dir/bin/helix-recover.sh for the platform. Idempotent: a
@@ -135,19 +48,14 @@ install_recovery_script() {
 
     [ -z "$install_dir" ] && return 1
     [ -z "$platform" ] && return 1
+    _helix_recovery_lib || return 1
 
-    local body
-    body=$(helix_recover_script_for_platform "$platform")
-    if [ -z "$body" ]; then
+    if [ -z "$(helix_recover_script_for_platform "$platform")" ]; then
         log_info "No local recovery script needed for platform: $platform"
         return 0
     fi
-
-    local script="$install_dir/bin/helix-recover.sh"
-    $fs mkdir -p "$install_dir/bin"
-    printf '%s\n' "$body" | $fs tee "$script" >/dev/null
-    $fs chmod +x "$script"
-    log_success "Installed helix-recover.sh for $platform → $script"
+    write_recovery_script "$install_dir" "$platform" "$fs" || return 1
+    log_success "Installed helix-recover.sh for $platform → $install_dir/bin/helix-recover.sh"
 }
 
 # Remove the local recovery script on uninstall. No-op when absent.
@@ -195,20 +103,12 @@ remove_legacy_moonraker_block() {
 configure_local_recovery() {
     local platform="$1"
 
-    local body=""
     # The community K2 image runs Klipper under systemd, where
     # machine.services.restart works and the stock K2 init scripts the
-    # helper restarts are absent.
+    # helper restarts are absent. Stock systemd platforms (pi/pi32/x86) get
+    # no helper either; the legacy block below is swept everywhere.
     if ! image_ships_helixscreen_units "$platform"; then
-        body=$(helix_recover_script_for_platform "$platform")
-    fi
-    if [ -z "$body" ]; then
-        # Stock systemd platform (pi/pi32/x86). Still sweep the legacy block
-        # in case the user switched platforms post-install — cheap, idempotent.
-        :
-    else
-        log_info "Configuring local recovery script..."
-        install_recovery_script "${INSTALL_DIR}" "$platform" "${SUDO:-}"
+        install_recovery_script "${INSTALL_DIR}" "$platform" "${SUDO:-}" || true
     fi
 
     # Migration sweep: strip the dead [shell_command helix_recover] block from

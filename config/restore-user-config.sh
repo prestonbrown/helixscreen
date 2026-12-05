@@ -5,7 +5,8 @@
 # install dir, on every platform.
 #
 # Moonraker rmtree()s the install dir and extracts a fresh zip. That removes the
-# symlinks from config/ into printer_data/config/helixscreen/ and platform/hooks.sh.
+# symlinks from config/ into printer_data/config/helixscreen/, platform/hooks.sh
+# and bin/helix-recover.sh.
 # Two callers run this afterwards:
 #   - refresh-service-units.sh (systemd), from the update watcher and service start
 #   - helixscreen.init start() (SysV, and the K2 procd shim that delegates to it)
@@ -395,6 +396,31 @@ restore_platform_hooks() {
     fi
 }
 
+# The same rmtree takes bin/helix-recover.sh, the Klipper deep-recovery step
+# the installer writes on K1, K2, CC1, the Snapmaker U1 and the FlashForge
+# firmwares. Its table ships in the payload beside the hooks, keyed by the same
+# platform hook key, so the script is written again from it.
+restore_recovery_script() {
+    local keyfile="${IDIR}/config/.platform_hook"
+    local lib="${IDIR}/assets/config/platform/klipper-recovery.sh"
+    local key owner
+
+    [ -x "${IDIR}/bin/helix-recover.sh" ] && return 0
+    [ -f "$keyfile" ] && [ -f "$lib" ] || return 0
+    key=$(head -n1 "$keyfile" 2>/dev/null | tr -d ' \r\n')
+    case "$key" in
+        ""|*[!A-Za-z0-9_-]*) return 0 ;;
+    esac
+    # shellcheck disable=SC1090  # payload path
+    . "$lib" || return 0
+    write_recovery_script "$IDIR" "$key" || return 0
+    [ -f "${IDIR}/bin/helix-recover.sh" ] || return 0
+    owner=$(stat -c %u:%g "$IDIR" 2>/dev/null || true)
+    if [ -n "$owner" ]; then
+        chown "$owner" "${IDIR}/bin/helix-recover.sh" 2>/dev/null || true
+    fi
+}
+
 # HELIX_RESTORE_ZMOD_ONLY=1 (the launcher's call) acts only on the Z-Mod
 # layout, whose own init script never runs this. Every other layout already ran
 # it from its init script or service units.
@@ -407,5 +433,6 @@ fi
 if [ -z "${HELIX_RESTORE_LIB_ONLY:-}" ]; then
     restore_config_symlinks || true
     restore_platform_hooks || true
+    restore_recovery_script || true
     exit 0
 fi

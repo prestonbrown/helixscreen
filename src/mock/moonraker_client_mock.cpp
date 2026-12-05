@@ -842,6 +842,15 @@ int MoonrakerClientMock::Impl::connect_body(
     }
 
     // Check if we should simulate disconnected state for testing
+    if (!get_runtime_config()->mock_moonraker_down().empty()) {
+        // Moonraker is dead: the outage is reported as the real client's 60 s escalation
+        // leaves it, so the outage monitor's prompt shows once it has its verdict.
+        spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_MOONRAKER_DOWN set, Moonraker is not "
+                     "running");
+        set_connection_state(ConnectionState::DISCONNECTED);
+        set_connection_state(ConnectionState::FAILED);
+        return 0;
+    }
     if (get_runtime_config()->simulate_disconnect) {
         spdlog::warn(
             "[MoonrakerClientMock] --disconnected flag set, simulating connection failure");

@@ -1392,6 +1392,7 @@ translations:
   Long hair: '長い糸'
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
   : "タイルを長押しすると編集モードになります。新しいグリッドでは、ウィジェットの並べ替え、サイズ変更、削除、追加、ページ間のドラッグができます。"
+  Moonraker Isn't Running: 'Moonrakerが動作していません'
   'Moonraker answered at {}.': "{} でMoonrakerが応答しました。"
   New hardware found: '新しいハードウェアが見つかりました'
   "New in 1.1": "1.1 の新機能"
@@ -2469,6 +2470,7 @@ translations:
   ? HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   : HelixScreen は printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直せるようにします。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'HelixScreenはこのプリンターのKlipperを再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。'
+  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。'
   HelixScreen is detecting your display orientation: HelixScreenがディスプレイの向きを検出しています
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen は printer.cfg から [include helix-plr/*.cfg] の行を削除します。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます。
@@ -3262,13 +3264,20 @@ translations:
   Moonraker: Moonraker
   Moonraker at {} rejected the API key.: '{} のMoonrakerがAPIキーを拒否しました。'
   Moonraker at {} requires an API key.: '{} のMoonrakerはAPIキーを要求しています。'
+  Moonraker did not restart in time. Turn the printer off and on again.: 'Moonrakerが時間内に再起動しませんでした。プリンターの電源を一度切ってから入れ直してください。'
+  'Moonraker did not restart: {}': 'Moonrakerを再起動できませんでした: {}'
   Moonraker has no G-code folder.: "MoonrakerにG-codeフォルダーがありません。"
+  ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
+  : 'このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。'
+  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。'
   ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   : 'MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。Spoolman画面で一覧を確認できます。'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: '{} の Moonraker が応答しません。Moonraker はこのプリンター上で動作しているため、Klipper と Moonraker のサービスが起動しているか確認してください。'
+  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} でMoonrakerが動作していません。そのマシンで再起動するか、プリンターの電源を一度切ってから入れ直してください。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonrakerは印刷を順番に実行するキューを保持します。ジョブキューで確認できます。'
   Moonraker refused the login: 'Moonrakerがログインを拒否しました'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker は再起動しましたが Spoolman に未接続です。サーバーを確認してください。
+  Moonraker restarted. Reconnecting...: 'Moonrakerを再起動しました。再接続中...'
   ? "Moonraker restarting...\nWaiting for reconnection..."
   : "Moonraker再起動中...\n再接続を待機中..."
   Moonraker's Python is too old for this feature.: "MoonrakerのPythonがこの機能には古すぎます。"

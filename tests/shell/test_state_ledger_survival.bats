@@ -5,7 +5,8 @@
 # includes, settings seeds, K2 camera marker) must live in printer_data and be
 # symlinked from the install dir, so Moonraker's type:web rmtree of the install
 # dir cannot delete them. A ledger that was never written must stay absent: an
-# empty seeded marker would read as "migrated".
+# empty seeded marker would read as "migrated". The same restore writes the
+# Klipper recovery helper (bin/helix-recover.sh) back from the payload's table.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RESTORE="$WORKTREE_ROOT/config/restore-user-config.sh"
@@ -229,6 +230,43 @@ hooks_fixture() {
     [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = "HELIX_X=1" ]
     [ -L "$INSTALL_DIR/config/.camera_migrated" ]
     [ -x "$INSTALL_DIR/platform/hooks.sh" ]
+}
+
+@test "a web update gets the Klipper recovery helper back, executable" {
+    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
+    unset _HELIX_RECOVERY_SOURCED
+    . "$WORKTREE_ROOT/scripts/lib/installer/recovery.sh"
+    ship_payload() {
+        mkdir -p "$INSTALL_DIR/assets/config/platform"
+        cp "$WORKTREE_ROOT/assets/config/platform/hooks-k1.sh" \
+            "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" \
+            "$INSTALL_DIR/assets/config/platform/"
+        cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
+    }
+    ship_payload
+    deploy_platform_hooks "$INSTALL_DIR" k1
+    install_recovery_script "$INSTALL_DIR" k1
+    setup_config_symlink
+    local installed
+    installed=$(cat "$INSTALL_DIR/bin/helix-recover.sh")
+
+    # Moonraker: rmtree, then a zip holding the scripts and the templates.
+    simulate_web_update
+    ship_payload
+    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
+
+    HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
+    [ "$status" -eq 0 ]
+    [ -x "$INSTALL_DIR/bin/helix-recover.sh" ]
+    [ "$(cat "$INSTALL_DIR/bin/helix-recover.sh")" = "$installed" ]
+}
+
+@test "the restore writes no recovery helper where the platform needs none" {
+    mkdir -p "$INSTALL_DIR/assets/config/platform"
+    cp "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" "$INSTALL_DIR/assets/config/platform/"
+    echo pi > "$INSTALL_DIR/config/.platform_hook"
+    restore_recovery_script
+    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
 }
 
 @test "a standalone run touches only the printer_data it was pointed at" {

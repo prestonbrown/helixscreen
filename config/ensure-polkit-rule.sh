@@ -10,7 +10,7 @@
 #
 # Usage: ensure-polkit-rule.sh <username>
 #
-# Two independent rules:
+# Three independent rules:
 #   network  NetworkManager access, only where nmcli exists. Left alone when
 #            any HelixScreen network rule is already present.
 #   power    logind power-off and reboot for this host. A service has no seat
@@ -18,6 +18,11 @@
 #            required". Rewritten whenever its content differs, which repairs
 #            a changed service user. A root user gets none, and any left by an
 #            earlier non-root user is removed.
+#   moonraker  restart of moonraker.service, and nothing else, for
+#            bin/helix-moonraker-service.sh when Moonraker on this host has
+#            died. polkit >= 0.106 only: a .pkla cannot name a unit, and a
+#            grant over every unit is more than the screen needs. Managed like
+#            the power rule.
 #
 # Writes .rules for polkit >= 0.106 (Debian 12+) and .pkla for 0.105 (Debian
 # 11), going by `pkaction --version`; when that is unavailable, by which
@@ -34,10 +39,11 @@ PKLA_DIR="$POLKIT_DIR/localauthority/50-local.d"
 
 POWER_RULES_FILE="$RULES_DIR/49-helixscreen-power.rules"
 POWER_PKLA_FILE="$PKLA_DIR/helixscreen-power.pkla"
+MOONRAKER_RULES_FILE="$RULES_DIR/49-helixscreen-moonraker.rules"
 
 # Root needs no rules, and must not inherit a previous user's power grant
 if [ "$HELIX_USER" = "root" ]; then
-    rm -f "$POWER_RULES_FILE" "$POWER_PKLA_FILE" 2>/dev/null
+    rm -f "$POWER_RULES_FILE" "$POWER_PKLA_FILE" "$MOONRAKER_RULES_FILE" 2>/dev/null
     exit 0
 fi
 
@@ -163,6 +169,21 @@ ResultActive=yes"
     fi
 }
 
+ensure_moonraker_rule() {
+    [ "$FORMAT" = rules ] || return 0
+    write_if_changed "$MOONRAKER_RULES_FILE" "\
+// Installed by HelixScreen - allow service user to restart a stopped Moonraker
+polkit.addRule(function(action, subject) {
+    if (action.id === \"org.freedesktop.systemd1.manage-units\" &&
+        action.lookup(\"unit\") === \"moonraker.service\" &&
+        action.lookup(\"verb\") === \"restart\" &&
+        subject.user === \"${HELIX_USER}\") {
+        return polkit.Result.YES;
+    }
+});"
+}
+
 ensure_network_rule
 ensure_power_rule
+ensure_moonraker_rule
 exit 0

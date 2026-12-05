@@ -1454,6 +1454,7 @@ translations:
   ? Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.
   : Przytrzymaj dowolny kafelek, aby wejść w tryb edycji. Nowa siatka pozwala przestawiać, zmieniać rozmiar, usuwać lub dodawać widżety i przeciągać je między stronami.
   MAINTENANCE: KONSERWACJA
+  Moonraker Isn't Running: 'Moonraker nie działa'
   Moonraker answered at {}.: Moonraker odpowiedział pod {}.
   New hardware found: 'Znaleziono nowy sprzęt'
   New in 1.1: Nowości w 1.1
@@ -2550,6 +2551,7 @@ translations:
   ? HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   : HelixScreen dodaje [include helix-plr/*.cfg] do printer.cfg, aby wznowienie wczytywało siatkę, z którą zaczął się druk. Kopia zapasowa jest obok printer.cfg, a zmiana działa po restarcie Klippera.
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: HelixScreen nie może zrestartować Klippera na tej drukarce. Wyłącz i włącz drukarkę, aby go zrestartować.
+  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreen nie może zrestartować Moonrakera na tej drukarce. Wyłącz i włącz drukarkę.'
   HelixScreen is detecting your display orientation: HelixScreen wykrywa orientację ekranu
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen usuwa swoje linie [include helix-plr/*.cfg] z printer.cfg. Kopia zapasowa jest obok printer.cfg, a zmiana działa po restarcie Klippera. Wznowienie użyje wtedy domyślnego profilu siatki drukarki.
@@ -3392,13 +3394,20 @@ translations:
   Moonraker: Moonraker
   Moonraker at {} rejected the API key.: Moonraker pod {} odrzucił klucz API.
   Moonraker at {} requires an API key.: Moonraker pod {} wymaga klucza API.
+  Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker nie uruchomił się ponownie na czas. Wyłącz i włącz drukarkę.'
+  'Moonraker did not restart: {}': 'Moonraker nie uruchomił się ponownie: {}'
   Moonraker has no G-code folder.: Moonraker nie ma folderu G-code.
+  ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
+  : 'Moonraker zatrzymał się na tej drukarce, a HelixScreen nie może go tutaj zrestartować. Wyłącz i włącz drukarkę, aby go zrestartować.'
+  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'Moonraker zatrzymał się na tej drukarce, więc HelixScreen nie może połączyć się z Klipperem. Uruchom go ponownie, aby się połączyć.'
   ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   : Moonraker jest połączony ze Spoolman, który śledzi twoje szpule i ilość pozostałego filamentu. Przeglądasz je na ekranie Spoolman.
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker nie odpowiada pod {}. Działa na tej drukarce, więc sprawdź, czy usługi Klipper i Moonraker wystartowały.
+  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker nie działa na {}. Uruchom go ponownie na tamtej maszynie albo wyłącz i włącz drukarkę.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker prowadzi kolejkę wydruków uruchamianych jeden po drugim. Zobaczysz ją w kolejce zadań.
   Moonraker refused the login: Moonraker odrzucił logowanie
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker zrestartowany, ale Spoolman niepołączony. Sprawdź serwer.
+  Moonraker restarted. Reconnecting...: 'Moonraker uruchomiony ponownie. Łączenie...'
   ? 'Moonraker restarting...
 
     Waiting for reconnection...'

@@ -1392,6 +1392,7 @@ translations:
   Long hair: 'Fio longo'
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
   : "Mantenha pressionado um bloco para entrar no modo de edição. A nova grade permite reorganizar, redimensionar, remover ou adicionar widgets e arrastá-los entre páginas."
+  Moonraker Isn't Running: 'O Moonraker não está em execução'
   'Moonraker answered at {}.': "O Moonraker respondeu em {}."
   New hardware found: 'Novo hardware encontrado'
   "New in 1.1": "Novidades da 1.1"
@@ -2469,6 +2470,7 @@ translations:
   ? HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   : O HelixScreen adiciona [include helix-plr/*.cfg] ao printer.cfg para que uma retomada recarregue a malha com que a impressão começou. Uma cópia de segurança é mantida ao lado do printer.cfg, e o Klipper precisa ser reiniciado para a mudança ter efeito.
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'O HelixScreen não pode reiniciar o Klipper nesta impressora. Desligue e ligue novamente a impressora para reiniciá-lo.'
+  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'O HelixScreen não pode reiniciar o Moonraker nesta impressora. Desligue e ligue novamente a impressora.'
   HelixScreen is detecting your display orientation: HelixScreen está detectando a orientação do seu ecrã
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : O HelixScreen remove suas linhas [include helix-plr/*.cfg] do printer.cfg. Uma cópia de segurança é mantida ao lado do printer.cfg, e o Klipper precisa ser reiniciado para a mudança ter efeito. Uma retomada usará então o perfil de malha padrão da impressora.
@@ -3262,13 +3264,20 @@ translations:
   Moonraker: Moonraker
   Moonraker at {} rejected the API key.: 'O Moonraker em {} rejeitou a chave de API.'
   Moonraker at {} requires an API key.: 'O Moonraker em {} exige uma chave de API.'
+  Moonraker did not restart in time. Turn the printer off and on again.: 'O Moonraker não reiniciou a tempo. Desligue e ligue novamente a impressora.'
+  'Moonraker did not restart: {}': 'O Moonraker não reiniciou: {}'
   Moonraker has no G-code folder.: "O Moonraker não tem pasta de G-code."
+  ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
+  : 'O Moonraker parou nesta impressora e o HelixScreen não pode reiniciá-lo aqui. Desligue e ligue novamente a impressora para reiniciá-lo.'
+  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'O Moonraker parou nesta impressora, então o HelixScreen não consegue alcançar o Klipper. Reinicie-o para reconectar.'
   ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   : 'O Moonraker está conectado ao Spoolman, que registra seus carretéis e quanto filamento resta. Veja-os na tela Spoolman.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: O Moonraker não está respondendo em {}. Ele roda nesta impressora, então verifique se os serviços Klipper e Moonraker foram iniciados.
+  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'O Moonraker não está em execução em {}. Reinicie-o nessa máquina, ou desligue e ligue novamente a impressora.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'O Moonraker mantém uma fila de impressões para rodar uma após a outra. Veja na fila de trabalhos.'
   Moonraker refused the login: 'O Moonraker recusou o login'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker reiniciou, mas Spoolman não conectou. Verifique o servidor.
+  Moonraker restarted. Reconnecting...: 'Moonraker reiniciado. Reconectando...'
   ? "Moonraker restarting...\nWaiting for reconnection..."
   : "Moonraker reiniciando...\nAguardando reconexão..."
   Moonraker's Python is too old for this feature.: "O Python do Moonraker é antigo demais para este recurso."

@@ -1734,6 +1734,7 @@ define deploy-common
 	fi
 	rsync -avzz scripts/helix-launcher.sh $(1):$(2)/bin/
 	rsync -avzz scripts/helix-udhcpc.sh $(1):$(2)/bin/
+	rsync -avzz scripts/helix-moonraker-service.sh $(1):$(2)/bin/
 	@# Sync installer script (needed for auto-updates)
 	rsync -avzz $(INSTALLER_BUNDLE) $(1):$(2)/
 	@# Sync assets (--delete removes stale files)
@@ -1990,6 +1991,7 @@ deploy-ad5m:
 	fi
 	cat scripts/helix-launcher.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh"
 	cat scripts/helix-udhcpc.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-udhcpc.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-udhcpc.sh"
+	cat scripts/helix-moonraker-service.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-moonraker-service.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-moonraker-service.sh"
 	@# Transfer installer script (needed for auto-updates)
 	cat $(INSTALLER_BUNDLE) | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME) && chmod +x $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME)"
 	@# Transfer assets via tar (uses shared DEPLOY_TAR_EXCLUDES and DEPLOY_ASSET_DIRS)
@@ -2916,6 +2918,8 @@ define release-package
 	@cp scripts/helix-launcher.sh $(RELEASE_DIR)/helixscreen/bin/
 	@# The event script for the DHCP client the app starts on a Wi-Fi join (wifi_dhcp_client.cpp).
 	@cp scripts/helix-udhcpc.sh $(RELEASE_DIR)/helixscreen/bin/
+	@# Restarts this host's Moonraker when it has died (moonraker_service.cpp).
+	@cp scripts/helix-moonraker-service.sh $(RELEASE_DIR)/helixscreen/bin/
 	$(call release-copy-xml-config,$(RELEASE_DIR)/helixscreen)
 	@# Release ships the template only; a preset, when the platform has one, is the first-run default.
 	@rm -f $(RELEASE_DIR)/helixscreen/config/settings.json $(RELEASE_DIR)/helixscreen/config/settings-test.json $(RELEASE_DIR)/helixscreen/config/helixconfig.json $(RELEASE_DIR)/helixscreen/config/helixconfig-test.json
