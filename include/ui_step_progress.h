@@ -61,6 +61,14 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index);
 void ui_step_progress_set_failed(lv_obj_t* widget, int step_index);
 
 /**
+ * Put a specific step back to pending (no spinner, no mark). Other steps keep their state.
+ *
+ * @param widget Step progress widget
+ * @param step_index 0-based step index
+ */
+void ui_step_progress_set_pending(lv_obj_t* widget, int step_index);
+
+/**
  * Update a step's label text
  *
  * @param widget Step progress widget
@@ -90,6 +98,10 @@ lv_obj_t* ui_step_progress_get_caption(lv_obj_t* widget);
  */
 // NAMESPACE_OK: the widget's C API, beside its siblings
 int ui_step_progress_caption_step(const helix::StepState* states, int step_count);
+
+/// Test-only introspection: the state of step @p step_index, Pending for a bad index.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+helix::StepState ui_step_progress_test_get_state(lv_obj_t* widget, int step_index);
 
 /**
  * Test-only introspection: return the connector line object drawn between step

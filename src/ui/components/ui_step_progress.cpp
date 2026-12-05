@@ -405,12 +405,27 @@ void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
     refresh_caption(data);
 }
 
+void ui_step_progress_set_pending(lv_obj_t* widget, int step_index) {
+    StepProgressData* data = data_for_step(widget, step_index);
+    if (!data)
+        return;
+    set_state_at(data, step_index, StepState::Pending);
+    refresh_caption(data);
+}
+
 void ui_step_progress_set_label(lv_obj_t* widget, int step_index, const char* new_label) {
     StepProgressData* data = new_label ? data_for_step(widget, step_index) : nullptr;
     if (!data)
         return;
     data->labels->set_string(static_cast<size_t>(step_index), new_label);
     refresh_caption(data);
+}
+
+helix::StepState ui_step_progress_test_get_state(lv_obj_t* widget, int step_index) {
+    StepProgressData* data = data_of(widget);
+    if (!data || step_index < 0 || step_index >= data->step_count)
+        return StepState::Pending;
+    return state_at(data, step_index);
 }
 
 lv_obj_t* ui_step_progress_test_get_connector(lv_obj_t* widget, int index) {
