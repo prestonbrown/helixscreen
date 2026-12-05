@@ -914,9 +914,9 @@ gate_eta() {
 gate_eta
 tree_clean || judged+="+dirty"
 
-# Each lane is its own process group, so one signal reaches everything under
-# it: a test-host ssh, a build, a pytest and its app, a bats run. A lane left
-# behind keeps a mirror lock and a run nobody is waiting for.
+# Each lane is its own session, so stop_lanes finds everything under it: a
+# test-host ssh, a build, a pytest and its app, a bats run. A lane left behind
+# keeps a mirror lock and a run nobody is waiting for.
 PIDS=()
 start_lane() {
     if command -v setsid >/dev/null 2>&1; then
@@ -926,9 +926,31 @@ start_lane() {
     fi
     PIDS+=("$!")
 }
+# Each lane is a session of its own (start_lane), and its steps run under
+# timeout(1), which moves them into process groups of their own, so a lane's
+# processes are found by session. Each gets TERM, then up to
+# LAND_GATE_STOP_GRACE seconds (default 30) to finish, then KILL, and the gate
+# exits only once they are gone: a lane left behind would go on building in
+# the tree after the gate reported.
+lane_procs() { ps -eo pid=,sid= 2>/dev/null | awk -v s="$1" '$2 == s { print $1 }'; }
 stop_lanes() {
-    local p
-    for p in "${PIDS[@]}"; do kill -TERM -- "-$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null; done
+    local p left waited=0
+    for p in "${PIDS[@]}"; do
+        # shellcheck disable=SC2046  # one pid per word
+        kill -TERM $(lane_procs "$p") 2>/dev/null || kill -TERM "$p" 2>/dev/null
+    done
+    while [ "$waited" -lt "${LAND_GATE_STOP_GRACE:-30}" ]; do
+        left=""
+        for p in "${PIDS[@]}"; do [ -z "$(lane_procs "$p")" ] || left=1; done
+        [ -n "$left" ] || break
+        sleep 1
+        waited=$((waited + 1))
+    done
+    for p in "${PIDS[@]}"; do
+        # shellcheck disable=SC2046
+        kill -KILL $(lane_procs "$p") 2>/dev/null
+    done
+    wait
     exit 130
 }
 trap stop_lanes INT TERM HUP
