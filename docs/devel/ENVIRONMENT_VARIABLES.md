@@ -2728,7 +2728,7 @@ The platform key of the HelixScreen build that spawned `install.sh` for an in-ap
 | **Default** | Unset, so a manual install relies on detection alone |
 | **Files** | `src/update/update_checker.cpp` (sets it in the forked child), `scripts/lib/installer/platform.sh` (`platform_hint()`), `scripts/lib/installer/main.sh` (applies and logs it) |
 
-Set automatically, never by hand. A platform detection finds always wins, so an Artillery M1 running the `pi` build keeps its `m1` hooks. Only the generic-host keys are taken (`pi` and `pi32` on aarch64, `pi32` on armv7l, `x86` and `x86-desktop` on x86_64); any other key is logged and ignored. An app too old to set it still sets `HELIX_SELF_UPDATE=1`; the installer then reads the ELF class and machine of the `--local` package's `helix-screen` (`package_binary_platform()`), which names `pi` or `pi32` only.
+Set automatically, never by hand. A platform detection finds always wins, so an Artillery M1 running the `pi` build keeps its `m1` hooks. Only the generic-host keys are taken (`pi` and `pi32` on aarch64, `pi32` on armv7l, `x86` and `x86-desktop` on x86_64); any other key is logged and ignored. An app too old to set it still sets `HELIX_SELF_UPDATE=1`; the installer then takes the build the `--local` package names in its own `release_info.json`, only `helixscreen-pi.zip` or `helixscreen-pi32.zip`, and only when its `helix-screen` binary's ELF header agrees (`package_build_platform()`).
 
 ### `HELIX_ROLLBACK_DIR`
 
