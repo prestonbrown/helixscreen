@@ -2782,7 +2782,7 @@ translations:
   Interface size. Applies after restart.: Rozmiar interfejsu. Działa po restarcie.
   'Internal error: API not available': 'Błąd wewnętrzny: API niedostępne'
   'Internal error: no scan result': 'Błąd wewnętrzny: brak wyniku skanowania'
-  Internet unreachable (gateway OK): ''
+  Internet unreachable (gateway OK): "Brak dostępu do internetu (brama działa)"
   Interrupted: Przerwano
   Invalid Slot: Nieprawidłowy slot
   Invalid Tool: Nieprawidłowe narzędzie
@@ -3567,7 +3567,7 @@ translations:
   No color: Brak koloru
   No connection to the printer.: Brak połączenia z drukarką.
   No day limit: Bez limitu dni
-  No default gateway found: ''
+  No default gateway found: "Nie znaleziono domyślnej bramy"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Brak suszarki. Najlepiej przechowuj filament w szczelnym pudełku z pochłaniaczem wilgoci.
   No effects available: Brak dostępnych efektów
   No events queued: Brak zdarzeń w kolejce
@@ -3628,7 +3628,7 @@ translations:
   No prints this week: Brak wydruków w tym tygodniu
   No prints yet: Jeszcze brak wydruków
   No profiles available: Brak dostępnych profili
-  No reply from the gateway or the internet: ''
+  No reply from the gateway or the internet: "Brak odpowiedzi od bramy i z internetu"
   No sensor fitted for this distance: Brak czujnika dla tego dystansu
   No sensors detected: Nie wykryto czujników
   No shared peaks: Brak wspólnych szczytów
@@ -5674,7 +5674,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: Różnica się nie zmniejsza. Coś poza napięciem może na nią wpływać.
   The gateway cannot be the printer's own address.: Brama sieciowa nie może być adresem samej drukarki.
   The gateway cannot be the subnet's network or broadcast address.: Brama sieciowa nie może być adresem sieci ani rozgłoszeniowym podsieci.
-  The gateway does not answer ping, but the internet works: ''
+  The gateway does not answer ping, but the internet works: "Brama nie odpowiada na ping, ale internet działa"
   The gateway is not a valid address.: Brama sieciowa nie jest prawidłowym adresem.
   The gateway is not on the same subnet as the IP address.: Brama sieciowa nie jest w tej samej podsieci co adres IP.
   The head did not go back into its dock.: Głowica nie wróciła do doku.

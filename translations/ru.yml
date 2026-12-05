@@ -2762,7 +2762,7 @@ translations:
   Interface size. Applies after restart.: Размер интерфейса. Применяется после перезапуска.
   'Internal error: API not available': 'Внутренняя ошибка: API недоступен'
   'Internal error: no scan result': 'Внутренняя ошибка: нет результата сканирования'
-  Internet unreachable (gateway OK): ''
+  Internet unreachable (gateway OK): "Интернет недоступен (шлюз в порядке)"
   Interrupted: Прервано
   Invalid Slot: 'Неверный слот'
   Invalid Tool: 'Неверный инструмент'
@@ -3489,7 +3489,7 @@ translations:
   No color: Без цвета
   No connection to the printer.: Нет связи с принтером.
   No day limit: "Без лимита дней"
-  No default gateway found: ''
+  No default gateway found: "Шлюз по умолчанию не найден"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Сушилка недоступна. Храните филамент в герметичном контейнере с влагопоглотителем для лучших результатов.
   No effects available: Нет доступных эффектов
   No events queued: Нет событий в очереди
@@ -3550,7 +3550,7 @@ translations:
   No prints this week: Нет печатей за неделю
   No prints yet: Нет печатей
   No profiles available: Профили недоступны
-  No reply from the gateway or the internet: ''
+  No reply from the gateway or the internet: "Нет ответа от шлюза и из интернета"
   No sensor fitted for this distance: "Для этого расстояния нет датчика"
   No sensors detected: Датчики не обнаружены
   No shared peaks: "Нет общих пиков"
@@ -5589,7 +5589,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "Разница не сокращается. Возможно, влияет что-то помимо натяжения."
   The gateway cannot be the printer's own address.: 'Шлюз не может совпадать с адресом самого принтера.'
   The gateway cannot be the subnet's network or broadcast address.: 'Шлюз не может быть сетевым или широковещательным адресом подсети.'
-  The gateway does not answer ping, but the internet works: ''
+  The gateway does not answer ping, but the internet works: "Шлюз не отвечает на ping, но интернет работает"
   The gateway is not a valid address.: 'Шлюз не является допустимым адресом.'
   The gateway is not on the same subnet as the IP address.: 'Шлюз находится не в той же подсети, что и IP-адрес.'
   The head did not go back into its dock.: 'Головка не вернулась в док.'

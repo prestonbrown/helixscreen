@@ -2578,7 +2578,7 @@
   <translation tag="Interface size. Applies after restart." zh="界面大小。重启后生效。"/>
   <translation tag="Internal error: API not available" zh="内部错误: API 不可用"/>
   <translation tag="Internal error: no scan result" zh="内部错误: 无扫描结果"/>
-  <translation tag="Internet unreachable (gateway OK)"/>
+  <translation tag="Internet unreachable (gateway OK)" zh="无法访问互联网(网关正常)"/>
   <translation tag="Interrupted" zh="已中断"/>
   <translation tag="Invalid Slot" zh="无效槽位"/>
   <translation tag="Invalid Tool" zh="无效工具"/>
@@ -3292,7 +3292,7 @@
   <translation tag="No color" zh="无颜色"/>
   <translation tag="No connection to the printer." zh="未连接到打印机。"/>
   <translation tag="No day limit" zh="无天数限制"/>
-  <translation tag="No default gateway found"/>
+  <translation tag="No default gateway found" zh="未找到默认网关"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." zh="无可用烘干机。建议将耗材存放在带干燥剂的密封干燥箱中。"/>
   <translation tag="No effects available" zh="无可用特效"/>
   <translation tag="No events queued" zh="无排队事件"/>
@@ -3356,7 +3356,7 @@
   <translation tag="No prints this week" zh="本周暂无打印"/>
   <translation tag="No prints yet" zh="暂无打印记录"/>
   <translation tag="No profiles available" zh="无可用配置"/>
-  <translation tag="No reply from the gateway or the internet"/>
+  <translation tag="No reply from the gateway or the internet" zh="网关和互联网均无响应"/>
   <translation tag="No sensor fitted for this distance" zh="未安装此距离的传感器"/>
   <translation tag="No sensors detected" zh="未检测到传感器"/>
   <translation tag="No shared peaks" zh="无共同峰值"/>
@@ -5317,7 +5317,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." zh="差距没有缩小。可能有张力以外的因素在影响。"/>
   <translation tag="The gateway cannot be the printer&apos;s own address." zh="网关不能是打印机自身的地址。"/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." zh="网关不能是子网的网络地址或广播地址。"/>
-  <translation tag="The gateway does not answer ping, but the internet works"/>
+  <translation tag="The gateway does not answer ping, but the internet works" zh="网关不响应 ping,但互联网可用"/>
   <translation tag="The gateway is not a valid address." zh="网关不是有效地址。"/>
   <translation tag="The gateway is not on the same subnet as the IP address." zh="网关与 IP 地址不在同一子网。"/>
   <translation tag="The head did not go back into its dock." zh="工具头未回到停靠位。"/>
