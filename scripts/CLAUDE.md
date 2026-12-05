@@ -27,7 +27,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 |--------|---------|
 | `release-gate.sh` | `make release-gate`: what a tag push builds and per-push CI does not; run before tagging |
 | `release-health.sh` | Newest beta vs stable in telemetry; WARN lines only, always exits 0 |
-| `latest-green-sha.sh` | The commit `/release` cuts from: newest push whose required workflows all passed |
+| `latest-green-sha.sh` | The commit `/release` cuts from: newest push whose required workflows all passed; a docs-only push (`gate_select.py docs-only`) is judged by the push under it |
 | `dev-release.sh` | Local dev release workflow (build + package + upload) |
 | `generate-manifest.sh` | Generates `manifest.json` from release zips. Used by CI and dev-release |
 | `package-helix-plugin.sh` | Builds the HelixPrint plugin tarball the remote installer unpacks |

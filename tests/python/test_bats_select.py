@@ -264,3 +264,45 @@ def test_gate_off_keeps_every_product_file(tmp_path):
     assert files == [PRODUCT]
     rc, files, _ = _run(root, "--base", "HEAD", env={"BATS_GATE": "1"})
     assert files == []
+
+
+def _edit_table(root, table):
+    _write(root, "tests/shell/tooling-triggers.tsv", table)
+
+
+def test_a_table_edit_runs_only_the_files_whose_rows_changed(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, "# comment, reworded\n"
+                f"{TOOL_A}\tscripts/gate_a.py src/\n"
+                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
+    rc, files, err = _run(root, "--base", "HEAD")
+    assert rc == 0
+    assert files == [TOOL_A, PRODUCT]
+    assert TOOL_B not in files
+
+
+def test_a_new_or_removed_row_runs_its_file(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert rc == 0
+    assert TOOL_B in files and TOOL_A not in files
+    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n{TOOL_B}\tmk/\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert TOOL_B in files and TOOL_A not in files
+
+
+def test_a_comment_only_table_edit_runs_no_tooling_file(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, "# a different header\n"
+                f"{TOOL_A}\tscripts/gate_a.py\n"
+                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert files == [PRODUCT]
+
+
+def test_a_broken_table_edit_still_fails(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, f"{TOOL_A}\tscripts/gone.py\n{TOOL_B}\tmk/\n")
+    rc, files, err = _run(root, "--base", "HEAD")
+    assert rc == 2 and "matches no tracked path" in err

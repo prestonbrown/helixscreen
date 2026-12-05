@@ -48,15 +48,50 @@ env:
   DBGLEVEL: "0"
 
 jobs:
+  # Decides whether the push touched only documentation, by the same rule as
+  # the land gate (scripts/gate_select.py docs-only). A docs-only push skips the
+  # compile, test, macOS, Android and link jobs; the shell, plugin and telemetry
+  # suites still run, and Code Quality runs the doc gates in its own workflow.
+  # Only pushes qualify: a pull request always builds. The range is the whole
+  # push (event.before to the new tip), so a docs commit stacked on a code
+  # commit in one push still builds. scripts/latest-green-sha.sh applies the
+  # same rule to its candidates, so a docs-only tip never reads as a build.
+  changes:
+    name: Detect docs-only push
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+    - name: Classify the push
+      id: detect
+      env:
+        BEFORE: ${{ github.event.before }}
+      run: |
+        docs_only=false
+        if [ "${{ github.event_name }}" = push ] && [ -n "$BEFORE" ] \
+           && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+           && git fetch --no-tags --depth=1 origin "$BEFORE" \
+           && git diff --name-only --no-renames "$BEFORE" HEAD > "$RUNNER_TEMP/changed.txt"; then
+          docs_only=$(python3 scripts/gate_select.py docs-only --changed-from "$RUNNER_TEMP/changed.txt") || docs_only=false
+        fi
+        echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+        echo "docs_only=$docs_only"
+
   compile-ubuntu:
     name: Compile (Ubuntu 22.04)
     runs-on: ubuntu-22.04
-    # Gated on the two jobs that need no build. A shell, gate or lint failure is
-    # knowable in minutes; this job runs for well over an hour, so starting it
-    # anyway spends a runner to re-learn what the fast suite already said. The
-    # cost is that a green run's long pole starts after the shell suite, and the
-    # benefit is that a red one reports in minutes instead of two hours.
-    needs: [test-shell, test-telemetry-worker]
+    # Starts at once, beside the shell and telemetry suites. The compile is the
+    # run's critical path at about 16 minutes, and the shell suite fails on only
+    # a few percent of pushes, so waiting for it adds minutes to every push to
+    # save one runner on the rare red one. Build Status still requires the shell
+    # result. The jobs below, which run far longer, wait for the cheap suites.
+    needs: [changes]
+    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     # Sized to cover the step budgets below plus setup, rather than silently
     # undercutting them: a job cap shorter than the sum kills the job before
     # either step reaches its own timeout.
@@ -418,7 +453,8 @@ jobs:
     # anyway spends a runner to re-learn what the fast suite already said. The
     # cost is that a green run's long pole starts after the shell suite, and the
     # benefit is that a red one reports in minutes instead of two hours.
-    needs: [test-shell, test-telemetry-worker]
+    needs: [changes, test-shell, test-telemetry-worker]
+    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     timeout-minutes: 65
 
     steps:
@@ -526,7 +562,8 @@ jobs:
     # anyway spends a runner to re-learn what the fast suite already said. The
     # cost is that a green run's long pole starts after the shell suite, and the
     # benefit is that a red one reports in minutes instead of two hours.
-    needs: [test-shell, test-telemetry-worker]
+    needs: [changes, test-shell, test-telemetry-worker]
+    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     # The job runs 26-29 minutes with a warm cache and about an hour cold. The
     # ceiling is for a hung Gradle or NDK fetch, so it sits well clear of a cold
     # build: the cache is saved only after the build finishes, so a timeout
@@ -669,7 +706,8 @@ jobs:
     # anyway spends a runner to re-learn what the fast suite already said. The
     # cost is that a green run's long pole starts after the shell suite, and the
     # benefit is that a red one reports in minutes instead of two hours.
-    needs: [test-shell, test-telemetry-worker]
+    needs: [changes, test-shell, test-telemetry-worker]
+    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     timeout-minutes: 60
 
     steps:
@@ -888,9 +926,9 @@ jobs:
   # deletes a family's newest entry.
   prune-ccache:
     name: Prune superseded ccaches
-    needs: [compile-ubuntu, build-macos, build-android, link-aux-binaries]
+    needs: [changes, compile-ubuntu, build-macos, build-android, link-aux-binaries]
     if: >-
-      ${{ always() && github.event_name == 'push'
+      ${{ always() && needs.changes.outputs.docs_only != 'true' && github.event_name == 'push'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) }}
     uses: ./.github/workflows/cache-prune.yml
     permissions:
@@ -902,7 +940,7 @@ jobs:
   build-status:
     name: Build Status
     runs-on: ubuntu-latest
-    needs: [compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
+    needs: [changes, compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
     if: always()
 
     steps:
@@ -916,15 +954,21 @@ jobs:
     - name: Check build results
       env:
         TOLERATE: ${{ startsWith(github.ref, 'refs/heads/devel/') || startsWith(github.base_ref, 'devel/') }}
+        DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
       run: |
         failed=()
-        [ "${{ needs.compile-ubuntu.result }}" = "success" ]        || failed+=("Ubuntu compile")
-        [ "${{ needs.test-ubuntu.result }}" = "success" ]           || failed+=("Ubuntu tests")
-        [ "${{ needs.build-android.result }}" = "success" ]         || failed+=("Android build")
+        # A docs-only push skips the compile and link jobs on purpose; any other
+        # result than success is a failure everywhere else, and a failed
+        # `changes` job (docs_only empty) skips nothing.
+        built() { [ "$1" = "success" ] || { [ "$DOCS_ONLY" = "true" ] && [ "$1" = "skipped" ]; }; }
+        built "${{ needs.compile-ubuntu.result }}"        || failed+=("Ubuntu compile")
+        built "${{ needs.test-ubuntu.result }}"           || failed+=("Ubuntu tests")
+        built "${{ needs.build-android.result }}"         || failed+=("Android build")
         [ "${{ needs.test-shell.result }}" = "success" ]            || failed+=("Shell tests")
         [ "${{ needs.test-plugin-py38.result }}" = "success" ]      || failed+=("Plugin tests on Python 3.8")
         [ "${{ needs.test-telemetry-worker.result }}" = "success" ] || failed+=("Telemetry worker tests")
-        [ "${{ needs.link-aux-binaries.result }}" = "success" ]     || failed+=("splash/watchdog link check")
+        built "${{ needs.link-aux-binaries.result }}"     || failed+=("splash/watchdog link check")
+        [ "${{ needs.changes.result }}" = "success" ]               || failed+=("Docs-only detection")
 
         if [ ${#failed[@]} -eq 0 ]; then
           echo "All builds passed"
