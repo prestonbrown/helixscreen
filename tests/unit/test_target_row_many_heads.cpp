@@ -85,6 +85,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     CHECK(lv_obj_has_flag(r.row, LV_OBJ_FLAG_SCROLLABLE));
     CHECK(lv_obj_get_scroll_right(r.row) > 0);
-    // A drag scrolls it with no scrollbar: the cut cell at its end shows there are more.
+    // A drag scrolls it, with no scrollbar.
     CHECK(lv_obj_get_scrollbar_mode(r.row) == LV_SCROLLBAR_MODE_OFF);
 }

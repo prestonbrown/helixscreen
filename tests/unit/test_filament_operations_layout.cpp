@@ -299,11 +299,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-// Purge and Clean each have a declaration per place. Whichever copy a layout
-// builds carries the same disabled rules: Purge while the nozzle is too cold,
-// while an operation runs, and with no filament to purge; Clean while an
-// operation runs.
-TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every copy",
+// Purge, Clean, Extrude and Retract each have a declaration per place. Whichever
+// copy a layout builds carries the same disabled rules: Purge while the nozzle is
+// too cold, while an operation runs, and with no filament to purge; Clean while
+// an operation runs; Extrude and Retract while the nozzle is too cold or an
+// operation runs, each alone and both together.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Operations Purge, Clean, Extrude and Retract disable on every copy",
                  "[filament][layout]") {
     helix::test::ScopedIntSubject clean_shown("filament_clean_nozzle_shown", 1);
     helix::test::ScopedIntSubject cold("filament_safety_warning_visible", 0);
@@ -318,12 +320,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         int multi_head;
         const char* purge_row;
         const char* clean_row;
+        const char* arrows_row;
     };
     const Layout layouts[] = {
-        {"800x480", 800, 480, "413", "287", 0, "purge_clean_row", "purge_clean_row"},
-        {"480x272", 480, 272, "250", "144", 0, "filament_change_row", "operations_heading_row"},
+        {"800x480", 800, 480, "413", "287", 0, "purge_clean_row", "purge_clean_row",
+         "extrude_block"},
+        {"480x400", 480, 400, "238", "230", 0, "purge_clean_row", "purge_clean_row",
+         "purge_clean_row"},
+        {"480x272", 480, 272, "250", "144", 0, "filament_change_row", "operations_heading_row",
+         "extrude_block"},
         {"480x272 toolchanger", 480, 272, "250", "144", 1, "filament_change_row",
-         "filament_change_row"},
+         "filament_change_row", "extrude_block"},
     };
     for (const Layout& l : layouts) {
         INFO(l.what);
@@ -338,6 +345,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
         lv_obj_t* clean = require_named(card, "btn_clean_nozzle");
         REQUIRE(in_row(purge, card, l.purge_row));
         REQUIRE(in_row(clean, card, l.clean_row));
+        lv_obj_t* extrude = require_named(card, "btn_extrude");
+        lv_obj_t* retract = require_named(card, "btn_retract");
+        REQUIRE(in_row(extrude, card, l.arrows_row));
+        REQUIRE(in_row(retract, card, l.arrows_row));
 
         auto disabled = [](lv_obj_t* o) { return lv_obj_has_state(o, LV_STATE_DISABLED); };
         CHECK_FALSE(disabled(purge));
@@ -353,6 +364,20 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations Purge and Clean disable on every
             lv_subject_set_int(s, 0);
             CHECK_FALSE(disabled(purge));
         }
+        // Extrude and Retract: each gate alone, then both.
+        lv_subject_t* cold_s = lv_xml_get_subject(nullptr, "filament_safety_warning_visible");
+        lv_subject_t* busy_s = lv_xml_get_subject(nullptr, "filament_operation_in_progress");
+        REQUIRE(cold_s != nullptr);
+        REQUIRE(busy_s != nullptr);
+        for (const auto [c, b] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) {
+            INFO("cold " << c << " busy " << b);
+            lv_subject_set_int(cold_s, c);
+            lv_subject_set_int(busy_s, b);
+            CHECK(disabled(extrude) == (c || b));
+            CHECK(disabled(retract) == (c || b));
+        }
+        lv_subject_set_int(cold_s, 0);
+        lv_subject_set_int(busy_s, 0);
 
         // Cleaning a cold nozzle is valid: with the cold-extrusion cover up,
         // a tap on Clean still reaches it.

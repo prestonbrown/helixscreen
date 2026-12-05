@@ -9,7 +9,7 @@
      target tall with its filament band as a plain strip, and ToolHeadsModel
      labels the cells for the width they get as the row resizes. A cell is never
      narrower than its size subject's width; more heads than fit drag the row
-     sideways, with no scrollbar: the cut cell at its end shows there are more. -->
+     sideways, with no scrollbar (a list may drag, never show a bar). -->
 <component>
   <api>
     <!-- The row label pool: "_row" (Filament panel) or "_row_graph"

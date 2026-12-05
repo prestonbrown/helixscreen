@@ -2218,13 +2218,29 @@ TEST_CASE("FilamentPath plan: a tool changer's heads grow no taller than the roo
     const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, r.toolhead_y, r.tool_scale);
     const float least_run = 9.2f * t.d->view_unit;
     CHECK((float)(b.top - r.entry_y) >= least_run);
-    // Grown past the view's own head, which the least height holds, and short of the cap.
-    CHECK(r.tool_scale > t.d->theme.extruder_scale);
-    REQUIRE(r.tool_scale < 16);
-    // One step larger, standing on the same foot, would cut into the run.
-    const int32_t s = r.tool_scale + 1;
-    const int32_t top = toolhead_glyph_bounds(0, toolhead_standing_on(b.bottom, s), s).top;
-    CHECK((float)(top - r.entry_y) < least_run);
+    CHECK(r.sensor_y <= path_toolhead_inlet(r.toolhead_y, r.tool_scale).y);
+}
+
+TEST_CASE("FilamentPath plan: a tool changer's grown heads keep the lanes' sensor row above "
+          "their inlets",
+          "[filament-path][plan][parallel][art-fit]") {
+    // Lanes far apart, so only the height bounds the heads, at every height from the least up,
+    // hanging from the canvas top or from a spool edge.
+    ToolRow t(4, 100, 261);
+    const bool edge = GENERATE(false, true);
+    CAPTURE(edge);
+    if (edge)
+        t.g.lane_entry_y = 40;
+    const int32_t least = per_lane_required_height(*t.d, t.g);
+    bool grew = false;
+    for (int32_t h = least; h <= least + 300; h += 6) {
+        CAPTURE(h);
+        t.g.height = h;
+        const ParallelRows r = parallel_rows(*t.d, t.g);
+        grew |= r.tool_scale > t.d->theme.extruder_scale;
+        CHECK(r.sensor_y <= path_toolhead_inlet(r.toolhead_y, r.tool_scale).y);
+    }
+    CHECK(grew);
 }
 
 TEST_CASE("FilamentPath plan: a tool changer's heads grow to at most 1.6 times the view's head",

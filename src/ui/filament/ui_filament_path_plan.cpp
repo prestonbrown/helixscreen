@@ -1127,8 +1127,9 @@ HeadColumns head_columns(const FilamentPathData& data, const BaseGeometry& g, in
 /// A tool changer's heads, one under each of @p n lanes, grown from @p base into the room they
 /// have under a view scale: no taller than the run from @p entry_y down to @p foot leaves over
 /// the lanes' least run, each with its gap no wider than the lanes' narrowest pitch and the
-/// outer ones, tool tags included, inside the canvas, so none moves off its lane; and at most
-/// kParallelHeadGrowMax times the view's head. Never below @p base.
+/// outer ones, tool tags included, inside the canvas, so none moves off its lane; the lanes'
+/// sensor row above the heads' inlets; and at most kParallelHeadGrowMax times the view's head.
+/// Never below @p base.
 int32_t grown_parallel_scale(const FilamentPathData& data, const BaseGeometry& g, int n,
                              int32_t base, int32_t entry_y, int32_t foot) {
     if (data.view_hub_h <= 0 || n < 1)
@@ -1141,13 +1142,18 @@ int32_t grown_parallel_scale(const FilamentPathData& data, const BaseGeometry& g
         return base;
     int32_t scale = head_scale_within_height(ceiling, room);
     const int32_t pitch = narrowest_lane_pitch(g, n);
-    const auto off_lane = [&](int32_t s) {
+    const auto misfits = [&](int32_t s) {
         if (head_row_width(data, s) > pitch)
             return true;
-        const HeadColumns c = head_columns(data, g, toolhead_standing_on(foot, s), s);
-        return g.slot_x[0] < c.lo || g.slot_x[n - 1] > c.hi;
+        const int32_t nozzle_y = toolhead_standing_on(foot, s);
+        const HeadColumns c = head_columns(data, g, nozzle_y, s);
+        if (g.slot_x[0] < c.lo || g.slot_x[n - 1] > c.hi)
+            return true;
+        // The lanes' sensor row stays on the tube, above the head it feeds.
+        return row_between(entry_y, nozzle_y, kParallelSensorFraction) >
+               path_toolhead_inlet(nozzle_y, s).y;
     };
-    while (scale > base && off_lane(scale))
+    while (scale > base && misfits(scale))
         --scale;
     return std::max(scale, base);
 }

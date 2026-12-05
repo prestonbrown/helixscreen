@@ -262,9 +262,9 @@
           <if cond="ui_breakpoint ge 1 and ui_is_portrait eq 0">
             <!-- DUPLICATE_NAME_OK: the first row's Purge has the opposite condition -->
             <ui_button name="btn_purge"
-                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto"
                        icon="trash_can_outline" text="Purge" style_text_font="#font_small"
-                       bind_op_state="filament_op_purge_state">
+                       label_hidden_cond="$ops_narrow" bind_op_state="filament_op_purge_state">
               <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_unload_disabled" state="disabled" ref_value="1"/>
@@ -272,8 +272,8 @@
             </ui_button>
             <!-- Runs the CleanNozzle macro slot, as a Quick Actions button would. -->
             <ui_button name="btn_clean_nozzle"
-                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="nozzle"
-                       text="Clean" style_text_font="#font_small" hidden="true">
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto" icon="nozzle"
+                       text="Clean" style_text_font="#font_small" label_hidden_cond="$ops_narrow" hidden="true">
               <bind_flag_if_eq subject="filament_clean_nozzle_shown" flag="hidden" ref_value="0"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <event_cb trigger="clicked" callback="on_filament_clean_nozzle"/>

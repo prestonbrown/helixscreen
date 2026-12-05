@@ -760,6 +760,29 @@ TEST_CASE("Under a view scale per-lane paths keep their box-edge rule; a selecto
         const int32_t edge = sensor - cap - two_stub - 1;
         CHECK(rows(edge).first == edge + cap);
     }
+    SECTION("a tool changer's lanes keep the rule while their heads grow under the edge") {
+        // Lanes far apart: the heads grow into the room the edge leaves, so each edge has its
+        // own head and the rule's row is that layout's sensor row, measured from the canvas's
+        // own entry row.
+        d.topology = static_cast<int>(helix::PathTopology::PARALLEL);
+        const int32_t own_entry = g.y_off + (int32_t)(g.height * kEntryYRatio);
+        bool grew = false, hung = false, kept = false;
+        for (int32_t e = own_entry; e <= g.y_off + g.height; ++e) {
+            CAPTURE(e);
+            g.lane_entry_y = e;
+            const ParallelRows r = parallel_rows(d, g);
+            grew |= r.tool_scale > d.theme.extruder_scale;
+            const int32_t rule_row =
+                own_entry + (int32_t)((r.toolhead_y - own_entry) * kParallelSensorFraction);
+            const bool room = e + cap <= rule_row - two_stub;
+            CHECK((r.entry_y == e + cap) == room);
+            hung |= room;
+            kept |= !room;
+        }
+        CHECK(grew);
+        CHECK(hung);
+        CHECK(kept);
+    }
     SECTION("a LINEAR selector's head stands its foot off the canvas bottom") {
         d.topology = static_cast<int>(helix::PathTopology::LINEAR);
         const int32_t nozzle = linear_hub_nozzle_y(d, g);
