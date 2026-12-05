@@ -157,7 +157,8 @@ struct RoutineInfo {
 [[nodiscard]] const RoutineInfo* routine_info(std::string_view id);
 
 /// Whether a K2's firmware offers CALIBRATE_CUT_POS, as a gcode_macro (stock) or
-/// as the Kalico port's Python command (its [motor_control] and [box] objects).
+/// as the Kalico port's Python command (its [motor_control] and [box] objects, on
+/// Kalico only: a stock K2 publishes both without the command).
 /// The one rule behind the Calibration screen's cutter routine and the CFS
 /// device menu's Calibrate Cutter button.
 [[nodiscard]] bool k2_cutter_calibration_available(const PrinterDiscovery& hw);

@@ -432,6 +432,12 @@ TEST_CASE("CFS K2 cutter button follows the same rule as the Calibration screen"
     REQUIRE(kalico.calibrate_cutter(nullptr).success());
     CHECK(kalico.captured == std::vector<std::string>{"CALIBRATE_CUT_POS"});
 
+    // A stock K2 publishes motor_control and box too, without the command.
+    CfsK2CalibHelper stock({"BELT_TENSION"}, /*fork=*/false, /*belt_motors=*/true,
+                           /*motor_control=*/true);
+    CHECK_FALSE(find_action(stock, "calibrate_cutter").has_value());
+    CHECK(stock.calibrate_cutter(nullptr).result == AmsResult::NOT_SUPPORTED);
+
     // Neither the macro nor the port's objects: no cutter button.
     CfsK2CalibHelper neither({"BELT_TENSION"}, /*fork=*/true);
     CHECK_FALSE(find_action(neither, "calibrate_cutter").has_value());

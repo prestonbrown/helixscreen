@@ -262,9 +262,10 @@ bool firmware_reply_begins(std::string_view line, std::string_view reply) {
 bool k2_cutter_calibration_available(const PrinterDiscovery& hw) {
     // Stock firmware defines CALIBRATE_CUT_POS as a gcode_macro; the Kalico
     // port registers it as a Python command from [motor_control], which no
-    // macro list shows.
+    // macro list shows. Stock K2s publish motor_control and box as well, so
+    // the objects mean the command only on Kalico.
     return hw.has_macro(kK2CutterCommand) ||
-           (has_object(hw, "motor_control") && has_object(hw, "box"));
+           (hw.is_kalico() && has_object(hw, "motor_control") && has_object(hw, "box"));
 }
 
 const std::array<RoutineInfo, kRoutineCount>& routine_infos() {

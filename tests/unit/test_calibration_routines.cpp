@@ -119,6 +119,8 @@ TEST_CASE("routines: the K2 cutter is offered as a stock macro or the port's obj
           "[calibration_routines][2261]") {
     CHECK(k2_cutter_calibration_available(printer_with({"gcode_macro CALIBRATE_CUT_POS"}, false)));
     CHECK(k2_cutter_calibration_available(printer_with({"motor_control", "box"}, true)));
+    // A stock K2 publishes both objects without the command.
+    CHECK_FALSE(k2_cutter_calibration_available(printer_with({"motor_control", "box"}, false)));
     CHECK_FALSE(k2_cutter_calibration_available(printer_with({"motor_control"}, true)));
     CHECK_FALSE(k2_cutter_calibration_available(printer_with({"box"}, true)));
 }

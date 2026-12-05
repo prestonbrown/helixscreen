@@ -282,7 +282,14 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     PrinterState state;
     state.init_subjects(false);
     MoonrakerAPI api(client, state);
-    helix::IMoonrakerAPI* previous = get_moonraker_api();
+    // Restores the previous API and history even when a check below throws.
+    struct ApiScope {
+        helix::IMoonrakerAPI* previous = get_moonraker_api();
+        ~ApiScope() {
+            helix::calibration::CalibrationHistory::instance().clear();
+            set_moonraker_api(previous);
+        }
+    } api_scope;
     set_moonraker_api(&api);
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
@@ -307,9 +314,6 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     backend->cutter_done(true, "Found cut position X: 12.5");
     REQUIRE(history.entry("cutter") != nullptr);
     CHECK(history.entry("cutter")->summary.find("12.5") != std::string::npos);
-
-    history.clear();
-    set_moonraker_api(previous);
 }
 #endif
 
