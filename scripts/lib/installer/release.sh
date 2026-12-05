@@ -1614,9 +1614,10 @@ _archive_member() {
 # detection can find, so its archive names nothing. The archive's binary must
 # agree (64-bit ARM for pi, 32-bit ARM for pi32), or it names nothing. Never
 # fails, even under set -eu: an archive or member it cannot read names nothing.
+# Reads only, writing nothing.
 # Args: archive (.zip, or .tar.gz)
 package_build_platform() {
-    local archive=$1 info asset key want tmp header
+    local archive=$1 info asset key want header
     [ -f "$archive" ] || return 0
     info=$(_archive_member "$archive" release_info.json 2>/dev/null) || info=""
     asset=$(printf '%s\n' "$info" | parse_json_string_field asset_name) || asset=""
@@ -1625,10 +1626,14 @@ package_build_platform() {
         helixscreen-pi32.zip) key=pi32 want=7f454c46:01:28 ;;
         *) return 0 ;;
     esac
-    tmp=$(mktemp "${TMPDIR:-/tmp}/helix-elf.XXXXXX" 2>/dev/null) || return 0
-    { _archive_member "$archive" bin/helix-screen 2>/dev/null || true; } | head -c 20 > "$tmp" || true
-    header=$(read_elf_header "$tmp") || header=""
-    rm -f "$tmp"
+    # Straight off the stream: this runs before the confirm point, which promises
+    # nothing has been written yet, so there is no temp file to hold the header.
+    header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+        od -A n -t x1 -v 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || header=""
+    if [ -z "$header" ]; then
+        header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+            hexdump -v -e '1/1 "%02x "' 2>/dev/null) || header=""
+    fi
     [ "$(printf '%s\n' "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" = "$want" ] || return 0
     echo "$key"
 }
