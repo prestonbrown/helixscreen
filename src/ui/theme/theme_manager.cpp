@@ -74,9 +74,6 @@ ThemeSubjects& subjects() {
 }
 
 void ThemeSubjects::deinit() {
-    if (changed.is_live()) {
-        generation = 0;
-    }
     changed.reset();
     breakpoint.reset();
     breakpoint_v.reset();
@@ -518,7 +515,8 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
     runtime().apply_count++;
     theme_manager_notify_change();
 
-    spdlog::info("[Theme] Theme apply complete (generation={})", subjects().generation);
+    spdlog::info("[Theme] Theme apply complete (generation={})",
+                 lv_subject_get_int(&subjects().changed));
 }
 
 } // namespace
@@ -574,9 +572,11 @@ lv_subject_t* theme_manager_get_breakpoint_subject() {
 void theme_manager_notify_change() {
     if (!subjects().changed.is_live())
         return;
-    subjects().generation++;
-    lv_subject_set_int(&subjects().changed, subjects().generation);
-    spdlog::debug("[Theme] Notified theme change (generation={})", subjects().generation);
+    // The subject's own value is the generation: a change always moves it,
+    // whatever else last wrote it.
+    const int32_t generation = lv_subject_get_int(&subjects().changed) + 1;
+    lv_subject_set_int(&subjects().changed, generation);
+    spdlog::debug("[Theme] Notified theme change (generation={})", generation);
 }
 
 void theme_manager_preview(const helix::ThemeData& theme) {

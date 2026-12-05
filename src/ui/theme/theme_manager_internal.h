@@ -148,9 +148,9 @@ struct ThemeSubjects {
     static constexpr size_t kSwatchCount = 16;
     static constexpr size_t kSwatchBufSize = 32;
 
-    /// Monotonic generation counter; observers re-read colours when it moves.
+    /// The theme generation, moved by every theme change; observers re-read
+    /// colours when it moves.
     helix::Subject changed{};
-    int32_t generation = 0;
 
     /// Cramped-axis tier (0=MICRO..6=XXLARGE) for reactive responsive visibility.
     helix::Subject breakpoint{};

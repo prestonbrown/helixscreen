@@ -255,12 +255,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme subjects exist once the theme is init
 // theme_manager_deinit() delegates to this. It runs on a local instance because
 // tearing down the process-wide subjects mid-test would strip observers that
 // other modules hold for the life of the fixture.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ThemeSubjects::deinit drops every observer and resets the generation",
+TEST_CASE_METHOD(LVGLTestFixture, "ThemeSubjects::deinit drops every observer",
                  "[theme_pins][theme]") {
     helix::theme_detail::ThemeSubjects subs;
-    subs.changed.init_int(0);
-    subs.generation = 7;
+    subs.changed.init_int(7);
     subs.breakpoint.init_int(2);
     subs.breakpoint_v.init_int(3);
     subs.is_portrait.init_int(0);
@@ -289,7 +287,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(subs.is_portrait.is_live());
     CHECK_FALSE(subs.is_ultrawide.is_live());
     CHECK_FALSE(subs.swatches_live());
-    CHECK(subs.generation == 0);
 
     // A second deinit is a no-op rather than a double free.
     subs.deinit();
@@ -349,4 +346,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a repeat init keeps the theme_changed gener
     CHECK(generation() == g);
     CHECK(g_changed_fires == 0);
     lv_observer_delete(obs);
+}
+
+// Every theme_changed observer reruns only when the value moves, so a change
+// notified after another writer moved the subject must still move it.
+TEST_CASE_METHOD(LVGLUITestFixture, "a theme change always moves the theme_changed generation",
+                 "[theme_pins][theme]") {
+    lv_subject_t* changed = theme_manager_get_changed_subject();
+    lv_subject_set_int(changed, generation() + 1);
+    const int moved = generation();
+
+    theme_manager_notify_change();
+
+    CHECK(generation() != moved);
 }
