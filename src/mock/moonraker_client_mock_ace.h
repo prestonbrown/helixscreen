@@ -9,13 +9,12 @@
 // points here. Only src/mock includes this header, so a change to it rebuilds
 // the ACE mock and Impl's constructor, not every test of the mock.
 
+#include "json_fwd.h"
 #include "mock/moonraker_client_mock_impl.h"
 
 #include <array>
 #include <mutex>
 #include <string>
-
-#include "hv/json.hpp"
 
 // NAMESPACE_OK: a nested class of the global MoonrakerClientMock
 struct MoonrakerClientMock::Impl::AceProUnit {

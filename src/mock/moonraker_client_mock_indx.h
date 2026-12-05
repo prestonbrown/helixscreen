@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-#include "hv/json.hpp"
+#include "hv/json.hpp" // JSON_HPP_OK: indx_published_ is held by value
 
 // NAMESPACE_OK: a nested class of the global MoonrakerClientMock
 struct MoonrakerClientMock::Impl::IndxRig {

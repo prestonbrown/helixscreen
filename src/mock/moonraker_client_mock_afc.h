@@ -10,13 +10,12 @@
 // this header, so a change to the rig rebuilds the AFC mock and Impl's
 // constructor, not every test of the mock.
 
+#include "json_fwd.h"
 #include "mock/moonraker_client_mock_impl.h"
 
 #include <mutex>
 #include <string>
 #include <vector>
-
-#include "hv/json.hpp"
 
 // NAMESPACE_OK: a nested class of the global MoonrakerClientMock
 struct MoonrakerClientMock::Impl::AfcRig {

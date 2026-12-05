@@ -10,6 +10,7 @@
 // this header, so a change to it rebuilds the multiACE mock and Impl's
 // constructor, not every test of the mock.
 
+#include "json_fwd.h"
 #include "mock/moonraker_client_mock_impl.h"
 
 #include <array>
@@ -17,8 +18,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-#include "hv/json.hpp"
 
 // NAMESPACE_OK: a nested class of the global MoonrakerClientMock
 struct MoonrakerClientMock::Impl::MultiAceRig {
