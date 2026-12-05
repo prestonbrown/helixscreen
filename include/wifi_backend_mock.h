@@ -209,6 +209,9 @@ class WifiBackendMock : public WifiBackend {
     std::mutex sim_wait_mutex_; ///< Pairs with sim_wait_cv_ so a cancel wakes a simulated delay
     std::condition_variable sim_wait_cv_;
 
+    /// Guards mock_networks_ and rng_: get_scan_results() varies the signals on
+    /// its caller's thread while the connect thread looks the network up.
+    std::mutex networks_mutex_;
     // Mock networks (realistic variety with passwords)
     std::vector<MockWiFiNetwork> mock_networks_;
     std::mt19937 rng_; // Random number generator for signal variations
@@ -226,7 +229,11 @@ class WifiBackendMock : public WifiBackend {
     // ========================================================================
 
     void init_mock_networks();
-    void vary_signal_strengths(); // Add realism with signal variations
+    void vary_signal_strengths(); // Add realism with signal variations; holds networks_mutex_
+    /// A copy of the first mock row named @p ssid, taken under networks_mutex_.
+    std::optional<MockWiFiNetwork> find_mock_network(const std::string& ssid);
+    /// rng_() % @p bound, under networks_mutex_.
+    uint32_t roll(uint32_t bound);
 
     // Thread functions for async scan/connect simulation
     void scan_thread_func();

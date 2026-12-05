@@ -111,14 +111,16 @@ WiFiError WifiBackendMock::get_scan_results(std::vector<WiFiNetwork>& networks) 
                          "WiFi scanner not ready", "Initialize the WiFi system first");
     }
 
-    vary_signal_strengths();
-
     // Extract public WiFiNetwork objects (without passwords), collapse per-BSS
     // rows to one per SSID, then sort by signal strength
     std::vector<WiFiNetwork> raw;
-    raw.reserve(mock_networks_.size());
-    for (const auto& mock_net : mock_networks_) {
-        raw.push_back(mock_net.network);
+    {
+        std::lock_guard<std::mutex> lock(networks_mutex_);
+        vary_signal_strengths();
+        raw.reserve(mock_networks_.size());
+        for (const auto& mock_net : mock_networks_) {
+            raw.push_back(mock_net.network);
+        }
     }
 
     networks = wifi_merge_networks_by_ssid(raw);
@@ -176,17 +178,14 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
                          "WiFi system not ready", "Initialize the WiFi system first");
     }
 
-    auto it = std::find_if(
-        mock_networks_.begin(), mock_networks_.end(),
-        [&ssid](const MockWiFiNetwork& mock_net) { return mock_net.network.ssid == ssid; });
-
-    if (it == mock_networks_.end()) {
+    const std::optional<MockWiFiNetwork> found = find_mock_network(ssid);
+    if (!found) {
         LOG_WARN_INTERNAL("[WifiBackend] Mock: Network '{}' not found in scan results",
                           ssid); // PII_OK: mock backend, fixture SSIDs
         return WiFiErrorHelper::network_not_found(ssid);
     }
 
-    if (it->network.is_secured && password.empty()) {
+    if (found->network.is_secured && password.empty()) {
         LOG_WARN_INTERNAL("[WifiBackend] Mock: No password provided for secured network '{}'",
                           ssid); // PII_OK: mock backend, fixture SSIDs
         return WiFiError(
@@ -295,40 +294,30 @@ WiFiError WifiBackendMock::forget_network(const std::string& ssid) {
 
 void WifiBackendMock::connect_thread_func() {
     // Simulate connection delay (2-3 seconds)
-    int delay_ms = 2000 + (rng_() % 1000);
+    int delay_ms = 2000 + static_cast<int>(roll(1000));
     if (!sim_delay(connect_active_, delay_ms)) {
         spdlog::debug("[WifiBackend] Mock: Connect thread canceled");
         return;
     }
 
-    // Simulate timeout for very weak signals (<20%) - 30% chance of timeout
-    auto it_timeout_check = std::find_if(mock_networks_.begin(), mock_networks_.end(),
-                                         [this](const MockWiFiNetwork& mock_net) {
-                                             return mock_net.network.ssid == connecting_ssid_;
-                                         });
+    const std::optional<MockWiFiNetwork> net = find_mock_network(connecting_ssid_);
 
-    if (it_timeout_check != mock_networks_.end()) {
-        if (it_timeout_check->network.signal_strength < 20 && (rng_() % 100) < 30) {
-            spdlog::info("[WifiBackend] Mock: Connection timeout - weak signal ({}%)",
-                         it_timeout_check->network.signal_strength);
-            dispatch_event("DISCONNECTED", "reason=timeout");
-            return;
-        }
+    // Simulate timeout for very weak signals (<20%) - 30% chance of timeout
+    if (net && net->network.signal_strength < 20 && roll(100) < 30) {
+        spdlog::info("[WifiBackend] Mock: Connection timeout - weak signal ({}%)",
+                     net->network.signal_strength);
+        dispatch_event("DISCONNECTED", "reason=timeout");
+        return;
     }
 
-    auto it = std::find_if(mock_networks_.begin(), mock_networks_.end(),
-                           [this](const MockWiFiNetwork& mock_net) {
-                               return mock_net.network.ssid == connecting_ssid_;
-                           });
-
-    if (it == mock_networks_.end()) {
+    if (!net) {
         LOG_ERROR_INTERNAL("[WifiBackend] Mock: Network '{}' disappeared during connection",
                            connecting_ssid_); // PII_OK: mock backend, fixture SSIDs
         dispatch_event("DISCONNECTED", "reason=network_not_found");
         return;
     }
 
-    if (it->network.is_secured) {
+    if (net->network.is_secured) {
         if (connecting_password_.empty()) {
             spdlog::info("[WifiBackend] Mock: Auth failed - no password for secured network '{}'",
                          connecting_ssid_); // PII_OK: mock backend, fixture SSIDs
@@ -336,7 +325,7 @@ void WifiBackendMock::connect_thread_func() {
             return;
         }
 
-        if (connecting_password_ != it->password) {
+        if (connecting_password_ != net->password) {
             spdlog::debug("[WifiBackend] Mock: Auth failed - wrong password for '{}'",
                           connecting_ssid_); // PII_OK: mock backend, fixture SSIDs
             dispatch_event("AUTH_FAILED", "reason=wrong_password");
@@ -348,12 +337,12 @@ void WifiBackendMock::connect_thread_func() {
     }
 
     // Generate mock IP address; none while DHCP is held pending.
-    int subnet = 100 + (rng_() % 155); // 192.168.1.100-255
+    int subnet = 100 + static_cast<int>(roll(155)); // 192.168.1.100-255
     const char* dhcp_pending = std::getenv("HELIX_MOCK_WIFI_DHCP_PENDING");
     const std::string ip = (dhcp_pending && std::string(dhcp_pending) == "1")
                                ? std::string()
                                : "192.168.1." + std::to_string(subnet);
-    set_connected_state(true, connecting_ssid_, ip, it->network.signal_strength);
+    set_connected_state(true, connecting_ssid_, ip, net->network.signal_strength);
 
     spdlog::info("[WifiBackend] Mock: Connected to '{}', IP: {}", connecting_ssid_,
                  ip); // PII_OK: mock backend, fixture SSIDs
@@ -513,6 +502,22 @@ void WifiBackendMock::init_mock_networks() {
     };
 
     spdlog::debug("[WifiBackend] Mock: Initialized {} mock networks", mock_networks_.size());
+}
+
+std::optional<MockWiFiNetwork> WifiBackendMock::find_mock_network(const std::string& ssid) {
+    std::lock_guard<std::mutex> lock(networks_mutex_);
+    const auto it = std::find_if(
+        mock_networks_.begin(), mock_networks_.end(),
+        [&ssid](const MockWiFiNetwork& mock_net) { return mock_net.network.ssid == ssid; });
+    if (it == mock_networks_.end()) {
+        return std::nullopt;
+    }
+    return *it;
+}
+
+uint32_t WifiBackendMock::roll(uint32_t bound) {
+    std::lock_guard<std::mutex> lock(networks_mutex_);
+    return rng_() % bound;
 }
 
 void WifiBackendMock::vary_signal_strengths() {
