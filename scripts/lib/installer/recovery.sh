@@ -195,8 +195,13 @@ remove_legacy_moonraker_block() {
 configure_local_recovery() {
     local platform="$1"
 
-    local body
-    body=$(helix_recover_script_for_platform "$platform")
+    local body=""
+    # The community K2 image runs Klipper under systemd, where
+    # machine.services.restart works and the stock K2 init scripts the
+    # helper restarts are absent.
+    if ! image_ships_helixscreen_units "$platform"; then
+        body=$(helix_recover_script_for_platform "$platform")
+    fi
     if [ -z "$body" ]; then
         # Stock systemd platform (pi/pi32/x86). Still sweep the legacy block
         # in case the user switched platforms post-install — cheap, idempotent.
