@@ -658,6 +658,8 @@ class DisplayManager : public helix::ICalibrationSink {
     /// width()/height() report the display's actual size.
     int m_width = 0;
     int m_height = 0;
+    /// Render scale handed to every backend init() creates (render_scale.h).
+    float m_render_scale = 1.0f;
     int m_first_boot_orientation = -1;
     bool m_size_was_explicit = false;
 

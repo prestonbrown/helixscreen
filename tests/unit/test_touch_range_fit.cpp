@@ -779,6 +779,7 @@ void reset_stored_calibration_keys() {
     cfg->set<bool>("/input/calibration/valid", false);
     cfg->set<bool>("/input/touch_range/valid", false);
     cfg->get_json("/input/touch_range").erase("rotation");
+    cfg->get_json("/input/calibration").erase("scale");
 }
 
 } // namespace
@@ -927,6 +928,7 @@ TEST_CASE("commit_calibration_result: the persisted affine carries the solve's r
     RangeFakeSink sink;
     TouchCalibration cal = some_affine();
     cal.capture_rotation = 90;
+    cal.capture_scale = 1.5f;
 
     TouchRangeFit fit{};
     fit.valid = true;
@@ -945,9 +947,13 @@ TEST_CASE("commit_calibration_result: the persisted affine carries the solve's r
     REQUIRE(sink.range_called);
     REQUIRE(sink.applied_count == 1);
     CHECK(sink.stored.capture_rotation == 90);
+    // Its offsets are in the pixels of the render scale it was solved at.
+    CHECK(sink.stored.capture_scale == 1.5f);
 
     Config* cfg = Config::get_instance();
     CHECK(cfg->get<int>("/input/calibration/rotation", -1) == 90);
+    CHECK(cfg->get<double>("/input/calibration/scale", 0.0) == Approx(1.5));
+    CHECK(load_touch_calibration().capture_scale == Approx(1.5));
 
     reset_stored_calibration_keys();
 }
