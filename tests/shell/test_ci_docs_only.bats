@@ -61,3 +61,11 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
     # The suites that always run still have to succeed.
     contains '[ "${{ needs.test-shell.result }}" = "success" ]' "$body"
 }
+
+@test "compile-ubuntu starts beside the cheap suites, and the longer jobs wait for them" {
+    needs() { awk -v j="  $1:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD" | grep -m1 '^    needs:'; }
+    [ "$(needs compile-ubuntu)" = "    needs: [changes]" ] || fail "$(needs compile-ubuntu)"
+    for job in build-macos build-android link-aux-binaries; do
+        contains "test-shell, test-telemetry-worker" "$(needs $job)"
+    done
+}

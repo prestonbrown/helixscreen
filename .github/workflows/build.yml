@@ -85,12 +85,12 @@ jobs:
   compile-ubuntu:
     name: Compile (Ubuntu 22.04)
     runs-on: ubuntu-22.04
-    # Gated on the two jobs that need no build. A shell, gate or lint failure is
-    # knowable in minutes; this job runs for well over an hour, so starting it
-    # anyway spends a runner to re-learn what the fast suite already said. The
-    # cost is that a green run's long pole starts after the shell suite, and the
-    # benefit is that a red one reports in minutes instead of two hours.
-    needs: [changes, test-shell, test-telemetry-worker]
+    # Starts at once, beside the shell and telemetry suites. The compile is the
+    # run's critical path at about 16 minutes, and the shell suite fails on only
+    # a few percent of pushes, so waiting for it adds minutes to every push to
+    # save one runner on the rare red one. Build Status still requires the shell
+    # result. The jobs below, which run far longer, wait for the cheap suites.
+    needs: [changes]
     if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     # Sized to cover the step budgets below plus setup, rather than silently
     # undercutting them: a job cap shorter than the sum kills the job before
