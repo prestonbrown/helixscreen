@@ -189,6 +189,21 @@ EOF
     lacks "binary records" "$output"
 }
 
+@test "an expansion holding U+FFFE or U+FFFF is still parsed" {
+    # Both are valid UTF-8 that Catch2 writes raw, and neither is an XML character.
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<Catch2TestRun name="t">\n' > "$WORK/n.xml"
+    printf '  <TestCase name="noncharacters" filename="tests/unit/t.cpp" line="3">\n' >> "$WORK/n.xml"
+    printf '    <Expression success="true" type="REQUIRE" filename="tests/unit/t.cpp" line="7">\n' >> "$WORK/n.xml"
+    printf '      <Original>a == b</Original><Expanded>"\xef\xbf\xbe\xef\xbf\xbf" == "\xef\xbf\xbf"</Expanded>\n' >> "$WORK/n.xml"
+    printf '    </Expression>\n    <OverallResult success="true" skips="0"/>\n  </TestCase>\n' >> "$WORK/n.xml"
+    printf '  <TestCase name="asserts nothing" filename="tests/unit/t.cpp" line="9">\n' >> "$WORK/n.xml"
+    printf '    <OverallResult success="true" skips="0"/>\n  </TestCase>\n</Catch2TestRun>\n' >> "$WORK/n.xml"
+    run python3 "$GATE" "$WORK/n.xml" --list
+    [ "$status" -eq 0 ]
+    contains "asserts nothing" "$output"
+    lacks "noncharacters" "$output"
+}
+
 @test "a truncated report is an error, not a clean bill of health" {
     printf '<?xml version="1.0"?>\n<Catch2TestRun name="t">\n  <TestCase name="x">\n' > "$WORK/l.xml"
     run python3 "$GATE" "$WORK/l.xml" --list
