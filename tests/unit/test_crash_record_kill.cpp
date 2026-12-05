@@ -233,7 +233,7 @@ std::string usbnet_oom_report(long victim_pid, const char* victim = "helix-scree
            "pgtables:268kB oom_score_adj:300\n";
 }
 
-std::optional<cr::OomInvocation> scan(const std::string& log, long pid) {
+std::optional<cr::OomInvocation> scan_kernel_log(const std::string& log, long pid) {
     cr::OomReportScanner scanner(pid);
     std::istringstream in(log);
     std::string line;
@@ -248,14 +248,14 @@ std::optional<cr::OomInvocation> scan(const std::string& log, long pid) {
 TEST_CASE("Kill record: the OOM report that killed the child names its invoker and order",
           "[crash][kill_record][oom_invocation]") {
     SECTION("a kworker reports the work it ran") {
-        const auto inv = scan(usbnet_oom_report(30015), 30015);
+        const auto inv = scan_kernel_log(usbnet_oom_report(30015), 30015);
         REQUIRE(inv);
         CHECK(inv->invoker == "kworker/0:1");
         CHECK(inv->function == "usbnet_deferred_kevent");
         CHECK(inv->order == 3);
     }
     SECTION("a report that killed another process says nothing about ours") {
-        CHECK_FALSE(scan(usbnet_oom_report(1442, "python3"), 30015));
+        CHECK_FALSE(scan_kernel_log(usbnet_oom_report(1442, "python3"), 30015));
     }
     SECTION("the latest report that killed the child wins") {
         const std::string first =
@@ -268,12 +268,12 @@ TEST_CASE("Kill record: the OOM report that killed the child names its invoker a
             "[52982.093104]  __filemap_get_folio+0x214/0x41c\n"
             "[52982.093105]  filemap_fault+0x4bc/0x904\n"
             "[52982.095379] Out of memory: Killed process 30015 (helix-screen) total-vm:1kB\n";
-        const auto inv = scan(usbnet_oom_report(1442, "python3") + first, 30015);
+        const auto inv = scan_kernel_log(usbnet_oom_report(1442, "python3") + first, 30015);
         REQUIRE(inv);
         CHECK(inv->invoker == "unisrv");
         CHECK(inv->function == "__filemap_get_folio");
         CHECK(inv->order == 0);
-        CHECK(scan(first + usbnet_oom_report(30015), 30015)->invoker == "kworker/0:1");
+        CHECK(scan_kernel_log(first + usbnet_oom_report(30015), 30015)->invoker == "kworker/0:1");
     }
     SECTION("a 32-bit ARM trace names its frames in parentheses") {
         const std::string arm =
@@ -284,14 +284,14 @@ TEST_CASE("Kill record: the OOM report that killed the child names its invoker a
             "[  812.100011] [<c0254000>] (__alloc_pages) from [<c0255000>] (copy_process+0x1/0x2)\n"
             "[  812.100012] [<c0255000>] (copy_process) from [<c0256000>] (kernel_clone+0x1/0x2)\n"
             "[  812.100500] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
-        const auto inv = scan(arm, 77);
+        const auto inv = scan_kernel_log(arm, 77);
         REQUIRE(inv);
         CHECK(inv->invoker == "python3");
         CHECK(inv->function == "copy_process");
         CHECK(inv->order == 2);
     }
     SECTION("a pid that only shares a prefix with the victim's is not it") {
-        CHECK_FALSE(scan(usbnet_oom_report(300150), 30015));
+        CHECK_FALSE(scan_kernel_log(usbnet_oom_report(300150), 30015));
     }
 }
 

@@ -5,10 +5,11 @@
 
 #include "core/text_io.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
-#include <fmt/format.h>
 #include <string_view>
 #include <unistd.h>
 
