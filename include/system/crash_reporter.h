@@ -200,6 +200,23 @@ class CrashReporter {
         std::string cache_dir;
         std::string cache_tier; ///< "" for a fall-through rung (XDG, $HOME, /var/tmp, /tmp)
 
+        /// What the watchdog recorded about a SIGKILL: who sent it, and the kernel's
+        /// own account when the OOM killer did. Empty for any other death.
+        struct KillInfo {
+            std::string cause;        ///< "oom_kill_on_system", "oom_kill_in_cgroup" or "unknown"
+            std::string oom_invoker;  ///< the task whose allocation invoked the OOM killer
+            std::string oom_function; ///< the work function or first frame past the allocator
+            int oom_order = -1;       ///< order of the failed allocation; -1 unknown
+            long long peak_rss_kb = -1;
+            long long mem_total_kb = -1;
+            long long mem_available_kb = -1; ///< when the watchdog reaped the app
+
+            [[nodiscard]] bool is_oom() const {
+                return cause == "oom_kill_on_system" || cause == "oom_kill_in_cgroup";
+            }
+        };
+        KillInfo kill;
+
         // Share code of a debug bundle uploaded alongside this report. Empty
         // when no bundle was attached (bundle upload failed, disabled, or the
         // report is being sent via the QR-code fallback path). The worker
@@ -236,6 +253,15 @@ class CrashReporter {
      * Matches the server-side crashFingerprint() in crash-worker.
      */
     static std::string fingerprint(const CrashReport& report);
+
+    /**
+     * @brief "Killed by the kernel OOM killer (invoked by <task> in <function>, order N)"
+     *
+     * For a report the OOM killer explains, with whichever of the kernel's details
+     * were recorded; "" for any other death. The crash worker titles its issue the
+     * same way (server/crash-worker/src/index.ts#oomKillSummary).
+     */
+    static std::string oom_kill_summary(const CrashReport& report);
 
     /**
      * @brief Generate a pre-filled GitHub issue URL (for QR code)

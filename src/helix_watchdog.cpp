@@ -36,6 +36,7 @@
 #include "helix_version.h"
 #include "logging_init.h"
 #include "system/crash_record.h"
+#include "system/kernel_log.h"
 #include "watchdog_isolated_dialog.h"
 #include "watchdog_restart_policy.h"
 
@@ -52,6 +53,7 @@
 #include <filesystem>
 #include <fstream>
 #include <lvgl.h>
+#include <optional>
 #include <signal.h>
 #include <string>
 #include <sys/reboot.h>
@@ -436,6 +438,33 @@ static void cleanup_splash(pid_t splash_pid) {
 // =============================================================================
 
 /**
+ * @brief The kernel's account of the OOM kill that took @p victim_pid
+ *
+ * The OOM killer logs its report before it sends the SIGKILL, so the report is in
+ * the ring by the time the death is reaped. Reading needs what dmesg needs
+ * (root, or dmesg_restrict off); without it the record carries the counters alone.
+ */
+static std::optional<helix::crash_record::OomInvocation> read_oom_invocation(pid_t victim_pid) {
+    helix::crash_record::OomReportScanner scanner(static_cast<long>(victim_pid));
+    const std::string source = helix::kernel_log::read_lines(
+        [&scanner](std::string line) { scanner.feed(line); },
+        [&scanner, victim_pid] {
+            scanner = helix::crash_record::OomReportScanner(static_cast<long>(victim_pid));
+        });
+    const auto& inv = scanner.result();
+    if (inv) {
+        spdlog::warn("[Watchdog] Kernel OOM report: {} invoked the OOM killer (function {}, "
+                     "order {}) and it killed PID {}",
+                     inv->invoker, inv->function.empty() ? "unknown" : inv->function, inv->order,
+                     victim_pid);
+    } else {
+        spdlog::info("[Watchdog] No kernel OOM report names PID {} (kernel log source: {})",
+                     victim_pid, source.empty() ? "unreadable" : source);
+    }
+    return inv;
+}
+
+/**
  * @brief Fork and exec helix-screen, wait for it to exit
  * @param args Watchdog arguments
  * @param splash_pid PID of splash process to pass to helix-screen (0 if none)
@@ -623,6 +652,9 @@ static CrashInfo run_child_process(const WatchdogArgs& args, pid_t splash_pid) {
             ev.meminfo = helix::text_io::read_file("/proc/meminfo", 8192).value_or("");
             ev.pressure = helix::text_io::read_file("/proc/pressure/memory", 512).value_or("");
             ev.at_death = helix::crash_record::read_oom_counters();
+            if (helix::crash_record::killed_by_oom(ev)) {
+                ev.oom = read_oom_invocation(child_pid);
+            }
         }
         // The app's handler records the crash signals it catches; one it does not
         // catch, or one that kills it before the handler writes, leaves no record
