@@ -156,6 +156,12 @@ struct RoutineInfo {
 /// The routine @p id, or nullptr for an id that is not a routine.
 [[nodiscard]] const RoutineInfo* routine_info(std::string_view id);
 
+/// Whether a K2's firmware offers CALIBRATE_CUT_POS, as a gcode_macro (stock) or
+/// as the Kalico port's Python command (its [motor_control] and [box] objects).
+/// The one rule behind the Calibration screen's cutter routine and the CFS
+/// device menu's Calibrate Cutter button.
+[[nodiscard]] bool k2_cutter_calibration_available(const PrinterDiscovery& hw);
+
 /// The routines this printer's firmware offers, in routine_infos() order.
 [[nodiscard]] std::vector<Routine> available_routines(const PrinterDiscovery& hw);
 

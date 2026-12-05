@@ -105,6 +105,7 @@ struct Provider {
 //   model, and saves its result with SAVE_CONFIG RESTART=0 itself.
 constexpr std::string_view kBeltModulePrefix = "belt_mdl ";
 constexpr const char* kKalicoBeltMacro = "BELT_TENSION";
+constexpr const char* kK2CutterCommand = "CALIBRATE_CUT_POS";
 
 bool kalico_k2_detect(const PrinterDiscovery& hw) {
     return hw.is_kalico() &&
@@ -194,13 +195,12 @@ std::vector<RoutineVariant> kalico_k2_belt_variants(const PrinterDiscovery&) {
 }
 
 bool kalico_k2_has_cutter_calibration(const PrinterDiscovery& hw) {
-    return has_object(hw, "motor_control") && has_object(hw, "box");
+    return k2_cutter_calibration_available(hw);
 }
 
 std::vector<RoutineVariant> kalico_k2_cutter_variants(const PrinterDiscovery&) {
     // The search steps the toolhead 0.1 mm at a time.
-    return {
-        {"", {routine_gcode("CALIBRATE_CUT_POS", TR_NOOP("Finding the cutter"), 5 * kMinuteMs)}}};
+    return {{"", {routine_gcode(kK2CutterCommand, TR_NOOP("Finding the cutter"), 5 * kMinuteMs)}}};
 }
 
 bool kalico_k2_has_probe_scan_calibration(const PrinterDiscovery& hw) {
@@ -257,6 +257,14 @@ bool firmware_reply_begins(std::string_view line, std::string_view reply) {
         return false;
     }
     return strip_respond_info_prefix(line).substr(0, reply.size()) == reply;
+}
+
+bool k2_cutter_calibration_available(const PrinterDiscovery& hw) {
+    // Stock firmware defines CALIBRATE_CUT_POS as a gcode_macro; the Kalico
+    // port registers it as a Python command from [motor_control], which no
+    // macro list shows.
+    return hw.has_macro(kK2CutterCommand) ||
+           (has_object(hw, "motor_control") && has_object(hw, "box"));
 }
 
 const std::array<RoutineInfo, kRoutineCount>& routine_infos() {

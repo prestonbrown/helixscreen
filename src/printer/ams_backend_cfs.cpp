@@ -4454,9 +4454,17 @@ std::vector<helix::printer::DeviceSection> AmsBackendCfs::get_device_sections() 
     if (macro_variant_ == CfsMacroVariant::K1) {
         sections.push_back(
             device_section("calibration", 1, TR_NOOP("Cutter and purge chute calibration")));
-    } else if (can_tension_belts() || !cutter_calibration_gcode().empty()) {
-        sections.push_back(
-            device_section("calibration", 1, TR_NOOP("Belt tension and cutter calibration")));
+    } else {
+        // Titled for the buttons that follow, which gate on the same two answers.
+        const bool belts = can_tension_belts();
+        const bool cutter = !cutter_calibration_gcode().empty();
+        if (belts || cutter) {
+            sections.push_back(device_section("calibration", 1,
+                                              belts && cutter
+                                                  ? TR_NOOP("Belt tension and cutter calibration")
+                                              : belts ? TR_NOOP("Belt tension")
+                                                      : TR_NOOP("Cutter position")));
+        }
     }
     return sections;
 }
