@@ -221,6 +221,7 @@ src/system/helix_display_telemetry.cpp  # not in the v1 Core+AMS cut
 src/system/helix_lvgl_anomaly.cpp  # not in the v1 Core+AMS cut
 src/system/helix_version.cpp  # not in the v1 Core+AMS cut
 src/system/host_census.cpp  # not in the v1 Core+AMS cut
+src/system/kernel_log.cpp  # not in the v1 Core+AMS cut
 src/system/http_android.cpp  # not in the v1 Core+AMS cut
 src/system/ingest_client.cpp  # rides tls_trust; the firmware has no TLS
 src/system/ipp_printer.cpp  # not in the v1 Core+AMS cut

@@ -1291,6 +1291,14 @@ devel_doc_env_keys() {
 # changed or deleted; extraction fails loudly instead (assert_extracted).
 # =============================================================================
 
+# The arena block and the MemTotal reader it calls, out of the launcher.
+extract_arena_block() {
+    {
+        awk '/^helix_mem_total_kb\(\)/,/^}/' "$LAUNCHER"
+        awk '/^# Cap glibc.s per-thread malloc arenas/{f=1} f{print} f&&/^fi$/{exit}' "$LAUNCHER"
+    } > "$BATS_TEST_TMPDIR/arena_block.sh"
+}
+
 # Pull the arena block out of the launcher and eval it with a fake meminfo.
 # Args: $1 = MemTotal in kB to report. Echoes the resulting MALLOC_ARENA_MAX
 # (empty when the block left it unset).
@@ -1300,8 +1308,7 @@ run_arena_block() {
 
     printf 'MemTotal:       %s kB\nMemFree:         10000 kB\n' "$mem_kb" > "$meminfo"
 
-    awk '/^# Cap glibc.s per-thread malloc arenas/{f=1} f{print} f&&/^fi$/{exit}' \
-        "$LAUNCHER" > "$BATS_TEST_TMPDIR/arena_block.sh"
+    extract_arena_block
 
     HELIX_MEMINFO_FILE="$meminfo" sh -c "
         set -e
@@ -1358,8 +1365,7 @@ assert_extracted() {
 @test "arena cap: an existing user value always wins" {
     local meminfo="$BATS_TEST_TMPDIR/meminfo"
     printf 'MemTotal:       114656 kB\n' > "$meminfo"
-    awk '/^# Cap glibc.s per-thread malloc arenas/{f=1} f{print} f&&/^fi$/{exit}' \
-        "$LAUNCHER" > "$BATS_TEST_TMPDIR/arena_block.sh"
+    extract_arena_block
     assert_extracted
 
     # A user who set 8 in helixscreen.env on a constrained board keeps 8.
@@ -1372,8 +1378,7 @@ assert_extracted() {
 }
 
 @test "arena cap: unreadable meminfo leaves glibc's default alone" {
-    awk '/^# Cap glibc.s per-thread malloc arenas/{f=1} f{print} f&&/^fi$/{exit}' \
-        "$LAUNCHER" > "$BATS_TEST_TMPDIR/arena_block.sh"
+    extract_arena_block
     assert_extracted
 
     result=$(HELIX_MEMINFO_FILE="$BATS_TEST_TMPDIR/no-such-meminfo" sh -c "
@@ -1387,8 +1392,7 @@ assert_extracted() {
 @test "arena cap: garbage MemTotal does not abort the launcher under set -e" {
     local meminfo="$BATS_TEST_TMPDIR/meminfo"
     printf 'MemTotal:       not-a-number kB\n' > "$meminfo"
-    awk '/^# Cap glibc.s per-thread malloc arenas/{f=1} f{print} f&&/^fi$/{exit}' \
-        "$LAUNCHER" > "$BATS_TEST_TMPDIR/arena_block.sh"
+    extract_arena_block
     assert_extracted
 
     # The launcher runs under `set -e`; a non-numeric value must fall through

@@ -28,6 +28,7 @@
 #include "system/diagnostics.h"
 #include "system/helix_paths.h"
 #include "system/ingest_client.h"
+#include "system/kernel_log.h"
 #include "system/log_collector.h"
 #include "system/moonraker_local_probe.h"
 #include "system/telemetry_manager.h"
@@ -50,6 +51,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -206,6 +208,12 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         auto crash_txt = collect_crash_txt(config_dir);
         if (!crash_txt.empty()) {
             bundle["crash_txt"] = crash_txt;
+            // The dead run's own log: this process's ring starts after it, and on a
+            // syslog or journal target the lines before the death survive only there.
+            auto previous = helix::logs::tail_previous_runs(kPreviousRunLogMaxLines);
+            if (!previous.empty()) {
+                bundle["previous_run_log"] = sanitize_text_block(previous);
+            }
         }
 
         auto crash_history = CrashHistory::instance().to_json();
@@ -428,6 +436,17 @@ json DebugBundleCollector::build_touch_info(const TouchRangeDiagnostics& diag) {
     return touch;
 }
 
+std::string DebugBundleCollector::redact_mac_interface_name(const std::string& name) {
+    // systemd's MAC-based names: "enx" or "wlx" and the adapter's 12 hex digits.
+    if (name.size() != 15 || (name.compare(0, 3, "enx") != 0 && name.compare(0, 3, "wlx") != 0))
+        return name;
+    for (size_t i = 3; i < name.size(); ++i) {
+        if (!std::isxdigit(static_cast<unsigned char>(name[i])))
+            return name;
+    }
+    return name.substr(0, 3) + "[MAC]";
+}
+
 json DebugBundleCollector::collect_system_info(const diagnostics::Diagnostics& diag,
                                                const helix::diag::HostCensus& census) {
     json sys;
@@ -470,6 +489,22 @@ json DebugBundleCollector::collect_system_info(const diagnostics::Diagnostics& d
         sys["pagetypeinfo"] = sanitize_text_block(census.pagetypeinfo);
     else if (!census.pagetypeinfo_skipped.empty())
         sys["pagetypeinfo"] = "skipped: " + sanitize_value(census.pagetypeinfo_skipped);
+    if (census.min_free_kbytes >= 0)
+        sys["min_free_kbytes"] = census.min_free_kbytes;
+    // Which driver backs each interface: a USB NIC's receive-buffer refill is one
+    // of the kernel allocations that invokes the OOM killer on a fragmented box.
+    if (!census.net_interfaces.empty()) {
+        json nics = json::array();
+        for (const auto& nic : census.net_interfaces) {
+            json entry{{"name", sanitize_value(redact_mac_interface_name(nic.name))}};
+            if (!nic.driver.empty())
+                entry["driver"] = sanitize_value(nic.driver);
+            if (!nic.usb_product.empty())
+                entry["usb_product"] = sanitize_value(nic.usb_product);
+            nics.push_back(std::move(entry));
+        }
+        sys["net_interfaces"] = std::move(nics);
+    }
 
     return sys;
 }
@@ -1365,36 +1400,6 @@ std::string DebugBundleCollector::collect_launcher_log(const std::vector<std::st
 
 namespace {
 
-/// Since-boot timestamp in seconds from a leading "[    5.140900]" stamp
-/// (as dmesg and kmsg_record_to_line() format it). Requires the decimal point
-/// so task-table PID brackets ("[  4086]") in stampless logs never match.
-std::optional<double> parse_kernel_stamp_s(const std::string& line) {
-    if (line.empty() || line[0] != '[')
-        return std::nullopt;
-    size_t i = 1;
-    while (i < line.size() && line[i] == ' ')
-        ++i;
-    const size_t int_start = i;
-    double seconds = 0.0;
-    while (i < line.size() && line[i] >= '0' && line[i] <= '9') {
-        seconds = seconds * 10.0 + static_cast<double>(line[i] - '0');
-        ++i;
-    }
-    if (i == int_start || i >= line.size() || line[i] != '.')
-        return std::nullopt;
-    ++i;
-    const size_t frac_start = i;
-    double scale = 0.1;
-    while (i < line.size() && line[i] >= '0' && line[i] <= '9') {
-        seconds += static_cast<double>(line[i] - '0') * scale;
-        scale *= 0.1;
-        ++i;
-    }
-    if (i == frac_start || i >= line.size() || line[i] != ']')
-        return std::nullopt;
-    return seconds;
-}
-
 /// The newest kill/crash lines and whole OOM reports seen so far, each bounded
 /// as they arrive so a large kernel ring never sits in memory whole.
 struct KernelKillLines {
@@ -1443,7 +1448,28 @@ struct KernelKillLines {
         reports.push_back(std::move(report));
         report.clear();
         while (reports.size() > DebugBundleCollector::kKernelOomReportMaxReports)
-            reports.pop_front();
+            evict_one_report();
+    }
+
+    /// Whether @p r ended by killing helix-screen: the report a bundle about our
+    /// own death exists to carry.
+    static bool killed_helix(const std::vector<std::string>& r) {
+        const size_t from = r.size() > 4 ? r.size() - 4 : 0;
+        for (size_t i = from; i < r.size(); ++i) {
+            if (helix::text_io::contains_ignore_case(r[i], "killed process") &&
+                r[i].find("(helix-screen)") != std::string::npos)
+                return true;
+        }
+        return false;
+    }
+
+    /// Drop the oldest report, other than the newest, that did not kill
+    /// helix-screen; the oldest of all when every older one did.
+    void evict_one_report() {
+        const auto older_end = std::prev(reports.end());
+        const auto other = std::find_if(reports.begin(), older_end,
+                                        [](const auto& r) { return !killed_helix(r); });
+        reports.erase(other != older_end ? other : reports.begin());
     }
 
     void feed(std::string line, size_t max_lines) {
@@ -1463,7 +1489,7 @@ struct KernelKillLines {
             close_report();
             in_report = true;
             ++reports_matched;
-            report_start_s = parse_kernel_stamp_s(line);
+            report_start_s = helix::kernel_log::stamp_seconds(line);
             report.push_back(std::move(line));
             report_body_kept = 1;
             return;
@@ -1473,7 +1499,7 @@ struct KernelKillLines {
         // Close an unclosed report before keeping a line from a later moment
         // so unrelated kernel traffic cannot ride inside it.
         if (report_start_s) {
-            if (const auto stamp = parse_kernel_stamp_s(line);
+            if (const auto stamp = helix::kernel_log::stamp_seconds(line);
                 stamp && std::fabs(*stamp - *report_start_s) >
                              DebugBundleCollector::kKernelOomReportMaxGapS) {
                 close_report();
@@ -1581,102 +1607,16 @@ json DebugBundleCollector::filter_kernel_log(const std::string& text, const std:
     return acc.to_section(source);
 }
 
-std::string DebugBundleCollector::kmsg_record_to_line(const std::string& record) {
-    // Continuation lines (" SUBSYSTEM=...") carry device metadata, not events.
-    if (record.empty() || record.front() == ' ')
-        return {};
-    const size_t semi = record.find(';');
-    if (semi == std::string::npos)
-        return {};
-    // Prefix fields: priority, sequence, microseconds since boot, flags.
-    const size_t c1 = record.find(',');
-    const size_t c2 = c1 == std::string::npos ? c1 : record.find(',', c1 + 1);
-    const size_t c3 = c2 == std::string::npos ? c2 : record.find(',', c2 + 1);
-    std::string msg = record.substr(semi + 1);
-    while (!msg.empty() && (msg.back() == '\n' || msg.back() == '\r'))
-        msg.pop_back();
-    if (c2 == std::string::npos || c3 == std::string::npos || c3 > semi)
-        return msg;
-    const auto parsed = helix::text_io::parse_leading<unsigned long long>(
-        std::string_view(record).substr(c2 + 1, c3 - c2 - 1));
-    if (!parsed)
-        return msg;
-    const unsigned long long usec = *parsed;
-    return fmt::format("[{:5}.{:06}] {}", usec / 1000000ULL, usec % 1000000ULL, msg);
-}
-
 json DebugBundleCollector::collect_kernel_log() {
-    json section;
-    bool have = false;
-
-    // dmesg first: BusyBox ships it on every SysV target and it reads the whole
-    // ring without blocking. Streamed line by line through the filter.
-    if (FILE* pipe = ::popen("dmesg 2>/dev/null", "r")) {
-        KernelKillLines acc;
-        size_t lines_read = 0;
-        std::string partial;
-        char buf[4096];
-        while (std::fgets(buf, sizeof(buf), pipe) != nullptr) {
-            partial += buf;
-            if (!partial.empty() && partial.back() == '\n') {
-                partial.pop_back();
-                acc.feed(std::move(partial), kKernelLogMaxLines);
-                partial.clear();
-                ++lines_read;
-            }
-        }
-        if (!partial.empty()) {
-            acc.feed(std::move(partial), kKernelLogMaxLines);
-            ++lines_read;
-        }
-        const int rc = ::pclose(pipe);
-        // dmesg_restrict makes dmesg print nothing and exit non-zero; that is
-        // "not readable", not "no kills".
-        if (rc == 0 && lines_read > 0) {
-            section = acc.to_section("dmesg");
-            have = true;
-        }
-    }
-
-    if (!have) {
-        // O_NONBLOCK: a blocking /dev/kmsg read waits for the next kernel
-        // message once the ring is drained, which could be never.
-        const int fd = ::open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd >= 0) {
-            KernelKillLines acc;
-            size_t records = 0;
-            bool readable = false;
-            // Each read() returns one record. The cap bounds the loop on a
-            // kernel that keeps logging while we drain it.
-            constexpr size_t kMaxKmsgRecords = 200000;
-            char rec[8192];
-            while (records < kMaxKmsgRecords) {
-                const ssize_t n = ::read(fd, rec, sizeof(rec) - 1);
-                if (n < 0) {
-                    if (errno == EPIPE)
-                        continue; // record overwritten while reading; next one
-                    break;        // EAGAIN = drained; EPERM/EINVAL = unreadable
-                }
-                if (n == 0)
-                    break;
-                readable = true;
-                ++records;
-                acc.feed(kmsg_record_to_line(std::string(rec, static_cast<size_t>(n))),
-                         kKernelLogMaxLines);
-            }
-            ::close(fd);
-            if (readable) {
-                section = acc.to_section("/dev/kmsg");
-                have = true;
-            }
-        }
-    }
-
-    if (!have) {
-        section = json{{"source", "none"},
-                       {"note", "kernel log not readable here (dmesg and /dev/kmsg denied or "
-                                "absent)"}};
-    }
+    KernelKillLines acc;
+    const std::string source = helix::kernel_log::read_lines(
+        [&acc](std::string line) { acc.feed(std::move(line), kKernelLogMaxLines); },
+        [&acc] { acc = KernelKillLines{}; });
+    json section = source.empty()
+                       ? json{{"source", "none"},
+                              {"note", "kernel log not readable here (dmesg and /dev/kmsg denied "
+                                       "or absent)"}}
+                       : acc.to_section(source);
 
     // Kernel stamps are seconds since boot; uptime turns them into "how long ago".
     section["uptime_s"] = read_uptime_s();

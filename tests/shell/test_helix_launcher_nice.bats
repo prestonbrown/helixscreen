@@ -150,8 +150,50 @@ skip_if_real_klipper_sockets() {
     ' "$LAUNCHER"
 }
 
-@test "default oom_score_adj is +300" {
-    grep -qE 'HELIX_OOM_SCORE_ADJ:-300' "$LAUNCHER"
+@test "an unset HELIX_OOM_SCORE_ADJ takes the RAM-based default" {
+    grep -qE 'HELIX_OOM_SCORE_ADJ:-\$\(helix_default_oom_score_adj ' "$LAUNCHER"
+}
+
+# Run the launcher's RAM helpers against a fake /proc/meminfo reporting
+# MemTotal $1 kB ("" for a file with no MemTotal line).
+run_default_oom_adj() {
+    awk '/^helix_mem_total_kb\(\)/,/^}/; /^helix_default_oom_score_adj\(\)/,/^}/' "$LAUNCHER" \
+        > "$BATS_TEST_TMPDIR/oom_adj.sh"
+    grep -q '^helix_default_oom_score_adj()' "$BATS_TEST_TMPDIR/oom_adj.sh"
+    if [ -n "$1" ]; then
+        printf 'MemTotal:       %s kB\nMemFree:          1000 kB\n' "$1" > "$BATS_TEST_TMPDIR/meminfo"
+    else
+        printf 'MemFree:          1000 kB\n' > "$BATS_TEST_TMPDIR/meminfo"
+    fi
+    run env "HELIX_MEMINFO_FILE=$BATS_TEST_TMPDIR/meminfo" "$(command -v sh)" -c \
+        ". '$BATS_TEST_TMPDIR/oom_adj.sh' && helix_default_oom_score_adj \"\$(helix_mem_total_kb)\""
+}
+
+@test "below 512 MB of RAM helix-screen volunteers as the OOM victim (+300)" {
+    run_default_oom_adj 112640 # CC1
+    [ "$status" -eq 0 ]
+    [ "$output" = "300" ]
+    run_default_oom_adj 524287
+    [ "$output" = "300" ]
+}
+
+@test "at 512 MB of RAM and above helix-screen takes oom_score_adj +100" {
+    run_default_oom_adj 524288
+    [ "$status" -eq 0 ]
+    [ "$output" = "100" ]
+    run_default_oom_adj 984740 # Snapmaker U1
+    [ "$output" = "100" ]
+}
+
+@test "unknown RAM keeps +300" {
+    run_default_oom_adj ""
+    [ "$status" -eq 0 ]
+    [ "$output" = "300" ]
+}
+
+@test "the chosen oom_score_adj is logged with the RAM figure" {
+    grep -qE 'oom_score_adj \+\$\{_helix_oom\} \(\$\{_helix_mem_note\}\)' "$LAUNCHER"
+    grep -qE 'oom_score_adj 0 \(\$\{_helix_mem_note\}\)' "$LAUNCHER"
 }
 
 @test "HELIX_OOM_SCORE_ADJ=0 disables the handoff" {

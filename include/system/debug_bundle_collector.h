@@ -410,6 +410,13 @@ class DebugBundleCollector {
     /// A launcher start-to-exit cycle is a dozen lines, so this spans the last
     /// couple of dozen restarts and their exit codes.
     static constexpr int kLauncherLogMaxLines = 300;
+    /// @p name with the MAC address cut from a systemd MAC-based interface name
+    /// ("enx001122334455" -> "enx[MAC]"); any other name unchanged.
+    static std::string redact_mac_interface_name(const std::string& name);
+    /// Syslog or journal lines kept from the runs before this one, when a crash
+    /// record says the last one died: its [PrintHealth] memory samples and what
+    /// it was doing.
+    static constexpr int kPreviousRunLogMaxLines = 600;
     static constexpr size_t kLauncherLogMaxBytes = 64 * 1024;
 
     /// The `kernel_log` section: the kernel's kill and crash records from this
@@ -431,11 +438,6 @@ class DebugBundleCollector {
     /// record to its "Killed process" line (public for testing).
     static nlohmann::json filter_kernel_log(const std::string& text, const std::string& source,
                                             size_t max_lines = kKernelLogMaxLines);
-
-    /// One /dev/kmsg record ("6,339,5140900,-;message") in dmesg's
-    /// "[    5.140900] message" form; "" for a continuation line (public for
-    /// testing).
-    static std::string kmsg_record_to_line(const std::string& record);
 
     /// Newest kill/crash lines kept in `kernel_log.lines`. A single OOM kill
     /// is about four matching lines, so this holds the last several incidents.
@@ -471,9 +473,10 @@ class DebugBundleCollector {
     /// before an unclosed report is closed ahead of the late line, so a report
     /// that never logs a closing line cannot soak unrelated kernel traffic.
     static constexpr double kKernelOomReportMaxGapS = 10.0;
-    /// Whole OOM reports kept in `kernel_log.oom_reports`, the newest. Kills
-    /// come in a burst (the first victim frees too little), so this holds one
-    /// incident.
+    /// Whole OOM reports kept in `kernel_log.oom_reports`: the newest, except
+    /// that one which killed helix-screen outlives newer reports that did not.
+    /// Kills come in a burst (the first victim frees too little), so this holds
+    /// one incident.
     static constexpr size_t kKernelOomReportMaxReports = 3;
 
     /// Collect filament system data (AFC, Happy Hare, ACE, Spoolman, tool changers)
