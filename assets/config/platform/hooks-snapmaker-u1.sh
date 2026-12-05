@@ -476,7 +476,7 @@ start_remote_screen() {
         rm -f "$_rs_fifo"
         if mkfifo "$_rs_fifo" 2>/dev/null; then
             # Ends at EOF, when fb-http exits.
-            _remote_screen_log_filter "$LOGFILE" < "$_rs_fifo" >/dev/null 2>&1 &
+            _remote_screen_log_filter "$LOGFILE" >/dev/null 2>&1 < "$_rs_fifo" &
             _rs_out="$_rs_fifo"
         else
             _rs_fifo=""
