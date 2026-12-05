@@ -14,6 +14,7 @@ struct MoonrakerError;
 namespace helix {
 
 class PrinterState;
+class PrinterDiscovery;
 class AsyncLifetimeGuard;
 
 /**
@@ -72,17 +73,25 @@ class AsyncLifetimeGuard;
  *
  * `HomingPolicy::RehomeZ` homes Z on every call but X and Y only when the
  * toolhead is not fully homed: a full `G28` then, `G28 Z` once all three axes
- * report homed. A screw turn changes only the bed height, so a re-probe has no
- * reason to move X and Y again.
+ * report homed and the printer declares where Z homes (`safe_z_home` or
+ * `homing_override`). A screw turn changes only the bed height, so a re-probe
+ * has no reason to move X and Y again. Without such a declaration a bare
+ * `G28 Z` homes wherever the toolhead sits, so a probe that is the Z endstop
+ * would miss the bed; that printer gets the full `G28`.
  *
  * @warning Call from the main thread only — checks `toolhead_is_homed()`,
  * which reads an LVGL subject.
  */
 enum class HomingPolicy { IfNeeded, Always, RehomeZ };
 
+/// Whether the printer's config declares the XY position Z homes at
+/// (`safe_z_home` or `homing_override`), from its Klipper object list.
+[[nodiscard]] bool declares_z_home_position(const PrinterDiscovery& hw);
+
 /// The homing command @p policy sends, or nullptr when none is needed.
-/// @p all_homed is whether the toolhead reports X, Y and Z homed.
-[[nodiscard]] const char* homing_gcode(HomingPolicy policy, bool all_homed);
+/// @p all_homed is whether the toolhead reports X, Y and Z homed;
+/// @p z_home_declared is declares_z_home_position().
+[[nodiscard]] const char* homing_gcode(HomingPolicy policy, bool all_homed, bool z_home_declared);
 
 void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                        helix::SharedCallback<void()> then,
