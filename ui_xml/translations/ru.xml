@@ -2396,7 +2396,7 @@
   <translation tag="HelixScreen Macros" ru="Макросы HelixScreen"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ru="HelixScreen добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ru="HelixScreen не может перезапустить Klipper на этом принтере. Выключите и снова включите принтер, чтобы перезапустить его."/>
-  <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again."/>
+  <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ru="HelixScreen не может перезапустить Moonraker на этом принтере. Выключите и снова включите принтер."/>
   <translation tag="HelixScreen is detecting your display orientation" ru="HelixScreen определяет ориентацию дисплея"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ru="HelixScreen удаляет свои строки [include helix-plr/*.cfg] из printer.cfg. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper. При возобновлении будет использоваться стандартный профиль сетки принтера."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ru="HelixScreen интегрируется с вашим сменщиком филамента для многокатушечной/многоцветной печати."/>
@@ -3167,22 +3167,22 @@
   <translation tag="Month" ru="Месяц"/>
   <translation tag="Month Day Year" ru="Месяц День Год"/>
   <translation tag="Moonraker" ru="Moonraker"/>
-  <translation tag="Moonraker Isn&apos;t Running"/>
+  <translation tag="Moonraker Isn&apos;t Running" ru="Moonraker не запущен"/>
   <translation tag="Moonraker answered at {}." ru="Moonraker ответил по адресу {}."/>
   <translation tag="Moonraker at {} rejected the API key." ru="Moonraker по адресу {} отклонил API-ключ."/>
   <translation tag="Moonraker at {} requires an API key." ru="Moonraker по адресу {} требует API-ключ."/>
-  <translation tag="Moonraker did not restart in time. Turn the printer off and on again."/>
-  <translation tag="Moonraker did not restart: {}"/>
+  <translation tag="Moonraker did not restart in time. Turn the printer off and on again." ru="Moonraker не перезапустился вовремя. Выключите и снова включите принтер."/>
+  <translation tag="Moonraker did not restart: {}" ru="Moonraker не перезапустился: {}"/>
   <translation tag="Moonraker has no G-code folder." ru="У Moonraker нет папки G-code."/>
-  <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."/>
-  <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect."/>
+  <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ru="Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его."/>
+  <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ru="Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться."/>
   <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." ru="Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Spoolman."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ru="Moonraker не отвечает по адресу {}. Он работает на этом принтере, поэтому проверьте, запущены ли службы Klipper и Moonraker."/>
-  <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again."/>
+  <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ru="Moonraker не запущен на {}. Перезапустите его на том компьютере или выключите и снова включите принтер."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ru="Moonraker ведет очередь печатей, которые выполняются одна за другой. Смотрите ее в очереди заданий."/>
   <translation tag="Moonraker refused the login" ru="Moonraker отклонил вход"/>
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." ru="Moonraker перезапущен, но Spoolman не подключен. Проверьте сервер."/>
-  <translation tag="Moonraker restarted. Reconnecting..."/>
+  <translation tag="Moonraker restarted. Reconnecting..." ru="Moonraker перезапущен. Переподключение..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." ru="Moonraker перезапускается...&#10;Ожидание переподключения..."/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." ru="Python в Moonraker слишком старый для этой функции."/>
   <translation tag="Moonraker: " ru="Moonraker: "/>

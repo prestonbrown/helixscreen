@@ -1449,7 +1449,7 @@ translations:
   Long hair: 'Длинная нить'
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
   : "Удерживайте плитку, чтобы войти в режим редактирования. Новая сетка позволяет переставлять, менять размер, удалять и добавлять виджеты, а также перетаскивать их между страницами."
-  Moonraker Isn't Running: ''
+  Moonraker Isn't Running: 'Moonraker не запущен'
   'Moonraker answered at {}.': "Moonraker ответил по адресу {}."
   New hardware found: 'Найдено новое оборудование'
   "New in 1.1": "Новое в 1.1"
@@ -2529,7 +2529,7 @@ translations:
   ? HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   : HelixScreen добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper.
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'HelixScreen не может перезапустить Klipper на этом принтере. Выключите и снова включите принтер, чтобы перезапустить его.'
-  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: ''
+  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreen не может перезапустить Moonraker на этом принтере. Выключите и снова включите принтер.'
   HelixScreen is detecting your display orientation: HelixScreen определяет ориентацию дисплея
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen удаляет свои строки [include helix-plr/*.cfg] из printer.cfg. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper. При возобновлении будет использоваться стандартный профиль сетки принтера.
@@ -3320,20 +3320,20 @@ translations:
   Moonraker: Moonraker
   Moonraker at {} rejected the API key.: 'Moonraker по адресу {} отклонил API-ключ.'
   Moonraker at {} requires an API key.: 'Moonraker по адресу {} требует API-ключ.'
-  Moonraker did not restart in time. Turn the printer off and on again.: ''
-  'Moonraker did not restart: {}': ''
+  Moonraker did not restart in time. Turn the printer off and on again.: 'Moonraker не перезапустился вовремя. Выключите и снова включите принтер.'
+  'Moonraker did not restart: {}': 'Moonraker не перезапустился: {}'
   Moonraker has no G-code folder.: "У Moonraker нет папки G-code."
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
-  : ''
-  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: ''
+  : 'Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его.'
+  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться.'
   ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   : 'Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Spoolman.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker не отвечает по адресу {}. Он работает на этом принтере, поэтому проверьте, запущены ли службы Klipper и Moonraker.
-  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: ''
+  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker не запущен на {}. Перезапустите его на том компьютере или выключите и снова включите принтер.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker ведет очередь печатей, которые выполняются одна за другой. Смотрите ее в очереди заданий.'
   Moonraker refused the login: 'Moonraker отклонил вход'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker перезапущен, но Spoolman не подключен. Проверьте сервер.
-  Moonraker restarted. Reconnecting...: ''
+  Moonraker restarted. Reconnecting...: 'Moonraker перезапущен. Переподключение...'
   ? "Moonraker restarting...\nWaiting for reconnection..."
   : "Moonraker перезапускается...\nОжидание переподключения..."
   Moonraker's Python is too old for this feature.: "Python в Moonraker слишком старый для этой функции."

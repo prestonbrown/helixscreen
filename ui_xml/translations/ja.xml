@@ -2348,7 +2348,7 @@
   <translation tag="HelixScreen Macros" ja="HelixScreenマクロ"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ja="HelixScreen は printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直せるようにします。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ja="HelixScreenはこのプリンターのKlipperを再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
-  <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again."/>
+  <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ja="HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="HelixScreen is detecting your display orientation" ja="HelixScreenがディスプレイの向きを検出しています"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ja="HelixScreen は printer.cfg から [include helix-plr/*.cfg] の行を削除します。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます。"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ja="HelixScreen はマルチスプール/カラー印刷操作のためにフィラメントチェンジャーと連携します。"/>
@@ -3119,22 +3119,22 @@
   <translation tag="Month" ja="月"/>
   <translation tag="Month Day Year" ja="月 日 年"/>
   <translation tag="Moonraker" ja="Moonraker"/>
-  <translation tag="Moonraker Isn&apos;t Running"/>
+  <translation tag="Moonraker Isn&apos;t Running" ja="Moonrakerが動作していません"/>
   <translation tag="Moonraker answered at {}." ja="{} でMoonrakerが応答しました。"/>
   <translation tag="Moonraker at {} rejected the API key." ja="{} のMoonrakerがAPIキーを拒否しました。"/>
   <translation tag="Moonraker at {} requires an API key." ja="{} のMoonrakerはAPIキーを要求しています。"/>
-  <translation tag="Moonraker did not restart in time. Turn the printer off and on again."/>
-  <translation tag="Moonraker did not restart: {}"/>
+  <translation tag="Moonraker did not restart in time. Turn the printer off and on again." ja="Moonrakerが時間内に再起動しませんでした。プリンターの電源を一度切ってから入れ直してください。"/>
+  <translation tag="Moonraker did not restart: {}" ja="Moonrakerを再起動できませんでした: {}"/>
   <translation tag="Moonraker has no G-code folder." ja="MoonrakerにG-codeフォルダーがありません。"/>
-  <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."/>
-  <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect."/>
+  <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ja="このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
+  <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ja="このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。"/>
   <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." ja="MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。Spoolman画面で一覧を確認できます。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ja="{} の Moonraker が応答しません。Moonraker はこのプリンター上で動作しているため、Klipper と Moonraker のサービスが起動しているか確認してください。"/>
-  <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again."/>
+  <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ja="{} でMoonrakerが動作していません。そのマシンで再起動するか、プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ja="Moonrakerは印刷を順番に実行するキューを保持します。ジョブキューで確認できます。"/>
   <translation tag="Moonraker refused the login" ja="Moonrakerがログインを拒否しました"/>
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." ja="Moonraker は再起動しましたが Spoolman に未接続です。サーバーを確認してください。"/>
-  <translation tag="Moonraker restarted. Reconnecting..."/>
+  <translation tag="Moonraker restarted. Reconnecting..." ja="Moonrakerを再起動しました。再接続中..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." ja="Moonraker再起動中...&#10;再接続を待機中..."/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." ja="MoonrakerのPythonがこの機能には古すぎます。"/>
   <translation tag="Moonraker: " ja="Moonraker: "/>
