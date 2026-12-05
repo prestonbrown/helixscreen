@@ -3,6 +3,9 @@
 
 #include "system/moonraker_local_probe.h"
 
+#include "core/file_io.h"
+#include "core/text_io.h"
+#include "host_identity.h"
 #include "moonraker_config_manager.h"
 #include "spdlog/spdlog.h"
 
@@ -609,6 +612,35 @@ bool append_include_to_local_config(const std::string& config_abs,
                      std::strerror(errno));
     }
     return true;
+}
+
+moonraker_liveness::Evidence moonraker_liveness_evidence(const std::string& host, int port,
+                                                         ConnectFailureKind last_failure) {
+    moonraker_liveness::Evidence e;
+    e.last_failure = last_failure;
+    e.same_host = is_moonraker_on_same_host(host);
+    e.since_restart_request_ms = moonraker_liveness::ms_since_restart_request();
+    if (!e.same_host) {
+        return e;
+    }
+    if (::access("/proc/self", F_OK) == 0) {
+        int count = 0;
+        for (const auto& p : find_moonraker_processes()) {
+            if (is_moonraker_server(p.cmdline)) {
+                ++count;
+            }
+        }
+        e.moonraker_processes = count;
+    }
+    if (port > 0 && port <= 65535) {
+        e.port_listening = !listeners_on_port(static_cast<uint16_t>(port)).empty();
+    }
+    if (const auto line = text_io::read_first_line("/proc/uptime")) {
+        if (const auto secs = text_io::parse_leading<double>(*line)) {
+            e.host_uptime_ms = static_cast<int64_t>(*secs * 1000.0);
+        }
+    }
+    return e;
 }
 
 } // namespace helix::diag

@@ -88,6 +88,8 @@ src/application/display_sleep_controller.cpp
 # clean_error_text only (e-stop recovery dialog) — the full router stays excluded
 src/application/gcode_error_text.cpp
 src/application/hardware_fingerprint.cpp
+# Linked for MoonrakerManager's member; the firmware never builds a monitor.
+src/application/moonraker_down_monitor.cpp
 src/application/moonraker_event_routing.cpp
 src/application/panel_factory.cpp
 src/application/printer_cache_registry.cpp
@@ -302,6 +304,7 @@ src/printer/printer_print_state.cpp
 src/printer/printer_print_state_status.cpp
 src/printer/printer_profile_state.cpp
 src/printer/printer_recovery_service.cpp
+src/printer/moonraker_service.cpp
 src/printer/printer_state.cpp
 src/printer/printer_temperature_state.cpp
 src/printer/printer_versions_state.cpp
@@ -370,6 +373,7 @@ src/printer/afc_message_dedup.cpp
 src/sound/alsa_device_enum.cpp
 src/settings/async_lifetime_guard.cpp
 src/platform/board_identity.cpp
+src/platform/moonraker_liveness.cpp
 src/sound/audio_settings_manager.cpp
 src/settings/capability_overrides.cpp
 src/core/child_process.cpp

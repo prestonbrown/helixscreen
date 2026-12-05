@@ -223,6 +223,21 @@ struct MoonrakerEvent {
 | A modal already open | `ErrorToast` | Bundle 865DXBQ7: pushed at stack depth 2 over the WiFi password keyboard, password retyped from scratch. Degrade, never drop - the user is doing something else and still needs to know. |
 | Otherwise | `ConnectionFailedModal` | The connection-failed prompt. **Reconnect is the primary action** - a dropped Moonraker is usually transient, so retrying is the first button. "Change Address" is secondary and only offered when the configured host is remote: when the printer is known to run HelixScreen itself (`is_moonraker_on_same_host`), the address is not the fault and the prompt is a plain Reconnect alert, since "Change Address" there walks the user into editing a correct `127.0.0.1` while the real problem is a Moonraker service that did not start (`src/ui/printers/ui_change_host_modal.cpp`). |
 
+**The prompt knows when Moonraker itself is down.** An outage alone cannot say why it lasts, but when Moonraker runs on this host the host can: `MoonrakerDownMonitor` (`src/application/moonraker_down_monitor.cpp`, stepped from `MoonrakerManager::process_timeouts()`) waits until the connection has been down 30 s, then every 5 s gathers evidence off the UI thread (`helix::diag::moonraker_liveness_evidence()`: Moonraker server processes, any listener on its port, `/proc/uptime`, the client's `ConnectFailureKind`) and classifies it (`helix::moonraker_liveness::classify()`, a pure function):
+
+| Evidence | Verdict |
+|---|---|
+| Remote host, connect refused | `NotRunningRemote`: the host is up and nothing listens on the port |
+| A restart this app asked for under 120 s ago (`note_restart_requested()`: `server.restart`, the plugin installer, the prompt's own button) | `Restarting` |
+| Host uptime under 180 s | `Starting` (a K2 cold boot brings Moonraker up 70 to 120 s in) |
+| Something listens on the port | `Unknown` (Moonraker bound to the LAN address only, or hung) |
+| A Moonraker process alive | `Starting` |
+| No Moonraker process (or no `/proc` and a refusal) | `NotRunning` |
+
+The verdict is in place before the client's 60 s escalation, so its prompt already reads it (`helix::ui::connection_failed_prompt()`): a local `NotRunning` becomes "Moonraker Isn't Running" with **Restart Moonraker**, or with Reconnect alone where the platform has no known way; a remote refusal gets the same title with Change Address and no restart. A verdict that turns `NotRunning` after the escalation (Moonraker died during boot grace, or is still dead after a restart) makes the monitor show the prompt itself. The prompt handle is tracked, so a changed verdict replaces it and a restored connection closes it.
+
+**Restart Moonraker** runs `<install>/bin/helix-moonraker-service.sh restart` on `HttpExecutor::slow()` (`helix::moonraker_service`, `src/printer/moonraker_service.cpp`), with nothing from the user in its arguments. Which service manager runs Moonraker is the platform hook's knowledge: `platform_moonraker_init_script` in `assets/config/platform/hooks-<key>.sh` prints a fixed init script (U1 `S61moonraker`, K1 `S56moonraker_service`, K2 stock and CC1 `/etc/init.d/moonraker`); without one, a systemd host restarts `moonraker.service` through `systemctl`, allowed for the HelixScreen user by the scoped rule `config/ensure-polkit-rule.sh` installs. The script's `check` verb decides whether the button shows; AD5M and AD5X firmwares have no known way, so they never get it. `HELIX_MOCK_MOONRAKER_DOWN` drives the whole path under `--test` without running anything (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md`).
+
 Recovery events (`KLIPPY_DISCONNECTED`, `KLIPPY_SHUTDOWN`) return before all of this and are suppressible by nothing - a shut-down Klippy needs its dialog whatever is on screen. `KLIPPY_READY` routes to `Ignore` unconditionally: klippy becoming ready is an internal lifecycle event, not a notification; the user-facing completion signal is the `klippy_state` READY observer (the "Printer ready" toast that dismisses the emergency-stop recovery dialog), not this event.
 
 **Moonraker announces a Klippy that started, never one that failed to.** `notify_klippy_ready`

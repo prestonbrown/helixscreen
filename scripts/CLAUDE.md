@@ -17,6 +17,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `render-installer-logo.sh` | Regenerates the installer banner `lib/installer/logo.sh` from the app icon (needs Pillow) |
 | `helix-launcher.sh` | Systemd-launched watchdog wrapper. Sources `helixscreen.env` for runtime config |
 | `helix-udhcpc.sh` | udhcpc event script for the DHCP client the app starts on a Wi-Fi join; keeps a wired default route and resolver lines first. Shipped as `<install root>/bin/helix-udhcpc.sh`; tests `tests/shell/test_helix_udhcpc_script.bats` |
+| `helix-moonraker-service.sh` | `check`/`restart` this host's Moonraker service, through the platform hook's `platform_moonraker_init_script` or systemd; the app's Restart Moonraker button. Shipped as `<install root>/bin/helix-moonraker-service.sh`; tests `tests/shell/test_helix_moonraker_service.bats` |
 | `check-deps.sh` | Validates build dependencies. `--minimal` for cross-compile environments |
 | `device-env-set.sh` | Set one `KEY=VALUE` in a deployed device's `helixscreen.env` over ssh |
 | `device-env-set-remote.sh` | The on-device half of `device-env-set.sh`, piped to `sh -s` (BusyBox-safe) |

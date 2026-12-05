@@ -111,6 +111,12 @@ platform_enable_backlight() {
     return 0
 }
 
+# Moonraker's init script, for bin/helix-moonraker-service.sh: S61moonraker starts
+# it at boot, after S60klipper, and nothing restarts it when it dies.
+platform_moonraker_init_script() {
+    echo /etc/init.d/S61moonraker
+}
+
 # The U1's SysV init starts Klipper/Moonraker (S60klipper/S61moonraker) before
 # our S99 launcher, so they should be available by the time HelixScreen starts.
 platform_wait_for_services() {
