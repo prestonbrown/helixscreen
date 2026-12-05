@@ -331,3 +331,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "Klipper error table text and locator translat
 
     lv_translation_set_language("en");
 }
+
+TEST_CASE("a generic !! Warning while printing stays CRITICAL: only a backend that owns the line "
+          "downgrades it",
+          "[error-center][classify][error_classify]") {
+    ClassifyContext ctx;
+    ctx.is_printing = true;
+    const auto ev = classify("!! Warning: something a Klipper macro printed", ctx);
+    REQUIRE(ev.has_value());
+    CHECK(ev->severity == ErrorSeverity::CRITICAL);
+}

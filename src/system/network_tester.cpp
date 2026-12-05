@@ -111,71 +111,83 @@ bool NetworkTester::is_running() const {
 void NetworkTester::run_test() {
     spdlog::debug("[NetworkTester] Worker thread started");
 
-    // Step 1: Test gateway connectivity
-    report_state(TestState::TESTING_GATEWAY);
-
-    result_.gateway_ip = get_default_gateway();
-    if (result_.gateway_ip.empty()) {
-        result_.error_message = "No default gateway found";
-        spdlog::warn("[NetworkTester] {}", result_.error_message);
-        report_state(TestState::FAILED);
-        running_ = false;
-        return;
-    }
-
-    if (cancelled_) {
-        spdlog::debug("[NetworkTester] Test cancelled during gateway lookup");
-        running_ = false;
-        return;
-    }
-
-    spdlog::debug("[NetworkTester] Testing gateway: {}", result_.gateway_ip);
-    result_.gateway_ok = ping_host(result_.gateway_ip, 2);
-
-    if (!result_.gateway_ok) {
-        result_.error_message = "Gateway unreachable: " + result_.gateway_ip;
-        spdlog::warn("[NetworkTester] {}", result_.error_message);
-        report_state(TestState::FAILED);
-        running_ = false;
-        return;
-    }
-
-    if (cancelled_) {
-        spdlog::debug("[NetworkTester] Test cancelled after gateway test");
-        running_ = false;
-        return;
-    }
-
-    // Step 2: Test internet connectivity
-    report_state(TestState::TESTING_INTERNET);
-
-    // Try Google DNS first, fallback to Cloudflare
-    spdlog::debug("[NetworkTester] Testing internet: 8.8.8.8");
-    result_.internet_ok = ping_host("8.8.8.8", 2);
-
-    if (!result_.internet_ok && !cancelled_) {
-        spdlog::debug("[NetworkTester] Testing internet: 1.1.1.1 (fallback)");
-        result_.internet_ok = ping_host("1.1.1.1", 2);
-    }
-
-    if (cancelled_) {
-        spdlog::debug("[NetworkTester] Test cancelled during internet test");
-        running_ = false;
-        return;
-    }
-
-    if (!result_.internet_ok) {
-        result_.error_message = "Internet unreachable (gateway OK)";
-        spdlog::warn("[NetworkTester] {}", result_.error_message);
-    } else {
-        spdlog::info("[NetworkTester] Network connectivity test passed");
-    }
-
-    // Report final state
-    report_state(result_.internet_ok ? TestState::COMPLETED : TestState::FAILED);
+    Probes probes{
+        [this] { return get_default_gateway(); },
+        [this](const std::string& host, int timeout) { return ping_host(host, timeout); }};
+    result_ = run_sequence(
+        probes,
+        [this](TestState state, const TestResult& result) {
+            result_ = result;
+            report_state(state);
+        },
+        cancelled_);
     running_ = false;
 
     spdlog::debug("[NetworkTester] Worker thread finished");
+}
+
+NetworkTester::TestResult NetworkTester::run_sequence(const Probes& probes,
+                                                      const Callback& on_state,
+                                                      const std::atomic<bool>& cancelled) {
+    TestResult result;
+
+    // Step 1: gateway
+    on_state(TestState::TESTING_GATEWAY, result);
+
+    result.gateway_ip = probes.default_gateway();
+    if (result.gateway_ip.empty()) {
+        result.error_message = "No default gateway found";
+        spdlog::warn("[NetworkTester] {}", result.error_message);
+        on_state(TestState::FAILED, result);
+        return result;
+    }
+
+    if (cancelled) {
+        spdlog::debug("[NetworkTester] Test cancelled during gateway lookup");
+        return result;
+    }
+
+    spdlog::debug("[NetworkTester] Testing gateway: {}", result.gateway_ip);
+    result.gateway_ok = probes.ping(result.gateway_ip, 2);
+    if (!result.gateway_ok) {
+        spdlog::warn("[NetworkTester] Gateway {} did not answer ping; testing the internet anyway",
+                     result.gateway_ip);
+    }
+
+    if (cancelled) {
+        spdlog::debug("[NetworkTester] Test cancelled after gateway test");
+        return result;
+    }
+
+    // Step 2: internet. Google DNS first, Cloudflare as the fallback.
+    on_state(TestState::TESTING_INTERNET, result);
+
+    spdlog::debug("[NetworkTester] Testing internet: 8.8.8.8");
+    result.internet_ok = probes.ping("8.8.8.8", 2);
+    if (!result.internet_ok && !cancelled) {
+        spdlog::debug("[NetworkTester] Testing internet: 1.1.1.1 (fallback)");
+        result.internet_ok = probes.ping("1.1.1.1", 2);
+    }
+
+    if (cancelled) {
+        spdlog::debug("[NetworkTester] Test cancelled during internet test");
+        return result;
+    }
+
+    if (!result.internet_ok) {
+        result.error_message = result.gateway_ok ? "Internet unreachable (gateway OK)"
+                                                 : "No reply from the gateway or the internet";
+        spdlog::warn("[NetworkTester] {}", result.error_message);
+    } else {
+        if (!result.gateway_ok) {
+            result.warning_message = "The gateway does not answer ping, but the internet works";
+        }
+        spdlog::info("[NetworkTester] Network connectivity test passed{}",
+                     result.gateway_ok ? "" : " (gateway does not answer ping)");
+    }
+
+    on_state(result.internet_ok ? TestState::COMPLETED : TestState::FAILED, result);
+    return result;
 }
 
 void NetworkTester::report_state(TestState state) {
@@ -328,6 +340,15 @@ bool NetworkTester::ping_host(const std::string& host, int timeout_sec) {
     }
 
     bool success = WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    spdlog::debug("[NetworkTester] Ping {} {}", host, success ? "succeeded" : "failed");
+    if (success) {
+        spdlog::debug("[NetworkTester] Ping {} succeeded", host);
+    } else if (WIFEXITED(status)) {
+        // 127 is the child's own "no ping binary" exit, not a lost packet.
+        spdlog::warn("[NetworkTester] Ping {} failed: exit status {}{}", host, WEXITSTATUS(status),
+                     WEXITSTATUS(status) == 127 ? " (ping not found)" : "");
+    } else {
+        spdlog::warn("[NetworkTester] Ping {} failed: child ended by signal {}", host,
+                     WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+    }
     return success;
 }

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "gcode_preview_cache.h"
 #include "i_moonraker_api.h"
 
 #include <cstdint>
@@ -95,7 +96,7 @@ class GcodePreviewFetcher {
         ++generation_;
     }
 
-    /// Name of the cache file for @p file_key, e.g. "print_view_<hash>.gcode".
+    /// Name of the cache file for @p file_key, e.g. "preview_<hash>.gcode".
     /// Keyed by the connected printer's address as well as @p file_key: a file of
     /// the same name on another printer is a different file, and a copy of it
     /// can match the new one's size.
@@ -103,10 +104,11 @@ class GcodePreviewFetcher {
 
     /// Does the fetcher hold a local copy it will delete?
     bool owns_file() const {
-        return !owned_path_.empty();
+        return !owned_lease_.empty();
     }
 
-    /// Delete the local copy this fetcher handed over, if any.
+    /// Delete the local copy this fetcher handed over, if any and no other
+    /// owner still retains it.
     void discard_file();
 
   private:
@@ -139,8 +141,9 @@ class GcodePreviewFetcher {
     std::string log_tag_;
     IMoonrakerAPI* api_ = nullptr;
     std::function<bool()> rendered_probe_;
-    /// The copy handed to the owner, deleted when replaced or discarded.
-    std::string owned_path_;
+    /// The copy handed to the owner, retained while active and removed when
+    /// replaced or discarded (once no other owner holds a lease on it).
+    helix::gcode::PreviewCacheLease owned_lease_;
     uint64_t generation_ = 0;
     /// Downloads still running, by local path, each with the requests its
     /// completion is delivered to.

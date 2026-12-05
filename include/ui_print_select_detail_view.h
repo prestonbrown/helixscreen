@@ -900,6 +900,9 @@ class PrintSelectDetailView : public OverlayBase {
     ObserverGuard exclude_capability_observer_;
     /// See hold_picks_for_start().
     bool picks_held_for_start_ = false;
+    /// True when the view deactivated for a print start, so on_ui_destroyed()
+    /// leaves the downloaded gcode_temp copy on disk for PrintStatus to reuse.
+    bool preserve_temp_gcode_for_print_ = false;
     /// 1 when the skip button shows (pre_start_exclude_available()).
     lv_subject_t detail_exclude_available_{};
     lv_subject_t detail_exclude_pick_count_{};
@@ -907,8 +910,8 @@ class PrintSelectDetailView : public OverlayBase {
     char detail_exclude_pick_count_text_buf_[8]{};
     /// Push the pick count and the viewer's faded set from the picks.
     void publish_exclude_picks();
-    std::string temp_gcode_path_; // Cached downloaded gcode file path
-    bool gcode_loaded_ = false;   // Whether gcode file has been loaded into viewer
+    helix::gcode::PreviewCacheLease temp_gcode_lease_; // Retained downloaded gcode file path
+    bool gcode_loaded_ = false; // Whether gcode file has been loaded into viewer
     /// The file whose G-code the viewer was last given; its parse belongs to it.
     std::string viewer_file_;
     // Pending print-attempt (or other) callback registered via run_when_loaded()
@@ -1131,11 +1134,11 @@ class PrintSelectDetailView : public OverlayBase {
     /**
      * @brief Canonical shared download path for the current file's gcode
      *
-     * `<cache>/gcode_temp/detail_<hash(printer, full relative path)>.gcode` —
+     * `<cache>/gcode_temp/preview_<hash(printer, full relative path)>.gcode` —
      * hashed on the FULL path (dir + filename), so same-name files in different
      * directories never collide, and on the connected printer, so a same-named
-     * file on another one is never taken for it. The headless tools scan and the
-     * viewer preview load from this ONE file.
+     * file on another one is never taken for it. The headless tools scan, the
+     * detail preview, and PrintStatus share this ONE file.
      */
     [[nodiscard]] std::string canonical_gcode_path() const;
 

@@ -2053,6 +2053,7 @@ translations:
   Interface size. Applies after restart.: Rozmiar interfejsu. Działa po restarcie.
   'Internal error: API not available': 'Błąd wewnętrzny: API niedostępne'
   'Internal error: no scan result': 'Błąd wewnętrzny: brak wyniku skanowania'
+  Internet unreachable (gateway OK): ''
   Interrupted: Przerwano
   Invalid Slot: Nieprawidłowy slot
   Invalid Tool: Nieprawidłowe narzędzie
@@ -2604,6 +2605,7 @@ translations:
   No clear peak in this zone: Brak wyraźnego szczytu w tej strefie
   No color: Brak koloru
   No connection to the printer.: Brak połączenia z drukarką.
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Brak suszarki. Najlepiej przechowuj filament w szczelnym pudełku z pochłaniaczem wilgoci.
   No effects available: Brak dostępnych efektów
   No events queued: Brak zdarzeń w kolejce
@@ -2655,6 +2657,7 @@ translations:
   No prints this week: Brak wydruków w tym tygodniu
   No prints yet: Jeszcze brak wydruków
   No profiles available: Brak dostępnych profili
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: Brak czujnika dla tego dystansu
   No sensors detected: Nie wykryto czujników
   No shared peaks: Brak wspólnych szczytów
@@ -4140,6 +4143,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: Różnica wzrosła po poluzowaniu {0}. Sprawdź, czy kręcisz napinaczem {0}.
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: Różnica wzrosła po dokręceniu {0}. Sprawdź, czy kręcisz napinaczem {0}.
   The gap is not closing. Something besides tension may be shaping it.: Różnica się nie zmniejsza. Coś poza napięciem może na nią wpływać.
+  The gateway does not answer ping, but the internet works: ''
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: Podgrzewany stół i obudowa mogą suszyć szpule położone na stole. Uruchom cykl z okna suszenia na stole.
   The heater can't be changed while the printer is waiting.: Nie można zmienić grzałki, gdy drukarka czeka.
   The heater did not accept the printer's credentials.: Grzałka nie przyjęła danych uwierzytelniających drukarki.

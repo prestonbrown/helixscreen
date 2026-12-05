@@ -1994,6 +1994,7 @@ translations:
   Interface size. Applies after restart.: 界面大小。重启后生效。
   'Internal error: API not available': '内部错误: API 不可用'
   'Internal error: no scan result': '内部错误: 无扫描结果'
+  Internet unreachable (gateway OK): ''
   Interrupted: 已中断
   Invalid Slot: '无效槽位'
   Invalid Tool: '无效工具'
@@ -2514,6 +2515,7 @@ translations:
   No clear peak in this zone: "此区间没有明显的峰"
   No color: 无颜色
   No connection to the printer.: 未连接到打印机。
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: 无可用烘干机。建议将耗材存放在带干燥剂的密封干燥箱中。
   No effects available: 无可用特效
   No events queued: 无排队事件
@@ -2565,6 +2567,7 @@ translations:
   No prints this week: 本周暂无打印
   No prints yet: 暂无打印记录
   No profiles available: 无可用配置
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "未安装此距离的传感器"
   No sensors detected: 未检测到传感器
   No shared peaks: "无共同峰值"
@@ -4036,6 +4039,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: "放松 {0} 后差距变大了。请确认转动的是 {0} 的张紧器。"
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: "拉紧 {0} 后差距变大了。请确认转动的是 {0} 的张紧器。"
   The gap is not closing. Something besides tension may be shaping it.: "差距没有缩小。可能有张力以外的因素在影响。"
+  The gateway does not answer ping, but the internet works: ''
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: '热床和机箱可以烘干放在热床上的料盘。在热床烘干对话框中启动周期。'
   The heater can't be changed while the printer is waiting.: '打印机等待期间无法更改加热器。'
   The heater did not accept the printer's credentials.: '加热器不接受打印机的凭据。'

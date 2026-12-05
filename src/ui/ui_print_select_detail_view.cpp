@@ -93,10 +93,10 @@ PrintSelectDetailView::~PrintSelectDetailView() {
 
     // lifetime_ destructor auto-invalidates all outstanding tokens
 
-    // Clean up temp gcode file
-    if (!temp_gcode_path_.empty()) {
-        reclaim_download(temp_gcode_path_);
-        temp_gcode_path_.clear();
+    if (!temp_gcode_lease_.empty()) {
+        const std::string path = temp_gcode_lease_.path();
+        temp_gcode_lease_.reset();
+        reclaim_download(path);
     }
 
     // CRITICAL: During static destruction (app exit), LVGL may already be gone.
@@ -600,6 +600,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         exclude_objects_.clear_objects();
     }
     picks_held_for_start_ = false;
+    preserve_temp_gcode_for_print_ = false;
 
     // Cache parameters for on_activate() to use
     current_filename_ = filename;
@@ -753,7 +754,8 @@ std::string PrintSelectDetailView::canonical_gcode_path() const {
     // Keyed on the FULL relative path (not just the filename) so same-name files
     // in different directories never collide on one temp file.
     return get_helix_cache_dir("gcode_temp") + "/" +
-           helix::ui::GcodePreviewFetcher::cache_file_name("detail_", current_file_key());
+           helix::ui::GcodePreviewFetcher::cache_file_name(helix::gcode::kPreviewCachePrefix,
+                                                           current_file_key());
 }
 
 void PrintSelectDetailView::resolve_local_gcodes_root() {
@@ -837,8 +839,8 @@ std::string PrintSelectDetailView::local_gcode_source() const {
 
 void PrintSelectDetailView::reclaim_download(const std::string& path) {
     // Single gate for every reclaim in this file. is_reclaimable_download()
-    // owns the rule; this owns the side effect and the refusal log, so a path
-    // we do not own is a no-op rather than a deleted print file.
+    // owns the rule; preview_cache_try_remove() keeps the file alive if another
+    // view (e.g. PrintStatus) still holds a lease on it.
     if (path.empty()) {
         return;
     }
@@ -846,7 +848,7 @@ void PrintSelectDetailView::reclaim_download(const std::string& path) {
         spdlog::debug("[DetailView] Not reclaiming '{}' — not a file we downloaded", path);
         return;
     }
-    std::remove(path.c_str());
+    helix::gcode::preview_cache_try_remove(path);
 }
 
 bool PrintSelectDetailView::file_check_pending() const {
@@ -902,10 +904,12 @@ void PrintSelectDetailView::ensure_gcode_downloaded(
             if (source == helix::ui::GcodePreviewFetcher::Source::Download) {
                 // Retire the previous file's temp copy and adopt this one for
                 // teardown.
-                if (!temp_gcode_path_.empty() && temp_gcode_path_ != local) {
-                    reclaim_download(temp_gcode_path_);
+                if (!temp_gcode_lease_.empty() && temp_gcode_lease_.path() != local) {
+                    const std::string old = temp_gcode_lease_.path();
+                    temp_gcode_lease_.reset();
+                    reclaim_download(old);
                 }
-                temp_gcode_path_ = local;
+                temp_gcode_lease_.reset(local);
             }
             cb(true, local);
         },
@@ -1014,6 +1018,8 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         reason == DeactivateReason::Shutdown) {
         exclude_objects_.clear_objects();
     }
+    preserve_temp_gcode_for_print_ =
+        reason == DeactivateReason::NavigateAway && picks_held_for_start_;
 
     // The owning panel's close bookkeeping runs for every dismissal path —
     // this hook is the only one ESC/go_back() and a navbar switch reach. The
@@ -1243,19 +1249,23 @@ void PrintSelectDetailView::on_ui_destroyed() {
     // fire start_print() against a destroyed view (ghost-print guard).
     on_loaded_cb_ = nullptr;
 
-    // Clean up temp gcode file so stale cached data doesn't persist
-    if (!temp_gcode_path_.empty()) {
-        reclaim_download(temp_gcode_path_);
-        temp_gcode_path_.clear();
+    const bool preserve_for_print = preserve_temp_gcode_for_print_;
+    preserve_temp_gcode_for_print_ = false;
+    if (!temp_gcode_lease_.empty()) {
+        const std::string path = temp_gcode_lease_.path();
+        temp_gcode_lease_.reset();
+        if (!preserve_for_print) {
+            reclaim_download(path);
+        }
     }
 
     // The destroyed session's callers no longer want a shared download still in
     // flight: drop them. A running transfer finishes on its own and removes the
     // file when nobody claims it, and a fresh open joins it meanwhile, so the
-    // canonical file is removed here only when no transfer is writing it.
-    // temp_gcode_path_ above only tracks a COMPLETED download.
+    // canonical file is removed here only when no transfer is writing it and
+    // it was not preserved for an incoming print start.
     gcode_fetcher_.cancel();
-    if (!gcode_fetcher_.is_downloading(canonical_gcode_path())) {
+    if (!preserve_for_print && !gcode_fetcher_.is_downloading(canonical_gcode_path())) {
         reclaim_download(canonical_gcode_path());
     }
 
@@ -2692,7 +2702,7 @@ void PrintSelectDetailView::load_gcode_for_preview() {
             // Affordable once the print ends, so the copy stays for this view
             // and goes with it at teardown, like any download.
             if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
-                temp_gcode_path_ = path;
+                temp_gcode_lease_.reset(path);
             }
             show_gcode_viewer(false);
             return;
@@ -2709,8 +2719,8 @@ void PrintSelectDetailView::load_gcode_for_preview() {
             // cache entry. While the scan is still pending,
             // on_ui_destroyed() reclaims the file at view teardown instead.
             if (headless_scan_settled_) {
-                if (temp_gcode_path_ == path) {
-                    temp_gcode_path_.clear();
+                if (temp_gcode_lease_.path() == path) {
+                    temp_gcode_lease_.reset();
                 }
                 reclaim_download(path);
             }
@@ -2723,7 +2733,7 @@ void PrintSelectDetailView::load_gcode_for_preview() {
         // hands us Moonraker's own print file, and recording that here would be
         // misleading state even though the sink already refuses it.
         if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
-            temp_gcode_path_ = path;
+            temp_gcode_lease_.reset(path);
         }
         spdlog::info("[DetailView] Using G-code file ({} bytes): {}", local_size, path);
         // A current analysis record's layer index spares a streaming load

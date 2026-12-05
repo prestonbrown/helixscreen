@@ -43,6 +43,10 @@
     <lv_obj name="step_container"
             width="100%" height="content" style_min_height="120" style_pad_left="#space_xl" style_pad_right="#space_lg"
             style_pad_top="0" style_pad_bottom="#space_lg" scrollable="false"/>
+    <!-- Outcome line: the failure, or the warning when the test still passed -->
+    <text_small name="test_result_message"
+                width="100%" bind_text="test_result_message" long_mode="wrap" style_pad_top="#space_sm"
+                style_pad_left="#space_xl" style_pad_right="#space_lg" style_pad_bottom="#space_lg"/>
     <!-- Horizontal divider above button -->
     <divider_horizontal/>
     <!-- Close button row -->
