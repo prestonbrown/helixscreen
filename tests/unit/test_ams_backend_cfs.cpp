@@ -8,6 +8,7 @@
 #include "ui_update_queue.h"
 
 #include "../fake_moonraker_client.h"
+#include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_slot_override_store_test_access.h"
@@ -8937,6 +8938,7 @@ TEST_CASE("CFS job end: a key8xx `!!` line is a box fault", "[ams][cfs][2250]") 
 
 TEST_CASE("CFS job end: a runout during a cancelled job clears the box error once",
           "[ams][cfs][2250]") {
+    HelixTestFixture fixture;
     CfsLifecycleHelper backend;
     CfsTestAccess::start_load(backend);
     drive_job(backend, PrintJobState::PRINTING);
@@ -8954,6 +8956,7 @@ TEST_CASE("CFS job end: a runout during a cancelled job clears the box error onc
 }
 
 TEST_CASE("CFS job end: a job with no box fault sends no clear", "[ams][cfs][2250]") {
+    HelixTestFixture fixture;
     CfsLifecycleHelper backend;
     CfsTestAccess::start_load(backend);
     drive_job(backend, PrintJobState::PRINTING);
@@ -8963,6 +8966,7 @@ TEST_CASE("CFS job end: a job with no box fault sends no clear", "[ams][cfs][225
 }
 
 TEST_CASE("CFS job end: a box fault code mid-print clears at completion", "[ams][cfs][2250]") {
+    HelixTestFixture fixture;
     CfsLifecycleHelper backend;
     CfsTestAccess::start_load(backend);
     drive_job(backend, PrintJobState::PRINTING);
@@ -8974,6 +8978,7 @@ TEST_CASE("CFS job end: a box fault code mid-print clears at completion", "[ams]
 }
 
 TEST_CASE("CFS job end: the Fork dialect has no clear to send", "[ams][cfs][2250]") {
+    HelixTestFixture fixture;
     CfsLifecycleHelper backend;
     CfsTestAccess::start_load(backend);
     CfsTestAccess::set_macro_variant_fork(backend);
