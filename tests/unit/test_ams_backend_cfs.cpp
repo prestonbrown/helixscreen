@@ -3658,6 +3658,17 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         CHECK_FALSE(rig.backend->is_bypass_active());
     }
 
+    SECTION("a read issued after this client's write was acked adopts what the key holds") {
+        REQUIRE(rig.backend->enable_bypass().success());
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(rig.backend->is_bypass_active());
+        // Another screen's write lands after ours: the key now says false.
+        rig.client.mock_db_set("helix-screen", "cfs_bypass_declared", false);
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(rig.backend->is_bypass_active());
+    }
+
     SECTION("a write that fails leaves the next read in charge") {
         rig.client.fail_next("server.database.post_item");
         REQUIRE(rig.backend->enable_bypass().success());

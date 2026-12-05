@@ -31,6 +31,7 @@ namespace helix::printer {
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1019,6 +1020,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// older than the write. Under mutex_.
     std::optional<bool> bypass_declared_unconfirmed_;
 
+    /// Declaration-key reads issued so far, and the count when this client's
+    /// pending write was acked. A read numbered past it is newer than the
+    /// write. Under mutex_.
+    uint64_t bypass_reads_issued_ = 0;
+    std::optional<uint64_t> bypass_write_acked_at_read_;
+
     /// This session wrote the missing declaration key as false. Under mutex_.
     bool bypass_key_seeded_ = false;
 
@@ -1027,7 +1034,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
 
     /// Adopt the declaration a read found (this client's or another's).
     /// Returns true when it changed. Caller holds mutex_.
-    bool adopt_bypass_declaration_locked(bool declared);
+    /// @p read is the refresh_backend_keys() read that returned it (0: none).
+    bool adopt_bypass_declaration_locked(bool declared, uint64_t read = 0);
 
     /// SUCCESS for stock schemas and the identified Fork dialect; returns
     /// not_supported for an unidentified Flat implementation.
