@@ -474,6 +474,13 @@ void HelixTestFixture::reset_printer_state() {
             ps.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
             helix::ui::UpdateQueue::instance().drain();
             print.reset_for_new_print();
+            // A case that wrote the lifecycle subject itself moved no job
+            // state, so the standby frame finds nothing to change and the
+            // lifecycle keeps the value the case wrote.
+            if (print.get_print_lifecycle() != PrintState::Idle) {
+                lv_subject_set_int(print.get_print_lifecycle_subject(),
+                                   static_cast<int>(PrintState::Idle));
+            }
         }
     }
 }
