@@ -516,10 +516,23 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
 }
 
 @test "detect_missing_runtime_deps: a host without dpkg reports nothing missing and no apt advice" {
-    mock_command_fail "dpkg-query"
-    mock_command_script "apt-get" 'echo "apt-get $*" >> "$BATS_TEST_TMPDIR/apt.log"; exit 0'
+    # A PATH holding the basic tools and apt-get, but no dpkg-query (Arch Linux ARM).
+    local bin="$BATS_TEST_TMPDIR/nodpkg" t
+    mkdir -p "$bin"
+    for t in sh grep sed awk cat tr date head; do
+        ln -s "$(command -v "$t")" "$bin/$t"
+    done
+    printf '#!/bin/sh\necho "apt-get $*" >> "%s/apt.log"\n' "$BATS_TEST_TMPDIR" > "$bin/apt-get"
+    chmod +x "$bin/apt-get"
 
-    detect_then_install() { detect_missing_runtime_deps "$1" && install_runtime_deps "$1"; }
+    detect_then_install() {
+        local saved=$PATH
+        PATH=$bin
+        detect_missing_runtime_deps "$1" && install_runtime_deps "$1"
+        local rc=$?
+        PATH=$saved
+        return $rc
+    }
     run detect_then_install "pi"
     [ "$status" -eq 0 ]
     lacks "apt-get install" "$output"
