@@ -58,6 +58,7 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index);
  * @param widget Step progress widget
  * @param step_index 0-based step index to mark as failed
  */
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_step_progress_set_failed(lv_obj_t* widget, int step_index);
 
 /**
@@ -66,6 +67,7 @@ void ui_step_progress_set_failed(lv_obj_t* widget, int step_index);
  * @param widget Step progress widget
  * @param step_index 0-based step index
  */
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_step_progress_set_pending(lv_obj_t* widget, int step_index);
 
 /**

@@ -2697,7 +2697,7 @@ translations:
   Interface size. Applies after restart.: Oberflächengröße. Gilt nach Neustart.
   'Internal error: API not available': 'Interner Fehler: API nicht verfügbar'
   'Internal error: no scan result': 'Interner Fehler: kein Scan-Ergebnis'
-  Internet unreachable (gateway OK): ''
+  Internet unreachable (gateway OK): "Internet nicht erreichbar (Gateway in Ordnung)"
   Interrupted: Unterbrochen
   Invalid Slot: 'Ungültiger Slot'
   Invalid Tool: 'Ungültiges Werkzeug'
@@ -3424,7 +3424,7 @@ translations:
   No color: Keine Farbe
   No connection to the printer.: Keine Verbindung zum Drucker.
   No day limit: "Kein Tageslimit"
-  No default gateway found: ''
+  No default gateway found: "Kein Standard-Gateway gefunden"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Kein Trockner verfügbar. Filament in einer versiegelten Trockenbox mit Trockenmittel lagern.
   No effects available: Keine Effekte verfügbar
   No events queued: Keine Ereignisse in Warteschlange
@@ -3485,7 +3485,7 @@ translations:
   No prints this week: Keine Drucke diese Woche
   No prints yet: Noch keine Drucke
   No profiles available: Keine Profile verfügbar
-  No reply from the gateway or the internet: ''
+  No reply from the gateway or the internet: "Keine Antwort vom Gateway oder aus dem Internet"
   No sensor fitted for this distance: "Für diese Strecke ist kein Sensor verbaut"
   No sensors detected: Keine Sensoren erkannt
   No shared peaks: "Keine gemeinsamen Spitzen"
@@ -5500,7 +5500,7 @@ translations:
   The gap is not closing. Something besides tension may be shaping it.: "Der Abstand schließt sich nicht. Etwas anderes als die Spannung könnte ihn prägen."
   The gateway cannot be the printer's own address.: 'Das Gateway darf nicht die eigene Adresse des Druckers sein.'
   The gateway cannot be the subnet's network or broadcast address.: 'Das Gateway darf nicht die Netzwerk- oder Broadcast-Adresse des Subnetzes sein.'
-  The gateway does not answer ping, but the internet works: ''
+  The gateway does not answer ping, but the internet works: "Das Gateway antwortet nicht auf Ping, aber das Internet funktioniert"
   The gateway is not a valid address.: 'Das Gateway ist keine gültige Adresse.'
   The gateway is not on the same subnet as the IP address.: 'Das Gateway liegt nicht im selben Subnetz wie die IP-Adresse.'
   The head did not go back into its dock.: 'Der Kopf ist nicht in sein Dock zurückgekehrt.'

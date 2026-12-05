@@ -2577,7 +2577,7 @@
   <translation tag="Interface size. Applies after restart." de="Oberflächengröße. Gilt nach Neustart."/>
   <translation tag="Internal error: API not available" de="Interner Fehler: API nicht verfügbar"/>
   <translation tag="Internal error: no scan result" de="Interner Fehler: kein Scan-Ergebnis"/>
-  <translation tag="Internet unreachable (gateway OK)"/>
+  <translation tag="Internet unreachable (gateway OK)" de="Internet nicht erreichbar (Gateway in Ordnung)"/>
   <translation tag="Interrupted" de="Unterbrochen"/>
   <translation tag="Invalid Slot" de="Ungültiger Slot"/>
   <translation tag="Invalid Tool" de="Ungültiges Werkzeug"/>
@@ -3291,7 +3291,7 @@
   <translation tag="No color" de="Keine Farbe"/>
   <translation tag="No connection to the printer." de="Keine Verbindung zum Drucker."/>
   <translation tag="No day limit" de="Kein Tageslimit"/>
-  <translation tag="No default gateway found"/>
+  <translation tag="No default gateway found" de="Kein Standard-Gateway gefunden"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." de="Kein Trockner verfügbar. Filament in einer versiegelten Trockenbox mit Trockenmittel lagern."/>
   <translation tag="No effects available" de="Keine Effekte verfügbar"/>
   <translation tag="No events queued" de="Keine Ereignisse in Warteschlange"/>
@@ -3355,7 +3355,7 @@
   <translation tag="No prints this week" de="Keine Drucke diese Woche"/>
   <translation tag="No prints yet" de="Noch keine Drucke"/>
   <translation tag="No profiles available" de="Keine Profile verfügbar"/>
-  <translation tag="No reply from the gateway or the internet"/>
+  <translation tag="No reply from the gateway or the internet" de="Keine Antwort vom Gateway oder aus dem Internet"/>
   <translation tag="No sensor fitted for this distance" de="Für diese Strecke ist kein Sensor verbaut"/>
   <translation tag="No sensors detected" de="Keine Sensoren erkannt"/>
   <translation tag="No shared peaks" de="Keine gemeinsamen Spitzen"/>
@@ -5316,7 +5316,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." de="Der Abstand schließt sich nicht. Etwas anderes als die Spannung könnte ihn prägen."/>
   <translation tag="The gateway cannot be the printer&apos;s own address." de="Das Gateway darf nicht die eigene Adresse des Druckers sein."/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." de="Das Gateway darf nicht die Netzwerk- oder Broadcast-Adresse des Subnetzes sein."/>
-  <translation tag="The gateway does not answer ping, but the internet works"/>
+  <translation tag="The gateway does not answer ping, but the internet works" de="Das Gateway antwortet nicht auf Ping, aber das Internet funktioniert"/>
   <translation tag="The gateway is not a valid address." de="Das Gateway ist keine gültige Adresse."/>
   <translation tag="The gateway is not on the same subnet as the IP address." de="Das Gateway liegt nicht im selben Subnetz wie die IP-Adresse."/>
   <translation tag="The head did not go back into its dock." de="Der Kopf ist nicht in sein Dock zurückgekehrt."/>

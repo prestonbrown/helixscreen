@@ -2625,7 +2625,7 @@
   <translation tag="Interface size. Applies after restart." ru="Размер интерфейса. Применяется после перезапуска."/>
   <translation tag="Internal error: API not available" ru="Внутренняя ошибка: API недоступен"/>
   <translation tag="Internal error: no scan result" ru="Внутренняя ошибка: нет результата сканирования"/>
-  <translation tag="Internet unreachable (gateway OK)"/>
+  <translation tag="Internet unreachable (gateway OK)" ru="Интернет недоступен (шлюз в порядке)"/>
   <translation tag="Interrupted" ru="Прервано"/>
   <translation tag="Invalid Slot" ru="Неверный слот"/>
   <translation tag="Invalid Tool" ru="Неверный инструмент"/>
@@ -3339,7 +3339,7 @@
   <translation tag="No color" ru="Без цвета"/>
   <translation tag="No connection to the printer." ru="Нет связи с принтером."/>
   <translation tag="No day limit" ru="Без лимита дней"/>
-  <translation tag="No default gateway found"/>
+  <translation tag="No default gateway found" ru="Шлюз по умолчанию не найден"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." ru="Сушилка недоступна. Храните филамент в герметичном контейнере с влагопоглотителем для лучших результатов."/>
   <translation tag="No effects available" ru="Нет доступных эффектов"/>
   <translation tag="No events queued" ru="Нет событий в очереди"/>
@@ -3403,7 +3403,7 @@
   <translation tag="No prints this week" ru="Нет печатей за неделю"/>
   <translation tag="No prints yet" ru="Нет печатей"/>
   <translation tag="No profiles available" ru="Профили недоступны"/>
-  <translation tag="No reply from the gateway or the internet"/>
+  <translation tag="No reply from the gateway or the internet" ru="Нет ответа от шлюза и из интернета"/>
   <translation tag="No sensor fitted for this distance" ru="Для этого расстояния нет датчика"/>
   <translation tag="No sensors detected" ru="Датчики не обнаружены"/>
   <translation tag="No shared peaks" ru="Нет общих пиков"/>
@@ -5382,7 +5382,7 @@
   <translation tag="The gap is not closing. Something besides tension may be shaping it." ru="Разница не сокращается. Возможно, влияет что-то помимо натяжения."/>
   <translation tag="The gateway cannot be the printer&apos;s own address." ru="Шлюз не может совпадать с адресом самого принтера."/>
   <translation tag="The gateway cannot be the subnet&apos;s network or broadcast address." ru="Шлюз не может быть сетевым или широковещательным адресом подсети."/>
-  <translation tag="The gateway does not answer ping, but the internet works"/>
+  <translation tag="The gateway does not answer ping, but the internet works" ru="Шлюз не отвечает на ping, но интернет работает"/>
   <translation tag="The gateway is not a valid address." ru="Шлюз не является допустимым адресом."/>
   <translation tag="The gateway is not on the same subnet as the IP address." ru="Шлюз находится не в той же подсети, что и IP-адрес."/>
   <translation tag="The head did not go back into its dock." ru="Головка не вернулась в док."/>
