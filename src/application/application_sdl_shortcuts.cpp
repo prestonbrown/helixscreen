@@ -141,10 +141,10 @@ void Application::handle_keyboard_shortcuts() {
              {std::pair{SDL_SCANCODE_VOLUMEUP, 1}, std::pair{SDL_SCANCODE_EQUALS, 1},
               std::pair{SDL_SCANCODE_KP_PLUS, 1}, std::pair{SDL_SCANCODE_VOLUMEDOWN, -1},
               std::pair{SDL_SCANCODE_MINUS, -1}, std::pair{SDL_SCANCODE_KP_MINUS, -1}}) {
-            shortcuts.register_key(scancode, [direction]() {
+            shortcuts.register_key(scancode, [dir = direction]() {
                 auto& hud = helix::ui::VolumeHud::instance();
-                hud.key_event(direction, 1);
-                hud.key_event(direction, 0);
+                hud.key_event(dir, 1);
+                hud.key_event(dir, 0);
             });
         }
 #endif
