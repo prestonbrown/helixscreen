@@ -1019,6 +1019,8 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
         ui_system_path_canvas_set_tool_badges(system_path_, badge_text.data(),
                                               static_cast<int>(badge_text.size()));
     }
+    // Each nozzle's head is drawn in the colors saved for its own extruder.
+    ui_system_path_canvas_set_tool_extruders(system_path_, tool_layout.physical_to_extruder_name);
 
     // The buffer on the output line (single toolhead): the unit view's box for the
     // system reading.

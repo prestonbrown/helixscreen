@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <string>
+#include <vector>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -296,6 +299,11 @@ void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index);
  * it; a nozzle at or past @p count is badged as tool i's head.
  */
 void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* badges, int count);
+
+/// Each physical nozzle's Klipper extruder (ToolLayout::physical_to_extruder_name), for the
+/// colors its head is drawn in; a nozzle past the end, or named "", is drawn as the active head.
+void ui_system_path_canvas_set_tool_extruders(lv_obj_t* obj,
+                                              const std::vector<std::string>& extruders);
 
 /// Nozzle @p tool's badge as it will be drawn, copied into @p out (empty past the end).
 void ui_system_path_canvas_get_tool_badge(lv_obj_t* obj, int tool, char* out, size_t out_size);

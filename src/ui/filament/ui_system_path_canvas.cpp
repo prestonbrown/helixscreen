@@ -259,7 +259,7 @@ static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayo
             tool_x + helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, small_scale).dx;
         draw_nozzle_for_style(layer, head_x, L.tools_y,
                               is_active_tool ? std::optional(active) : std::nullopt, small_scale,
-                              LV_OPA_COVER, t);
+                              LV_OPA_COVER, data->tool_extruders[t]);
     }
     const helix::ui::ToolBadgeLook look = helix::ui::tool_badge_look();
     for (int t = 0; t < tools; ++t) {
@@ -810,6 +810,24 @@ void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* bad
         }
     }
     data->has_tool_badges = (n > 0);
+    if (changed)
+        lv_obj_invalidate(obj);
+}
+
+void ui_system_path_canvas_set_tool_extruders(lv_obj_t* obj,
+                                              const std::vector<std::string>& extruders) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    bool changed = false;
+    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
+        const std::string& next =
+            i < static_cast<int>(extruders.size()) ? extruders[static_cast<size_t>(i)] : "";
+        if (data->tool_extruders[i] != next) {
+            data->tool_extruders[i] = next;
+            changed = true;
+        }
+    }
     if (changed)
         lv_obj_invalidate(obj);
 }

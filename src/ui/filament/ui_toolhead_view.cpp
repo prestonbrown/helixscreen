@@ -24,22 +24,16 @@ helix::ToolheadStyle configured_style() {
 
 } // namespace
 
-std::string toolhead_extruder_for_tool(int tool) {
-    const ToolState& tools = ToolState::instance();
-    std::string extruder;
-    if (tool >= 0) {
-        extruder = tools.extruder_name_for_tool(tool);
-    } else if (const ToolInfo* active = tools.active_tool()) {
-        extruder = active->extruder_name.value_or("");
-    }
-    return extruder.empty() ? std::string("extruder") : extruder;
-}
-
-UnitColors toolhead_colors_for_tool(ToolheadStyle style, int tool) {
+UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder) {
     const ToolheadArt* art = toolhead_art_for(style);
     if (!art || art->color_regions == 0)
         return {};
-    return helix::SettingsManager::instance().get_toolhead_colors(toolhead_extruder_for_tool(tool));
+    std::string key = extruder;
+    if (key.empty()) {
+        if (const ToolInfo* active = ToolState::instance().active_tool())
+            key = active->extruder_name.value_or("");
+    }
+    return helix::SettingsManager::instance().get_toolhead_colors(key.empty() ? "extruder" : key);
 }
 
 int32_t toolhead_drawn_scale(ToolheadStyle style, int32_t scale) {
@@ -74,9 +68,10 @@ ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box, int32_t max_
 }
 
 void draw_toolhead(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
-                   int32_t scale, lv_opa_t opa) {
+                   int32_t scale, lv_opa_t opa, const std::string& extruder) {
     draw_nozzle_for_style(layer, cx, cy, filament,
-                          helix::ui::toolhead_drawn_scale(configured_style(), scale), opa);
+                          helix::ui::toolhead_drawn_scale(configured_style(), scale), opa,
+                          extruder);
 }
 
 GlyphBounds toolhead_glyph_bounds(int32_t cx, int32_t cy, int32_t scale) {

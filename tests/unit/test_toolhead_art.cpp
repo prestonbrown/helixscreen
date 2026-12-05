@@ -143,7 +143,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's
     REQUIRE(art->color_regions == 0);
     const UnitColors picked{0x00ff00, 0x0000ff, 0xff00ff};
     SettingsManager::instance().set_toolhead_colors("extruder", picked);
-    CHECK(toolhead_colors_for_tool(style).empty());
+    CHECK(toolhead_colors_for(style).empty());
 
     Canvas c(test_screen());
     REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13));
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(unit_color_region_drawn(art->color_regions, UnitColorRegion::Accent));
     const UnitColors picked{std::nullopt, 0x2040ff, std::nullopt};
     SettingsManager::instance().set_toolhead_colors("extruder", picked);
-    CHECK(toolhead_colors_for_tool(style) == picked);
+    CHECK(toolhead_colors_for(style) == picked);
 
     Canvas c(test_screen());
     const auto count = [&c](auto&& match) {
