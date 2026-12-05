@@ -1,0 +1,79 @@
+diff --git a/src/widgets/dropdown/lv_dropdown.c b/src/widgets/dropdown/lv_dropdown.c
+index 2c7ddb09b..f95bc90d1 100644
+--- a/src/widgets/dropdown/lv_dropdown.c
++++ b/src/widgets/dropdown/lv_dropdown.c
+@@ -59,6 +59,7 @@ static void list_press_handler(lv_obj_t * page);
+ static uint32_t get_id_on_point(lv_obj_t * dropdown_obj, int32_t y);
+ static void position_to_selected(lv_obj_t * dropdown_obj, lv_anim_enable_t anim_en);
+ static lv_obj_t * get_label(const lv_obj_t * obj);
++static void refresh_list_label(lv_obj_t * obj);
+ 
+ #if LV_USE_OBSERVER
+     static void dropdown_value_changed_event_cb(lv_event_t * e);
+@@ -235,7 +236,7 @@ void lv_dropdown_set_options(lv_obj_t * obj, const char * options)
+     dropdown->static_options = 0;
+ 
+     lv_obj_invalidate(obj);
+-    if(dropdown->list) lv_obj_invalidate(dropdown->list);
++    refresh_list_label(obj);
+ }
+ 
+ void lv_dropdown_set_options_static(lv_obj_t * obj, const char * options)
+@@ -264,7 +265,7 @@ void lv_dropdown_set_options_static(lv_obj_t * obj, const char * options)
+     dropdown->options = (char *)options;
+ 
+     lv_obj_invalidate(obj);
+-    if(dropdown->list) lv_obj_invalidate(dropdown->list);
++    refresh_list_label(obj);
+ }
+ 
+ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
+@@ -336,7 +337,7 @@ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
+     dropdown->option_cnt++;
+ 
+     lv_obj_invalidate(obj);
+-    if(dropdown->list) lv_obj_invalidate(dropdown->list);
++    refresh_list_label(obj);
+ }
+ 
+ void lv_dropdown_clear_options(lv_obj_t * obj)
+@@ -353,7 +354,7 @@ void lv_dropdown_clear_options(lv_obj_t * obj)
+     dropdown->option_cnt = 0;
+ 
+     lv_obj_invalidate(obj);
+-    if(dropdown->list) lv_obj_invalidate(dropdown->list);
++    refresh_list_label(obj);
+ }
+ 
+ void lv_dropdown_set_selected(lv_obj_t * obj, uint32_t sel_opt)
+@@ -547,7 +548,7 @@ void lv_dropdown_open(lv_obj_t * dropdown_obj)
+     lv_obj_send_event(dropdown_obj, LV_EVENT_READY, NULL);
+ 
+     lv_obj_t * label = get_label(dropdown_obj);
+-    lv_label_set_text_static(label, dropdown->options);
++    lv_label_set_text_static(label, dropdown->options ? dropdown->options : "");
+     lv_obj_set_width(dropdown->list, LV_SIZE_CONTENT);
+ 
+     lv_obj_update_layout(label);
+@@ -1295,6 +1296,21 @@ static lv_obj_t * get_label(const lv_obj_t * obj)
+     return lv_obj_get_child(dropdown->list, 0);
+ }
+ 
++/**
++ * Point the list's label to the current options. The label shows them as static
++ * text (see `lv_dropdown_open`), so it has to be updated whenever the options are
++ * replaced or freed.
++ */
++static void refresh_list_label(lv_obj_t * obj)
++{
++    lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
++    if(dropdown->list == NULL) return;
++
++    lv_obj_t * label = get_label(obj);
++    if(label) lv_label_set_text_static(label, dropdown->options ? dropdown->options : "");
++    lv_obj_invalidate(dropdown->list);
++}
++
+ #if LV_USE_OBSERVER
+ 
+ static void dropdown_value_changed_event_cb(lv_event_t * e)
