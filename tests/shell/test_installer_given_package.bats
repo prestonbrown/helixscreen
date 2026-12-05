@@ -196,6 +196,15 @@ run_unnamed_arm_host() { # class machine args...
     contains "Platform pi, from the update package" "$output"
 }
 
+@test "the package's build is read without writing anything" {
+    # It runs before the confirm point, which promises nothing has been written.
+    local tgz
+    tgz=$(make_arm_archive 02 b7)
+    TMPDIR=/proc/helix-no-such-dir run package_build_platform "$tgz"
+    [ "$status" -eq 0 ]
+    [ "$output" = pi ]
+}
+
 # package_build_platform in a fresh POSIX shell under set -eu, as install.sh
 # runs: $1 the shell command ("dash", "bash --posix"), $2 the archive. Prints
 # its answer, then "survived".
@@ -242,6 +251,14 @@ build_platform_under_set_eu() {
         [ "$output" = "pi
 survived" ] || fail "$sh: $output"
         rm -f "$BATS_TEST_TMPDIR/bin/hexdump"
+
+        # No od: hexdump takes over.
+        mock_command_fail od
+        build_platform_under_set_eu "$sh" "$tgz"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no od ($status): $output"
+        [ "$output" = "pi
+survived" ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/od"
     done
 }
 
