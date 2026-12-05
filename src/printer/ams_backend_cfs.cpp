@@ -3477,11 +3477,9 @@ void AmsBackendCfs::persist_bypass_declared_locked(bool declared) {
             }
         });
     };
-    if (declared) {
-        override_store_->save_key_async(kBypassDeclaredKey, true, settled);
-    } else {
-        override_store_->clear_key_async(kBypassDeclaredKey, settled);
-    }
+    // Withdrawn is written as false, never deleted: the key is read on every
+    // poll, and Moonraker logs each get of a missing key as a request error.
+    override_store_->save_key_async(kBypassDeclaredKey, declared, settled);
 }
 
 void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& store) {
@@ -3492,6 +3490,16 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 changed = adopt_bypass_declaration_locked(value.is_boolean() && value.get<bool>());
+                // A printer nobody declared bypass on has no key, so it is
+                // written once, as false, while no write of this client's is
+                // pending; later polls then find it.
+                if (!value.is_null()) {
+                    bypass_key_seeded_ = false;
+                } else if (!bypass_key_seeded_ && !bypass_declared_unconfirmed_ &&
+                           !bypass_declared_) {
+                    bypass_key_seeded_ = true;
+                    persist_bypass_declared_locked(false);
+                }
             }
             if (changed) {
                 emit_event(EVENT_STATE_CHANGED);

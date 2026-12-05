@@ -1019,6 +1019,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// older than the write. Under mutex_.
     std::optional<bool> bypass_declared_unconfirmed_;
 
+    /// This session wrote the missing declaration key as false. Under mutex_.
+    bool bypass_key_seeded_ = false;
+
     /// Read the declaration with every lane-record refresh and poll.
     void refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& store) override;
 

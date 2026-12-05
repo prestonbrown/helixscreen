@@ -424,8 +424,10 @@ The declaration lives in Moonraker, as the `cfs_bypass_declared` key in HelixScr
 every value OrcaSlicer reads as a record), because the box cannot
 hold it: on a K2 Plus `enable` returned to 1 by itself across a restart, with no host command,
 while the external spool was still feeding, so `enable` is not read as the declaration.
-`enable_bypass`/`disable_bypass` write and delete the key, a lane load that re-arms the box
-deletes it, and so does the drift guard below (a bay named active). It is read beside the lane
+`enable_bypass`/`disable_bypass` write it true and false, a lane load that re-arms the box
+writes it false, and so does the drift guard below (a bay named active). It is written false
+rather than deleted, and a poll that finds it missing writes it false once while no write of
+this client's is pending, because Moonraker logs every get of a missing key as a request error. It is read beside the lane
 records on every refresh and poll (`AmsBackendCfs::refresh_backend_keys`), so a restart
 and every other HelixScreen on the printer see the same declaration. A value this client wrote holds
 until a read returns it or the write fails (`bypass_declared_unconfirmed_`), so a read that

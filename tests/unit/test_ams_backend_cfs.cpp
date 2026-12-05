@@ -3602,14 +3602,17 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
     rig.backend->refresh_lane_records();
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE_FALSE(rig.backend->is_bypass_active());
+    // A missing key is written once as false, so later polls find it: Moonraker
+    // logs each get of a missing key as a request error.
+    REQUIRE(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
 
-    SECTION("enable writes the key and disable deletes it") {
+    SECTION("enable writes the key and disable writes it false") {
         REQUIRE(rig.backend->enable_bypass().success());
         CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == true);
         // Nothing of the declaration's lands among the lane records.
         CHECK(rig.client.mock_db_get("lane_data", "helix_bypass_declared").is_null());
         REQUIRE(rig.backend->disable_bypass().success());
-        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared").is_null());
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
     }
 
     SECTION("another client's declaration is picked up by the poll") {
@@ -3618,11 +3621,25 @@ TEST_CASE("CFS bypass declaration lives in Moonraker beside the lane records",
         helix::ui::UpdateQueue::instance().drain();
         CHECK(rig.backend->is_bypass_active());
 
-        // And its withdrawal.
+        // And its withdrawal, which a build that deletes the key makes too.
         rig.client.mock_db()["helix-screen"].erase("cfs_bypass_declared");
         rig.backend->refresh_lane_records();
         helix::ui::UpdateQueue::instance().drain();
         CHECK_FALSE(rig.backend->is_bypass_active());
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == false);
+    }
+
+    SECTION("a missing key never overwrites this client's pending declaration") {
+        rig.client.mock_db()["helix-screen"].erase("cfs_bypass_declared");
+        rig.client.defer_next("server.database.post_item");
+        REQUIRE(rig.backend->enable_bypass().success());
+        rig.backend->refresh_lane_records();
+        helix::ui::UpdateQueue::instance().drain();
+        // Nothing written over the declaration still on its way.
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared").is_null());
+        rig.client.fire_deferred("server.database.post_item");
+        CHECK(rig.client.mock_db_get("helix-screen", "cfs_bypass_declared") == true);
+        CHECK(rig.backend->is_bypass_active());
     }
 
     SECTION("a read older than our own write does not flip the toggle back") {
