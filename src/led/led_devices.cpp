@@ -39,17 +39,48 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
     return std::find(v.begin(), v.end(), s) != v.end();
 }
 
+bool is_switchable_klipper_device(const LedStripInfo& d) {
+    return d.backend == LedBackendType::NATIVE || d.backend == LedBackendType::OUTPUT_PIN;
+}
+
+/// "Frame_Light", "enclosure lights", "top-light": a word of the name, split on
+/// `_`, `-` and spaces, is "light" (plural folded). "caselight" has no such word.
+bool names_a_light(const std::string& name) {
+    size_t start = 0;
+    while (start <= name.size()) {
+        size_t end = name.find_first_of("_- ", start);
+        if (end == std::string::npos) {
+            end = name.size();
+        }
+        if (light_name_key(name.substr(start, end - start)) == "light") {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
+
 } // namespace
 
 std::string resolve_chamber_light(const std::vector<LedStripInfo>& devices,
-                                  const std::string& fallback) {
+                                  const std::string& fallback,
+                                  const std::vector<std::string>& preferred) {
     for (const char* wanted : kChamberLightNames) {
         const std::string want = light_name_key(wanted);
         for (const auto& d : devices) {
-            if (d.backend != LedBackendType::NATIVE && d.backend != LedBackendType::OUTPUT_PIN) {
-                continue;
+            if (is_switchable_klipper_device(d) && light_name_key(object_name(d.id)) == want) {
+                return d.id;
             }
-            if (light_name_key(object_name(d.id)) == want) {
+        }
+    }
+    for (const auto& d : devices) {
+        if (is_switchable_klipper_device(d) && names_a_light(object_name(d.id))) {
+            return d.id;
+        }
+    }
+    for (const auto& id : preferred) {
+        for (const auto& d : devices) {
+            if (d.id == id) {
                 return d.id;
             }
         }

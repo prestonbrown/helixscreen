@@ -191,12 +191,15 @@ the busy-queue toast (see `include/gcode_classify.h`).
 `resolve_chamber_light()` (`include/led/led_devices.h`) is the one function that knows the
 Klipper object-name spellings a chamber light comes under. It matches a switchable
 device's id (after its type prefix) against `chamber_light`, `chamber_LED` (Zmod),
-`case_light` and `caselight`, case-insensitively and in that order, and falls back to
-`LedController::first_available_strip()` when nothing matches.
+`case_light` and `caselight`, case-insensitively and in that order. With no such name it
+takes a Klipper device whose name has a `light` word (`led Frame_Light`,
+`output_pin enclosure_lights`), so a named light wins over a toolhead's status strip
+(#2244); then the first of the user's Automatic LED Control strips that is present; and
+only then `LedController::first_available_strip()`.
 
-`LedController::chamber_light()` calls it with `all_selectable_strips()` and the
-controller's own `first_available_strip()` as the fallback. Three things use the result,
-and nothing else names these spellings:
+`LedController::chamber_light()` calls it with `all_selectable_strips()`, the
+controller's own `first_available_strip()` as the fallback and `LedAutoState::strips()`
+as the preference. Three things use the result, and nothing else names these spellings:
 
 - A home light button whose `led` config is empty resolves to the chamber light
   (`resolve_light_targets()`, same file).
