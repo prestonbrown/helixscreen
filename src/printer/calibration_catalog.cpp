@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calibration_catalog.h"
 
+#include "bed_mesh_probe_time.h"
 #include "calibration_routines.h"
 #include "pa_tuning.h"
 #include "printer_profile_state.h"
@@ -195,7 +196,9 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
         s.id = row.id;
         s.name = row.name;
         s.tier = row.default_tier;
-        s.minutes = row.minutes;
+        s.minutes = row.kind == StepKind::BedMesh
+                        ? bed_mesh::probing_minutes(in.scanning_probe, in.mesh_points)
+                        : row.minutes;
         s.heats = row.heats;
         s.loud = row.loud;
         s.moves = row.moves;

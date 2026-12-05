@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "bed_mesh_probe_time.h"
 #include "calibration_catalog.h"
 #include "pa_tuning.h"
 #include "printer_detector.h"
@@ -438,4 +439,24 @@ TEST_CASE("the Calibration screen lists its tiles in the catalog's run order",
     }
     const auto& ids = all_step_ids();
     CHECK(tiles == std::vector<std::string>(ids.begin(), ids.end()));
+}
+
+TEST_CASE("the guided run prices the bed mesh from the probe and grid, like the bed mesh screen",
+          "[calibration][bed_mesh]") {
+    const auto mesh_minutes = [](bool scanning, int points) {
+        CatalogInputs in;
+        in.has_probe = true;
+        in.has_bed_mesh = true;
+        in.scanning_probe = scanning;
+        in.mesh_points = points;
+        for (const auto& step : applicable_steps(in)) {
+            if (step.kind == StepKind::BedMesh) {
+                return step.minutes;
+            }
+        }
+        return -1;
+    };
+    CHECK(mesh_minutes(true, 81) == helix::bed_mesh::kScanningMeshMinutes);
+    CHECK(mesh_minutes(false, 25) == helix::bed_mesh::probing_minutes(false, 25));
+    CHECK(mesh_minutes(false, 81) > mesh_minutes(false, 25));
 }

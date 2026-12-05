@@ -31,10 +31,10 @@
 #include "bed_mesh_calibration_plan.h"
 #include "bed_mesh_portrait_layout.h"
 #include "bed_mesh_probe_temp.h"
-#include "bed_mesh_probe_time.h"
 #include "bed_mesh_profile_name.h"
 #include "bed_mesh_stats.h"
 #include "bed_plate_context.h"
+#include "calibration_catalog_inputs.h"
 #include "calibration_config_results.h"
 #include "calibration_intro_text.h"
 #include "calibration_run.h"
@@ -56,8 +56,6 @@
 #include "moonraker_error.h"
 #include "printer_detector.h"
 #include "printer_state.h"
-#include "probe_sensor_manager.h"
-#include "probe_sensor_types.h"
 #include "standard_macros.h"
 #include "system/subject_registry.h"
 #include "temperature_controller.h"
@@ -66,7 +64,6 @@
 #include "thermal_rate_model.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
-#include "z_offset_calibration_approach.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -691,17 +688,10 @@ void BedMeshPanel::set_heat_choice(int choice) {
 }
 
 int BedMeshPanel::probing_minutes_estimate() const {
-    const auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
-    const bool scanning =
-        !sensors.empty() && helix::zoffset_cal::is_scanning_probe(sensors[0].type);
     // The last mesh's grid is the best size the panel has for the next one.
-    int points = 0;
-    if (api_ && api_->advanced().has_bed_mesh()) {
-        if (const BedMeshProfile* mesh = api_->advanced().get_active_bed_mesh()) {
-            points = mesh->x_count * mesh->y_count;
-        }
-    }
-    return helix::bed_mesh::probing_minutes(scanning, points);
+    const BedMeshProfile* mesh =
+        api_ && api_->advanced().has_bed_mesh() ? api_->advanced().get_active_bed_mesh() : nullptr;
+    return helix::calibration::bed_mesh_probing_minutes(mesh);
 }
 
 void BedMeshPanel::refresh_intro_duration() {

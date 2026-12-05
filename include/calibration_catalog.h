@@ -127,6 +127,10 @@ struct CatalogInputs {
     bool nozzle_tuned = false;
     bool bed_tuned = false;
     std::vector<TierOverride> tier_overrides;
+    /// The Z probe scans the bed rather than touching it point by point.
+    bool scanning_probe = false;
+    /// Points in the last mesh's grid; 0 when the printer has none yet.
+    int mesh_points = 0;
 };
 
 /// How many firmware routines calibration_routines.h knows.
