@@ -1500,8 +1500,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
 
     // The box reported a fault the firmware may still hold latched: a
     // filament_useup rising edge (the same report that records the error) or a
-    // key8xx `!!` line. Cleared by the job-end BOX_ERROR_CLEAR. Atomic: the
-    // const classify_error() sets it.
+    // key8xx `!!` line. Cleared by the job-end BOX_ERROR_CLEAR. Atomic and
+    // mutable: the const classify_error() sets it (see the note there).
     mutable std::atomic<bool> box_fault_reported_{false};
     PrintState last_lifecycle_ = PrintState::Idle;
     ::ObserverGuard print_lifecycle_observer_;

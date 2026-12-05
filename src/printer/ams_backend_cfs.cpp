@@ -4771,6 +4771,11 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // duplicate that or silently replace it. The give-up messages below arrive
     // on the plain response channel instead, which no classifier looks at today.
     if (helix::is_bang_line(raw_line)) {
+        // The one side effect of classifying: a key8xx line marks a box fault
+        // the firmware may hold latched, for the job-end clear. Safe from every
+        // caller, including the router's synthesized RPC-rejection copy and the
+        // demo overlays: a mark too many costs one BOX_ERROR_CLEAR at the end of
+        // the job, which clears nothing when no error is latched.
         if (is_box_fault_line(raw_line)) {
             box_fault_reported_ = true;
         }
