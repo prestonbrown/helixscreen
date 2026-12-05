@@ -40,6 +40,31 @@ bool is_plugin_filelist_change(const json& msg) {
     return (it != payload->end() && in_root(*it)) || (src != payload->end() && in_root(*src));
 }
 
+namespace {
+constexpr const char* kPluginSyncHandler = "PluginSync";
+}
+
+void watch_plugin_changes(IMoonrakerClient& client, std::function<void()> on_change) {
+    client.register_method_callback("notify_filelist_changed", kPluginSyncHandler,
+                                    [on_change](const json& msg) {
+                                        if (is_plugin_filelist_change(msg))
+                                            on_change();
+                                    });
+    // A plugin folder that is a symlink into a git clone changes when update_manager
+    // pulls the clone, and Moonraker reports that clone's own path, never the plugin
+    // folder. A finished update re-syncs; an unchanged folder costs one listing.
+    client.register_method_callback("notify_update_response", kPluginSyncHandler,
+                                    [on_change](const json& msg) {
+                                        if (is_update_manager_finish(msg))
+                                            on_change();
+                                    });
+}
+
+void unwatch_plugin_changes(IMoonrakerClient& client) {
+    client.unregister_method_callback("notify_filelist_changed", kPluginSyncHandler);
+    client.unregister_method_callback("notify_update_response", kPluginSyncHandler);
+}
+
 bool is_update_manager_finish(const json& msg) {
     const auto response = helix::fwupdate::parse_update_response(msg);
     return response && response->complete;

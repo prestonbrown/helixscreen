@@ -416,33 +416,19 @@ void PrinterSession::setup_discovery_callbacks() {
 
 #if HELIX_HAS_PLUGINS
     // Moonraker pushes notify_filelist_changed for every file operation in
-    // every root; only the plugin folder may cost a sync. The predicate is
-    // pure and runs on the WebSocket thread, the sync request hops to the
+    // every root and notify_update_response for every update line; only a
+    // plugin-folder change or a finished update may cost a sync. The predicates
+    // are pure and run on the WebSocket thread, the sync request hops to the
     // main thread through the lifetime token (unregistered in both teardowns
     // before the driver dies).
     {
         auto token = m_async.token();
-        client->register_method_callback(
-            "notify_filelist_changed", "PluginSync", [token, app](const nlohmann::json& msg) {
-                if (!helix::plugin::is_plugin_filelist_change(msg))
-                    return;
-                token.defer("PrinterSession::plugin_filelist_changed", [app]() {
-                    if (app->m_plugin_sync)
-                        app->m_plugin_sync->request_sync();
-                });
+        helix::plugin::watch_plugin_changes(*client, [token, app]() {
+            token.defer("PrinterSession::plugin_change", [app]() {
+                if (app->m_plugin_sync)
+                    app->m_plugin_sync->request_sync();
             });
-        // A plugin folder that is a symlink into a git clone changes when update_manager
-        // pulls the clone, and Moonraker reports that clone's own path, never the plugin
-        // folder. A finished update re-syncs; an unchanged folder costs one listing.
-        client->register_method_callback(
-            "notify_update_response", "PluginSync", [token, app](const nlohmann::json& msg) {
-                if (!helix::plugin::is_update_manager_finish(msg))
-                    return;
-                token.defer("PrinterSession::plugin_update_finished", [app]() {
-                    if (app->m_plugin_sync)
-                        app->m_plugin_sync->request_sync();
-                });
-            });
+        });
     }
 
     // Plugin subscriptions ride the app's union subscription. The provider is a free
@@ -729,8 +715,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // The watcher and the driver hold host references, and the driver's filelist handler
     // must not outlive the driver it feeds.
     if (m_moonraker && m_moonraker->client()) {
-        m_moonraker->client()->unregister_method_callback("notify_filelist_changed", "PluginSync");
-        m_moonraker->client()->unregister_method_callback("notify_update_response", "PluginSync");
+        helix::plugin::unwatch_plugin_changes(*m_moonraker->client());
         // Before the plugin host goes: the registry's union stops being consulted, so
         // the refresh the unload-time clears schedule shrinks the subscription back to
         // app objects instead of growing it.

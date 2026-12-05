@@ -3,6 +3,7 @@
 
 #if HELIX_HAS_PLUGINS
 
+#include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/plugin_test_support.h"
 #include "../test_helpers/scoped_env.h"
@@ -188,6 +189,37 @@ TEST_CASE("is_update_manager_finish matches only a finished update", "[plugin][s
                                               {"complete", false}})));
     CHECK_FALSE(is_update_manager_finish(msg({{"application", "klipper"}})));
     CHECK_FALSE(is_update_manager_finish(json::object()));
+}
+
+TEST_CASE("watch_plugin_changes asks for a sync on a plugin change or a finished update",
+          "[plugin][source_app][2254]") {
+    helix::test::FakeMoonrakerClient client;
+    int syncs = 0;
+    watch_plugin_changes(client, [&] { ++syncs; });
+    const auto update = [](bool complete) {
+        return json{{"method", "notify_update_response"},
+                    {"params", json::array({{{"application", "lanetag-helixscreen"},
+                                             {"message", "Updating"},
+                                             {"complete", complete}}})}};
+    };
+    const auto filelist = [](const std::string& path) {
+        return json{{"method", "notify_filelist_changed"},
+                    {"params", json::array({{{"action", "create_file"},
+                                             {"item", {{"root", "config"}, {"path", path}}}}})}};
+    };
+
+    REQUIRE(client.fire_notification("notify_update_response", update(false)));
+    CHECK(syncs == 0);
+    client.fire_notification("notify_update_response", update(true));
+    CHECK(syncs == 1);
+    client.fire_notification("notify_filelist_changed", filelist("helixscreen/plugins/x/a.lua"));
+    CHECK(syncs == 2);
+    client.fire_notification("notify_filelist_changed", filelist("printer.cfg"));
+    CHECK(syncs == 2);
+
+    unwatch_plugin_changes(client);
+    CHECK_FALSE(client.fire_notification("notify_update_response", update(true)));
+    CHECK(syncs == 2);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "make_moonraker_source_deps lists only the plugin folder",

@@ -21,7 +21,7 @@ CrashHistory::instance().shutdown()
 AmsBackend::shutdown_persistent_state()
 SoundManager::instance().shutdown()
 PostOpCooldownManager::instance().shutdown()
-"notify_filelist_changed"
+unwatch_plugin_changes
 set_subscription_extras_provider
 m_plugin_watcher.reset()
 m_plugin_sync.reset()
