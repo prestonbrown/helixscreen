@@ -21,6 +21,7 @@
 #include "printer_state.h"
 #include "sound_manager.h"
 #include "ui/ui_widget_helpers.h"
+#include "volume_key_reader.h"
 
 #if HELIX_HAS_CAMERA
 #include "camera_stream.h"
@@ -60,7 +61,9 @@ template <typename Data> void delete_timer_with_data(lv_timer_t*& timer) {
 void disable_lvgl_keyboards(bool disable) {
     lv_indev_t* indev = nullptr;
     while ((indev = lv_indev_get_next(indev)) != nullptr) {
-        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_KEYPAD) {
+        // The volume keys are a keypad too, but carry no scanner input.
+        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_KEYPAD &&
+            !helix::input::VolumeKeyReader::is_volume_keys(indev)) {
             lv_indev_enable(indev, !disable);
             spdlog::debug("[QR Scanner] {} keyboard indev", disable ? "Disabled" : "Re-enabled");
         }

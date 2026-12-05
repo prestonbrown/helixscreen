@@ -64,6 +64,10 @@ class VolumeKeyReader {
         return devices_.size();
     }
 
+    /// True when @p indev is a VolumeKeyReader's input device. It is a keypad, but
+    /// not a keyboard: code that silences keyboards leaves it alone.
+    static bool is_volume_keys(const lv_indev_t* indev);
+
   private:
     struct Device {
         std::string path;

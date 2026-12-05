@@ -114,6 +114,10 @@ bool VolumeKeyReader::add_fd(int fd, const std::string& path) {
     return true;
 }
 
+bool VolumeKeyReader::is_volume_keys(const lv_indev_t* indev) {
+    return indev && lv_indev_get_read_cb(const_cast<lv_indev_t*>(indev)) == &read_cb;
+}
+
 void VolumeKeyReader::read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     data->state = LV_INDEV_STATE_RELEASED;
     data->key = 0;
@@ -178,6 +182,10 @@ void VolumeKeyReader::start() {}
 void VolumeKeyReader::rescan() {}
 
 bool VolumeKeyReader::add_fd(int, const std::string&) {
+    return false;
+}
+
+bool VolumeKeyReader::is_volume_keys(const lv_indev_t*) {
     return false;
 }
 

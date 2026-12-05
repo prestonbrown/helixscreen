@@ -274,6 +274,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "the volume key reader hands on every volume k
     CHECK_FALSE(fd_readable(ready.fd));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "the volume key reader's device is told apart from keyboards",
+                 "[volume_keys]") {
+    int fds[2];
+    REQUIRE(::pipe2(fds, O_NONBLOCK | O_CLOEXEC) == 0);
+    ReadyCapture ready;
+    helix::input::VolumeKeyReader reader([](int, int) {}, {}, ready.fn());
+    REQUIRE(reader.add_fd(fds[0], "pipe"));
+    ::close(fds[1]);
+    REQUIRE(lv_indev_get_type(ready.indev) == LV_INDEV_TYPE_KEYPAD);
+    CHECK(helix::input::VolumeKeyReader::is_volume_keys(ready.indev));
+
+    lv_indev_t* keyboard = lv_indev_create();
+    lv_indev_set_type(keyboard, LV_INDEV_TYPE_KEYPAD);
+    lv_indev_set_read_cb(keyboard, [](lv_indev_t*, lv_indev_data_t*) {});
+    CHECK_FALSE(helix::input::VolumeKeyReader::is_volume_keys(keyboard));
+    CHECK_FALSE(helix::input::VolumeKeyReader::is_volume_keys(nullptr));
+    lv_indev_enable(keyboard, false);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "the volume key reader opens a device that appears after it starts",
                  "[volume_keys]") {

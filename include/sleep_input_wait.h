@@ -47,4 +47,7 @@ class SleepInputWait {
 /// True when @p indev is one of LVGL's input devices right now.
 bool indev_is_live(const lv_indev_t* indev);
 
+/// False when lv_indev_enable() turned @p indev off, so LVGL does not read it.
+bool indev_is_enabled(const lv_indev_t* indev);
+
 } // namespace helix
