@@ -126,6 +126,26 @@ class UpdateCheckerTestAccess {
         c.download_cancelled_ = false;
     }
 
+    /// Puts the download state every case may assume back to a fresh process's: Idle,
+    /// no progress, no error, nothing cancelled, no restart under way. The singleton
+    /// outlives each case, and a case that ends in Error (or cancels, or restarts)
+    /// would otherwise hand that state to whatever runs next.
+    static void reset_download_state(UpdateChecker& c) {
+        {
+            std::lock_guard<std::mutex> lock(c.mutex_);
+            c.download_status_ = UpdateChecker::DownloadStatus::Idle;
+            c.download_progress_ = 0;
+            c.download_error_.clear();
+        }
+        c.download_cancelled_ = false;
+        c.restart_initiated_.store(false);
+        if (c.subjects_initialized_ && lv_is_initialized()) {
+            lv_subject_set_int(&c.download_status_subject_, 0);
+            lv_subject_set_int(&c.download_progress_subject_, 0);
+            lv_subject_copy_string(&c.download_text_subject_, "");
+        }
+    }
+
     /// Shrink the two "let the frame paint" holds so a test does not wait the
     /// production 2s + 1s.
     static void set_status_hold_ms(UpdateChecker& c, uint32_t complete_ms, uint32_t restart_ms) {

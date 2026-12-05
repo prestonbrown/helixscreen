@@ -64,6 +64,30 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+namespace {
+
+/// Every [update_checker] case starts from a fresh UpdateChecker's download state.
+/// The checker is a process singleton, so a case that leaves it in Error (a failed
+/// download, a cancel, a restart) would otherwise fail whichever case the shard
+/// order runs next.
+class UpdateCheckerStateReset : public Catch::EventListenerBase {
+  public:
+    using Catch::EventListenerBase::EventListenerBase;
+
+    void testCaseStarting(Catch::TestCaseInfo const& info) override {
+        const bool ours = std::any_of(info.tags.begin(), info.tags.end(), [](const auto& tag) {
+            return tag.original == Catch::StringRef("update_checker");
+        });
+        if (ours) {
+            UpdateCheckerTestAccess::reset_download_state(UpdateChecker::instance());
+        }
+    }
+};
+
+} // namespace
+
+CATCH_REGISTER_LISTENER(UpdateCheckerStateReset)
 #include "hv/json.hpp"
 
 using namespace helix::version;
