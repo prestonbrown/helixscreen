@@ -21,20 +21,10 @@ namespace helix::calibration {
 
 namespace {
 
-/// The Z probe's type, or STANDARD when the printer reports no probe sensor.
+/// The active probe's type, or STANDARD when the printer has none.
 sensors::ProbeSensorType z_probe_type() {
-    const auto sensors = sensors::ProbeSensorManager::instance().get_sensors();
-    const sensors::ProbeSensorConfig* pick = nullptr;
-    for (const auto& s : sensors) {
-        if (s.enabled && s.role == sensors::ProbeSensorRole::Z_PROBE) {
-            pick = &s;
-            break;
-        }
-    }
-    if (!pick && !sensors.empty()) {
-        pick = &sensors.front();
-    }
-    return pick ? pick->type : sensors::ProbeSensorType::STANDARD;
+    const auto probe = sensors::ProbeSensorManager::instance().active_probe();
+    return probe ? probe->type : sensors::ProbeSensorType::STANDARD;
 }
 
 } // namespace

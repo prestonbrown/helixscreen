@@ -97,6 +97,40 @@ std::optional<float> configured_z_offset(const nlohmann::json& section) {
     return std::nullopt;
 }
 
+// register_as_probe on a probe module's config section: whether the module
+// registers Klipper's generic probe object. nullopt when the section does not
+// say, or says it in a spelling Klipper's getboolean would refuse.
+std::optional<bool> registers_as_probe(const std::string& section_name,
+                                       const PrinterDiscovery& hw) {
+    const nlohmann::json* section = hw.section(section_name);
+    if (section == nullptr || !section->is_object()) {
+        return std::nullopt;
+    }
+    const auto it = section->find("register_as_probe");
+    if (it == section->end()) {
+        return std::nullopt;
+    }
+    const bool value = helix::json_util::as_bool(*it, true);
+    if (value != helix::json_util::as_bool(*it, false)) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/// The entry named @p name in @p entries, or nullptr; const follows @p entries.
+template <typename Entries> auto* entry_named(Entries& entries, const std::string& name) {
+    const auto it = std::find_if(entries.begin(), entries.end(),
+                                 [&name](const SensorEntry& e) { return e.klipper_name == name; });
+    return it == entries.end() ? nullptr : &*it;
+}
+
+ProbeSensorConfig config_of(const SensorEntry& entry) {
+    ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
+    config.role = static_cast<ProbeSensorRole>(entry.role);
+    config.enabled = entry.enabled;
+    return config;
+}
+
 } // namespace
 
 ProbeSensorManager::Options ProbeSensorManager::make_options() {
@@ -148,11 +182,16 @@ struct FoldedSections {
 // A config-only probe section (load_cell_probe, dockable_probe) describes the
 // generic probe object its module registers. Beside a probe object it refines
 // that probe's type and supplies its z_offset instead of adding a second
-// sensor; with no probe object it is the sensor.
-FoldedSections fold_config_sections(std::vector<SensorEntry>& entries,
-                                    const std::vector<std::string>& objects) {
+// sensor; with no probe object it is the sensor. A section set to
+// register_as_probe: False registers no probe object, so it stays a sensor of
+// its own and describes nothing else.
+FoldedSections fold_config_sections(std::vector<SensorEntry>& entries, const PrinterDiscovery& hw) {
+    const auto objects = hw.objects_of({hw::ObjectKind::Probe});
     const auto is_object = [&objects](const SensorEntry& e) {
         return std::find(objects.begin(), objects.end(), e.klipper_name) != objects.end();
+    };
+    const auto standalone = [&](const SensorEntry& e) {
+        return !is_object(e) && registers_as_probe(e.klipper_name, hw) == false;
     };
     auto target = std::find_if(entries.begin(), entries.end(), [&](const SensorEntry& e) {
         return e.klipper_name == "probe" && is_object(e);
@@ -171,7 +210,7 @@ FoldedSections fold_config_sections(std::vector<SensorEntry>& entries,
         return is_object(e) && e.klipper_name != "probe";
     });
     for (const auto& entry : entries) {
-        if (is_object(entry)) {
+        if (is_object(entry) || standalone(entry)) {
             continue;
         }
         folded.sections.push_back(entry.klipper_name);
@@ -183,10 +222,40 @@ FoldedSections fold_config_sections(std::vector<SensorEntry>& entries,
             target->type = entry.type;
         }
     }
-    entries.erase(std::remove_if(entries.begin(), entries.end(),
-                                 [&](const SensorEntry& e) { return !is_object(e); }),
-                  entries.end());
+    entries.erase(
+        std::remove_if(entries.begin(), entries.end(),
+                       [&](const SensorEntry& e) { return !is_object(e) && !standalone(e); }),
+        entries.end());
     return folded;
+}
+
+// The entry behind Klipper's generic probe object: that object itself when it
+// is kept, else the one probe object it was dropped as an alias of. A probe
+// whose section says register_as_probe: False is never it, and one that says
+// True wins a tie. Empty when the printer has no probe object or it is ambiguous.
+std::string probe_object_owner(const std::vector<SensorEntry>& entries,
+                               const PrinterDiscovery& hw) {
+    const auto objects = hw.objects_of({hw::ObjectKind::Probe});
+    if (std::find(objects.begin(), objects.end(), "probe") == objects.end()) {
+        return {};
+    }
+    std::vector<std::string> candidates;
+    for (const auto& entry : entries) {
+        if (entry.klipper_name == "probe") {
+            return entry.klipper_name;
+        }
+        if (std::find(objects.begin(), objects.end(), entry.klipper_name) == objects.end()) {
+            continue;
+        }
+        const auto registers = registers_as_probe(entry.klipper_name, hw);
+        if (registers == true) {
+            return entry.klipper_name;
+        }
+        if (registers != false) {
+            candidates.push_back(entry.klipper_name);
+        }
+    }
+    return candidates.size() == 1 ? candidates.front() : std::string();
 }
 
 void drop_alias_objects(std::vector<SensorEntry>& entries) {
@@ -242,8 +311,7 @@ std::optional<float> seeded_z_offset(const std::string& name, const FoldedSectio
 
 void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
     auto& entries = entries_locked();
-    const FoldedSections folded =
-        fold_config_sections(entries, hw.objects_of({hw::ObjectKind::Probe}));
+    const FoldedSections folded = fold_config_sections(entries, hw);
     folded_probe_ = folded.probe;
     folded_z_offsets_.clear();
     for (const auto& section_name : folded.sections) {
@@ -270,14 +338,17 @@ void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
         }
     }
 
-    // A single probe is the Z probe. A saved role, applied by load_settings()
-    // afterwards, overrides this.
+    // A single probe is the Z probe; among several, the one behind Klipper's
+    // probe object is. A saved role, applied by load_settings() afterwards,
+    // overrides this.
+    probe_object_owner_ = probe_object_owner(entries, hw);
     const bool held = std::any_of(entries.begin(), entries.end(),
                                   [](const SensorEntry& e) { return e.role == kZProbe; });
-    if (entries.size() == 1 && !held) {
-        entries.front().role = kZProbe;
-        spdlog::info("[ProbeSensorManager] Auto-assigned Z_PROBE role to '{}'",
-                     entries.front().display_name);
+    SensorEntry* const owner = entry_named(entries, probe_object_owner_);
+    SensorEntry* const pick = entries.size() == 1 ? &entries.front() : owner;
+    if (pick != nullptr && !held) {
+        pick->role = kZProbe;
+        spdlog::info("[ProbeSensorManager] Auto-assigned Z_PROBE role to '{}'", pick->display_name);
     }
     spdlog::info("[ProbeSensorManager] Discovered {} probe sensors", entries.size());
 }
@@ -410,12 +481,26 @@ void ProbeSensorManager::refresh_subjects() {
 std::vector<ProbeSensorConfig> ProbeSensorManager::get_sensors() const {
     std::vector<ProbeSensorConfig> out;
     for (const auto& entry : entries()) {
-        ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
-        config.role = role_of<ProbeSensorRole>(entry);
-        config.enabled = entry.enabled;
-        out.push_back(std::move(config));
+        out.push_back(config_of(entry));
     }
     return out;
+}
+
+std::optional<ProbeSensorConfig> ProbeSensorManager::active_probe() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    const auto& all = entries_locked();
+    for (const auto& entry : all) {
+        if (entry.role == kZProbe && entry.enabled) {
+            return config_of(entry);
+        }
+    }
+    if (const SensorEntry* owner = entry_named(all, probe_object_owner_)) {
+        return config_of(*owner);
+    }
+    if (all.size() == 1) {
+        return config_of(all.front());
+    }
+    return std::nullopt;
 }
 
 float ProbeSensorManager::get_z_offset() const {
