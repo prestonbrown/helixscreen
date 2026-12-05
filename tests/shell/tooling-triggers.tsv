@@ -116,7 +116,7 @@ tests/shell/test_json_dump_utf8_gate.bats	scripts/check_source_rules.py scripts/
 tests/shell/test_keep_unchanged_mtimes.bats	Makefile mk/deps.mk scripts/keep-unchanged-mtimes.sh
 tests/shell/test_l081_gate.bats	scripts/check_l081_anti_pattern.py scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh
-tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py
+tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py tests/ui/ ui_xml/ src/ include/
 tests/shell/test_latest_green_sha.bats	scripts/latest-green-sha.sh scripts/gate_select.py
 tests/shell/test_lfs_sites_gate.bats	mk/patches.mk mk/rules.mk patches/lvgl-drm-mmap64.patch scripts/check_lfs_sites.py
 tests/shell/test_libhv_dns_resolver_patch.bats	lib/libhv mk/patches.mk mk/rules.mk patches/libhv-dns-resolver-fallback.patch
@@ -167,7 +167,7 @@ tests/shell/test_quality_checks_awake.bats	scripts/quality-checks.sh
 tests/shell/test_quality_driver.bats	.githooks/lib/land-gate-stamp.sh .githooks/lib/push-range.sh .githooks/pre-push include/utils/network_validation.h scripts/compile_command.py scripts/merge_compile_commands.py scripts/qc/ scripts/quality-checks.sh scripts/syntax_check.py
 tests/shell/test_quality_tiers.bats	scripts/quality-checks.sh scripts/qc/
 tests/shell/test_r2_prune_plan.bats	scripts/r2-prune-plan.sh
-tests/shell/test_ratchet_gate.bats	scripts/qc/_lib.sh scripts/qc/design_tokens.sh scripts/quality-checks.sh scripts/ratchet.py
+tests/shell/test_ratchet_gate.bats	scripts/qc/_lib.sh scripts/qc/design_tokens.sh scripts/quality-checks.sh scripts/ratchet.py src/ include/
 tests/shell/test_ratchet_report.bats	scripts/check_growth_ratchets.py scripts/check_hardcoded_pixels.py scripts/check_orphan_callbacks.py scripts/qc_file_cache.py scripts/ratchet_report.py scripts/design_ratchets.py
 tests/shell/test_raw_print_job_state_gate.bats	scripts/check_source_rules.py scripts/source_strip.py scripts/qc/decl_ui.sh src/printer/print_lifecycle_state.cpp
 tests/shell/test_raw_this_queue_update_gate.bats	scripts/check_raw_this_queue_update.py scripts/source_strip.py scripts/staged_content.py src/ui/filament/ui_spool_wizard.cpp
