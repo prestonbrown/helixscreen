@@ -409,12 +409,12 @@ detect_platform() {
 # with none of the markers detect_platform looks for (an Arch Linux ARM tablet
 # has no Debian os-release line, no dpkg and no SBC home). The running app
 # hands its build key in HELIX_APP_PLATFORM; an app too old to do that still
-# says HELIX_SELF_UPDATE=1, and then the --local package's own binary names
-# its build (package_binary_platform). main() asks only after detection found
-# nothing: an Artillery M1 runs the pi build but needs the m1 hooks. Only the
-# generic-host builds are taken, and only on a CPU that runs them; a device
-# platform (ad5m, k1, cc1, ...) needs its firmware's paths, which only
-# detection can find.
+# says HELIX_SELF_UPDATE=1, and then the --local package names its own build
+# (package_build_platform: its release_info.json, checked against its binary).
+# main() asks only after detection found nothing: an Artillery M1 runs the pi
+# build but needs the m1 hooks. Only the generic-host builds are taken, and
+# only on a CPU that runs them; a device platform (ad5m, k1, cc1, ...) needs
+# its firmware's paths, which only detection can find.
 #
 # Args: arch
 # Echoes "<platform> <where it came from>" for a hint this installer takes,
@@ -426,8 +426,8 @@ platform_hint() {
         hint=$HELIX_APP_PLATFORM
         source="the running HelixScreen"
     elif _is_self_update && [ -n "${local_tarball:-}" ]; then
-        hint=$(package_binary_platform "$local_tarball")
-        source="the update package's binary"
+        hint=$(package_build_platform "$local_tarball")
+        source="the update package"
         [ -n "$hint" ] || return 0
     else
         return 0

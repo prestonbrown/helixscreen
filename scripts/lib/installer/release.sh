@@ -1536,27 +1536,46 @@ read_elf_header() {
     printf '%s\n' "$header"
 }
 
-# The pi build a release archive carries, from its helix-screen binary's ELF
-# class and machine: pi for 64-bit ARM, pi32 for 32-bit ARM, nothing for any
-# other binary or an archive it cannot read. Reads only the header, streaming
-# the archive to the binary and no further.
-# Args: archive (.tar.gz with a helixscreen/ top directory, or a flat .zip)
-package_binary_platform() {
-    local archive=$1 tmp header
-    [ -f "$archive" ] || return 0
-    tmp=$(mktemp "${TMPDIR:-/tmp}/helix-elf.XXXXXX" 2>/dev/null) || return 0
-    case "$archive" in
-        *.zip) unzip -p "$archive" bin/helix-screen 2>/dev/null | head -c 20 > "$tmp" ;;
-        *) gunzip -c "$archive" 2>/dev/null | tar xOf - helixscreen/bin/helix-screen 2>/dev/null |
-            head -c 20 > "$tmp" ;;
-    esac
-    header=$(read_elf_header "$tmp")
-    rm -f "$tmp"
-    case "$(echo "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" in
-        7f454c46:02:b7) echo pi ;;
-        7f454c46:01:28) echo pi32 ;;
+# Writes member @2 of release archive @1 to stdout: a .zip is flat, a .tar.gz
+# keeps its payload under a helixscreen/ top directory. Fails, writing
+# nothing useful, when the archive or member cannot be read.
+_archive_member() {
+    case "$1" in
+        *.zip)
+            if command -v unzip >/dev/null 2>&1; then
+                unzip -p "$1" "$2"
+            else
+                python3 -c 'import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' "$1" "$2"
+            fi
+            ;;
+        *) gunzip -c "$1" | tar xOf - "helixscreen/$2" ;;
     esac
 }
+
+# The Pi build a release archive is, from the release_info.json it carries:
+# helixscreen-pi.zip names pi and helixscreen-pi32.zip names pi32. Every other
+# build (k2, snapmaker-u1, ad5m, cc1, ...) needs a firmware layout only
+# detection can find, so its archive names nothing. The archive's binary must
+# agree (64-bit ARM for pi, 32-bit ARM for pi32), or it names nothing.
+# Args: archive (.zip, or .tar.gz)
+package_build_platform() {
+    local archive=$1 info asset key want tmp header
+    [ -f "$archive" ] || return 0
+    info=$(_archive_member "$archive" release_info.json 2>/dev/null)
+    asset=$(printf '%s\n' "$info" | parse_json_string_field asset_name)
+    case "$asset" in
+        helixscreen-pi.zip) key=pi want=7f454c46:02:b7 ;;
+        helixscreen-pi32.zip) key=pi32 want=7f454c46:01:28 ;;
+        *) return 0 ;;
+    esac
+    tmp=$(mktemp "${TMPDIR:-/tmp}/helix-elf.XXXXXX" 2>/dev/null) || return 0
+    _archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 > "$tmp"
+    header=$(read_elf_header "$tmp")
+    rm -f "$tmp"
+    [ "$(printf '%s\n' "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" = "$want" ] || return 0
+    echo "$key"
+}
+
 
 # Validate binary architecture matches the current system
 # Args: binary_path platform

@@ -98,21 +98,45 @@ run_main_from() { # dir args...
 # An archive on the command line
 # ---------------------------------------------------------------------------
 
-# An aarch64 host detect_platform cannot name (Arch Linux ARM), offered the
-# release archive whose binary has ELF class $1 and machine $2.
-run_unnamed_arm_host() { # class machine args...
-    local class=$1 machine=$2
-    shift 2
-    local pkg="$BATS_TEST_TMPDIR/pkg-arm/helixscreen"
-    make_payload "$pkg" helixscreen-pi.zip
-    create_fake_elf "$pkg/bin/helix-screen" "$class" "$machine"
+# A release archive for an ARM build: ASSET names it in its release_info.json
+# (default helixscreen-pi.zip), its binary has ELF class $1 and machine $2, and
+# FORMAT=zip makes the flat .zip an in-app update stages instead of the
+# .tar.gz with a helixscreen/ top directory. Echoes its path.
+make_arm_archive() { # class machine
+    local root="$BATS_TEST_TMPDIR/pkg-arm"
+    local pkg="$root/helixscreen"
+    rm -rf "$root"
+    make_payload "$pkg" "${ASSET:-helixscreen-pi.zip}"
+    create_fake_elf "$pkg/bin/helix-screen" "$1" "$2"
     head -c 1100000 /dev/urandom > "$pkg/assets/pad.bin"
-    tar -czf "$DL/helixscreen-pi-v1.2.3.tar.gz" -C "$BATS_TEST_TMPDIR/pkg-arm" helixscreen
+    if [ "${FORMAT:-tar}" = zip ]; then
+        python3 - "$pkg" "$DL/.helixscreen-update.zip" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w") as z:
+    for d, _, files in os.walk(root):
+        for f in files:
+            full = os.path.join(d, f)
+            z.write(full, os.path.relpath(full, root))
+PY
+        echo "$DL/.helixscreen-update.zip"
+    else
+        tar -czf "$DL/helixscreen-pi-v1.2.3.tar.gz" -C "$root" helixscreen
+        echo "$DL/helixscreen-pi-v1.2.3.tar.gz"
+    fi
+}
+
+# An aarch64 host detect_platform cannot name (Arch Linux ARM), offered a
+# make_arm_archive archive.
+run_unnamed_arm_host() { # class machine args...
+    local archive
+    archive=$(make_arm_archive "$1" "$2")
+    shift 2
     installer_self_dir() { printf '%s\n' "$BATS_TEST_TMPDIR/elsewhere"; }
     detect_platform() { echo "${DETECTED:-unsupported}"; }
     detect_init_system() { INIT_SYSTEM=systemd; }
     mock_command_script uname '[ "$1" = -m ] && { echo aarch64; exit 0; }; exec /usr/bin/uname "$@"'
-    run main --dry-run --local "$DL/helixscreen-pi-v1.2.3.tar.gz" "$@"
+    run main --dry-run --local "$archive" "$@"
 }
 
 @test "an unnamed ARM host is refused when nothing names its platform" {
@@ -134,20 +158,33 @@ run_unnamed_arm_host() { # class machine args...
     unset HELIX_APP_PLATFORM
     HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi, from the update package's binary" "$output"
+    contains "Platform pi, from the update package" "$output"
     contains "Install package: pi " "$output"
 }
 
 @test "a 32-bit package updating a 64-bit kernel host installs as pi32" {
     unset HELIX_APP_PLATFORM
-    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
+    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi32, from the update package's binary" "$output"
+    contains "Platform pi32, from the update package" "$output"
 }
 
-@test "a package whose binary is not a pi build names no platform" {
+@test "a pi package whose binary is not a pi build names no platform" {
     unset HELIX_APP_PLATFORM
     HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 3e
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a device build's package names no platform, whatever its binary" {
+    unset HELIX_APP_PLATFORM
+    ASSET=helixscreen-snapmaker-u1.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+    ASSET=helixscreen-k2.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
     [ "$status" -eq 1 ]
     contains "Unsupported platform: aarch64" "$output"
 }
