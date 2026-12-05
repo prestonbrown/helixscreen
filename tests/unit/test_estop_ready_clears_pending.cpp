@@ -216,3 +216,50 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Without a klippy READY the latched shutdown
     Access::reset_pending_recovery_reason(estop);
     helix::ui::UpdateQueue::instance().drain();
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A held shutdown shows as the fault Klippy is in when it surfaces",
+                 "[recovery][suppress]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    estop.init(state(), api());
+    restart_from_ready(estop, state());
+    Access::set_restart_in_progress(estop, false);
+
+    // Inside a window, Klippy lands in ERROR and a shutdown event arrives after it.
+    estop.suppress_recovery_dialog(1000);
+    state().set_klippy_state_sync(helix::KlippyState::ERROR);
+    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(Access::pending_recovery_reason(estop) == RecoveryReason::SHUTDOWN);
+
+    process_lvgl(1500);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::ERROR);
+    CHECK(recovery_cards() == 1);
+
+    tear_down(estop);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A held shutdown with Klippy READY when it surfaces shows nothing",
+                 "[recovery][suppress]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    estop.init(state(), api());
+    restart_from_ready(estop, state());
+    Access::set_restart_in_progress(estop, false);
+
+    // A shutdown held while Klippy reads READY, with no READY edge after it to
+    // clear the latch.
+    estop.suppress_recovery_dialog(1000);
+    estop.show_recovery_for(RecoveryReason::SHUTDOWN);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(Access::pending_recovery_reason(estop) == RecoveryReason::SHUTDOWN);
+
+    process_lvgl(1500);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::NONE);
+    CHECK(Access::pending_recovery_reason(estop) == RecoveryReason::NONE);
+    CHECK(recovery_cards() == 0);
+
+    tear_down(estop);
+}
