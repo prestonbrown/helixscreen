@@ -5,6 +5,8 @@
 #include "mock_persona.h"
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -46,6 +48,17 @@ struct HappyHareReply {
     bool handled = false;             ///< false: not a Happy Hare command, the line goes on
     std::string error;                ///< non-empty: refused, with Happy Hare's message
     std::vector<HappyHareStep> steps; ///< a move to play, one frame per step
+    /// What the command prints in the console, one respond_info message each (lines
+    /// separated by '\n'), the way every client receives it whoever sent the command.
+    std::vector<std::string> console;
+};
+
+/// A drying cycle as Happy Hare's environment manager runs it on a shared heater.
+struct HappyHareDryCycle {
+    float temp_c = 0.0f;
+    int minutes = 0;
+    float humidity_target = 0.0f;
+    double start_s = 0.0; ///< the sim's clock at the start, Klipper's reactor time
 };
 
 class HappyHareSim {
@@ -86,6 +99,18 @@ class HappyHareSim {
     /// @p gate ran out at its entry sensor mid print with no alternative gate: the print
     /// pauses locked with Happy Hare 4.2's reason, the gate selected and reading empty.
     void prep_runout(int gate);
+    /// A drying cycle started without HelixScreen seeing its command: from another
+    /// client's console or a macro before HelixScreen connected. Nothing is printed;
+    /// drying_state shows every gate drying, as Happy Hare's status does.
+    void start_external_drying(float temp_c, int minutes, float humidity_target);
+    /// The unit has a filament heater: the persona has a dryer sensor.
+    [[nodiscard]] bool has_heater() const {
+        return !environment_sensor_.empty();
+    }
+    /// Seconds on Klipper's reactor clock; the drying cycle runs on it.
+    void set_clock(std::function<double()> clock) {
+        clock_ = std::move(clock);
+    }
 
     [[nodiscard]] int gate() const {
         return gate_;
@@ -111,6 +136,9 @@ class HappyHareSim {
     HappyHareReply move(std::vector<HappyHareStep> steps);
     HappyHareReply gate_map(const std::string& gcode);
     HappyHareReply endless_spool(const std::string& gcode);
+    HappyHareReply heater(const std::string& gcode);
+    /// MMU_HEATER's status block for the running cycle, under @p header.
+    [[nodiscard]] std::string drying_report(const char* header) const;
 
     std::vector<HappyHareGate> gates_;
     std::vector<int> ttg_map_;
@@ -129,6 +157,8 @@ class HappyHareSim {
     bool fan_enabled_ = true;
     int fan_mode_ = 2; ///< MMU_FAN FAN_FORCED: 0 off, 1 on, 2 auto
     bool busy_ = false;
+    std::optional<HappyHareDryCycle> drying_;
+    std::function<double()> clock_;
 };
 
 } // namespace helix::mock

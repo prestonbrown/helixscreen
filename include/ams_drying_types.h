@@ -70,7 +70,7 @@ struct DryerInfo {
     float current_temp_c = 0.0f;              ///< Current chamber temperature
     float target_temp_c = 0.0f;               ///< Target temperature (0 = off)
     int duration_min = 0;                     ///< Total drying duration set
-    int remaining_min = 0;                    ///< Minutes remaining
+    int remaining_min = 0;                    ///< Minutes remaining; 0 = not reported
     int fan_pct = 0;                          ///< Current fan speed (0-100)
     DryingPhase phase = DryingPhase::Unknown; ///< Meaningful only while active
 
@@ -100,6 +100,10 @@ struct DryerInfo {
     /// Can a cycle also end early once the box reads at or below a target relative
     /// humidity? The duration still bounds the cycle; the target only shortens it.
     bool supports_humidity_target = false;
+
+    /// The running cycle's own humidity target, in %RH, when the backend knows it.
+    /// Unset while idle, and for a cycle whose target nothing reports.
+    std::optional<float> cycle_humidity_target;
 
     /// The target, in %RH, a start with none applies, when the backend knows it.
     /// Unset means the dryer either applies no target or does not say which.
@@ -156,8 +160,14 @@ struct DryerInfo {
      * @brief Get progress as percentage
      * @return 0-100 percentage, or -1 if not drying
      */
+    /// The running cycle's time left, or -1 when the dryer does not report one.
+    /// remaining_min 0 is that unknown: every surface shows no time for it, never "0:00".
+    [[nodiscard]] int known_remaining_min() const {
+        return remaining_min > 0 ? remaining_min : -1;
+    }
+
     [[nodiscard]] int get_progress_pct() const {
-        if (!active || duration_min <= 0)
+        if (!active || duration_min <= 0 || known_remaining_min() < 0)
             return -1;
         int elapsed = duration_min - remaining_min;
         // Clamp to valid range (handles firmware reporting remaining > duration)

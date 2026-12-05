@@ -97,6 +97,26 @@ TEST_CASE("dryer summary: progress is 1 - remaining / duration, -1 when unknown"
     CHECK(s.sources[1].drying);
 }
 
+TEST_CASE("dryer summary: a cycle whose time left is not reported shows none",
+          "[dryer][summary][drying_report]") {
+    // DryerInfo's 0 is an unreported time left; the summary's unknown is -1.
+    DryerSummaryInput in;
+    in.zones = {box(0, "A", true, true, 0, 240), box(1, "B", true, true, 30, 240)};
+    const DryerSummary s = summarize_dryers(in);
+    CHECK(s.sources[0].drying);
+    CHECK(s.sources[0].remaining_min == -1);
+    CHECK(s.sources[0].progress_pct == -1);
+    // The one with a known end ranks first, not the unknown one.
+    REQUIRE(primary_source(s) != nullptr);
+    CHECK(primary_source(s)->name == "B");
+
+    DryerInfo d;
+    d.active = true;
+    d.duration_min = 240;
+    CHECK(d.known_remaining_min() == -1);
+    CHECK(d.get_progress_pct() == -1);
+}
+
 TEST_CASE("dryer summary: an idle source carries no cycle numbers", "[dryer][summary]") {
     DryerSummaryInput in;
     in.zones = {box(0, "A", true, false, 90, 240)};

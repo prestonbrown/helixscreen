@@ -14,6 +14,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -92,6 +93,19 @@ toolhead_axis_maximum(const helix::mock::PersonaDescriptor& persona) {
     const size_t start = at + needle.size();
     const size_t end = gcode.find_first_of(" \t", start);
     return gcode.substr(start, end == std::string::npos ? std::string::npos : end - start);
+}
+
+/// @p message as Klipper's respond_info() sends it: every line behind "// ", the whole
+/// message one console response.
+[[nodiscard]] inline std::string respond_info_text(std::string_view message) {
+    std::string out = "// ";
+    for (const char c : message) {
+        out += c;
+        if (c == '\n') {
+            out += "// ";
+        }
+    }
+    return out;
 }
 
 /// Duty a real heater would be running at, 0.0-1.0, as Klipper reports it: flat

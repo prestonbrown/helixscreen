@@ -17,6 +17,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -81,11 +82,44 @@ HappyHareReply done() {
     return r;
 }
 
+HappyHareReply printed(std::string message) {
+    HappyHareReply r = done();
+    r.console.push_back(std::move(message));
+    return r;
+}
+
+/// Happy Hare's _format_minutes(): "4 hours 59 minutes", "1 hour", "<1 minute".
+std::string format_minutes(int minutes) {
+    const int hours = minutes / 60;
+    const int mins = minutes % 60;
+    std::string out;
+    if (hours) {
+        out += fmt::format("{} hour{}", hours, hours == 1 ? "" : "s");
+    }
+    if (mins) {
+        out += fmt::format("{}{} minute{}", out.empty() ? "" : " ", mins, mins == 1 ? "" : "s");
+    }
+    return out.empty() ? "<1 minute" : out;
+}
+
+/// The mock's heater, named in the unit's config and in mmu_machine.
+constexpr const char* kHeaterName = "mmu_heater";
+/// heater_default_dry_humidity and the TEMP / TIMER a bare DRY=1 uses.
+constexpr float kDefaultDryHumidity = 25.0f;
+constexpr float kDefaultDryTempC = 45.0f;
+constexpr int kDefaultDryMinutes = 240;
+
+double steady_seconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 } // namespace
 
 HappyHareSim::HappyHareSim(int gates, std::string environment_sensor, bool development,
                            const HappyHareMockUnit& unit)
-    : environment_sensor_(std::move(environment_sensor)), development_(development), unit_(unit) {
+    : environment_sensor_(std::move(environment_sensor)), development_(development), unit_(unit),
+      clock_(steady_seconds) {
     const int n = std::clamp(gates, 1, kMaxGates);
     for (int i = 0; i < n; ++i) {
         const SampleSpool& s = kSampleSpools[i % kNumSampleSpools];
@@ -154,7 +188,7 @@ json HappyHareSim::status() const {
         initial.push_back(g.initial_weight);
         const bool feeding = filament_pos_ == kPosLoaded && static_cast<int>(i) == gate_;
         espooler.push_back(feeding ? "assist" : "");
-        drying.push_back("");
+        drying.push_back(drying_ ? "active" : "");
         sensors["mmu_pre_gate_" + std::to_string(i)] = g.status > 0;
     }
     sensors["mmu_gate"] = filament_pos_ >= 1;
@@ -233,7 +267,16 @@ json HappyHareSim::status() const {
     };
     if (development_) {
         // One entry per unit: the running drying cycle, null while not drying.
-        out["drying"] = json::array({nullptr});
+        json cycle = nullptr;
+        if (drying_) {
+            cycle = {{"temp", drying_->temp_c},
+                     {"time", drying_->minutes},
+                     {"humidity_target", drying_->humidity_target},
+                     {"start_time", drying_->start_s},
+                     {"end_time", drying_->start_s + drying_->minutes * 60.0},
+                     {"rotate", false}};
+        }
+        out["drying"] = json::array({cycle});
     }
     return out;
 }
@@ -253,6 +296,9 @@ json HappyHareSim::machine_status() const {
     if (!environment_sensor_.empty()) {
         unit["environment_sensor"] = environment_sensor_;
     }
+    if (has_heater()) {
+        unit["filament_heater"] = std::string("heater_generic ") + kHeaterName;
+    }
     return {{"happy_hare_version", kVersion},
             {"num_units", 1},
             {"num_gates", static_cast<int>(gates_.size())},
@@ -271,6 +317,9 @@ json HappyHareSim::config_sections() const {
     if (const size_t sp = environment_sensor_.find(' '); sp != std::string::npos) {
         unit["environment_sensor"] = environment_sensor_.substr(sp + 1);
     }
+    if (has_heater()) {
+        unit["filament_heater"] = kHeaterName;
+    }
     json sections = {{"mmu_machine", {{"happy_hare_version", kVersion}, {"units", {kUnitName}}}},
                      {"mmu_parameters",
                       {{"form_tip_macro", "_MMU_FORM_TIP"},
@@ -282,6 +331,8 @@ json HappyHareSim::config_sections() const {
                        {"gear_from_filament_buffer_speed", 150.0},
                        {"gear_unload_speed", 150.0},
                        {"sync_to_extruder", 1},
+                       {"heater_max_temp", 70.0},
+                       {"heater_default_dry_humidity", kDefaultDryHumidity},
                        {"flowguard_encoder_mode", 2}}},
                      {"mmu_toolhead default",
                       {{"toolhead_extruder_to_nozzle", 72.0},
@@ -413,6 +464,62 @@ HappyHareReply HappyHareSim::endless_spool(const std::string& gcode) {
         endless_spool_groups_ = std::move(groups);
     }
     return done();
+}
+
+void HappyHareSim::start_external_drying(float temp_c, int minutes, float humidity_target) {
+    drying_ = HappyHareDryCycle{temp_c, minutes, humidity_target, clock_()};
+}
+
+std::string HappyHareSim::drying_report(const char* header) const {
+    std::string gates;
+    for (size_t i = 0; i < gates_.size(); ++i) {
+        gates += (i ? "," : "") + std::to_string(i);
+    }
+    const double left_s = drying_->start_s + drying_->minutes * 60.0 - clock_();
+    const int left_min = std::max(static_cast<int>(left_s / 60.0), 0);
+    // The wording of Happy Hare 4's MMU_HEATER (extras/mmu/commands/mmu_heater.py).
+    return fmt::format("{}\nDrying filaments in gates: {}\nCycle time: {} (remaining: {})\n"
+                       "Target humidity: {:.1f}%\nDrying temp: {:.1f}°C (current: {:.1f}°C)\n"
+                       "Venting not operational (heater_vent_interval is 0)",
+                       header, gates, format_minutes(drying_->minutes), format_minutes(left_min),
+                       drying_->humidity_target, drying_->temp_c, drying_->temp_c);
+}
+
+HappyHareReply HappyHareSim::heater(const std::string& gcode) {
+    if (!has_heater()) {
+        return refuse(std::string("No MMU heater configured on ") + kUnitName);
+    }
+    const auto temp = int_param(gcode, "TEMP");
+    if (int_param(gcode, "STOP").value_or(0) != 0 || (temp && *temp == 0)) {
+        if (!drying_) {
+            return printed("Heater turned off");
+        }
+        drying_.reset();
+        return printed("Cancelled drying cycle");
+    }
+    if (int_param(gcode, "DRY").value_or(0) != 0) {
+        if (drying_) {
+            return printed("MMU already in filament drying cycle. Stop current cycle first");
+        }
+        const auto humidity = mock_internal::gcode_param(gcode, "HUMIDITY");
+        start_external_drying(
+            temp ? static_cast<float>(*temp) : kDefaultDryTempC,
+            int_param(gcode, "TIMER").value_or(kDefaultDryMinutes),
+            humidity ? text_io::parse_leading<float>(*humidity).value_or(kDefaultDryHumidity)
+                     : kDefaultDryHumidity);
+        return printed(drying_report("MMU filament drying cycle started:"));
+    }
+    if (temp) {
+        // Raw heater control: the setpoint alone, the cycle (if any) carries on.
+        if (drying_) {
+            drying_->temp_c = static_cast<float>(*temp);
+        }
+        return done();
+    }
+    if (drying_) {
+        return printed(drying_report("MMU is in filament drying cycle:"));
+    }
+    return printed("Not in drying cycle and heater is off");
 }
 
 HappyHareReply HappyHareSim::command(const std::string& gcode) {
@@ -560,6 +667,9 @@ HappyHareReply HappyHareSim::command(const std::string& gcode) {
     if (cmd == "MMU_ENDLESS_SPOOL") {
         return endless_spool(gcode);
     }
+    if (cmd == "MMU_HEATER") {
+        return heater(gcode);
+    }
     // Parameters as Happy Hare's own commands take them (extras/mmu/commands/
     // mmu_sync_feedback.py, mmu_fan.py); RESET, ADJUST_TENSION and AUTOTUNE change
     // nothing the status reports, so they are only acknowledged.
@@ -610,6 +720,21 @@ void MoonrakerClientMock::Impl::init_happy_hare(int gates) {
         real, dryer_sensor ? "temperature_sensor dryer" : "",
         development != nullptr && std::string(development) == "1",
         unit ? *unit : helix::mock::kHappyHareErcf);
+    // HELIX_MOCK_HH_DRYING="TEMP,MINUTES,HUMIDITY": a cycle already running when HelixScreen
+    // connects, started from another console, so no report of it has been printed.
+    if (const char* drying = std::getenv("HELIX_MOCK_HH_DRYING"); drying && hh_sim_->has_heater()) {
+        std::vector<float> v;
+        std::string_view rest(drying);
+        while (!rest.empty()) {
+            const size_t comma = rest.find(',');
+            v.push_back(helix::text_io::parse_leading<float>(rest.substr(0, comma)).value_or(0.0f));
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        }
+        v.resize(3, 0.0f);
+        hh_sim_->start_external_drying(v[0] > 0 ? v[0] : 45.0f,
+                                       v[1] > 0 ? static_cast<int>(v[1]) : 240,
+                                       v[2] > 0 ? v[2] : 25.0f);
+    }
     // HELIX_MOCK_AMS_FILL's "prepfault" gate: the print paused on its entry sensor's runout.
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -683,6 +808,9 @@ MoonrakerClientMock::Impl::gcode_happy_hare(const std::string& gcode) {
         return 1;
     }
     spdlog::debug("[MoonrakerClientMock] Happy Hare: {}", gcode);
+    for (const std::string& message : reply.console) {
+        dispatch_gcode_response(mock_internal::respond_info_text(message));
+    }
     if (reply.steps.empty()) {
         dispatch_status_update({{"mmu", happy_hare_mmu_status()}});
         return 0;

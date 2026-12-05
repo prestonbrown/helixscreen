@@ -12,6 +12,7 @@
 #include "core/update_queue.h"
 #include "dryer_request.h"
 #include "fault_path_position.h"
+#include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
 #include "hh_defaults.h"
 #include "humidity_sensor_types.h"
@@ -85,6 +86,27 @@ int unit_index_for_gate(const AmsSystemInfo& info, int gate) {
         }
     }
     return -1;
+}
+
+/// The console handler that reads MMU_HEATER's drying reports.
+constexpr const char* kDryReportHandler = "hh_drying_report";
+
+/// How long a cycle that appears undescribed waits for its own start's report before
+/// HelixScreen asks for one: a console start's report and the frame showing its gates
+/// drying arrive within moments of each other, in either order.
+constexpr std::time_t kDryReportGraceS = 3;
+
+/// A report query that fails to send is tried this many times in all.
+constexpr int kDryReportSendAttempts = 2;
+
+/// How long after HelixScreen starts a cycle its own stop-and-start may still be settling:
+/// the old cycle's end line and the frame between the two commands arrive within it.
+constexpr std::time_t kOwnStartSettleS = 10;
+
+bool zone_state_live(const std::string& firmware_state) {
+    const auto st = helix::printer::zone_drying_state_from_firmware(firmware_state);
+    return st == helix::printer::ZoneDryingState::Active ||
+           st == helix::printer::ZoneDryingState::Queued;
 }
 
 } // namespace
@@ -207,6 +229,34 @@ void AmsBackendHappyHare::on_started() {
     // Tip method (cutter vs tip-forming), selector type (topology), filament heater
     // and the speed/distance defaults all come from one configfile query.
     query_config_from_printer();
+
+    // Released Happy Hare states a drying cycle's time and settings only in MMU_HEATER's
+    // console report, which reaches every client whoever ran the command.
+    if (client_) {
+        auto token = lifetime_.token();
+        client_->register_method_callback(
+            "notify_gcode_response", kDryReportHandler, [this, token](const nlohmann::json& msg) {
+                // BG THREAD: only a line that can be a report or an end-of-cycle line
+                // goes to the main thread; `this` is touched only inside the deferred body.
+                std::string text;
+                helix::for_each_gcode_response_line(msg, [&text](const std::string& line) {
+                    if (line.find("rying") != std::string::npos) {
+                        text = line;
+                    }
+                });
+                if (text.empty()) {
+                    return;
+                }
+                token.defer("AmsBackendHappyHare::drying_report",
+                            [this, text = std::move(text)] { on_console_text(text); });
+            });
+    }
+}
+
+void AmsBackendHappyHare::on_stopping() {
+    if (client_) {
+        client_->unregister_method_callback("notify_gcode_response", kDryReportHandler);
+    }
 }
 
 // stop(), release_subscriptions(), is_running() provided by AmsSubscriptionBackend
@@ -540,6 +590,9 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     // ...), so an unconditional emit here would be a per-frame event storm.
     if (mmu_present || !entry_sensors.empty() || heater_updated || humidity_updated) {
         emit_event(EVENT_STATE_CHANGED);
+    }
+    if (mmu_present || heater_updated || humidity_updated) {
+        request_dry_report_if_undescribed();
     }
 }
 
@@ -1369,8 +1422,225 @@ void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta&
                 forget_dry_gates_locked();
             }
         }
+        track_drying_live_locked();
         spdlog::trace("[AMS HappyHare] Dryer state (array): active={}", any_active);
     }
+}
+
+void AmsBackendHappyHare::track_drying_live_locked() {
+    const std::time_t now = now_fn_();
+    // HelixScreen's own stop-and-start is settling: the frame between the two commands is
+    // not the new cycle ending, nor the new cycle one started elsewhere.
+    const bool settling = now < own_start_settles_at_;
+    std::set<int> live_units;
+    for (size_t g = 0; g < gate_drying_states_.size(); ++g) {
+        if (zone_state_live(gate_drying_states_[g])) {
+            live_units.insert(std::max(slots_.unit_for_slot(static_cast<int>(g)), 0));
+        }
+    }
+
+    const auto gates_live = [this, &live_units](const std::vector<int>& gates) {
+        if (gates.empty()) {
+            return !live_units.empty();
+        }
+        return std::any_of(gates.begin(), gates.end(), [this](int g) {
+            return g >= 0 && g < static_cast<int>(gate_drying_states_.size()) &&
+                   zone_state_live(gate_drying_states_[static_cast<size_t>(g)]);
+        });
+    };
+    for (auto it = reported_dry_cycles_.begin(); it != reported_dry_cycles_.end();) {
+        if (gates_live(it->second.report.gates)) {
+            it->second.seen_live = true;
+            ++it;
+        } else if (it->second.seen_live && !settling) {
+            it = reported_dry_cycles_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    const bool was_live = std::any_of(dry_units_.begin(), dry_units_.end(),
+                                      [](const auto& u) { return u.second.live; });
+    for (const int unit : live_units) {
+        DryUnitWatch& w = dry_units_[unit];
+        if (!w.live) {
+            w = DryUnitWatch{};
+            w.live = true;
+            w.undescribed_since = now;
+        }
+    }
+    for (auto it = dry_units_.begin(); it != dry_units_.end();) {
+        it = live_units.count(it->first) != 0 ? std::next(it) : dry_units_.erase(it);
+    }
+
+    if (!was_live && !live_units.empty() && !settling) {
+        // A cycle HelixScreen did not just start: whatever HelixScreen started earlier
+        // never became this one.
+        forget_own_dry_cycle_locked();
+    } else if (was_live && live_units.empty() && !settling) {
+        forget_dry_cycle_locked();
+    }
+}
+
+void AmsBackendHappyHare::forget_own_dry_cycle_locked() {
+    // The length is HelixScreen's only while it started a cycle; otherwise a firmware that
+    // reports its own (the drying_state object) owns it.
+    if (dry_end_epoch_ > 0) {
+        dryer_info_.duration_min = 0;
+        dryer_info_.remaining_min = 0;
+    }
+    dry_end_epoch_ = 0;
+    dry_humidity_target_.reset();
+}
+
+void AmsBackendHappyHare::forget_dry_cycle_locked() {
+    // The cycle ended, wherever it was started: its clock and targets go with it, so the
+    // next cycle never shows them as its own.
+    reported_dry_cycles_.clear();
+    forget_own_dry_cycle_locked();
+}
+
+bool AmsBackendHappyHare::dry_cycle_described_locked(int unit) const {
+    return reported_dry_cycles_.count(unit) != 0 || reported_dry_cycles_.count(-1) != 0 ||
+           (dry_end_epoch_ > 0 && (dry_unit_ < 0 || dry_unit_ == unit));
+}
+
+void AmsBackendHappyHare::on_console_text(std::string_view text) {
+    if (happy_hare::parse_drying_cycle_ended(text)) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const std::time_t now = now_fn_();
+            if (now < own_start_settles_at_) {
+                // The cycle HelixScreen just stopped to start again.
+                spdlog::debug("[AMS HappyHare] Drying end while restarting: {}", text);
+                return;
+            }
+            if (dry_units_.size() <= 1) {
+                forget_dry_cycle_locked();
+                // Ended, so not one to ask about; its drying_state follows.
+                for (auto& [unit, w] : dry_units_) {
+                    w.undescribed_since = 0;
+                }
+            } else {
+                // The line names no unit. Forget every report and ask again about the units
+                // still drying once drying_state has said which one ended.
+                reported_dry_cycles_.clear();
+                for (auto& [unit, w] : dry_units_) {
+                    w = DryUnitWatch{};
+                    w.live = true;
+                    w.undescribed_since = now;
+                }
+            }
+        }
+        spdlog::info("[AMS HappyHare] Drying cycle ended: {}", text);
+        emit_event(EVENT_STATE_CHANGED);
+        return;
+    }
+    const auto report = happy_hare::parse_drying_report(text);
+    // A report with nothing readable but its opening line describes nothing.
+    if (!report || (!report->remaining_min && !report->time_min && !report->temp_c &&
+                    !report->humidity_target)) {
+        return;
+    }
+    const int unit =
+        report->gates.empty() ? -1 : unit_index_for_gate(get_system_info(), report->gates.front());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        ReportedDryCycle cycle;
+        cycle.report = *report;
+        if (report->remaining_min) {
+            cycle.end_epoch = now_fn_() + static_cast<std::time_t>(*report->remaining_min) * 60;
+        }
+        // A report that follows the frame showing its gates drying describes a cycle
+        // already seen running.
+        cycle.seen_live =
+            std::any_of(gate_drying_states_.begin(), gate_drying_states_.end(), zone_state_live);
+        reported_dry_cycles_[unit] = std::move(cycle);
+    }
+    spdlog::info("[AMS HappyHare] Drying report (unit {}): {} min left of {}, {}°C, "
+                 "humidity target {}",
+                 unit, report->remaining_min ? std::to_string(*report->remaining_min) : "?",
+                 report->time_min ? std::to_string(*report->time_min) : "?",
+                 report->temp_c ? fmt::format("{:.0f}", *report->temp_c) : "?",
+                 report->humidity_target ? fmt::format("{:.0f}%", *report->humidity_target)
+                                         : "none");
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+const ReportedDryCycle* AmsBackendHappyHare::reported_dry_cycle_locked(int unit) const {
+    if (auto it = reported_dry_cycles_.find(unit); it != reported_dry_cycles_.end()) {
+        return &it->second;
+    }
+    if (auto it = reported_dry_cycles_.find(-1); it != reported_dry_cycles_.end()) {
+        return &it->second;
+    }
+    if (unit < 0 && !reported_dry_cycles_.empty()) {
+        return &reported_dry_cycles_.begin()->second;
+    }
+    return nullptr;
+}
+
+void AmsBackendHappyHare::request_dry_report_if_undescribed() {
+    std::vector<int> units;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // A Happy Hare that publishes `drying` describes every cycle in its status.
+        if (!drying_cycles_.empty()) {
+            return;
+        }
+        const std::time_t now = now_fn_();
+        for (auto& [unit, w] : dry_units_) {
+            if (w.undescribed_since == 0 || w.asked || dry_cycle_described_locked(unit) ||
+                now - w.undescribed_since < kDryReportGraceS) {
+                continue;
+            }
+            w.asked = true;
+            units.push_back(unit);
+        }
+    }
+    if (units.empty()) {
+        return;
+    }
+    // MMU_HEATER with no STOP, TEMP or DRY, only the unit's UNIT= or GATES= target, changes
+    // nothing on Happy Hare 3 or 4: it prints the unit's running cycle in every console.
+    // Never during a print, where a console line is noise and some setups run macros on
+    // any G-code; the query waits for the print to end.
+    lifetime_.token().defer("AmsBackendHappyHare::request_dry_report", [this, units] {
+        const bool job_running =
+            job_running_fn_
+                ? job_running_fn_()
+                : api_ &&
+                      job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+        const auto ask_again = [this](int unit) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (auto it = dry_units_.find(unit); it != dry_units_.end()) {
+                it->second.asked = false;
+                it->second.undescribed_since = now_fn_();
+            }
+        };
+        for (const int unit : units) {
+            if (job_running) {
+                ask_again(unit);
+                continue;
+            }
+            spdlog::info("[AMS HappyHare] A drying cycle started elsewhere; asking for its "
+                         "report (unit {})",
+                         unit);
+            if (send_heater_command("MMU_HEATER", unit).success()) {
+                continue;
+            }
+            bool retry = false;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (auto it = dry_units_.find(unit); it != dry_units_.end()) {
+                    retry = ++it->second.failed_sends < kDryReportSendAttempts;
+                }
+            }
+            if (retry) {
+                ask_again(unit);
+            }
+        }
+    });
 }
 
 void AmsBackendHappyHare::converge_mmu_locked(MmuFrame& frame) {
@@ -3679,9 +3949,27 @@ DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {
             if (cycle && cycle->time_min) {
                 out.duration_min = *cycle->time_min;
             }
+            if (cycle) {
+                out.cycle_humidity_target = cycle->humidity_target;
+            }
         }
+    } else if (const ReportedDryCycle* reported = reported_dry_cycle_locked(unit)) {
+        // MMU_HEATER's report: a cycle started at the console, by a macro, or by
+        // HelixScreen, on a Happy Hare that publishes no `drying` status.
+        // A value the report lacks falls back to the cycle HelixScreen started, if it did.
+        const auto& r = reported->report;
+        const std::time_t end = reported->end_epoch > 0 ? reported->end_epoch : dry_end_epoch_;
+        out.remaining_min = end > 0 ? dryer_countdown(end, now_fn_()).remaining_min : 0;
+        if (r.time_min) {
+            out.duration_min = *r.time_min;
+        }
+        if (!(out.target_temp_c > 0.0f) && r.temp_c) {
+            out.target_temp_c = *r.temp_c;
+        }
+        out.cycle_humidity_target = r.humidity_target ? r.humidity_target : dry_humidity_target_;
     } else if (dry_end_epoch_ > 0) {
         out.remaining_min = dryer_countdown(dry_end_epoch_, now_fn_()).remaining_min;
+        out.cycle_humidity_target = dry_humidity_target_;
     }
     return out;
 }
@@ -4057,6 +4345,10 @@ AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
         dryer_info_.duration_min = duration_min;
         dry_end_epoch_ = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
         dry_humidity_target_ = humidity_pct;
+        dry_unit_ = unit;
+        own_start_settles_at_ = now_fn_() + kOwnStartSettleS;
+        // Whatever a report said of the cycle this one replaces is not this one.
+        reported_dry_cycles_.clear();
         forget_dry_gates_locked();
         dry_rotate_ = rotate;
         if (gate_selection) {
