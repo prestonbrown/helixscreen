@@ -10,8 +10,11 @@
 #     the re-execs of the goals that compile outside those (the XML tools, the
 #     sanitizer app builds), and by clean and clean-tests, so two builds never
 #     compile into one object directory at once and a clean never runs under
-#     one. compile-prereqs and a single object named as the goal take none. The sanitizer and coverage builds have object
-#     directories of their own and run beside the native one.
+#     one. compile-prereqs and a single object named as the goal take none.
+#     The sanitizer and coverage builds have object directories of their own
+#     and run beside the native one. A dual link (pi-both, pi32-both,
+#     x86-both) also takes the fbdev build's object directory lock, since it
+#     writes that build's binary, its symbols and its strip.
 #   - one per binary, held by its link (atomic-link), so two links of one
 #     binary take turns.
 #
@@ -34,8 +37,13 @@ build_lock_dry = $(findstring n,$(firstword -$(MAKEFLAGS)))$(findstring q,$(firs
 # that runs under the directory's lock.
 build_lock_exec = $(if $(build_lock_dry),,scripts/build-lock.sh exec $(call build_lock_file,$(1)) '$(2)' --)
 
-# The prefix of a Phase 1 re-exec: Phase 2 runs under the object directory's lock.
-BUILD_LOCK_EXEC = $(call build_lock_exec,$(OBJ_DIR),make $(or $(MAKECMDGOALS),all))
+# The prefix of a Phase 1 re-exec: Phase 2 runs under the object directory's
+# lock. A dual link (mk/pi-dual-link.mk) writes into $(FBDEV_BUILD_DIR) too, so
+# it then takes the lock a single fbdev build of that directory holds, always
+# after its own: two makes take the pair in one order, and a single build only
+# ever takes one.
+BUILD_LOCK_EXEC = $(call build_lock_exec,$(OBJ_DIR),make $(or $(MAKECMDGOALS),all))$(if \
+    $(PI_DUAL_LINK), $(call build_lock_exec,$(FBDEV_BUILD_DIR)/obj,make $(or $(MAKECMDGOALS),all) for fbdev))
 
 # In a link recipe (atomic-link, mk/rules.mk): the binary's lock.
 build_lock_link = . scripts/build-lock.sh && build_lock_hold $(call build_lock_file,$@) 'link $@' || exit 1;

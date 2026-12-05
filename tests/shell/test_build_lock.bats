@@ -92,6 +92,18 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     not_before "$W/a.out" build-end "$W/b.out" build-start
 }
 
+@test "a dual link also takes the fbdev build's object directory lock, after its own" {
+    # The single fbdev build holds its own object directory, fb/obj.
+    HOLD=2 mk bin/prog OBJ_DIR=fb/obj >"$W/a.out" 2>&1 &
+    local a=$!
+    sleep 0.4
+    mk bin/prog PI_DUAL_LINK=yes FBDEV_BUILD_DIR=fb >"$W/b.out" 2>&1
+    wait "$a"
+    run cat "$W/b.out"
+    contains "bin/prog for fbdev waits for .build-lock.fb_obj" "$output"
+    not_before "$W/a.out" link-end "$W/b.out" build-start
+}
+
 @test "a make reaching the exec point under its own lock does not wait on itself" {
     run mk nested
     [ "$status" -eq 0 ]
