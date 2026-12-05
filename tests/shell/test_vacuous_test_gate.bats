@@ -173,6 +173,22 @@ EOF
     [[ "$output" == *"no-assertion"* ]]
 }
 
+@test "an expansion holding bytes that are not UTF-8 is still parsed" {
+    # An assertion over binary data expands to its bytes. Catch2 passes a
+    # vertical tab and an encoded UTF-16 surrogate (ED B4 AE) through raw.
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<Catch2TestRun name="t">\n' > "$WORK/m.xml"
+    printf '  <TestCase name="binary records" filename="tests/unit/t.cpp" line="3">\n' >> "$WORK/m.xml"
+    printf '    <Expression success="true" type="REQUIRE" filename="tests/unit/t.cpp" line="7">\n' >> "$WORK/m.xml"
+    printf '      <Original>a == b</Original><Expanded>"\x0b\xed\xb4\xae" == "\x0b\xed\xb4\xae"</Expanded>\n' >> "$WORK/m.xml"
+    printf '    </Expression>\n    <OverallResult success="true" skips="0"/>\n  </TestCase>\n' >> "$WORK/m.xml"
+    printf '  <TestCase name="asserts nothing" filename="tests/unit/t.cpp" line="9">\n' >> "$WORK/m.xml"
+    printf '    <OverallResult success="true" skips="0"/>\n  </TestCase>\n</Catch2TestRun>\n' >> "$WORK/m.xml"
+    run python3 "$GATE" "$WORK/m.xml" --list
+    [ "$status" -eq 0 ]
+    contains "asserts nothing" "$output"
+    lacks "binary records" "$output"
+}
+
 @test "a truncated report is an error, not a clean bill of health" {
     printf '<?xml version="1.0"?>\n<Catch2TestRun name="t">\n  <TestCase name="x">\n' > "$WORK/l.xml"
     run python3 "$GATE" "$WORK/l.xml" --list

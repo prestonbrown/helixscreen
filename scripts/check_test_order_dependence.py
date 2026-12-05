@@ -59,7 +59,8 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ILLEGAL_XML = re.compile(rb'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catch2_xml_source import CleanReport  # noqa: E402
 
 # An isolated run also gets this many seconds per assertion its file's cases
 # made in the full suite, on top of --timeout. A file that asserts per pixel
@@ -67,19 +68,6 @@ ILLEGAL_XML = re.compile(rb'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
 # hung. A quarter millisecond is what the slowest test host needs per assertion
 # with the report in memory; the budget is twice that.
 SECS_PER_ASSERTION = 0.0005
-
-
-class _Clean:
-    """Test stdout can inject ANSI bytes into a report written to stdout."""
-
-    def __init__(self, path):
-        self._f = open(path, 'rb')
-
-    def read(self, n=-1):
-        return ILLEGAL_XML.sub(b'', self._f.read(n))
-
-    def close(self):
-        self._f.close()
 
 
 def parse_report(path, strict=True, assertions=None):
@@ -93,7 +81,7 @@ def parse_report(path, strict=True, assertions=None):
     @p assertions, a dict, collects per source file how many assertions its
     cases made.
     """
-    out, src = {}, _Clean(path)
+    out, src = {}, CleanReport(path)
     try:
         for _, elem in ET.iterparse(src, events=('end',)):
             if elem.tag != 'TestCase':
