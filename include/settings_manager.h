@@ -811,6 +811,12 @@ class SettingsManager {
     /// Save @p colors as the unit's colors on this printer; all unset returns it to its baked
     /// colors.
     void set_ams_unit_colors(const std::string& unit_identity, const helix::UnitColors& colors);
+    /// The colors this printer's user picked for the head that heats @p extruder ("extruder",
+    /// "extruder1"); every region unset when none were picked.
+    helix::UnitColors get_toolhead_colors(const std::string& extruder) const;
+    /// Save @p colors as that head's colors on this printer; all unset returns it to its baked
+    /// colors.
+    void set_toolhead_colors(const std::string& extruder, const helix::UnitColors& colors);
 
     // =========================================================================
     // POST-OP COOLDOWN (owned by SettingsManager — per-printer filament behavior)

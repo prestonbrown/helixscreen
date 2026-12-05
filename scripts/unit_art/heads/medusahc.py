@@ -7,7 +7,8 @@ perforated fin that carries the filament in at its top. The shared feeder sits o
 on the left, the spiral-cut lever on the right with its tension spring and knob, an idler arm across the top, the
 drive gear behind the lever and a round NEMA14 behind them all. Shapes follow a running machine's photos; colors
 follow the project's render. Sizes are in millimeters; z counts up from the duct feet's underside, y back from the
-tool's front.
+tool's front. Its printed parts take the owner's colors: the navy cowl and ducts main, the light grey tool plate,
+fin, filament block, idler arm and foot bar accent, and the darker grey feeder plates, lever and motor plate panels.
 """
 import math
 
@@ -87,12 +88,14 @@ def _rounded_top(z0):
 
 def _cowl_top(d):
     """The cowl runs its full depth above the blowers, behind the cap, rounded over as the cap is."""
-    d.solid(_rounded_top(45.1), *_ys(COWL_BACK + 14.0, 43.4), COWL)
+    with d.scene.painted("main"):
+        d.solid(_rounded_top(45.1), *_ys(COWL_BACK + 14.0, 43.4), COWL)
 
 
 def _cap(d):
     """The cap over the blowers, flush with the tool plate's top."""
-    d.solid(_rounded_top(52.0), *_ys(COWL_BACK, COWL_BACK + 14.0), COWL, bevel=1.0 * MM)
+    with d.scene.painted("main"):
+        d.solid(_rounded_top(52.0), *_ys(COWL_BACK, COWL_BACK + 14.0), COWL, bevel=1.0 * MM)
 
 
 def _side_vent(d):
@@ -114,7 +117,8 @@ def _motor(d):
     db._axial_cylinder(d, ax * MM, (az - FEET) * MM, MOTOR_R * MM, *_ys(*MOTOR_Y), MOTOR)
     d.face(_outline([(ax + MOTOR_R * math.cos(2 * math.pi * i / 28), az + MOTOR_R * math.sin(2 * math.pi * i / 28)) for i in range(28)]), MOTOR_Y[0] * MM, MOTOR_END)
     back = [(-25.1, 68.5), (28.9, 68.5), (28.9, 93.0), (36.1, 97.0), (36.1, 101.0), (33.5, 103.5), (-2.0, 103.5), (-20.4, 106.0), (-25.1, 101.0)]
-    d.solid(rounded(_outline(back), 1.2 * MM), *_ys(40.5, 50.5), FEEDER)
+    with d.scene.painted("panels"):
+        d.solid(rounded(_outline(back), 1.2 * MM), *_ys(40.5, 50.5), FEEDER)
 
 
 def _gear(d):
@@ -131,7 +135,8 @@ def _gear(d):
 def _feeder_left(d):
     """The left feeder plate: rounded, its foot stepped in, a rounded triangular window and three screws round it."""
     plate = [(-17.0, 74.0), (-12.0, 70.0), (5.0, 70.0), (5.0, 108.0), (-17.0, 108.0)]
-    d.solid(rounded(_outline(plate), 2.5 * MM), *_ys(19.3, 41.0), FEEDER, bevel=0.6 * MM)
+    with d.scene.painted("panels"):
+        d.solid(rounded(_outline(plate), 2.5 * MM), *_ys(19.3, 41.0), FEEDER, bevel=0.6 * MM)
     window = rounded(_outline([(-12.0, 104.0), (-1.0, 104.0), (-4.0, 92.0), (-9.0, 92.0)]), 2.0 * MM)
     d.face(window, 19.3 * MM - 0.0005, HOLE, amb=0.9, dif=0.2, spec=0.0)
     if d.detail:
@@ -143,24 +148,29 @@ def _lever(d):
     """The spiral-cut lever over the right of the feeder, the idler arm across the top, spring and knob."""
     y0 = 16.8
     arm = [(10.0, 104.0), (42.0, 104.0), (42.0, 111.0), (10.0, 111.0)]
-    d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), ARM, bevel=0.5 * MM)
+    with d.scene.painted("accent"):
+        d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), ARM, bevel=0.5 * MM)
     # The spring along x under the lever's right, the knurled knob on its outer end: the knob turns on the same
     # axis, so it lies flat against the head's side, its face seen from the side and its edge from the front.
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 2.3 * MM, 23.0 * MM, 30.5 * MM, SPRING, SPRING, n=10)
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 4.0 * MM, 30.5 * MM, 33.5 * MM, KNOB, kit.shift(KNOB, 20), n=18)
     lever = [(10.0, 112.0), (14.0, 116.0), (27.0, 116.0), (30.5, 112.0), (30.5, 92.0), (24.0, 76.0), (15.0, 76.0), (10.0, 84.0)]
-    d.solid(rounded(_outline(lever), 2.0 * MM), *_ys(y0, y0 + 3.5), LEVER, bevel=0.5 * MM)
+    with d.scene.painted("panels"):
+        d.solid(rounded(_outline(lever), 2.0 * MM), *_ys(y0, y0 + 3.5), LEVER, bevel=0.5 * MM)
     # The spiral cut through it: an open ring round a boss.
     face = y0 * MM - 0.0005
     d.disc(20.5 * MM, (96.0 - FEET) * MM, 6.0 * MM, face, HOLE, sides=24, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(20.5 * MM, (96.0 - FEET) * MM, 3.4 * MM, face - 0.0003, LEVER, sides=20)
+    with d.scene.painted("panels"):
+        d.disc(20.5 * MM, (96.0 - FEET) * MM, 3.4 * MM, face - 0.0003, LEVER, sides=20)
     if d.detail:
-        d.face(_outline([(20.5 + 2.0, 96.0 + 2.0), (27.0, 103.0), (25.5, 104.5), (19.0, 98.0)]), face - 0.0004, LEVER)
+        with d.scene.painted("panels"):
+            d.face(_outline([(20.5 + 2.0, 96.0 + 2.0), (27.0, 103.0), (25.5, 104.5), (19.0, 98.0)]), face - 0.0004, LEVER)
         d.disc(20.5 * MM, (96.0 - FEET) * MM, 1.3 * MM, face - 0.0005, HOLE, sides=12)
         _screw(d, 38.5, 107.5, 18.5 * MM - 0.0006)
     # The foot bar under the lever: two button screws and a steel pin.
     foot = [(7.0, 66.0), (30.5, 66.0), (30.5, 73.0), (7.0, 73.0)]
-    d.solid(rounded(_outline(foot), 2.5 * MM), *_ys(18.8, 25.3), ARM, bevel=0.5 * MM)
+    with d.scene.painted("accent"):
+        d.solid(rounded(_outline(foot), 2.5 * MM), *_ys(18.8, 25.3), ARM, bevel=0.5 * MM)
     if d.detail:
         for x in (20.0, 26.0):
             _screw(d, x, 69.5, 18.8 * MM - 0.0006)
@@ -182,7 +192,8 @@ def _fin_hexes(d):
 def _tool(d):
     """The hot end's plate round its fan, and its fin up to the filament block."""
     plate = [(-14.5, 9.0), (14.5, 9.0), (16.5, 11.0), (16.5, 65.5), (15.0, 67.0), (3.5, 67.0), (3.5, 70.0), (-3.5, 70.0), (-3.5, 67.0), (-15.0, 67.0), (-16.5, 65.5), (-16.5, 11.0)]
-    d.solid(_outline(plate), *_ys(0.0, COWL_BACK), TOOL, bevel=0.5 * MM)
+    with d.scene.painted("accent"):
+        d.solid(_outline(plate), *_ys(0.0, COWL_BACK), TOOL, bevel=0.5 * MM)
     front = -0.0005
     d.fan(0.0, (32.0 - FEET) * MM, 13.6 * MM, front, ring=FAN_WELL, blade=FAN_BLADE, hub=FAN_HUB_RING)
     d.disc(0.0, (32.0 - FEET) * MM, 3.4 * MM, front - 0.003, FAN_HUB, sides=20, amb=0.9, dif=0.4)
@@ -200,13 +211,15 @@ def _tool(d):
             d.disc(x * MM, (62.0 - FEET) * MM, 1.1 * MM, front, HOLE, sides=10)
         for x0, x1 in ((-6.0, -1.5), (1.5, 6.0)):
             d.face(_outline([(x0, 61.0), (x1, 61.0), (x1, 63.5), (x0, 63.5)]), front, HOLE)
-    _slab_x(d, [(y * MM, (z - FEET) * MM) for y, z in FIN_PROFILE], FIN_X[0] * MM, FIN_X[1] * MM, TOOL)
+    with d.scene.painted("accent"):
+        _slab_x(d, [(y * MM, (z - FEET) * MM) for y, z in FIN_PROFILE], FIN_X[0] * MM, FIN_X[1] * MM, TOOL)
     if d.detail:
         _fin_hexes(d)
     # The filament's tube runs up the fin's front edge, in front of the feeder, to the top of the head.
     d.tube(4.2 * MM, 1.6 * MM, (67.0 - FEET) * MM, (125.3 - FEET) * MM, 1.6 * MM, PTFE)
     (x0, x1), (y0, y1), (z0, z1) = FILAMENT_BLOCK
-    d.solid(rounded(_outline([(x0, z0), (x1, z0), (x1, z1), (x0, z1)]), 1.0 * MM), *_ys(y0, y1), TOOL, bevel=0.5 * MM)
+    with d.scene.painted("accent"):
+        d.solid(rounded(_outline([(x0, z0), (x1, z0), (x1, z1), (x0, z1)]), 1.0 * MM), *_ys(y0, y1), TOOL, bevel=0.5 * MM)
     d.collet(0.0, COLLET_Y * MM, (z1 - FEET) * MM, color=COLLET)
 
 
@@ -214,7 +227,8 @@ def draw_art(scene, tier):
     d = Drawing(scene, tier)
     db.draw_nozzle_tip(d, TIP)
     _cowl_top(d)
-    db.draw_cowl(_Behind(scene, tier, COWL_BACK * MM, 0.0), front_plate=False, body=COWL, cap=False, intake=(25.0 * MM, 13.0 * MM), blower=BLOWER)
+    db.draw_cowl(_Behind(scene, tier, COWL_BACK * MM, 0.0), front_plate=False, body=COWL, cap=False, intake=(25.0 * MM, 13.0 * MM), blower=BLOWER,
+                 region="main")
     _side_vent(d)
     _cap(d)
     _motor(d)

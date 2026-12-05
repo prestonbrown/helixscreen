@@ -258,7 +258,8 @@ static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayo
         const int32_t head_x =
             tool_x + helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, small_scale).dx;
         draw_nozzle_for_style(layer, head_x, L.tools_y,
-                              is_active_tool ? std::optional(active) : std::nullopt, small_scale);
+                              is_active_tool ? std::optional(active) : std::nullopt, small_scale,
+                              LV_OPA_COVER, t);
     }
     const helix::ui::ToolBadgeLook look = helix::ui::tool_badge_look();
     for (int t = 0; t < tools; ++t) {

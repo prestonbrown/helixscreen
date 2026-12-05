@@ -711,6 +711,7 @@ translations:
   Board '{1}' restarted on its own: 主板 '{1}' 自行重启
   Board firmware does not match: '主板固件不匹配'
   Board firmware needs updating: 主板固件需要更新
+  Body: '主体'
   Body text supports longer guidance while staying readable.: 正文支持更长的说明同时保持可读性。
   Bold: 加粗
   Border Opacity: 边框不透明度
@@ -3791,7 +3792,9 @@ translations:
   Pairing failed: 配对失败
   Pairing...: 正在配对...
   Panel Usage: 面板使用情况
+  Panels and Clips: '面板和夹子'
   Panels and Corners: '面板和角块'
+  Panels, clips and covers: '面板、夹子和盖板'
   Paper Test Calibration: 纸张测试校准
   'Paper drags: done': "纸有阻力：完成"
   Parameters: 参数
@@ -3808,6 +3811,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: "插件缺少一部分。请重新安装插件。"
   Part, hotend, and auxiliary fan speeds: '零件、热端与辅助风扇速度'
   Partial…: 部分…
+  Parts printed in the accent color: '以强调色打印的部件'
+  Parts printed in the main color: '以主色打印的部件'
   Pass: "轮次"
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: 请在切片软件的起始 G-code 中传入缺少的参数，或在宏中为其设置默认值。
   Pass {}: "第 {} 轮"
@@ -5416,6 +5421,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 更改在 Klipper 重启后生效。将重启 Klipper 固件。所有正在进行的操作将被中断。
   'The change was not applied: the current settings could not be saved for a revert.': '未应用更改：无法保存当前设置以便还原。'
+  The colors this head was printed in: '这个工具头打印时使用的颜色'
   The colors this unit was printed in: '这台设备打印时使用的颜色'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : 配置包含或打开了一个不存在的文件，通常是已移除插件留下的 include 行。Klipper 的消息中注明了该文件。

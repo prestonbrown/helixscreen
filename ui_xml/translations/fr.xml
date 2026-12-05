@@ -681,6 +681,7 @@
   <translation tag="Board &apos;{1}&apos; restarted on its own" fr="La carte &apos;{1}&apos; a redémarré d&apos;elle-même"/>
   <translation tag="Board firmware does not match" fr="Le firmware de la carte ne correspond pas"/>
   <translation tag="Board firmware needs updating" fr="Le firmware de la carte doit être mis à jour"/>
+  <translation tag="Body" fr="Corps"/>
   <translation tag="Body text supports longer guidance while staying readable." fr="Le texte de corps supporte des instructions plus longues tout en restant lisible."/>
   <translation tag="Bold" fr="Gras"/>
   <translation tag="Border Opacity" fr="Opacité de la bordure"/>
@@ -3653,7 +3654,9 @@
   <translation tag="Pairing failed" fr="Échec de l&apos;appairage"/>
   <translation tag="Pairing..." fr="Appairage..."/>
   <translation tag="Panel Usage" fr="Utilisation des panneaux"/>
+  <translation tag="Panels and Clips" fr="Panneaux et clips"/>
   <translation tag="Panels and Corners" fr="Panneaux et coins"/>
+  <translation tag="Panels, clips and covers" fr="Panneaux, clips et caches"/>
   <translation tag="Paper Test Calibration" fr="Calibration par test papier"/>
   <translation tag="Paper drags: done" fr="Le papier frotte : terminé"/>
   <translation tag="Parameters" fr="Paramètres"/>
@@ -3670,6 +3673,8 @@
   <translation tag="Part of the plugin is missing. Reinstall the plugin." fr="Une partie du plugin est manquante. Réinstallez le plugin."/>
   <translation tag="Part, hotend, and auxiliary fan speeds" fr="Vitesses des ventilateurs de pièce, de hotend et auxiliaire"/>
   <translation tag="Partial…" fr="Partielle…"/>
+  <translation tag="Parts printed in the accent color" fr="Pièces imprimées dans la couleur d&apos;accent"/>
+  <translation tag="Parts printed in the main color" fr="Pièces imprimées dans la couleur principale"/>
   <translation tag="Pass" fr="Passe"/>
   <translation tag="Pass the missing parameter from the slicer&apos;s start G-code, or give it a default in the macro." fr="Transmettez le paramètre manquant depuis le G-code de démarrage du trancheur, ou donnez-lui une valeur par défaut dans la macro."/>
   <translation tag="Pass {}" fr="Passe {}"/>
@@ -5244,6 +5249,7 @@
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." fr="Le ventilateur de circulation de l&apos;enceinte est allumé mais n&apos;indique aucune vitesse."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." fr="Le changement prend effet après le redémarrage de Klipper. Le firmware Klipper sera redémarré. Les opérations actives seront interrompues."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." fr="La modification n&apos;a pas été appliquée : les paramètres actuels n&apos;ont pas pu être enregistrés pour une restauration."/>
+  <translation tag="The colors this head was printed in" fr="Les couleurs dans lesquelles cette tête d&apos;outil a été imprimée"/>
   <translation tag="The colors this unit was printed in" fr="Les couleurs dans lesquelles cette unité a été imprimée"/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." fr="La configuration inclut ou ouvre un fichier absent, souvent la ligne include laissée par un plugin supprimé. Le message de Klipper indique le fichier."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." fr="La configuration nomme la broche &apos;{1}&apos;, que la carte &apos;{2}&apos; ne possède pas."/>

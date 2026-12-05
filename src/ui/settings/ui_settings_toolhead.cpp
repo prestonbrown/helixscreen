@@ -23,7 +23,9 @@
 #include "klipper_extruder_naming.h"
 #include "max_flow.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "tool_state.h"
+#include "toolhead_art.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -117,6 +119,22 @@ void select_option(lv_obj_t* card, const char* row, int selected, const std::str
     }
 }
 
+/// The configured head's art when it bakes color regions, else nullptr: a stock head keeps
+/// its real colors and has none to pick.
+const helix::ui::ToolheadArt* colorable_art() {
+    const helix::ui::ToolheadArt* art =
+        helix::ui::toolhead_art_for(SettingsManager::instance().get_effective_toolhead_style());
+    return art && art->color_regions != 0 ? art : nullptr;
+}
+
+UnitColors baked_colors(const helix::ui::ToolheadArt& art) {
+    return UnitColors{art.color_defaults[0], art.color_defaults[1], art.color_defaults[2]};
+}
+
+std::string swatch_hex(std::optional<uint32_t> rgb) {
+    return fmt::format("0x{:06X}", rgb.value_or(0));
+}
+
 int selected_in(const std::vector<double>& choices, const std::optional<double>& current) {
     if (!current) {
         return -1;
@@ -149,6 +167,22 @@ void ToolheadSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_toolhead_settings_overlay().edit_max_flow(
                  head_of(static_cast<lv_obj_t*>(lv_event_get_current_target(e))));
+         }},
+        {"on_toolhead_colors_changed",
+         [](lv_event_t* e) {
+             lv_obj_t* dd = lv_event_get_target_obj(e);
+             get_toolhead_settings_overlay().on_colors_picked(head_of(dd),
+                                                              helix::ui::event_selected(e));
+         }},
+        {"on_toolhead_color_clicked",
+         [](lv_event_t* e) {
+             // The swatch's index is its region, in UnitColorRegion order.
+             const int index = helix::ui::event_user_int(e).value_or(-1);
+             if (index >= 0 && index < static_cast<int>(kUnitColorRegions.size())) {
+                 get_toolhead_settings_overlay().on_color_clicked(
+                     head_of(static_cast<lv_obj_t*>(lv_event_get_current_target(e))),
+                     kUnitColorRegions[static_cast<size_t>(index)]);
+             }
          }},
     });
 }
@@ -223,6 +257,8 @@ void ToolheadSettingsOverlay::populate() {
     const auto inputs = nozzle_size::inputs_from_state(get_printer_state());
     const auto cap = nozzle_size::nozzle_capability(inputs);
     lv_subject_set_int(head_count_.get(), static_cast<int>(cap.heads.size()));
+    const helix::ui::ToolheadArt* art = colorable_art();
+    const std::string colors_options = art ? unit_color_options_text() : std::string();
 
     for (const auto& h : cap.heads) {
         const std::string card_name = kHeadPrefix + std::to_string(h.extruder_index);
@@ -248,6 +284,15 @@ void ToolheadSettingsOverlay::populate() {
         const float cap_mm3_s = max_flow::hotend_cap(h.extruder_index);
         const std::string max_flow_value =
             cap_mm3_s > 0.0f ? max_flow::flow_label(cap_mm3_s) : lv_tr("Not set");
+        const UnitColors picked =
+            art ? SettingsManager::instance().get_toolhead_colors(h.extruder) : UnitColors{};
+        const UnitColors shown = art ? unit_colors_shown(picked, baked_colors(*art)) : UnitColors{};
+        const auto drawn = [art](UnitColorRegion region) {
+            return art && unit_color_region_drawn(art->color_regions, region) ? "1" : "0";
+        };
+        const std::string main_color = swatch_hex(shown.main);
+        const std::string accent_color = swatch_hex(shown.accent);
+        const std::string panels_color = swatch_hex(shown.panels);
 
         const char* attrs[] = {
             "name",
@@ -272,6 +317,22 @@ void ToolheadSettingsOverlay::populate() {
             flow_note.c_str(),
             "max_flow_value",
             max_flow_value.c_str(),
+            "colors_mode",
+            art ? "dropdown" : "none",
+            "colors_options",
+            colors_options.c_str(),
+            "main_drawn",
+            drawn(UnitColorRegion::Main),
+            "main_color",
+            main_color.c_str(),
+            "accent_drawn",
+            drawn(UnitColorRegion::Accent),
+            "accent_color",
+            accent_color.c_str(),
+            "panels_drawn",
+            drawn(UnitColorRegion::Panels),
+            "panels_color",
+            panels_color.c_str(),
             nullptr};
         auto* card = static_cast<lv_obj_t*>(lv_xml_create(list, "toolhead_card", attrs));
         if (!card) {
@@ -290,6 +351,12 @@ void ToolheadSettingsOverlay::populate() {
                               ? 0 // "Not set"
                               : static_cast<int>(std::distance(h.flow_variants.begin(), it)),
                           h.flow_current);
+        }
+        if (art) {
+            select_option(card, "colors_row",
+                          custom_colors_.count(h.extruder) ? unit_color_option_count() - 1
+                                                           : unit_color_option(picked),
+                          std::string());
         }
     }
     refresh_summary();
@@ -322,6 +389,46 @@ void ToolheadSettingsOverlay::edit_max_flow(int extruder_index) {
         populate();
     };
     ui_keypad_show(&config);
+}
+
+void ToolheadSettingsOverlay::on_colors_picked(int extruder_index, int option) {
+    if (extruder_index < 0 || !colorable_art()) {
+        return;
+    }
+    const std::string extruder = extruder_name_of(extruder_index);
+    if (const auto colors = unit_colors_for_option(option)) {
+        custom_colors_.erase(extruder);
+        SettingsManager::instance().set_toolhead_colors(extruder, *colors);
+        populate();
+        return;
+    }
+    // Custom saves nothing: the swatches are the user's to change from what they show.
+    if (option == unit_color_option_count() - 1) {
+        custom_colors_.insert(extruder);
+    }
+}
+
+void ToolheadSettingsOverlay::on_color_clicked(int extruder_index, UnitColorRegion region) {
+    const helix::ui::ToolheadArt* art = colorable_art();
+    if (extruder_index < 0 || !art) {
+        return;
+    }
+    const std::string extruder = extruder_name_of(extruder_index);
+    const UnitColors baked = baked_colors(*art);
+    const UnitColors shown =
+        unit_colors_shown(SettingsManager::instance().get_toolhead_colors(extruder), baked);
+    // The overlay is a process-lifetime global; populate() finds no list once its view is gone.
+    color_picker_.set_color_callback([this, extruder, region, baked](uint32_t rgb,
+                                                                     const std::string&) {
+        // Done on the color the swatch already showed saves nothing; a region still unset
+        // keeps the art's own.
+        if (const auto colors = unit_colors_with_pick(
+                SettingsManager::instance().get_toolhead_colors(extruder), baked, region, rgb)) {
+            SettingsManager::instance().set_toolhead_colors(extruder, *colors);
+            populate();
+        }
+    });
+    color_picker_.show_with_color(lv_screen_active(), shown.get(region).value_or(0));
 }
 
 nozzle_size::ChangePlan ToolheadSettingsOverlay::plan_for(const Request& request) {

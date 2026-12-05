@@ -4,6 +4,7 @@
 
 #include "color_utils.h"
 #include "json_utils.h"
+#include "lvgl.h"
 #include "translation_loader.h"
 
 #include <algorithm>
@@ -102,6 +103,24 @@ std::optional<UnitColors> unit_colors_for_option(int option) {
     return std::nullopt;
 }
 
+std::string unit_color_options_text() {
+    std::string options = lv_tr("Original");
+    for (const UnitColorPreset& preset : unit_color_presets())
+        options += std::string("\n") + lv_tr(preset.name);
+    options += std::string("\n") + lv_tr("Custom");
+    return options;
+}
+
+std::optional<UnitColors> unit_colors_with_pick(const UnitColors& picked, const UnitColors& baked,
+                                                UnitColorRegion region, uint32_t rgb) {
+    rgb &= 0xFFFFFFu;
+    if (unit_colors_shown(picked, baked).get(region) == std::optional<uint32_t>(rgb))
+        return std::nullopt;
+    UnitColors out = picked;
+    out.set(region, rgb);
+    return out;
+}
+
 namespace {
 
 float rec601_luma(uint32_t rgb) {
@@ -171,6 +190,20 @@ std::vector<UnitColorLayer> unit_color_layers(uint8_t baked_masks, const UnitCol
         }
     }
     return layers;
+}
+
+uint64_t unit_color_layers_key(const std::vector<UnitColorLayer>& layers) {
+    if (layers.empty())
+        return 0;
+    constexpr uint64_t kFnvPrime = 1099511628211ull;
+    uint64_t key = 1469598103934665603ull;
+    for (const UnitColorLayer& layer : layers) {
+        key = (key ^
+               (static_cast<uint64_t>(layer.depth) << 8 | static_cast<uint64_t>(layer.region))) *
+              kFnvPrime;
+        key = (key ^ static_cast<uint64_t>(layer.color)) * kFnvPrime;
+    }
+    return key;
 }
 
 } // namespace helix

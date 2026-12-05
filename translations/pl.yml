@@ -769,6 +769,7 @@ translations:
   Board '{1}' restarted on its own: Płyta „{1}” zrestartowała się sama
   Board firmware does not match: Firmware płyty się nie zgadza
   Board firmware needs updating: Firmware płyty wymaga aktualizacji
+  Body: Korpus
   Body text supports longer guidance while staying readable.: Tekst główny mieści dłuższe wskazówki i pozostaje czytelny.
   Bold: Pogrubienie
   Border Opacity: Krycie obramowania
@@ -3934,7 +3935,9 @@ translations:
   Pairing failed: Parowanie nieudane
   Pairing...: Parowanie...
   Panel Usage: Użycie paneli
+  Panels and Clips: Panele i klipsy
   Panels and Corners: Panele i narożniki
+  Panels, clips and covers: Panele, klipsy i osłony
   Paper Test Calibration: Kalibracja testem papieru
   'Paper drags: done': 'Papier zahacza: gotowe'
   Parameters: Parametry
@@ -3951,6 +3954,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: Brakuje części wtyczki. Zainstaluj wtyczkę ponownie.
   Part, hotend, and auxiliary fan speeds: Prędkości wentylatorów modelu, hotendu i pomocniczego
   Partial…: Częściowo…
+  Parts printed in the accent color: Części wydrukowane w kolorze akcentu
+  Parts printed in the main color: Części wydrukowane w kolorze głównym
   Pass: Przejście
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: Przekaż brakujący parametr z początkowego G-code slicera albo nadaj mu wartość domyślną w makrze.
   Pass {}: Przebieg {}
@@ -5589,6 +5594,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Zmiana zadziała po restarcie Klippera. Firmware Klipper zostanie zrestartowany. Trwające operacje zostaną przerwane.
   'The change was not applied: the current settings could not be saved for a revert.': 'Zmiany nie zastosowano: nie udało się zapisać bieżących ustawień do przywrócenia.'
+  The colors this head was printed in: Kolory, w jakich wydrukowano tę głowicę
   The colors this unit was printed in: Kolory, w jakich wydrukowano tę jednostkę
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : Konfiguracja dołącza lub otwiera nieistniejący plik, często linię include pozostawioną przez usuniętą wtyczkę. Komunikat Klippera podaje nazwę pliku.

@@ -675,6 +675,7 @@
   <translation tag="Board &apos;{1}&apos; restarted on its own" zh="主板 &apos;{1}&apos; 自行重启"/>
   <translation tag="Board firmware does not match" zh="主板固件不匹配"/>
   <translation tag="Board firmware needs updating" zh="主板固件需要更新"/>
+  <translation tag="Body" zh="主体"/>
   <translation tag="Body text supports longer guidance while staying readable." zh="正文支持更长的说明同时保持可读性。"/>
   <translation tag="Bold" zh="加粗"/>
   <translation tag="Border Opacity" zh="边框不透明度"/>
@@ -3647,7 +3648,9 @@
   <translation tag="Pairing failed" zh="配对失败"/>
   <translation tag="Pairing..." zh="正在配对..."/>
   <translation tag="Panel Usage" zh="面板使用情况"/>
+  <translation tag="Panels and Clips" zh="面板和夹子"/>
   <translation tag="Panels and Corners" zh="面板和角块"/>
+  <translation tag="Panels, clips and covers" zh="面板、夹子和盖板"/>
   <translation tag="Paper Test Calibration" zh="纸张测试校准"/>
   <translation tag="Paper drags: done" zh="纸有阻力：完成"/>
   <translation tag="Parameters" zh="参数"/>
@@ -3664,6 +3667,8 @@
   <translation tag="Part of the plugin is missing. Reinstall the plugin." zh="插件缺少一部分。请重新安装插件。"/>
   <translation tag="Part, hotend, and auxiliary fan speeds" zh="零件、热端与辅助风扇速度"/>
   <translation tag="Partial…" zh="部分…"/>
+  <translation tag="Parts printed in the accent color" zh="以强调色打印的部件"/>
+  <translation tag="Parts printed in the main color" zh="以主色打印的部件"/>
   <translation tag="Pass" zh="轮次"/>
   <translation tag="Pass the missing parameter from the slicer&apos;s start G-code, or give it a default in the macro." zh="请在切片软件的起始 G-code 中传入缺少的参数，或在宏中为其设置默认值。"/>
   <translation tag="Pass {}" zh="第 {} 轮"/>
@@ -5238,6 +5243,7 @@
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." zh="腔体循环风扇已开启，但读不到转速。"/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." zh="更改在 Klipper 重启后生效。将重启 Klipper 固件。所有正在进行的操作将被中断。"/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." zh="未应用更改：无法保存当前设置以便还原。"/>
+  <translation tag="The colors this head was printed in" zh="这个工具头打印时使用的颜色"/>
   <translation tag="The colors this unit was printed in" zh="这台设备打印时使用的颜色"/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." zh="配置包含或打开了一个不存在的文件，通常是已移除插件留下的 include 行。Klipper 的消息中注明了该文件。"/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." zh="配置中指定了引脚 &apos;{1}&apos;，但主板 &apos;{2}&apos; 没有该引脚。"/>

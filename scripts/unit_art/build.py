@@ -112,6 +112,61 @@ def optimize_png(png_path):
         png_path.write_bytes(buf.getvalue())
 
 
+def own_region_pixels(base_path, regions):
+    """Give each pixel a layer's color regions share to one region, and fill it whole where that region owns it.
+
+    The runtime lays a region's fill over the baked layer, so a pixel the mask covers only partly keeps part of the
+    baked color. The masks are clipped to the layer's antialiased outline, so every edge pixel of a part, on the
+    silhouette, at a seam between its own polygons or against a part in front of it, would keep a line of the baked
+    color under any pick. A pixel where the regions make up at least half of what the layer draws goes to the region
+    with the most of it, as a full mask with its shading taken back out of the coverage; the other regions give it up,
+    so two fills never stack. A pixel mostly of another part keeps its partial mask, and one the layer leaves empty
+    takes no fill. base_path is the layer's own
+    PNG, regions a list of (mask path, shade path); only real renders are rewritten."""
+    from PIL import Image  # the bake's one dependency beyond rsvg-convert
+
+    paths = [base_path] + [p for pair in regions for p in pair]
+    if not regions or not all(Path(p).read_bytes().startswith(b"\x89PNG") for p in paths):
+        return
+    with Image.open(base_path) as base:
+        drawn = list(base.convert("RGBA").getchannel("A").tobytes())
+    masks, shades = [], []
+    for mask_path, shade_path in regions:
+        with Image.open(mask_path) as m, Image.open(shade_path) as sh:
+            masks.append(m.convert("RGBA"))
+            shades.append(sh.convert("RGBA"))
+    size = masks[0].size
+    alpha = [list(m.getchannel("A").tobytes()) for m in masks]
+    shade = [list(sh.getchannel("A").tobytes()) for sh in shades]
+    for i, a in enumerate(drawn):
+        values = [m[i] for m in alpha]
+        total = sum(values)
+        if total == 0:
+            continue
+        if a == 0:
+            # Past the layer's outline a fill would paint where nothing is drawn.
+            for k in range(len(regions)):
+                alpha[k][i] = 0
+                shade[k][i] = 0
+            continue
+        owner = values.index(max(values))
+        for k in range(len(regions)):
+            if k != owner:
+                alpha[k][i] = 0
+                shade[k][i] = 0
+        if 2 * min(total, a) >= a:
+            share = values[owner]
+            shade[owner][i] = min(255, round(shade[owner][i] * 255 / share))
+            alpha[owner][i] = 255
+    for (mask_path, shade_path), m, sh, a_mask, a_shade in zip(regions, masks, shades, alpha, shade):
+        for img, channel, path in ((m, a_mask, mask_path), (sh, a_shade, shade_path)):
+            out = Image.new("L", size)
+            out.putdata(channel)
+            img.putalpha(out)
+            img.save(path)
+            optimize_png(Path(path))
+
+
 def rsvg_render(svg_text, width, png_path):
     svg_path = png_path.with_suffix(".svg")
     svg_path.write_text(svg_text)
@@ -373,11 +428,14 @@ def _bake_layers(unit_id, draw, target, lane_count, render, has_carriage):
                     stale.unlink()
         regions = {}
         for depth in kit.UNIT_COLOR_DEPTHS:
+            owned = []
             for region in scene.regions(depth):
                 stem = f"{tier}_{depth}_{region}"
                 render(scene.region_color_svg(depth, region, width), width, target / f"{stem}.png")
                 render(scene.region_shade_svg(depth, region, width), width, target / f"{stem}_shade.png")
                 regions[f"{depth}_{region}"] = {"color": f"{stem}.png", "shade": f"{stem}_shade.png"}
+                owned.append((target / f"{stem}.png", target / f"{stem}_shade.png"))
+            own_region_pixels(target / f"{tier}_{depth}.png", owned)
         if regions:
             manifest["tiers"][tier]["regions"] = regions
         if tier == "full" and scene.spools_turn():
@@ -627,7 +685,8 @@ def _head_frame(head):
 
 
 def bake_head(head, out_dir, render=rsvg_render):
-    """One head at each tier: its body, and the nozzle's tint and shade masks."""
+    """One head at each tier: its body, the nozzle's tint and shade masks, and a printed head's
+    color region masks."""
     target = Path(out_dir) / head.id
     target.mkdir(parents=True, exist_ok=True)
     frame = _head_frame(head)
@@ -641,7 +700,36 @@ def bake_head(head, out_dir, render=rsvg_render):
         render(scene.lane_color_svg(0, width), width, target / names["tint"])
         render(scene.lane_shade_svg(0, width), width, target / names["shade"])
         manifest["tiers"][tier] = {"width": width, "height": height, **names}
+        # A head is one layer, so its regions bake at the back depth, named as a unit's are:
+        # <tier>_back_<region>.png and its _shade.png. Masks of a region it no longer paints go.
+        for stale in target.glob(f"{tier}_back_*.png"):
+            stale.unlink()
+        regions = {}
+        owned = []
+        for region in scene.regions("back"):
+            stem = f"{tier}_back_{region}"
+            render(scene.region_color_svg("back", region, width), width, target / f"{stem}.png")
+            render(scene.region_shade_svg("back", region, width), width, target / f"{stem}_shade.png")
+            regions[f"back_{region}"] = {"color": f"{stem}.png", "shade": f"{stem}_shade.png"}
+            owned.append((target / f"{stem}.png", target / f"{stem}_shade.png"))
+        own_region_pixels(target / names["back"], owned)
+        if regions:
+            manifest["tiers"][tier]["regions"] = regions
     (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def head_color_regions(head):
+    """ToolheadArt::color_regions and color_defaults: the region masks both tiers of the head
+    bake and each region's color, in UNIT_COLOR_REGIONS order. Tiers that differ are refused."""
+    found = set()
+    for tier in HEAD_TIER_HEIGHT:
+        scene = kit.Scene(kit.ART_CAMERA)
+        head.draw_art(scene, tier)
+        bits = scene.color_regions()
+        found.add((bits, scene.region_bases() if bits else ()))
+    if len(found) != 1:
+        raise ValueError(f"{head.id}: its color regions differ between tiers: {sorted(found)}")
+    return found.pop()
 
 
 def generate_head_table(heads):
@@ -660,9 +748,12 @@ def generate_head_table(heads):
     for head in heads:
         frame = _head_frame(head)
         height = frame.world_height * head.size / HEAD_REFERENCE_HEIGHT
+        regions, bases = head_color_regions(head)
+        # A stock head leaves its region fields at their defaults.
+        colors = f", 0x{regions:02x}, {region_defaults(bases)}" if regions else ""
         out.append(
             f'    {{ToolheadStyle::{head.style}, "{head.id}", {frame.aspect:.4f}f, {frame.tip_x:.4f}f, {frame.tip_y:.4f}f, '
-            f"{height:.4f}f, {frame.entry_x:.4f}f, {frame.entry_y:.4f}f}},"
+            f"{height:.4f}f, {frame.entry_x:.4f}f, {frame.entry_y:.4f}f{colors}}},"
         )
     out += ["};", f"const int kToolheadArtCount = {len(heads)};", "", "} // namespace helix::ui", ""]
     return "\n".join(out)

@@ -6,6 +6,7 @@
 
 #include "lvgl/lvgl.h"
 #include "toolhead_style.h"
+#include "unit_colors.h"
 
 #include <cstdint>
 #include <optional>
@@ -22,6 +23,11 @@ struct ToolheadArt {
     float height; ///< drawn height as a share of the nominal height, so heads keep their real sizes
     float entry_x; ///< the filament entry's column, as a share of the width
     float entry_y; ///< the filament entry's row, as a share of the height
+    /// The region masks a printed head bakes (unit_color_mask_bit, at UnitArtDepth::Back): its
+    /// body is one layer. 0 for a stock head, which keeps its real colors.
+    uint8_t color_regions = 0;
+    /// Each region's color in the drawing, 0xRRGGBB in UnitColorRegion order; 0 where none.
+    uint32_t color_defaults[3] = {};
 };
 extern const ToolheadArt kToolheadArt[];
 extern const int kToolheadArtCount;
@@ -48,9 +54,11 @@ ToolheadArtPoint toolhead_art_entry(const ToolheadArt& art, int32_t cx, int32_t 
 void toolhead_art_compose(uint8_t* body, const uint8_t* mask, const uint8_t* shade, int32_t w,
                           int32_t h, lv_color_t tint);
 
-/// Draws @p style's art as one image. False when the style has none or its files cannot load.
+/// Draws @p style's art as one image, its color regions filled with @p colors where the head
+/// bakes them (unit_color_layers). False when the style has none or its files cannot load.
 bool draw_toolhead_art(lv_layer_t* layer, ToolheadStyle style, int32_t cx, int32_t nozzle_y,
-                       std::optional<lv_color_t> filament, int32_t scale, lv_opa_t opa);
+                       std::optional<lv_color_t> filament, int32_t scale, lv_opa_t opa,
+                       const UnitColors& colors = {});
 
 /// How many images have been composed since start; a redraw of a known head adds none.
 unsigned toolhead_art_build_count();

@@ -791,44 +791,63 @@ void SettingsManager::set_ams_unit_drawing(const std::string& unit_identity,
     config->save();
 }
 
-// A unit's picked colors, per printer: {"<unit identity>": {"main": "#RRGGBB", ...}}.
+// Picked colors, per printer, under one key per kind of drawing:
+// {"<unit identity or extruder>": {"main": "#RRGGBB", ...}}.
 namespace {
 constexpr const char* kAmsUnitColorsKey = "ams/unit_colors";
-} // namespace
+constexpr const char* kToolheadColorsKey = "appearance/toolhead_colors";
 
-helix::UnitColors SettingsManager::get_ams_unit_colors(const std::string& unit_identity) const {
+helix::UnitColors picked_colors(const char* key, const std::string& id) {
     Config* config = Config::get_instance();
-    if (!config || unit_identity.empty()) {
+    if (!config || id.empty()) {
         return {};
     }
-    const json all = config->get<json>(config->df() + kAmsUnitColorsKey, json::object());
+    const json all = config->get<json>(config->df() + key, json::object());
     if (!all.is_object()) {
         return {};
     }
-    const auto it = all.find(unit_identity);
+    const auto it = all.find(id);
     return it == all.end() ? helix::UnitColors{} : helix::unit_colors_from_json(*it);
 }
 
-void SettingsManager::set_ams_unit_colors(const std::string& unit_identity,
-                                          const helix::UnitColors& colors) {
+void save_picked_colors(const char* key, const std::string& id, const helix::UnitColors& colors) {
     Config* config = Config::get_instance();
-    if (!config || unit_identity.empty()) {
+    if (!config || id.empty()) {
         return;
     }
-    const std::string path = config->df() + kAmsUnitColorsKey;
+    const std::string path = config->df() + key;
     json all = config->get<json>(path, json::object());
     if (!all.is_object()) {
         all = json::object();
     }
     if (colors.empty()) {
-        all.erase(unit_identity);
+        all.erase(id);
     } else {
-        all[unit_identity] = helix::unit_colors_to_json(colors);
+        all[id] = helix::unit_colors_to_json(colors);
     }
-    spdlog::info("[SettingsManager] set_ams_unit_colors({}, {})", unit_identity,
-                 colors.empty() ? std::string("baked") : all[unit_identity].dump());
+    spdlog::info("[SettingsManager] {}[{}] = {}", key, id,
+                 colors.empty() ? std::string("baked") : all[id].dump());
     config->set<json>(path, all);
     config->save();
+}
+} // namespace
+
+helix::UnitColors SettingsManager::get_ams_unit_colors(const std::string& unit_identity) const {
+    return picked_colors(kAmsUnitColorsKey, unit_identity);
+}
+
+void SettingsManager::set_ams_unit_colors(const std::string& unit_identity,
+                                          const helix::UnitColors& colors) {
+    save_picked_colors(kAmsUnitColorsKey, unit_identity, colors);
+}
+
+helix::UnitColors SettingsManager::get_toolhead_colors(const std::string& extruder) const {
+    return picked_colors(kToolheadColorsKey, extruder);
+}
+
+void SettingsManager::set_toolhead_colors(const std::string& extruder,
+                                          const helix::UnitColors& colors) {
+    save_picked_colors(kToolheadColorsKey, extruder, colors);
 }
 
 // Print cost: prices are global ("/print_cost"), the printer's watts are per printer.

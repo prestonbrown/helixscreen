@@ -711,6 +711,7 @@ translations:
   Board '{1}' restarted on its own: Platine '{1}' hat sich selbst neu gestartet
   Board firmware does not match: 'Platinen-Firmware passt nicht'
   Board firmware needs updating: Platinen-Firmware muss aktualisiert werden
+  Body: 'Gehäuse'
   Body text supports longer guidance while staying readable.: Fließtext unterstützt längere Anleitungen bei guter Lesbarkeit.
   Bold: Fett
   Border Opacity: Rahmendeckkraft
@@ -3791,7 +3792,9 @@ translations:
   Pairing failed: Kopplung fehlgeschlagen
   Pairing...: Kopplung...
   Panel Usage: Panel-Nutzung
+  Panels and Clips: 'Paneele und Clips'
   Panels and Corners: 'Paneele und Ecken'
+  Panels, clips and covers: 'Paneele, Clips und Abdeckungen'
   Paper Test Calibration: Papiertest-Kalibrierung
   'Paper drags: done': "Papier schleift: fertig"
   Parameters: Parameter
@@ -3808,6 +3811,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: "Ein Teil des Plugins fehlt. Installiere das Plugin neu."
   Part, hotend, and auxiliary fan speeds: 'Bauteil-, Hotend- und Zusatzlüftergeschwindigkeiten'
   Partial…: Teilweise…
+  Parts printed in the accent color: 'Teile, die in der Akzentfarbe gedruckt sind'
+  Parts printed in the main color: 'Teile, die in der Hauptfarbe gedruckt sind'
   Pass: "Durchgang"
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: Den fehlenden Parameter aus dem Start-G-Code des Slicers übergeben oder ihm im Makro einen Standardwert geben.
   Pass {}: "Durchgang {}"
@@ -5416,6 +5421,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Die Änderung wird wirksam, nachdem Klipper neu gestartet wurde. Klipper-Firmware wird neu gestartet. Aktive Vorgänge werden unterbrochen.
   'The change was not applied: the current settings could not be saved for a revert.': 'Die Änderung wurde nicht angewendet: Die aktuellen Einstellungen konnten nicht für eine Rücksetzung gespeichert werden.'
+  The colors this head was printed in: 'Die Farben, in denen dieser Werkzeugkopf gedruckt wurde'
   The colors this unit was printed in: 'Die Farben, in denen diese Einheit gedruckt wurde'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : Die Konfiguration bindet eine Datei ein oder öffnet eine, die nicht vorhanden ist, oft die Include-Zeile eines entfernten Plugins. Klippers Meldung nennt die Datei.

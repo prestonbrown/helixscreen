@@ -9,6 +9,7 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_settings_toolhead.h"
+#include "ui_swatch.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/modal_answer.h"
@@ -26,6 +27,7 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
+#include "unit_colors.h"
 
 #include <algorithm>
 #include <array>
@@ -376,4 +378,79 @@ TEST_CASE_METHOD(
     state.set_klippy_state_sync(klippy_before);
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+/// The configured style and head colors for one case, put back on the way out.
+struct HeadLook {
+    explicit HeadLook(helix::ToolheadStyle style) {
+        SettingsManager::instance().set_toolhead_style(style);
+        SettingsManager::instance().set_toolhead_colors("extruder", {});
+    }
+    ~HeadLook() {
+        SettingsManager::instance().set_toolhead_colors("extruder", {});
+        SettingsManager::instance().set_toolhead_style(helix::ToolheadStyle::AUTO);
+    }
+};
+
+lv_obj_t* in_head(const char* head, const char* name) {
+    lv_obj_t* card = lv_obj_find_by_name(lv_screen_active(), head);
+    return card ? lv_obj_find_by_name(card, name) : nullptr;
+}
+
+bool shown(lv_obj_t* obj) {
+    return obj && !lv_obj_is_hidden(obj);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: a printed head offers its colors, one swatch per region",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    CHECK(shown(in_head("head_0", "colors_row")));
+    CHECK(shown(in_head("head_0", "color_main_row")));
+    CHECK(shown(in_head("head_0", "color_accent_row")));
+    // The Stealthburner paints no panels.
+    CHECK_FALSE(shown(in_head("head_0", "color_panels_row")));
+}
+
+TEST_CASE_METHOD(ToolheadFixture, "toolhead settings: a stock head has no colors to pick",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::BAMBU);
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    REQUIRE(in_head("head_0", "colors_row") != nullptr);
+    CHECK_FALSE(shown(in_head("head_0", "colors_row")));
+    CHECK_FALSE(shown(in_head("head_0", "color_main_row")));
+    CHECK_FALSE(shown(in_head("head_0", "color_accent_row")));
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "toolhead settings: a preset saves the head's colors and its swatches follow",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    const auto pick = [](int option) {
+        lv_obj_t* row = in_head("head_0", "colors_row");
+        lv_obj_t* dd = row ? lv_obj_find_by_name(row, "dropdown") : nullptr;
+        REQUIRE(dd != nullptr);
+        lv_dropdown_set_selected(dd, static_cast<uint32_t>(option));
+        lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const helix::UnitColorPreset& preset = helix::unit_color_presets().front();
+    pick(1);
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder") == preset.colors());
+    lv_obj_t* swatch = in_head("head_0", "color_accent_swatch");
+    REQUIRE(swatch != nullptr);
+    CHECK(lv_color_to_u32(helix::ui::swatch_color_of(swatch)) ==
+          lv_color_to_u32(lv_color_hex(preset.accent)));
+    lv_obj_t* row = in_head("head_0", "colors_row");
+    CHECK(lv_dropdown_get_selected(lv_obj_find_by_name(row, "dropdown")) == 1);
+
+    // Original returns the head to the drawing's own colors.
+    pick(0);
+    CHECK(SettingsManager::instance().get_toolhead_colors("extruder").empty());
 }

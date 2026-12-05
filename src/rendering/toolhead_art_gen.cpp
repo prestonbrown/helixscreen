@@ -7,17 +7,17 @@
 namespace helix::ui {
 
 const ToolheadArt kToolheadArt[] = {
-    {ToolheadStyle::STEALTHBURNER, "stealthburner", 0.6364f, 0.3326f, 0.9602f, 0.9775f, 0.4625f, 0.0876f},
-    {ToolheadStyle::MINI_STEALTHBURNER, "mini_stealthburner", 0.6717f, 0.4089f, 0.9290f, 0.9498f, 0.4692f, 0.0986f},
-    {ToolheadStyle::DRAGONBURNER, "dragonburner", 0.5424f, 0.3910f, 0.9892f, 1.0703f, 0.5307f, 0.0680f},
-    {ToolheadStyle::A4T, "a4t", 0.6192f, 0.4110f, 0.9589f, 0.9310f, 0.4542f, 0.0161f},
-    {ToolheadStyle::ANTHEAD, "anthead", 0.5389f, 0.3964f, 0.9392f, 1.0422f, 0.5033f, 0.0038f},
-    {ToolheadStyle::JABBERWOCKY, "jabberwocky", 0.4592f, 0.3736f, 0.9809f, 1.2387f, 0.4547f, 0.2839f},
+    {ToolheadStyle::STEALTHBURNER, "stealthburner", 0.6364f, 0.3326f, 0.9602f, 0.9775f, 0.4625f, 0.0876f, 0x03, {0x313235, 0xdc2e2e, 0x000000}},
+    {ToolheadStyle::MINI_STEALTHBURNER, "mini_stealthburner", 0.6717f, 0.4089f, 0.9290f, 0.9498f, 0.4692f, 0.0986f, 0x02, {0x000000, 0xfd4242, 0x000000}},
+    {ToolheadStyle::DRAGONBURNER, "dragonburner", 0.5424f, 0.3910f, 0.9892f, 1.0703f, 0.5307f, 0.0680f, 0x03, {0x3d3e43, 0xe34047, 0x000000}},
+    {ToolheadStyle::A4T, "a4t", 0.6192f, 0.4110f, 0.9589f, 0.9310f, 0.4542f, 0.0161f, 0x03, {0x4d4e53, 0xe2ca53, 0x000000}},
+    {ToolheadStyle::ANTHEAD, "anthead", 0.5389f, 0.3964f, 0.9392f, 1.0422f, 0.5033f, 0.0038f, 0x07, {0xd147e9, 0x727880, 0x575c63}},
+    {ToolheadStyle::JABBERWOCKY, "jabberwocky", 0.4592f, 0.3736f, 0.9809f, 1.2387f, 0.4547f, 0.2839f, 0x07, {0xffad42, 0xd1d5d9, 0x339ce3}},
     {ToolheadStyle::BAMBU, "bambu", 0.6543f, 0.3375f, 0.9714f, 0.9623f, 0.5203f, 0.1067f},
     {ToolheadStyle::CREALITY_K1, "creality_k1", 0.7671f, 0.4345f, 0.9469f, 0.8272f, 0.6149f, 0.0799f},
     {ToolheadStyle::CREALITY_K2, "creality_k2", 0.5569f, 0.3320f, 0.9939f, 1.1305f, 0.4347f, 0.1035f},
     {ToolheadStyle::ENDER3, "ender3", 0.7796f, 0.4345f, 0.9623f, 0.8140f, 0.5479f, 0.0872f},
-    {ToolheadStyle::XOL, "xol", 0.6039f, 0.3694f, 0.9342f, 0.9338f, 0.3838f, 0.0424f},
+    {ToolheadStyle::XOL, "xol", 0.6039f, 0.3694f, 0.9342f, 0.9338f, 0.3838f, 0.0424f, 0x03, {0x2d2e32, 0xf3c31d, 0x000000}},
     {ToolheadStyle::SNAPMAKER_U1, "snapmaker_u1", 0.7286f, 0.3757f, 0.9485f, 1.0756f, 0.6501f, 0.0732f},
     {ToolheadStyle::FLASHFORGE_AD5, "flashforge_ad5", 0.6127f, 0.3908f, 0.9910f, 0.9366f, 0.5316f, 0.0489f},
     {ToolheadStyle::FLASHFORGE_CREATOR5, "flashforge_creator5", 0.8679f, 0.7962f, 0.9952f, 1.0195f, 0.7780f, 0.1360f},
@@ -25,7 +25,7 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::ARTILLERY_M1, "artillery_m1", 0.7136f, 0.3440f, 0.9846f, 1.0335f, 0.4636f, 0.1120f},
     {ToolheadStyle::QIDI, "qidi", 0.5807f, 0.3123f, 0.9860f, 0.9637f, 0.4636f, 0.1172f},
     {ToolheadStyle::SOVOL_SV08, "sovol_sv08", 0.7200f, 0.3640f, 0.9630f, 0.9819f, 0.4401f, 0.1030f},
-    {ToolheadStyle::MEDUSAHC, "medusahc", 0.5812f, 0.3103f, 0.9942f, 1.1468f, 0.4488f, 0.0172f},
+    {ToolheadStyle::MEDUSAHC, "medusahc", 0.5812f, 0.3103f, 0.9942f, 1.1468f, 0.4488f, 0.0172f, 0x07, {0x3b4181, 0xbcbcbc, 0x838281}},
 };
 const int kToolheadArtCount = 19;
 

@@ -675,6 +675,7 @@
   <translation tag="Board &apos;{1}&apos; restarted on its own" de="Platine &apos;{1}&apos; hat sich selbst neu gestartet"/>
   <translation tag="Board firmware does not match" de="Platinen-Firmware passt nicht"/>
   <translation tag="Board firmware needs updating" de="Platinen-Firmware muss aktualisiert werden"/>
+  <translation tag="Body" de="Gehäuse"/>
   <translation tag="Body text supports longer guidance while staying readable." de="Fließtext unterstützt längere Anleitungen bei guter Lesbarkeit."/>
   <translation tag="Bold" de="Fett"/>
   <translation tag="Border Opacity" de="Rahmendeckkraft"/>
@@ -3647,7 +3648,9 @@
   <translation tag="Pairing failed" de="Kopplung fehlgeschlagen"/>
   <translation tag="Pairing..." de="Kopplung..."/>
   <translation tag="Panel Usage" de="Panel-Nutzung"/>
+  <translation tag="Panels and Clips" de="Paneele und Clips"/>
   <translation tag="Panels and Corners" de="Paneele und Ecken"/>
+  <translation tag="Panels, clips and covers" de="Paneele, Clips und Abdeckungen"/>
   <translation tag="Paper Test Calibration" de="Papiertest-Kalibrierung"/>
   <translation tag="Paper drags: done" de="Papier schleift: fertig"/>
   <translation tag="Parameters" de="Parameter"/>
@@ -3664,6 +3667,8 @@
   <translation tag="Part of the plugin is missing. Reinstall the plugin." de="Ein Teil des Plugins fehlt. Installiere das Plugin neu."/>
   <translation tag="Part, hotend, and auxiliary fan speeds" de="Bauteil-, Hotend- und Zusatzlüftergeschwindigkeiten"/>
   <translation tag="Partial…" de="Teilweise…"/>
+  <translation tag="Parts printed in the accent color" de="Teile, die in der Akzentfarbe gedruckt sind"/>
+  <translation tag="Parts printed in the main color" de="Teile, die in der Hauptfarbe gedruckt sind"/>
   <translation tag="Pass" de="Durchgang"/>
   <translation tag="Pass the missing parameter from the slicer&apos;s start G-code, or give it a default in the macro." de="Den fehlenden Parameter aus dem Start-G-Code des Slicers übergeben oder ihm im Makro einen Standardwert geben."/>
   <translation tag="Pass {}" de="Durchgang {}"/>
@@ -5238,6 +5243,7 @@
   <translation tag="The chamber&apos;s circulation fan is on but reads no speed." de="Der Umluftlüfter der Kammer ist an, meldet aber keine Drehzahl."/>
   <translation tag="The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted." de="Die Änderung wird wirksam, nachdem Klipper neu gestartet wurde. Klipper-Firmware wird neu gestartet. Aktive Vorgänge werden unterbrochen."/>
   <translation tag="The change was not applied: the current settings could not be saved for a revert." de="Die Änderung wurde nicht angewendet: Die aktuellen Einstellungen konnten nicht für eine Rücksetzung gespeichert werden."/>
+  <translation tag="The colors this head was printed in" de="Die Farben, in denen dieser Werkzeugkopf gedruckt wurde"/>
   <translation tag="The colors this unit was printed in" de="Die Farben, in denen diese Einheit gedruckt wurde"/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." de="Die Konfiguration bindet eine Datei ein oder öffnet eine, die nicht vorhanden ist, oft die Include-Zeile eines entfernten Plugins. Klippers Meldung nennt die Datei."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." de="Die Konfiguration nennt den Pin &apos;{1}&apos;, den die Platine &apos;{2}&apos; nicht hat."/>

@@ -105,7 +105,7 @@ struct ArtData {
     int carriage_gate = 0;
     bool carriage_placed = false;
 
-    /// The user's unit colors the layers were built with (region_layers_key); 0 for none.
+    /// The user's unit colors the layers were built with (unit_color_layers_key); 0 for none.
     uint64_t built_colors = 0;
 };
 

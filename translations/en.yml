@@ -714,6 +714,7 @@ translations:
   Board '{1}' restarted on its own: Board '{1}' restarted on its own
   Board firmware does not match: Board firmware does not match
   Board firmware needs updating: Board firmware needs updating
+  Body: Body
   Body text supports longer guidance while staying readable.: Body text supports longer guidance while staying readable.
   Bold: Bold
   Border Opacity: Border Opacity
@@ -3766,7 +3767,9 @@ translations:
   Pairing failed: Pairing failed
   Pairing...: Pairing...
   Panel Usage: Panel Usage
+  Panels and Clips: Panels and Clips
   Panels and Corners: Panels and Corners
+  Panels, clips and covers: Panels, clips and covers
   Paper Test Calibration: Paper Test Calibration
   'Paper drags: done': 'Paper drags: done'
   Parameters: Parameters
@@ -3783,6 +3786,8 @@ translations:
   Part of the plugin is missing. Reinstall the plugin.: Part of the plugin is missing. Reinstall the plugin.
   Part, hotend, and auxiliary fan speeds: Part, hotend, and auxiliary fan speeds
   Partial…: Partial…
+  Parts printed in the accent color: Parts printed in the accent color
+  Parts printed in the main color: Parts printed in the main color
   Pass: Pass
   Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.: Pass the missing parameter from the slicer's start G-code, or give it a default in the macro.
   Pass {}: Pass {}
@@ -5383,6 +5388,7 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   'The change was not applied: the current settings could not be saved for a revert.': 'The change was not applied: the current settings could not be saved for a revert.'
+  The colors this head was printed in: The colors this head was printed in
   The colors this unit was printed in: The colors this unit was printed in
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.

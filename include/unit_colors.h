@@ -85,6 +85,15 @@ int unit_color_option(const UnitColors& colors);
 /// for Custom, which saves nothing until a swatch changes, and past the menu.
 std::optional<UnitColors> unit_colors_for_option(int option);
 
+/// The Colors menu's options as a dropdown lists them, translated: Original, each preset, Custom.
+std::string unit_color_options_text();
+
+/// What a swatch pick of @p rgb for @p region saves: @p picked with that region set, the others
+/// as they were. nullopt when the region already shows @p rgb (unit_colors_shown of @p picked
+/// over @p baked), since that changes nothing.
+std::optional<UnitColors> unit_colors_with_pick(const UnitColors& picked, const UnitColors& baked,
+                                                UnitColorRegion region, uint32_t rgb);
+
 /// What a part baked in @p baked shows when the user picks @p picked for its region, whose
 /// drawing color is @p region_color: the pick at the part's lightness against the region's
 /// color. The bake shades a region's masks by the same rule (scripts/unit_art/kit.py#region_gray).
@@ -132,5 +141,9 @@ struct UnitColorLayer {
 /// @p colors, back layers first, each depth in region order. Empty when the drawing bakes no
 /// masks or the user set no color for any it bakes, so the drawing stays as baked.
 std::vector<UnitColorLayer> unit_color_layers(uint8_t baked_masks, const UnitColors& colors);
+
+/// @p layers' depths, regions and colors folded into one key, so a drawing built with one set
+/// of fills tells itself from another; 0 for none.
+uint64_t unit_color_layers_key(const std::vector<UnitColorLayer>& layers);
 
 } // namespace helix

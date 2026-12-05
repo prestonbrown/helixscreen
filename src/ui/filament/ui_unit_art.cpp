@@ -89,20 +89,6 @@ lv_obj_t* add_tint_layer(lv_obj_t* art, const std::string& path, const std::stri
     return image;
 }
 
-/// Fold the region layers' depths, regions and colors into one key; 0 for none.
-uint64_t region_layers_key(const std::vector<UnitColorLayer>& regions) {
-    if (regions.empty())
-        return 0;
-    uint64_t key = 1469598103934665603ull;
-    for (const UnitColorLayer& layer : regions) {
-        key = (key ^
-               (static_cast<uint64_t>(layer.depth) << 8 | static_cast<uint64_t>(layer.region))) *
-              kFnvPrime;
-        key = (key ^ static_cast<uint64_t>(layer.color)) * kFnvPrime;
-    }
-    return key;
-}
-
 /// Stack the region layers at @p depth: each region's mask filled with the user's color, then
 /// its shading, so the color reads with the drawing's light.
 void add_region_layers(lv_obj_t* layers, const std::string& base,
@@ -246,7 +232,7 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
     }
     data->built_id = shell->id;
     data->built_lanes = lane_count;
-    data->built_colors = region_layers_key(regions);
+    data->built_colors = unit_color_layers_key(regions);
 }
 
 namespace {
@@ -906,7 +892,7 @@ void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index,
     const int lane_count = static_cast<int>(lanes.size());
     const std::vector<UnitColorLayer> regions =
         unit_color_layers(shell->color_regions, unit_art_colors(unit));
-    const uint64_t colors_key = region_layers_key(regions);
+    const uint64_t colors_key = unit_color_layers_key(regions);
     if (data->built_id != shell->id || data->built_lanes != lane_count ||
         data->built_colors != colors_key)
         build_layers(art, data, shell, lane_count, regions);
