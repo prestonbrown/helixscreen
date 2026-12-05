@@ -46,9 +46,11 @@ std::optional<double> number_member(const json& object, const char* key) {
 }
 
 bool lists_string(const json& array, const char* value) {
-    return std::any_of(array.begin(), array.end(), [value](const json& entry) {
-        return entry.is_string() && entry.get<std::string>() == value;
+    bool listed = false;
+    helix::json_util::for_each_element(array, [&](const json& entry) {
+        listed = listed || (entry.is_string() && entry.get<std::string>() == value);
     });
+    return listed;
 }
 
 /// The dryer states in which a cycle is under way. Anything the unit does not
@@ -93,20 +95,21 @@ SlotInfo* slot_at(std::vector<AmsUnit>& units, int global_index) {
 
 std::vector<UnitFault> parse_faults(const json& device) {
     std::vector<UnitFault> faults;
-    for (const auto& fault_json : array_member(device, "faults")) {
-        if (!fault_json.is_object()) {
-            continue;
-        }
-        UnitFault fault;
-        fault.severity = string_member(fault_json, "severity");
-        fault.code = string_member(fault_json, "code");
-        fault.text = string_member(fault_json, "text");
-        fault.bay = int_member(fault_json, "bay", -1);
-        fault.clearable = lists_string(array_member(fault_json, "actions"), "clear_fault");
-        if (fault.severity == "stop" || fault.severity == "pause") {
-            faults.push_back(std::move(fault));
-        }
-    }
+    helix::json_util::for_each_element(
+        array_member(device, "faults"), [&](const nlohmann::json& fault_json) {
+            if (!fault_json.is_object()) {
+                return;
+            }
+            UnitFault fault;
+            fault.severity = string_member(fault_json, "severity");
+            fault.code = string_member(fault_json, "code");
+            fault.text = string_member(fault_json, "text");
+            fault.bay = int_member(fault_json, "bay", -1);
+            fault.clearable = lists_string(array_member(fault_json, "actions"), "clear_fault");
+            if (fault.severity == "stop" || fault.severity == "pause") {
+                faults.push_back(std::move(fault));
+            }
+        });
     return faults;
 }
 
@@ -234,64 +237,67 @@ ManagerStatus parse_manager_status(const json& manager) {
     std::set<PathTopology> topologies;
     std::vector<std::string> unit_lanes;
 
-    for (const auto& unit_json : array_member(manager, "units")) {
-        if (!unit_json.is_object()) {
-            continue;
-        }
-        AmsUnit unit;
-        unit.unit_index = static_cast<int>(out.units.size());
-        unit.name = string_member(unit_json, "id", std::to_string(unit.unit_index));
-        unit.display_name = string_member(unit_json, "name", unit.name);
-        unit.first_slot_global_index = out.total_slots;
-        unit.connected = bool_member(unit_json, "connected", true);
-        unit.topology = PathTopology::HUB;
-        // The oams_manager contract publishes no toolhead filament sensor.
-        unit.has_toolhead_sensor = false;
-        const std::string topology = string_member(unit_json, "topology");
-        if (!topology.empty()) {
-            if (auto parsed = topology_from_token(topology)) {
-                unit.topology = *parsed;
-            } else {
-                // Topology only shapes the drawing; slots are addressed by id,
-                // so an unfamiliar shape still loads and unloads correctly.
-                out.unknown_topologies.emplace_back(unit.name, topology);
+    helix::json_util::for_each_element(
+        array_member(manager, "units"), [&](const nlohmann::json& unit_json) {
+            if (!unit_json.is_object()) {
+                return;
             }
-        }
-        topologies.insert(unit.topology);
+            AmsUnit unit;
+            unit.unit_index = static_cast<int>(out.units.size());
+            unit.name = string_member(unit_json, "id", std::to_string(unit.unit_index));
+            unit.display_name = string_member(unit_json, "name", unit.name);
+            unit.first_slot_global_index = out.total_slots;
+            unit.connected = bool_member(unit_json, "connected", true);
+            unit.topology = PathTopology::HUB;
+            // The oams_manager contract publishes no toolhead filament sensor.
+            unit.has_toolhead_sensor = false;
+            const std::string topology = string_member(unit_json, "topology");
+            if (!topology.empty()) {
+                if (auto parsed = topology_from_token(topology)) {
+                    unit.topology = *parsed;
+                } else {
+                    // Topology only shapes the drawing; slots are addressed by id,
+                    // so an unfamiliar shape still loads and unloads correctly.
+                    out.unknown_topologies.emplace_back(unit.name, topology);
+                }
+            }
+            topologies.insert(unit.topology);
 
-        for (const auto& slot_json : array_member(unit_json, "slots")) {
-            if (!slot_json.is_object()) {
-                continue;
+            helix::json_util::for_each_element(
+                array_member(unit_json, "slots"), [&](const nlohmann::json& slot_json) {
+                    if (!slot_json.is_object()) {
+                        return;
+                    }
+                    const int remote_id = int_member(slot_json, "id", -1);
+                    if (remote_id < 0 || remote_to_global.count(remote_id) != 0) {
+                        return;
+                    }
+                    SlotInfo slot;
+                    slot.slot_index =
+                        int_member(slot_json, "bay", static_cast<int>(unit.slots.size()));
+                    slot.global_index = out.total_slots++;
+                    if (bool_member(slot_json, "loaded", false)) {
+                        slot.status = SlotStatus::LOADED;
+                    } else if (bool_member(slot_json, "ready", false)) {
+                        slot.status = SlotStatus::AVAILABLE;
+                    } else {
+                        slot.status = SlotStatus::EMPTY;
+                    }
+                    remote_to_global[remote_id] = slot.global_index;
+                    out.remote_slot_ids.push_back(remote_id);
+                    unit.slots.push_back(std::move(slot));
+                });
+            unit.slot_count = static_cast<int>(unit.slots.size());
+            unit.hub_id = string_member(unit_json, "lane");
+            {
+                const std::string id = string_member(unit_json, "id");
+                char* end = nullptr;
+                const long idx = id.empty() ? -1 : std::strtol(id.c_str(), &end, 10);
+                out.unit_oams_idx.push_back(end && *end == '\0' ? static_cast<int>(idx) : -1);
             }
-            const int remote_id = int_member(slot_json, "id", -1);
-            if (remote_id < 0 || remote_to_global.count(remote_id) != 0) {
-                continue;
-            }
-            SlotInfo slot;
-            slot.slot_index = int_member(slot_json, "bay", static_cast<int>(unit.slots.size()));
-            slot.global_index = out.total_slots++;
-            if (bool_member(slot_json, "loaded", false)) {
-                slot.status = SlotStatus::LOADED;
-            } else if (bool_member(slot_json, "ready", false)) {
-                slot.status = SlotStatus::AVAILABLE;
-            } else {
-                slot.status = SlotStatus::EMPTY;
-            }
-            remote_to_global[remote_id] = slot.global_index;
-            out.remote_slot_ids.push_back(remote_id);
-            unit.slots.push_back(std::move(slot));
-        }
-        unit.slot_count = static_cast<int>(unit.slots.size());
-        unit.hub_id = string_member(unit_json, "lane");
-        {
-            const std::string id = string_member(unit_json, "id");
-            char* end = nullptr;
-            const long idx = id.empty() ? -1 : std::strtol(id.c_str(), &end, 10);
-            out.unit_oams_idx.push_back(end && *end == '\0' ? static_cast<int>(idx) : -1);
-        }
-        unit_lanes.push_back(unit.hub_id);
-        out.units.push_back(std::move(unit));
-    }
+            unit_lanes.push_back(unit.hub_id);
+            out.units.push_back(std::move(unit));
+        });
 
     for (std::size_t u = 0; u < out.units.size(); ++u) {
         out.slot_lanes.insert(out.slot_lanes.end(), out.units[u].slots.size(), unit_lanes[u]);
@@ -310,74 +316,77 @@ ManagerStatus parse_manager_status(const json& manager) {
     }
 
     out.slot_groups.resize(out.remote_slot_ids.size());
-    for (const auto& group_json : array_member(manager, "groups")) {
-        if (!group_json.is_object()) {
-            continue;
-        }
-        Group group;
-        group.name = string_member(group_json, "name");
-        group.lane = string_member(group_json, "lane");
-        if (group.name.empty()) {
-            continue;
-        }
-        for (const auto& member : array_member(group_json, "slots")) {
-            if (!member.is_number_integer()) {
-                continue;
+    helix::json_util::for_each_element(
+        array_member(manager, "groups"), [&](const nlohmann::json& group_json) {
+            if (!group_json.is_object()) {
+                return;
             }
-            auto global = remote_to_global.find(member.get<int>());
-            if (global == remote_to_global.end()) {
-                continue;
+            Group group;
+            group.name = string_member(group_json, "name");
+            group.lane = string_member(group_json, "lane");
+            if (group.name.empty()) {
+                return;
             }
-            group.slots.push_back(global->second);
-            out.slot_groups[static_cast<std::size_t>(global->second)] = group.name;
-        }
-        out.groups.push_back(std::move(group));
-    }
+            helix::json_util::for_each_element(
+                array_member(group_json, "slots"), [&](const nlohmann::json& member) {
+                    if (!member.is_number_integer()) {
+                        return;
+                    }
+                    auto global = remote_to_global.find(member.get<int>());
+                    if (global == remote_to_global.end()) {
+                        return;
+                    }
+                    group.slots.push_back(global->second);
+                    out.slot_groups[static_cast<std::size_t>(global->second)] = group.name;
+                });
+            out.groups.push_back(std::move(group));
+        });
 
     std::set<int> current_slots;
     std::string current_group;
     std::unordered_map<std::string, BufferHealth> lane_fps;
-    for (const auto& lane_json : array_member(manager, "lanes")) {
-        if (!lane_json.is_object()) {
-            continue;
-        }
-        Lane lane;
-        lane.id = string_member(lane_json, "id");
-        auto global = remote_to_global.find(int_member(lane_json, "current_slot", -1));
-        lane.loaded_slot = global != remote_to_global.end() ? global->second : -1;
-        // The lane's filament pressure sensor, 0 (no pressure) to 1 (fully
-        // compressed). It has one spring: it measures compression and never
-        // tension, so a reading under set_point is less compression, not slack
-        // or pull. A manager that publishes no pressure leaves the lane with no
-        // buffer rather than a made-up reading.
-        if (const auto pressure = helix::json_util::read_field<float>(lane_json, "pressure")) {
-            BufferHealth fps;
-            fps.fps_value = fps.smoothed_fps = *pressure;
-            fps.fps_reported = true;
-            fps.compression_only = true;
-            fps.filament_loaded = lane.loaded_slot >= 0;
-            if (const auto set_point =
-                    helix::json_util::read_field<float>(lane_json, "set_point")) {
-                fps.fps_set_point = *set_point;
+    helix::json_util::for_each_element(
+        array_member(manager, "lanes"), [&](const nlohmann::json& lane_json) {
+            if (!lane_json.is_object()) {
+                return;
             }
-            lane_fps[lane.id] = fps;
-        }
-        const std::string state = string_member(lane_json, "state");
-        lane.state = ams_normalize_state_token(state);
-        const AmsAction action = action_from_lane_state(state);
-        if (action == AmsAction::ERROR ||
-            (out.reported_action != AmsAction::ERROR && action != AmsAction::IDLE)) {
-            out.reported_action = action;
-        }
-        if (lane.loaded_slot >= 0) {
-            current_slots.insert(lane.loaded_slot);
-            if (SlotInfo* slot = slot_at(out.units, lane.loaded_slot)) {
-                slot->status = SlotStatus::LOADED;
+            Lane lane;
+            lane.id = string_member(lane_json, "id");
+            auto global = remote_to_global.find(int_member(lane_json, "current_slot", -1));
+            lane.loaded_slot = global != remote_to_global.end() ? global->second : -1;
+            // The lane's filament pressure sensor, 0 (no pressure) to 1 (fully
+            // compressed). It has one spring: it measures compression and never
+            // tension, so a reading under set_point is less compression, not slack
+            // or pull. A manager that publishes no pressure leaves the lane with no
+            // buffer rather than a made-up reading.
+            if (const auto pressure = helix::json_util::read_field<float>(lane_json, "pressure")) {
+                BufferHealth fps;
+                fps.fps_value = fps.smoothed_fps = *pressure;
+                fps.fps_reported = true;
+                fps.compression_only = true;
+                fps.filament_loaded = lane.loaded_slot >= 0;
+                if (const auto set_point =
+                        helix::json_util::read_field<float>(lane_json, "set_point")) {
+                    fps.fps_set_point = *set_point;
+                }
+                lane_fps[lane.id] = fps;
             }
-            current_group = string_member(lane_json, "current_group");
-        }
-        out.lanes.push_back(std::move(lane));
-    }
+            const std::string state = string_member(lane_json, "state");
+            lane.state = ams_normalize_state_token(state);
+            const AmsAction action = action_from_lane_state(state);
+            if (action == AmsAction::ERROR ||
+                (out.reported_action != AmsAction::ERROR && action != AmsAction::IDLE)) {
+                out.reported_action = action;
+            }
+            if (lane.loaded_slot >= 0) {
+                current_slots.insert(lane.loaded_slot);
+                if (SlotInfo* slot = slot_at(out.units, lane.loaded_slot)) {
+                    slot->status = SlotStatus::LOADED;
+                }
+                current_group = string_member(lane_json, "current_group");
+            }
+            out.lanes.push_back(std::move(lane));
+        });
 
     // Faults, environment and dryer, per unit (openams only; klipper_openams
     // publishes no `devices`, so none of them is ever reported there).

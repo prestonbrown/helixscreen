@@ -124,8 +124,8 @@ void AmsBackendOpenAms::on_started() {
                 // The notification carries the status
                 // object; an older one carries less.
                 json status;
-                const auto params = note.find("params");
-                if (params != note.end() && params->is_array() && !params->empty()) {
+                const auto* params = json_util::find_array(note, "params");
+                if (params != nullptr && !params->empty()) {
                     status = (*params)[0];
                 }
                 token.defer("AmsBackendOpenAms::spoolman_status", [this, status]() {
