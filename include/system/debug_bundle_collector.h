@@ -461,11 +461,6 @@ class DebugBundleCollector {
     static nlohmann::json filter_kernel_log(const std::string& text, const std::string& source,
                                             size_t max_lines = kKernelLogMaxLines);
 
-    /// One /dev/kmsg record ("6,339,5140900,-;message") in dmesg's
-    /// "[    5.140900] message" form; "" for a continuation line (public for
-    /// testing).
-    static std::string kmsg_record_to_line(const std::string& record);
-
     /// Newest kill/crash lines kept in `kernel_log.lines`. A single OOM kill
     /// is about four matching lines, so this holds the last several incidents.
     static constexpr size_t kKernelLogMaxLines = 40;

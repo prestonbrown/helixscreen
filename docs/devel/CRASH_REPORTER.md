@@ -91,7 +91,7 @@ A handler that runs on the faulting stack has no room when that stack is what ov
 
 ### Deaths the app cannot record
 
-A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. `read_crash_file()` passes the `kill_*` lines over, so they reach the debug bundle's raw `crash_txt` but not the report JSON (`src/diagnostics/crash_record.cpp#format_kill_record`). An app started without the watchdog (PAXX's own U1 package) gets no such record.
+A crash signal the handler never caught gets a minimal record from `helix-watchdog` (`recorded_by:watchdog`, no backtrace). So does a SIGKILL (the OOM killer, a stop timeout, a `kill -9`) unless the watchdog was asked to stop or the app left the update-restart marker: `name:SIGKILL`, `uptime`, and `kill_*` lines holding only numbers read unprivileged when the watchdog reaps the app (MemTotal/MemAvailable, memory PSI avg10, peak RSS from `wait4`, OOM-kill counter deltas from `/proc/vmstat` and the cgroup's `memory.events`). `kill_cause` names the OOM killer only when one of those counters moved; otherwise it is `unknown`. After an OOM kill the watchdog also reads the kernel log (as `dmesg` does, so it needs root or `dmesg_restrict` off) for the report that ended by killing the app, and records `kill_oom_invoker` (the task whose allocation invoked the OOM killer), `kill_oom_function` (a kworker's work function, else the first call-trace frame past the allocator) and `kill_oom_order`, cut to a plain charset so a task name cannot forge a record line (`src/diagnostics/crash_record.cpp#feed`). `read_crash_file()` reads `kill_cause`, those three and the peak RSS and MemTotal/MemAvailable numbers into the report JSON (`CrashReporter::report_to_json`), and the worker files the kill as one (§ GitHub Issue Format). An app started without the watchdog (PAXX's own U1 package) gets no such record.
 
 ---
 
@@ -311,13 +311,22 @@ When the top frame has no symbol - no map published for that build, or a fault
 inside a shared library - the key falls back to the symbol-less
 `SIGSEGV/0.99.116/0x2a00c8` shape.
 
+A SIGKILL whose `kill_cause` is an OOM kill keys to `OOM/<platform>` instead
+(`oomFingerprint` in `server/crash-worker/src/oom-kill.ts`): it is the machine running
+out of memory, not a defect of a version, so every one on a platform comments on
+one issue, each comment naming its version and the kernel's invoker and order.
+
 Because the key needs the symbol, backtrace resolution runs *before* the
 dedup search, so a duplicate report pays for the symbol fetch and parse as well.
 
 ### GitHub Issue Format
 
 The worker creates issues with:
-- **Title**: `Crash: SIGSEGV in v0.9.16`
+- **Title**: `Crash: SIGSEGV in v0.9.16`; for an OOM kill,
+  `Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3) on snapmaker-u1`,
+  with **Cause**, **Peak RSS** (against MemTotal) and **Available after the kill** rows in the
+  summary table. Each `kill_*` field is checked against the shape the watchdog writes and dropped
+  when it does not fit (`oomKill`).
 - **Labels**: `crash`, `auto-reported`
 - **Body**: Markdown with Crash Summary table, System Info table, Backtrace code block, Log Tail (collapsed)
 

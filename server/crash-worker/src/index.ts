@@ -29,6 +29,7 @@ import {
   addDuplicateComment,
   isKnownRelease,
 } from "./github-app";
+import { oomKill, oomKillSummary, oomPlatform } from "./oom-kill";
 import { resolveBacktrace, symbolMapName } from "./symbol-resolver";
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
 
@@ -279,6 +280,11 @@ function titleField(value: string): string {
  * {@link isVersionShapeValid}.
  */
 export function crashIssueTitle(report: CrashReport): string {
+  const kill = oomKill(report);
+  if (kill) {
+    // Every field in the summary and the platform passed a shape check.
+    return `${oomKillSummary(kill)} on ${oomPlatform(report)}`;
+  }
   const signal = titleField(report.signal_name || `SIG${report.signal}`);
   const version = titleField(report.app_version || "unknown");
 
@@ -596,6 +602,18 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
 | **Uptime** | ${uptime} |
 | **Timestamp** | ${timestamp} |
 `;
+
+  const kill = oomKill(r);
+  if (kill) {
+    md += `| **Cause** | ${oomKillSummary(kill)} |\n`;
+    if (kill.peakRssKb !== undefined && kill.memTotalKb) {
+      const share = ((100 * kill.peakRssKb) / kill.memTotalKb).toFixed(1);
+      md += `| **Peak RSS** | ${kill.peakRssKb} kB of ${kill.memTotalKb} kB (${share}%) |\n`;
+    }
+    if (kill.memAvailableKb !== undefined) {
+      md += `| **Available after the kill** | ${kill.memAvailableKb} kB |\n`;
+    }
+  }
 
   // Fault info (Phase 2)
   if (r.fault_code_name && r.fault_addr) {

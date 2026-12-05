@@ -15,6 +15,7 @@
 #include "platform_table.h"
 #include "printer_state.h"
 #include "system/debug_bundle_collector.h"
+#include "system/kernel_log.h"
 #include "system/log_collector.h"
 #include "system/update_checker.h"
 #include "test_helpers/scoped_env.h"
@@ -2847,11 +2848,11 @@ TEST_CASE("DebugBundleCollector: collect() skips /proc/pagetypeinfo while print_
 
 TEST_CASE("DebugBundleCollector: a /dev/kmsg record reads as a dmesg line", "[debug-bundle]") {
     using helix::DebugBundleCollector;
-    CHECK(DebugBundleCollector::kmsg_record_to_line(
+    CHECK(helix::kernel_log::kmsg_record_to_line(
               "3,812,5000200000,-;Out of memory: Killed process 812 (python3)\n") ==
           "[ 5000.200000] Out of memory: Killed process 812 (python3)");
-    CHECK(DebugBundleCollector::kmsg_record_to_line(" SUBSYSTEM=usb").empty());
-    CHECK(DebugBundleCollector::kmsg_record_to_line("garbage without separator").empty());
+    CHECK(helix::kernel_log::kmsg_record_to_line(" SUBSYSTEM=usb").empty());
+    CHECK(helix::kernel_log::kmsg_record_to_line("garbage without separator").empty());
 }
 
 TEST_CASE("DebugBundleCollector: collect() always carries a kernel_log section", "[debug-bundle]") {

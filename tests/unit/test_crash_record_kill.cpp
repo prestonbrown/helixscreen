@@ -9,6 +9,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -199,4 +200,147 @@ TEST_CASE("Kill record: the /proc and cgroup readers", "[crash][kill_record]") {
         CHECK(cr::cgroup_v2_dir("4:memory:/\n1:cpu:/\n").empty());
         CHECK(cr::cgroup_v2_dir("0::/a/../../etc\n").empty());
     }
+}
+
+namespace {
+
+/// An arm64 kernel's OOM report, a kworker refilling a USB NIC's receive ring
+/// (the shape of the Snapmaker U1's reports), cut to the lines the scanner reads.
+std::string usbnet_oom_report(long victim_pid, const char* victim = "helix-screen") {
+    return "[144335.510547] kworker/0:1 invoked oom-killer: "
+           "gfp_mask=0xc2cc0(GFP_KERNEL|__GFP_NOWARN|__GFP_COMP|__GFP_NOMEMALLOC), order=3, "
+           "oom_score_adj=0\n"
+           "[144335.510662] COMPACTION is disabled!!!\n"
+           "[144335.510674] CPU: 0 PID: 23365 Comm: kworker/0:1 Tainted: G O 6.1.99 #1\n"
+           "[144335.510703] Workqueue: events usbnet_deferred_kevent\n"
+           "[144335.510730] Call trace:\n"
+           "[144335.510741]  dump_backtrace+0xdc/0x130\n"
+           "[144335.510759]  show_stack+0x1c/0x30\n"
+           "[144335.510810]  oom_kill_process+0x2b0/0x2b4\n"
+           "[144335.510825]  out_of_memory+0xe8/0x35c\n"
+           "[144335.510837]  __alloc_pages+0xa30/0xb80\n"
+           "[144335.510850]  __kmalloc_large_node+0x80/0x150\n"
+           "[144335.510874]  kmalloc_reserve+0x80/0xf0\n"
+           "[144335.510888]  __alloc_skb+0x8c/0x194\n"
+           "[144335.510914]  rx_submit+0x44/0x30c\n"
+           "[144335.510925]  usbnet_deferred_kevent+0x318/0x44c\n"
+           "[144335.511022] Mem-Info:\n"
+           "[144335.513122] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,"
+           "mems_allowed=0,global_oom,task_memcg=/,task=x,pid=1,uid=0\n"
+           "[144335.513288] Out of memory: Killed process " +
+           std::to_string(victim_pid) + " (" + victim +
+           ") total-vm:1104800kB, anon-rss:23192kB, file-rss:9880kB, shmem-rss:600kB, UID:0 "
+           "pgtables:268kB oom_score_adj:300\n";
+}
+
+std::optional<cr::OomInvocation> scan(const std::string& log, long pid) {
+    cr::OomReportScanner scanner(pid);
+    std::istringstream in(log);
+    std::string line;
+    while (std::getline(in, line)) {
+        scanner.feed(line);
+    }
+    return scanner.result();
+}
+
+} // namespace
+
+TEST_CASE("Kill record: the OOM report that killed the child names its invoker and order",
+          "[crash][kill_record][oom_invocation]") {
+    SECTION("a kworker reports the work it ran") {
+        const auto inv = scan(usbnet_oom_report(30015), 30015);
+        REQUIRE(inv);
+        CHECK(inv->invoker == "kworker/0:1");
+        CHECK(inv->function == "usbnet_deferred_kevent");
+        CHECK(inv->order == 3);
+    }
+    SECTION("a report that killed another process says nothing about ours") {
+        CHECK_FALSE(scan(usbnet_oom_report(1442, "python3"), 30015));
+    }
+    SECTION("the latest report that killed the child wins") {
+        const std::string first =
+            "[52982.093087] unisrv invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|"
+            "__GFP_COMP), order=0, oom_score_adj=0\n"
+            "[52982.093100] Call trace:\n"
+            "[52982.093101]  dump_backtrace+0xdc/0x130\n"
+            "[52982.093102]  __alloc_pages+0xa30/0xb80\n"
+            "[52982.093103]  __folio_alloc+0x18/0x20\n"
+            "[52982.093104]  __filemap_get_folio+0x214/0x41c\n"
+            "[52982.093105]  filemap_fault+0x4bc/0x904\n"
+            "[52982.095379] Out of memory: Killed process 30015 (helix-screen) total-vm:1kB\n";
+        const auto inv = scan(usbnet_oom_report(1442, "python3") + first, 30015);
+        REQUIRE(inv);
+        CHECK(inv->invoker == "unisrv");
+        CHECK(inv->function == "__filemap_get_folio");
+        CHECK(inv->order == 0);
+        CHECK(scan(first + usbnet_oom_report(30015), 30015)->invoker == "kworker/0:1");
+    }
+    SECTION("a 32-bit ARM trace names its frames in parentheses") {
+        const std::string arm =
+            "[  812.100000] python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=2, "
+            "oom_score_adj=0\n"
+            "[  812.100010] [<c010f9a8>] (unwind_backtrace) from [<c010c4c0>] "
+            "(show_stack+0x10/0x14)\n"
+            "[  812.100011] [<c0254000>] (__alloc_pages) from [<c0255000>] (copy_process+0x1/0x2)\n"
+            "[  812.100012] [<c0255000>] (copy_process) from [<c0256000>] (kernel_clone+0x1/0x2)\n"
+            "[  812.100500] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
+        const auto inv = scan(arm, 77);
+        REQUIRE(inv);
+        CHECK(inv->invoker == "python3");
+        CHECK(inv->function == "copy_process");
+        CHECK(inv->order == 2);
+    }
+    SECTION("a pid that only shares a prefix with the victim's is not it") {
+        CHECK_FALSE(scan(usbnet_oom_report(300150), 30015));
+    }
+}
+
+TEST_CASE("Kill record: the OOM invocation reaches the record and reads back",
+          "[crash][kill_record][oom_invocation]") {
+    KillRecordDir dir;
+    cr::KillEvidence ev;
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.peak_rss_kb = 48072;
+    ev.meminfo = kMeminfo;
+    ev.oom = cr::OomInvocation{"kworker/0:1", "usbnet_deferred_kevent", 3};
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog");
+    CHECK(r.find("kill_oom_invoker:kworker/0:1\n") != std::string::npos);
+    CHECK(r.find("kill_oom_function:usbnet_deferred_kevent\n") != std::string::npos);
+    CHECK(r.find("kill_oom_order:3\n") != std::string::npos);
+    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
+
+    const auto result = crash_handler::read_crash_file(dir.path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result["kill_cause"] == "oom_kill_on_system");
+    CHECK(result["kill_oom_invoker"] == "kworker/0:1");
+    CHECK(result["kill_oom_function"] == "usbnet_deferred_kevent");
+    CHECK(result["kill_oom_order"] == 3);
+    CHECK(result["kill_peak_rss_kb"] == 48072);
+    CHECK(result["kill_mem_total_kb"] == 997180);
+    CHECK(result["kill_mem_available_kb"] == 61344);
+}
+
+TEST_CASE("Kill record: a task name cannot forge record lines",
+          "[crash][kill_record][oom_invocation]") {
+    cr::KillEvidence ev;
+    ev.oom = cr::OomInvocation{"evil\nsignal:11|x`y", "fn\nname:SIGSEGV", 99};
+    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("\nsignal:11") == std::string::npos);
+    CHECK(r.find("\nname:SIGSEGV") == std::string::npos);
+    CHECK(r.find("kill_oom_invoker:evilsignal:11xy\n") != std::string::npos);
+    CHECK(r.find("kill_oom_order") == std::string::npos);
+}
+
+TEST_CASE("Kill record: whether a kill was the OOM killer's", "[crash][kill_record]") {
+    cr::KillEvidence ev;
+    CHECK_FALSE(cr::killed_by_oom(ev));
+    ev.at_start = {3, -1};
+    ev.at_death = {3, -1};
+    CHECK_FALSE(cr::killed_by_oom(ev));
+    ev.at_death = {4, -1};
+    CHECK(cr::killed_by_oom(ev));
+    ev.at_start = {4, 0};
+    ev.at_death = {4, 1};
+    CHECK(cr::killed_by_oom(ev));
 }
