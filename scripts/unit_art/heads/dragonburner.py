@@ -3,6 +3,7 @@
 
 A red cowl: a faceted cap, a front plate around the 3010 hotend fan and two duct feet. Black 4010 blowers fill
 the cowl's sides, and the extruder sits on a dark mount behind the cap. Sizes are in millimetres, scaled by MM.
+Its printed parts take the owner's colors: the red ones accent, the dark mount and extruder body main.
 """
 import math
 
@@ -78,13 +79,14 @@ def _voron_mark(d, cx, cz, size, y, color):
         d.face(pts, y, color)
 
 
-def _duct(d, s, body=BODY):
+def _duct(d, s, body=BODY, region="accent"):
     """One duct foot: a quarter round on the outside, running the full depth under its blower."""
     r, cx, cz = 10.0 * MM, 17.5 * MM, 10.0 * MM
     arc = [(cx + r * math.cos(-math.pi / 2 * i / 8), cz + r * math.sin(-math.pi / 2 * i / 8)) for i in range(9)]
     foot = [(14.6 * MM, DUCT_TOP), (HALF_WIDTH, DUCT_TOP)] + arc + [(15.7 * MM, 0.0), (14.4 * MM, 4.0 * MM)]
     foot = [(s * x, z) for x, z in foot]
-    d.solid(foot, 0.0, DUCT_DEPTH, body, bevel=1.0 * MM)
+    with d.scene.painted(region):
+        d.solid(foot, 0.0, DUCT_DEPTH, body, bevel=1.0 * MM)
 
 
 def _blower(d, s, intake_z=31.0 * MM, intake_r=14.0 * MM, color=BLOWER):
@@ -124,14 +126,15 @@ CAP_FRONT_TO_EDGE = [
 ]
 
 
-def _cap(d, body=BODY):
+def _cap(d, body=BODY, region="accent"):
     """The cap over the blowers: a flat front, chamfered back along its top and sides, then straight to its back."""
     pairs = CAP_FRONT_TO_EDGE + [((-f[0], f[1]), (-e[0], e[1])) for f, e in reversed(CAP_FRONT_TO_EDGE) if f[0] != 0]
-    d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, body)
-    for (f0, e0), (f1, e1) in zip(pairs, pairs[1:] + pairs[:1]):
-        if f0 != e0 or f1 != e1:
-            d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], body)
-    d.face([f for f, _ in pairs], 0.0, body)
+    with d.scene.painted(region):
+        d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, body)
+        for (f0, e0), (f1, e1) in zip(pairs, pairs[1:] + pairs[:1]):
+            if f0 != e0 or f1 != e1:
+                d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], body)
+        d.face([f for f, _ in pairs], 0.0, body)
     for x in (-12.3 * MM, 12.3 * MM):
         d.disc(x, 54.5 * MM, 2.2 * MM, -0.001, SCREW, sides=14)
         if d.detail:
@@ -141,16 +144,19 @@ def _cap(d, body=BODY):
 
 def _front_plate(d):
     plate = [(-PLATE_HALF, PLATE_BOTTOM), (PLATE_HALF, PLATE_BOTTOM), (PLATE_HALF, CAP_BOTTOM + 0.5 * MM), (-PLATE_HALF, CAP_BOTTOM + 0.5 * MM)]
-    d.solid(plate, 0.0, 3.0 * MM, BODY)
-    # The fan sits a little back in a round bore.
-    d.disc(0.0, FAN_Z, FAN_R, -0.0005, "#7d1a1e", sides=36, amb=0.9, dif=0.2, spec=0.0)
+    with d.scene.painted("accent"):
+        d.solid(plate, 0.0, 3.0 * MM, BODY)
+        # The fan sits a little back in a round bore.
+        d.disc(0.0, FAN_Z, FAN_R, -0.0005, "#7d1a1e", sides=36, amb=0.9, dif=0.2, spec=0.0)
     d.fan(1.0 * MM, FAN_Z + 0.8 * MM, FAN_R * 0.9, -0.001, blade="#2a2b2f")
 
 
 def _mounts(d):
     """The hotend mount and the extruder mount, showing above the blower behind the cap."""
-    d.solid([(-HALF_WIDTH, HOTEND_MOUNT_BOTTOM), (HALF_WIDTH, HOTEND_MOUNT_BOTTOM), (HALF_WIDTH, EXTRUDER_MOUNT_BOTTOM), (-HALF_WIDTH, EXTRUDER_MOUNT_BOTTOM)], MOUNT_FRONT, MOUNT_BACK - 1.0 * MM, BODY)
-    d.solid(rounded([(-26.0 * MM, EXTRUDER_MOUNT_BOTTOM), (26.0 * MM, EXTRUDER_MOUNT_BOTTOM), (26.0 * MM, DECK), (-26.0 * MM, DECK)], 1.5 * MM), MOUNT_FRONT, MOUNT_BACK, MOUNT)
+    with d.scene.painted("accent"):
+        d.solid([(-HALF_WIDTH, HOTEND_MOUNT_BOTTOM), (HALF_WIDTH, HOTEND_MOUNT_BOTTOM), (HALF_WIDTH, EXTRUDER_MOUNT_BOTTOM), (-HALF_WIDTH, EXTRUDER_MOUNT_BOTTOM)], MOUNT_FRONT, MOUNT_BACK - 1.0 * MM, BODY)
+    with d.scene.painted("main"):
+        d.solid(rounded([(-26.0 * MM, EXTRUDER_MOUNT_BOTTOM), (26.0 * MM, EXTRUDER_MOUNT_BOTTOM), (26.0 * MM, DECK), (-26.0 * MM, DECK)], 1.5 * MM), MOUNT_FRONT, MOUNT_BACK, MOUNT)
 
 
 def _axial_cylinder(d, cx, cz, r, y0, y1, color, n=28):
@@ -185,11 +191,14 @@ def _extruder(d):
         # The motor's laminations read as a lighter band round its middle.
         _axial_cylinder(d, ax, az, MOTOR_R + 0.3 * MM, 50.0 * MM, 58.0 * MM, "#3a3b40")
     _axial_cylinder(d, ax, az, RING_GEAR_R, *RING_GEAR_Y, "#232427")
-    d.solid(rounded(_mm(REAR_PLATE), 1.0 * MM), *REAR_PLATE_Y, BODY)
-    d.solid(rounded(_mm(MAIN_BODY), 1.0 * MM), *MAIN_BODY_Y, EXTRUDER)
+    with d.scene.painted("accent"):
+        d.solid(rounded(_mm(REAR_PLATE), 1.0 * MM), *REAR_PLATE_Y, BODY)
+    with d.scene.painted("main"):
+        d.solid(rounded(_mm(MAIN_BODY), 1.0 * MM), *MAIN_BODY_Y, EXTRUDER)
     d.collet(0.0, COLLET_Y, G2_TOP, color="#1c2452")
-    d.solid(rounded(_mm(FRONT_PLATE), 1.2 * MM), *FRONT_PLATE_Y, BODY, bevel=0.8 * MM)
-    d.solid(rounded(_mm(TENSIONER_ARM), 0.8 * MM), 11.3 * MM, 28.8 * MM, BODY, bevel=0.6 * MM)
+    with d.scene.painted("accent"):
+        d.solid(rounded(_mm(FRONT_PLATE), 1.2 * MM), *FRONT_PLATE_Y, BODY, bevel=0.8 * MM)
+        d.solid(rounded(_mm(TENSIONER_ARM), 0.8 * MM), 11.3 * MM, 28.8 * MM, BODY, bevel=0.6 * MM)
     # The tension spring and its thumb screw, lying across the top right.
     _cylinder_x(d, 18.3 * MM, 105.0 * MM, 3.4 * MM, 13.3 * MM, 23.0 * MM, "#b9bbc0", "#b9bbc0", n=10)
     _cylinder_x(d, 18.3 * MM, 105.0 * MM, 6.0 * MM, 23.0 * MM, 25.8 * MM, KNOB, "#25262a", n=18)
@@ -207,18 +216,19 @@ def draw_nozzle_tip(d, tip):
     d.nozzle(tip[0], tip[1], 0.0, r_top=2.6 * MM, r_tip=0.8 * MM, z_tip=tip[2])
 
 
-def draw_cowl(d, front_plate=True, body=BODY, cap=True, intake=(31.0 * MM, 14.0 * MM), blower=BLOWER):
+def draw_cowl(d, front_plate=True, body=BODY, cap=True, intake=(31.0 * MM, 14.0 * MM), blower=BLOWER, region="accent"):
     """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate,
-    and one whose cap is shaped otherwise draws its own. body is the printed parts' color, for a head printed in another;
-    intake is the blower intake's center height and radius, for a cowl that seats its blowers lower; blower their color."""
-    _duct(d, -1, body)
+    and one whose cap is shaped otherwise draws its own. body is the printed parts' color, for a head printed in another,
+    and region the color region they are printed in; intake is the blower intake's center height and radius, for a cowl
+    that seats its blowers lower; blower their color."""
+    _duct(d, -1, body, region)
     _blower(d, -1, *intake, blower)
     if front_plate:
         _front_plate(d)
-    _duct(d, 1, body)
+    _duct(d, 1, body, region)
     _blower(d, 1, *intake, blower)
     if cap:
-        _cap(d, body)
+        _cap(d, body, region)
 
 
 def draw_art(scene, tier):

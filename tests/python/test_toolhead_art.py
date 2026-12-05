@@ -95,7 +95,7 @@ def test_no_printer_states_a_toolhead_style_twice():
 
 
 # Printed (DIY) heads take their owner's colors; every other head is a stock part in its real colors.
-PRINTED_HEADS = {"stealthburner"}
+PRINTED_HEADS = {"stealthburner", "mini_stealthburner", "dragonburner", "a4t", "xol", "jabberwocky", "anthead", "medusahc"}
 
 
 @pytest.mark.parametrize("h", HEADS, ids=lambda h: h.id)
@@ -131,6 +131,35 @@ def test_the_stealthburner_regions_follow_voron_colors():
     # The cowl is near black: gray carries no hue to compare, so its lightness tells it apart.
     assert main is not None and max(kit.rgb(main)) < 0x60
     assert panels is None
+
+
+# Each printed head's regions, by the drawing's own color for the region's printed parts: None where the head paints
+# no such region, "gray" where its parts are black or grey and carry no hue to compare.
+PRINTED_REGION_COLORS = {
+    "mini_stealthburner": (None, "BODY", None),
+    "dragonburner": ("gray", "BODY", None),
+    "a4t": ("gray", "GOLD", None),
+    "xol": ("gray", "YELLOW", None),
+    "jabberwocky": ("ORANGE", "gray", "BLUE"),
+    "anthead": ("BODY", "gray", "gray"),
+    "medusahc": ("COWL", "gray", "gray"),
+}
+
+
+@pytest.mark.parametrize("hid", sorted(PRINTED_REGION_COLORS))
+def test_a_printed_heads_regions_follow_its_printed_colors(hid):
+    import importlib
+
+    module = importlib.import_module(f"unit_art.heads.{hid}")
+    bases = _scene(module.HEAD).region_bases()
+    for region, base, expected in zip(kit.UNIT_COLOR_REGIONS, bases, PRINTED_REGION_COLORS[hid]):
+        if expected is None:
+            assert base is None, region
+        elif expected == "gray":
+            assert base is not None and kit._hue_sat(base)[1] < kit.REGION_GRAY_SATURATION, (region, base)
+        else:
+            assert base is not None and kit._hue_sat(base)[1] >= kit.REGION_GRAY_SATURATION, (region, base)
+            assert kit.same_hue(base, getattr(module, expected)), (region, base)
 
 
 def test_the_head_table_records_a_printed_heads_regions_and_leaves_a_stock_heads_alone():

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Mini Stealthburner: a blocky shell with a front fan and a side blower, the motor behind its top."""
+"""Mini Stealthburner: a blocky shell with a front fan and a side blower, the motor behind its top.
+
+Its printed shell takes the owner's accent color, as the Stealthburner's [a] front shell does."""
 import math
 
 from ..head import Drawing, HeadDef
@@ -54,7 +56,8 @@ def _pocket(d):
     """The open pocket on the right shoulder, the extruder knob standing out of it."""
     y0, y1 = 0.1, 0.3
     rim = [(0.297, y0 - 0.012, 0.47), (0.297, y1 + 0.012, 0.47), (0.232, y1 + 0.012, 0.735), (0.232, y0 - 0.012, 0.735)]
-    d.facet(rim, "#a82020")
+    with d.scene.painted("accent"):
+        d.facet(rim, "#a82020")
     d.facet([(0.296, y0, 0.49), (0.296, y1, 0.49), (0.233, y1, 0.72), (0.233, y0, 0.72)], DARK, amb=0.9, dif=0.2, spec=0.0)
     cy, cz, r, x0, x1, n = 0.2, 0.6, 0.058, 0.22, 0.282, 16
     ring = [(cy + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
@@ -70,13 +73,15 @@ def draw_art(scene, tier):
     _motor(d)
     ring = _mirrored(PLATE_TO_EDGE)
     outline = [e for _, e in ring]
-    d.solid(outline, SHOULDER_DEPTH, DEPTH, BODY)
+    with scene.painted("accent"):
+        d.solid(outline, SHOULDER_DEPTH, DEPTH, BODY)
     d.tube(TIP[0], TIP[1], 0.06, 0.13, 0.05, "#17181a")
     d.nozzle(TIP[0], TIP[1], 0.06, r_top=0.022, r_tip=0.008, z_tip=TIP[2])
-    for (p0, e0), (p1, e1) in zip(ring, ring[1:] + ring[:1]):
-        if p0 != e0 or p1 != e1:
-            d.facet([(p0[0], 0.0, p0[1]), (p1[0], 0.0, p1[1]), (e1[0], SHOULDER_DEPTH, e1[1]), (e0[0], SHOULDER_DEPTH, e0[1])], BODY)
-    d.face([p for p, _ in ring], 0.0, BODY)
+    with scene.painted("accent"):
+        for (p0, e0), (p1, e1) in zip(ring, ring[1:] + ring[:1]):
+            if p0 != e0 or p1 != e1:
+                d.facet([(p0[0], 0.0, p0[1]), (p1[0], 0.0, p1[1]), (e1[0], SHOULDER_DEPTH, e1[1]), (e0[0], SHOULDER_DEPTH, e0[1])], BODY)
+        d.face([p for p, _ in ring], 0.0, BODY)
     _side_blower(d, 0.315)
     _pocket(d)
     d.fan(0.0, 0.3, 0.125, -0.002, blade="#232427")
