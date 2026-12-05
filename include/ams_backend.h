@@ -2990,6 +2990,14 @@ class AmsBackend : public AmsCapabilityHost {
         (void)keep_identity;
     }
 
+    /// A lane that held filament reads empty, on a backend whose record is the
+    /// lane's only identity. Its record waits out the lane-emptied grace before
+    /// lane_emptied(); what belongs to the spool alone goes at once. Default
+    /// does nothing.
+    virtual void lane_reads_empty(int slot_index) {
+        (void)slot_index;
+    }
+
   protected:
     /**
      * @brief Send this backend's tool-mapping verb.

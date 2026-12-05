@@ -44,6 +44,7 @@
 #include "helix_lvgl_anomaly.h"
 #include "helix_psram_attr.h"
 #include "i_moonraker_api.h"
+#include "klippy_state.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl.h"
@@ -446,6 +447,7 @@ void AmsState::clear_backends() {
     // backend's first sample must re-seed rather than read as a transition.
     prev_backend_runout_ = false;
     lane_presence_seen_.clear();
+    drop_lanes_emptying();
     runout_edge_armed_ = false;
     runout_prev_paused_ = false;
     runout_level_seeded_ = false;
@@ -1046,13 +1048,23 @@ void AmsState::sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info)
     }
 }
 
+namespace {
+
+/// How long a lane must read empty before its record hears of it. The
+/// Creator 5's IFS reads its slots empty for a few seconds after Klipper
+/// starts; Z-Mod waits the same 30 s before it drops a slot's spool.
+constexpr uint32_t kLaneEmptiedGraceMs = 30'000;
+
+} // namespace
+
 void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info) {
     if (!backend->lane_record_is_only_identity()) {
         lane_presence_seen_.clear();
+        drop_lanes_emptying();
         return;
     }
     lane_presence_seen_.resize(static_cast<size_t>(std::max(info.total_slots, 0)));
-    const bool keep = helix::SettingsManager::instance().get_ams_keep_spool_info_on_eject();
+    bool armed = false;
     for (int i = 0; i < info.total_slots; ++i) {
         const SlotInfo* slot = info.get_slot_global(i);
         // An absent box's bays read empty without a spool leaving them.
@@ -1064,13 +1076,76 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
             continue;
         }
         auto& seen = lane_presence_seen_[static_cast<size_t>(i)];
-        if (seen == std::optional<bool>(true) && !*present) {
-            spdlog::info("[AMS State] lane {} emptied; {} its record's spool", i,
-                         keep ? "keeping" : "clearing");
-            backend->lane_emptied(i, keep);
+        const auto pending = std::find(lanes_emptying_.begin(), lanes_emptying_.end(), i);
+        if (*present && pending != lanes_emptying_.end()) {
+            // Filament again inside the grace: the empty reading was a blink.
+            spdlog::info("[AMS State] lane {} reads filament again; its record stays", i);
+            lanes_emptying_.erase(pending);
+        } else if (seen == std::optional<bool>(true) && !*present &&
+                   pending == lanes_emptying_.end()) {
+            spdlog::info("[AMS State] lane {} reads empty; its record waits {} s", i,
+                         kLaneEmptiedGraceMs / 1000);
+            lanes_emptying_.push_back(i);
+            backend->lane_reads_empty(i);
+            armed = true;
         }
         seen = *present;
     }
+    if (lanes_emptying_.empty()) {
+        lanes_emptied_timer_.reset();
+        return;
+    }
+    if (!armed) {
+        return;
+    }
+    // One deadline for the lanes waiting; a lane that empties later restarts it.
+    lanes_emptied_timer_.reset();
+    if (!lv_is_initialized()) {
+        return;
+    }
+    lv_timer_t* timer = lv_timer_create(
+        [](lv_timer_t*) {
+            AmsState& self = AmsState::instance();
+            self.lanes_emptied_timer_.reset();
+            self.finish_lanes_emptied();
+        },
+        kLaneEmptiedGraceMs, nullptr);
+    lv_timer_set_repeat_count(timer, 1);
+    lanes_emptied_timer_.reset(timer);
+}
+
+void AmsState::finish_lanes_emptied() {
+    assert_main_thread();
+    std::vector<int> lanes;
+    lanes.swap(lanes_emptying_);
+    lanes_emptied_timer_.reset();
+    // A Klipper that is not ready reports no lane truth; the next ready status
+    // reads the lanes afresh.
+    constexpr int kReady = static_cast<int>(KlippyState::READY);
+    if (lanes.empty() || (last_klippy_state_ != -1 && last_klippy_state_ != kReady)) {
+        return;
+    }
+    AmsBackend* backend = get_backend();
+    if (!backend || !backend->lane_record_is_only_identity()) {
+        return;
+    }
+    const bool keep = helix::SettingsManager::instance().get_ams_keep_spool_info_on_eject();
+    const AmsSystemInfo info = backend->get_system_info();
+    for (int i : lanes) {
+        const SlotInfo* slot = info.get_slot_global(i);
+        if (!slot || info.slot_absent(i) ||
+            slot_status_reports_filament(slot->status) != std::optional<bool>(false)) {
+            continue;
+        }
+        spdlog::info("[AMS State] lane {} emptied; {} its record's spool", i,
+                     keep ? "keeping" : "clearing");
+        backend->lane_emptied(i, keep);
+    }
+}
+
+void AmsState::drop_lanes_emptying() {
+    lanes_emptying_.clear();
+    lanes_emptied_timer_.reset();
 }
 
 std::optional<AmsState::ToolLane> AmsState::lane_feeding_tool(int tool) const {

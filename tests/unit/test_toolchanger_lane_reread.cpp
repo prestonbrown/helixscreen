@@ -5,11 +5,13 @@
 // reader, Z-Mod's afclite): a changed head colour or material, or an afclite
 // lane's new spool, reads the lane records again (prestonbrown/helixscreen#1632).
 
+#include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "klippy_state.h"
 #include "lane_source_store.h"
 #include "printer_discovery.h"
 #include "settings_manager.h"
@@ -249,6 +251,9 @@ TEST_CASE("an emptied tool keeps or clears its record as Keep Spool Info on Ejec
     const bool previous = settings.get_ams_keep_spool_info_on_eject();
     settings.set_ams_keep_spool_info_on_eject(keep);
     REQUIRE(settings.get_ams_keep_spool_info_on_eject() == keep);
+    // The grace ends with Klipper ready, so it acts on what the lanes read.
+    AmsStateTestAccess::set_last_klippy_state(AmsState::instance(),
+                                              static_cast<int>(KlippyState::READY));
 
     MockPrinter printer;
     printer.client.mock_db_set("lane_data", "T0",
@@ -276,6 +281,10 @@ TEST_CASE("an emptied tool keeps or clears its record as Keep Spool Info on Ejec
     feed(head0_filament_frame(false));
     AmsState::instance().sync_from_backend();
     Rig::settle();
+    // The record hears of it once the lane has read empty for the whole grace.
+    CHECK(reg->get_slot_info(0).spoolman_id == 42);
+    AmsStateTestAccess::end_lanes_emptied_grace(AmsState::instance());
+    Rig::settle();
 
     const json rec = printer.client.mock_db_get("lane_data", "T0");
     REQUIRE(rec.is_object());
@@ -292,7 +301,83 @@ TEST_CASE("an emptied tool keeps or clears its record as Keep Spool Info on Ejec
         CHECK(rec["vendor_name"].is_null());
         CHECK(reg->get_slot_info(0).spoolman_id == 0);
     }
+    AmsStateTestAccess::set_last_klippy_state(AmsState::instance(), -1);
     settings.set_ams_keep_spool_info_on_eject(previous);
+}
+
+namespace {
+
+/// A tool changer with head 0's record holding spool 42, Keep Spool Info on
+/// Eject off, and head 0 last read with filament.
+struct EmptiedRig {
+    MockPrinter printer;
+    test::RegisteredBackend<StoreBackedChanger> reg{&printer.api, /*creator5=*/true};
+    bool previous_keep = false;
+
+    EmptiedRig() {
+        auto& settings = SettingsManager::instance();
+        settings.init_subjects();
+        previous_keep = settings.get_ams_keep_spool_info_on_eject();
+        settings.set_ams_keep_spool_info_on_eject(false);
+        AmsStateTestAccess::set_last_klippy_state(AmsState::instance(),
+                                                  static_cast<int>(KlippyState::READY));
+        printer.client.mock_db_set("lane_data", "T0",
+                                   json{{"lane", "0"},
+                                        {"material", "PLA"},
+                                        {"color", "#48358C"},
+                                        {"spool_id", 42},
+                                        {"loaded", true}});
+        ams::reset_lane_sources();
+        ToolChangerTestAccess::call_on_started(*reg);
+        Rig::settle();
+        feed(head0_filament_frame(true));
+        REQUIRE(reg->get_slot_info(0).spoolman_id == 42);
+    }
+
+    ~EmptiedRig() {
+        AmsStateTestAccess::set_last_klippy_state(AmsState::instance(), -1);
+        SettingsManager::instance().set_ams_keep_spool_info_on_eject(previous_keep);
+    }
+
+    void feed(const json& status) {
+        ToolChangerTestAccess::handle_status(
+            *reg, json{{"method", "notify_status_update"}, {"params", json::array({status, 0.0})}});
+        Rig::settle();
+        AmsState::instance().sync_from_backend();
+        Rig::settle();
+    }
+};
+
+} // namespace
+
+TEST_CASE("a lane that reads empty for a moment keeps its record's spool",
+          "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    // The Creator 5's IFS reads its slots empty for a few seconds after
+    // Klipper starts: filament again inside the grace is no eject.
+    EmptiedRig rig;
+    rig.feed(head0_filament_frame(false));
+    CHECK(AmsStateTestAccess::lanes_emptying(AmsState::instance()) == std::vector<int>{0});
+    rig.feed(head0_filament_frame(true));
+    CHECK(AmsStateTestAccess::lanes_emptying(AmsState::instance()).empty());
+
+    AmsStateTestAccess::end_lanes_emptied_grace(AmsState::instance());
+    Rig::settle();
+    CHECK(rig.printer.client.mock_db_get("lane_data", "T0")["spool_id"] == 42);
+    CHECK(rig.reg->get_slot_info(0).spoolman_id == 42);
+}
+
+TEST_CASE("a lane that reads empty as Klipper goes down keeps its record's spool",
+          "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    EmptiedRig rig;
+    rig.feed(head0_filament_frame(false));
+    REQUIRE(AmsStateTestAccess::lanes_emptying(AmsState::instance()) == std::vector<int>{0});
+    // Klipper shut down before the grace ended: no lane truth to act on.
+    AmsStateTestAccess::set_last_klippy_state(AmsState::instance(),
+                                              static_cast<int>(KlippyState::SHUTDOWN));
+    AmsStateTestAccess::end_lanes_emptied_grace(AmsState::instance());
+    Rig::settle();
+    CHECK(rig.printer.client.mock_db_get("lane_data", "T0")["spool_id"] == 42);
+    CHECK(AmsStateTestAccess::lanes_emptying(AmsState::instance()).empty());
 }
 
 TEST_CASE("a spool that leaves before its edit's echo takes the edit's translucency with it",

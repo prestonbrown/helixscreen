@@ -2444,6 +2444,12 @@ class AmsState {
     /// a lane goes from holding filament to empty, with the Keep Spool Info on
     /// Eject setting (AmsBackend::lane_emptied()).
     void sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info);
+    /// The lane-emptied grace ended: tell the backend about each lane that still
+    /// reads empty, while Klipper is ready.
+    void finish_lanes_emptied();
+    /// Forget the lanes waiting out the lane-emptied grace (backend change,
+    /// Klipper no longer ready).
+    void drop_lanes_emptying();
     /// Per-unit temperature, humidity and environment-indicator subjects.
     void sync_unit_environment(AmsBackend* backend, const AmsSystemInfo& info);
     /// Link a primary-backend lane to the Spoolman spool its tag names, when
@@ -2667,6 +2673,13 @@ class AmsState {
     /// Per primary-backend lane, whether it last read as holding filament
     /// (unset until a status states it): the edge sync_lanes_emptied() acts on.
     std::vector<std::optional<bool>> lane_presence_seen_;
+    /// Lanes that went from holding filament to empty, waiting out the
+    /// lane-emptied grace before the backend hears of it. Firmware can report a
+    /// lane empty for a moment when it is not: the Creator 5's IFS reads its
+    /// slots empty for a few seconds after Klipper starts, and while it shuts
+    /// down. A lane that reads filament again inside the grace never emptied.
+    std::vector<int> lanes_emptying_;
+    helix::ui::LvglTimerGuard lanes_emptied_timer_;
 
     /// Most recent backend-supplied operation detail (cached so the print-state
     /// observer can rerun the action-detail derivation without re-querying the
