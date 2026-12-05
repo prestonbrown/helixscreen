@@ -124,14 +124,16 @@ Some filament systems do not report a bypass position. On those, the Bypass togg
 |--------|--------|------------------------|
 | Anycubic ACE Pro | The ACE protocol has no bypass position - unless your rig has the fifth-spool master switch (see below) | Offered |
 | Happy Hare | Only when `[mmu_machine] has_bypass` is `0` | Offered |
+| AD5X IFS | The printer never reports a bypass | Offered |
+| Creality CFS on fork firmware | Only when the printer has no external slot | Offered |
 | Snapmaker U1 | Each toolhead has its own path, so there is nothing to bypass | Never offered |
 | Tool changers (generic Klipper) | Each tool has its own path | Never offered |
 | QIDI Box | Not implemented in the QIDI backend yet | Never offered |
-| OpenAMS, INDX, Lane Status | These systems have no bypass to switch | Never offered |
+| OpenAMS, INDX | These systems have no bypass to switch | Never offered |
 
-The Creality CFS no longer appears here: it has a working external spool. See [CFS and the External Spool](filament-cfs.md#cfs-and-the-external-spool).
+A stock Creality CFS does not appear here: it has a working external spool. See [CFS and the External Spool](filament-cfs.md#cfs-and-the-external-spool).
 
-On the ACE Pro and Happy Hare, you can show the controls anyway: turn on **Enable Bypass Controls** in Settings > Printing > Multi-Filament System Management. The setting appears only on those systems, and only when your firmware reports no bypass. The other systems in the table never offer it.
+On the systems marked Offered, you can show the controls anyway: turn on **Enable Bypass Controls** in Settings > Printing > Multi-Filament System Management. The setting appears only on those systems, and only when your firmware reports no bypass. The other systems in the table never offer it.
 
 With it on, the external spool appears on the filament path beside your slots. Tap it to set material, color, and brand, or to link a Spoolman spool.
 
@@ -393,7 +395,7 @@ Tap the **gear** in the panel header to open **Multi-Filament System Management*
 - **Home**: Return the AMS to its home position. Sends `MMU_HOME` on Happy Hare (which unloads any loaded filament first) and `AFC_RESET` on AFC. Unlike the sidebar's Reset, it does not clear the error message first.
 - **Recover**: Attempt to recover from an error state. On Happy Hare this runs `MMU_RECOVER`, which tells Happy Hare what is really selected and loaded when its tracking has gone wrong; nothing moves. A dialog asks which gate is actually selected (it starts on the current one; you can also pick **Bypass**, or **Keep current** to leave the gate alone) and whether filament is loaded (**Detect automatically**, the default, lets Happy Hare check its sensors; or choose **Loaded** / **Unloaded**). HelixScreen then sends `MMU_RECOVER` with only what you set: `GATE=` or `BYPASS=1`, plus `LOADED=1` or `LOADED=0`. On AFC, Recover sends `AFC_RESET`, the same as Home.
 - **Abort**: Cancel the current operation immediately
-- **Bypass Mode**: Toggle direct-feed mode (if supported by hardware). The toggle refuses while a filament operation is running, and on systems that require it, while filament is still loaded - unload first. When a hardware sensor owns the bypass, this row becomes a read-only "Controlled by hardware sensor" indicator instead of a toggle. If your ACE Pro or Happy Hare machine has no bypass according to its firmware, an **Enable Bypass Controls** toggle appears here instead - see [When Bypass Doesn't Appear](#when-bypass-doesnt-appear)
+- **Bypass Mode**: Toggle direct-feed mode (if supported by hardware). The toggle refuses while a filament operation is running, and on systems that require it, while filament is still loaded - unload first. When a hardware sensor owns the bypass, this row becomes a read-only "Controlled by hardware sensor" indicator instead of a toggle. If your machine has no bypass according to its firmware, an **Enable Bypass Controls** toggle appears here instead - see [When Bypass Doesn't Appear](#when-bypass-doesnt-appear)
 - **Always Show Bypass Spool**: Keep the external spool visible on the filament path even while bypass is disengaged (AFC systems only)
 - **Keep Spool Info on Eject**: When a lane is emptied, keep its spool details so reloading the same spool after maintenance needs no re-selection (on by default). Turn it off to start fresh when a lane empties. Shown only where HelixScreen's own record is all the printer knows about a lane's spool: tool changers (including MedusaHC and INDX), OpenAMS without `[openams_spoolman]`, and the ACE without the ACEPRO driver. Elsewhere the printer's firmware holds the spool and decides what an eject keeps; on AFC the same row switches AFC's own `remember_spool` for every lane.
 - **Link Spools from Tags** - When a spool whose tag names a Spoolman spool is put in a slot, link the slot to that spool (on by default). Shown on systems whose tags can carry a Spoolman spool number (Creality CFS) when Spoolman is set up. See [Tags and Spoolman](filament-cfs.md#rfid-detection).
