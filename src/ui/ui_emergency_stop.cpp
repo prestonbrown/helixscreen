@@ -148,10 +148,15 @@ void EmergencyStopOverlay::init_subjects() {
                               subjects_);
     UI_MANAGED_SUBJECT_INT(recovery_has_code_, 0, "recovery_has_code", subjects_);
 
+    // Fill of the lock screen E-Stop's hold ring (lock_screen.xml)
+    UI_MANAGED_SUBJECT_INT(lock_estop_hold_progress_, 0, "lock_estop_hold_progress", subjects_);
+
     // Register click callbacks for XML event binding
     register_xml_callbacks({
         {"emergency_stop_clicked", emergency_stop_clicked},
-        {"lock_screen_estop_clicked", lock_screen_estop_clicked},
+        {"lock_screen_estop_pressed", lock_screen_estop_pressed},
+        {"lock_screen_estop_pressing", lock_screen_estop_pressing},
+        {"lock_screen_estop_released", lock_screen_estop_released},
         {"estop_dialog_cancel_clicked", estop_dialog_cancel_clicked},
         {"estop_dialog_confirm_clicked", estop_dialog_confirm_clicked},
         {"recovery_restart_klipper_clicked", recovery_restart_klipper_clicked},
@@ -199,6 +204,7 @@ void EmergencyStopOverlay::deinit_subjects() {
     pending_recovery_reason_.store(static_cast<int>(RecoveryReason::NONE),
                                    std::memory_order_relaxed);
     recovery_recheck_retries_ = 0;
+    lock_hold_armed_ = false;
 
     if (!subjects_initialized_) {
         return;
@@ -452,6 +458,37 @@ void EmergencyStopOverlay::handle_click() {
 void EmergencyStopOverlay::confirm_emergency_stop() {
     dismiss_confirmation_dialog();
     execute_emergency_stop();
+}
+
+void EmergencyStopOverlay::begin_lock_hold() {
+    lock_hold_armed_ = true;
+    lock_hold_start_tick_ = lv_tick_get();
+    lv_subject_set_int(&lock_estop_hold_progress_, 0);
+}
+
+bool EmergencyStopOverlay::advance_lock_hold() {
+    if (!lock_hold_armed_) {
+        return false;
+    }
+    const uint32_t held = lv_tick_elaps(lock_hold_start_tick_);
+    if (held < kLockEstopHoldMs) {
+        lv_subject_set_int(&lock_estop_hold_progress_,
+                           static_cast<int32_t>(held * 100 / kLockEstopHoldMs));
+        return false;
+    }
+    lock_hold_armed_ = false;
+    lv_subject_set_int(&lock_estop_hold_progress_, 0);
+    spdlog::info("[EmergencyStop] E-Stop held {} ms on the lock screen - stopping", held);
+    execute_emergency_stop();
+    return true;
+}
+
+void EmergencyStopOverlay::reset_lock_hold() {
+    lock_hold_armed_ = false;
+    // The lock screen's delete also lands here, after deinit_subjects() at shutdown.
+    if (subjects_initialized_) {
+        lv_subject_set_int(&lock_estop_hold_progress_, 0);
+    }
 }
 
 void EmergencyStopOverlay::execute_emergency_stop() {
@@ -1051,13 +1088,24 @@ void EmergencyStopOverlay::emergency_stop_clicked(lv_event_t* e) {
     EmergencyStopOverlay::instance().handle_click();
 }
 
-void EmergencyStopOverlay::lock_screen_estop_clicked(lv_event_t* e) {
+// The lock screen sits on lv_layer_top, above any modal, so a confirmation
+// dialog would open hidden behind it. Holding the button for kLockEstopHoldMs
+// is the confirmation; LVGL sends PRESSING on every input read while the
+// finger stays down, so the fill advances without a timer of its own.
+void EmergencyStopOverlay::lock_screen_estop_pressed(lv_event_t* e) {
     LV_UNUSED(e);
-    // The lock screen sits on lv_layer_top, above any modal, so a confirmation
-    // dialog would open hidden behind it. The lock guards against casual input,
-    // not an emergency: stop at once.
-    spdlog::info("[EmergencyStop] E-Stop clicked from lock screen - skipping confirmation");
-    EmergencyStopOverlay::instance().execute_emergency_stop();
+    EmergencyStopOverlay::instance().begin_lock_hold();
+}
+
+void EmergencyStopOverlay::lock_screen_estop_pressing(lv_event_t* e) {
+    if (EmergencyStopOverlay::instance().advance_lock_hold()) {
+        helix::ui::end_press(e);
+    }
+}
+
+void EmergencyStopOverlay::lock_screen_estop_released(lv_event_t* e) {
+    LV_UNUSED(e);
+    EmergencyStopOverlay::instance().reset_lock_hold();
 }
 
 void EmergencyStopOverlay::estop_dialog_cancel_clicked(lv_event_t* e) {

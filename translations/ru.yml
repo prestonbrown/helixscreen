@@ -1987,6 +1987,7 @@ translations:
   High Water Mark: Пиковое значение
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
+  Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {}°C to purge previous filament.: Удержание сопла при {}°C для очистки от предыдущего филамента.
   Home: Главная

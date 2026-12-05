@@ -51,7 +51,7 @@ std::string read_xml(const std::string& path) {
 bool has_estop_button(const std::string& xml) {
     return xml.find("subject=\"estop_visible\"") != std::string::npos &&
            (xml.find("callback=\"emergency_stop_clicked\"") != std::string::npos ||
-            xml.find("callback=\"lock_screen_estop_clicked\"") != std::string::npos);
+            xml.find("callback=\"lock_screen_estop_pressing\"") != std::string::npos);
 }
 
 /// The keyboard manager initialised on @p parent for one test, reset after.
