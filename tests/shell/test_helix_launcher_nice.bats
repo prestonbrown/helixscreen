@@ -177,12 +177,12 @@ run_default_oom_adj() {
     [ "$output" = "300" ]
 }
 
-@test "at 512 MB of RAM and above helix-screen keeps oom_score_adj 0" {
+@test "at 512 MB of RAM and above helix-screen takes oom_score_adj +100" {
     run_default_oom_adj 524288
     [ "$status" -eq 0 ]
-    [ "$output" = "0" ]
+    [ "$output" = "100" ]
     run_default_oom_adj 984740 # Snapmaker U1
-    [ "$output" = "0" ]
+    [ "$output" = "100" ]
 }
 
 @test "unknown RAM keeps +300" {

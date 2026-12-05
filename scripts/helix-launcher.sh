@@ -72,13 +72,16 @@ helix_mem_total_kb() {
 # The oom_score_adj helix-screen takes on a board it shares with Klipper, for a
 # board of MemTotal $1 kB. Below HELIX_CONSTRAINED_MEM_KB (512 MB) the UI is a
 # real share of memory and killing it relieves real exhaustion, so it volunteers
-# (+300). On a larger board it is a few percent of RAM: an OOM kill there is
-# usually a high-order allocation that killing a 30 MB process cannot satisfy,
-# and +300 only made it a casualty ahead of the kills that end the episode
-# (#2259), so it stays at 0 and the kernel picks by size. Unknown RAM keeps +300.
+# first (+300). On a larger board it is a few percent of RAM, and an OOM kill
+# there is usually a high-order allocation that killing a 30 MB process cannot
+# satisfy (#2259), so it takes +100 instead. The kernel adds adj/1000 of RAM to
+# a process's resident size when it picks a victim: on a ~1 GB board +100 makes
+# a 30 MB helix-screen count as about 130 MB, behind a 150 MB Moonraker but
+# ahead of a 90 MB Klipper, which must outlive the UI because it cannot restart
+# mid-print. Unknown RAM keeps +300.
 helix_default_oom_score_adj() {
     if [ -n "$1" ] && [ "$1" -ge "${HELIX_CONSTRAINED_MEM_KB:-524288}" ]; then
-        echo 0
+        echo 100
     else
         echo 300
     fi
