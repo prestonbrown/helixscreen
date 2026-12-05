@@ -106,6 +106,11 @@ struct BuildVolume {
     float z_max = 0.0f;          ///< Maximum Z height (if available)
     float declared_bed_x = 0.0f; ///< Bed X the firmware config declares (0 if none)
     float declared_bed_y = 0.0f; ///< Bed Y the firmware config declares (0 if none)
+    /// The size the printer database states for a firmware that declares no bed
+    /// (0 if none); see PrinterDetector::apply_nominal_build_volume().
+    float nominal_x = 0.0f;
+    float nominal_y = 0.0f;
+    float nominal_z = 0.0f;
     /// Rectangular plate from [bed_mesh] mesh_min/mesh_max, machine space.
     /// All zero when the config declares none (no bed_mesh, or a round bed).
     float plate_x_min = 0.0f;
@@ -114,9 +119,13 @@ struct BuildVolume {
     float plate_y_max = 0.0f;
 
     /// Printable size along X and Y, for display and reporting: the declared bed
-    /// where the firmware states one, else printable_axis_span() of the travel.
+    /// where the firmware states one, else the database's nominal size, else
+    /// printable_axis_span() of the travel. Detection heuristics read the raw
+    /// travel and ignore both.
     float printable_x() const;
     float printable_y() const;
+    /// Printable height: the database's nominal height, else the Z travel.
+    float printable_z() const;
 };
 
 namespace helix {
@@ -669,6 +678,12 @@ class PrinterDetector {
     /// its Klipper skips dot-directories when it resolves a file to print, so a
     /// copy staged under one fails to open. False when absent or unknown.
     static bool klipper_hides_dot_dirs(const std::string& printer_name);
+
+    /// Fills @p volume's nominal size from @p printer_name's `"build_volume": {"x", "y",
+    /// "z"}` database block, for firmware that declares no bed so that stepper travel
+    /// (bed plus overtravel) is all the app can measure. Leaves it untouched when the
+    /// printer has no block or it holds a non-positive size.
+    static void apply_nominal_build_volume(const std::string& printer_name, BuildVolume& volume);
 
     /// The database's `"firmware_owns_error_heaters": true` flag for @p printer_name:
     /// its firmware turns the heaters off itself when a print errors, so the app
