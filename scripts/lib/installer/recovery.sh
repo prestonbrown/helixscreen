@@ -107,7 +107,9 @@ configure_local_recovery() {
     # machine.services.restart works and the stock K2 init scripts the
     # helper restarts are absent. Stock systemd platforms (pi/pi32/x86) get
     # no helper either; the legacy block below is swept everywhere.
-    if ! image_ships_helixscreen_units "$platform"; then
+    if ! image_ships_helixscreen_units "$platform" && _helix_recovery_lib &&
+        [ -n "$(helix_recover_script_for_platform "$platform")" ]; then
+        log_info "Configuring local recovery script..."
         install_recovery_script "${INSTALL_DIR}" "$platform" "${SUDO:-}" || true
     fi
 
