@@ -24,6 +24,8 @@
 // on that lane's slot. `_MOCK_LANE_STAGE LANE=`, `LANE_UNLOAD LANE=` and (ACE lanes)
 // `_MOCK_ACE_ROLLBACK LANE=` replay what a lane's drive does on its own over a few seconds.
 
+#include "moonraker_client_mock_afc.h"
+
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -399,7 +401,7 @@ bool MoonrakerClientMock::Impl::is_mock_afc_rig() const {
     return unit_shape_for(mode) != nullptr || rig_for(mode) != nullptr;
 }
 
-void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
+void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
     const std::string mode = effective_mock_ams_env();
     std::lock_guard<std::mutex> lock(afc_mutex_);
     afc_lanes_.clear();
@@ -553,8 +555,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     }
 }
 
-int MoonrakerClientMock::Impl::afc_rig_extruder_count() const {
-    if (!is_mock_afc_rig()) {
+int MoonrakerClientMock::Impl::AfcRig::afc_rig_extruder_count() const {
+    if (!owner_.is_mock_afc_rig()) {
         return 1;
     }
     std::lock_guard<std::mutex> lock(afc_mutex_);
@@ -603,9 +605,9 @@ std::map<std::string, std::string> MoonrakerClientMock::Impl::afc_rig_config_fil
     return {{"AFC/AFC.cfg", kMockAfcConfig}};
 }
 
-nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
+nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_config_sections() const {
     nlohmann::json sections = nlohmann::json::object();
-    if (!is_mock_afc_rig()) {
+    if (!owner_.is_mock_afc_rig()) {
         return sections;
     }
     // Keyed lowercased as Klipper keys configfile.settings, with the defaults it read.
@@ -659,7 +661,7 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
     return sections;
 }
 
-void MoonrakerClientMock::Impl::append_afc_rig_objects(nlohmann::json& objects) const {
+void MoonrakerClientMock::Impl::AfcRig::append_afc_rig_objects(nlohmann::json& objects) const {
     std::lock_guard<std::mutex> lock(afc_mutex_);
     std::vector<std::string> extruders;
     std::vector<std::string> hubs;
@@ -724,7 +726,8 @@ nlohmann::json switch_state(bool detected) {
 }
 } // namespace
 
-bool MoonrakerClientMock::Impl::set_afc_ace_action_locked(int lane, const std::string& action) {
+bool MoonrakerClientMock::Impl::AfcRig::set_afc_ace_action_locked(int lane,
+                                                                  const std::string& action) {
     if (lane < 0 || lane >= static_cast<int>(afc_lanes_.size())) {
         return false;
     }
@@ -744,18 +747,18 @@ bool MoonrakerClientMock::Impl::set_afc_ace_action_locked(int lane, const std::s
     return true;
 }
 
-bool MoonrakerClientMock::Impl::set_afc_ace_action(int lane, const std::string& action) {
+bool MoonrakerClientMock::Impl::AfcRig::set_afc_ace_action(int lane, const std::string& action) {
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
         if (!set_afc_ace_action_locked(lane, action)) {
             return false;
         }
     }
-    dispatch_status_update(afc_rig_status_json());
+    owner_.dispatch_status_update(afc_rig_status_json());
     return true;
 }
 
-void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lane) {
+void MoonrakerClientMock::Impl::AfcRig::afc_lane_replay(const std::string& kind, int lane) {
     // One step a second; the busy spell is shorter than a V0 ACE's (14 s staging, 14 s eject)
     // so a recording shows it whole.
     constexpr uint32_t kStepMs = 1000;
@@ -765,7 +768,7 @@ void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lan
             std::lock_guard<std::mutex> lock(afc_mutex_);
             change();
         }
-        dispatch_status_update(afc_rig_status_json());
+        owner_.dispatch_status_update(afc_rig_status_json());
     };
     const auto lane_at = [this, lane]() -> AfcLane& {
         return afc_lanes_[static_cast<size_t>(lane)];
@@ -835,10 +838,10 @@ void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lan
     }
     spdlog::info("[MoonrakerClientMock] AFC lane replay: {} {}", kind,
                  afc_lanes_[static_cast<size_t>(lane)].lane);
-    play_console_steps(std::move(steps), kStepMs, std::move(done));
+    owner_.play_console_steps(std::move(steps), kStepMs, std::move(done));
 }
 
-nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_status_json() const {
     std::vector<AfcUnit> units;
     std::vector<AfcLane> lanes;
     std::vector<AfcAceUnit> aces;
@@ -1206,14 +1209,14 @@ nlohmann::json MoonrakerClientMock::Impl::afc_status_json() const {
     return nlohmann::json::object();
 }
 
-void MoonrakerClientMock::Impl::afc_hub_jam_change(int lane) {
+void MoonrakerClientMock::Impl::AfcRig::afc_hub_jam_change(int lane) {
     int unloaded = -1;
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
         unloaded = afc_loaded_;
     }
     afc_move(-1, "Unloading");
-    play_console_steps({}, 1700, [this, lane, unloaded] {
+    owner_.play_console_steps({}, 1700, [this, lane, unloaded] {
         std::string name;
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
@@ -1223,18 +1226,18 @@ void MoonrakerClientMock::Impl::afc_hub_jam_change(int lane) {
             afc_state_ = "Idle";
             name = afc_lanes_[static_cast<size_t>(lane)].lane;
         }
-        dispatch_status_update(afc_rig_status_json());
-        dispatch_gcode_response("!! " + name + " Hub not clear when trying to load.");
+        owner_.dispatch_status_update(afc_rig_status_json());
+        owner_.dispatch_gcode_response("!! " + name + " Hub not clear when trying to load.");
     });
 }
 
-void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
+void MoonrakerClientMock::Impl::AfcRig::afc_move(int lane, const char* state) {
     // AFC reports the operation, then the lane at rest in the toolhead.
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
         afc_state_ = state;
     }
-    dispatch_status_update({{"AFC", {{"current_state", state}}}});
+    owner_.dispatch_status_update({{"AFC", {{"current_state", state}}}});
     std::vector<helix::SharedCallback<void()>> steps;
     uint32_t interval = 1500;
     if (std::getenv("HELIX_MOCK_AFC_SLOW_MOVES")) {
@@ -1247,12 +1250,12 @@ void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
                 std::lock_guard<std::mutex> lock(afc_mutex_);
                 afc_move_at_hub_ = true;
             }
-            dispatch_status_update(afc_rig_status_json());
+            owner_.dispatch_status_update(afc_rig_status_json());
         });
         for (int i = 0; i < 3; ++i)
             steps.push_back([] {});
     }
-    play_console_steps(std::move(steps), interval, [this, lane] {
+    owner_.play_console_steps(std::move(steps), interval, [this, lane] {
         std::string name = "nothing";
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
@@ -1279,12 +1282,12 @@ void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
             afc_state_ = "Idle";
         }
         spdlog::info("[MoonrakerClientMock] AFC: {} in the toolhead", name);
-        dispatch_status_update(afc_rig_status_json());
+        owner_.dispatch_status_update(afc_rig_status_json());
     });
 }
 
 MoonrakerClientMock::Impl::GcodeResult
-MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
+MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t\r\n"));
 
     // The lane a LANE= parameter names, -1 when it names none.
@@ -1299,9 +1302,9 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         return -1;
     };
     const auto reject = [&](const std::string& message) -> GcodeResult {
-        dispatch_gcode_response("!! " + message);
-        std::lock_guard<std::mutex> lock(gcode_error_mutex_);
-        last_gcode_error_ = message;
+        owner_.dispatch_gcode_response("!! " + message);
+        std::lock_guard<std::mutex> lock(owner_.gcode_error_mutex_);
+        owner_.last_gcode_error_ = message;
         return 1;
     };
     // SET_* edits one field of the named lane and republishes it.
@@ -1314,7 +1317,7 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
             std::lock_guard<std::mutex> lock(afc_mutex_);
             apply(afc_lanes_[lane]);
         }
-        dispatch_status_update(afc_rig_status_json());
+        owner_.dispatch_status_update(afc_rig_status_json());
         return 0;
     };
 
@@ -1382,13 +1385,13 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
             // cmd_LANE_MOVE reports Moving for the move and Idle after it.
             afc_state_ = "Moving";
         }
-        dispatch_status_update(afc_rig_status_json());
-        play_console_steps({}, 600, [this] {
+        owner_.dispatch_status_update(afc_rig_status_json());
+        owner_.play_console_steps({}, 600, [this] {
             {
                 std::lock_guard<std::mutex> lock(afc_mutex_);
                 afc_state_ = "Idle";
             }
-            dispatch_status_update(afc_rig_status_json());
+            owner_.dispatch_status_update(afc_rig_status_json());
         });
         return 0;
     }
@@ -1484,7 +1487,7 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
                 ace.remain_min = ace.duration_min;
             }
         }
-        dispatch_status_update(afc_rig_status_json());
+        owner_.dispatch_status_update(afc_rig_status_json());
         return 0;
     }
     // Mock only: what an ACE unit is doing on a lane's slot, published as its ace_action
@@ -1527,4 +1530,29 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         return 0;
     }
     return std::nullopt;
+}
+
+void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
+    afc_->init_afc_rig(lanes);
+}
+
+int MoonrakerClientMock::Impl::afc_rig_extruder_count() const {
+    return afc_->afc_rig_extruder_count();
+}
+
+nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
+    return afc_->afc_rig_config_sections();
+}
+
+void MoonrakerClientMock::Impl::append_afc_rig_objects(nlohmann::json& objects) const {
+    afc_->append_afc_rig_objects(objects);
+}
+
+nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
+    return afc_->afc_rig_status_json();
+}
+
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
+    return afc_->gcode_afc_rig(gcode);
 }

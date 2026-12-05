@@ -23,6 +23,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "mock_planted_gcodes.h"
+#include "moonraker_client_mock_afc.h"
 #include "moonraker_client_mock_internal.h"
 #include "print_cost.h"
 #include "printer_state.h"
@@ -144,7 +145,7 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
 MoonrakerClientMock::Impl::Impl(MoonrakerClientMock& hub, PrinterType type)
     : hub_(hub), discovery_(hub.discovery_), callbacks_mutex_(hub.callbacks_mutex_),
       notify_callbacks_(hub.notify_callbacks_), method_callbacks_(hub.method_callbacks_),
-      printer_type_(type) {}
+      printer_type_(type), afc_(std::make_unique<AfcRig>(*this)) {}
 
 void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     if (const char* kin_env = std::getenv("HELIX_MOCK_KINEMATICS"); kin_env && kin_env[0]) {
