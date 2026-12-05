@@ -1917,6 +1917,7 @@
   <translation tag="Interface size. Applies after restart." fr="Taille de l&apos;interface. Effectif après redémarrage."/>
   <translation tag="Internal error: API not available" fr="Erreur interne : API non disponible"/>
   <translation tag="Internal error: no scan result" fr="Erreur interne : aucun résultat de scan"/>
+  <translation tag="Internet unreachable (gateway OK)"/>
   <translation tag="Interrupted" fr="Interrompu"/>
   <translation tag="Invalid Slot" fr="Slot non valide"/>
   <translation tag="Invalid Tool" fr="Outil non valide"/>
@@ -2432,6 +2433,7 @@
   <translation tag="No clear peak in this zone" fr="Aucun pic net dans cette zone"/>
   <translation tag="No color" fr="Aucune couleur"/>
   <translation tag="No connection to the printer." fr="Pas de connexion à l&apos;imprimante."/>
+  <translation tag="No default gateway found"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." fr="Aucun sécheur disponible. Stockez le filament dans une boîte étanche avec du dessiccant pour de meilleurs résultats."/>
   <translation tag="No effects available" fr="Aucun effet disponible"/>
   <translation tag="No events queued" fr="Aucun événement en file"/>
@@ -2484,6 +2486,7 @@
   <translation tag="No prints this week" fr="Aucune impression cette semaine"/>
   <translation tag="No prints yet" fr="Aucune impression"/>
   <translation tag="No profiles available" fr="Aucun profil disponible"/>
+  <translation tag="No reply from the gateway or the internet"/>
   <translation tag="No sensor fitted for this distance" fr="Aucun capteur installé pour cette distance"/>
   <translation tag="No sensors detected" fr="Aucun capteur détecté"/>
   <translation tag="No shared peaks" fr="Aucun pic commun"/>
@@ -3909,6 +3912,7 @@
   <translation tag="The gap grew after loosening {0}. Check you turned {0}&apos;s tensioner." fr="L&apos;écart a grandi après détente de {0}. Vérifiez que vous avez tourné le tendeur de {0}."/>
   <translation tag="The gap grew after tightening {0}. Check you turned {0}&apos;s tensioner." fr="L&apos;écart a grandi après tension de {0}. Vérifiez que vous avez tourné le tendeur de {0}."/>
   <translation tag="The gap is not closing. Something besides tension may be shaping it." fr="L&apos;écart ne se réduit pas. Autre chose que la tension peut en être la cause."/>
+  <translation tag="The gateway does not answer ping, but the internet works"/>
   <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." fr="Le plateau chauffant et l&apos;enceinte peuvent sécher des bobines posées sur le plateau. Démarrez un cycle depuis la boîte de dialogue de séchage du plateau."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." fr="Le chauffage ne peut pas être modifié pendant que l&apos;imprimante attend."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." fr="Le chauffage n&apos;a pas accepté les identifiants de l&apos;imprimante."/>

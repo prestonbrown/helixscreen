@@ -182,8 +182,8 @@ void NetworkSettingsOverlay::init_subjects() {
     // Network test subjects
     UI_MANAGED_SUBJECT_INT(any_network_connected_, 0, "any_network_connected", subjects_);
     UI_MANAGED_SUBJECT_INT(test_running_, 0, "test_running", subjects_);
-    UI_MANAGED_SUBJECT_INT(test_gateway_status_, 0, "test_gateway_status", subjects_);
-    UI_MANAGED_SUBJECT_INT(test_internet_status_, 0, "test_internet_status", subjects_);
+    UI_MANAGED_SUBJECT_STRING(test_result_message_, test_result_message_buffer_, "",
+                              "test_result_message", subjects_);
 
     // Network test modal subject (controls close button enabled state)
     UI_MANAGED_SUBJECT_INT(test_complete_, 0, "test_complete", subjects_);
@@ -667,44 +667,60 @@ void NetworkSettingsOverlay::update_any_network_connected() {
     lv_subject_set_int(&any_network_connected_, (wifi_conn || eth_conn) ? 1 : 0);
 }
 
+std::array<StepState, 3>
+NetworkSettingsOverlay::test_step_states(NetworkTester::TestState state,
+                                         const NetworkTester::TestResult& result) {
+    using TS = NetworkTester::TestState;
+    switch (state) {
+    case TS::IDLE:
+        return {StepState::Pending, StepState::Pending, StepState::Pending};
+    case TS::TESTING_GATEWAY:
+        return {StepState::Completed, StepState::Active, StepState::Pending};
+    case TS::TESTING_INTERNET:
+        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
+                StepState::Active};
+    case TS::COMPLETED:
+    case TS::FAILED:
+        if (result.gateway_ip.empty()) {
+            return {StepState::Failed, StepState::Pending, StepState::Pending};
+        }
+        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
+                result.internet_ok ? StepState::Completed : StepState::Failed};
+    }
+    return {StepState::Pending, StepState::Pending, StepState::Pending};
+}
+
+std::string NetworkSettingsOverlay::test_result_message(NetworkTester::TestState state,
+                                                        const NetworkTester::TestResult& result) {
+    if (state == NetworkTester::TestState::COMPLETED && !result.warning_message.empty()) {
+        return lv_tr("The gateway does not answer ping, but the internet works");
+    }
+    if (state != NetworkTester::TestState::FAILED) {
+        return "";
+    }
+    if (result.gateway_ip.empty()) {
+        return lv_tr("No default gateway found");
+    }
+    return result.gateway_ok ? lv_tr("Internet unreachable (gateway OK)")
+                             : lv_tr("No reply from the gateway or the internet");
+}
+
 void NetworkSettingsOverlay::update_test_state(NetworkTester::TestState state,
                                                const NetworkTester::TestResult& result) {
     spdlog::debug("[NetworkSettingsOverlay] Test state: {}", static_cast<int>(state));
 
-    switch (state) {
-    case NetworkTester::TestState::IDLE:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, 0);
-        lv_subject_set_int(&test_internet_status_, 0);
-        break;
+    using TS = NetworkTester::TestState;
+    lv_subject_set_int(&test_running_,
+                       (state == TS::TESTING_GATEWAY || state == TS::TESTING_INTERNET) ? 1 : 0);
+    lv_subject_copy_string(&test_result_message_, test_result_message(state, result).c_str());
 
-    case NetworkTester::TestState::TESTING_GATEWAY:
-        lv_subject_set_int(&test_running_, 1);
-        lv_subject_set_int(&test_gateway_status_, 1);  // active
-        lv_subject_set_int(&test_internet_status_, 0); // pending
-        break;
-
-    case NetworkTester::TestState::TESTING_INTERNET:
-        lv_subject_set_int(&test_running_, 1);
-        lv_subject_set_int(&test_gateway_status_, result.gateway_ok ? 2 : 3); // success/failed
-        lv_subject_set_int(&test_internet_status_, 1);                        // active
-        break;
-
-    case NetworkTester::TestState::COMPLETED:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, result.gateway_ok ? 2 : 3);
-        lv_subject_set_int(&test_internet_status_, result.internet_ok ? 2 : 3);
+    if (state == TS::COMPLETED) {
         spdlog::info("[NetworkSettingsOverlay] Test complete - Gateway: {}, Internet: {}",
-                     result.gateway_ok ? "OK" : "FAIL", result.internet_ok ? "OK" : "FAIL");
-        break;
-
-    case NetworkTester::TestState::FAILED:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, 3);  // failed
-        lv_subject_set_int(&test_internet_status_, 3); // failed
+                     result.gateway_ok ? "OK" : "no ping reply",
+                     result.internet_ok ? "OK" : "FAIL");
+    } else if (state == TS::FAILED) {
         spdlog::warn("[NetworkSettingsOverlay] Test failed: {}",
                      helix::redact::names_in_text(result.error_message));
-        break;
     }
 }
 
@@ -1225,8 +1241,7 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
     ui_step_progress_set_current(step_widget_, 0);
 
     // Reset test status
-    lv_subject_set_int(&test_gateway_status_, 0);
-    lv_subject_set_int(&test_internet_status_, 0);
+    lv_subject_copy_string(&test_result_message_, "");
     lv_subject_set_int(&test_running_, 1);
 
     auto token = lifetime_.token();
@@ -1236,37 +1251,23 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
             token.defer([this, state, result]() {
                 update_test_state(state, result);
 
-                // Update step widget based on state (3 steps: Local, Gateway, Internet)
                 if (step_widget_) {
-                    switch (state) {
-                    case NetworkTester::TestState::TESTING_GATEWAY:
-                        // Gateway IP found (local connection OK), now pinging gateway
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        ui_step_progress_set_current(step_widget_, 1);
-                        break;
-                    case NetworkTester::TestState::TESTING_INTERNET:
-                        // Gateway ping succeeded, now testing internet
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        if (result.gateway_ok) {
-                            ui_step_progress_set_completed(step_widget_, 1);
-                        }
-                        ui_step_progress_set_current(step_widget_, 2);
-                        break;
-                    case NetworkTester::TestState::COMPLETED:
-                    case NetworkTester::TestState::FAILED:
-                        // Mark all steps based on results
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        if (result.gateway_ok) {
-                            ui_step_progress_set_completed(step_widget_, 1);
-                        }
-                        if (result.internet_ok) {
-                            ui_step_progress_set_completed(step_widget_, 2);
-                        }
-                        // Enable close button
+                    const auto steps = test_step_states(state, result);
+                    // The active step first: set_current() marks every earlier step done.
+                    for (int i = 0; i < 3; ++i) {
+                        if (steps[static_cast<size_t>(i)] == StepState::Active)
+                            ui_step_progress_set_current(step_widget_, i);
+                    }
+                    for (int i = 0; i < 3; ++i) {
+                        const StepState want = steps[static_cast<size_t>(i)];
+                        if (want == StepState::Completed)
+                            ui_step_progress_set_completed(step_widget_, i);
+                        else if (want == StepState::Failed)
+                            ui_step_progress_set_failed(step_widget_, i);
+                    }
+                    if (state == NetworkTester::TestState::COMPLETED ||
+                        state == NetworkTester::TestState::FAILED) {
                         lv_subject_set_int(&test_complete_, 1);
-                        break;
-                    default:
-                        break;
                     }
                 }
             });

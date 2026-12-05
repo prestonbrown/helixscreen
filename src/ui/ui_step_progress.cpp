@@ -34,9 +34,11 @@ typedef struct {
 static lv_color_t color_pending;
 static lv_color_t color_active;
 static lv_color_t color_completed;
+static lv_color_t color_failed;
 static lv_color_t color_number_pending;
 static lv_color_t color_number_active;
 static lv_color_t color_checkmark;
+static lv_color_t color_failed_mark;
 static lv_color_t color_label_active;
 static lv_color_t color_label_inactive;
 
@@ -70,6 +72,7 @@ static void init_step_progress_colors(const char* scope_name) {
     color_active = get_step_color(scope, dark, "step_active_light", "step_active_dark", "primary");
     color_completed =
         get_step_color(scope, dark, "step_completed_light", "step_completed_dark", "success");
+    color_failed = get_step_color(scope, dark, "step_failed_light", "step_failed_dark", "warning");
     // The circles are accent fills, so the glyphs on them start from the
     // palette text colour and shift toward their pole as 4:1 needs, unless the
     // component scope names its own colours.
@@ -82,6 +85,9 @@ static void init_step_progress_colors(const char* scope_name) {
     color_checkmark = get_step_color(
         scope, dark, "step_number_active_light", "step_number_active_dark",
         theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), color_completed));
+    color_failed_mark = get_step_color(
+        scope, dark, "step_number_active_light", "step_number_active_dark",
+        theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), color_failed));
     color_label_active =
         get_step_color(scope, dark, "step_label_active_light", "step_label_active_dark", "text");
     color_label_inactive = get_step_color(scope, dark, "step_label_inactive_light",
@@ -106,6 +112,7 @@ static void apply_step_styling(lv_obj_t* step_item, StepState state) {
     lv_obj_t* circle = lv_obj_get_child(indicator_column, 0);
     lv_obj_t* step_number = circle ? lv_obj_get_child(circle, 0) : nullptr;
     lv_obj_t* checkmark = circle ? lv_obj_get_child(circle, 1) : nullptr;
+    lv_obj_t* failmark = circle ? lv_obj_get_child(circle, 2) : nullptr;
     lv_obj_t* label = lv_obj_get_child(step_item, 1);
 
     lv_color_t color;
@@ -124,8 +131,8 @@ static void apply_step_styling(lv_obj_t* step_item, StepState state) {
         color = color_completed;
         fill_opa = LV_OPA_COVER; // Fully filled circle (255)
         break;
-    default:
-        color = color_pending;
+    case StepState::Failed:
+        color = color_failed;
         fill_opa = LV_OPA_COVER;
         break;
     }
@@ -137,13 +144,15 @@ static void apply_step_styling(lv_obj_t* step_item, StepState state) {
         lv_obj_set_style_bg_opa(circle, fill_opa, 0);
     }
 
-    // Toggle step number and checkmark visibility, and set number color
-    if (state == StepState::Completed) {
-        // Completed: hide step number, show checkmark
+    // Toggle step number, checkmark and cross visibility, and set number color
+    if (failmark)
+        lv_obj_set_flag(failmark, LV_OBJ_FLAG_HIDDEN, state != StepState::Failed);
+    if (state == StepState::Completed || state == StepState::Failed) {
+        // Done or failed: hide step number; the check or the cross shows instead
         if (step_number)
             lv_obj_add_flag(step_number, LV_OBJ_FLAG_HIDDEN);
         if (checkmark)
-            lv_obj_clear_flag(checkmark, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_flag(checkmark, LV_OBJ_FLAG_HIDDEN, state != StepState::Completed);
     } else {
         // Pending/Active: show step number, hide checkmark
         if (step_number) {
@@ -489,6 +498,14 @@ lv_obj_t* ui_step_progress_create(lv_obj_t* parent, const ui_step_t* steps, int 
         lv_obj_set_style_text_color(checkmark, color_checkmark, 0);
         lv_obj_add_flag(checkmark, LV_OBJ_FLAG_HIDDEN);
 
+        // Create failure cross (shown for FAILED state)
+        lv_obj_t* failmark = lv_label_create(circle);
+        lv_label_set_text(failmark, "\xF3\xB0\x85\x96"); // MDI close icon (F0156)
+        lv_obj_align(failmark, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_style_text_font(failmark, &mdi_icons_16, 0);
+        lv_obj_set_style_text_color(failmark, color_failed_mark, 0);
+        lv_obj_add_flag(failmark, LV_OBJ_FLAG_HIDDEN);
+
         // Create step label
         lv_obj_t* label = lv_label_create(step_item);
         lv_label_set_text(label, data->label_buffers[i]);
@@ -536,7 +553,7 @@ int ui_step_progress_caption_step(const StepState* states, int step_count) {
         return -1;
     int last_completed = -1;
     for (int i = 0; i < step_count; i++) {
-        if (states[i] == StepState::Active)
+        if (states[i] == StepState::Active || states[i] == StepState::Failed)
             return i;
         if (states[i] == StepState::Completed)
             last_completed = i;
@@ -670,6 +687,26 @@ void ui_step_progress_set_completed(lv_obj_t* widget, int step_index) {
     // Update connector from this step (if it exists)
     if (step_index < data->step_count - 1 && data->connectors[step_index]) {
         lv_obj_set_style_bg_color(data->connectors[step_index], color_completed, 0);
+    }
+    refresh_caption(data);
+}
+
+void ui_step_progress_set_failed(lv_obj_t* widget, int step_index) {
+    if (!widget)
+        return;
+
+    step_progress_data_t* data = (step_progress_data_t*)lv_obj_get_user_data(widget);
+    if (!data || step_index < 0 || step_index >= data->step_count) {
+        spdlog::warn("[Step Progress] Invalid step index: {}", step_index);
+        return;
+    }
+
+    data->states[step_index] = StepState::Failed;
+    apply_step_styling(data->step_items[step_index], StepState::Failed);
+
+    // The connector leaving a failed step stays the pending color
+    if (step_index < data->step_count - 1 && data->connectors[step_index]) {
+        lv_obj_set_style_bg_color(data->connectors[step_index], color_pending, 0);
     }
     refresh_caption(data);
 }

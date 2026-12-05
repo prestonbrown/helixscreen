@@ -40,8 +40,7 @@
  * Test subjects:
  * - any_network_connected (int) - 1 if wifi OR ethernet connected
  * - test_running (int) - 0=idle, 1=running
- * - test_gateway_status (int) - 0=pending, 1=active, 2=success, 3=failed
- * - test_internet_status (int) - 0=pending, 1=active, 2=success, 3=failed
+ * - test_result_message (string) - the network test modal's outcome line
  *
  * ## Initialization Order (CRITICAL):
  *
@@ -53,6 +52,7 @@
 #pragma once
 
 #include "ui_hidden_network_modal.h"
+#include "ui_step_progress.h"
 #include "ui_widget_ref.h"
 
 #include "lvgl/lvgl.h"
@@ -62,6 +62,7 @@
 #include "subject_managed_panel.h"
 #include "wifi_backend.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -93,6 +94,15 @@ class NetworkSettingsOverlay : public OverlayBase {
     // Non-copyable
     NetworkSettingsOverlay(const NetworkSettingsOverlay&) = delete;
     NetworkSettingsOverlay& operator=(const NetworkSettingsOverlay&) = delete;
+
+    /// The network test modal's three steps (local connection, gateway, internet) for a
+    /// tester state. A gateway that stays silent shows Failed while the test goes on.
+    static std::array<helix::StepState, 3>
+    test_step_states(NetworkTester::TestState state, const NetworkTester::TestResult& result);
+
+    /// The line under the test steps: the failure, the warning, or empty.
+    static std::string test_result_message(NetworkTester::TestState state,
+                                           const NetworkTester::TestResult& result);
 
     //
     // === OverlayBase Interface ===
@@ -207,8 +217,8 @@ class NetworkSettingsOverlay : public OverlayBase {
     // Network test subjects
     lv_subject_t any_network_connected_{}; // 1 if wifi OR ethernet connected
     lv_subject_t test_running_{};
-    lv_subject_t test_gateway_status_{};
-    lv_subject_t test_internet_status_{};
+    lv_subject_t test_result_message_{};
+    char test_result_message_buffer_[160]{};
 
     // Password modal subjects
     lv_subject_t wifi_connecting_{};          // 0=idle, 1=connecting (toggles modal form)

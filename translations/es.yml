@@ -2107,6 +2107,7 @@ translations:
   Interface size. Applies after restart.: Tamaño de la interfaz. Se aplica tras reiniciar.
   'Internal error: API not available': 'Error interno: API no disponible'
   'Internal error: no scan result': 'Error interno: sin resultado de escaneo'
+  Internet unreachable (gateway OK): ''
   Interrupted: Interrumpido
   Invalid Slot: 'Ranura no válida'
   Invalid Tool: 'Herramienta no válida'
@@ -2651,6 +2652,7 @@ translations:
   No clear peak in this zone: "Sin pico claro en esta zona"
   No color: Sin color
   No connection to the printer.: Sin conexión con la impresora.
+  No default gateway found: ''
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: Sin
     secador disponible. Almacena el filamento en una caja seca sellada con desecante
     para mejores resultados.
@@ -2706,6 +2708,7 @@ translations:
   No prints this week: Sin impresiones esta semana
   No prints yet: Sin impresiones aún
   No profiles available: No hay perfiles disponibles
+  No reply from the gateway or the internet: ''
   No sensor fitted for this distance: "No hay sensor instalado para esta distancia"
   No sensors detected: No se detectaron sensores
   No shared peaks: "Sin picos comunes"
@@ -4253,6 +4256,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: "La diferencia creció tras aflojar {0}. Comprueba que giraste el tensor de {0}."
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: "La diferencia creció tras tensar {0}. Comprueba que giraste el tensor de {0}."
   The gap is not closing. Something besides tension may be shaping it.: "La diferencia no se cierra. Algo distinto de la tensión puede estar influyendo."
+  The gateway does not answer ping, but the internet works: ''
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'La cama caliente y la cámara pueden secar bobinas colocadas sobre la cama. Inicia un ciclo desde el diálogo de secado de la cama.'
   The heater can't be changed while the printer is waiting.: 'No se puede cambiar el calentador mientras la impresora espera.'
   The heater did not accept the printer's credentials.: 'El calentador no aceptó las credenciales de la impresora.'

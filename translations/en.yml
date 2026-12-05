@@ -2058,6 +2058,7 @@ translations:
   Interface size. Applies after restart.: Interface size. Applies after restart.
   'Internal error: API not available': 'Internal error: API not available'
   'Internal error: no scan result': 'Internal error: no scan result'
+  Internet unreachable (gateway OK): Internet unreachable (gateway OK)
   Interrupted: Interrupted
   Invalid Slot: Invalid Slot
   Invalid Tool: Invalid Tool
@@ -2594,6 +2595,7 @@ translations:
   No clear peak in this zone: No clear peak in this zone
   No color: No color
   No connection to the printer.: No connection to the printer.
+  No default gateway found: No default gateway found
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: No
     dryer available. Store filament in a sealed dry box with desiccant for best results.
   No effects available: No effects available
@@ -2648,6 +2650,7 @@ translations:
   No prints this week: No prints this week
   No prints yet: No prints yet
   No profiles available: No profiles available
+  No reply from the gateway or the internet: No reply from the gateway or the internet
   No sensor fitted for this distance: No sensor fitted for this distance
   No sensors detected: No sensors detected
   No shared peaks: No shared peaks
@@ -4166,6 +4169,7 @@ translations:
   The gap grew after loosening {0}. Check you turned {0}'s tensioner.: The gap grew after loosening {0}. Check you turned {0}'s tensioner.
   The gap grew after tightening {0}. Check you turned {0}'s tensioner.: The gap grew after tightening {0}. Check you turned {0}'s tensioner.
   The gap is not closing. Something besides tension may be shaping it.: The gap is not closing. Something besides tension may be shaping it.
+  The gateway does not answer ping, but the internet works: The gateway does not answer ping, but the internet works
   The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.
   The heater can't be changed while the printer is waiting.: The heater can't be changed while the printer is waiting.
   The heater did not accept the printer's credentials.: The heater did not accept the printer's credentials.

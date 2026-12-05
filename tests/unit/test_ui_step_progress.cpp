@@ -18,6 +18,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "lvgl/lvgl.h"
+#include "theme_manager.h"
 
 #include <array>
 #include <cstdlib>
@@ -279,4 +280,46 @@ TEST_CASE_METHOD(LVGLTestFixture,
                                                /*horizontal=*/true, nullptr);
     REQUIRE(widget != nullptr);
     CHECK(lv_obj_has_flag(widget, LV_OBJ_FLAG_SCROLLABLE));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "step progress: a failed step shows the warning cross",
+                 "[ui][step][step_state][network]") {
+    lv_obj_t* parent = make_sized_parent(test_screen());
+    auto steps = make_vertical_steps();
+    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
+                                               /*horizontal=*/false, nullptr);
+    REQUIRE(widget != nullptr);
+    ui_step_progress_set_completed(widget, 0);
+    ui_step_progress_set_failed(widget, 1);
+    lv_obj_update_layout(parent);
+
+    // Each step item is (indicator column, label); the circle holds number, check, cross.
+    std::vector<lv_obj_t*> circles;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(widget); ++i) {
+        lv_obj_t* item = lv_obj_get_child(widget, static_cast<int32_t>(i));
+        if (lv_obj_get_child_count(item) >= 2)
+            circles.push_back(lv_obj_get_child(lv_obj_get_child(item, 0), 0));
+    }
+    REQUIRE(circles.size() == 4);
+    const auto fill = [](lv_obj_t* c) {
+        return lv_color_to_u32(lv_obj_get_style_bg_color(c, LV_PART_MAIN)) & 0xFFFFFF;
+    };
+    const auto warning = lv_color_to_u32(theme_manager_get_color("warning")) & 0xFFFFFF;
+    const auto success = lv_color_to_u32(theme_manager_get_color("success")) & 0xFFFFFF;
+    CHECK(fill(circles[1]) == warning);
+    CHECK(fill(circles[0]) == success);
+    CHECK(fill(circles[2]) != warning);
+
+    const auto hidden = [](lv_obj_t* circle, int child) {
+        return lv_obj_has_flag(lv_obj_get_child(circle, child), LV_OBJ_FLAG_HIDDEN);
+    };
+    CHECK(hidden(circles[1], 0));       // number
+    CHECK(hidden(circles[1], 1));       // check
+    CHECK_FALSE(hidden(circles[1], 2)); // cross
+    CHECK_FALSE(hidden(circles[0], 1)); // a done step keeps its check
+    CHECK(hidden(circles[0], 2));
+
+    using helix::StepState;
+    const StepState failed[] = {StepState::Completed, StepState::Failed, StepState::Pending};
+    CHECK(ui_step_progress_caption_step(failed, 3) == 1);
 }
