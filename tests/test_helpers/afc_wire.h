@@ -10,11 +10,11 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "runtime_config.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/moonraker_client_mock_test_access.h"
 #include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_runtime_config.h"
 
@@ -43,7 +43,7 @@ inline AfcRig afc_rig(const char* mode, int lanes = 4) {
     ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
     ScopedEnv fill{"HELIX_MOCK_AMS_FILL", nullptr};
     const MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    return {mock.impl().afc_rig_status_json(), mock.hardware()};
+    return {MoonrakerClientMockTestAccess::afc_rig_status(mock), mock.hardware()};
 }
 
 /// afc_rig(@p mode) built once per process, for the fixtures that bring one up in every

@@ -44,6 +44,9 @@ class MoonrakerClientMockTestAccess {
     static nlohmann::json ifs_module_vars(const MoonrakerClientMock& c);
     // The CFS `box` frame the mock publishes, as HELIX_MOCK_CFS_BOXES shapes it.
     static nlohmann::json cfs_box_status(const MoonrakerClientMock& c);
+    // Every AFC object an AFC rig publishes (HELIX_MOCK_AMS=afc and the
+    // multi-unit modes), keyed as Klipper names them.
+    static nlohmann::json afc_rig_status(const MoonrakerClientMock& c);
     static bool ifs_module_head_loaded(const MoonrakerClientMock& c);
 
     // One notification interval of the MedusaHC swap simulation.

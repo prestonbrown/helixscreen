@@ -3,6 +3,8 @@
 // multiACE mock hardware (HELIX_MOCK_AMS=multiace): the per-unit status frame, the
 // head routes and the gcode that changes them.
 
+#include "moonraker_client_mock_multiace.h"
+
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
@@ -73,7 +75,7 @@ int multiace_token(const std::string& gcode, const char* key, int fallback) {
 
 } // namespace
 
-nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::MultiAceRig::multiace_status_json() const {
     std::lock_guard<std::mutex> lock(multiace_mutex_);
     const bool head_mode = multiace_mode_ != "multi";
     nlohmann::json ace = {
@@ -165,17 +167,17 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
     return ace;
 }
 
-nlohmann::json MoonrakerClientMock::Impl::multiace_print_task_config_json() const {
+nlohmann::json MoonrakerClientMock::Impl::MultiAceRig::multiace_print_task_config_json() const {
     // The U1 record: a side-feeder head keeps its own spool, a head an ACE feeds
     // records the routed bay's filament, and an ACE head with no route holds none.
-    nlohmann::json ptc = u1_snapswap_status_json()["print_task_config"];
+    nlohmann::json ptc = owner_.u1_snapswap_status_json()["print_task_config"];
     std::lock_guard<std::mutex> lock(multiace_mutex_);
     for (size_t h = 0; h < multiace_route_.size(); ++h) {
         const auto& route = multiace_route_[h];
         if (multiace_head_is_feeder(static_cast<int>(h))) {
             continue;
         }
-        if (route.first < 0 || !u1_filament_detected_[h]) {
+        if (route.first < 0 || !owner_.u1_filament_detected_[h]) {
             ptc["filament_exist"][h] = false;
             ptc["filament_type"][h] = "NONE";
             ptc["filament_vendor"][h] = "NONE";
@@ -191,7 +193,7 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_print_task_config_json() cons
     return ptc;
 }
 
-bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::MultiAceRig::apply_multiace_gcode(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     const bool load = cmd == "ACE_LOAD_HEAD";
@@ -199,7 +201,7 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
     if (!load && !unload && cmd != "ACE_DRY" && cmd != "ACE_STOP_DRYING") {
         return false;
     }
-    if (!is_mock_multiace()) {
+    if (!owner_.is_mock_multiace()) {
         return false; // an ACE_* line on a printer the mock does not simulate
     }
 
@@ -215,7 +217,7 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
         // The engine's own loop unloads every head whose motion sensor sees
         // filament, ACE-fed, feeder and manual alike.
         for (int h = 0; h < 4; ++h) {
-            if (u1_filament_detected_[static_cast<size_t>(h)]) {
+            if (owner_.u1_filament_detected_[static_cast<size_t>(h)]) {
                 heads.push_back(h);
             }
         }
@@ -260,15 +262,15 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
                 std::lock_guard<std::mutex> lock(multiace_mutex_);
                 multiace_head_loading_[i] = true;
             }
-            u1_channel_state_[i] = "preload_finish";
-            u1_filament_detected_[i] = true;
-            publish_u1_channel_frame(h);
+            owner_.u1_channel_state_[i] = "preload_finish";
+            owner_.u1_filament_detected_[i] = true;
+            owner_.publish_u1_channel_frame(h);
             {
                 std::lock_guard<std::mutex> lock(multiace_mutex_);
                 multiace_head_loading_[i] = false;
             }
-            u1_channel_state_[i] = "load_finish";
-            publish_u1_channel_frame(h);
+            owner_.u1_channel_state_[i] = "load_finish";
+            owner_.publish_u1_channel_frame(h);
         } else {
             bool had_route = false;
             {
@@ -277,13 +279,13 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
                 multiace_route_[i] = {-1, -1};
                 multiace_swap_phase_ = "idle";
             }
-            if (had_route || u1_filament_detected_[i]) {
-                u1_channel_state_[i] = "unload_heat_finish";
-                publish_u1_channel_frame(h);
+            if (had_route || owner_.u1_filament_detected_[i]) {
+                owner_.u1_channel_state_[i] = "unload_heat_finish";
+                owner_.publish_u1_channel_frame(h);
                 // multiACE's feed unload parks the channel at preload_finish.
-                u1_channel_state_[i] = "preload_finish";
-                u1_filament_detected_[i] = false;
-                publish_u1_channel_frame(h);
+                owner_.u1_channel_state_[i] = "preload_finish";
+                owner_.u1_filament_detected_[i] = false;
+                owner_.publish_u1_channel_frame(h);
             }
         }
         spdlog::info("[MoonrakerClientMock] multiACE mock: {} head {}", load ? "load" : "unload",
@@ -292,7 +294,7 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
     return true;
 }
 
-void MoonrakerClientMock::Impl::read_multiace_knobs() {
+void MoonrakerClientMock::Impl::MultiAceRig::read_multiace_knobs() {
     std::lock_guard<std::mutex> lock(multiace_mutex_);
     if (const char* mode_env = std::getenv("HELIX_MOCK_MULTIACE_MODE")) {
         const std::string mode = helix::text_io::to_lower(mode_env);
@@ -358,4 +360,20 @@ void MoonrakerClientMock::Impl::read_multiace_knobs() {
     }
     spdlog::info("[MoonrakerClientMock] multiACE mock: mode={}, units={}, kinds listed={}",
                  multiace_mode_, multiace_units_, multiace_kinds_.size());
+}
+
+bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
+    return multiace_->apply_multiace_gcode(gcode);
+}
+
+void MoonrakerClientMock::Impl::read_multiace_knobs() {
+    multiace_->read_multiace_knobs();
+}
+
+nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
+    return multiace_->multiace_status_json();
+}
+
+nlohmann::json MoonrakerClientMock::Impl::multiace_print_task_config_json() const {
+    return multiace_->multiace_print_task_config_json();
 }

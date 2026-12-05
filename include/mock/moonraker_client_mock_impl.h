@@ -2290,122 +2290,14 @@ class MoonrakerClientMock::Impl {
     void complete_medusa_reply(MedusaReply reply, bool failed, bool print_active,
                                const std::string& message);
 
-    // --- Bondtech INDX mock hardware (moonraker_client_mock_indx.cpp) ----------
-    // The macro state Bondtech's upstream macros publish (save_variables and
-    // gcode_macro variables), driven by T<n> / CHANGE_TOOL / PARK_TOOL.
-    // Written from gcode_script(), read by the RPC handlers and the
-    // simulation thread: all behind indx_mutex_.
-    struct IndxMockState {
-        int tool_count = 6;
-        int active_tool = 0;
-        int toolchange_count = 0;
-        int seat_suspect = -1;
-        int toolhead_state = 0; ///< 0 locked, 2 open
-        bool docks_calibrated = true;
-        std::vector<int> no_heat_tools{5};
-        bool spool_macros = false;   ///< T<n> declares spool_id and sets the active spool
-        bool kalico = false;         ///< [indx] in configfile only, not in the objects list
-        bool unrecognized = false;   ///< CHANGE_TOOL missing
-        bool refuse_unhomed = false; ///< A custom CHANGE_TOOL that refuses rather than homes
-        /// The INDX Suite: publishes indx_api.screen, and TOOL_POSITIONS.docks_calibrated
-        /// is its trust-the-config option, left off.
-        bool screen_api = false;
-        std::vector<int> spool_ids;      ///< Per tool, with spool_macros
-        std::map<int, int> saved_spools; ///< save_variables t<n>_spool, from INDX_SET_SPOOL
-        std::string mode = "normal";     ///< _TOOLCHANGE_VARS.mode
-        /// Per tool: the X, Y, Z offset its calibration measured.
-        std::vector<std::array<double, 3>> offsets;
-        double global_z = -0.05; ///< save_variables global_z_offset
-    };
-    // --- AFC rigs (moonraker_client_mock_afc.cpp), behind afc_mutex_ ---
-    /// One unit of the rig init_afc_rig() chose, with the Klipper names AFC gives it.
-    struct AfcUnit {
-        std::string name;                ///< the unit's instance name
-        std::string type;                ///< AFC.units' type token
-        std::string object_prefix;       ///< the unit object's Klipper prefix
-        std::string lane_prefix;         ///< the lanes' Klipper prefix
-        std::string hub;                 ///< its hub's name
-        bool hub_switch = false;         ///< the hub has a switch, `<hub>_Hub`
-        bool has_buffer = false;         ///< a buffer named after the unit sits on its path
-        double fault_distance_mm = -1.0; ///< the buffer's fault detection, off when negative
-        double error_sensitivity = 0.0;
-        std::string buffer_state; ///< "" takes HELIX_MOCK_BUFFER_STATE
-    };
-    std::vector<AfcUnit> afc_units_;
-    /// A one-unit rig (afc, afc_ace, ...): its extruder has a tool_end sensor and its
-    /// ACE reads RFID tags.
-    bool afc_one_unit_ = true;
-    struct AfcLane {
-        std::string lane;     ///< AFC's lane name
-        int unit = 0;         ///< index into the rig's units
-        std::string extruder; ///< the AFC_extruder the lane feeds
-        bool direct = false;  ///< runs straight to its extruder, not through its unit's hub
-        std::string name;     ///< filament_name, "" when unlinked
-        std::string material;
-        std::string color;
-        int spool_id = 0;      ///< 0 = not linked
-        double weight = -1.0;  ///< < 0 = unknown
-        int map = -1;          ///< T number, -1 = none
-        bool present = false;  ///< prep/load sensors see filament
-        bool tooled = false;   ///< in its extruder's toolhead
-        std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
-        int extruder_temp = 0; ///< 0 = none, from AFC_SET_SPOOL_TEMP
-        int bed_temp = 0;      ///< 0 = none
-        int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
-                       ///< the toolhead's post-gear
-        bool staged = true;      ///< present filament reaches the load sensor at the hub inlet
-        std::string status_word; ///< AFC's lane status while a scenario sets it; "" = derived
-    };
-    mutable std::mutex afc_mutex_;
-    std::vector<AfcLane> afc_lanes_;
-    int afc_loaded_ = -1; ///< lane index AFC.current_load names, -1 = none
-    /// HELIX_MOCK_AMS_STATE=hubstrand: the hub sensor reads a strand no lane owns, and AFC
-    /// refuses every load until it is cleared.
-    bool afc_hub_strand_ = false;
-    /// HELIX_MOCK_AMS_STATE=headstrand: the toolhead sensor reads filament no lane owns.
-    bool afc_head_strand_ = false;
-    /// HELIX_MOCK_AMS_STATE=hubjam: the next tool change unloads the loaded lane but leaves
-    /// its tip in the hub, so the new lane's load is refused with "Hub not clear".
-    bool afc_hub_jam_ = false;
-    /// The lane whose strand afc_hub_strand_ is, -1 when no lane owns it.
-    int afc_hub_strand_lane_ = -1;
-    /// HELIX_MOCK_AFC_SLOW_MOVES: a load reaches the hub after 2 s and the toolhead after 10 s,
-    /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
-    bool afc_move_at_hub_ = false;
-    std::string afc_state_ = "Idle";
-    /// One ACE unit of the rig, as AFC_ACE.py reports it: its own dryer and what the unit
-    /// is doing. Indexed by the unit's place in the rig; a unit that is no ACE keeps the
-    /// idle defaults and publishes none of it.
-    struct AfcAceUnit {
-        std::string dryer = "stop";
-        int target_c = 0;
-        int duration_min = 0;
-        int remain_min = 0;
-        std::string status = "ready"; ///< ace_status
-        std::string action;           ///< ace_action, "" when idle
-    };
-    std::vector<AfcAceUnit> afc_ace_units_;
-    /// Sets the ace_status/ace_action of @p lane's ACE unit: @p action ("feeding",
-    /// "rollback", ...) on that lane's slot, or idle for an empty one. False when the lane
-    /// is in no ACE unit.
-    bool set_afc_ace_action(int lane, const std::string& action);
-    /// set_afc_ace_action() without publishing; afc_mutex_ held.
-    bool set_afc_ace_action_locked(int lane, const std::string& action);
-    /// Replays what a lane's drive does on its own, timed after a V0's ACE, a step a second:
-    /// `stage` a spool pushed into @p lane fed to the hub inlet, `eject` the lane's filament
-    /// wound back off it, or (ACE only) `rollback` the firmware's periodic rewind of the slot.
-    /// An ACE lane also publishes what its unit does; a lane motor's carries only its sensors
-    /// and status. Each step is published.
-    void afc_lane_replay(const std::string& kind, int lane);
+    // --- AFC rigs: their state and commands live in AfcRig ---
+    /// Defined in src/mock/moonraker_client_mock_afc.h, which only src/mock includes.
+    struct AfcRig;
+    std::unique_ptr<AfcRig> afc_;
     /// @p lanes is HELIX_AMS_GATES, clamped to the lanes the mock has spools for; a rig
     /// with a fixed layout ignores it.
     void init_afc_rig(int lanes);
     void append_afc_rig_objects(nlohmann::json& objects) const;
-    /// Publishes `state`, then after a beat the lane (-1 = none) at rest in the toolhead.
-    void afc_move(int lane, const char* state);
-    /// HELIX_MOCK_AMS_STATE=hubjam's tool change to @p lane: unload, strand left in the hub,
-    /// the load refused.
-    void afc_hub_jam_change(int lane);
 
     // --- Reforge AFC (moonraker_client_mock_reforge.cpp), behind reforge_afc_mutex_ ---
     mutable std::mutex reforge_afc_mutex_;
@@ -2416,21 +2308,15 @@ class MoonrakerClientMock::Impl {
     /// Mount @p head as AFC_SELECT_TOOL does and publish what moved.
     void reforge_mount(int head);
 
-    mutable std::mutex indx_mutex_;
-    IndxMockState indx_;
-    /// The INDX frame last sent, so a change sends only what moved.
-    nlohmann::json indx_published_;
-
-    /// Read the HELIX_MOCK_INDX_* knobs into indx_.
+    // --- Bondtech INDX mock hardware: its state and commands live in IndxRig ---
+    /// Defined in src/mock/moonraker_client_mock_indx.h, which only src/mock includes.
+    struct IndxRig;
+    std::unique_ptr<IndxRig> indx_rig_;
+    /// Read the HELIX_MOCK_INDX_* knobs.
     void read_indx_knobs();
     /// Objects and configfile sections an INDX printer lists.
     void append_indx_objects(nlohmann::json& objects) const;
     [[nodiscard]] nlohmann::json indx_config_sections() const;
-    /// Send the INDX objects when they differ from the last frame sent.
-    void publish_indx_if_changed();
-    /// Park the mounted tool, then pick up @p tool (none for -1) and heat it
-    /// to @p target_c when it has a hotend: the end of every change macro.
-    void run_indx_change(int tool, double target_c);
 
     /// Advance the armed swap by one notification interval. No-op when idle.
     void advance_medusa_swap();
@@ -2556,47 +2442,12 @@ class MoonrakerClientMock::Impl {
     /// was one of ours.
     bool apply_ifs_jacker_gcode(const std::string& cmd, const std::string& gcode);
 
-    // --- multiACE mock hardware ----------------------------------------------
-    // HELIX_MOCK_AMS=multiace: pushes the U1's own objects plus a plain `ace`
-    // so real discovery builds the PRODUCTION AmsBackendMultiAce and runs it
-    // against the engine-shaped frames served here — try_create_mock()
-    // declines this value, the same rule as the MedusaHC / IFS-module / CFS
-    // modes. Pair with HELIX_MOCK_PRINTER=snapmaker_u1. HELIX_MOCK_MULTIACE_MODE
-    // picks head|multi and HELIX_MOCK_MULTIACE_UNITS the connected unit count
-    // (1-4); ACE_LOAD_HEAD / ACE_UNLOAD_HEAD answer by routing a head to its
-    // bay (or clearing it) and walking the head's channel_state the way
-    // multiACE's shadow filament_feed does.
+    // --- multiACE mock hardware: its state and commands live in MultiAceRig ---
+    /// Defined in src/mock/moonraker_client_mock_multiace.h, which only src/mock includes.
+    struct MultiAceRig;
+    std::unique_ptr<MultiAceRig> multiace_;
     /// Apply one ACE_* engine command. @return true when the line was one.
     bool apply_multiace_gcode(const std::string& gcode);
-
-    /// Routed bay per head ((ace idx, bay), none when the head is unloaded).
-    std::array<std::pair<int, int>, 4> multiace_route_{{{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}}};
-    /// The engine's swap phase word, walked while a routed load runs.
-    std::string multiace_swap_phase_{"idle"};
-    /// HELIX_MOCK_MULTIACE_UNITS, read once at start (1-4).
-    int multiace_units_{1};
-    /// HELIX_MOCK_MULTIACE_MODE, read once at start ("head" | "multi").
-    std::string multiace_mode_{"head"};
-    /// HELIX_MOCK_MULTIACE_KINDS, one engine `kind` per unit (v1, v2, ace2k,
-    /// cfs); a unit past the list is a v1 ACE Pro.
-    std::vector<std::string> multiace_kinds_;
-    /// HELIX_MOCK_MULTIACE_FEEDER_HEADS: the heads switched to their own side
-    /// feeder (head_feeder in head mode, head_manual in multi mode).
-    std::array<bool, 4> multiace_side_feeder_{};
-    /// Whether @p head is fed from the side feeder: switched to it, or in head
-    /// mode past the unit count, since head mode wires one unit per head.
-    /// Caller holds multiace_mutex_.
-    [[nodiscard]] bool multiace_head_is_feeder(int head) const {
-        return multiace_side_feeder_[static_cast<size_t>(head)] ||
-               (multiace_mode_ != "multi" && head >= multiace_units_);
-    }
-    /// Per head: a load is running. Published as the engine's `head_loading` (1.99+).
-    /// Guarded by multiace_mutex_.
-    std::array<bool, 4> multiace_head_loading_{};
-    /// False simulates an engine older than 1.99: no `head_loading` key in any frame.
-    bool multiace_reports_head_loading_{true};
-    /// Guards the fields above across the simulation and gcode threads.
-    mutable std::mutex multiace_mutex_;
     /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
     void read_multiace_knobs();
 
@@ -2638,33 +2489,10 @@ class MoonrakerClientMock::Impl {
     void service_openams_dryers(double dt_s);
     [[nodiscard]] nlohmann::json openams_device_json(int unit) const;
 
-    // --- ACEPRO mock hardware (moonraker_client_mock_ace.cpp) ----------------
-    // HELIX_MOCK_AMS=ace: the manager and one unit in the #1069 capture's shape,
-    // so real discovery builds the production AmsBackendAce on its object path.
-    /// One slot of the unit's inventory, as `ace_instance_0.slots[]` states it.
-    struct AceMockSlot {
-        std::string status;
-        std::array<int, 3> color;
-        std::string material;
-        int temp;
-    };
-    /// The manager's seat and swap target, its two path sensors, the unit's
-    /// inventory, feed assist and dryer. Guarded by ace_mutex_.
-    int ace_current_index_{0};
-    int ace_target_index_{-1};
-    bool ace_rdm_sensor_{true};
-    bool ace_toolhead_sensor_{true};
-    int ace_feed_assist_slot_{0};
-    std::array<AceMockSlot, 4> ace_slots_{};
-    std::string ace_dryer_status_{"stop"};
-    int ace_dryer_target_{0};
-    int ace_dryer_duration_min_{0};
-    double ace_dryer_remain_s_{0.0};
-    double ace_unit_temp_{34.0};
-    mutable std::mutex ace_mutex_;
-    /// Caller holds ace_mutex_.
-    [[nodiscard]] nlohmann::json ace_manager_json_locked() const;
-    [[nodiscard]] nlohmann::json ace_instance_json_locked() const;
+    // --- ACEPRO mock hardware: its state and commands live in AceProUnit ---
+    /// Defined in src/mock/moonraker_client_mock_ace.h, which only src/mock includes.
+    struct AceProUnit;
+    std::unique_ptr<AceProUnit> ace_;
     void init_ace();
     /// Walk the dryer's countdown and the unit temperature by @p dt_s simulated seconds.
     void service_ace_dryer(double dt_s);
@@ -2736,8 +2564,6 @@ class MoonrakerClientMock::Impl {
         return extruder_target_.load();
     }
     /// Every INDX status object, keyed as Klipper names them.
-    /// indx_api.screen for the Suite mode. Caller holds indx_mutex_.
-    nlohmann::json indx_screen_json() const;
     [[nodiscard]] nlohmann::json indx_status_json() const;
 
     /// display_status.message as the mock publishes it now: the last M117 once one was
