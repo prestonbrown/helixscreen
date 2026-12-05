@@ -166,7 +166,7 @@ def scan(report: Path, baseline: dict):
                 f'report by test stdout; use `--out FILE` to avoid this.\n')
         if src.replaced:
             sys.stderr.write(
-                f'note: replaced {src.replaced} invalid UTF-8 sequence(s), from an '
+                f'note: replaced {src.replaced} character(s) XML cannot hold, from an '
                 f'assertion that expands binary data.\n')
         src.close()
     return findings

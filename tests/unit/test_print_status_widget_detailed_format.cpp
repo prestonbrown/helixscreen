@@ -188,17 +188,8 @@ TEST_CASE_METHOD(HelixTestFixture, "DetailedFormatter layer text marks estimates
 
     // The line shows the commanded Z only while the job prints; outside
     // printing it shows the reached layer's height from the slice geometry.
-    // The process-wide state goes back to what it was: a later case that gates
-    // on a print in progress would otherwise see this one still printing.
-    lv_subject_t* lifecycle = ps.print_state().get_print_lifecycle_subject();
-    struct LifecycleRestore {
-        lv_subject_t* subject;
-        int32_t before = lv_subject_get_int(subject);
-        ~LifecycleRestore() {
-            lv_subject_set_int(subject, before);
-        }
-    } lifecycle_restore{lifecycle};
-    lv_subject_set_int(lifecycle, static_cast<int>(PrintState::Printing));
+    lv_subject_set_int(ps.print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Printing));
     lv_subject_set_int(ps.motion_state().get_gcode_position_z_subject(), 2400); // 24.00mm
     lv_subject_set_int(ps.print_state().get_print_layer_current_subject(), 42);
     lv_subject_set_int(ps.print_state().get_print_layer_total_subject(), 213);

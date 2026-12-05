@@ -74,6 +74,7 @@
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "thermal_rate_model.h"
+#include "thumbnail_cache.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -473,6 +474,13 @@ void HelixTestFixture::reset_printer_state() {
             ps.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
             helix::ui::UpdateQueue::instance().drain();
             print.reset_for_new_print();
+            // A case that wrote the lifecycle subject itself moved no job
+            // state, so the standby frame finds nothing to change and the
+            // lifecycle keeps the value the case wrote.
+            if (print.get_print_lifecycle() != PrintState::Idle) {
+                lv_subject_set_int(print.get_print_lifecycle_subject(),
+                                   static_cast<int>(PrintState::Idle));
+            }
         }
     }
 }
@@ -586,6 +594,11 @@ void HelixTestFixture::reset_all(bool case_start) {
     // derived fixture did, which is what the scattered clear_path() calls in
     // individual tests were working around.
     helix::test::reset_config_singleton();
+    // The thumbnail cache is process-wide and takes its directory once, at first
+    // use. The first case start brings it up on the sandbox directory helix-tests
+    // pins, so a case that points HELIX_CACHE_DIR at a directory of its own and
+    // reaches the cache first cannot leave it writing into a path gone after it.
+    (void)get_thumbnail_cache();
     // The heating rates are process-wide and price every pre-print phase and
     // its fallback timeout, so a rate one test set would stretch or shorten
     // the next test's deadlines.
