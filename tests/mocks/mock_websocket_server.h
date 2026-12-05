@@ -226,7 +226,13 @@ class MockWebSocketServer {
     Handler fallback_handler_;
     mutable std::mutex handlers_mutex_;
 
-    std::vector<WebSocketChannelPtr> channels_;
+    /// A client and the server loop that owns its connection. libhv's channel
+    /// state belongs to that loop's thread: reading it anywhere else races.
+    struct OpenChannel {
+        WebSocketChannelPtr channel;
+        std::shared_ptr<hv::EventLoop> loop;
+    };
+    std::vector<OpenChannel> channels_;
     mutable std::mutex channels_mutex_;
     http_headers last_upgrade_headers_; ///< Guarded by channels_mutex_.
 

@@ -140,7 +140,7 @@ tests/shell/test_ninja_jobserver.bats	scripts/ninja-jobserver.sh
 tests/shell/test_no_echo_ansi.bats	scripts/install-dev.sh scripts/lib/installer/
 tests/shell/test_no_mocks_gate.bats	Makefile scripts/check_no_mocks.py scripts/compile_command.py scripts/diff_base.py scripts/esp32_syntax_check.py scripts/merge_compile_commands.py scripts/mock_symbol_pattern.txt
 tests/shell/test_old_toolchain_gate.bats	.github/workflows/nightly.yml scripts/check_old_toolchain.py scripts/merge_compile_commands.py
-tests/shell/test_order_dependence_gate.bats	scripts/check_test_order_dependence.py
+tests/shell/test_order_dependence_gate.bats	scripts/check_test_order_dependence.py scripts/catch2_xml_source.py
 tests/shell/test_orphan_callbacks_gate.bats	scripts/check_orphan_callbacks.py scripts/check_required_names.py scripts/qc/_lib.sh scripts/qc/orphan_callbacks.sh scripts/qc_file_cache.py scripts/ratchet.py scripts/source_strip.py
 tests/shell/test_orphan_subjects_gate.bats	assets/config/default_layout.json scripts/check_orphan_subjects.py scripts/qc_file_cache.py scripts/ratchet.py
 tests/shell/test_overlay_boilerplate_gate.bats	scripts/check_overlay_boilerplate.py scripts/check_required_names.py scripts/ratchet.py scripts/source_strip.py
@@ -237,7 +237,7 @@ tests/shell/test_tsan_resplit_shard.bats	scripts/tsan_resplit_shard.sh
 tests/shell/test_update_platform_coverage.bats	.github/workflows/release.yml mk/cross.mk scripts/lib/installer/platform.sh server/crash-worker/src/index.ts src/platform/platform_table.cpp tests/unit/test_update_checker.cpp
 tests/shell/test_update_queue_leak_gate.bats	scripts/check_update_queue_leaks.py scripts/update_queue_leak_baseline.txt
 tests/shell/test_upload_gating.bats	.github/workflows/release.yml Makefile mk/cross.mk mk/pi-dual-link.mk mk/rules.mk src/diagnostics/crash_reporter.cpp src/diagnostics/debug_bundle_collector.cpp src/ui/notify/ui_crash_report_modal.cpp src/ui/debug/ui_debug_bundle_modal.cpp tests/unit/test_diag_upload_gate.cpp
-tests/shell/test_vacuous_test_gate.bats	scripts/check_vacuous_tests.py scripts/vacuous_test_baseline.txt
+tests/shell/test_vacuous_test_gate.bats	scripts/check_vacuous_tests.py scripts/vacuous_test_baseline.txt scripts/catch2_xml_source.py
 tests/shell/test_version_compare.bats	.github/workflows/ scripts/channel-upload-guard.sh scripts/version-compare.sh tests/fixtures/version_precedence.txt tests/unit/test_version.cpp
 tests/shell/test_wifi_pii_gate.bats	scripts/check_wifi_pii_logging.py scripts/source_strip.py scripts/staged_content.py src/network/
 tests/shell/test_workflow_concurrency_gate.bats	.github/workflows/ tests/shell/helpers.bash

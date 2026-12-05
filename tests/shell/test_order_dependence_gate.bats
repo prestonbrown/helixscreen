@@ -24,7 +24,7 @@ setup() {
     REPO_ROOT="$PWD"
     WORK="${BATS_TEST_TMPDIR:-$(mktemp -d)}/repo"
     rm -rf "$WORK"; mkdir -p "$WORK/scripts" "$WORK/build/bin"
-    cp "$REPO_ROOT/scripts/check_test_order_dependence.py" "$WORK/scripts/"
+    cp "$REPO_ROOT/scripts/check_test_order_dependence.py" "$REPO_ROOT/scripts/catch2_xml_source.py" "$WORK/scripts/"
     git -C "$WORK" init -q
     git -C "$WORK" config user.email t@t
     git -C "$WORK" config user.name t

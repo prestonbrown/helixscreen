@@ -562,7 +562,16 @@ void HelixTestFixture::reset_all(bool case_start) {
     // init_subjects() is a no-op for an owner already up. The owners that observe
     // PrinterState restart further down, once the settings they read are up.
     get_printer_state().init_subjects(true);
-    helix::ToolState::instance().init_subjects(true);
+    // A case that brings ToolState back up without its XML names
+    // (init_subjects(false)) leaves tool_count, names_mounted_nozzle and the
+    // rest unbound, so every later case that resolves them by name finds
+    // nothing. It comes back up as the app has it.
+    auto& tools = helix::ToolState::instance();
+    if (tools.subjects_initialized() &&
+        lv_xml_get_subject(nullptr, "tool_count") != tools.get_tool_count_subject()) {
+        tools.deinit_subjects();
+    }
+    tools.init_subjects(true);
 
     reset_printer_state();
 

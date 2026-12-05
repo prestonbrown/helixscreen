@@ -124,9 +124,11 @@ TEST_CASE_METHOD(helix::RoleValidatorFixture,
     HardwareValidator v;
     auto result = v.validate(&config, client.hardware());
 
-    for (const auto& issue : result.expected_missing)
-        REQUIRE_FALSE(
-            (issue.hardware_name == "output_pin fan0" && issue.hardware_type == HardwareType::FAN));
+    CHECK(std::none_of(result.expected_missing.begin(), result.expected_missing.end(),
+                       [](const auto& issue) {
+                           return issue.hardware_name == "output_pin fan0" &&
+                                  issue.hardware_type == HardwareType::FAN;
+                       }));
 }
 
 // ---------------------------------------------------------------------------

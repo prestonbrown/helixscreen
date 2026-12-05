@@ -22,6 +22,7 @@
 #include "../fake_moonraker_client.h"
 #include "../helix_test_fixture.h"
 #include "../test_helpers/live_thread_count.h"
+#include "../test_helpers/sanitizer_build.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
@@ -4126,6 +4127,9 @@ TEST_CASE("A failed install reports the exit code of install.sh and releases the
 
 TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
           "[update_checker][installer][do_install][restart]") {
+#ifdef HELIX_TEST_TSAN_BUILD
+    SKIP("the forked child starts the installer thread, which TSan refuses after a fork");
+#endif
     auto tmp = make_temp_dir("helix_install_success_report");
     REQUIRE(!tmp.empty());
     // The installer takes a moment, so Installing is on screen a while.

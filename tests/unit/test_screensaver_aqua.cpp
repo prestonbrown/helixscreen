@@ -679,7 +679,7 @@ TEST_CASE("aqua's lanes keep to the given cores, the caller keeps its own, and o
     CHECK(helix::test::calling_thread_cpus() == before);
     CHECK(helix::test::threads_named("helix-saver-") == threads_before + 1);
     sim.set_lanes(1);
-    CHECK(helix::test::threads_named("helix-saver-") == threads_before);
+    CHECK(helix::test::threads_named_settled("helix-saver-", threads_before) == threads_before);
     sim.step(33, frame.target, rng, r, dirty);
     CHECK(helix::test::threads_named("helix-saver-") == threads_before);
     CHECK(helix::test::calling_thread_cpus() == before);

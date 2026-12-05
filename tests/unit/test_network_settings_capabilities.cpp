@@ -80,7 +80,8 @@ class CapabilityFixture : public LVGLUITestFixture {
         get_runtime_config()->use_real_wifi = false;
         auto wm = std::make_shared<helix::WiFiManager>(std::move(backend));
         wm->init_self_reference(wm);
-        overlay.init_subjects();
+        // The process-wide overlay may have its subjects up from an earlier case.
+        overlay.ensure_subjects();
         overlay.register_callbacks();
         Access::wifi_manager(overlay) = wm;
         lv_obj_t* root = overlay.create(test_screen());

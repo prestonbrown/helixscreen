@@ -3,11 +3,13 @@
 
 #if defined(__linux__)
 
+#include <chrono>
 #include <dirent.h>
 #include <fstream>
 #include <sched.h>
 #include <set>
 #include <string>
+#include <thread>
 
 namespace helix::test {
 
@@ -41,6 +43,20 @@ inline int threads_named(const std::string& prefix) {
             }
         }
         closedir(dir);
+    }
+    return n;
+}
+
+/// threads_named(@p prefix) once it reads @p expected, or what it reads at
+/// @p timeout_ms. pthread_join() returns when the kernel clears the thread's
+/// id, a step before it drops the task from /proc/self/task, so a thread just
+/// joined can still be listed for a moment on a loaded host.
+inline int threads_named_settled(const std::string& prefix, int expected, int timeout_ms = 2000) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    int n = threads_named(prefix);
+    while (n != expected && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        n = threads_named(prefix);
     }
     return n;
 }
