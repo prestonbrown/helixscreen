@@ -5,8 +5,6 @@
 # object directory and one per binary (mk/build-lock.mk names them).
 #
 #   scripts/build-lock.sh exec FILE WHAT -- CMD...   take it, then exec CMD
-#   scripts/build-lock.sh try FILE WHAT -- CMD...    the same, or exit 3 at once
-#                                                    with a message when held
 #   . scripts/build-lock.sh; build_lock_hold FILE WHAT
 #                                                    take it in the calling
 #                                                    shell, for its whole life
@@ -60,10 +58,10 @@ build_lock_holders() {
     echo "${out:-no process this user can see}"
 }
 
-# build_lock_hold FILE WHAT [try]: take FILE's lock for the calling shell.
-# Returns 1 on a timeout, and 3 in try mode when another process holds it.
+# build_lock_hold FILE WHAT: take FILE's lock for the calling shell.
+# Returns 1 on a timeout.
 build_lock_hold() {
-    local file=$1 what=$2 try=${3:-} fd="" n limit repeat waited=""
+    local file=$1 what=$2 fd="" n limit repeat waited=""
     [ "${HELIX_BUILD_LOCK:-1}" != 0 ] || return 0
     command -v flock >/dev/null 2>&1 || {
         build_lock_skip "no flock(1) on PATH"
@@ -96,11 +94,6 @@ build_lock_hold() {
     esac
     [ "$repeat" -gt 0 ] || repeat=300
     if ! flock -n -x "$fd"; then
-        if [ -n "$try" ]; then
-            build_lock_say "another make is building in this tree: ${file##*/} is held by $(build_lock_holders "$file"); $what did not run"
-            eval "exec $fd>&-"
-            return 3
-        fi
         while :; do
             build_lock_say "$what waits for ${file##*/}, held by $(build_lock_holders "$file")${waited:+, ${waited}s so far}; HELIX_BUILD_LOCK_TIMEOUT=<s> gives up, HELIX_BUILD_LOCK=0 skips it"
             n=$repeat
@@ -118,15 +111,11 @@ build_lock_hold() {
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    case "${1:-}" in exec | try) ;; *) set -- ;; esac
-    if [ $# -lt 5 ] || [ "$4" != -- ]; then
-        echo "usage: build-lock.sh exec|try FILE WHAT -- CMD..." >&2
+    if [ "${1:-}" != exec ] || [ $# -lt 5 ] || [ "$4" != -- ]; then
+        echo "usage: build-lock.sh exec FILE WHAT -- CMD..." >&2
         exit 2
     fi
-    mode=$1
-    build_lock_hold "$2" "$3" "${mode#exec}"
-    rc=$?
-    [ "$rc" -eq 0 ] || exit "$rc"
+    build_lock_hold "$2" "$3" || exit 1
     shift 4
     exec "$@"
 fi

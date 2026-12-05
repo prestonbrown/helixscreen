@@ -126,9 +126,7 @@ check_target_specific_flags() {
 # so it must cover everything the object rules wait for.
 @test "compile-prereqs covers every prerequisite of the app and test object rules" {
     local db want have p
-    # The prerequisites sit on the inner make that compile-prereqs re-execs
-    # under the build lock (mk/build-lock.mk).
-    db=$(make_db _OBJ_LOCKED=1)
+    db=$(make_db)
     have=$(grep -E '^compile-prereqs:' <<<"$db")
     [ -n "$have" ] || fail "no compile-prereqs target"
     for want in '^build/obj/%\.o: src/%\.cpp ' '^build/obj/tests/%\.o: tests/unit/%\.cpp '; do

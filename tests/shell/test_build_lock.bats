@@ -22,12 +22,12 @@ SHELL := /bin/bash
 OBJ_DIR ?= obj
 include mk/build-lock.mk
 now = $$(date +%s.%N)
-.PHONY: FORCE all t nested par prereqs
+.PHONY: FORCE all t nested par clean
 ifndef _P2
 all bin/prog nested par: FORCE
 	@exec $(BUILD_LOCK_EXEC) $(MAKE) --no-print-directory _P2=1 $@
-prereqs:
-	@$(call build_lock_try,$(OBJ_DIR),make prereqs) $(MAKE) --no-print-directory _P2=1 $@
+clean:
+	@$(call build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _P2=1 $@
 else
 all: bin/prog
 bin/prog: FORCE
@@ -40,8 +40,8 @@ nested: FORCE
 par: job1 job2
 job1 job2:
 	@echo "$@-start $(now)"; sleep 2; echo "$@-end $(now)"
-prereqs:
-	@echo "prereqs made"
+clean:
+	@echo "clean-start $(now)"; scripts/bin-snapshot.sh sweep bin
 endif
 t:
 	@$(call run_snapshot,bin/prog) echo "run-start $(now) $$helix_run_bin"; \
@@ -156,20 +156,60 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     exec 8>&-
 }
 
-@test "a try refuses at once while the lock is held, and runs when free" {
-    HOLD=2 mk bin/prog >/dev/null 2>&1 &
+@test "a clean waits for a build in its object directory, and keeps a live run's snapshot" {
+    # The real clean and clean-tests re-exec under the object directory's lock.
+    grep -q 'build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@' "$REPO/mk/rules.mk"
+    grep -q 'build_lock_exec,$(OBJ_DIR),make clean-tests) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@' "$REPO/mk/tests.mk"
+    grep -q 'scripts/bin-snapshot.sh sweep $(BIN_DIR)' "$REPO/mk/tests.mk"
+    mk bin/prog >/dev/null 2>&1
+    RUN=3 mk t >"$W/run.out" 2>&1 &
+    local r=$!
+    HOLD=2 mk bin/prog >"$W/a.out" 2>&1 &
     local a=$!
-    sleep 0.4
-    local t0=$SECONDS
-    run mk prereqs
-    [ "$status" -ne 0 ]
-    contains "another make is building in this tree" "$output"
-    lacks "prereqs made" "$output"
-    [ $((SECONDS - t0)) -lt 2 ]
-    wait "$a"
-    run mk prereqs
+    sleep 0.5
+    mk clean >"$W/b.out" 2>&1
+    contains "waits for" "$(cat "$W/b.out")"
+    not_before "$W/a.out" link-end "$W/b.out" clean-start
+    [ -n "$(ls -A "$W/bin/.runs")" ] || fail "the clean took a running run's snapshot"
+    wait "$a" "$r"
+    [ "$(grep -c '^v1-whole$' "$W/run.out")" -eq 2 ]
+}
+
+@test "a run with another shell's snapshot in its environment takes its own and leaves that one" {
+    mk bin/prog >/dev/null 2>&1
+    mkdir -p "$W/outer"
+    echo outer-binary >"$W/outer/prog"
+    run env helix_run_bin="$W/outer/prog" helix_run_owner=1 timeout 20 make -s -C "$W" t
     [ "$status" -eq 0 ]
-    contains "prereqs made" "$output"
+    contains "v1-whole" "$output"
+    lacks "outer-binary" "$output"
+    [ "$(cat "$W/outer/prog")" = outer-binary ] || fail "the run dropped the outer snapshot"
+}
+
+@test "a snapshot older than a day goes in any namespace, and a dead owner's in this one" {
+    mk bin/prog >/dev/null 2>&1
+    local ns
+    ns=$(readlink /proc/self/ns/pid | tr -dc 0-9)
+    mkdir -p "$W/bin/.runs/1_77" "$W/bin/.runs/${ns}_999999999" "$W/bin/.runs/2_$$"
+    touch -d '2 days ago' "$W/bin/.runs/1_77"
+    run "$W/scripts/bin-snapshot.sh" take "$W/bin/prog" $$
+    [ "$status" -eq 0 ]
+    [ ! -e "$W/bin/.runs/1_77" ] || fail "a day-old snapshot of another namespace stayed"
+    [ ! -e "$W/bin/.runs/${ns}_999999999" ] || fail "a dead owner's snapshot stayed"
+    [ -e "$W/bin/.runs/2_$$" ] || fail "a fresh snapshot of another namespace went"
+    [ -e "$W/bin/.runs/${ns}_$$/prog" ]
+}
+
+@test "a hard link that keeps failing is tried three times, then copied, and says so" {
+    mk bin/prog >/dev/null 2>&1
+    mkdir -p "$W/shim"
+    printf '#!/bin/sh\necho try >>"%s/ln.log"\nexit 1\n' "$W" >"$W/shim/ln"
+    chmod +x "$W/shim/ln"
+    PATH=$W/shim:$PATH run --separate-stderr "$W/scripts/bin-snapshot.sh" take "$W/bin/prog" $$
+    [ "$status" -eq 0 ]
+    [ "$(wc -l <"$W/ln.log")" -eq 3 ]
+    contains "copying it for this run" "$stderr"
+    [ "$(cat "$output")" = v1-whole ]
 }
 
 @test "HELIX_BUILD_LOCK_TIMEOUT fails the wait, takes whole seconds only, and =0 skips the lock" {

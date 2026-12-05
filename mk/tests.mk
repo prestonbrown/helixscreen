@@ -442,12 +442,21 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/print/timelapse_yuv.o)
 # cannot leave instrumented objects in this build's paths (a plain `make test`
 # would fail to link with "undefined reference to __asan_init"). Use
 # `make clean-sanitizers` to drop those trees.
+#
+# It runs under the object directory's build lock (mk/build-lock.mk), so it
+# waits for a build there and a build waits for it, and it keeps the binary
+# snapshots of runs still going (scripts/bin-snapshot.sh).
+ifndef _OBJ_LOCKED
+clean-tests:
+	@$(call build_lock_exec,$(OBJ_DIR),make clean-tests) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 clean-tests:
 	$(ECHO) "$(YELLOW)Cleaning test artifacts...$(RESET)"
 	$(Q)rm -rf $(OBJ_DIR)/tests
 	$(Q)rm -f $(TEST_BIN) $(TEST_ASAN_BIN) $(TEST_TSAN_BIN) $(BIN_DIR)/.helix-tests*.link.* $(BIN_DIR)/.helix-screen.link.*
-	$(Q)rm -rf $(BIN_DIR)/.runs
+	$(Q)scripts/bin-snapshot.sh sweep $(BIN_DIR)
 	$(ECHO) "$(GREEN)✓ Test artifacts cleaned$(RESET)"
+endif
 
 # Build tests — delegates to $(TEST_BIN) which handles -j detection via Phase 1
 test-build: $(TEST_BIN)

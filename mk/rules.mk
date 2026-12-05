@@ -543,6 +543,12 @@ run:
 # Clean build artifacts
 # Note: Libraries are built in-tree (lib/*/), then copied to $(BUILD_DIR)/lib/
 # Clean removes both the output directory AND the in-tree build artifacts
+# It runs under the object directory's build lock (mk/build-lock.mk), so it
+# waits for a build there and a build waits for it.
+ifndef _OBJ_LOCKED
+clean:
+	@$(call build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 clean:
 	$(ECHO) "$(YELLOW)Cleaning build artifacts...$(RESET)"
 	$(Q)if [ -d "$(BUILD_DIR)" ]; then \
@@ -567,6 +573,7 @@ ifneq ($(UNAME_S),Darwin)
 		echo "$(YELLOW)→ Cleaning wpa_supplicant...$(RESET)"; \
 		$(MAKE) -C $(WPA_DIR)/wpa_supplicant clean; \
 	fi
+endif
 endif
 
 # Deep clean - reset to fresh checkout state

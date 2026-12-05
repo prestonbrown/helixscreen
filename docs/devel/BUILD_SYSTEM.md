@@ -924,10 +924,10 @@ Two makes in one tree take turns where they would collide, through exclusive flo
 
 | Lock | Held by |
 |---|---|
-| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts; the re-execs of the goals that compile outside those (`moonraker-inspector`, `validate-xml-constants`, `validate-xml-attrs`, the `asan-app`/`tsan-app` builds); and, only when it is free, `compile-prereqs` |
+| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts; the re-execs of the goals that compile outside those (`moonraker-inspector`, `validate-xml-constants`, `validate-xml-attrs`, the `asan-app`/`tsan-app` builds); `clean` and `clean-tests` |
 | one per binary (`build/bin/helix-tests`, `build/bin/helix-screen`, ...) | its link (`atomic-link`) |
 
-A run takes no lock. Every recipe that runs a test binary (the sweeps and their case selection, `t`, the tag targets, `suite-report`, `test-order-dependence`, the sanitizer runs, `cov-run`) runs a snapshot of it, a hard link under `<bin dir>/.runs/<pid namespace>_<shell pid>/` (`scripts/bin-snapshot.sh`; a reflink copy where a hard link fails). A link writes a new file and renames it into place, so the snapshot keeps the old binary whole: a relink in the middle of a sweep never hands its later shards a different binary, and no compile or link waits on a run. The run's shell drops its snapshot when it ends, the next snapshot removes those of shells that no longer run, and `make clean-tests` removes them all. A test that starts the binary again (`/proc/self/exe`) starts the snapshot. The app runs (`test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app`, `make run`) use the binary directly: nothing relinks the app while they run, in a gate or a session.
+A run takes no lock. Every recipe that runs a test binary (the sweeps and their case selection, `t`, the tag targets, `suite-report`, `test-order-dependence`, the sanitizer runs, `cov-run`) runs a snapshot of it, a hard link under `<bin dir>/.runs/<pid namespace>_<shell pid>/` (`scripts/bin-snapshot.sh`; a reflink copy where a hard link fails). A link writes a new file and renames it into place, so the snapshot keeps the old binary whole: a relink in the middle of a sweep never hands its later shards a different binary, and no compile or link waits on a run. The run's shell drops its snapshot when it ends; the next snapshot, and `make clean-tests`, remove those of shells that no longer run, and any older than a day. A test that starts the binary again (`/proc/self/exe`) starts the snapshot. The app runs (`test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app`, `make run`) use the binary directly: the app finds its data root from its own path (`resolve_data_root_from_exe` strips `/build/bin`), which a snapshot under `.runs/` would break.
 
 `make all t` builds `all` under the lock, and its Phase 2 builds `all` alone; `t` runs in the outer make after the lock is gone. `make land-gate`'s lanes overlap as before: the app lane and the C++ lane already build one after the other, and the runs take no lock.
 
@@ -939,7 +939,17 @@ A wait prints one line naming the live holders (each process with the lock, by p
 [22:36:18] make: make t waits for .build-lock.build_obj, held by 561631 (make), 561702 (clang++) and 14 more; HELIX_BUILD_LOCK_TIMEOUT=<s> gives up, HELIX_BUILD_LOCK=0 skips it
 ```
 
-`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and without flock(1), without `/proc/<pid>/fd` (macOS, bash 3.2), or with a lock file this user cannot open (left by a root build) a build warns once and runs unlocked. An object named as the goal (`make build/obj/src/x.o`) compiles without the object lock.
+`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and without flock(1), without `/proc/<pid>/fd` (macOS, bash 3.2), or with a lock file this user cannot open (left by a root build) a build warns once and runs unlocked.
+
+What the lock covers, and what it does not:
+
+| Covered | Not covered |
+|---|---|
+| the Phase 2 build of each object directory | `compile-prereqs` (the commit hook and the land gate's `no-mocks` step reach it; it builds libhv and writes stamps unlocked, as before) |
+| every link | an object named as the goal (`make build/obj/src/x.o`) |
+| the XML tools and the sanitizer app builds | anything started from Python, which never inherits the lock |
+| `clean`, `clean-tests` | the order of `make all install`, `strip` or `symbols`, which is make's own as before |
+| runs, through snapshots rather than the lock | `make clean` under a running sweep: it removes `build/` and the snapshots in it |
 
 ### What a landing gate runs
 

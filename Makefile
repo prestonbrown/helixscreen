@@ -1623,18 +1623,8 @@ $(foreach f,$(filter $(TEST_DIR)/%,$(F)),$(eval print-compile-command/$(f).pcc: 
 # generated headers (with the archive whose build installs them) and the
 # generated headers under $(BUILD_DIR)/generated. A syntax-only check of a tree
 # that was never built makes this and nothing else.
-#
-# It writes those stamps and libhv beside whatever builds in the object
-# directory, and the commit hook reaches it (scripts/compile_command.py), so it
-# takes the object directory's lock only when the lock is free and otherwise
-# refuses at once, never holding up a commit.
 .PHONY: compile-prereqs
-ifndef _OBJ_LOCKED
-compile-prereqs:
-	@$(call build_lock_try,$(OBJ_DIR),make compile-prereqs) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
-else
 compile-prereqs: lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) $(PATCH_MARKER_STAMP) $(CONTRIBUTORS_H) $(GIT_HASH_H)
-endif
 
 # =============================================================================
 # Install target — stages binary + assets under $(DESTDIR)/opt/helixscreen/
