@@ -54,6 +54,12 @@ void register_recovery_flows();
 /// `cfs_belt_tension`). Does nothing in a build without CFS support.
 void register_cfs_device_flows();
 
+/// Records a finished calibration the CFS device menu ran, under the Calibration
+/// screen's step id (`cutter`, `belt_tension`), so the hub tile stops saying "Never
+/// run". The same CalibrationHistory::record the routines screen ends with. Does
+/// nothing without a connected API.
+void record_cfs_calibration_run(const std::string& step_id, const std::string& summary);
+
 /// Registers the Snapmaker U1 flows (`snapmaker_nozzle_offset`). Does nothing in a
 /// build without Snapmaker support.
 void register_snapmaker_device_flows();

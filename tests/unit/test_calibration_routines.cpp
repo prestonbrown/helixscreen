@@ -115,6 +115,14 @@ TEST_CASE("routines: none on a printer no provider row matches", "[calibration_r
               .empty());
 }
 
+TEST_CASE("routines: the K2 cutter is offered as a stock macro or the port's objects",
+          "[calibration_routines][2261]") {
+    CHECK(k2_cutter_calibration_available(printer_with({"gcode_macro CALIBRATE_CUT_POS"}, false)));
+    CHECK(k2_cutter_calibration_available(printer_with({"motor_control", "box"}, true)));
+    CHECK_FALSE(k2_cutter_calibration_available(printer_with({"motor_control"}, true)));
+    CHECK_FALSE(k2_cutter_calibration_available(printer_with({"box"}, true)));
+}
+
 TEST_CASE("routines: each routine needs its own hardware on the Kalico port",
           "[calibration_routines]") {
     // Tensioners without the macro that drives them; no box for the cutter.

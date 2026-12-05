@@ -372,6 +372,7 @@ CapabilityChipFacts gather_capability_chip_facts() {
 
     f.kinematics = hw.kinematics();
     f.build_volume = hw.build_volume();
+    PrinterDetector::apply_nominal_build_volume(ps.profile_state().printer_type(), f.build_volume);
     f.mcus = hw.mcu_list();
     f.fan_count = PrinterFanState::count_extra_controllable_fans(hw.fans());
     f.led_count = static_cast<int>(hw.leds().size());

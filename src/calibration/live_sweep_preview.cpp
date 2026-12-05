@@ -67,6 +67,15 @@ std::optional<std::string> accel_chip_for_sweep(const ResonanceTesterConfig& cfg
     return std::nullopt;
 }
 
+std::string accel_chips_label(const ResonanceTesterConfig& cfg) {
+    const auto x = accel_chip_for_sweep(cfg, SweepAxis::X);
+    const auto y = accel_chip_for_sweep(cfg, SweepAxis::Y);
+    if (!x || !y) {
+        return x ? *x : (y ? *y : std::string());
+    }
+    return *x == *y ? *x : *x + ", " + *y;
+}
+
 std::optional<SweepPlan> sweep_plan_for(const ResonanceTesterConfig& cfg,
                                         std::optional<BeltSweepWindow> window) {
     SweepPlan plan{cfg.min_freq, cfg.max_freq, cfg.hz_per_sec};

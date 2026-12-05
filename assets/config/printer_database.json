@@ -2201,6 +2201,12 @@
       "variant_label": "Jacobean firmware",
       "_comment": "Jacobean's K2 Plus firmware (github.com/Jacob10383/k2-plus-custom-firmware): a replacement Linux system running Jacob10383's Kalico fork with its own CFS, motor, probe and power-loss modules, not a mod of Creality's firmware. Its configs ship in that Kalico fork's config/k2. No preset: its fans (fan, heater_fan heatbreak_fan, fan_generic aux_fans, temperature_fan chamber_exhaust_fans), its missing chamber_temp sensor, load_ai and filament_rack, and its BOX_LOAD/BOX_UNLOAD macros all differ from the stock k2 preset. No probe_type: its probe is Cartographer or its own prtouch module, never prtouch_v3, and both type themselves from their objects. No pre_print_options: it has no PRINT_PREPARED or LOAD_AI_RUN. No hostname heuristic: one rootfs serves the K2 Plus and the K2 Pro and names every host K2Plus, so the hostname names no model; the travel window and creality_k2_pro_jacobean's are all that separate the two (#2148)",
       "enclosed": true,
+      "_build_volume_comment": "Nominal build volume for the display. The firmware declares no product_param bed, so stepper travel (bed plus overtravel) is all the app can measure; detection heuristics keep reading the travel.",
+      "build_volume": {
+        "x": 350,
+        "y": 350,
+        "z": 350
+      },
       "name": "Creality K2 Plus (Jacobean firmware)",
       "manufacturer": "Creality",
       "heater_power": {
@@ -2671,6 +2677,12 @@
       "variant_label": "Jacobean firmware",
       "_comment": "Jacobean's firmware on a K2 Pro (github.com/Jacob10383/k2-plus-custom-firmware; configs in Jacob10383's Kalico fork, config/k2-pro). The same replacement system as creality_k2_plus_jacobean, with the same heuristics apart from its stepper travel window, which is what tells the two apart (#2148). No preset, probe_type, pre_print_options or hostname heuristic, for the reasons creality_k2_plus_jacobean gives",
       "enclosed": true,
+      "_build_volume_comment": "Nominal build volume for the display. The firmware declares no product_param bed, so stepper travel (bed plus overtravel) is all the app can measure; detection heuristics keep reading the travel.",
+      "build_volume": {
+        "x": 300,
+        "y": 300,
+        "z": 300
+      },
       "name": "Creality K2 Pro (Jacobean firmware)",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k2",

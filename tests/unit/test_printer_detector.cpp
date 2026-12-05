@@ -651,6 +651,39 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
           PD::TypeRelation::DetectedVariant);
 }
 
+TEST_CASE_METHOD(PrinterDetectorFixture,
+                 "PrinterDetector: Jacobean's firmware states a nominal build volume",
+                 "[printer][detector][k2][2264]") {
+    // Stepper travel on a 350 mm machine reads 352.5 mm: the firmware declares no bed.
+    BuildVolume plus;
+    plus.x_max = 352.5f;
+    plus.y_max = 352.0f;
+    plus.z_max = 352.5f;
+    PrinterDetector::apply_nominal_build_volume("Creality K2 Plus (Jacobean firmware)", plus);
+    CHECK(plus.printable_x() == 350.0f);
+    CHECK(plus.printable_y() == 350.0f);
+    CHECK(plus.printable_z() == 350.0f);
+    // The raw travel the detection heuristics read is untouched.
+    CHECK(plus.x_max == 352.5f);
+    CHECK(plus.z_max == 352.5f);
+
+    BuildVolume pro;
+    pro.x_max = 307.0f;
+    pro.y_max = 307.0f;
+    pro.z_max = 307.0f;
+    PrinterDetector::apply_nominal_build_volume("Creality K2 Pro (Jacobean firmware)", pro);
+    CHECK(pro.printable_x() == 300.0f);
+    CHECK(pro.printable_z() == 300.0f);
+
+    // A printer without the block keeps its travel.
+    BuildVolume stock;
+    stock.x_max = 353.0f;
+    stock.z_max = 353.0f;
+    PrinterDetector::apply_nominal_build_volume("Creality K2 Plus", stock);
+    CHECK(stock.nominal_x == 0.0f);
+    CHECK(stock.printable_z() == 353.0f);
+}
+
 TEST_CASE_METHOD(
     PrinterDetectorFixture,
     "PrinterDetector: Jacobean's K2 Plus firmware is its own entry, not k2-improvements",

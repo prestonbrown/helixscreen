@@ -420,6 +420,36 @@ TEST_CASE("CFS K2 calibration buttons follow the printer's macros", "[ams][cfs][
     CHECK(k1.cutter_calibration_takes_a_minute());
 }
 
+TEST_CASE("CFS K2 cutter button follows the same rule as the Calibration screen",
+          "[ams][cfs][calib][k2cal][2261]") {
+    // The Kalico port registers CALIBRATE_CUT_POS as a Python command: no macro,
+    // only [motor_control] and [box].
+    CfsK2CalibHelper kalico({"BELT_TENSION"}, /*fork=*/true, /*belt_motors=*/true,
+                            /*motor_control=*/true);
+    const auto cutter = find_action(kalico, "calibrate_cutter");
+    REQUIRE(cutter.has_value());
+    CHECK(cutter->guided_flow == "cfs_cutter");
+    REQUIRE(kalico.calibrate_cutter(nullptr).success());
+    CHECK(kalico.captured == std::vector<std::string>{"CALIBRATE_CUT_POS"});
+
+    // Neither the macro nor the port's objects: no cutter button.
+    CfsK2CalibHelper neither({"BELT_TENSION"}, /*fork=*/true);
+    CHECK_FALSE(find_action(neither, "calibrate_cutter").has_value());
+}
+
+TEST_CASE("CFS K2 calibration section is titled for the buttons it holds",
+          "[ams][cfs][calib][k2cal][2261]") {
+    auto title = [](const CfsK2CalibHelper& b) {
+        const auto sections = b.get_device_sections();
+        REQUIRE(sections.size() == 2);
+        return sections.back().description;
+    };
+    CHECK(title(CfsK2CalibHelper({"BELT_TENSION", "CALIBRATE_CUT_POS"})) ==
+          "Belt tension and cutter calibration");
+    CHECK(title(CfsK2CalibHelper({"BELT_TENSION"})) == "Belt tension");
+    CHECK(title(CfsK2CalibHelper({"CALIBRATE_CUT_POS"})) == "Cutter position");
+}
+
 TEST_CASE("CFS K2 calibration sends the printer's macros, one at a time",
           "[ams][cfs][calib][k2cal]") {
     CfsK2CalibHelper backend({"BELT_TENSION", "CALIBRATE_CUT_POS"});

@@ -459,8 +459,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // none of the BOX_* calibration commands. Its stock firmware defines the
     // gcode_macros CALIBRATE_CUT_POS (wrapping MOTOR_CHECK_CUT_POS) and
     // BELT_TENSION (BELT_MDL_SET per axis); the Kalico port defines
-    // BELT_TENSION too (#2059). The K2 buttons exist only when the printer
-    // defines the macro.
+    // BELT_TENSION too, and registers CALIBRATE_CUT_POS as a Python command
+    // from [motor_control], not a macro (#2059). The belt button exists only
+    // when the printer defines BELT_TENSION and has the tensioner motors; the
+    // cutter button when helix::calibration::k2_cutter_calibration_available()
+    // says the firmware offers CALIBRATE_CUT_POS.
 
     /// Cutter calibration, one result through @p on_result (main thread). On a
     /// K1, BOX_FIND_CUT_POS: the firmware homes X/Y, sweeps the cutter and
@@ -992,6 +995,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// The printer publishes `belt_mdl` objects, the K2's tensioner motors.
     /// Set by set_discovery() before start(); read on the main thread.
     bool has_belt_motors_ = false;
+
+    /// The firmware offers CALIBRATE_CUT_POS (a K2's stock macro or the Kalico
+    /// port's command). Set by set_discovery() before start().
+    bool has_k2_cutter_calibration_ = false;
 
     /// Sends one long-running calibration command under calibration_in_flight_:
     /// refused during a print or while another calibration runs. @p on_done

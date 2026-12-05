@@ -5,10 +5,12 @@
 // AmsBackendCfs calibration commands for the K2 and the send they share with the
 // K1 cutter sweep. A K2 has none of the K1's BOX_* calibration commands; its
 // cutter and belt buttons send the printer's own CALIBRATE_CUT_POS and
-// BELT_TENSION macros, and exist only when the printer defines them; the belt
-// button also needs the K2's motorized tensioners (#2059).
+// BELT_TENSION commands. The cutter button exists when the firmware offers
+// CALIBRATE_CUT_POS (calibration_routines.h), the belt button when the printer
+// defines the BELT_TENSION macro and has the K2's motorized tensioners (#2059).
 
 #include "ams_backend_cfs.h"
+#include "calibration_routines.h"
 #include "macro_param_cache.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
@@ -35,17 +37,16 @@ void AmsBackendCfs::set_discovery(const helix::PrinterDiscovery& discovery) {
     has_belt_motors_ = std::any_of(objects.begin(), objects.end(), [](const std::string& name) {
         return name.rfind(kK2BeltMotorPrefix, 0) == 0;
     });
-    spdlog::debug("[AMS CFS] Motorized belt tensioners: {}", has_belt_motors_);
+    has_k2_cutter_calibration_ = helix::calibration::k2_cutter_calibration_available(discovery);
+    spdlog::debug("[AMS CFS] Motorized belt tensioners: {}, K2 cutter calibration: {}",
+                  has_belt_motors_, has_k2_cutter_calibration_);
 }
 
 std::string AmsBackendCfs::cutter_calibration_gcode() const {
     if (macro_variant_ == CfsMacroVariant::K1) {
         return "BOX_FIND_CUT_POS";
     }
-    if (helix::MacroParamCache::instance().has_macro(kK2CutterMacro)) {
-        return kK2CutterMacro;
-    }
-    return {};
+    return has_k2_cutter_calibration_ ? std::string(kK2CutterMacro) : std::string();
 }
 
 bool AmsBackendCfs::cutter_calibration_takes_a_minute() const {

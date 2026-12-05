@@ -320,14 +320,23 @@ struct MacroCacheScope {
 /// and, with @p belt_motors, publishes the K2's motorized belt tensioner objects.
 class CfsK2CalibHelper : public CfsCalibHelper {
   public:
+    /// @p motor_control adds the Kalico port's [motor_control] object, whose
+    /// CALIBRATE_CUT_POS is a Python command and so in no macro list.
     explicit CfsK2CalibHelper(const std::unordered_set<std::string>& macros, bool fork = false,
-                              bool belt_motors = true)
+                              bool belt_motors = true, bool motor_control = false)
         : macros_(macros) {
         fork ? CfsTestAccess::set_macro_variant_fork(*this)
              : CfsTestAccess::set_macro_variant_k2(*this);
+        json objects = belt_motors ? json::array({"box", "belt_mdl mdlx", "belt_mdl mdly"})
+                                   : json::array({"box"});
+        if (motor_control) {
+            objects.push_back("motor_control");
+        }
+        for (const auto& name : macros) {
+            objects.push_back("gcode_macro " + name);
+        }
         helix::PrinterDiscovery hw;
-        hw.parse_objects(belt_motors ? json::array({"box", "belt_mdl mdlx", "belt_mdl mdly"})
-                                     : json::array({"box"}));
+        hw.parse_objects(objects);
         set_discovery(hw);
     }
 
