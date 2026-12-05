@@ -6780,6 +6780,7 @@ translations:
   : 'Plik ustawia ściany zewnętrzne na {0:.0f} mm/s. W ostatnim teście pionowych artefaktów ta drukarka drgała najmocniej przy {1:.0f}-{2:.0f} mm/s, co może dawać drobne pionowe linie na ścianach wzdłuż X lub Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: Twoje pliki
   Your icons: 'Twoje ikony'
+  Your print keeps running.: 'Wydruk trwa dalej.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać.
   Your printer at a glance: Twoja drukarka w skrócie
   Your printer has an automatic filament changer: Twoja drukarka ma automatyczny zmieniacz filamentu

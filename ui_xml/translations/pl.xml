@@ -6415,6 +6415,7 @@
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." pl="Plik ustawia ściany zewnętrzne na {0:.0f} mm/s. W ostatnim teście pionowych artefaktów ta drukarka drgała najmocniej przy {1:.0f}-{2:.0f} mm/s, co może dawać drobne pionowe linie na ścianach wzdłuż X lub Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" pl="Twoje pliki"/>
   <translation tag="Your icons" pl="Twoje ikony"/>
+  <translation tag="Your print keeps running." pl="Wydruk trwa dalej."/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." pl="Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać."/>
   <translation tag="Your printer at a glance" pl="Twoja drukarka w skrócie"/>
   <translation tag="Your printer has an automatic filament changer" pl="Twoja drukarka ma automatyczny zmieniacz filamentu"/>

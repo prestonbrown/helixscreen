@@ -15,6 +15,9 @@ setup() {
 
     export INIT_SYSTEM="systemd"
     export INSTALL_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
+    # The payload's Klipper recovery table, which the installer reads from the
+    # extracted install dir.
+    export HELIX_RECOVERY_LIB="$BATS_TEST_DIRNAME/../../assets/config/platform/klipper-recovery.sh"
     export SERVICE_NAME="helixscreen"
     export SUDO=""
     export KLIPPER_USER="root"

@@ -20,7 +20,9 @@
 #include "moonraker_liveness.h"
 #include "moonraker_service.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -145,11 +147,12 @@ class DownMonitorFixture : public LVGLTestFixture {
   public:
     DownMonitorFixture() {
         helix::moonraker_liveness::set_current_verdict(Verdict::Unknown);
+        helix::moonraker_liveness::clear_prompt_closed();
         helix::moonraker_service::set_runner([this](const std::vector<std::string>& argv, int) {
             runs.push_back(argv.size() > 1 ? argv[1] : "");
             helix::CommandResult r;
             r.started = true;
-            r.exit_code = 0;
+            r.exit_code = exit_code.load();
             return r;
         });
     }
@@ -157,13 +160,16 @@ class DownMonitorFixture : public LVGLTestFixture {
         monitor.reset();
         helix::moonraker_service::set_runner({});
         helix::moonraker_liveness::set_current_verdict(Verdict::Unknown);
+        helix::moonraker_liveness::clear_prompt_closed();
     }
 
-    void make(Evidence evidence) {
+    /// Each probe answers the next of @p answers; the last one repeats.
+    void make(std::vector<Evidence> answers) {
         monitor = std::make_unique<MoonrakerDownMonitor>(
-            [this, evidence]() -> MoonrakerDownMonitor::Probe {
+            [this, answers]() -> MoonrakerDownMonitor::Probe {
+                const Evidence e = answers[std::min<size_t>(probes, answers.size() - 1)];
                 ++probes;
-                return [evidence] { return evidence; };
+                return [e] { return e; };
             },
             [](std::function<void()> job) { job(); }, // synchronous: the probe's own thread
             [this](bool show) { presented.push_back(show); });
@@ -174,66 +180,157 @@ class DownMonitorFixture : public LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
+    /// Down from @p start, then @p count probes, kProbeIntervalMs apart. Returns the
+    /// time of the last.
+    uint32_t probe_times(ConnectionState state, uint32_t start, int count) {
+        step(state, start);
+        uint32_t t = start + MoonrakerDownMonitor::kProbeAfterMs;
+        for (int n = 0; n < count; ++n, t += MoonrakerDownMonitor::kProbeIntervalMs) {
+            step(state, t);
+        }
+        return t - MoonrakerDownMonitor::kProbeIntervalMs;
+    }
+
     std::unique_ptr<MoonrakerDownMonitor> monitor;
     std::vector<bool> presented;
     std::vector<std::string> runs;
-    int probes = 0;
+    std::atomic<int> exit_code{0};
+    size_t probes = 0;
 };
+
+Evidence starting_local() {
+    Evidence e = dead_local();
+    e.moonraker_processes = 1;
+    return e;
+}
 
 } // namespace
 
 TEST_CASE_METHOD(DownMonitorFixture,
-                 "Moonraker down monitor: probes after 30 s down, shows the prompt once the "
-                 "client escalated, clears on reconnect",
+                 "Moonraker down monitor: probes after 30 s down, a verdict needs 3 probes in a "
+                 "row, shows the prompt once the client escalated, clears on reconnect",
                  "[moonraker_down]") {
-    make(dead_local());
+    make({dead_local()});
     step(ConnectionState::RECONNECTING, 1000);
     step(ConnectionState::RECONNECTING, 1000 + MoonrakerDownMonitor::kProbeAfterMs - 1);
     REQUIRE(probes == 0);
 
-    // Verdict known before the client's 60 s escalation: its own prompt reads it
-    step(ConnectionState::RECONNECTING, 1000 + MoonrakerDownMonitor::kProbeAfterMs);
-    REQUIRE(probes == 1);
+    // Two probes are not a verdict; the third, still before the client's 60 s
+    // escalation, is, and the escalation's own prompt reads it
+    probe_times(ConnectionState::RECONNECTING, 1000, MoonrakerDownMonitor::kConfirmProbes - 1);
+    REQUIRE(probes == 2);
+    CHECK(monitor->verdict() == Verdict::Unknown);
+    step(ConnectionState::RECONNECTING,
+         1000 + MoonrakerDownMonitor::kProbeAfterMs + 2 * MoonrakerDownMonitor::kProbeIntervalMs);
+    REQUIRE(probes == 3);
     CHECK(monitor->verdict() == Verdict::NotRunning);
     CHECK(helix::moonraker_liveness::current_verdict() == Verdict::NotRunning);
     CHECK(presented.empty());
 
     // A verdict reached after the escalation shows the prompt itself
-    helix::moonraker_liveness::set_current_verdict(Verdict::Unknown);
     monitor.reset();
-    make(dead_local());
-    step(ConnectionState::FAILED, 0);
-    step(ConnectionState::FAILED, MoonrakerDownMonitor::kProbeAfterMs);
+    probes = 0;
+    make({dead_local()});
+    const uint32_t t =
+        probe_times(ConnectionState::FAILED, 0, MoonrakerDownMonitor::kConfirmProbes);
     REQUIRE(monitor->verdict() == Verdict::NotRunning);
     // Shown once the restart check answers, so it shows the right buttons the first time
     REQUIRE(wait_until([this] { return !presented.empty(); }));
     CHECK(presented == std::vector<bool>{true});
 
-    step(ConnectionState::CONNECTED, MoonrakerDownMonitor::kProbeAfterMs + 100);
+    step(ConnectionState::CONNECTED, t + 100);
     CHECK(monitor->verdict() == Verdict::Unknown);
     CHECK(helix::moonraker_liveness::current_verdict() == Verdict::Unknown);
     CHECK(presented == std::vector<bool>{true, false});
 }
 
 TEST_CASE_METHOD(DownMonitorFixture,
+                 "Moonraker down monitor: a crash-looping Moonraker does not open and close the "
+                 "prompt",
+                 "[moonraker_down]") {
+    // systemd Restart=always: the process comes and goes between probes
+    make({dead_local(), starting_local(), dead_local(), dead_local(), starting_local(),
+          dead_local(), starting_local()});
+    probe_times(ConnectionState::FAILED, 0, 7);
+    REQUIRE(probes == 7);
+    CHECK(monitor->verdict() == Verdict::Unknown);
+    CHECK(presented.empty());
+}
+
+TEST_CASE_METHOD(DownMonitorFixture,
                  "Moonraker down monitor: a slow start is not a dead Moonraker, and the restart "
                  "check runs once it is",
                  "[moonraker_down]") {
-    Evidence starting = dead_local();
-    starting.moonraker_processes = 1;
-    make(starting);
-    step(ConnectionState::FAILED, 0);
-    step(ConnectionState::FAILED, MoonrakerDownMonitor::kProbeAfterMs);
+    make({starting_local()});
+    probe_times(ConnectionState::FAILED, 0, MoonrakerDownMonitor::kConfirmProbes);
     CHECK(monitor->verdict() == Verdict::Starting);
     CHECK(presented.empty());
     CHECK(runs.empty());
 
     monitor.reset();
-    make(dead_local());
-    step(ConnectionState::FAILED, 0);
-    step(ConnectionState::FAILED, MoonrakerDownMonitor::kProbeAfterMs);
+    probes = 0;
+    make({dead_local()});
+    probe_times(ConnectionState::FAILED, 0, MoonrakerDownMonitor::kConfirmProbes);
     REQUIRE(wait_until([this] { return !presented.empty(); }));
     CHECK(runs == std::vector<std::string>{"check"});
     CHECK(*helix::moonraker_service::restart_supported());
     CHECK(presented == std::vector<bool>{true});
+}
+
+TEST_CASE_METHOD(DownMonitorFixture,
+                 "Moonraker down monitor: a closed prompt stays closed for the rest of the outage",
+                 "[moonraker_down]") {
+    // Dead, then a start that dies again: the prompt would come back
+    make({dead_local(), dead_local(), dead_local(), starting_local(), starting_local(),
+          starting_local(), dead_local()});
+    uint32_t t = probe_times(ConnectionState::FAILED, 0, 3);
+    REQUIRE(wait_until([this] { return !presented.empty(); }));
+    REQUIRE(presented == std::vector<bool>{true});
+    helix::moonraker_liveness::note_prompt_closed(); // the user's Close
+
+    for (int n = 0; n < 6; ++n) {
+        t += MoonrakerDownMonitor::kProbeIntervalMs;
+        step(ConnectionState::FAILED, t);
+    }
+    REQUIRE(monitor->verdict() == Verdict::NotRunning);
+    CHECK(presented == std::vector<bool>{true, false});
+
+    // A new outage shows it again
+    step(ConnectionState::CONNECTED, t + 100);
+    CHECK_FALSE(helix::moonraker_liveness::prompt_closed());
+    presented.clear();
+    probes = 0;
+    monitor.reset();
+    make({dead_local()});
+    probe_times(ConnectionState::FAILED, t + 200, 3);
+    CHECK(presented == std::vector<bool>{true});
+}
+
+TEST_CASE_METHOD(DownMonitorFixture,
+                 "Moonraker restart: only an accepted restart holds the verdict back",
+                 "[moonraker_down]") {
+    helix::moonraker_liveness::note_restart_requested("seed");
+    wait_until([] { return false; }, 30); // so a new note would read as younger than the seed
+    exit_code = 1;
+    std::atomic<bool> done{false};
+    const int64_t before = helix::moonraker_liveness::ms_since_restart_request();
+    helix::moonraker_service::restart_async(
+        [&done](helix::moonraker_service::Outcome, const std::string&) { done = true; });
+    REQUIRE(wait_until([&done] { return done.load(); }));
+    REQUIRE(before >= 30);
+    CHECK(helix::moonraker_liveness::ms_since_restart_request() >= before);
+
+    exit_code = 0;
+    done = false;
+    const auto started = std::chrono::steady_clock::now();
+    helix::moonraker_service::restart_async(
+        [&done](helix::moonraker_service::Outcome outcome, const std::string&) {
+            CHECK(outcome == helix::moonraker_service::Outcome::Restarted);
+            done = true;
+        });
+    REQUIRE(wait_until([&done] { return done.load(); }));
+    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now() - started)
+                            .count();
+    CHECK(helix::moonraker_liveness::ms_since_restart_request() <= waited);
 }

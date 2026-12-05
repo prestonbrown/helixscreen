@@ -40,10 +40,23 @@ fake_systemctl() {
     chmod +x "$HELIX_SYSTEMCTL"
 }
 
-# A pkcheck that answers @1 (0 allowed, 1 refused) and logs its arguments.
+# A pkcheck as polkit >= 0.113 runs it for a caller that is not root: any
+# --detail is refused (exit 127, polkit's "Only trusted callers" error); a
+# plain question gets @1 (0 allowed, 1 refused). Every call is logged.
 fake_pkcheck() {
-    printf '#!/bin/sh\necho "pkcheck $*" >> "$CALLS"\nexit %s\n' "$1" > "$HELIX_PKCHECK"
+    {
+        echo '#!/bin/sh'
+        echo 'echo "pkcheck $*" >> "$CALLS"'
+        echo 'case " $* " in *" --detail "*) echo "Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() and pass details" >&2; exit 127 ;; esac'
+        echo "exit $1"
+    } > "$HELIX_PKCHECK"
     chmod +x "$HELIX_PKCHECK"
+}
+
+# The rule ensure-polkit-rule.sh writes, for user @1.
+polkit_rule_for() {
+    printf 'polkit.addRule(function(action, subject) {\n    if (subject.user === "%s") {}\n});\n' "$1" \
+        > "$HELIX_POLKIT_RULE"
 }
 
 hook_naming() {
@@ -94,27 +107,33 @@ hook_naming() {
     [ ! -s "$CALLS" ]
 }
 
-@test "systemd as a user: polkit's answer decides, through pkcheck or else the rule file" {
+@test "systemd as a user: our rule for this user, else polkit's broad manage-units grant" {
     mkdir -p "$HELIX_SYSTEMD_RUN_DIR"
     fake_systemctl unit
-    export HELIX_EUID=1000
+    export HELIX_EUID=1000 HELIX_USER_NAME=pi
 
-    fake_pkcheck 0
+    # Our rule names this user: yes, whatever pkcheck would say
+    fake_pkcheck 1
+    polkit_rule_for pi
     run sh "$SCRIPT" check
     [ "$status" -eq 0 ]
-    contains "--detail unit moonraker.service --detail verb restart" "$(cat "$CALLS")"
 
-    fake_pkcheck 1
-    : > "$HELIX_POLKIT_RULE" # pkcheck, where it exists, outranks the file
+    # A rule left from another service user is no grant
+    polkit_rule_for olduser
     run sh "$SCRIPT" restart
     [ "$status" -eq 3 ]
     contains "polkit does not let" "$output"
     [ -z "$(grep '^systemctl' "$CALLS")" ]
 
-    rm -f "$HELIX_PKCHECK"
+    # No rule: pkcheck, asked without the details polkit refuses from a user
+    rm -f "$HELIX_POLKIT_RULE"
+    fake_pkcheck 0
+    : > "$CALLS"
     run sh "$SCRIPT" check
     [ "$status" -eq 0 ]
-    rm -f "$HELIX_POLKIT_RULE"
+    grep -q '^pkcheck --action-id org.freedesktop.systemd1.manage-units --process [0-9]*$' "$CALLS"
+
+    rm -f "$HELIX_PKCHECK"
     run sh "$SCRIPT" check
     [ "$status" -eq 3 ]
 }
