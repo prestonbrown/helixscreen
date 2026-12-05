@@ -102,7 +102,7 @@ lv_obj_t* add_depth_layer(lv_obj_t* layers, const std::string& stem,
         BakedPixels body = baked_art_decode(file, "UnitArt");
         if (body.w > 0) {
             baked_art_fill_regions(body, stem, regions, depth, "UnitArt");
-            lv_draw_buf_t* buf = baked_art_buffer(body, body.w, body.h);
+            lv_draw_buf_t* buf = baked_art_copy(body);
             if (buf) {
                 image = lv_image_create(layers);
                 lv_obj_set_size(image, lv_pct(100), lv_pct(100));

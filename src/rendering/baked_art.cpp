@@ -144,6 +144,18 @@ void baked_art_resample(const uint8_t* src, int32_t src_w, int32_t src_h, uint8_
     }
 }
 
+lv_draw_buf_t* baked_art_copy(const BakedPixels& src) {
+    if (src.w <= 0 || src.h <= 0)
+        return nullptr;
+    lv_draw_buf_t* buf = lv_draw_buf_create(src.w, src.h, LV_COLOR_FORMAT_ARGB8888, 0);
+    if (!buf)
+        return nullptr;
+    for (int32_t y = 0; y < src.h; ++y)
+        std::memcpy(buf->data + y * buf->header.stride,
+                    &src.data[static_cast<size_t>(y * src.w * 4)], static_cast<size_t>(src.w * 4));
+    return buf;
+}
+
 lv_draw_buf_t* baked_art_buffer(const BakedPixels& src, int32_t w, int32_t h) {
     if (src.w <= 0 || w <= 0 || h <= 0)
         return nullptr;

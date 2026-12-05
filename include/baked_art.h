@@ -28,6 +28,9 @@ BakedPixels baked_art_decode(const std::string& path, const char* who);
 void baked_art_resample(const uint8_t* src, int32_t src_w, int32_t src_h, uint8_t* dst,
                         int32_t dst_w, int32_t dst_h);
 
+/// A new draw buffer holding @p src as it is, at its own size, or nullptr.
+lv_draw_buf_t* baked_art_copy(const BakedPixels& src);
+
 /// A new draw buffer holding @p src resampled to @p w x @p h, or nullptr.
 lv_draw_buf_t* baked_art_buffer(const BakedPixels& src, int32_t w, int32_t h);
 
