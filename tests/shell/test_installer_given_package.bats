@@ -98,6 +98,191 @@ run_main_from() { # dir args...
 # An archive on the command line
 # ---------------------------------------------------------------------------
 
+# A release archive for an ARM build: ASSET names it in its release_info.json
+# (default helixscreen-pi.zip), its binary has ELF class $1 and machine $2, and
+# FORMAT=zip makes the flat .zip an in-app update stages instead of the
+# .tar.gz with a helixscreen/ top directory. Echoes its path.
+make_arm_archive() { # class machine
+    local root="$BATS_TEST_TMPDIR/pkg-arm"
+    local pkg="$root/helixscreen"
+    rm -rf "$root"
+    make_payload "$pkg" "${ASSET:-helixscreen-pi.zip}"
+    create_fake_elf "$pkg/bin/helix-screen" "$1" "$2"
+    head -c 1100000 /dev/urandom > "$pkg/assets/pad.bin"
+    if [ "${FORMAT:-tar}" = zip ]; then
+        python3 - "$pkg" "$DL/.helixscreen-update.zip" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w") as z:
+    for d, _, files in os.walk(root):
+        for f in files:
+            full = os.path.join(d, f)
+            z.write(full, os.path.relpath(full, root))
+PY
+        echo "$DL/.helixscreen-update.zip"
+    else
+        tar -czf "$DL/helixscreen-pi-v1.2.3.tar.gz" -C "$root" helixscreen
+        echo "$DL/helixscreen-pi-v1.2.3.tar.gz"
+    fi
+}
+
+# An aarch64 host detect_platform cannot name (Arch Linux ARM), offered a
+# make_arm_archive archive.
+run_unnamed_arm_host() { # class machine args...
+    local archive
+    archive=$(make_arm_archive "$1" "$2")
+    shift 2
+    installer_self_dir() { printf '%s\n' "$BATS_TEST_TMPDIR/elsewhere"; }
+    detect_platform() { echo "${DETECTED:-unsupported}"; }
+    detect_init_system() { INIT_SYSTEM=systemd; }
+    mock_command_script uname '[ "$1" = -m ] && { echo aarch64; exit 0; }; exec /usr/bin/uname "$@"'
+    run main --dry-run --local "$archive" "$@"
+}
+
+@test "an unnamed ARM host is refused when nothing names its platform" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "an in-app update on an unnamed ARM host installs as the running app's platform" {
+    # The app's key comes first, over what the package's binary says.
+    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi run_unnamed_arm_host 01 28
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi, from the running HelixScreen" "$output"
+    contains "Install package: pi " "$output"
+}
+
+@test "an update from an app that names no platform takes the package binary's build" {
+    unset HELIX_APP_PLATFORM
+    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi, from the update package" "$output"
+    contains "Install package: pi " "$output"
+}
+
+@test "a 32-bit package updating a 64-bit kernel host installs as pi32" {
+    unset HELIX_APP_PLATFORM
+    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi32, from the update package" "$output"
+}
+
+@test "a pi package whose binary is not a pi build names no platform" {
+    unset HELIX_APP_PLATFORM
+    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 3e
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a device build's package names no platform, whatever its binary" {
+    unset HELIX_APP_PLATFORM
+    ASSET=helixscreen-snapmaker-u1.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+    ASSET=helixscreen-k2.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "the zip an in-app update stages names its build too" {
+    unset HELIX_APP_PLATFORM
+    FORMAT=zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi, from the update package" "$output"
+}
+
+@test "the package's build is read without writing anything" {
+    # It runs before the confirm point, which promises nothing has been written.
+    local tgz
+    tgz=$(make_arm_archive 02 b7)
+    TMPDIR=/proc/helix-no-such-dir run package_build_platform "$tgz"
+    [ "$status" -eq 0 ]
+    [ "$output" = pi ]
+}
+
+# package_build_platform in a fresh POSIX shell under set -eu, as install.sh
+# runs: $1 the shell command ("dash", "bash --posix"), $2 the archive. Prints
+# its answer, then "survived".
+build_platform_under_set_eu() {
+    # shellcheck disable=SC2086  # $1 is a command and its flags
+    run $1 -c '
+        set -eu
+        for m in common host_profile platform release; do . "$LIB/$m.sh"; done
+        package_build_platform "$1"
+        echo survived' _ "$2"
+}
+
+@test "reading the package's build never aborts a set -eu installer" {
+    local shells="" sh
+    command -v dash >/dev/null 2>&1 && shells="dash"
+    shells="$shells bash"
+    export LIB
+    for sh in $shells; do
+        [ "$sh" = bash ] && sh="bash --posix"
+        # A missing member: the archive carries no binary.
+        local pkg="$BATS_TEST_TMPDIR/nobin/helixscreen"
+        make_payload "$pkg" helixscreen-pi.zip
+        rm -f "$pkg/bin/helix-screen"
+        tar -czf "$DL/nobin.tar.gz" -C "$BATS_TEST_TMPDIR/nobin" helixscreen
+        build_platform_under_set_eu "$sh" "$DL/nobin.tar.gz"
+        [ "$status" -eq 0 ] || fail "$sh aborted on a missing member ($status): $output"
+        [ "$output" = survived ] || fail "$sh: $output"
+
+        # A zip reader that fails.
+        local zip
+        zip=$(FORMAT=zip make_arm_archive 02 b7)
+        mock_command_fail unzip
+        build_platform_under_set_eu "$sh" "$zip"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no zip reader ($status): $output"
+        [ "$output" = survived ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/unzip"
+
+        # No hexdump: the next reader takes over.
+        local tgz
+        tgz=$(make_arm_archive 02 b7)
+        mock_command_fail hexdump
+        build_platform_under_set_eu "$sh" "$tgz"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no hexdump ($status): $output"
+        [ "$output" = "pi
+survived" ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/hexdump"
+
+        # No od: hexdump takes over.
+        mock_command_fail od
+        build_platform_under_set_eu "$sh" "$tgz"
+        [ "$status" -eq 0 ] || fail "$sh aborted with no od ($status): $output"
+        [ "$output" = "pi
+survived" ] || fail "$sh: $output"
+        rm -f "$BATS_TEST_TMPDIR/bin/od"
+    done
+}
+
+@test "a manual install of the same package still needs detection" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a refused app platform is logged and the host stays unsupported" {
+    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=ad5m run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Ignoring the platform hint: the running HelixScreen names ad5m" "$output"
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a platform detection finds is kept over the app's key" {
+    # An Artillery M1 runs the pi build but needs its m1 hooks.
+    DETECTED=m1 HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi32 run_unnamed_arm_host 02 b7
+    if contains "from the running HelixScreen" "$output"; then fail "hint replaced m1: $output"; fi
+    contains "Detected platform: m1" "$output"
+}
+
 @test "a positional .tar.gz or .zip that exists is --local" {
     : > "$DL/helixscreen-pi-v1.2.3.tar.gz"
     : > "$DL/helixscreen-pi.zip"

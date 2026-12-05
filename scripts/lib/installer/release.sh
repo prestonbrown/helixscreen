@@ -1467,18 +1467,11 @@ settle_package_beside_installer() {
     exit 1
 }
 
-# Validate binary architecture matches the current system
-# Args: binary_path platform
-# Returns: 0 if valid, 1 if mismatch or error
-validate_binary_architecture() {
+# The first 20 bytes of @1 as space-separated hex ("7f 45 4c 46 02 ..."), or
+# whatever the first working hex reader printed when the file is not an ELF;
+# nothing when no reader could read it.
+read_elf_header() {
     local binary=$1
-    local platform=$2
-
-    if [ ! -f "$binary" ]; then
-        log_error "Binary not found: $binary"
-        return 1
-    fi
-
     # Read first 20 bytes of ELF header as space-separated hex.
     #
     # Each tool reads the file directly. Piping through `dd` made all three
@@ -1509,29 +1502,29 @@ validate_binary_architecture() {
     }
 
     candidate=$(hexdump -v -n 20 -e '1/1 "%02x "' "$binary" 2>/dev/null) || true
-    _try_header
+    _try_header || true
     if [ -z "$header" ]; then
         candidate=$(od -A n -t x1 -v -N 20 "$binary" 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(xxd -p -l 20 "$binary" 2>/dev/null | sed 's/../& /g;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
 
     # Safety net: the original dd-piped forms. Retained so any platform whose
     # tools reject the direct-read flags behaves exactly as it did before.
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | hexdump -v -e '1/1 "%02x "' 2>/dev/null) || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | od -A n -t x1 -v 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | xxd -p 2>/dev/null | sed 's/../& /g;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
 
     # A file that read fine but isn't an ELF still needs the "not an ELF"
@@ -1539,6 +1532,71 @@ validate_binary_architecture() {
     if [ -z "$header" ] && [ -n "$raw" ]; then
         header=$raw
     fi
+
+    printf '%s\n' "$header"
+}
+
+# Writes member @2 of release archive @1 to stdout: a .zip is flat, a .tar.gz
+# keeps its payload under a helixscreen/ top directory. Fails, writing
+# nothing useful, when the archive or member cannot be read.
+_archive_member() {
+    case "$1" in
+        *.zip)
+            if command -v unzip >/dev/null 2>&1; then
+                unzip -p "$1" "$2"
+            else
+                python3 -c 'import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' "$1" "$2"
+            fi
+            ;;
+        *) gunzip -c "$1" | tar xOf - "helixscreen/$2" ;;
+    esac
+}
+
+# The Pi build a release archive is, from the release_info.json it carries:
+# helixscreen-pi.zip names pi and helixscreen-pi32.zip names pi32. Every other
+# build (k2, snapmaker-u1, ad5m, cc1, ...) needs a firmware layout only
+# detection can find, so its archive names nothing. The archive's binary must
+# agree (64-bit ARM for pi, 32-bit ARM for pi32), or it names nothing. Never
+# fails, even under set -eu: an archive or member it cannot read names nothing.
+# Reads only, writing nothing.
+# Args: archive (.zip, or .tar.gz)
+package_build_platform() {
+    local archive=$1 info asset key want header
+    [ -f "$archive" ] || return 0
+    info=$(_archive_member "$archive" release_info.json 2>/dev/null) || info=""
+    asset=$(printf '%s\n' "$info" | parse_json_string_field asset_name) || asset=""
+    case "$asset" in
+        helixscreen-pi.zip) key=pi want=7f454c46:02:b7 ;;
+        helixscreen-pi32.zip) key=pi32 want=7f454c46:01:28 ;;
+        *) return 0 ;;
+    esac
+    # Straight off the stream: this runs before the confirm point, which promises
+    # nothing has been written yet, so there is no temp file to hold the header.
+    header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+        od -A n -t x1 -v 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || header=""
+    if [ -z "$header" ]; then
+        header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+            hexdump -v -e '1/1 "%02x "' 2>/dev/null) || header=""
+    fi
+    [ "$(printf '%s\n' "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" = "$want" ] || return 0
+    echo "$key"
+}
+
+
+# Validate binary architecture matches the current system
+# Args: binary_path platform
+# Returns: 0 if valid, 1 if mismatch or error
+validate_binary_architecture() {
+    local binary=$1
+    local platform=$2
+
+    if [ ! -f "$binary" ]; then
+        log_error "Binary not found: $binary"
+        return 1
+    fi
+
+    local header
+    header=$(read_elf_header "$binary") || header=""
 
     if [ -z "$header" ]; then
         log_error "Cannot read binary header (no working hex reader, or file is empty)"
