@@ -23,7 +23,7 @@ SHELL := /bin/bash
 OBJ_DIR ?= obj
 include mk/build-lock.mk
 now = $$(date +%s.%N)
-.PHONY: FORCE all t nested par clean run
+.PHONY: FORCE all t texe nested par clean run
 ifndef _P2
 all bin/prog nested par: FORCE
 	@exec $(BUILD_LOCK_EXEC) $(MAKE) --no-print-directory _P2=1 $@
@@ -48,6 +48,8 @@ job1 job2:
 clean:
 	@echo "clean-start $(now)"; scripts/bin-snapshot.sh sweep bin
 endif
+texe:
+	@$(call run_snapshot,bin/prog) "$$helix_run_bin"
 t:
 	@$(call run_snapshot,bin/prog) echo "run-start $(now) $$helix_run_bin"; \
 	  cat "$$helix_run_bin"; sleep $${RUN:-0}; cat "$$helix_run_bin"; echo "run-end $(now)"
@@ -196,8 +198,23 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     run cat "$W/run.out"
     [ "$(grep -c '^v1-whole$' <<<"$output")" -eq 2 ] || fail "the run saw another binary: $output"
     [ "$(cat "$W/bin/prog")" = v2-whole ]
-    # The run's snapshot is gone with it.
-    [ -z "$(ls -A "$W/bin/.runs" 2>/dev/null)" ]
+    # The run's snapshot and its record are gone with it.
+    [ -z "$(find "$W/bin" -name '.prog.run-*')" ] || fail "the run left its snapshot"
+    [ -z "$(ls -A "$W/bin/.runs" 2>/dev/null)" ] || fail "the run left its record"
+}
+
+@test "a run's snapshot sits beside the binary, so the binary sees its own directory" {
+    command -v cc >/dev/null || skip "no C compiler"
+    # A program that prints the directory /proc/self/exe names, as the app and helix-tests
+    # find their data root, plugins and moonraker-plugin/ from it.
+    printf '%s\n' '#include <stdio.h>' '#include <string.h>' '#include <unistd.h>' \
+        'int main(void) { char p[4096] = {0}; if (readlink("/proc/self/exe", p, sizeof p - 1) < 0) return 1;' \
+        '  *strrchr(p, 47) = 0; printf("exe-dir %s\n", p); return 0; }' >"$W/exe.c"
+    mkdir -p "$W/bin"
+    cc -o "$W/bin/prog" "$W/exe.c"
+    run timeout 20 make -s -C "$W" texe
+    [ "$status" -eq 0 ]
+    [ "$output" = "exe-dir $(cd "$W/bin" && pwd -P)" ] || fail "the snapshot ran from another directory: $output"
 }
 
 @test "make all t runs the shards after Phase 2 has let the lock go" {
@@ -256,7 +273,7 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     mk clean >"$W/b.out" 2>&1
     contains "waits for" "$(cat "$W/b.out")"
     not_before "$W/a.out" link-end "$W/b.out" clean-start
-    [ -n "$(ls -A "$W/bin/.runs")" ] || fail "the clean took a running run's snapshot"
+    [ -n "$(find "$W/bin" -name '.prog.run-*')" ] || fail "the clean took a running run's snapshot"
     wait "$a" "$r"
     [ "$(grep -c '^v1-whole$' "$W/run.out")" -eq 2 ]
 }
@@ -272,18 +289,27 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     [ "$(cat "$W/outer/prog")" = outer-binary ] || fail "the run dropped the outer snapshot"
 }
 
-@test "a snapshot older than a day goes in any namespace, and a dead owner's in this one" {
+@test "a snapshot older than a day goes in any namespace, a dead owner's in this one, and one with no record" {
     mk bin/prog >/dev/null 2>&1
-    local ns
+    local ns id
     ns=$(readlink /proc/self/ns/pid | tr -dc 0-9)
-    mkdir -p "$W/bin/.runs/1_77" "$W/bin/.runs/${ns}_999999999" "$W/bin/.runs/2_$$"
+    for id in 1_77 "${ns}_999999999" "2_$$"; do
+        mkdir -p "$W/bin/.runs/$id"
+        ln "$W/bin/prog" "$W/bin/.prog.run-$id"
+    done
+    ln "$W/bin/prog" "$W/bin/.prog.run-3_5"
+    # A record's age is the run's: its hard link shares the binary's times.
     touch -d '2 days ago' "$W/bin/.runs/1_77"
     run "$W/scripts/bin-snapshot.sh" take "$W/bin/prog" $$
     [ "$status" -eq 0 ]
-    [ ! -e "$W/bin/.runs/1_77" ] || fail "a day-old snapshot of another namespace stayed"
-    [ ! -e "$W/bin/.runs/${ns}_999999999" ] || fail "a dead owner's snapshot stayed"
-    [ -e "$W/bin/.runs/2_$$" ] || fail "a fresh snapshot of another namespace went"
-    [ -e "$W/bin/.runs/${ns}_$$/prog" ]
+    [ ! -e "$W/bin/.prog.run-1_77" ] && [ ! -e "$W/bin/.runs/1_77" ] || fail "a day-old snapshot of another namespace stayed"
+    [ ! -e "$W/bin/.prog.run-${ns}_999999999" ] && [ ! -e "$W/bin/.runs/${ns}_999999999" ] || fail "a dead owner's snapshot stayed"
+    [ ! -e "$W/bin/.prog.run-3_5" ] || fail "a snapshot with no record stayed"
+    [ -e "$W/bin/.prog.run-2_$$" ] && [ -d "$W/bin/.runs/2_$$" ] || fail "a fresh snapshot of another namespace went"
+    [ "$output" = "$W/bin/.prog.run-${ns}_$$" ]
+    [ -d "$W/bin/.runs/${ns}_$$" ]
+    "$W/scripts/bin-snapshot.sh" drop "$output"
+    [ ! -e "$output" ] && [ ! -e "$W/bin/.runs/${ns}_$$" ] || fail "drop left the snapshot or its record"
 }
 
 @test "a hard link that keeps failing is tried three times, then copied, and says so" {
