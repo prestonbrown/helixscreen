@@ -225,6 +225,20 @@ TEST_CASE_METHOD(LockEstopFixture, "letting go of the lock screen E-Stop mid-hol
     release();
 }
 
+TEST_CASE_METHOD(LockEstopFixture, "a lock screen E-Stop hold the print outlives stops nothing",
+                 "[estop][estop_confirm][2258]") {
+    press();
+    hold_until(kHoldMs / 2);
+    REQUIRE(fill() == 50);
+
+    // The job ends with the finger still down: the button hides, the press goes on.
+    lv_subject_set_int(visible_, 0);
+    hold_until(kHoldMs + 500);
+    CHECK(stop_api_.stops == 0);
+    CHECK(fill() == 0);
+    release();
+}
+
 TEST_CASE_METHOD(EstopConfirmFixture,
                  "a second tap on the navbar E-Stop over its own confirmation stops",
                  "[estop][estop_confirm][modal_covers_navbar]") {

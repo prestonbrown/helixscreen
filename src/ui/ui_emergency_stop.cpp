@@ -320,7 +320,11 @@ void EmergencyStopOverlay::create() {
                        klippy_state == KlippyState::ERROR) {
                 // A restart that came back up into a fault is over: the user
                 // needs the recovery dialog and the Firmware Restart it offers.
-                if (self->restart_saw_startup_.load(std::memory_order_relaxed)) {
+                // Klipper reports ERROR only from a failed startup (the way
+                // down is SHUTDOWN or a disconnect), so an ERROR says so even
+                // when the STARTUP before it was never published.
+                if (klippy_state == KlippyState::ERROR ||
+                    self->restart_saw_startup_.load(std::memory_order_relaxed)) {
                     self->end_restart_window();
                 }
                 // Unified recovery path - all suppression checks are in show_recovery_for()
@@ -470,6 +474,12 @@ void EmergencyStopOverlay::begin_lock_hold() {
 
 bool EmergencyStopOverlay::advance_lock_hold() {
     if (!lock_hold_armed_) {
+        return false;
+    }
+    // The job ended under the finger: the button is hidden and an idle printer
+    // has nothing to stop.
+    if (lv_subject_get_int(&estop_visible_) == 0) {
+        reset_lock_hold();
         return false;
     }
     const uint32_t held = lv_tick_elaps(lock_hold_start_tick_);
@@ -753,6 +763,28 @@ EmergencyStopOverlay::~EmergencyStopOverlay() {
     cancel_recovery_recheck_timer();
 }
 
+RecoveryReason EmergencyStopOverlay::reason_for_current_state(RecoveryReason latched) const {
+    // A disconnect is about the link, which klippy_state does not describe.
+    if ((latched != RecoveryReason::SHUTDOWN && latched != RecoveryReason::ERROR) ||
+        !printer_state_ || !printer_state_->network_state().klippy_state_reported()) {
+        return latched;
+    }
+    // A held fault describes Klippy when it was latched; a later edge may be
+    // queued behind this re-check or have been missed, so the state now decides.
+    switch (static_cast<KlippyState>(
+        lv_subject_get_int(printer_state_->network_state().get_klippy_state_subject()))) {
+    case KlippyState::READY:
+        return RecoveryReason::NONE;
+    case KlippyState::SHUTDOWN:
+        return RecoveryReason::SHUTDOWN;
+    case KlippyState::ERROR:
+        return RecoveryReason::ERROR;
+    case KlippyState::STARTUP:
+        return latched;
+    }
+    return latched;
+}
+
 uint32_t EmergencyStopOverlay::expected_restart_remaining_ms() const {
     // deadline_pending() owns the wraparound-safe "is the deadline still ahead
     // of us" question. When it is, lv_tick_elaps(deadline) is (now - deadline)
@@ -811,11 +843,16 @@ void EmergencyStopOverlay::recovery_recheck_cb(lv_timer_t* /*timer*/) {
         return;
     }
 
-    const int pending = inst.pending_recovery_reason_.exchange(
-        static_cast<int>(RecoveryReason::NONE), std::memory_order_relaxed);
+    int pending = inst.pending_recovery_reason_.exchange(static_cast<int>(RecoveryReason::NONE),
+                                                         std::memory_order_relaxed);
     if (pending == static_cast<int>(RecoveryReason::NONE)) {
         // Klipper came back inside the window, or nothing was ever held. The
         // guard against manufacturing a dialog at the end of every restart.
+        return;
+    }
+    pending = static_cast<int>(inst.reason_for_current_state(static_cast<RecoveryReason>(pending)));
+    if (pending == static_cast<int>(RecoveryReason::NONE)) {
+        spdlog::info("[KlipperRecovery] Klippy is READY; dropping the held recovery reason");
         return;
     }
 
