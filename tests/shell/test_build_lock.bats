@@ -97,6 +97,31 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     not_before "$W/a.out" build-end "$W/b.out" build-start
 }
 
+@test "the real makefiles put every build under the lock, runs on a snapshot, and make run's app outside it" {
+    local db
+    db=$(make_db F=x)
+    [ -n "$db" ]
+    # recipe <target>: its recipe lines in the make database, as written.
+    recipe() { awk -v t="$1:" 'index($0, t) == 1 { on = 1; next } on && /^$/ { on = 0 } on && /^\t/' <<<"$db"; }
+    local t
+    for t in all build/bin/helix-tests; do
+        [ "$(recipe "$t" | grep -c 'exec $(BUILD_LOCK_EXEC) $(MAKE) ')" -eq 2 ] || fail "$t re-execs without the lock"
+    done
+    for t in moonraker-inspector validate-xml-constants validate-xml-attrs clean clean-tests; do
+        recipe "$t" | grep -qF '$(call build_lock_exec,$(OBJ_DIR),' || fail "$t builds without the lock"
+    done
+    recipe asan-app | grep -qF '$(call build_lock_exec,$(APP_ASAN_OBJ_DIR),' || fail "asan-app builds without the lock"
+    recipe tsan-app | grep -qF '$(call build_lock_exec,$(APP_TSAN_OBJ_DIR),' || fail "tsan-app builds without the lock"
+    grep -q '^atomic-link = $(build_lock_link) ' <<<"$db" || fail "a link takes no lock"
+    grep -q '^build_lock_exec = .*scripts/build-lock.sh exec ' <<<"$db"
+    grep -q '^BUILD_LOCK_EXEC = $(call build_lock_exec,$(OBJ_DIR),' <<<"$db"
+    for t in t unit-sweep test-slow test-asan-one test-tsan-one; do
+        recipe "$t" | grep -qF '$(call run_snapshot,' || fail "$t runs the binary itself, not a snapshot"
+    done
+    recipe run | grep -qxF '	$(Q)$(MAKE) --no-print-directory all' || fail "make run builds outside the lock"
+    recipe run | grep -qxF '	$(Q)$(TARGET) 5>&- 6>&- 7>&- 8>&-' || fail "make run's app keeps the lock's descriptors"
+}
+
 @test "a build killed with everything it started frees the lock at once" {
     HOLD=30 mk bin/prog >"$W/a.out" 2>&1 &
     local a=$! holders="" i=0

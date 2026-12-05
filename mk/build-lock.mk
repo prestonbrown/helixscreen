@@ -24,8 +24,11 @@
 #
 # Each lock is a descriptor that every process make starts under it inherits,
 # so it lasts until the last of them exits, and a sub-make holding one through
-# its parent passes straight through. The Phase 1 recipe runs alone in make's
-# implicit job slot, so a make waiting there holds no jobserver token.
+# its parent passes straight through. A Phase 1 recipe that is the make's only
+# job runs in its implicit job slot, so a make waiting there holds no jobserver
+# token. With two locking goals at once (`make all t`, compile_commands' `make
+# all test-build`) the second one's Phase 1 waits holding one token until the
+# first's Phase 2 lets the lock go.
 
 # $(call build_lock_file,<directory or binary>): its lock file.
 build_lock_file = $(CURDIR)/.build-lock.$(subst /,_,$(patsubst $(CURDIR)/%,%,$(abspath $(1))))
