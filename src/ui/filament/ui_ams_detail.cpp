@@ -1504,6 +1504,12 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
             badge_text.push_back(badge.c_str());
         }
         ui_filament_path_canvas_set_head_badges(canvas, badge_text.data(), slot_count);
+        // Each lane's head is drawn in the colors saved for its own extruder.
+        std::vector<std::string> head_extruders(static_cast<size_t>(slot_count));
+        for (int i = 0; i < slot_count; ++i)
+            head_extruders[static_cast<size_t>(i)] =
+                helix::ui::active_slot_head_extruder(*backend, info, slot_offset + i);
+        ui_filament_path_canvas_set_head_extruders(canvas, head_extruders);
     }
 
     // Set per-slot filament states (using local indices for unit-scoped views).

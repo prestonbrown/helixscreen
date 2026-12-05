@@ -23,6 +23,7 @@
 #include "ams_types.h"
 #include "ams_unit_shell.h"
 #include "ams_unit_type_menu.h"
+#include "baked_art.h"
 #include "config.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -727,41 +728,52 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit colors: a drawing with no region masks s
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "unit colors: a drawing with region masks fills them with the user's colors",
+                 "unit colors: a drawing with region masks recolors them inside its own outline",
                  "[ams][unit-colors]") {
     TwoPrinterConfig config;
     const tray::UnitShell* turtle = tray::unit_shell_by_id("box_turtle");
     REQUIRE(turtle != nullptr);
-    tray::UnitShell shell = *turtle;
-    shell.color_regions = unit_color_mask_bit(UnitArtDepth::Back, UnitColorRegion::Main) |
-                          unit_color_mask_bit(UnitArtDepth::Front, UnitColorRegion::Accent);
+    REQUIRE(unit_color_region_drawn(turtle->color_regions, UnitColorRegion::Accent));
     UnitColors colors;
     colors.main = 0x123456;
-    colors.accent = 0xC02020;
+    colors.accent = 0x2040FF;
+    colors.panels = 0xE8E8E8;
 
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 230, 195);
-    unit_art_detail::build_layers(art, unit_art_detail::data_of(art), &shell, 4,
-                                  unit_color_layers(shell.color_regions, colors));
+    unit_art_detail::build_layers(art, unit_art_detail::data_of(art), turtle, 4,
+                                  unit_color_layers(turtle->color_regions, colors));
 
+    // The regions are filled into the drawing's own layers, not stacked over them.
     const std::vector<std::string> order = unit_art_compose_order(art);
-    REQUIRE(order.size() > 6);
-    CHECK(order[0] == "back");
-    CHECK(order[1] == "back_main_tint");
-    CHECK(order[2] == "back_main_shade");
-    const auto front = std::find(order.begin(), order.end(), "front");
-    REQUIRE(front != order.end());
-    REQUIRE(front + 2 < order.end());
-    CHECK(*(front + 1) == "front_accent_tint");
-    CHECK(*(front + 2) == "front_accent_shade");
+    REQUIRE(order.size() > 2);
+    CHECK(order.front() == "back");
+    CHECK(std::find(order.begin(), order.end(), "front") != order.end());
+    for (const std::string& name : order)
+        CHECK(name.find("_main") == std::string::npos);
 
-    lv_obj_t* tint = lv_obj_find_by_name(art, "back_main_tint");
-    REQUIRE(tint != nullptr);
-    CHECK(lv_color_to_u32(lv_obj_get_style_image_recolor(tint, LV_PART_MAIN)) == 0xFF123456u);
-    CHECK(lv_obj_get_style_image_recolor_opa(tint, LV_PART_MAIN) == LV_OPA_COVER);
-    lv_obj_t* accent = lv_obj_find_by_name(art, "front_accent_tint");
-    REQUIRE(accent != nullptr);
-    CHECK(lv_color_to_u32(lv_obj_get_style_image_recolor(accent, LV_PART_MAIN)) == 0xFFC02020u);
+    for (const char* depth : {"back", "front"}) {
+        INFO(depth);
+        lv_obj_t* layer = lv_obj_find_by_name(art, depth);
+        REQUIRE(layer != nullptr);
+        REQUIRE(lv_image_src_get_type(lv_image_get_src(layer)) == LV_IMAGE_SRC_VARIABLE);
+        const auto* shown = static_cast<const lv_draw_buf_t*>(lv_image_get_src(layer));
+        const BakedPixels baked = baked_art_decode(
+            std::string("assets/images/units/box_turtle/4/full_") + depth + ".png", "test");
+        REQUIRE(baked.w == static_cast<int32_t>(shown->header.w));
+        REQUIRE(baked.h == static_cast<int32_t>(shown->header.h));
+        int grown = 0, recolored = 0;
+        for (int32_t y = 0; y < baked.h; ++y) {
+            const uint8_t* row = shown->data + y * shown->header.stride;
+            for (int32_t x = 0; x < baked.w; ++x) {
+                const uint8_t* was = &baked.data[static_cast<size_t>((y * baked.w + x) * 4)];
+                grown += row[x * 4 + 3] > was[3] ? 1 : 0;
+                recolored += row[x * 4] != was[0] ? 1 : 0;
+            }
+        }
+        CHECK(recolored > 100);
+        CHECK(grown == 0);
+    }
 }
 
 TEST_CASE("unit colors: the menu offers the drawing's own colors, each preset and Custom",
@@ -826,14 +838,15 @@ class UnitColorsRows : public UnitTypePanel {
         lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
         settle();
     }
-    /// The recolor of @p art's layer @p name, or 0 when it has none.
-    static uint32_t tint_of(lv_obj_t* art, const char* name) {
-        lv_obj_t* layer = lv_obj_find_by_name(art, name);
-        return layer ? lv_color_to_u32(lv_obj_get_style_image_recolor(layer, LV_PART_MAIN)) &
-                           0xFFFFFFu
-                     : 0;
-    }
 };
+
+/// Whether @p art's layers are built in @p colors over @p shell's region masks; empty colors
+/// means as baked.
+bool built_in(lv_obj_t* art, const tray::UnitShell& shell, const UnitColors& colors) {
+    const auto* data = unit_art_detail::data_of(art);
+    return data && data->built_colors ==
+                       unit_color_layers_key(unit_color_layers(shell.color_regions, colors));
+}
 
 lv_obj_t* find_on_screen(const char* name) {
     for (lv_obj_t* root : {lv_layer_top(), lv_screen_active(), lv_layer_sys()}) {
@@ -904,9 +917,9 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 230, 195);
     unit_art_set_unit(art, info, 0);
-    REQUIRE(tint_of(art, "front_accent_tint") == 0);
-    // Nothing set: the swatches show the drawing's own colors.
+    // Nothing set: the drawing as baked, and the swatches show its own colors.
     const tray::UnitShell* shell = unit_art_shell_for(info, 0);
+    REQUIRE(built_in(art, *shell, {}));
     CHECK(subject_int("ams_unit_colors_option") == 0);
     CHECK((lv_color_to_u32(
                lv_subject_get_color(lv_xml_get_subject(nullptr, "ams_unit_color_panels"))) &
@@ -918,14 +931,12 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
         CHECK(SettingsManager::instance().get_ams_unit_colors(turtle) == preset.colors());
         CHECK(subject_int("ams_unit_colors_option") == 1);
         unit_art_set_unit(art, info, 0);
-        CHECK(tint_of(art, "front_accent_tint") == preset.accent);
-        CHECK(tint_of(art, "front_main_tint") == preset.main);
-        CHECK(tint_of(art, "front_panels_tint") == preset.panels);
+        CHECK(built_in(art, *shell, preset.colors()));
 
         choose("unit_colors_dropdown", 0);
         CHECK(SettingsManager::instance().get_ams_unit_colors(turtle).empty());
         unit_art_set_unit(art, info, 0);
-        CHECK(lv_obj_find_by_name(art, "front_accent_tint") == nullptr);
+        CHECK(built_in(art, *shell, {}));
     }
 
     SECTION("Custom keeps the colors on screen and Original stays reachable") {
@@ -973,8 +984,9 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
         CHECK_FALSE(saved.panels.has_value());
         CHECK(subject_int("ams_unit_colors_option") == unit_color_option_count() - 1);
         unit_art_set_unit(art, info, 0);
-        CHECK(tint_of(art, "front_main_tint") == picked);
-        CHECK(lv_obj_find_by_name(art, "front_accent_tint") == nullptr);
+        UnitColors main_only;
+        main_only.main = picked;
+        CHECK(built_in(art, *shell, main_only));
     }
 }
 
@@ -987,7 +999,9 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the unit page on screen redraws in
     process_lvgl(80);
     lv_obj_t* art = lv_obj_find_by_name(lv_screen_active(), "unit_view_art");
     REQUIRE(art != nullptr);
-    REQUIRE(lv_obj_find_by_name(art, "front_accent_tint") == nullptr);
+    const tray::UnitShell* shell = tray::unit_shell_by_id("box_turtle");
+    REQUIRE(shell != nullptr);
+    REQUIRE(built_in(art, *shell, {}));
 
     // What the Colors rows do on a pick: save, then ask every picture to refresh.
     const UnitColorPreset& preset = unit_color_presets()[0];
@@ -997,10 +1011,7 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: the unit page on screen redraws in
     process_lvgl(80);
     art = lv_obj_find_by_name(lv_screen_active(), "unit_view_art");
     REQUIRE(art != nullptr);
-    lv_obj_t* accent = lv_obj_find_by_name(art, "front_accent_tint");
-    REQUIRE(accent != nullptr);
-    CHECK((lv_color_to_u32(lv_obj_get_style_image_recolor(accent, LV_PART_MAIN)) & 0xFFFFFFu) ==
-          preset.accent);
+    CHECK(built_in(art, *shell, preset.colors()));
 }
 
 TEST_CASE_METHOD(UnitTypePanel, "unit colors: the drawn tray on screen takes new colors",

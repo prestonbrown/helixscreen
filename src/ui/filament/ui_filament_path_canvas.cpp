@@ -1077,6 +1077,25 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 } // namespace helix::ui::fpath
 
+void ui_filament_path_canvas_set_head_extruders(lv_obj_t* obj,
+                                                const std::vector<std::string>& extruders) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    bool changed = false;
+    for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
+        const std::string& next =
+            i < static_cast<int>(extruders.size()) ? extruders[static_cast<size_t>(i)] : "";
+        if (data->head_extruder[i] != next) {
+            data->head_extruder[i] = next;
+            changed = true;
+        }
+    }
+    if (changed) {
+        layered_mark_dirty(obj);
+    }
+}
+
 void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
@@ -1095,6 +1114,16 @@ void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* b
     if (changed) {
         layered_mark_dirty(obj);
     }
+}
+
+void ui_filament_path_canvas_get_head_extruder(lv_obj_t* obj, int slot, char* out,
+                                               size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_extruder[slot].c_str());
 }
 
 void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {

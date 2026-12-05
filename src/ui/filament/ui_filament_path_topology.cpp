@@ -244,7 +244,7 @@ void draw_parallel_tool(const RenderCtx& ctx, const SlotRenderStates& states, in
     // draw_animation_parallel (DRAW_POST) so per-frame ticks don't bust the
     // overlay canvas cache.
     draw_toolhead(ctx.layer, slot_x + path_toolhead_inlet(toolhead_y, tool_scale).dx, toolhead_y,
-                  noz_color, tool_scale, toolhead_opa);
+                  noz_color, tool_scale, toolhead_opa, data->head_extruder[i]);
 }
 
 // A fed lane's upstream caption, centered on the row its prep sensor band would take (a lane
@@ -383,7 +383,7 @@ void draw_mixed_direct_toolhead(const RenderCtx& ctx, const MixedFrame& f, int i
         noz_color = s.color;
     lv_opa_t toolhead_opa = s.is_mounted ? LV_OPA_COVER : LV_OPA_40;
     draw_toolhead(ctx.layer, slot_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
-                  f.toolhead_y, noz_color, f.tool_scale, toolhead_opa);
+                  f.toolhead_y, noz_color, f.tool_scale, toolhead_opa, data->head_extruder[i]);
 }
 
 namespace {

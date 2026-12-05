@@ -11,8 +11,10 @@
 
 #include "../lvgl_test_fixture.h"
 #include "filament_path_test_helpers.h"
+#include "settings_manager.h"
 #include "src/ui/filament/ui_system_path_plan.h"
 #include "toolhead_art.h"
+#include "unit_colors.h"
 
 #include <algorithm>
 #include <memory>
@@ -421,6 +423,61 @@ TEST_CASE_METHOD(
     CHECK(filled_prefix(plan_of(*data).routes[1]).count == 0);
 
     lv_obj_delete(canvas);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Overview canvas: each toolchanger head is drawn in its own extruder's colors",
+                 "[system_path][toolhead-art]") {
+    auto& settings = helix::SettingsManager::instance();
+    settings.set_toolhead_style(helix::ToolheadStyle::STEALTHBURNER);
+    helix::UnitColors blue, green;
+    blue.accent = 0x2040FF;
+    green.accent = 0x20C040;
+    settings.set_toolhead_colors("extruder", blue);
+    settings.set_toolhead_colors("extruder1", green);
+
+    lv_obj_t* canvas = ui_system_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    lv_obj_set_size(canvas, 400, 300);
+    ui_system_path_canvas_set_unit_count(canvas, 2);
+    ui_system_path_canvas_set_unit_x(canvas, 0, 100);
+    ui_system_path_canvas_set_unit_x(canvas, 1, 300);
+    for (int u = 0; u < 2; u++) {
+        ui_system_path_canvas_set_unit_topology(canvas, u, 2);
+        ui_system_path_canvas_set_unit_tools(canvas, u, 1, u);
+    }
+    ui_system_path_canvas_set_total_tools(canvas, 2);
+    // Nozzle 0 is the head on extruder1 and nozzle 1 the one on extruder.
+    ui_system_path_canvas_set_tool_extruders(canvas, {"extruder1", "extruder"});
+    lv_obj_update_layout(canvas);
+    lv_draw_buf_t* snap = lv_snapshot_take(canvas, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(snap != nullptr);
+
+    int blue_left = 0, green_left = 0, blue_right = 0, green_right = 0;
+    for (uint32_t y = 0; y < snap->header.h; ++y) {
+        for (uint32_t x = 0; x < snap->header.w; ++x) {
+            const uint8_t* p = snap->data + y * snap->header.stride + x * 4;
+            if (p[3] < 200)
+                continue;
+            const bool is_blue = p[0] > 140 && p[1] < 110 && p[2] < 80;
+            const bool is_green = p[1] > 120 && p[0] < 100 && p[2] < 80;
+            const bool left = x < snap->header.w / 2;
+            blue_left += is_blue && left;
+            green_left += is_green && left;
+            blue_right += is_blue && !left;
+            green_right += is_green && !left;
+        }
+    }
+    lv_draw_buf_destroy(snap);
+    lv_obj_delete(canvas);
+    settings.set_toolhead_colors("extruder", {});
+    settings.set_toolhead_colors("extruder1", {});
+    settings.set_toolhead_style(helix::ToolheadStyle::AUTO);
+
+    CHECK(green_left > 20);
+    CHECK(blue_left == 0);
+    CHECK(blue_right > 20);
+    CHECK(green_right == 0);
 }
 
 // ============================================================================

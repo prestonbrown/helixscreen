@@ -41,19 +41,17 @@ struct ToolheadFit {
 [[nodiscard]] ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box,
                                        int32_t max_scale = 1000);
 
-/// The extruder that heats the head @p tool prints through, -1 meaning the active tool:
-/// the key a head's colors are saved under (SettingsManager::get_toolhead_colors).
-[[nodiscard]] std::string toolhead_extruder_for_tool(int tool = -1);
-
-/// The colors the user picked for the head @p tool prints through (-1: the active tool),
-/// when @p style's art bakes color regions; none for a stock head, which keeps its real colors.
-[[nodiscard]] UnitColors toolhead_colors_for_tool(ToolheadStyle style, int tool = -1);
+/// The colors the user picked for the head that heats @p extruder (empty: the active tool's
+/// head), saved under that extruder (SettingsManager::get_toolhead_colors), when @p style's art
+/// bakes color regions; none for a stock head, which keeps its real colors.
+[[nodiscard]] UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder = {});
 
 /// Toolhead glyph in the user's configured style. Applies the A4T style's 6/5
 /// scale boost internally: pass the base scale. @p filament is the colour at
-/// the nozzle, or nullopt when nothing is loaded there.
+/// the nozzle, or nullopt when nothing is loaded there. @p extruder names the head drawn, for
+/// its colors; empty for the active tool's head.
 void draw_toolhead(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
-                   int32_t scale, lv_opa_t opa = LV_OPA_COVER);
+                   int32_t scale, lv_opa_t opa = LV_OPA_COVER, const std::string& extruder = {});
 
 /// Drawn bounds of draw_toolhead()'s glyph at (@p cx, @p cy) for the
 /// configured style, at the same base scale.

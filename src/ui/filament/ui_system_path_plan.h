@@ -98,7 +98,9 @@ struct SystemPathData {
     int current_tool = -1;               // Virtual tool number (slot-based, for label)
     bool has_tool_badges = false;        // When false, each nozzle is badged as tool <index>'s head
     char tool_labels[kMaxTools][8] = {}; // Badge text per nozzle, set ahead of the deferred draw
-    char current_tool_label[8] = {};     // Pre-formatted label for single-nozzle mode
+    std::string
+        tool_extruders[kMaxTools];   // Klipper extruder per nozzle, for its colors; "" = unknown
+    char current_tool_label[8] = {}; // Pre-formatted label for single-nozzle mode
 
     // Theme-derived colors, read on every draw
     lv_color_t color_idle;

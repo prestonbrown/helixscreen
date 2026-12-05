@@ -143,7 +143,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's
     REQUIRE(art->color_regions == 0);
     const UnitColors picked{0x00ff00, 0x0000ff, 0xff00ff};
     SettingsManager::instance().set_toolhead_colors("extruder", picked);
-    CHECK(toolhead_colors_for_tool(style).empty());
+    CHECK(toolhead_colors_for(style).empty());
 
     Canvas c(test_screen());
     REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13));
@@ -164,7 +164,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(unit_color_region_drawn(art->color_regions, UnitColorRegion::Accent));
     const UnitColors picked{std::nullopt, 0x2040ff, std::nullopt};
     SettingsManager::instance().set_toolhead_colors("extruder", picked);
-    CHECK(toolhead_colors_for_tool(style) == picked);
+    CHECK(toolhead_colors_for(style) == picked);
 
     Canvas c(test_screen());
     const auto count = [&c](auto&& match) {
@@ -186,6 +186,30 @@ TEST_CASE_METHOD(LVGLTestFixture,
         REQUIRE(c.draw(style, std::nullopt, scale, picked));
         CHECK(count(blue) > shell * 3 / 4);
         CHECK(count(red) < shell / 20);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "toolhead art: a printed head's colors keep the drawing's own outline",
+                 "[toolhead-art]") {
+    Canvas c(test_screen());
+    const UnitColors far{0x1C1C1C, 0x2040FF, 0xE8E8E8};
+    for (ToolheadStyle style : {ToolheadStyle::STEALTHBURNER, ToolheadStyle::MINI_STEALTHBURNER,
+                                ToolheadStyle::JABBERWOCKY}) {
+        for (int32_t scale : {7, 16}) {
+            INFO("style " << static_cast<int>(style) << " scale " << scale);
+            REQUIRE(c.draw(style, std::nullopt, scale));
+            const std::vector<uint8_t> plain = c.pixels();
+            REQUIRE(c.draw(style, std::nullopt, scale, far));
+            const std::vector<uint8_t> colored = c.pixels();
+            int grown = 0, recolored = 0;
+            for (size_t i = 3; i < plain.size(); i += 4) {
+                grown += colored[i] > plain[i] ? 1 : 0;
+                recolored += colored[i - 3] != plain[i - 3] ? 1 : 0;
+            }
+            CHECK(recolored > 50);
+            CHECK(grown == 0);
+        }
     }
 }
 

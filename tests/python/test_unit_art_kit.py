@@ -1060,42 +1060,32 @@ def test_each_pixel_belongs_to_one_color_region(base, regions):
 
 @pytest.mark.parametrize("base, regions", _region_layers())
 def test_a_pixel_a_region_owns_takes_none_of_the_baked_color_under_a_far_pick(base, regions):
-    """Every region filled near black: a pixel where the regions make up at least half of what the layer draws
-    shows the pick and its shading, never a line of the part's baked color along an edge or seam."""
+    """Every region filled near black, the way the runtime fills it (baked_art_recolor: the color mixed toward the
+    pick by the mask, then toward black by the shade, the drawing's alpha kept): a pixel a region owns, outline
+    pixels included, shows the pick and its shading, never a line of the part's baked color."""
     import colorsys
 
     from PIL import Image
 
     with Image.open(base) as im:
-        layer = im.convert("RGBA")
-    raw = layer.tobytes()
+        raw = im.convert("RGBA").tobytes()
+        width = im.width
     px = [tuple(raw[i:i + 4]) for i in range(0, len(raw), 4)]
-    drawn = [p[3] for p in px]
-    fills = []
-    for color, shade in regions.values():
-        fills.append((_alpha(color), _alpha(shade)))
+    fills = [(_alpha(color), _alpha(shade)) for color, shade in regions.values()]
     pick = (0x1C, 0x1C, 0x1C)
 
-    def over(d, c, a):
-        a /= 255.0
-        da = d[3] / 255.0
-        oa = a + da * (1 - a)
-        if oa == 0:
-            return d
-        return tuple(round((s * a + x * da * (1 - a)) / oa) for x, s in zip(d[:3], c)) + (round(oa * 255),)
+    def mix(rgb, target, a):
+        return tuple((x * (255 - a) + t * a + 127) // 255 for x, t in zip(rgb, target))
 
     kept = []
     for i, p in enumerate(px):
-        share = sum(mask[i] for mask, _ in fills)
-        if drawn[i] == 0 or 2 * share < drawn[i]:
+        if p[3] == 0 or max(mask[i] for mask, _ in fills) < 128:
             continue
+        rgb = p[:3]
         for mask, shade in fills:
-            p = over(p, pick, mask[i])
-            p = over(p, (0, 0, 0), shade[i])
-        if p[3] < 128:
-            continue
-        _, lightness, saturation = colorsys.rgb_to_hls(*(c / 255 for c in p[:3]))
+            rgb = mix(mix(rgb, pick, mask[i]), (0, 0, 0), shade[i])
+        _, lightness, saturation = colorsys.rgb_to_hls(*(c / 255 for c in rgb))
         # The pick and its shading are gray; any hue left is the baked color showing through.
         if saturation >= 0.3 and lightness > 0.08:
-            kept.append((i % layer.width, i // layer.width, p))
+            kept.append((i % width, i // width, p[3], rgb))
     assert not kept, kept[:5]

@@ -304,6 +304,15 @@ struct ToolBadgeLabels {
                                                         int current_slot, int active_physical_tool);
 
 /**
+ * @brief Each physical nozzle's Klipper extruder, for the colors its head is drawn in
+ *
+ * The layout's own name where it knows one; else the extruder of the tool the nozzle is
+ * labeled as (physical_to_virtual_label, or the nozzle's index), as ToolState maps it.
+ * Empty only where neither names one.
+ */
+[[nodiscard]] std::vector<std::string> compute_tool_extruders(const SystemToolLayout& layout);
+
+/**
  * @brief Compute physical tool layout from AMS system info
  *
  * Assigns sequential physical nozzle positions to each unit:

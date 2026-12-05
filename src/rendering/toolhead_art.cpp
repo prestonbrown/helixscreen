@@ -36,19 +36,8 @@ lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width
         spdlog::warn("[ToolheadArt] {} layers differ in size", art.id);
         return nullptr;
     }
-    // Each colored region under the nozzle: its mask filled with the user's color, then its
-    // shading. A region whose files do not match keeps its baked color.
-    for (const UnitColorLayer& region : regions) {
-        const BakedPixels fill = baked_art_decode(base + "_" + region.stem + ".png", "ToolheadArt");
-        const BakedPixels light =
-            baked_art_decode(base + "_" + region.stem + "_shade.png", "ToolheadArt");
-        if (fill.w != body.w || fill.h != body.h || light.w != body.w || light.h != body.h) {
-            spdlog::warn("[ToolheadArt] {} region {} does not match its body", art.id, region.stem);
-            continue;
-        }
-        toolhead_art_compose(body.data.data(), fill.data.data(), light.data.data(), body.w, body.h,
-                             lv_color_hex(region.color));
-    }
+    // Each colored region under the nozzle, inside the drawing's own outline.
+    baked_art_fill_regions(body, base, regions, UnitArtDepth::Back, "ToolheadArt");
     toolhead_art_compose(body.data.data(), tint.data.data(), shade.data.data(), body.w, body.h,
                          lv_color_hex(color == kNoFilament ? kUnloadedTip : color));
     lv_draw_buf_t* buf = baked_art_buffer(body, width, height);

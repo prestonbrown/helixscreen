@@ -72,6 +72,40 @@ BakedPixels baked_art_decode(const std::string& path, const char* who) {
     return out;
 }
 
+void baked_art_recolor(uint8_t* body, const uint8_t* mask, const uint8_t* shade, int32_t w,
+                       int32_t h, lv_color_t fill) {
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    const uint8_t fill_bgr[3] = {fill.blue, fill.green, fill.red};
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t* p = body + i * 4;
+        if (p[3] == 0)
+            continue;
+        const uint32_t m = mask[i * 4 + 3];
+        const uint32_t s = shade[i * 4 + 3];
+        for (int c = 0; c < 3; ++c) {
+            const uint32_t mixed = (p[c] * (255u - m) + fill_bgr[c] * m + 127u) / 255u;
+            p[c] = static_cast<uint8_t>((mixed * (255u - s) + 127u) / 255u);
+        }
+    }
+}
+
+void baked_art_fill_regions(BakedPixels& body, const std::string& stem,
+                            const std::vector<UnitColorLayer>& layers, UnitArtDepth depth,
+                            const char* who) {
+    for (const UnitColorLayer& layer : layers) {
+        if (layer.depth != depth)
+            continue;
+        const BakedPixels fill = baked_art_decode(stem + "_" + layer.stem + ".png", who);
+        const BakedPixels light = baked_art_decode(stem + "_" + layer.stem + "_shade.png", who);
+        if (fill.w != body.w || fill.h != body.h || light.w != body.w || light.h != body.h) {
+            spdlog::warn("[{}] region {} does not match its drawing", who, layer.stem);
+            continue;
+        }
+        baked_art_recolor(body.data.data(), fill.data.data(), light.data.data(), body.w, body.h,
+                          lv_color_hex(layer.color));
+    }
+}
+
 void baked_art_resample(const uint8_t* src, int32_t src_w, int32_t src_h, uint8_t* dst,
                         int32_t dst_w, int32_t dst_h) {
     const float fx = static_cast<float>(src_w) / static_cast<float>(dst_w);
@@ -108,6 +142,18 @@ void baked_art_resample(const uint8_t* src, int32_t src_w, int32_t src_h, uint8_
             out[3] = static_cast<uint8_t>(a / area + 0.5f);
         }
     }
+}
+
+lv_draw_buf_t* baked_art_copy(const BakedPixels& src) {
+    if (src.w <= 0 || src.h <= 0)
+        return nullptr;
+    lv_draw_buf_t* buf = lv_draw_buf_create(src.w, src.h, LV_COLOR_FORMAT_ARGB8888, 0);
+    if (!buf)
+        return nullptr;
+    for (int32_t y = 0; y < src.h; ++y)
+        std::memcpy(buf->data + y * buf->header.stride,
+                    &src.data[static_cast<size_t>(y * src.w * 4)], static_cast<size_t>(src.w * 4));
+    return buf;
 }
 
 lv_draw_buf_t* baked_art_buffer(const BakedPixels& src, int32_t w, int32_t h) {

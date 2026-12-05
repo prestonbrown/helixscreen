@@ -8,6 +8,7 @@
 #include "ams_lane_state.h"
 #include "ams_types.h"
 #include "ams_unit_shell.h"
+#include "baked_art.h"
 #include "core/data_root_resolver.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -79,8 +80,7 @@ lv_obj_t* add_layer(lv_obj_t* art, const std::string& path) {
     return image;
 }
 
-/// A white mask the widget fills with one live color: a lane's filament or a unit region's
-/// chosen color.
+/// A white mask the widget fills with one live color: a lane's filament.
 lv_obj_t* add_tint_layer(lv_obj_t* art, const std::string& path, const std::string& name) {
     lv_obj_t* image = add_layer(art, path);
     lv_obj_set_name(image, name.c_str());
@@ -89,20 +89,35 @@ lv_obj_t* add_tint_layer(lv_obj_t* art, const std::string& path, const std::stri
     return image;
 }
 
-/// Stack the region layers at @p depth: each region's mask filled with the user's color, then
-/// its shading, so the color reads with the drawing's light.
-void add_region_layers(lv_obj_t* layers, const std::string& base,
-                       const std::vector<UnitColorLayer>& regions, UnitArtDepth depth) {
-    for (const UnitColorLayer& layer : regions) {
-        if (layer.depth != depth)
-            continue;
-        lv_obj_t* tint =
-            add_tint_layer(layers, base + "_" + layer.stem + ".png", layer.stem + "_tint");
-        // DECLARATIVE_OK: the region's colour is the user's per-unit setting.
-        lv_obj_set_style_image_recolor(tint, lv_color_hex(layer.color), LV_PART_MAIN);
-        lv_obj_set_name(add_layer(layers, base + "_" + layer.stem + "_shade.png"),
-                        (layer.stem + "_shade").c_str());
+/// The drawing's layer at @p depth from its PNG under @p stem (relative to the asset root). When
+/// the user colored a region it bakes, the layer is that image with the regions recolored inside
+/// its own outline (baked_art_fill_regions), so the drawing keeps its edges whatever the colors.
+lv_obj_t* add_depth_layer(lv_obj_t* layers, const std::string& stem,
+                          const std::vector<UnitColorLayer>& regions, UnitArtDepth depth,
+                          const char* name) {
+    const std::string file = stem + (depth == UnitArtDepth::Back ? "_back.png" : "_front.png");
+    lv_obj_t* image = nullptr;
+    if (std::any_of(regions.begin(), regions.end(),
+                    [depth](const UnitColorLayer& layer) { return layer.depth == depth; })) {
+        BakedPixels body = baked_art_decode(file, "UnitArt");
+        if (body.w > 0) {
+            baked_art_fill_regions(body, stem, regions, depth, "UnitArt");
+            lv_draw_buf_t* buf = baked_art_copy(body);
+            if (buf) {
+                image = lv_image_create(layers);
+                lv_obj_set_size(image, lv_pct(100), lv_pct(100));
+                lv_obj_center(image);
+                lv_image_set_inner_align(image, LV_IMAGE_ALIGN_CONTAIN);
+                lv_image_set_src(image, buf);
+                lv_obj_set_clickable(image, false);
+                free_with(image, buf);
+            }
+        }
     }
+    if (!image)
+        image = add_layer(layers, helix::asset_component_uri(file));
+    lv_obj_set_name(image, name);
+    return image;
 }
 
 void set_lane_visible(lv_obj_t* image, bool visible) {
@@ -152,8 +167,8 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
     lv_obj_set_hidden(data->flat, true);
     // A development comparison of the two feeder drawings, fixed for the process's life.
     static const FeederLook look = parse_feeder_look(std::getenv("HELIX_UNIT_ART_FEEDER"));
-    const std::string base =
-        helix::asset_component_uri(unit_art_base_stem(*shell, lane_count, data->tier, look));
+    const std::string art_stem = unit_art_base_stem(*shell, lane_count, data->tier, look);
+    const std::string base = helix::asset_component_uri(art_stem);
     // The stub look frames its own body, which the spool look's geometry does not describe.
     data->geom = shell->has_stub_art && look == FeederLook::Stubs
                      ? nullptr
@@ -162,8 +177,7 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
     // them (UnitArtGeom::lane_at, farthest first), then the front layer. A lane's glow stands
     // just behind its spool and its dim just in front of it, so whatever stands nearer covers
     // both as it covers the spool.
-    lv_obj_set_name(add_layer(data->layers, base + "_back.png"), "back");
-    add_region_layers(data->layers, base, regions, UnitArtDepth::Back);
+    add_depth_layer(data->layers, art_stem, regions, UnitArtDepth::Back, "back");
     const bool stacks = data->geom != nullptr; // a drawing with spools bakes a stack per lane
     const bool marked = stacks && data->tier == UnitArtTier::Full;
     data->lanes.resize(static_cast<size_t>(lane_count));
@@ -211,9 +225,7 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
         }
         data->lanes[static_cast<size_t>(lane)] = images;
     }
-    data->front = add_layer(data->layers, base + "_front.png");
-    lv_obj_set_name(data->front, "front");
-    add_region_layers(data->layers, base, regions, UnitArtDepth::Front);
+    data->front = add_depth_layer(data->layers, art_stem, regions, UnitArtDepth::Front, "front");
     if (data->geom && data->tier == UnitArtTier::Full) {
         // A faulted sensor shows over everything it is drawn in.
         lv_obj_t* faults = lv_obj_create(data->layers);

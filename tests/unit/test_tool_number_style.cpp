@@ -20,6 +20,7 @@
 #include "ui_runout_other_head_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
 #include "ui_system_path_canvas.h"
+#include "ui_toolhead_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_harness.h"
@@ -41,6 +42,7 @@
 #include "tool_state.h"
 #include "toolchanger_addon.h"
 #include "ui/ams_drawing_utils.h"
+#include "unit_colors.h"
 
 #include <memory>
 #include <string>
@@ -419,6 +421,55 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS tray badges each toolhead as the swi
     const ReorderedHeads reordered(true);
     CHECK(helix::ui::active_slot_head_badge_label(reordered, reordered.get_system_info(), 0) ==
           "3");
+}
+
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "the unit view draws each lane's head in its own extruder's colors",
+                 "[tool_state][toolhead-art]") {
+    // Slot 0 feeds the head on extruder2, slot 1 the one on extruder, slot 2 extruder1: the
+    // lanes' order is not the extruders'.
+    discover_changer(changer_named({"T0", "T1", "T2"}), 0);
+    const ReorderedHeads backend(true);
+    const helix::AmsSystemInfo info = backend.get_system_info();
+    lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+    REQUIRE(canvas != nullptr);
+    ams_detail_setup_path_canvas(canvas, nullptr, 0, &backend, info);
+    const char* expected[] = {"extruder2", "extruder", "extruder1"};
+    for (int slot = 0; slot < 3; ++slot) {
+        CAPTURE(slot);
+        char head[24] = {};
+        ui_filament_path_canvas_get_head_extruder(canvas, slot, head, sizeof(head));
+        CHECK(std::string(head) == expected[slot]);
+    }
+    lv_obj_delete(canvas);
+}
+
+TEST_CASE_METHOD(
+    ToolStyleFixture,
+    "the overview draws each head in its own colors when the backend names no extruders",
+    "[tool_state][toolhead-art]") {
+    discover_changer(changer_named({"T0", "T1"}), 0);
+    // No extruder names published; nozzle 0 is labeled T1 and nozzle 1 T0.
+    ams_draw::SystemToolLayout layout;
+    layout.total_physical_tools = 2;
+    layout.physical_to_extruder_name = {"", ""};
+    layout.physical_to_virtual_label = {1, 0};
+    const std::vector<std::string> extruders = ams_draw::compute_tool_extruders(layout);
+    REQUIRE(extruders == std::vector<std::string>{"extruder1", "extruder"});
+
+    auto& settings = SettingsManager::instance();
+    settings.set_toolhead_style(helix::ToolheadStyle::STEALTHBURNER);
+    helix::UnitColors blue, green;
+    blue.accent = 0x2040FF;
+    green.accent = 0x20C040;
+    settings.set_toolhead_colors("extruder", blue);
+    settings.set_toolhead_colors("extruder1", green);
+    const helix::ToolheadStyle style = helix::ToolheadStyle::STEALTHBURNER;
+    CHECK(helix::ui::toolhead_colors_for(style, extruders[0]) == green);
+    CHECK(helix::ui::toolhead_colors_for(style, extruders[1]) == blue);
+    settings.set_toolhead_colors("extruder", {});
+    settings.set_toolhead_colors("extruder1", {});
+    settings.set_toolhead_style(helix::ToolheadStyle::AUTO);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the switcher does",
