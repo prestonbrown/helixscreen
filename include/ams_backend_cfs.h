@@ -27,10 +27,12 @@ namespace helix::printer {
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
 #include "cfs_status_parse.h"
+#include "core/observer_guard.h"
 #include "core/timer_guard.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_binding.h"
+#include "print_lifecycle_state.h"
 
 #include <atomic>
 #include <chrono>
@@ -755,6 +757,19 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// empty toolhead is excluded: the firmware's own runout fault speaks then.
     [[nodiscard]] static bool box_runout_needs_notice(int prev_useup, int useup, bool job_running,
                                                       bool toolhead_has_filament);
+
+    /// True when the lifecycle moving from @p prev to @p now ends a job, so a box
+    /// error the job latched has to be cleared before the next one starts. The
+    /// stock firmware's `BoxSave` keeps one error until `BOX_ERROR_CLEAR`, and a
+    /// later fault that finds it set returns early without re-arming the toolhead
+    /// runout sensor, so the next print's runout is never caught (#2250). Stock
+    /// Creality screens clear it themselves; nothing does once HelixScreen runs
+    /// instead of them.
+    [[nodiscard]] static bool job_end_clears_box_error(PrintState prev, PrintState now,
+                                                       bool box_fault_reported);
+
+    /// True when @p raw_line is a `!!` line carrying a box fault code (`key8xx`).
+    [[nodiscard]] static bool is_box_fault_line(const std::string& raw_line);
 
     /// Surface a verification failure to `AmsErrorBridge`, which polls this on
     /// the rising edge into `AmsAction::ERROR`.
@@ -1518,6 +1533,16 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // feeding. Coincides with the runout pause, clears on reload. Logged at
     // debug; not yet surfaced to the UI.
     int last_filament_useup_ = -1;
+
+    // The box reported a fault the firmware may still hold latched: a
+    // filament_useup rising edge (the same report that records the error) or a
+    // key8xx `!!` line. Cleared by the job-end BOX_ERROR_CLEAR. Atomic: the
+    // const classify_error() sets it.
+    mutable std::atomic<bool> box_fault_reported_{false};
+    PrintState last_lifecycle_ = PrintState::Idle;
+    ::ObserverGuard print_lifecycle_observer_;
+    void watch_print_lifecycle();
+    void on_print_lifecycle_changed(PrintState now);
 
     // Capture op-start state (filament + extruder target). Sets phase_tracker_.active.
     // Caller must hold mutex_.
