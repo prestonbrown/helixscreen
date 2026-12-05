@@ -130,6 +130,9 @@ _make_release() {
     # config (mk/cross.mk release-x86): tracked files only, so a dev tree's
     # ignored settings.json never reaches the fake payload.
     (cd "$WORKTREE_ROOT" && git ls-files -z config | xargs -0 cp --parents -t "$pkg")
+    # The release ships assets/config whole (RELEASE_ASSETS); the installer reads
+    # the platform hooks and the Klipper recovery table from its platform/ dir.
+    (cd "$WORKTREE_ROOT" && git ls-files -z assets/config/platform | xargs -0 cp --parents -t "$pkg")
     rm -f "$pkg/config/settings.json" "$pkg/config/helixconfig.json"
     echo "$version" > "$pkg/ui_xml/e2e-release.txt"
     # The release bakes this in (mk/cross.mk write-release-info).
