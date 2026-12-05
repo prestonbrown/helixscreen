@@ -82,7 +82,7 @@ ifneq ($(YOCTO_BUILD),yes)
 endif
 	@# Auto-parallelize: add a -j unless bounded -jN already set
 	@if echo "$(MAKEFLAGS)" | grep -q 'jobserver'; then \
-		exec $(MAKE) _PARALLEL_CHECKED=1 $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 $(MAKECMDGOALS); \
 	else \
 		j=$(JOBS_SH); \
 		if echo "$(MAKEFLAGS)" | grep -q 'j'; then \
@@ -90,7 +90,7 @@ endif
 			echo "$(YELLOW)$(BOLD)⚠️  'make -j' (unlimited) detected - auto-fixing to -j$$j$(RESET)"; \
 			echo ""; \
 		fi; \
-		exec $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $(MAKECMDGOALS); \
 	fi
 else
 # Phase 2: Actual build (only runs when _PARALLEL_CHECKED is set)
@@ -160,7 +160,7 @@ endif
 # never write the same file, and the trap removes it when the link fails or is
 # interrupted. The expansion is one shell command list; a recipe appends its
 # own `|| { ...; exit 1; }`.
-atomic-link = tmp='$(dir $@).$(notdir $@).link.'$$$$; \
+atomic-link = $(build_lock_link) tmp='$(dir $@).$(notdir $@).link.'$$$$; \
 	trap 'rm -f "$$tmp"' EXIT; trap 'exit 1' INT TERM HUP; \
 	$(1) -o "$$tmp" $(2) && mv -f "$$tmp" '$@'
 

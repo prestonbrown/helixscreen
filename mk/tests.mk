@@ -117,7 +117,7 @@ SHARD_CONCURRENCY ?= $(eval SHARD_CONCURRENCY := $(shell echo $$(($(JOBS_CLAIMED
 # triage_shard.sh reads to say where a killed shard was.
 # Output is prefixed with [shard N] for clarity
 define run_tests_parallel
-	budget_line=$$(scripts/shard_budget.sh $(SHARD_TIMEOUT)) || budget_line="$(SHARD_TIMEOUT) 100 0 1 0"; \
+	$(call build_lock_shared,$(TEST_BIN)) budget_line=$$(scripts/shard_budget.sh $(SHARD_TIMEOUT)) || budget_line="$(SHARD_TIMEOUT) 100 0 1 0"; \
 	read -r budget factor budget_load budget_cores capped <<< "$$budget_line"; \
 	export SHARD_BUDGET=$$budget; \
 	stretch=""; \
@@ -237,7 +237,7 @@ TEST_SELECT_DIR = $(BUILD_DIR)/test-select
 
 # Args: $(1) = Catch2 test spec, $(2) = name of the input file under TEST_SELECT_DIR.
 define select_cases
-	sel_verdict=FULL; sel_file=; sel_count=0; sel_shards=$(NPROCS); \
+	$(call build_lock_shared,$(TEST_BIN)) sel_verdict=FULL; sel_file=; sel_count=0; sel_shards=$(NPROCS); \
 	if [ -n "$(TEST_SELECT_CHANGED)" ]; then \
 		sel_file="$(TEST_SELECT_DIR)/$(2).txt"; \
 		sel_out=$$(python3 scripts/gate_select.py cxx --changed "$(TEST_SELECT_CHANGED)" \
@@ -524,7 +524,7 @@ t:
 	exit 2
 else
 t: test-build
-	$(Q)rc=0; $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) "$(F)" || rc=$$?; \
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) rc=0; $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) "$(F)" || rc=$$?; \
 	if [ $$rc -eq 124 ] || [ $$rc -eq 137 ]; then \
 		echo "$(RED)$(BOLD)✗ $(TEST_BIN) '$(F)' was killed after $(TEST_TIMEOUT)s: a hung test, or a deadlocked crash handler. TEST_TIMEOUT=<seconds> changes the limit.$(RESET)"; \
 	fi; \
@@ -538,7 +538,7 @@ endif
 # Use 'make test-all' to run everything including slow tests
 unit-sweep: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running unit tests in parallel (excluding slow)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call select_cases,~[.] ~[slow],fast); \
 	case $$sel_verdict in \
 		NONE) exit 0 ;; \
@@ -664,7 +664,7 @@ dev-timing:
 # Slower but useful when you need to see exact test ordering or debug failures
 test-serial: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running unit tests sequentially (excluding slow)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call timeout_run,$(SUITE_TIMEOUT)) $(TEST_BIN) "~[.] ~[slow]"; \
 	$(call report_test_result,Unit tests)
 
@@ -673,7 +673,7 @@ test-serial: test-build
 # SLOW_SHARDS, then [serial] alone in one process.
 test-all: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running fast tests in parallel...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call run_tests_parallel,"~[.] ~[slow]"); \
 	$(call run_slow_tiers); \
 	$(call report_test_result,All tests)
@@ -710,14 +710,14 @@ HIDDEN_FILTER ?= [.]
 
 test-hidden: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running HIDDEN tests ($(HIDDEN_FILTER)) sequentially from $(CURDIR)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	cd $(CURDIR) && $(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) "$(HIDDEN_FILTER)"; \
 	$(call report_test_result,Hidden tests)
 
 # List the hidden set without running it — the inventory behind the tracker doc.
 test-hidden-list: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Hidden test cases ($(HIDDEN_FILTER)):$(RESET)"
-	$(Q)cd $(CURDIR) && $(TEST_BIN) "$(HIDDEN_FILTER)" --list-tests
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) cd $(CURDIR) && $(TEST_BIN) "$(HIDDEN_FILTER)" --list-tests
 
 # `tests` is the same vague ask as `test-run` and earns the same answer: the
 # signpost, which names the target that fits the question.
@@ -888,7 +888,7 @@ test-ui-pytest:
 		echo "$(RED)$(BOLD)✗ $(BIN_DIR)/helix-screen not built — run 'make -j' first$(RESET)"; \
 		exit 1; \
 	fi
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(BIN_DIR)/helix-screen) START_TIME=$$(date +%s); \
 	$(VENV_PYTHON) -m pytest tests/ui/ -v; \
 	$(call report_test_result,Out-of-process UI tests)
 
@@ -913,7 +913,7 @@ test-ui-ci:
 		echo "$(RED)$(BOLD)✗ $(BIN_DIR)/helix-screen not built — run 'make' first$(RESET)"; \
 		exit 1; \
 	fi
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(BIN_DIR)/helix-screen) START_TIME=$$(date +%s); \
 	HELIX_HEADLESS=1 SDL_VIDEODRIVER=dummy scripts/helix-claim hold -n 1 -- \
 		$(VENV_PYTHON) -m pytest $(UI_CI_PYTEST_RUN); \
 	$(call report_test_result,Out-of-process UI tests (CI slice))
@@ -971,23 +971,23 @@ test-python:
 # Run tests with per-test timing (shows slow tests)
 test-verbose: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running tests with timing...$(RESET)"
-	$(Q)$(call timeout_run,$(SUITE_TIMEOUT)) $(TEST_BIN) --durations yes --use-colour yes
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) $(call timeout_run,$(SUITE_TIMEOUT)) $(TEST_BIN) --durations yes --use-colour yes
 
 # Run UI-related tests
 test-ui: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running UI tests...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call timeout_run,$(TEST_TIMEOUT)) $(TEST_BIN) "[navigation],[theme],[wizard]"; \
 	$(call report_test_result,UI tests)
 
 # List all available test tags
 test-list-tags: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Available test tags:$(RESET)"
-	$(Q)$(TEST_BIN) --list-tags
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) $(TEST_BIN) --list-tags
 
 # List all test cases
 test-list: test-build
-	$(Q)$(TEST_BIN) --list-tests
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) $(TEST_BIN) --list-tests
 
 # Test Timing and Performance Targets
 # Use these targets to identify slow tests and optimize test runtime.
@@ -997,7 +997,7 @@ test-list: test-build
 # Target: <15s total runtime for rapid development feedback with parallelism
 test-fast: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running fast tests in parallel (skipping [slow] and hidden)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call run_tests_parallel,"~[.] ~[slow]"); \
 	END_TIME=$$(date +%s); \
 	DURATION=$$((END_TIME - START_TIME)); \
@@ -1016,7 +1016,7 @@ endef
 # TEST_SELECT_CHANGED, only the [slow] cases the change reaches.
 test-slow: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running slow tests only...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(call select_cases,[slow] ~[serial],slow); \
 	case $$sel_verdict in \
 		FULL) $(call run_slow_tiers) ;; \
@@ -1039,7 +1039,7 @@ test-slow: test-build
 # These are the slowest tests due to WebSocket connection/disconnection cycles
 test-eventloop: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running eventloop tests only (this will take 5-10 minutes)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(TEST_BIN) "[eventloop]" "~[.]"; \
 	$(call report_test_result,EventLoop tests)
 
@@ -1047,7 +1047,7 @@ test-eventloop: test-build
 # Use during rapid iteration to catch obvious regressions
 test-smoke: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running smoke tests (minimal critical subset)...$(RESET)"
-	@START_TIME=$$(date +%s); \
+	@$(call build_lock_shared,$(TEST_BIN)) START_TIME=$$(date +%s); \
 	$(TEST_BIN) "[config],[navigation],[ui_theme],[parser]" "~[slow]" "~[.]"; \
 	$(call report_test_result,Smoke tests)
 
@@ -1091,7 +1091,7 @@ $(TEST_BIN): FORCE | prune-orphan-test-objs
 	@# a toolchain swap can still be caught before test objects compile.
 	$(check-toolchain-change)
 	@if echo "$(MAKEFLAGS)" | grep -q 'jobserver'; then \
-		exec $(MAKE) _PARALLEL_GUARD=1 --no-print-directory $@; \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_GUARD=1 --no-print-directory $@; \
 	else \
 		j=$(JOBS_SH); \
 		if echo "$(MAKEFLAGS)" | grep -q 'j'; then \
@@ -1099,7 +1099,7 @@ $(TEST_BIN): FORCE | prune-orphan-test-objs
 			printf '\033[1;33m⚠️  make -j (unlimited) detected - auto-fixing to -j%s\033[0m\n' "$$j"; \
 			echo ""; \
 		fi; \
-		exec $(MAKE) _PARALLEL_GUARD=1 --no-print-directory -j"$$j" $@; \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_GUARD=1 --no-print-directory -j"$$j" $@; \
 	fi
 else
 # $(LIBHV_LIB) and $(LIBHV_JSON_HEADER) are prerequisites for the same reason
@@ -1492,7 +1492,7 @@ ASAN_FILTER ?= ~[.]
 
 test-asan: test-asan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running tests with AddressSanitizer ($(ASAN_SHARDS) shards, $(ASAN_SHARD_JOBS) at a time, filter: $(ASAN_FILTER))...$(RESET)"
-	@shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/asan-shards-XXXXXX"); \
+	@$(call build_lock_shared,$(TEST_ASAN_BIN)) shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/asan-shards-XXXXXX"); \
 	$(call launch_sanitizer_shards,ASAN_OPTIONS=$(ASAN_RUN_OPTIONS) LSAN_OPTIONS=$(LSAN_RUN_OPTIONS) $(TEST_ASAN_BIN),$(ASAN_FILTER),$(ASAN_SHARDS),$(ASAN_SHARD_JOBS)); \
 	rc=0; \
 	for i in $$(seq 0 $$(($(ASAN_SHARDS)-1))); do \
@@ -1540,7 +1540,7 @@ TSAN_SHARD_RETRIES ?= 3
 
 test-tsan: test-tsan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running tests with ThreadSanitizer ($(TSAN_SHARDS) shards, $(TSAN_SHARD_JOBS) at a time, filter: $(TSAN_FILTER))...$(RESET)"
-	@shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/tsan-shards-XXXXXX"); \
+	@$(call build_lock_shared,$(TEST_TSAN_BIN)) shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/tsan-shards-XXXXXX"); \
 	inconclusive=""; \
 	$(call launch_sanitizer_shards,TSAN_OPTIONS="$(TSAN_RUN_OPTIONS)" $(TEST_TSAN_BIN),$(TSAN_FILTER),$(TSAN_SHARDS),$(TSAN_SHARD_JOBS)); \
 	rc=0; \
@@ -1581,7 +1581,7 @@ test-tsan: test-tsan-build
 # a --order rand run reaches can be reproduced under ASAN.
 test-asan-one: test-asan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running test '$(TEST)' with AddressSanitizer...$(RESET)"
-	@set -o pipefail; \
+	@$(call build_lock_shared,$(TEST_ASAN_BIN)) set -o pipefail; \
 	ASAN_OPTIONS=$(ASAN_RUN_OPTIONS) LSAN_OPTIONS=$(LSAN_RUN_OPTIONS) \
 	  $(TEST_ASAN_BIN) "$(TEST)" $(if $(SEED),--order rand --rng-seed $(SEED)) 2>&1 | tee $(ASAN_REPORT_FILE); \
 	$(call report_sanitizer_result,ASAN,$(ASAN_REPORT_FILE),$(ASAN_REPORT_RE))
@@ -1592,7 +1592,7 @@ test-asan-one: test-asan-build
 # Run specific test with TSAN (usage: make test-tsan-one TEST="[streaming]")
 test-tsan-one: test-tsan-build
 	$(ECHO) "$(CYAN)$(BOLD)Running test '$(TEST)' with ThreadSanitizer...$(RESET)"
-	@set -o pipefail; \
+	@$(call build_lock_shared,$(TEST_TSAN_BIN)) set -o pipefail; \
 	TSAN_OPTIONS="$(TSAN_RUN_OPTIONS)" $(TEST_TSAN_BIN) "$(TEST)" 2>&1 | tee $(TSAN_REPORT_FILE); \
 	$(call report_sanitizer_result,TSAN,$(TSAN_REPORT_FILE),$(TSAN_REPORT_RE))
 
@@ -1700,7 +1700,7 @@ asan-app:
 	@$(MAKE) SANITIZE=address BIN_DIR=$(APP_ASAN_BIN_DIR) OBJ_DIR=$(APP_ASAN_OBJ_DIR) $(APP_ASAN_BIN)
 	@$(call app_instrumentation_check,asan-app,$(APP_ASAN_BIN),__asan)
 	$(ECHO) "$(CYAN)$(BOLD)Driving the app under AddressSanitizer (recipe '$(RECIPE)', $(REPEAT) passes)...$(RESET)"
-	@set -o pipefail; \
+	@$(call build_lock_shared,$(APP_ASAN_BIN)) set -o pipefail; \
 	rm -f /tmp/asan-app-run.log /tmp/asan-app-app.log; \
 	ASAN_OPTIONS='$(APP_ASAN_OPTIONS)' scripts/screenshot.sh helix-screen asan-$(RECIPE) "$(RECIPE)" \
 	  --binary-path "$(APP_ASAN_BIN)" --no-capture --repeat "$(REPEAT)" \
@@ -1713,7 +1713,7 @@ tsan-app:
 	@$(MAKE) SANITIZE=thread BIN_DIR=$(APP_TSAN_BIN_DIR) OBJ_DIR=$(APP_TSAN_OBJ_DIR) $(APP_TSAN_BIN)
 	@$(call app_instrumentation_check,tsan-app,$(APP_TSAN_BIN),__tsan)
 	$(ECHO) "$(CYAN)$(BOLD)Driving the app under ThreadSanitizer (recipe '$(RECIPE)', $(REPEAT) passes)...$(RESET)"
-	@set -o pipefail; \
+	@$(call build_lock_shared,$(APP_TSAN_BIN)) set -o pipefail; \
 	rm -f /tmp/tsan-app-run.log /tmp/tsan-app-app.log; \
 	TSAN_OPTIONS='$(APP_TSAN_OPTIONS)' scripts/screenshot.sh helix-screen tsan-$(RECIPE) "$(RECIPE)" \
 	  --binary-path "$(APP_TSAN_BIN)" --no-capture --repeat "$(REPEAT)" \
@@ -1821,7 +1821,7 @@ print-vacuous-filter:
 .PHONY: suite-report
 suite-report: test-build
 	$(ECHO) "$(CYAN)$(BOLD)Running suite with per-assertion reporting...$(RESET)"
-	$(Q)scripts/run_suite_report.sh $(TEST_BIN) "$(VACUOUS_FILTER)" $(SUITE_REPORT)
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) scripts/run_suite_report.sh $(TEST_BIN) "$(VACUOUS_FILTER)" $(SUITE_REPORT)
 
 .PHONY: test-vacuous
 test-vacuous: suite-report
@@ -1837,7 +1837,7 @@ ORDER_DEP_JOBS ?= 8
 
 .PHONY: test-order-dependence
 test-order-dependence: suite-report
-	$(Q)python3 scripts/check_test_order_dependence.py $(SUITE_REPORT) \
+	$(Q)$(call build_lock_shared,$(TEST_BIN)) python3 scripts/check_test_order_dependence.py $(SUITE_REPORT) \
 		--jobs $(ORDER_DEP_JOBS) --max-allowed $(ORDER_DEP_MAX)
 
 # The suite in random order several times, in as many shards as the sweep cuts.
@@ -1890,7 +1890,7 @@ cov-build:
 cov-run:
 	$(ECHO) "$(CYAN)$(BOLD)Running suite to produce .gcda...$(RESET)"
 	$(Q)find $(BUILD_DIR)/obj-cov -name '*.gcda' -delete 2>/dev/null || true
-	$(Q)$(TEST_COV_BIN) "$(COV_FILTER)" >/dev/null 2>&1 || true
+	$(Q)$(call build_lock_shared,$(TEST_COV_BIN)) $(TEST_COV_BIN) "$(COV_FILTER)" >/dev/null 2>&1 || true
 	$(ECHO) "  $$(find $(BUILD_DIR)/obj-cov -name '*.gcda' | wc -l) .gcda file(s)"
 
 .PHONY: cov-diff

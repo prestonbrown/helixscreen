@@ -231,6 +231,7 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `resource-advisor.sh` | `PreToolUse` hook: suggests where a heavy command should run; never blocks |
 | `subagent-brief.sh` | `SubagentStart` hook: injects the shared-machine rules into every subagent |
 | `compile_command.py` | Which compile command describes a source today, for `-fsyntax-only` replays |
+| `build-lock.sh` | The build lock: flock on a file beside the tree, taken by the Phase 1 re-execs, the links and the runs (`mk/build-lock.mk`) |
 | `tree_stamp.sh` | Content stamp of sources differing from a base; the stale helix-tests warning |
 | `test_link_sources.py` | The source files a link is built from, for the stale stamp |
 | `sync-worktree-mtimes.py` | Give unchanged worktree files the main tree's mtime so `build/obj/` is reusable |

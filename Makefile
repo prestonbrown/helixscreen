@@ -1522,6 +1522,7 @@ update-contributors:
 include mk/deps.mk
 include mk/patches.mk
 include mk/translations.mk
+include mk/build-lock.mk
 include mk/tests.mk
 include mk/images.mk
 include mk/format.mk

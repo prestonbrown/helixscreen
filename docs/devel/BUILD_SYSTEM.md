@@ -918,6 +918,27 @@ make libs-clean     # Clean all library artifacts at once
 
 The link also compiles in `helix_build_tree_stamp`, the output of `scripts/tree_stamp.sh` taken when the test build's make starts, before anything compiles: the HEAD commit and a hash of every file the binary is built from whose content differs from it, tracked or untracked. "Built from" is the list `scripts/test_link_sources.py` derives from the link's objects and their `.d` files (`$(OBJ_DIR)/<binary>.stamp-paths`), so an app-only source such as `src/main.cpp` never marks the binary stale. At startup the binary runs `scripts/tree_stamp.sh --paths <that list> <that commit>` from its working directory and prints `WARNING: helix-tests is stale` when the answer differs, so running `./build/bin/helix-tests` after an edit without `make test` says so instead of quietly reporting the previous build's results. Measuring against the recorded commit keeps a commit of already-built edits from reading as stale. A source saved while the build ran leaves the binary stamped with the tree as the build started, and the link dates the binary back so the next `make test` relinks it. The stamp never forces a relink by itself, and `tree_stamp.sh` never writes the index (a refresh there would take `index.lock` in a shared tree). `HELIX_TESTS_NO_STALE_CHECK=1` skips the check, and `mk/tests.mk` exports it for every run make starts. `helix-screen` carries no stamp: its link rule is shared by every cross and packaging target, and `scripts/check_link_parity.py` requires the fbdev and EGL variant links to carry every object the main link has.
 
+### The build lock
+
+Two makes in one tree take turns where they would collide, through flock(1) locks on files beside the tree, `.build-lock.<path, / as _>` (gitignored; `mk/build-lock.mk`, `scripts/build-lock.sh`). A container that mounts the tree locks the same files.
+
+| Lock | Exclusive | Shared |
+|---|---|---|
+| one per object directory (`build/obj`, `build/obj-asan`, `build/pi/obj`, ...) | the Phase 2 make that the Phase 1 re-exec of `all` (mk/rules.mk) or of `$(TEST_BIN)` (mk/tests.mk) starts | |
+| one per binary (`build/bin/helix-tests`, `build/bin/helix-screen`, ...) | its link (`atomic-link`) | every recipe that runs it: the sweeps and their case selection, `t`, the tag targets, `suite-report`, the sanitizer runs, `cov-run`, `test-ui-ci`, `test-ui-pytest`, `asan-app`, `tsan-app` |
+
+So a second build of one object directory waits for the first, a relink waits for the shards that started on the old binary, a run waits for a link in progress, and several runs and sweeps go together. A build with nothing to link never waits on a run, which keeps `make land-gate`'s lanes overlapping as before: the app lane and the C++ lane build one after the other already, and the tests/ui lane only shares the app binary's lock.
+
+A lock is a descriptor (one of 5-9, which the jobpool daemon closes when it starts), so everything a build starts inherits it and it lasts until the last of those exits: a make killed outright still holds it through the compilers and shards it left running. A make that already inherits the lock, a sub-make reaching the exec point again, passes straight through. The Phase 1 recipe runs alone in make's implicit job slot, so a make waiting there holds no jobserver token; a link waiting on running shards holds the slot its recipe runs in. A dry run (`-n`, `-q`) never waits.
+
+A wait prints one line naming the last taker from `<lock>.owner` (a note, not used for correctness), repeated every `HELIX_BUILD_LOCK_REPEAT` seconds (300):
+
+```
+[22:36:18] make: make t waits for the exclusive lock .build-lock.build_obj (last taken: exclusive make unit-sweep pid 561631, since 22:36:16); HELIX_BUILD_LOCK=0 skips it
+```
+
+`HELIX_BUILD_LOCK_TIMEOUT=<seconds>` fails the wait, `HELIX_BUILD_LOCK=0` turns the lock off, and with no flock(1) (a Mac) or a lock file this user cannot open (left by a root build) a build warns once and runs unlocked. A goal that builds without the Phase 1 re-exec (a binary path named as the goal, a tool such as the XML validators) compiles without the object lock and locks only its link.
+
 ### What a landing gate runs
 
 `make land-gate` runs what a change can reach (#2004). The full C++ suite and every bats
