@@ -315,3 +315,46 @@ TEST_CASE_METHOD(OverviewFixture, "the overview groups features into dense rows 
     CHECK_FALSE(shown(find("off_header")));
     CHECK_FALSE(shown(find("unavailable_header")));
 }
+
+namespace {
+// Newer than any feature's minimum version, so the plugin's report counts.
+helix::PluginFeatureEntry at_current_version(helix::PluginFeatureEntry e) {
+    e.version = 99;
+    return e;
+}
+} // namespace
+
+TEST_CASE_METHOD(OverviewFixture,
+                 "an overview row leads to its setting only when the setting row is shown",
+                 "[plugin_feature][settings]") {
+    auto& plugin = get_printer_state().plugin_status_state();
+    plugin.set_installed(true);
+    plugin.set_version("1.5.0");
+
+    // The features that hide their own row when the plugin reports them
+    // unavailable and the app has no fallback.
+    const char* const names[] = {helix::kPlrFeatureName, helix::storage::kAutoCleanupFeature,
+                                 helix::kFitCheckFeature};
+    helix::ui::PluginOverviewOverlay overview;
+    overview.init_subjects();
+    overview.register_callbacks();
+    REQUIRE(overview.create(test_screen()) != nullptr);
+
+    for (const char* name : names) {
+        INFO(name);
+        const std::string row_name = std::string("plugin_overview_") + name;
+        auto row = [&]() { return lv_obj_find_by_name(test_screen(), row_name.c_str()); };
+
+        plugin.set_features({{name, at_current_version(unavailable("not_listed"))}});
+        overview.refresh();
+        REQUIRE(row() != nullptr);
+        CHECK_FALSE(lv_obj_has_flag(row(), LV_OBJ_FLAG_CLICKABLE));
+        CHECK_FALSE(shown(label_named(row(), "chevron")));
+
+        plugin.set_features({{name, at_current_version(running(true))}});
+        overview.refresh();
+        REQUIRE(row() != nullptr);
+        CHECK(lv_obj_has_flag(row(), LV_OBJ_FLAG_CLICKABLE));
+        CHECK(shown(label_named(row(), "chevron")));
+    }
+}
