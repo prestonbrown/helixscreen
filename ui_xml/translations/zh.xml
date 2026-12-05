@@ -1747,6 +1747,7 @@
   <translation tag="HelixScreen Macros" zh="HelixScreen 宏"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." zh="HelixScreen 会在 printer.cfg 中添加 [include helix-plr/*.cfg]，使恢复时重新加载打印开始时的网格。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." zh="HelixScreen 无法在此打印机上重启 Klipper。请关闭打印机电源后重新开启以重启它。"/>
+  <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." zh="HelixScreen 无法在此打印机上重启 Moonraker。请关闭打印机电源后重新开启。"/>
   <translation tag="HelixScreen is detecting your display orientation" zh="HelixScreen正在检测显示屏方向"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." zh="HelixScreen 会从 printer.cfg 中移除其 [include helix-plr/*.cfg] 行。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。恢复时将使用打印机的默认网格配置。"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." zh="HelixScreen 将与您的耗材更换器集成，用于多料盘/多色打印操作。"/>
@@ -2293,15 +2294,22 @@
   <translation tag="Monitoring" zh="监控中"/>
   <translation tag="Month" zh="月"/>
   <translation tag="Moonraker" zh="Moonraker"/>
+  <translation tag="Moonraker Isn&apos;t Running" zh="Moonraker 未运行"/>
   <translation tag="Moonraker answered at {}." zh="Moonraker 在 {} 响应。"/>
   <translation tag="Moonraker at {} rejected the API key." zh="{} 上的 Moonraker 拒绝了 API 密钥。"/>
   <translation tag="Moonraker at {} requires an API key." zh="{} 上的 Moonraker 需要 API 密钥。"/>
+  <translation tag="Moonraker did not restart in time. Turn the printer off and on again." zh="Moonraker 未能及时重启。请关闭打印机电源后重新开启。"/>
+  <translation tag="Moonraker did not restart: {}" zh="Moonraker 未能重启：{}"/>
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
+  <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
+  <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
   <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在 Spoolman 界面浏览。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." zh="Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。"/>
+  <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." zh="{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." zh="Moonraker 维护一个依次执行的打印队列。在任务队列中查看。"/>
   <translation tag="Moonraker refused the login" zh="Moonraker 拒绝了登录"/>
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." zh="Moonraker 已重启但 Spoolman 未连接。请检查服务器。"/>
+  <translation tag="Moonraker restarted. Reconnecting..." zh="Moonraker 已重启。正在重新连接..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." zh="Moonraker 重启中...&#10;等待重新连接..."/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." zh="Moonraker 的 Python 版本太旧，无法使用此功能。"/>
   <translation tag="Moonraker: " zh="Moonraker: "/>

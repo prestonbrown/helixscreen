@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "moonraker_liveness.h"
 #include "utils/network_validation.h"
 
 #include <cstdint>
@@ -220,5 +221,15 @@ LocalIncludePlan plan_local_include(const std::vector<ProcMatch>& procs,
  */
 bool append_include_to_local_config(const std::string& config_abs,
                                     const std::string& include_target, std::string& error);
+
+/**
+ * @brief What this host knows about the configured Moonraker at @p host : @p port
+ *
+ * For moonraker_liveness::classify(). Locality from is_moonraker_on_same_host(); for
+ * a local Moonraker, its server processes (is_moonraker_server()), any listener on
+ * the port, and /proc/uptime. Blocking: a worker thread's job.
+ */
+moonraker_liveness::Evidence moonraker_liveness_evidence(const std::string& host, int port,
+                                                         ConnectFailureKind last_failure);
 
 } // namespace helix::diag

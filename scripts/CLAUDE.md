@@ -14,6 +14,7 @@ what each script is for; the script's own header carries the reasoning behind it
 | `bundle-uninstaller.sh` | Bundles uninstall modules → `uninstall.sh` (`make installer` → `build/installer/`) |
 | `render-installer-logo.sh` | Regenerates `lib/installer/logo.sh` (the installer's banner: half-block text art plus kitty, iTerm2 and sixel images) from `assets/images/helix-icon-256.png`, drawing each with `installer_logo_art.py`. Needs python3 with Pillow; the output is committed, so only re-run it when the icon changes |
 | `helix-launcher.sh` | Systemd-launched watchdog wrapper. Sources `helixscreen.env` for runtime config |
+| `helix-moonraker-service.sh` | `check`/`restart` this host's Moonraker service, through the platform hook's `platform_moonraker_init_script` or systemd; the app's Restart Moonraker button. Shipped as `<install root>/bin/helix-moonraker-service.sh`; tests `tests/shell/test_helix_moonraker_service.bats` |
 | `check-deps.sh` | Validates build dependencies. `--minimal` for cross-compile environments |
 | `device-env-set.sh` | Idempotently set one `KEY=VALUE` in a deployed device's `helixscreen.env` over ssh. Deploys exclude that file, so this is the only thing that writes it; `sync-device-features` (`mk/cross.mk`) calls it per `bin/.build-features` |
 | `device-env-set-remote.sh` | The on-device half, piped to `sh -s` (POSIX sh: the K1/AD5M/CC1/K2 are BusyBox ash). Its own file so `tests/shell/test_device_env_set.bats` can run it without a printer |

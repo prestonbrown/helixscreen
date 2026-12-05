@@ -15,6 +15,7 @@
 #include "moonraker_api.h"
 #include "moonraker_api_internal.h"
 #include "moonraker_gcode_guards.h"
+#include "moonraker_liveness.h"
 #include "printer_state.h"
 #include "sensor_state.h"
 #include "spdlog/spdlog.h"
@@ -561,6 +562,7 @@ void MoonrakerAPI::restart_service(const std::string& service_name, SuccessCallb
 
 void MoonrakerAPI::restart_moonraker(SuccessCallback on_success, ErrorCallback on_error) {
     spdlog::info("[Moonraker API] Restarting Moonraker");
+    helix::moonraker_liveness::note_restart_requested("server.restart");
 
     client_.send_jsonrpc(
         "server.restart", json::object(),

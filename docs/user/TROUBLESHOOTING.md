@@ -8,7 +8,7 @@ Find the symptom you see, then open the page for it. Each page is organized by w
 
 | What you see | Page |
 |--------------|------|
-| "Cannot connect", **Login Required**, disconnects during a print, WiFi will not join or lists no networks, a recovery dialog after a Klipper error | [Connection and network problems](troubleshooting/connection.md) |
+| "Cannot connect", **Moonraker Isn't Running**, **Login Required**, disconnects during a print, WiFi will not join or lists no networks, a recovery dialog after a Klipper error | [Connection and network problems](troubleshooting/connection.md) |
 | Black or rotated screen, wrong size or colors, brightness does nothing, touch does not respond or lands in the wrong place, a Home widget vanished | [Screen and touch problems](troubleshooting/display-touch.md) |
 | Start Print does nothing, **Preparing Print** drags on, wrong layer count or time remaining, a power cut, a calibration that fails | [Printing and calibration problems](troubleshooting/printing.md) |
 | No slots on the filament panel, load or unload fails, OrcaSlicer or Spoolman shows the wrong spools | [Filament system and Spoolman problems](troubleshooting/filament-systems.md) |

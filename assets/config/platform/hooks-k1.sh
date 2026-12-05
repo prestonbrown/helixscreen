@@ -136,6 +136,14 @@ platform_enable_backlight() {
     :
 }
 
+# Moonraker's init script, for bin/helix-moonraker-service.sh. The Moonraker the
+# community firmwares (Guilouz helper script, Simple AF) install runs from
+# S56moonraker_service, between S55klipper_service and S57klipper_mcu. Not
+# checked on a device: a printer without it gets no restart button.
+platform_moonraker_init_script() {
+    echo /etc/init.d/S56moonraker_service
+}
+
 platform_wait_for_services() {
     :
 }

@@ -12,6 +12,7 @@
 #include "i_moonraker_api.h"
 #include "local_plugin_installer.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "moonraker_liveness.h"
 #include "platform_info.h"
 #include "system/child_process.h"
 #include "system/moonraker_local_probe.h"
@@ -275,6 +276,8 @@ static WaitResult run_install_script(const std::string& script_path, const char*
         refused.error_message = "the printer's firmware manages HelixScreen's software";
         return refused;
     }
+    // Every mode may restart Moonraker, and the restart is this app's own.
+    helix::moonraker_liveness::note_restart_requested(operation_name);
     std::vector<std::string> args = {script_path};
     if (no_restart) {
         args.emplace_back("--no-restart");

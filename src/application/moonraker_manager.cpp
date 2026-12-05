@@ -28,13 +28,16 @@
 #include "filament_sensor_manager.h"
 #include "home_layout_sync.h"
 #include "host_identity.h"
+#include "http_executor.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "lan_sweep.h"
 #include "mock_persona.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
+#include "moonraker_down_monitor.h"
 #include "moonraker_event_routing.h"
+#include "moonraker_service.h"
 #include "power_device_state.h"
 #include "printer_discovery_list.h"
 #include "printer_retarget.h"
@@ -57,12 +60,15 @@
 #include "sound_manager.h"
 #include "spoolman_manager.h"
 #include "status_dispatch.h"
+#include "system/moonraker_local_probe.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
 
 #include <cassert>
+#include <chrono>
 #include <cstdlib>
+#include <thread>
 #include <vector>
 
 using namespace helix;
@@ -142,6 +148,8 @@ bool MoonrakerManager::init(const RuntimeConfig& runtime_config, Config* config)
     // Create API (mock or real)
     create_api(runtime_config);
 
+    create_down_monitor(runtime_config);
+
     m_initialized = true;
     spdlog::info("[MoonrakerManager] Initialized (not connected yet)");
 
@@ -162,6 +170,9 @@ void MoonrakerManager::shutdown() {
     }
 
     spdlog::debug("[MoonrakerManager] Shutting down...");
+
+    // Its probe reads the client's state; it goes before the client does.
+    m_down_monitor.reset();
 
     // Stop print start collector first (before client is destroyed)
     release_print_start_collector();
@@ -337,22 +348,11 @@ void MoonrakerManager::process_notifications() {
                 helix::HomeLayoutSync::instance().on_disconnected();
             }
 
-            // Auto-close Connection Failed modal when connection is restored
-            // (Disconnect modal is now handled by unified recovery dialog in EmergencyStopOverlay)
+            // The connection-failed prompt, in any of its forms, closes when the
+            // connection is restored. (The disconnect modal is the unified recovery
+            // dialog in EmergencyStopOverlay.)
             if (new_state == static_cast<int>(ConnectionState::CONNECTED)) {
-                lv_obj_t* modal = helix::ui::modal_get_top();
-                if (modal) {
-                    lv_obj_t* title_label =
-                        lv_obj_find_by_name(modal, helix::ui::kModalTitleWidgetName);
-                    if (title_label) {
-                        const char* title = lv_label_get_text(title_label);
-                        if (title && strcmp(title, "Connection Failed") == 0) {
-                            spdlog::info("[MoonrakerManager] Auto-closing '{}' modal on reconnect",
-                                         title);
-                            helix::ui::modal_hide(modal);
-                        }
-                    }
-                }
+                helix::ui::close_connection_failed_prompt();
             }
         } else {
             if (auto frame = helix::parse_status_notification(notification)) {
@@ -365,7 +365,76 @@ void MoonrakerManager::process_notifications() {
 void MoonrakerManager::process_timeouts() {
     if (m_client) {
         m_client->process_timeouts();
+        if (m_down_monitor) {
+            m_down_monitor->step(m_client->get_connection_state(), lv_tick_get());
+        }
     }
+}
+
+void MoonrakerManager::create_down_monitor(const RuntimeConfig& runtime_config) {
+#if defined(ESP_PLATFORM)
+    // The firmware is a display of a printer elsewhere, with no process table to read.
+    (void)runtime_config;
+#else
+    using helix::moonraker_liveness::Evidence;
+    helix::MoonrakerDownMonitor::ProbeFactory make_probe;
+    const std::string mock_down = runtime_config.mock_moonraker_down();
+    if (!mock_down.empty()) {
+        make_probe = [] {
+            return [] {
+                Evidence e;
+                e.same_host = true;
+                e.last_failure = helix::ConnectFailureKind::Refused;
+                e.moonraker_processes = 0;
+                e.host_uptime_ms = 3600 * 1000;
+                e.since_restart_request_ms = helix::moonraker_liveness::ms_since_restart_request();
+                return e;
+            };
+        };
+        // Nothing is ever run: the check answers from the mode, and a restart takes a
+        // moment and succeeds. The mock stays down afterwards.
+        helix::moonraker_service::set_runner(
+            [unsupported = mock_down == "unsupported"](const std::vector<std::string>& argv, int) {
+                helix::CommandResult r;
+                r.started = true;
+                if (argv.size() > 1 && argv[1] == "restart") {
+                    std::this_thread::sleep_for(std::chrono::seconds(1));
+                }
+                r.exit_code = unsupported ? helix::moonraker_service::kExitUnsupported : 0;
+                r.output = "HELIX_MOCK_MOONRAKER_DOWN: nothing run";
+                return r;
+            });
+    } else if (runtime_config.should_mock_moonraker()) {
+        return; // the mock printer's Moonraker never dies
+    } else {
+        helix::IMoonrakerClient* client = m_client.get();
+        make_probe = [client]() -> helix::MoonrakerDownMonitor::Probe {
+            Config* cfg = Config::get_instance();
+            const std::string host =
+                cfg ? cfg->get<std::string>(cfg->df() + "moonraker_host", "") : std::string();
+            const int port =
+                cfg ? cfg->get<int>(cfg->df() + "moonraker_port", helix::kDefaultMoonrakerPort)
+                    : helix::kDefaultMoonrakerPort;
+            const auto failure =
+                client ? client->last_connect_failure() : helix::ConnectFailureKind::Unknown;
+            return [host, port, failure] {
+                return helix::diag::moonraker_liveness_evidence(host, port, failure);
+            };
+        };
+    }
+    m_down_monitor = std::make_unique<helix::MoonrakerDownMonitor>(
+        std::move(make_probe),
+        [](std::function<void()> job) { helix::http::HttpExecutor::slow().submit(std::move(job)); },
+        [](bool show) {
+            // The wizard owns the screen and collects the address itself
+            // (decide_moonraker_event suppresses the client's prompt there too).
+            if (show && !is_wizard_active()) {
+                helix::ui::present_moonraker_down_prompt();
+            } else if (!show) {
+                helix::ui::close_connection_failed_prompt();
+            }
+        });
+#endif
 }
 
 size_t MoonrakerManager::pending_notification_count() const {

@@ -233,6 +233,24 @@ struct RuntimeConfig {
     }
 
     /**
+     * @brief Whether the mock Moonraker plays dead, and how
+     *
+     * HELIX_MOCK_MOONRAKER_DOWN under --test: the mock never connects and reports
+     * the outage escalated, the outage monitor reads "no Moonraker process, port
+     * refused, booted long ago", and the restart script is simulated: nothing runs.
+     * "unsupported" also answers the restart check with "no known way".
+     * @return "restart", "unsupported", or "" when off (unset, "0", or not --test)
+     */
+    std::string mock_moonraker_down() const {
+        if (!test_mode)
+            return {};
+        const char* v = std::getenv("HELIX_MOCK_MOONRAKER_DOWN");
+        if (!v || !*v || std::string(v) == "0")
+            return {};
+        return std::string(v) == "unsupported" ? "unsupported" : "restart";
+    }
+
+    /**
      * @brief Whether a chamber air accessory's first-fit notice may show.
      *
      * A mock run starts from an empty config and reports the accessory fitted,

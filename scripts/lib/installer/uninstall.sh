@@ -15,7 +15,8 @@ HELIX_POLKIT_RULE_FILES="/etc/polkit-1/localauthority/50-local.d/helixscreen-net
 /etc/polkit-1/localauthority/50-local.d/helixscreen-power.pkla
 /etc/polkit-1/rules.d/49-helixscreen-network.rules
 /etc/polkit-1/rules.d/50-helixscreen-network.rules
-/etc/polkit-1/rules.d/49-helixscreen-power.rules"
+/etc/polkit-1/rules.d/49-helixscreen-power.rules
+/etc/polkit-1/rules.d/49-helixscreen-moonraker.rules"
 
 # Remove the udev and polkit rules that permissions.sh and
 # config/ensure-polkit-rule.sh install.

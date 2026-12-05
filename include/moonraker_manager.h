@@ -29,6 +29,7 @@ class PrinterState;
 }
 class PrintStartCollector;
 namespace helix {
+class MoonrakerDownMonitor;
 class MoonrakerManagerTestAccess;
 class PrintStopReasonTracker;
 } // namespace helix
@@ -418,6 +419,10 @@ class MoonrakerManager {
     void create_client(const RuntimeConfig& runtime_config);
     void configure_timeouts(helix::Config* config);
     void register_callbacks();
+
+    /// Build m_down_monitor: the real probe and restart script, or the
+    /// HELIX_MOCK_MOONRAKER_DOWN simulation. None for any other mock printer.
+    void create_down_monitor(const RuntimeConfig& runtime_config);
     void create_api(const RuntimeConfig& runtime_config);
 
     /// Present one Moonraker event. MAIN THREAD ONLY — the registered event
@@ -444,6 +449,9 @@ class MoonrakerManager {
     // Print start collector (monitors PRINT_START macro progress)
     std::shared_ptr<PrintStartCollector> m_print_start_collector;
     std::unique_ptr<helix::PrintStopReasonTracker> m_print_stop_reason;
+
+    /// Decides whether an outage is Moonraker itself being down (process_timeouts()).
+    std::unique_ptr<helix::MoonrakerDownMonitor> m_down_monitor;
     ObserverGuard m_preparing_epoch_observer;
     ObserverGuard m_print_start_profile_observer;
     ObserverGuard m_print_start_observer;

@@ -8,6 +8,7 @@
 
 #include "lan_sweep.h"
 #include "mdns_discovery.h"
+#include "moonraker_liveness.h"
 #include "printer_discovery_list.h"
 #include "utils/network_validation.h"
 
@@ -79,6 +80,37 @@ void drop_held_connection_failed();
  * @param message Body text; should name the host:port that could not be reached
  */
 void show_connection_failed_modal(const std::string& title, const std::string& message);
+
+/// Which connection-failed prompt an outage gets.
+enum class ConnectionFailedPrompt {
+    Unreachable,            ///< The reported message: Reconnect, and Change Address when remote
+    MoonrakerDownRestart,   ///< Moonraker on this printer is not running: Restart Moonraker
+    MoonrakerDownNoRestart, ///< Same, on a printer with no known way to restart it: Reconnect
+    MoonrakerDownRemote,    ///< The remote host refused Moonraker's port: no restart offered
+};
+
+/**
+ * @brief The prompt for an outage
+ *
+ * @param same_host         The configured Moonraker is this host
+ * @param verdict           The outage monitor's verdict (moonraker_liveness::current_verdict())
+ * @param restart_supported This host has a known way to restart Moonraker
+ */
+ConnectionFailedPrompt connection_failed_prompt(bool same_host,
+                                                helix::moonraker_liveness::Verdict verdict,
+                                                bool restart_supported);
+
+/**
+ * @brief Show, or replace, the connection-failed prompt for the current verdict
+ *
+ * The outage monitor calls this when Moonraker turns out to be down after the client
+ * already reported the outage. Main thread only. A prompt of the same kind already
+ * open is left as it is.
+ */
+void present_moonraker_down_prompt();
+
+/// Close the connection-failed prompt, if one is open. Main thread only.
+void close_connection_failed_prompt();
 
 /// How long the connection-failed prompt browses mDNS before it shows.
 /// Under MdnsDiscovery's 3.5s query cycle, so the stop lands in its idle wait rather than

@@ -111,6 +111,12 @@ platform_enable_backlight() {
     return 0
 }
 
+# Moonraker's init script, for bin/helix-moonraker-service.sh: COSMOS starts and
+# stops Moonraker through it (rc6.d/K04moonraker links to it).
+platform_moonraker_init_script() {
+    echo /etc/init.d/moonraker
+}
+
 # Open Centauri manages Klipper/Moonraker - they should be available by the
 # time HelixScreen starts.
 platform_wait_for_services() {

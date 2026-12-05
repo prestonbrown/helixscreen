@@ -1892,6 +1892,7 @@ define deploy-common
 		rsync -avzz $(3)/libhelix-bluetooth.so $(1):$(2)/bin/; \
 	fi
 	rsync -avzz scripts/helix-launcher.sh $(1):$(2)/bin/
+	rsync -avzz scripts/helix-moonraker-service.sh $(1):$(2)/bin/
 	@# Sync installer script (needed for auto-updates)
 	rsync -avzz $(INSTALLER_BUNDLE) $(1):$(2)/
 	@# Sync assets (--delete removes stale files)
@@ -2158,6 +2159,7 @@ deploy-ad5m:
 		cat build/ad5m/bin/helix-watchdog | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-watchdog"; \
 	fi
 	cat scripts/helix-launcher.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh"
+	cat scripts/helix-moonraker-service.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-moonraker-service.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-moonraker-service.sh"
 	@# Transfer installer script (needed for auto-updates)
 	cat $(INSTALLER_BUNDLE) | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME) && chmod +x $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME)"
 	@# Transfer assets via tar (uses shared DEPLOY_TAR_EXCLUDES and DEPLOY_ASSET_DIRS)
@@ -3141,6 +3143,8 @@ define release-package
 	@if [ -f build/$(1)/bin/libhelix-bluetooth.so ]; then cp build/$(1)/bin/libhelix-bluetooth.so $(RELEASE_DIR)/helixscreen/bin/; fi
 	$(release-bin-extra-$(1))
 	@cp scripts/helix-launcher.sh $(RELEASE_DIR)/helixscreen/bin/
+	@# Restarts this host's Moonraker when it has died (moonraker_service.cpp).
+	@cp scripts/helix-moonraker-service.sh $(RELEASE_DIR)/helixscreen/bin/
 	$(call release-copy-xml-config,$(RELEASE_DIR)/helixscreen)
 	@# Release ships the template only; a preset, when the platform has one, is the first-run default.
 	@rm -f $(RELEASE_DIR)/helixscreen/config/settings.json $(RELEASE_DIR)/helixscreen/config/settings-test.json $(RELEASE_DIR)/helixscreen/config/helixconfig.json $(RELEASE_DIR)/helixscreen/config/helixconfig-test.json

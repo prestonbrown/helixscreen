@@ -1019,6 +1019,7 @@ translations:
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Load, unload, and purge from here. Choose a material to set its temperatures first."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Load, unload, and swap spools, set temperatures, and monitor runout sensors."
   "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.": "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
+  Moonraker Isn't Running: Moonraker Isn't Running
   'Moonraker answered at {}.': 'Moonraker answered at {}.'
   "New in 1.1": "New in 1.1"
   No filament was inserted in time: No filament was inserted in time
@@ -1873,6 +1874,7 @@ translations:
   ? HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   : HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect.
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.
+  HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.
   HelixScreen is detecting your display orientation: HelixScreen is detecting your
     display orientation
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
@@ -2456,14 +2458,21 @@ translations:
   Moonraker: Moonraker
   Moonraker at {} rejected the API key.: Moonraker at {} rejected the API key.
   Moonraker at {} requires an API key.: Moonraker at {} requires an API key.
+  Moonraker did not restart in time. Turn the printer off and on again.: Moonraker did not restart in time. Turn the printer off and on again.
+  'Moonraker did not restart: {}': 'Moonraker did not restart: {}'
   Moonraker has no G-code folder.: Moonraker has no G-code folder.
+  ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
+  : Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
+  Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.
   ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   : Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Spoolman screen.
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.
+  Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker keeps a queue of prints to run one after another. View it in the job queue.
   Moonraker refused the login: Moonraker refused the login
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker restarted
     but Spoolman not connected. Check server.
+  Moonraker restarted. Reconnecting...: Moonraker restarted. Reconnecting...
   ? "Moonraker restarting...\nWaiting for reconnection..."
   : "Moonraker restarting...\nWaiting for reconnection..."
   Moonraker's Python is too old for this feature.: Moonraker's Python is too old for this feature.

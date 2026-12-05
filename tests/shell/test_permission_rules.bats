@@ -776,6 +776,47 @@ console.log(out.join(","));
     [ "$output" = "yes,yes,,," ]
 }
 
+@test "ensure-polkit-rule: moonraker .rules grants only restart and start of moonraker.service to its user" {
+    command -v node >/dev/null 2>&1 || skip "node not installed"
+    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
+    _run_ensure pbrown
+    [ "$status" -eq 0 ]
+
+    run node -e '
+const polkit = { Result: { YES: "yes" }, rules: [], addRule(f) { this.rules.push(f); } };
+eval(require("fs").readFileSync(process.argv[1], "utf8"));
+const f = polkit.rules[0];
+const act = (unit, verb) => ({ id: "org.freedesktop.systemd1.manage-units",
+                               lookup: (k) => (k === "unit" ? unit : verb) });
+const out = [
+  f(act("moonraker.service", "restart"), { user: "pbrown" }),
+  f(act("moonraker.service", "start"), { user: "pbrown" }),
+  f(act("moonraker.service", "stop"), { user: "pbrown" }),
+  f(act("klipper.service", "restart"), { user: "pbrown" }),
+  f(act("moonraker.service", "restart"), { user: "other" }),
+  f({ id: "org.freedesktop.systemd1.manage-unit-files", lookup: () => "moonraker.service" },
+    { user: "pbrown" }),
+];
+console.log(out.join(","));
+' "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
+    [ "$status" -eq 0 ]
+    [ "$output" = "yes,yes,,,," ]
+}
+
+@test "ensure-polkit-rule: no moonraker rule where only .pkla works, and root gets none" {
+    local pkla_dir="$HELIX_POLKIT_DIR/localauthority/50-local.d"
+    mkdir -p "$pkla_dir"
+    PKACTION_VERSION=0.105 _run_ensure pbrown
+    [ "$status" -eq 0 ]
+    [ -z "$(ls "$pkla_dir" | grep -i moonraker)" ]
+
+    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
+    echo old > "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
+    _run_ensure root
+    [ "$status" -eq 0 ]
+    [ ! -e "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules" ]
+}
+
 @test "ensure-polkit-rule: power rule is installed without nmcli" {
     mkdir -p "$HELIX_POLKIT_DIR/rules.d"
     _run_ensure pbrown
@@ -1007,6 +1048,7 @@ console.log(out.join(","));
     mkdir -p "$rules_dir" "$pkla_dir" "$udev_dir"
     local f
     for f in "$rules_dir/49-helixscreen-power.rules" "$pkla_dir/helixscreen-power.pkla" \
+             "$rules_dir/49-helixscreen-moonraker.rules" \
              "$rules_dir/49-helixscreen-network.rules" "$rules_dir/50-helixscreen-network.rules" \
              "$pkla_dir/helixscreen-network.pkla" "$udev_dir/99-helixscreen-backlight.rules"; do
         echo x > "$f"
