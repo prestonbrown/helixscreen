@@ -508,7 +508,7 @@ makefiles), each with the paths it exercises. `scripts/bats_select.py` picks wha
 every file NOT listed (product: installer, uninstaller, launcher, platform hooks, plugin
 install, device scripts), plus each listed file whose own path or trigger paths differ from
 the fork point (`scripts/diff_base.py`), uncommitted and untracked files included. A change to
-`helpers.bash`, `setup_suite.bash`, `fixtures/`, the table or the selector runs every file.
+`helpers.bash`, `setup_suite.bash`, `fixtures/` or the selector runs every file; a table edit runs the files whose rows changed.
 
 | Who | What runs |
 |---|---|
