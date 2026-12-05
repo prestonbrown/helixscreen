@@ -34,6 +34,7 @@
 #include "z_offset_utils.h"
 
 #include <functional>
+#include <set>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -867,4 +868,17 @@ TEST_CASE_METHOD(
         const auto rows = zoffset_row_materials();
         CHECK(std::count(rows.begin(), rows.end(), "PEBA") == 1);
     }
+}
+
+TEST_CASE("row names keep materials that differ only in punctuation apart",
+          "[material_zoffset][zoffset_rows]") {
+    using helix::settings::zoffset_name_part;
+    const std::vector<std::string> names = {"PETG-CF", "PETG+CF", "PETG_CF",
+                                            "PETG CF", "PETGCF",  "PETG.CF"};
+    std::set<std::string> parts;
+    for (const auto& n : names) {
+        parts.insert(zoffset_name_part(n));
+    }
+    CHECK(parts.size() == names.size());
+    CHECK(zoffset_name_part("PLA") == "pla");
 }

@@ -61,6 +61,10 @@ std::optional<int> zoffset_stored_microns(const std::string& row_material);
 /// named as display_name() writes its key. Provider-neutral: the table's keys decide.
 [[nodiscard]] std::vector<std::string> zoffset_row_materials();
 
+/// @p material as part of a widget or subject name: letters and digits lower-cased, every
+/// other character an underscore escape (`_` itself `__`), so no two materials share a name.
+[[nodiscard]] std::string zoffset_name_part(const std::string& material);
+
 /// The note under a row, translated: the material's usual bed temperature, or what the
 /// DEFAULT entry is for.
 std::string zoffset_row_note(const std::string& row_material);

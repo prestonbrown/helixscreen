@@ -12,6 +12,7 @@
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
+#include "core/text_io.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "material_z_offset.h"
 #include "material_z_offset_state.h"
@@ -30,22 +31,29 @@ namespace helix::settings {
 
 namespace {
 
-/// "material_zoffset_<kind>_<material>": lower case, anything a name cannot carry as '_'.
-std::string subject_name(const char* kind, const std::string& material) {
-    std::string name = std::string("material_zoffset_") + kind + "_";
-    for (char c : material) {
-        const auto u = static_cast<unsigned char>(c);
-        name += std::isalnum(u) ? static_cast<char>(std::tolower(u)) : '_';
-    }
-    return name;
-}
-
 /// The material the state writes: "" is DEFAULT.
 std::string stored_material(const std::string& row_material) {
     return row_material == "DEFAULT" ? std::string() : row_material;
 }
 
 } // namespace
+
+/// A material as a widget or subject name part: letters and digits lower-cased, every
+/// other character an underscore escape (`_` itself `__`), so two materials never share one.
+std::string zoffset_name_part(const std::string& material) {
+    std::string out;
+    for (char c : material) {
+        const auto u = static_cast<unsigned char>(c);
+        if (std::isalnum(u)) {
+            out += static_cast<char>(std::tolower(u));
+        } else if (c == '_') {
+            out += "__";
+        } else {
+            out += fmt::format("_{:02x}", u);
+        }
+    }
+    return out;
+}
 
 std::optional<int> zoffset_stored_microns(const std::string& row_material) {
     const auto& table = material_zoffset::MaterialZOffsetState::instance().table();
@@ -239,9 +247,9 @@ MaterialZOffsetOverlay::row_subjects(const std::string& material) {
     }
     RowSubjects& row = row_subjects_.emplace_back();
     row.material = material;
-    row.value_name = subject_name("value", material);
-    row.note_name = subject_name("temp", material);
-    row.mesh_name = subject_name("mesh", material);
+    row.value_name = "material_zoffset_value_" + zoffset_name_part(material);
+    row.note_name = "material_zoffset_temp_" + zoffset_name_part(material);
+    row.mesh_name = "material_zoffset_mesh_" + zoffset_name_part(material);
     UI_MANAGED_SUBJECT_STRING(row.value, row.value_buf, "", row.value_name.c_str(), subjects_);
     UI_MANAGED_SUBJECT_STRING(row.note, row.note_buf, "", row.note_name.c_str(), subjects_);
     UI_MANAGED_SUBJECT_INT(row.mesh, 0, row.mesh_name.c_str(), subjects_);
@@ -279,8 +287,7 @@ void MaterialZOffsetOverlay::rebuild_rows() {
                                nullptr};
         lv_obj_t* created = static_cast<lv_obj_t*>(lv_xml_create(list, "setting_value_row", attrs));
         if (created) {
-            lv_obj_set_name(created,
-                            ("row_" + subject_name("zoffset", material).substr(17)).c_str());
+            lv_obj_set_name(created, ("row_zoffset_" + zoffset_name_part(material)).c_str());
         }
     }
     shown_materials_ = materials;
@@ -325,7 +332,7 @@ void MaterialZOffsetOverlay::confirm_add_material() {
     lv_obj_t* input =
         add_modal_ ? lv_obj_find_by_name(add_modal_, "material_zoffset_add_input") : nullptr;
     const char* text = input ? lv_textarea_get_text(input) : nullptr;
-    const std::string name = material_zoffset::display_name(text ? text : "");
+    const std::string name = material_zoffset::display_name(helix::text_io::trim(text ? text : ""));
     const auto key = material_zoffset::material_key(get_printer_state().get_discovery(), name);
     cancel_add_material();
     if (name.empty() || name == "DEFAULT" || !key) {
