@@ -131,7 +131,7 @@ Opens quick actions (**Home**, **Recover**, **Abort**), calibration and speed se
 | **Keep Spool Info on Eject** | Tool changers (including MedusaHC and INDX), OpenAMS without `[openams_spoolman]`, ACE without the ACEPRO driver; on AFC it switches AFC's own `remember_spool` | Remembers a lane's spool when it empties, so putting the same spool back after maintenance needs no new selection. On by default. Where the firmware holds the spool (Happy Hare, CFS, AD5X, QIDI Box, Snapmaker U1) the firmware decides and the switch is not shown |
 | **Link Spools from Tags** | Creality CFS, with Spoolman set up | When a spool whose tag names a Spoolman spool is put in a slot, links the slot to that spool. On by default |
 | **Always Show Bypass Spool** | AFC only | Keeps the external spool on the filament path even while bypass is off. AFC reports a bypass sensor whether or not one is wired, so the spool is hidden until you actually use bypass |
-| **Enable Bypass Controls** | Only when your firmware reports **no** bypass | Shows the bypass controls and external spool anyway, for printers where you feed filament straight to the extruder. Applies to the Anycubic ACE Pro, Snapmaker U1, tool changers, QIDI Box and any Happy Hare setup with `has_bypass: 0` |
+| **Enable Bypass Controls** | Only when your firmware reports **no** bypass, on the Anycubic ACE Pro and Happy Hare | Shows the bypass controls and external spool anyway, for printers where you feed filament straight to the extruder. Never offered on the Snapmaker U1, tool changers, QIDI Box, OpenAMS, INDX or Lane Status, which have no bypass to switch |
 
 Where Endless Spool backups can be edited (AFC and single-unit Happy Hare), a **Reset Endless Spool** button clears every backup.
 
@@ -139,7 +139,8 @@ What **Enable Bypass Controls** gets you depends on the system:
 
 - **Happy Hare**: `MMU_SELECT_BYPASS` works whether or not `[mmu_machine] has_bypass` is set, so the bypass becomes fully usable. This helps `mmu_vendor: Other` setups, such as a QIDI Box run through Happy Hare, and uncalibrated type-A selectors.
 - **Creality CFS**: bypass always works and is always shown, so the switch never appears.
-- **Snapmaker, tool changers, QIDI Box, and an ACE without a bypass switch**: there's no bypass command, so the Bypass switch says the operation isn't supported. The setting still lets you record the material and color you loaded by hand, which keeps filament tracking and temperature presets right. An ACE Pro with a fifth spool on its bypass switch and bypass macros does get a working Bypass switch.
+- **Anycubic ACE Pro**: with a fifth spool on its bypass switch and bypass macros, the Bypass switch works. Without them there's no bypass command, so the switch says the operation isn't supported. The setting still lets you record the material and color you loaded by hand, which keeps filament tracking and temperature presets right.
+- **Snapmaker U1, tool changers, QIDI Box, OpenAMS, INDX and Lane Status**: these never bypass, so the setting is not shown.
 
 See [Filament: When Bypass Doesn't Appear](../filament.md#when-bypass-doesnt-appear).
 
