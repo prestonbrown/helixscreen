@@ -51,6 +51,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -1403,12 +1404,13 @@ struct KernelKillLines {
         return false;
     }
 
-    /// Drop the oldest report that did not kill helix-screen; the oldest of all
-    /// when every one did.
+    /// Drop the oldest report, other than the newest, that did not kill
+    /// helix-screen; the oldest of all when every older one did.
     void evict_one_report() {
-        const auto other = std::find_if(reports.begin(), reports.end(),
+        const auto older_end = std::prev(reports.end());
+        const auto other = std::find_if(reports.begin(), older_end,
                                         [](const auto& r) { return !killed_helix(r); });
-        reports.erase(other != reports.end() ? other : reports.begin());
+        reports.erase(other != older_end ? other : reports.begin());
     }
 
     void feed(std::string line, size_t max_lines) {
