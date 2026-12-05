@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <utility>
 
 namespace helix::logs {
@@ -251,7 +252,10 @@ std::string tail_file(const std::vector<std::string>& paths, int num_lines, Tail
     return {};
 }
 
-std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines) {
+std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
+                             long exclude_pid) {
+    const std::string excluded =
+        exclude_pid >= 0 ? "helix-screen[" + std::to_string(exclude_pid) + "]" : std::string{};
     for (const auto& path : paths) {
         std::ifstream file(path);
         if (!file.good())
@@ -260,7 +264,8 @@ std::string tail_syslog_from(const std::vector<std::string>& paths, int num_line
         std::deque<std::string> lines;
         std::string line;
         while (std::getline(file, line)) {
-            if (is_helix_line(line)) {
+            if (is_helix_line(line) &&
+                (excluded.empty() || line.find(excluded) == std::string::npos)) {
                 push_bounded(lines, std::move(line), num_lines);
             }
         }
@@ -297,6 +302,26 @@ std::string tail_journal(int num_lines) {
     const std::string cmd = "journalctl SYSLOG_IDENTIFIER=helix-screen -b 0 --no-pager -n " +
                             std::to_string(lines) + " 2>/dev/null";
     return run_capture_tail(cmd, lines, "journalctl");
+}
+
+std::string tail_previous_runs(int num_lines) {
+    const long self = static_cast<long>(::getpid());
+    if (auto result = tail_syslog_from({"/var/log/messages", "/var/log/syslog"}, num_lines, self);
+        !result.empty()) {
+        return result;
+    }
+    // The journal's short output spells the identifier the same way. Most of its
+    // newest lines are this run's, so read further back than the lines kept.
+    const std::string excluded = "helix-screen[" + std::to_string(self) + "]";
+    std::istringstream journal(tail_journal(num_lines * 4));
+    std::deque<std::string> lines;
+    std::string line;
+    while (std::getline(journal, line)) {
+        if (line.find(excluded) == std::string::npos) {
+            push_bounded(lines, std::move(line), num_lines);
+        }
+    }
+    return lines.empty() ? std::string{} : join_lines(lines);
 }
 
 std::string tail_best(int num_lines, const std::vector<std::string>& paths) {

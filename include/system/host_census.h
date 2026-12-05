@@ -30,6 +30,18 @@ struct CensusProcess {
     std::vector<std::string> reasons; ///< "competing_ui:<needle>" and/or a held /dev path
 };
 
+/// A network interface and what drives it. A USB adapter's driver allocates its
+/// receive buffers itself, and on a kernel without compaction those allocations
+/// can invoke the OOM killer (#2259: usbnet, order 3).
+struct NetInterface {
+    std::string name;        ///< "eth1"
+    std::string driver;      ///< the device's driver ("cdc_ncm"); "" for a virtual interface
+    std::string usb_product; ///< the USB device's product string; "" when not on USB
+};
+
+/// Interfaces a census lists at most; a printer has a handful.
+inline constexpr size_t kMaxNetInterfaces = 16;
+
 struct HostCensus {
     std::string os_pretty_name; ///< /etc/os-release PRETTY_NAME, "" when absent
     /// Unset when unknown: no systemd, or systemctl gave no answer. Empty means
@@ -46,7 +58,15 @@ struct HostCensus {
     /// Why /proc/pagetypeinfo was left unread ("printing"); "" when it was
     /// read, or when nothing was skipped.
     std::string pagetypeinfo_skipped;
+    /// /proc/sys/vm/min_free_kbytes, the free memory the kernel defends; -1 unknown.
+    long long min_free_kbytes = -1;
+    /// /sys/class/net, by name.
+    std::vector<NetInterface> net_interfaces;
 };
+
+/// The interfaces under @p sys_class_net with their drivers, sorted by name, at
+/// most kMaxNetInterfaces. Nothing here throws.
+std::vector<NetInterface> read_net_interfaces(const std::string& sys_class_net);
 
 /// The competing touchscreen UIs, matched as cmdline substrings. The installer
 /// stops the same set (COMPETING_UIS in scripts/lib/installer/competing_uis.sh).

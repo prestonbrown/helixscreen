@@ -61,7 +61,16 @@ std::string tail_syslog(int num_lines);
 /// supplied `paths` list instead of /var/log. Same filter as `tail_syslog`.
 /// Production code should call `tail_syslog()` — this exists so tests can
 /// feed fake syslog files without touching /var/log.
-std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines);
+/// @p exclude_pid, when not -1, leaves out that process's "helix-screen[<pid>]"
+/// lines: the running app's, so what remains is the runs before it.
+std::string tail_syslog_from(const std::vector<std::string>& paths, int num_lines,
+                             long exclude_pid = -1);
+
+/// The last @p num_lines syslog or journal lines of helix-screen runs before this
+/// process, with the watchdog's and splash's lines. After a kill, the dead run's
+/// own log lived only there; this process's ring holds none of it. "" when the
+/// app logs to neither.
+std::string tail_previous_runs(int num_lines);
 
 /// Run `journalctl SYSLOG_IDENTIFIER=helix-screen -n NUM --no-pager -b 0` and
 /// return its output. Returns empty if journalctl isn't installed, the journal
