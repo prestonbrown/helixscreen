@@ -41,13 +41,13 @@ std::optional<std::vector<std::string>> read_string_list(const nlohmann::json& o
 
 /// @p obj[key] when it is a JSON integer.
 std::optional<int> read_integer_field(const nlohmann::json& obj, const char* key) {
-    const auto it = obj.find(key);
-    return it == obj.end() ? std::nullopt : ams::read_integer(*it);
+    const auto* it = json_util::find_member(obj, key);
+    return it == nullptr ? std::nullopt : ams::read_integer(*it);
 }
 
 template <typename T> Clearable<T> read_clearable(const nlohmann::json& obj, const char* key) {
-    const auto it = obj.find(key);
-    if (it == obj.end()) {
+    const auto* it = json_util::find_member(obj, key);
+    if (it == nullptr) {
         return std::nullopt;
     }
     if (it->is_null()) {
@@ -61,8 +61,8 @@ template <typename T> Clearable<T> read_clearable(const nlohmann::json& obj, con
 
 /// A temperature key: rounded to whole degrees, or null for AFC's eject clear.
 Clearable<int> read_temperature(const nlohmann::json& obj, const char* key) {
-    const auto it = obj.find(key);
-    if (it == obj.end()) {
+    const auto* it = json_util::find_member(obj, key);
+    if (it == nullptr) {
         return std::nullopt;
     }
     if (it->is_number()) {
@@ -105,8 +105,9 @@ std::optional<SlotStatus> lane_data_status(const nlohmann::json& lane) {
     if (ams::read_field<bool>(lane, "loaded").value_or(false)) {
         return SlotStatus::AVAILABLE;
     }
-    const bool has_status_key = lane.contains("tool_loaded") || lane.contains("loaded") ||
-                                lane.contains("available") || lane.contains("empty");
+    using json_util::has_member;
+    const bool has_status_key = has_member(lane, "tool_loaded") || has_member(lane, "loaded") ||
+                                has_member(lane, "available") || has_member(lane, "empty");
     if (!has_status_key) {
         return std::nullopt;
     }
@@ -121,7 +122,7 @@ std::optional<SlotStatus> lane_data_status(const nlohmann::json& lane) {
 
 UnitsDelta parse_units(const nlohmann::json& units_json) {
     UnitsDelta d;
-    for (const auto& unit_json : units_json) {
+    helix::json_util::for_each_element(units_json, [&](const nlohmann::json& unit_json) {
         // Flat string form: "OpenAMS AMS_1", "Box_Turtle Turtle_1"
         if (unit_json.is_string()) {
             const std::string unit_str = unit_json.get<std::string>();
@@ -134,11 +135,11 @@ UnitsDelta parse_units(const nlohmann::json& units_json) {
                 d.refs.push_back(std::move(ref));
             }
             d.entries.emplace_back();
-            continue;
+            return;
         }
         if (!unit_json.is_object()) {
             d.entries.emplace_back();
-            continue;
+            return;
         }
         // Object form: {"name": "...", "lanes": [...], "connected": ...}
         UnitEntry entry;
@@ -151,15 +152,15 @@ UnitsDelta parse_units(const nlohmann::json& units_json) {
             }
         }
         d.entries.emplace_back(std::move(entry));
-    }
+    });
     return d;
 }
 
 std::vector<AfcExtruderInfo> parse_system_extruders(const nlohmann::json& extruders_json) {
     std::vector<std::string> names;
-    for (auto it = extruders_json.begin(); it != extruders_json.end(); ++it) {
-        names.push_back(it.key());
-    }
+    json_util::for_each_member(extruders_json, [&](const std::string& key, const nlohmann::json&) {
+        names.push_back(key);
+    });
     std::sort(names.begin(), names.end());
 
     std::vector<AfcExtruderInfo> out;
@@ -204,7 +205,7 @@ LaneIdentity read_lane_identity(const nlohmann::json& lane, LaneSurface surface)
     // delta carries a key only when it changed, so a null here is AFC
     // clearing the material.
     if (surface == LaneSurface::Status && !id.material) {
-        if (const auto it = lane.find("material"); it != lane.end() && it->is_null()) {
+        if (const auto* it = json_util::find_member(lane, "material"); it && it->is_null()) {
             id.material = std::string{};
         }
     }
@@ -296,8 +297,8 @@ LaneStatusDelta parse_lane_status(const nlohmann::json& data) {
 
     d.tool_loaded = ams::read_field<bool>(data, "tool_loaded");
     d.status = ams::read_field<std::string>(data, "status");
-    d.presence_reading =
-        d.tool_loaded || d.status || data.contains("prep") || data.contains("load");
+    d.presence_reading = d.tool_loaded || d.status || json_util::has_member(data, "prep") ||
+                         json_util::has_member(data, "load");
 
     if (const auto* map = json_util::find_member(data, "map")) {
         d.map = parse_lane_map(*map);
@@ -380,23 +381,23 @@ std::vector<LaneDataRecord> parse_lane_data(const nlohmann::json& lane_data) {
     if (!lane_data.is_object()) {
         return out;
     }
-    for (auto it = lane_data.begin(); it != lane_data.end(); ++it) {
-        if (!it.value().is_object()) {
-            continue;
+    json_util::for_each_member(lane_data, [&](const std::string& key, const nlohmann::json& value) {
+        if (!value.is_object()) {
+            return;
         }
         // HelixScreen's bypass spool record describes no lane of AFC's, though
         // its key can match one: AFC names lanes from 0 and the record sits at
         // `lane1`.
-        if (ams::is_bypass_record(it.value())) {
-            continue;
+        if (ams::is_bypass_record(value)) {
+            return;
         }
         LaneDataRecord r;
-        r.key = it.key();
+        r.key = key;
         r.tool = lane_data_tool_key(r.key);
-        r.identity = read_lane_identity(it.value(), LaneSurface::LaneData);
-        r.status = lane_data_status(it.value());
+        r.identity = read_lane_identity(value, LaneSurface::LaneData);
+        r.status = lane_data_status(value);
         out.push_back(std::move(r));
-    }
+    });
     return out;
 }
 
@@ -413,8 +414,8 @@ const nlohmann::json& database_item_value(const nlohmann::json& response) {
     if (result == nullptr) {
         return kNull;
     }
-    const auto value = result->find("value");
-    return value != result->end() ? *value : kNull;
+    const auto* value = json_util::find_member(*result, "value");
+    return value != nullptr ? *value : kNull;
 }
 
 // The Klipper object prefix is "AFC_" + the type with underscores removed
@@ -491,7 +492,7 @@ StateDelta parse_state(const nlohmann::json& afc) {
     d.maps = read_string_list(afc, "maps");
     // Virtual-tools firmware (#832) publishes this whatever the opt-in's value;
     // presence alone is the signal.
-    d.multiple_tool_mapping = afc.contains("multiple_tool_mapping");
+    d.multiple_tool_mapping = json_util::has_member(afc, "multiple_tool_mapping");
     d.multiple_tool_mapping_on = ams::read_field<bool>(afc, "multiple_tool_mapping");
     d.quiet_mode = ams::read_field<bool>(afc, "quiet_mode");
     d.led_state = ams::read_field<bool>(afc, "led_state");
@@ -652,7 +653,7 @@ std::optional<ams::TagReading> ace_slot_tag(const nlohmann::json& slot) {
     }
     ams::TagReading tag;
     tag.material = helix::ace::read_slot_material(slot);
-    if (const auto color = slot.find("color"); color != slot.end()) {
+    if (const auto* color = json_util::find_member(slot, "color")) {
         tag.color_rgb = helix::ace::parse_slot_color(*color);
     }
     if (tag.empty()) {
@@ -700,13 +701,11 @@ parse_cfs_lane_tags(const nlohmann::json& data) {
         return std::nullopt;
     }
     std::map<std::string, std::optional<ams::TagReading>> out;
-    for (auto it = lanes->begin(); it != lanes->end(); ++it) {
-        const auto* tag = json_util::find_member(it.value(), "tag");
-        if (!tag) {
-            continue;
+    json_util::for_each_member(*lanes, [&](const std::string& key, const nlohmann::json& value) {
+        if (const auto* tag = json_util::find_member(value, "tag")) {
+            out[key] = cfs_lane_tag(*tag);
         }
-        out[it.key()] = cfs_lane_tag(*tag);
-    }
+    });
     return out;
 }
 
@@ -716,7 +715,7 @@ constexpr const char* kAceKeys[] = {"ace_dryer",          "ace_dryer_target", "a
 
 std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (std::none_of(std::begin(kAceKeys), std::end(kAceKeys),
-                     [&data](const char* key) { return data.contains(key); })) {
+                     [&data](const char* key) { return json_util::has_member(data, key); })) {
         return std::nullopt;
     }
     AceUnitDelta ace;
@@ -841,23 +840,23 @@ UnitTopology derive_unit_topology(const std::vector<std::string>& lanes, size_t 
 
 std::vector<OamsEnvironmentReading> parse_oams_environment(const nlohmann::json& params) {
     std::vector<OamsEnvironmentReading> out;
-    for (auto it = params.begin(); it != params.end(); ++it) {
-        if (!it.value().is_object()) {
-            continue;
+    json_util::for_each_member(params, [&](const std::string& key, const nlohmann::json& value) {
+        if (!value.is_object()) {
+            return;
         }
         // OpenAMS publishes its HDC1080 as "aht3x <name>" by default and as
         // "temperature_oams <name>" when the alias is switched off.
-        const auto* chip = sensors::humidity_chip_for_object(it.key());
+        const auto* chip = sensors::humidity_chip_for_object(key);
         if (!chip || (chip->type != sensors::HumiditySensorType::AHT3X &&
                       chip->type != sensors::HumiditySensorType::TEMPERATURE_OAMS)) {
-            continue;
+            return;
         }
         OamsEnvironmentReading r;
-        r.unit = text_io::to_lower(it.key().substr(chip->klipper_prefix.size()));
-        r.temperature_c = ams::read_field<float>(it.value(), "temperature");
-        r.humidity_pct = ams::read_field<float>(it.value(), "humidity");
+        r.unit = text_io::to_lower(key.substr(chip->klipper_prefix.size()));
+        r.temperature_c = ams::read_field<float>(value, "temperature");
+        r.humidity_pct = ams::read_field<float>(value, "humidity");
         out.push_back(std::move(r));
-    }
+    });
     return out;
 }
 
@@ -879,11 +878,9 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
     if (!params.is_object()) {
         return f;
     }
-    for (auto it = params.begin(); it != params.end(); ++it) {
-        const std::string& key = it.key();
-        const nlohmann::json& value = it.value();
+    json_util::for_each_member(params, [&](const std::string& key, const nlohmann::json& value) {
         if (!value.is_object()) {
-            continue;
+            return;
         }
         if (key == "AFC") {
             f.afc = parse_state(value);
@@ -915,7 +912,7 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
         } else if (key.rfind("AFC_", 0) == 0 && key.find(' ') != std::string::npos) {
             f.units[key] = parse_unit_object(value);
         }
-    }
+    });
     f.environment = parse_oams_environment(params);
     return f;
 }
