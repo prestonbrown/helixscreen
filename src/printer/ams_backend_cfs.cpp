@@ -2917,14 +2917,15 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
                 std::lock_guard<std::mutex> lock(mutex_);
                 changed = adopt_bypass_declaration_locked(value.is_boolean() && value.get<bool>());
                 // A printer nobody declared bypass on has no key, so it is
-                // written once, as false, while no write of this client's is
-                // pending; later polls then find it.
+                // written once, as false, while this client holds no
+                // declaration (a pending one of its own is held as declared).
+                // Not a declaration of this client's: a read of another
+                // client's true right after it is adopted as usual.
                 if (!value.is_null()) {
                     bypass_key_seeded_ = false;
-                } else if (!bypass_key_seeded_ && !bypass_declared_unconfirmed_ &&
-                           !bypass_declared_) {
+                } else if (!bypass_key_seeded_ && !bypass_declared_ && override_store_) {
                     bypass_key_seeded_ = true;
-                    persist_bypass_declared_locked(false);
+                    override_store_->save_key_async(kBypassDeclaredKey, false, nullptr);
                 }
             }
             if (changed) {
