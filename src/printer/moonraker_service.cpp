@@ -7,6 +7,7 @@
 
 #include "app_globals.h"
 #include "http_executor.h"
+#include "moonraker_liveness.h"
 
 #include <spdlog/spdlog.h>
 
@@ -144,6 +145,9 @@ void restart_async(std::function<void(Outcome, const std::string& detail)> on_do
         log_command_output("Moonraker restart", result.output, outcome == Outcome::Restarted);
         if (outcome == Outcome::Restarted) {
             spdlog::info("[MoonrakerService] Moonraker restart accepted after {}ms", took);
+            // Only an accepted restart holds the verdict back: after a failed one
+            // the prompt and its button stay available.
+            moonraker_liveness::note_restart_requested("Restart Moonraker");
         } else {
             spdlog::error("[MoonrakerService] Moonraker restart failed after {}ms (exit {}{}{})",
                           took, result.exit_code, result.timed_out ? ", timed out" : "",

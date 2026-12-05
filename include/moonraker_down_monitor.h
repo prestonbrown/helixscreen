@@ -17,12 +17,13 @@ namespace helix {
  * Main thread only. step() is called from the app's periodic tick with the
  * client's connection state. Once the connection has been down for
  * kProbeAfterMs it gathers evidence off the UI thread every kProbeIntervalMs,
- * classifies it (moonraker_liveness::classify) and publishes the verdict through
+ * classifies it (moonraker_liveness::classify) and, once kConfirmProbes probes
+ * in a row agree, publishes the verdict through
  * moonraker_liveness::set_current_verdict(), which the connection-failed prompt
  * reads. The client escalates an outage to that prompt after 60 s; when the
  * verdict turns NotRunning or NotRunningRemote after that (state FAILED), the
- * monitor asks for the prompt itself. A restored connection clears the verdict
- * and closes the prompt.
+ * monitor asks for the prompt itself, unless the user closed it during this
+ * outage. A restored connection clears the verdict and closes the prompt.
  */
 class MoonrakerDownMonitor {
   public:
@@ -39,6 +40,10 @@ class MoonrakerDownMonitor {
     /// the first prompt already knows the verdict.
     static constexpr uint32_t kProbeAfterMs = 30000;
     static constexpr uint32_t kProbeIntervalMs = 5000;
+    /// Probes in a row that must agree before a verdict changes. A crash-looping
+    /// Moonraker (systemd Restart=always, RestartSec=10) alternates between a
+    /// process and none; without this the prompt would open and close with it.
+    static constexpr int kConfirmProbes = 3;
 
     MoonrakerDownMonitor(ProbeFactory make_probe, Submit submit, Present present);
     ~MoonrakerDownMonitor();
@@ -55,6 +60,8 @@ class MoonrakerDownMonitor {
 
   private:
     void apply(moonraker_liveness::Verdict verdict, ConnectionState state);
+    void on_probe(moonraker_liveness::Verdict probed);
+    void present_unless_closed();
 
     ProbeFactory make_probe_;
     Submit submit_;
@@ -66,6 +73,8 @@ class MoonrakerDownMonitor {
     bool probe_in_flight_ = false;
     ConnectionState last_state_ = ConnectionState::DISCONNECTED;
     moonraker_liveness::Verdict verdict_ = moonraker_liveness::Verdict::Unknown;
+    moonraker_liveness::Verdict candidate_ = moonraker_liveness::Verdict::Unknown;
+    int candidate_count_ = 0;
     AsyncLifetimeGuard lifetime_;
 };
 

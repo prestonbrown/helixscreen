@@ -4617,6 +4617,7 @@
   <translation tag="Your completed prints will appear here" pl="Tu pojawią się zakończone wydruki"/>
   <translation tag="Your filament system" pl="Twój system filamentu"/>
   <translation tag="Your files" pl="Twoje pliki"/>
+  <translation tag="Your print keeps running." pl="Wydruk trwa dalej."/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." pl="Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać."/>
   <translation tag="Your printer at a glance" pl="Twoja drukarka w skrócie"/>
   <translation tag="Your printer has an automatic filament changer" pl="Twoja drukarka ma automatyczny zmieniacz filamentu"/>

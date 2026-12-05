@@ -623,7 +623,7 @@ bool failure_still_current(const std::string& printer_id) {
 /// Returns the dialog, or nullptr when there is nothing to offer.
 lv_obj_t* offer_moved_address(const std::string& title, const std::string& message,
                               const std::optional<DiscoveredPrinter>& moved,
-                              const helix::ui::ConfirmOptions& opts);
+                              const helix::ui::ConfirmOptions& opts, uint64_t generation);
 
 /// The connection-failed prompt on screen, so a changed verdict replaces it and a
 /// restored connection closes it. Every way the prompt closes clears it: each button
@@ -631,6 +631,9 @@ lv_obj_t* offer_moved_address(const std::string& title, const std::string& messa
 struct OpenPrompt {
     lv_obj_t* dialog = nullptr;
     ConnectionFailedPrompt kind = ConnectionFailedPrompt::Unreachable;
+    /// Which prompt this is: a button or dismissal of an earlier prompt, which can
+    /// run after a later one opened, must not forget the later one.
+    uint64_t generation = 0;
 };
 
 OpenPrompt& open_prompt() {
@@ -638,23 +641,32 @@ OpenPrompt& open_prompt() {
     return p;
 }
 
+uint64_t next_prompt_generation() {
+    static uint64_t generation = 0;
+    return ++generation;
+}
+
 void forget_prompt() {
     open_prompt().dialog = nullptr;
 }
 
-/// @p fn, run after the prompt it belongs to is forgotten.
-helix::SharedCallback<void()> forget_after(std::function<void()> fn) {
-    return [fn = std::move(fn)]() {
-        forget_prompt();
+/// @p fn, run after the prompt of @p generation, if it is still the tracked one, is
+/// forgotten.
+helix::SharedCallback<void()> forget_after(uint64_t generation, std::function<void()> fn) {
+    return [generation, fn = std::move(fn)]() {
+        if (open_prompt().generation == generation) {
+            forget_prompt();
+        }
         if (fn) {
             fn();
         }
     };
 }
 
-void track_prompt(lv_obj_t* dialog, ConnectionFailedPrompt kind) {
+void track_prompt(lv_obj_t* dialog, ConnectionFailedPrompt kind, uint64_t generation) {
     open_prompt().dialog = dialog;
     open_prompt().kind = kind;
+    open_prompt().generation = generation;
 }
 
 /// Close the tracked prompt when it is still on the modal stack.
@@ -697,7 +709,6 @@ ConnectionFailedPrompt current_prompt_kind() {
 }
 
 void restart_moonraker_from_prompt() {
-    helix::moonraker_liveness::note_restart_requested("Restart Moonraker button");
     NOTIFY_INFO("{}", lv_tr("Restarting Moonraker..."));
     helix::moonraker_service::restart_async(
         [](helix::moonraker_service::Outcome outcome, const std::string& detail) {
@@ -750,30 +761,45 @@ void present_connection_failed(const std::string& title, const std::string& mess
         "[ChangeHost] Connection-failed prompt: {} (Moonraker verdict {})", static_cast<int>(kind),
         helix::moonraker_liveness::verdict_name(helix::moonraker_liveness::current_verdict()));
 
+    const uint64_t generation = next_prompt_generation();
     const char* down_title = lv_tr("Moonraker Isn't Running");
+    // Klipper prints from its own virtual SD card, so Moonraker's absence does not
+    // stop a print; the last state the app saw says whether one is running.
+    const bool printing =
+        get_printer_state().print_state().get_print_job_state() == PrintJobState::PRINTING;
+    auto down_message = [printing](const char* text) {
+        std::string m = text;
+        if (printing) {
+            m += "\n\n";
+            m += lv_tr("Your print keeps running.");
+        }
+        return m;
+    };
+    auto closed = [] { helix::moonraker_liveness::note_prompt_closed(); };
     lv_obj_t* dialog = nullptr;
     switch (kind) {
     case ConnectionFailedPrompt::MoonrakerDownRestart: {
         helix::ui::ConfirmOptions opts;
         opts.cancel_text = lv_tr("Close");
-        opts.on_cancel = forget_after({});
-        opts.on_dismiss = forget_after({});
+        opts.on_cancel = forget_after(generation, closed);
+        opts.on_dismiss = forget_after(generation, closed);
+        const std::string message =
+            down_message(lv_tr("Moonraker has stopped on this printer, so HelixScreen cannot "
+                               "reach Klipper. Restart it to reconnect."));
         dialog = helix::ui::modal_confirm(
-            down_title,
-            lv_tr("Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. "
-                  "Restart it to reconnect."),
-            ModalSeverity::Error, lv_tr("Restart Moonraker"),
-            forget_after(restart_moonraker_from_prompt), opts);
+            down_title, message.c_str(), ModalSeverity::Error, lv_tr("Restart Moonraker"),
+            forget_after(generation, restart_moonraker_from_prompt), opts);
         break;
     }
     case ConnectionFailedPrompt::MoonrakerDownNoRestart: {
         helix::ui::AlertOptions opts;
-        opts.on_dismiss = forget_after({});
-        dialog = helix::ui::modal_alert(
-            down_title,
+        opts.on_dismiss = forget_after(generation, closed);
+        const std::string message = down_message(
             lv_tr("Moonraker has stopped on this printer, and HelixScreen has no way to restart "
-                  "it here. Turn the printer off and on again to restart it."),
-            ModalSeverity::Error, lv_tr("Reconnect"), forget_after(reconnect_client), opts);
+                  "it here. Turn the printer off and on again to restart it."));
+        dialog = helix::ui::modal_alert(down_title, message.c_str(), ModalSeverity::Error,
+                                        lv_tr("Reconnect"),
+                                        forget_after(generation, reconnect_client), opts);
         break;
     }
     case ConnectionFailedPrompt::Unreachable:
@@ -784,10 +810,10 @@ void present_connection_failed(const std::string& title, const std::string& mess
         // that did not start. Retrying those services is the meaningful action.
         if (configured_host_is_local()) {
             helix::ui::AlertOptions opts;
-            opts.on_dismiss = forget_after({});
-            dialog =
-                helix::ui::modal_alert(title.c_str(), message.c_str(), ModalSeverity::Error,
-                                       lv_tr("Reconnect"), forget_after(reconnect_client), opts);
+            opts.on_dismiss = forget_after(generation, {});
+            dialog = helix::ui::modal_alert(title.c_str(), message.c_str(), ModalSeverity::Error,
+                                            lv_tr("Reconnect"),
+                                            forget_after(generation, reconnect_client), opts);
             break;
         }
         std::string shown_title = title;
@@ -806,21 +832,21 @@ void present_connection_failed(const std::string& title, const std::string& mess
         // This prompt closes itself the moment this returns, so the host
         // form is never left stacked over a live error modal whose
         // buttons stay pressable behind it.
-        opts.on_cancel = forget_after([] { show_change_host_modal(); });
+        opts.on_cancel = forget_after(generation, [] { show_change_host_modal(); });
         opts.cancel_text = lv_tr("Change Address");
-        opts.on_dismiss = forget_after({});
+        opts.on_dismiss = forget_after(generation, {});
 
-        dialog = offer_moved_address(shown_title, shown_message, moved, opts);
+        dialog = offer_moved_address(shown_title, shown_message, moved, opts, generation);
         if (!dialog) {
             dialog = helix::ui::modal_confirm(shown_title.c_str(), shown_message.c_str(),
                                               ModalSeverity::Error, lv_tr("Reconnect"),
-                                              forget_after(reconnect_client), opts);
+                                              forget_after(generation, reconnect_client), opts);
         }
         break;
     }
     }
     if (dialog) {
-        track_prompt(dialog, kind);
+        track_prompt(dialog, kind, generation);
     }
 }
 
@@ -909,7 +935,7 @@ namespace {
 
 lv_obj_t* offer_moved_address(const std::string& title, const std::string& message,
                               const std::optional<DiscoveredPrinter>& moved,
-                              const helix::ui::ConfirmOptions& opts) {
+                              const helix::ui::ConfirmOptions& opts, uint64_t generation) {
     // Offered, never adopted silently: a hostname is not unique, and a lookalike printer
     // answering while this one is off would otherwise take its jobs.
     if (!moved) {
@@ -933,7 +959,8 @@ lv_obj_t* offer_moved_address(const std::string& title, const std::string& messa
                                 [] { retarget_printer_connection(); });
     };
     return helix::ui::modal_confirm(title.c_str(), body.c_str(), ModalSeverity::Error,
-                                    lv_tr("Use New Address"), forget_after(use_new), opts);
+                                    lv_tr("Use New Address"), forget_after(generation, use_new),
+                                    opts);
 }
 
 std::string normalized_hostname(std::string name) {
@@ -1068,7 +1095,7 @@ namespace {
 
 lv_obj_t* offer_moved_address(const std::string&, const std::string&,
                               const std::optional<DiscoveredPrinter>&,
-                              const helix::ui::ConfirmOptions&) {
+                              const helix::ui::ConfirmOptions&, uint64_t) {
     return nullptr;
 }
 

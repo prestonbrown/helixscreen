@@ -4994,6 +4994,7 @@ translations:
   Your completed prints will appear here: Ihre abgeschlossenen Drucke werden hier
     angezeigt
   Your files: 'Ihre Dateien'
+  Your print keeps running.: 'Ihr Druck läuft weiter.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Ihr Druckstart- oder Druckende-Makro steuert ebenfalls LEDs. Es und die automatische LED-Steuerung können sich gegenseitig überschreiben.'
   Your printer at a glance: Ihr Drucker auf einen Blick
   Your printer has an automatic filament changer: Ihr Drucker hat einen automatischen
