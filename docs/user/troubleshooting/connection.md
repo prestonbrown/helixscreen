@@ -61,7 +61,7 @@ sudo ufw allow 7125/tcp
 
 **What it means:** HelixScreen runs on the printer, and Moonraker, the service it talks to the printer through, has stopped and is not coming back on its own. The usual cause is the printer running out of memory: the system stops a large process to free some, and Moonraker is often the one it picks. HelixScreen shows this after the connection has been down for about a minute, and never in the first few minutes after the printer starts.
 
-**What to do:** tap **Restart Moonraker**. HelixScreen restarts the service and reconnects once it answers. If the dialog offers only **Reconnect**, HelixScreen has no way to restart Moonraker on this printer (Adventurer 5M and AD5X firmwares): turn the printer off and on again.
+**What to do:** tap **Restart Moonraker**. HelixScreen restarts the service and reconnects once it answers. If the dialog offers only **Reconnect**, HelixScreen has no way to restart Moonraker on this printer (Adventurer 5M and AD5X firmwares, a Snapmaker U1 whose HelixScreen comes with the Extended Firmware, or a system that does not allow it): turn the printer off and on again.
 
 When HelixScreen runs on a different machine from the printer, the same title means that machine answered but nothing listens on Moonraker's port. HelixScreen cannot restart a service on another machine, so restart Moonraker there (from Mainsail or Fluidd, `sudo systemctl restart moonraker` over SSH) or turn the printer off and on again.
 

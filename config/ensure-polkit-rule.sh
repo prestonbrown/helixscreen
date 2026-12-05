@@ -18,7 +18,7 @@
 #            required". Rewritten whenever its content differs, which repairs
 #            a changed service user. A root user gets none, and any left by an
 #            earlier non-root user is removed.
-#   moonraker  restart and start of moonraker.service, and nothing else, for
+#   moonraker  restart of moonraker.service, and nothing else, for
 #            bin/helix-moonraker-service.sh when Moonraker on this host has
 #            died. polkit >= 0.106 only: a .pkla cannot name a unit, and a
 #            grant over every unit is more than the screen needs. Managed like
@@ -176,7 +176,7 @@ ensure_moonraker_rule() {
 polkit.addRule(function(action, subject) {
     if (action.id === \"org.freedesktop.systemd1.manage-units\" &&
         action.lookup(\"unit\") === \"moonraker.service\" &&
-        (action.lookup(\"verb\") === \"restart\" || action.lookup(\"verb\") === \"start\") &&
+        action.lookup(\"verb\") === \"restart\" &&
         subject.user === \"${HELIX_USER}\") {
         return polkit.Result.YES;
     }

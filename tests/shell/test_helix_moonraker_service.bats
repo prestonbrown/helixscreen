@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # scripts/helix-moonraker-service.sh, which helix-screen runs to restart a
-# Moonraker that died on this host. The hook file, the systemd marker and
-# systemctl are temp files and fakes; an "init script" is a fake that logs its
-# arguments. The cases: a hook naming an init script (present, missing), a
-# systemd host with and without moonraker.service, neither, a bad verb, and the
-# init script each shipped platform hook names.
+# Moonraker that died on this host. The hook file, the systemd marker,
+# systemctl, pkcheck, the polkit rule and the user id are temp files and fakes;
+# an "init script" is a fake that logs its arguments. The cases: a hook naming
+# an init script (present, missing, run by a non-root user), a systemd host
+# with and without moonraker.service, as root and as a user polkit allows or
+# refuses, neither, a bad verb, and the init script each shipped hook names.
 
 setup() {
     load helpers
@@ -20,6 +21,9 @@ setup() {
     export HELIX_HOOKS_FILE="$BATS_TEST_TMPDIR/hooks.sh"
     export HELIX_SYSTEMD_RUN_DIR="$BATS_TEST_TMPDIR/run-systemd"
     export HELIX_SYSTEMCTL="$BATS_TEST_TMPDIR/systemctl"
+    export HELIX_PKCHECK="$BATS_TEST_TMPDIR/pkcheck"
+    export HELIX_POLKIT_RULE="$BATS_TEST_TMPDIR/49-helixscreen-moonraker.rules"
+    export HELIX_EUID=0
 
     INIT="$BATS_TEST_TMPDIR/S61moonraker"
     printf '#!/bin/sh\necho "init $*" >> "$CALLS"\n' > "$INIT"
@@ -34,6 +38,12 @@ fake_systemctl() {
     printf '#!/bin/sh\ncase "$1" in cat) exit %s ;; esac\necho "systemctl $*" >> "$CALLS"\n' \
         "$cat_rc" > "$HELIX_SYSTEMCTL"
     chmod +x "$HELIX_SYSTEMCTL"
+}
+
+# A pkcheck that answers @1 (0 allowed, 1 refused) and logs its arguments.
+fake_pkcheck() {
+    printf '#!/bin/sh\necho "pkcheck $*" >> "$CALLS"\nexit %s\n' "$1" > "$HELIX_PKCHECK"
+    chmod +x "$HELIX_PKCHECK"
 }
 
 hook_naming() {
@@ -71,6 +81,42 @@ hook_naming() {
     run sh "$SCRIPT" restart
     [ "$status" -eq 0 ]
     [ "$(cat "$CALLS")" = "systemctl --no-ask-password restart moonraker.service" ]
+}
+
+@test "an init script run by a user who is not root: no known way, nothing run" {
+    hook_naming "$INIT"
+    export HELIX_EUID=1000
+    run sh "$SCRIPT" check
+    [ "$status" -eq 3 ]
+    contains "needs root" "$output"
+    run sh "$SCRIPT" restart
+    [ "$status" -eq 3 ]
+    [ ! -s "$CALLS" ]
+}
+
+@test "systemd as a user: polkit's answer decides, through pkcheck or else the rule file" {
+    mkdir -p "$HELIX_SYSTEMD_RUN_DIR"
+    fake_systemctl unit
+    export HELIX_EUID=1000
+
+    fake_pkcheck 0
+    run sh "$SCRIPT" check
+    [ "$status" -eq 0 ]
+    contains "--detail unit moonraker.service --detail verb restart" "$(cat "$CALLS")"
+
+    fake_pkcheck 1
+    : > "$HELIX_POLKIT_RULE" # pkcheck, where it exists, outranks the file
+    run sh "$SCRIPT" restart
+    [ "$status" -eq 3 ]
+    contains "polkit does not let" "$output"
+    [ -z "$(grep '^systemctl' "$CALLS")" ]
+
+    rm -f "$HELIX_PKCHECK"
+    run sh "$SCRIPT" check
+    [ "$status" -eq 0 ]
+    rm -f "$HELIX_POLKIT_RULE"
+    run sh "$SCRIPT" check
+    [ "$status" -eq 3 ]
 }
 
 @test "systemd without a moonraker.service unit: no known way" {

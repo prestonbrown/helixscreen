@@ -776,7 +776,7 @@ console.log(out.join(","));
     [ "$output" = "yes,yes,,," ]
 }
 
-@test "ensure-polkit-rule: moonraker .rules grants only restart and start of moonraker.service to its user" {
+@test "ensure-polkit-rule: moonraker .rules grants only restart of moonraker.service to its user" {
     command -v node >/dev/null 2>&1 || skip "node not installed"
     mkdir -p "$HELIX_POLKIT_DIR/rules.d"
     _run_ensure pbrown
@@ -800,7 +800,7 @@ const out = [
 console.log(out.join(","));
 ' "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
     [ "$status" -eq 0 ]
-    [ "$output" = "yes,yes,,,," ]
+    [ "$output" = "yes,,,,," ]
 }
 
 @test "ensure-polkit-rule: no moonraker rule where only .pkla works, and root gets none" {
