@@ -1813,6 +1813,7 @@
   <translation tag="High Water Mark" pl="Najwyższy poziom"/>
   <translation tag="Hold anywhere to cancel" pl="Przytrzymaj gdziekolwiek, aby anulować"/>
   <translation tag="Hold slicer prints that do not fit" pl="Wstrzymuj wydruki ze slicera, które się nie mieszczą"/>
+  <translation tag="Hold to stop" pl="Przytrzymaj, aby zatrzymać"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." pl="Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem."/>
   <translation tag="Holding nozzle at {}°C to purge previous filament." pl="Dysza utrzymywana w {}°C, aby wypłukać poprzedni filament."/>
   <translation tag="Home" pl="Start"/>

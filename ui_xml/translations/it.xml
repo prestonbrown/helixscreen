@@ -1771,6 +1771,7 @@
   <translation tag="High Water Mark" it="Picco massimo"/>
   <translation tag="Hold anywhere to cancel" it="Tieni premuto ovunque per annullare"/>
   <translation tag="Hold slicer prints that do not fit" it="Trattieni le stampe dello slicer non adatte"/>
+  <translation tag="Hold to stop" it="Tieni premuto per fermare"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." it="Tieni {} completamente sulla testina. Il fermo si blocca e diventa lo strumento montato."/>
   <translation tag="Holding nozzle at {}°C to purge previous filament." it="Mantenimento ugello a {}°C per spurgare il filamento precedente."/>
   <translation tag="Home" it="Home"/>

@@ -3710,6 +3710,8 @@
     "edit_spool_size_small",
     "edit_spool_size_tiny",
     "elevated_bg",
+    "estop_btn_size",
+    "estop_ring_size",
     "fan_arc_size",
     "fan_arc_size_large",
     "fan_arc_size_medium",

@@ -15,6 +15,10 @@
 // and deinit_subjects(), never a klippy READY through the observer, and the
 // observer tests that do deliver READY assert on recovery_reason_ rather than
 // on the latch.
+//
+// A user-initiated restart's window holds a fault the same way: a Restart
+// Klipper into a persistent ERROR, whose STARTUP Klippy never reported, shows
+// the recovery dialog when the window closes.
 
 #include "ui_emergency_stop.h"
 #include "ui_update_queue.h"
@@ -25,12 +29,104 @@
 #include "printer_state.h"
 
 #include <lvgl.h>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
 namespace {
 using Access = EmergencyStopOverlayTestAccess;
+
+/// How many recovery dialogs are up on the active screen.
+int recovery_cards() {
+    int count = 0;
+    lv_obj_tree_walk(
+        lv_screen_active(),
+        [](lv_obj_t* obj, void* user) {
+            const char* name = lv_obj_get_name(obj);
+            if (name && std::string(name) == "klipper_recovery_card") {
+                ++*static_cast<int*>(user);
+            }
+            return LV_OBJ_TREE_WALK_NEXT;
+        },
+        &count);
+    return count;
+}
+
+/// A printer that was READY, with the recovery dialog's Restart Klipper in flight.
+void restart_from_ready(EmergencyStopOverlay& estop, helix::PrinterState& state) {
+    Access::reset_recovery_reason(estop);
+    Access::reset_suppression(estop);
+    Access::reset_pending_recovery_reason(estop);
+    Access::set_restart_in_progress(estop, false);
+    estop.create();
+    // Burns the observer's first-fire skip on a state that shows nothing.
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(recovery_cards() == 0);
+    Access::set_restart_in_progress(estop, true);
+}
+
+void tear_down(EmergencyStopOverlay& estop) {
+    estop.deinit_subjects();
+    Access::reset_recovery_reason(estop);
+    Access::reset_suppression(estop);
+    Access::reset_pending_recovery_reason(estop);
+    Access::set_restart_in_progress(estop, false);
+    helix::ui::UpdateQueue::instance().drain();
+}
 } // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A restart that comes back into ERROR with no STARTUP shows the dialog once",
+                 "[recovery][restart_in_flight]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    estop.init(state(), api());
+    restart_from_ready(estop, state());
+
+    // Klippy is back in its persistent fault; the STARTUP between was never
+    // published, so nothing marks this ERROR as where the restart landed.
+    state().set_klippy_state_sync(helix::KlippyState::ERROR);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(recovery_cards() == 0); // still inside the restart window
+
+    lv_tick_inc(recovery_suppression::kRestartFlagTimeout);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::ERROR);
+    CHECK(recovery_cards() == 1);
+
+    // Nothing is left behind to raise a second one.
+    lv_tick_inc(recovery_suppression::kRestartFlagTimeout);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(recovery_cards() == 1);
+
+    tear_down(estop);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A restart that comes back READY shows no dialog",
+                 "[recovery][restart_in_flight]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    estop.init(state(), api());
+    restart_from_ready(estop, state());
+
+    // The shutdown a restart passes on its way down, then Klipper is back.
+    state().set_klippy_state_sync(helix::KlippyState::SHUTDOWN);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+    state().set_klippy_state_sync(helix::KlippyState::READY);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+
+    lv_tick_inc(recovery_suppression::kRestartFlagTimeout);
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::NONE);
+    CHECK(recovery_cards() == 0);
+
+    tear_down(estop);
+}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A klippy READY drops the shutdown the window was holding",
                  "[recovery][suppress][1345]") {

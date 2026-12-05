@@ -101,6 +101,11 @@ static constexpr uint32_t kRestartFlagTimeout = EXTRA;
  */
 class EmergencyStopOverlay {
   public:
+    /// How long the lock screen's E-Stop must be held before it fires. A locked
+    /// screen guards against stray touches, and a confirmation dialog would open
+    /// behind the lock layer, so the hold is the confirmation.
+    static constexpr uint32_t kLockEstopHoldMs = 2000;
+
     /**
      * @brief Get singleton instance
      * @return Reference to the global EmergencyStopOverlay instance
@@ -280,8 +285,9 @@ class EmergencyStopOverlay {
     // thread. Plain uint32_t here was a data race.
     std::atomic<uint32_t> suppress_recovery_until_{0};
 
-    // The recovery reason held back by an active suppression window, so the
-    // window can hand it back when it expires instead of dropping it.
+    // The recovery reason held back by an expected-restart window (suppression
+    // or a user-initiated restart), so the window can hand it back when it ends
+    // instead of dropping it. A klippy READY empties it.
     //
     // Both producers of the dialog are edge- or event-driven: the klippy_state
     // observer fires on a transition and MoonrakerEventRoute::RecoveryShutdown
@@ -322,6 +328,12 @@ class EmergencyStopOverlay {
     char recovery_code_buf_[64]{};
     lv_subject_t recovery_has_code_{}; // 1=code present, 0=none (hides the label)
 
+    // Lock screen E-Stop hold: 0-100 percent of kLockEstopHoldMs, 0 when not held.
+    lv_subject_t lock_estop_hold_progress_{};
+    // Main thread only, touched by the lock screen E-Stop's press events.
+    bool lock_hold_armed_ = false;
+    uint32_t lock_hold_start_tick_ = 0;
+
     bool subjects_initialized_ = false;
 
     // RAII subject manager for automatic cleanup
@@ -336,6 +348,10 @@ class EmergencyStopOverlay {
     // Event handlers
     void handle_click();
     void execute_emergency_stop();
+    void begin_lock_hold();
+    /// Advances the hold's fill; true when it completed and fired the stop.
+    bool advance_lock_hold();
+    void reset_lock_hold();
     void confirm_emergency_stop(); ///< Close the confirmation, then stop
     void show_confirmation_dialog();
     void dismiss_confirmation_dialog();
@@ -356,9 +372,13 @@ class EmergencyStopOverlay {
     /// Stop treating a restart as in flight. Safe from any thread.
     void end_restart_window();
 
-    /// Arm the one-shot re-check for the current suppression deadline, and reset
+    /// Arm the one-shot re-check for when the expected-restart windows close, and reset
     /// the decline budget. Main thread only - it calls lv_timer_create().
     void arm_recovery_recheck();
+
+    /// Milliseconds until both expected-restart windows (the suppression window
+    /// and the user-initiated restart) have closed; 0 when neither is open.
+    uint32_t expected_restart_remaining_ms() const;
 
     /// Arm the one-shot re-check a fixed delay from now, leaving the decline
     /// budget alone. The retry half of arm_recovery_recheck(), which cannot use
@@ -412,7 +432,9 @@ class EmergencyStopOverlay {
   private:
     // Static callbacks
     static void emergency_stop_clicked(lv_event_t* e);
-    static void lock_screen_estop_clicked(lv_event_t* e);
+    static void lock_screen_estop_pressed(lv_event_t* e);
+    static void lock_screen_estop_pressing(lv_event_t* e);
+    static void lock_screen_estop_released(lv_event_t* e);
     static void estop_dialog_cancel_clicked(lv_event_t* e);
     static void estop_dialog_confirm_clicked(lv_event_t* e);
     static void recovery_restart_klipper_clicked(lv_event_t* e);
