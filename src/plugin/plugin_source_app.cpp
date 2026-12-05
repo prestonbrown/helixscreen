@@ -40,6 +40,14 @@ bool is_plugin_filelist_change(const json& msg) {
     return (it != payload->end() && in_root(*it)) || (src != payload->end() && in_root(*src));
 }
 
+bool is_update_manager_finish(const json& msg) {
+    const json* payload = helix::json_util::notification_payload(msg);
+    if (!payload || !payload->is_object())
+        return false;
+    const json* complete = helix::json_util::find_member(*payload, "complete");
+    return complete && complete->is_boolean() && complete->get<bool>();
+}
+
 namespace {
 
 /// A plugin holds a few folders. The cap bounds a pathological tree or a symlink cycle.
