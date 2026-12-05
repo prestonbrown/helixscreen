@@ -123,7 +123,7 @@ template <typename Entries> auto* entry_named(Entries& entries, const std::strin
 
 ProbeSensorConfig config_of(const SensorEntry& entry) {
     ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
-    config.role = static_cast<ProbeSensorRole>(entry.role);
+    config.role = role_of<ProbeSensorRole>(entry);
     config.enabled = entry.enabled;
     return config;
 }
@@ -426,14 +426,12 @@ bool ProbeSensorManager::parse_status(const nlohmann::json& status) {
 
 const ProbeSensorState* ProbeSensorManager::z_probe_reading_locked() const {
     static const ProbeSensorState kNoReading;
-    for (const auto& entry : entries_locked()) {
-        if (entry.role != kZProbe || !entry.enabled || !entry.available) {
-            continue;
-        }
-        const auto reading = readings_.find(entry.klipper_name);
-        return reading != readings_.end() ? &reading->second : &kNoReading;
+    const SensorEntry* entry = active_entry_locked();
+    if (entry == nullptr || !entry->enabled || !entry->available) {
+        return nullptr;
     }
-    return nullptr;
+    const auto reading = readings_.find(entry->klipper_name);
+    return reading != readings_.end() ? &reading->second : &kNoReading;
 }
 
 void ProbeSensorManager::register_subjects(SubjectManager& subjects) {
@@ -465,21 +463,29 @@ std::vector<ProbeSensorConfig> ProbeSensorManager::get_sensors() const {
     return out;
 }
 
-std::optional<ProbeSensorConfig> ProbeSensorManager::active_probe() const {
-    std::lock_guard<std::recursive_mutex> lock(mutex());
+const SensorEntry* ProbeSensorManager::active_entry_locked() const {
     const auto& all = entries_locked();
     for (const auto& entry : all) {
         if (entry.role == kZProbe && entry.enabled) {
-            return config_of(entry);
+            return &entry;
         }
     }
-    if (const SensorEntry* owner = entry_named(all, probe_object_owner_)) {
-        return config_of(*owner);
+    // A none the user chose keeps a probe from being picked by default; a stored
+    // none the user never set does not.
+    const SensorEntry* owner = entry_named(all, probe_object_owner_);
+    if (owner != nullptr && !owner->role_user_set) {
+        return owner;
     }
-    if (all.size() == 1) {
-        return config_of(all.front());
+    if (all.size() == 1 && !all.front().role_user_set) {
+        return &all.front();
     }
-    return std::nullopt;
+    return nullptr;
+}
+
+std::optional<ProbeSensorConfig> ProbeSensorManager::active_probe() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    const SensorEntry* entry = active_entry_locked();
+    return entry != nullptr ? std::optional<ProbeSensorConfig>(config_of(*entry)) : std::nullopt;
 }
 
 float ProbeSensorManager::get_z_offset() const {
