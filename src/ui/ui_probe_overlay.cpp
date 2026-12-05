@@ -186,13 +186,11 @@ void ui_probe_overlay_register_callbacks() {
          [](lv_event_t* /*e*/) { get_global_probe_overlay().handle_zoffset_cal(); }},
         {"on_eddy_drive_current",
          [](lv_event_t* /*e*/) {
-             auto& mgr = ProbeSensorManager::instance();
-             for (const auto& s : mgr.get_sensors()) {
-                 if (s.type == ProbeSensorType::EDDY_CURRENT) {
-                     std::string cmd = "LDC_CALIBRATE_DRIVE_CURRENT CHIP=" + s.sensor_name;
-                     send_probe_gcode(cmd.c_str(), "Eddy Drive Current Cal");
-                     return;
-                 }
+             const auto probe = ProbeSensorManager::instance().active_probe();
+             if (probe && probe->type == ProbeSensorType::EDDY_CURRENT) {
+                 std::string cmd = "LDC_CALIBRATE_DRIVE_CURRENT CHIP=" + probe->sensor_name;
+                 send_probe_gcode(cmd.c_str(), "Eddy Drive Current Cal");
+                 return;
              }
              spdlog::warn("[Probe] No eddy current sensor found for drive current cal");
          }},
@@ -370,9 +368,9 @@ void ProbeOverlay::set_api(IMoonrakerAPI* api) {
 
 void ProbeOverlay::update_display_subjects() {
     auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
+    const auto probe = mgr.active_probe();
 
-    if (sensors.empty()) {
+    if (!probe) {
         snprintf(probe_display_name_buf_, sizeof(probe_display_name_buf_), "No Probe Detected");
         lv_subject_copy_string(&probe_display_name_, probe_display_name_buf_);
         lv_subject_copy_string(&probe_type_label_, "");
@@ -382,8 +380,7 @@ void ProbeOverlay::update_display_subjects() {
         return;
     }
 
-    // Use first sensor (primary probe)
-    const auto& sensor = sensors[0];
+    const auto& sensor = *probe;
     std::string display_name = probe_type_to_display_string(sensor.type);
     snprintf(probe_display_name_buf_, sizeof(probe_display_name_buf_), "%s", display_name.c_str());
     lv_subject_copy_string(&probe_display_name_, probe_display_name_buf_);
@@ -487,15 +484,14 @@ void ProbeOverlay::load_type_panel() {
     // Clear existing type panel children
     lv_obj_clean(type_panel_container_);
 
-    auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
+    const auto probe = ProbeSensorManager::instance().active_probe();
 
-    if (sensors.empty()) {
+    if (!probe) {
         spdlog::debug("[Probe] No sensors, skipping type panel load");
         return;
     }
 
-    const auto& sensor = sensors[0];
+    const auto& sensor = *probe;
     const char* component = nullptr;
 
     switch (sensor.type) {
@@ -844,12 +840,11 @@ std::string probe_config_display_value(const std::string& key, const std::string
 } // namespace helix::ui
 
 std::string ProbeOverlay::get_probe_config_section() const {
-    auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
-    if (sensors.empty())
+    const auto probe = ProbeSensorManager::instance().active_probe();
+    if (!probe)
         return "probe";
 
-    switch (sensors[0].type) {
+    switch (probe->type) {
     case ProbeSensorType::BLTOUCH:
         return "bltouch";
     case ProbeSensorType::SMART_EFFECTOR:
