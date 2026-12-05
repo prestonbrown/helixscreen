@@ -2421,6 +2421,7 @@
   <translation tag="High-temp" ru="Высокотемп."/>
   <translation tag="Hold anywhere to cancel" ru="Удерживайте в любом месте для отмены"/>
   <translation tag="Hold slicer prints that do not fit" ru="Задерживать печать из слайсера, если файл не подходит"/>
+  <translation tag="Hold to stop" ru="Удерживайте для остановки"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." ru="Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом."/>
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
   <translation tag="Holds temperature better when the fan changes · +3 min" ru="Лучше держит температуру при смене оборотов вентилятора · +3 мин"/>

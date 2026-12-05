@@ -16,6 +16,9 @@
          PIN pad, so the touch target is the one dimension that must not shrink.
          The card reflows instead — see the card_* styles below. -->
     <px name="lock_btn_height" value="52"/>
+    <!-- E-Stop button, and the hold ring drawn around it -->
+    <px name="estop_btn_size" value="56"/>
+    <px name="estop_ring_size" value="72"/>
   </consts>
 
   <styles>
@@ -52,14 +55,38 @@
         width="100%" height="100%" style_bg_color="#screen_bg" style_bg_opa="230" style_border_width="0"
         style_pad_all="0" style_radius="0" scrollable="false" clickable="true">
 
-    <!-- E-Stop FAB — top-right, only visible while printing -->
-    <lv_button name="estop_fab"
-               width="56" height="56" style_radius="99" style_bg_color="#danger" style_pad_all="0" align="top_right"
-               x="-16" y="16">
+    <!-- E-Stop — top-right, only visible while printing. It fires after a hold,
+         with the ring filling meanwhile, so a stray tap on a locked screen stops
+         nothing. -->
+    <lv_obj name="estop_hold_group"
+            width="content" height="content" align="top_right" x="-8" y="8" flex_flow="column"
+            style_flex_cross_place="center" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+            style_border_width="0" scrollable="false">
       <bind_flag_if_eq subject="estop_visible" flag="hidden" ref_value="0"/>
-      <icon src="power" size="md" variant="primary" align="center"/>
-      <event_cb trigger="clicked" callback="lock_screen_estop_clicked"/>
-    </lv_button>
+      <!-- A lock screen torn down mid-hold leaves no fill for the next one. -->
+      <event_cb trigger="delete" callback="lock_screen_estop_released"/>
+      <lv_obj name="estop_ring_stack"
+              width="#estop_ring_size" height="#estop_ring_size" style_pad_all="0" style_bg_opa="0"
+              style_border_width="0" scrollable="false">
+        <helix_progress_arc name="estop_hold_ring"
+                            width="100%" height="100%" align="center" bind_value="lock_estop_hold_progress"
+                            bg_start_angle="270" bg_end_angle="269" start_angle="270" end_angle="270"
+                            style_arc_width="#space_xs" style_arc_width-indicator="#space_xs"
+                            style_arc_color-indicator="#danger">
+          <bind_flag_if_eq subject="lock_estop_hold_progress" flag="hidden" ref_value="0"/>
+        </helix_progress_arc>
+        <lv_button name="estop_fab"
+                   width="#estop_btn_size" height="#estop_btn_size" style_radius="99" style_bg_color="#danger"
+                   style_pad_all="0" align="center">
+          <icon src="power" size="md" variant="primary" align="center"/>
+          <event_cb trigger="pressed" callback="lock_screen_estop_pressed"/>
+          <event_cb trigger="pressing" callback="lock_screen_estop_pressing"/>
+          <event_cb trigger="released" callback="lock_screen_estop_released"/>
+          <event_cb trigger="press_lost" callback="lock_screen_estop_released"/>
+        </lv_button>
+      </lv_obj>
+      <text_small name="estop_hold_hint" text="Hold to stop" style_text_align="center"/>
+    </lv_obj>
 
     <!-- Centered card containing PIN entry UI.
          width + flex_flow come from card_compact / card_stacked. -->
