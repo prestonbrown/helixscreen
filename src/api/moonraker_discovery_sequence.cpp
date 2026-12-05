@@ -647,6 +647,7 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                 // exit. The main thread publishes, and decides there whether a
                 // newer detection or a teardown has superseded this result.
                 helix::ui::queue_update(
+                    "MoonrakerDiscoverySequence::publish_webcams",
                     [cams = std::move(cams), generation, current = std::move(current)]() mutable {
                         if (current->load() != generation) {
                             spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
