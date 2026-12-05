@@ -285,8 +285,9 @@ class EmergencyStopOverlay {
     // thread. Plain uint32_t here was a data race.
     std::atomic<uint32_t> suppress_recovery_until_{0};
 
-    // The recovery reason held back by an active suppression window, so the
-    // window can hand it back when it expires instead of dropping it.
+    // The recovery reason held back by an expected-restart window (suppression
+    // or a user-initiated restart), so the window can hand it back when it ends
+    // instead of dropping it. A klippy READY empties it.
     //
     // Both producers of the dialog are edge- or event-driven: the klippy_state
     // observer fires on a transition and MoonrakerEventRoute::RecoveryShutdown
@@ -371,9 +372,13 @@ class EmergencyStopOverlay {
     /// Stop treating a restart as in flight. Safe from any thread.
     void end_restart_window();
 
-    /// Arm the one-shot re-check for the current suppression deadline, and reset
+    /// Arm the one-shot re-check for when the expected-restart windows close, and reset
     /// the decline budget. Main thread only - it calls lv_timer_create().
     void arm_recovery_recheck();
+
+    /// Milliseconds until both expected-restart windows (the suppression window
+    /// and the user-initiated restart) have closed; 0 when neither is open.
+    uint32_t expected_restart_remaining_ms() const;
 
     /// Arm the one-shot re-check a fixed delay from now, leaving the decline
     /// budget alone. The retry half of arm_recovery_recheck(), which cannot use

@@ -25,6 +25,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 using namespace helix;
 
 namespace {
@@ -606,13 +608,17 @@ void EmergencyStopOverlay::show_recovery_for(RecoveryReason reason) {
     // deadline is atomic and a suppressed event should cost nothing — an
     // intentional restart bursts these, and queueing each one only to drop it
     // later is waste.
-    if (is_recovery_suppressed()) {
-        spdlog::info("[KlipperRecovery] Suppressing recovery dialog (suppression active)");
+    if (is_expected_restart()) {
+        spdlog::info("[KlipperRecovery] Holding {} until the expected restart ends",
+                     recovery_reason_str(reason));
         // Held back, not dropped. Both producers of this dialog fire once on an
         // edge, so a shutdown that lands inside the window has no second chance
         // to announce itself - without the latch and the re-check below, an
         // intentional-restart window that happens to cover a real, permanent
-        // shutdown removes the dialog for good rather than delaying it.
+        // shutdown removes the dialog for good rather than delaying it. The
+        // user-initiated restart window is one of these windows: a restart into
+        // a persistent fault whose STARTUP Klippy never reported is otherwise
+        // indistinguishable from the stop on its way down.
         pending_recovery_reason_.store(static_cast<int>(reason), std::memory_order_relaxed);
         helix::ui::queue_update("EmergencyStopOverlay::show_recovery_for",
                                 []() { instance().arm_recovery_recheck(); });
@@ -747,19 +753,26 @@ EmergencyStopOverlay::~EmergencyStopOverlay() {
     cancel_recovery_recheck_timer();
 }
 
-void EmergencyStopOverlay::arm_recovery_recheck() {
-    const uint32_t deadline = suppress_recovery_until_.load(std::memory_order_relaxed);
-    if (deadline == 0) {
-        return;
+uint32_t EmergencyStopOverlay::expected_restart_remaining_ms() const {
+    // deadline_pending() owns the wraparound-safe "is the deadline still ahead
+    // of us" question. When it is, lv_tick_elaps(deadline) is (now - deadline)
+    // in unsigned arithmetic, so negating it gives the remaining ms.
+    uint32_t remaining = 0;
+    for (const std::atomic<uint32_t>* window : {&suppress_recovery_until_, &restart_expires_at_}) {
+        if (deadline_pending(*window)) {
+            const uint32_t deadline = window->load(std::memory_order_relaxed);
+            remaining = std::max(remaining, 0u - lv_tick_elaps(deadline));
+        }
     }
-    // is_recovery_suppressed() already owns the wraparound-safe "is the deadline
-    // still ahead of us" question, so ask it rather than re-deriving the
-    // comparison here and risking the two disagreeing. When it is still ahead,
-    // lv_tick_elaps(deadline) is (now - deadline) in unsigned arithmetic, so
-    // negating it gives the remaining ms; +1 lands the timer strictly past the
-    // deadline rather than exactly on it. When it is already behind us, re-check
-    // on the next tick.
-    const uint32_t delay = is_recovery_suppressed() ? (0u - lv_tick_elaps(deadline)) + 1 : 1;
+    return remaining;
+}
+
+void EmergencyStopOverlay::arm_recovery_recheck() {
+    // +1 lands the timer strictly past the later deadline rather than exactly on
+    // it; with every window already closed, re-check on the next tick. A restart
+    // window can also close before its deadline (its command failed to send), so
+    // a long wait is looked at again every kRecoveryRecheckRetryMs.
+    const uint32_t delay = std::min(expected_restart_remaining_ms() + 1, kRecoveryRecheckRetryMs);
 
     // A window-driven re-check starts the retry budget over: whatever declined
     // the last one has had a whole suppression window to clear.
@@ -790,9 +803,10 @@ void EmergencyStopOverlay::recovery_recheck_cb(lv_timer_t* /*timer*/) {
     // below can re-arm and overwrite it.
     inst.recovery_recheck_timer_ = nullptr;
 
-    if (inst.is_recovery_suppressed()) {
-        // The window was extended while we waited (a chained config write, say).
-        // Follow it rather than reporting a shutdown the user is still expecting.
+    if (inst.is_expected_restart()) {
+        // A window was extended or opened while we waited (a chained config
+        // write, a restart). Follow it rather than reporting a shutdown the user
+        // is still expecting.
         inst.arm_recovery_recheck();
         return;
     }
@@ -805,7 +819,7 @@ void EmergencyStopOverlay::recovery_recheck_cb(lv_timer_t* /*timer*/) {
         return;
     }
 
-    spdlog::info("[KlipperRecovery] Suppression window expired with {} still pending",
+    spdlog::info("[KlipperRecovery] Expected-restart window ended with {} still pending",
                  recovery_reason_str(static_cast<RecoveryReason>(pending)));
     // Already on the main thread: this is an lv_timer callback.
     if (inst.show_recovery_for_main(static_cast<RecoveryReason>(pending))) {
