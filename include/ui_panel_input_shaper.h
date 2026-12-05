@@ -229,6 +229,9 @@ class InputShaperPanel : public OverlayBase {
     void start_calibration(char axis);
     /// Ask the printer for klippy's socket and [resonance_tester] (preview_facts_).
     void query_preview_facts();
+
+    /// The intro's accelerometer line: the [resonance_tester] chip(s), else the sensor count.
+    void refresh_accel_detail();
     /// Start `axis`'s live chart in the MEASURING view when live_sweep_target() allows.
     void begin_axis_preview(char axis);
     /// Stop the live chart's stream and hide its host.

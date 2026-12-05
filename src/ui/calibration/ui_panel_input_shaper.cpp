@@ -872,6 +872,7 @@ void InputShaperPanel::query_preview_facts() {
         *api_, lifetime_.bg_cb("InputShaperPanel::preview_facts",
                                [this](helix::calibration::LiveSweepFacts facts) {
                                    preview_facts_ = std::move(facts);
+                                   refresh_accel_detail();
                                }));
 }
 
@@ -1276,14 +1277,22 @@ void InputShaperPanel::refresh_intro_facts() {
     snprintf(is_intro_caption_buf_, sizeof(is_intro_caption_buf_), "%s", caption.c_str());
     lv_subject_set_string(&is_intro_caption_, is_intro_caption_buf_);
 
-    auto& accels = helix::sensors::AccelSensorManager::instance();
-    std::string detail;
-    const size_t count = accels.sensor_count();
-    if (count > 1) {
-        detail = fmt::format(lv_tr("{} accelerometers"), count);
-    } else if (count == 1) {
-        const auto row = accels.row(0);
-        detail = row.detail.empty() ? row.name : row.detail;
+    refresh_accel_detail();
+}
+
+void InputShaperPanel::refresh_accel_detail() {
+    // The chip(s) Klipper's SHAPER_CALIBRATE records with are the ones named in
+    // [resonance_tester]; any other accelerometer on the printer sits idle.
+    std::string detail = helix::calibration::accel_chips_label(preview_facts_.cfg);
+    if (detail.empty()) {
+        auto& accels = helix::sensors::AccelSensorManager::instance();
+        const size_t count = accels.sensor_count();
+        if (count > 1) {
+            detail = fmt::format(lv_tr("{} accelerometers"), count);
+        } else if (count == 1) {
+            const auto row = accels.row(0);
+            detail = row.detail.empty() ? row.name : row.detail;
+        }
     }
     snprintf(is_accel_detail_buf_, sizeof(is_accel_detail_buf_), "%s", detail.c_str());
     lv_subject_set_string(&is_accel_detail_, is_accel_detail_buf_);

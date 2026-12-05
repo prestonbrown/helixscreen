@@ -226,3 +226,16 @@ TEST_CASE("parse_klippy_uds_address reads /server/config", "[sweep_preview][targ
     // FIXED_TMP_OK: read-only input: a JSON value for the parser
     CHECK(parse_klippy_uds_address(json("/tmp/k")).empty());
 }
+
+TEST_CASE("the intro names the chip the shaper sweeps record with",
+          "[sweep_preview][target][input_shaper][2265]") {
+    // One accel_chip serves both axes.
+    CHECK(accel_chips_label(chips("lis2dw", "", "")) == "lis2dw");
+    // Per-axis chips: both names when they differ, one when they agree.
+    CHECK(accel_chips_label(chips("", "adxl345 x", "adxl345 y")) == "adxl345 x, adxl345 y");
+    CHECK(accel_chips_label(chips("", "adxl345 a", "adxl345 a")) == "adxl345 a");
+    // A per-axis chip wins over accel_chip for its axis.
+    CHECK(accel_chips_label(chips("lis2dw", "adxl345 x", "")) == "adxl345 x, lis2dw");
+    // No chip named: the caller falls back to the sensor count.
+    CHECK(accel_chips_label(chips("", "", "")).empty());
+}
