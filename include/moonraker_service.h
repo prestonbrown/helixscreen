@@ -56,8 +56,9 @@ std::optional<bool> restart_supported();
 void check_support_async(std::function<void(bool supported)> on_done);
 
 /// Run `restart` off the UI thread; @p on_done runs on the main thread with the
-/// outcome and the script's output. A second request while one runs is refused
-/// with Failed.
+/// outcome and the script's output. A Restarted outcome is recorded with
+/// moonraker_liveness::note_restart_requested() before @p on_done runs. A second request while one
+/// runs is refused with Failed.
 void restart_async(std::function<void(Outcome, const std::string& detail)> on_done);
 
 } // namespace helix::moonraker_service

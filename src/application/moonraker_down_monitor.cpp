@@ -37,6 +37,9 @@ void MoonrakerDownMonitor::step(ConnectionState state, uint32_t now_ms) {
         }
         down_ = false;
         probed_ = false;
+        candidate_ = Verdict::Unknown;
+        candidate_count_ = 0;
+        moonraker_liveness::clear_prompt_closed();
         if (verdict_ != Verdict::Unknown) {
             apply(Verdict::Unknown, state);
         }
@@ -62,9 +65,33 @@ void MoonrakerDownMonitor::step(ConnectionState state, uint32_t now_ms) {
                                     if (!down_) {
                                         return; // reconnected while the probe ran
                                     }
-                                    apply(moonraker_liveness::classify(evidence), last_state_);
+                                    on_probe(moonraker_liveness::classify(evidence));
                                 });
     submit_([probe = make_probe_(), done]() mutable { done(probe()); });
+}
+
+void MoonrakerDownMonitor::on_probe(Verdict probed) {
+    if (probed == candidate_) {
+        ++candidate_count_;
+    } else {
+        candidate_ = probed;
+        candidate_count_ = 1;
+    }
+    if (candidate_count_ >= kConfirmProbes) {
+        apply(probed, last_state_);
+    } else if (probed != verdict_) {
+        spdlog::debug("[MoonrakerDownMonitor] Probe says {} ({} of {})",
+                      moonraker_liveness::verdict_name(probed), candidate_count_, kConfirmProbes);
+    }
+}
+
+void MoonrakerDownMonitor::present_unless_closed() {
+    if (moonraker_liveness::prompt_closed()) {
+        spdlog::info(
+            "[MoonrakerDownMonitor] Prompt closed by the user this outage; not showing it");
+        return;
+    }
+    present_(true);
 }
 
 void MoonrakerDownMonitor::apply(Verdict verdict, ConnectionState state) {
@@ -84,7 +111,7 @@ void MoonrakerDownMonitor::apply(Verdict verdict, ConnectionState state) {
             tok.defer("MoonrakerDownMonitor::restart_supported", [this]() {
                 if (present_ && verdict_ == Verdict::NotRunning &&
                     last_state_ == ConnectionState::FAILED) {
-                    present_(true);
+                    present_unless_closed();
                 }
             });
         });
@@ -96,7 +123,7 @@ void MoonrakerDownMonitor::apply(Verdict verdict, ConnectionState state) {
     if (is_down_verdict(verdict)) {
         // Before the client escalates (FAILED), its own prompt carries this verdict.
         if (state == ConnectionState::FAILED) {
-            present_(true);
+            present_unless_closed();
         }
     } else if (is_down_verdict(previous)) {
         present_(false);

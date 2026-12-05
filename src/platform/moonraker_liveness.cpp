@@ -17,6 +17,7 @@ using Clock = std::chrono::steady_clock;
 /// Clock::time_point ticks of the last restart request; 0 means none.
 std::atomic<int64_t> g_restart_requested_at{0};
 std::atomic<int> g_verdict{static_cast<int>(Verdict::Unknown)};
+std::atomic<bool> g_prompt_closed{false};
 
 int64_t now_ticks() {
     // Never 0, so 0 stays free to mean "never requested".
@@ -85,6 +86,19 @@ int64_t ms_since_restart_request() {
     }
     const auto elapsed = Clock::duration(now_ticks() - at);
     return std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
+}
+
+void note_prompt_closed() {
+    g_prompt_closed.store(true, std::memory_order_relaxed);
+    spdlog::info("[MoonrakerLiveness] Moonraker-down prompt closed; not shown again this outage");
+}
+
+bool prompt_closed() {
+    return g_prompt_closed.load(std::memory_order_relaxed);
+}
+
+void clear_prompt_closed() {
+    g_prompt_closed.store(false, std::memory_order_relaxed);
 }
 
 Verdict current_verdict() {

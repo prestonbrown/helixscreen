@@ -63,6 +63,13 @@ void note_restart_requested(const char* why);
 /// Milliseconds since note_restart_requested(), or -1 when it was never called.
 int64_t ms_since_restart_request();
 
+/// The user closed the Moonraker-down prompt during the current outage, so the
+/// outage monitor does not show it again until the connection comes back.
+/// Main thread.
+void note_prompt_closed();
+bool prompt_closed();
+void clear_prompt_closed();
+
 /// The verdict the app holds for the current outage; Unknown while connected.
 /// Written by the outage monitor on the main thread, read by the prompt.
 Verdict current_verdict();
