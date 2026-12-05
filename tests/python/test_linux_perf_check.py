@@ -143,3 +143,13 @@ def test_the_committed_baseline_parses_and_names_known_scenarios():
     data = json.loads(lpc.DEFAULT_BASELINE.read_text())
     assert data["mode"] in ("warn", "enforce")
     assert set(data["instructions"]["scenarios"]) <= set(lpc.SCENARIOS)
+
+
+def test_the_nightly_job_cannot_redden_the_run_while_the_baseline_warns():
+    import yaml
+    data = json.loads(lpc.DEFAULT_BASELINE.read_text())
+    wf = yaml.safe_load((lpc.REPO / ".github" / "workflows" / "nightly.yml").read_text())
+    job = wf["jobs"]["perf-size"]
+    if data["mode"] == "warn":
+        assert job.get("continue-on-error") is True
+        assert job.get("timeout-minutes")

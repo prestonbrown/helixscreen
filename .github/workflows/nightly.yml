@@ -474,6 +474,10 @@ jobs:
     runs-on: ubuntu-22.04
     # Three scenarios under callgrind at about three minutes each, plus setup.
     timeout-minutes: 30
+    # An unmeasurable scenario (exit 2) or a timeout must not redden the run while
+    # tests/perf/linux_baseline.json is in "warn" mode. Drop this line when the mode
+    # leaves "warn": the job is then blocking.
+    continue-on-error: true
 
     steps:
     - name: Checkout repository
