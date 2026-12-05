@@ -408,6 +408,11 @@ class EmergencyStopOverlay {
     /// and the user-initiated restart) have closed; 0 when neither is open.
     uint32_t expected_restart_remaining_ms() const;
 
+    /// The reason a held SHUTDOWN or ERROR should show as, given Klippy's state
+    /// now: NONE when Klippy is READY, the state's own reason when it is SHUTDOWN
+    /// or ERROR, @p latched otherwise (a disconnect, STARTUP, or no report yet).
+    RecoveryReason reason_for_current_state(RecoveryReason latched) const;
+
     /// Arm the one-shot re-check a fixed delay from now, leaving the decline
     /// budget alone. The retry half of arm_recovery_recheck(), which cannot use
     /// the deadline arithmetic: after a decline the window has already expired,
