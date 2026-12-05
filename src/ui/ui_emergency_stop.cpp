@@ -489,6 +489,12 @@ bool EmergencyStopOverlay::advance_lock_hold() {
     if (!lock_hold_armed_) {
         return false;
     }
+    // The job ended under the finger: the button is hidden and an idle printer
+    // has nothing to stop.
+    if (lv_subject_get_int(&estop_visible_) == 0) {
+        reset_lock_hold();
+        return false;
+    }
     const uint32_t held = lv_tick_elaps(lock_hold_start_tick_);
     if (held < kLockEstopHoldMs) {
         lv_subject_set_int(&lock_estop_hold_progress_,
