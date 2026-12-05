@@ -6,6 +6,8 @@
 // answering the driver's commands with the notify deltas the reporter captured, so
 // real discovery builds the production AmsBackendAce on its object path.
 
+#include "moonraker_client_mock_ace.h"
+
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
@@ -50,7 +52,7 @@ bool MoonrakerClientMock::Impl::is_mock_ace() const {
     return effective_mock_ams_env() == "ace";
 }
 
-void MoonrakerClientMock::Impl::init_ace() {
+void MoonrakerClientMock::Impl::AceProUnit::init_ace() {
     std::lock_guard<std::mutex> lock(ace_mutex_);
     // Slots 0-2 are the capture's inventory; slot 3 is an empty bay as the driver
     // saves one (the #1098 saved_variables sample). Tool 0 is seated, and the
@@ -75,7 +77,7 @@ void MoonrakerClientMock::Impl::init_ace() {
                  ace_current_index_);
 }
 
-nlohmann::json MoonrakerClientMock::Impl::ace_manager_json_locked() const {
+nlohmann::json MoonrakerClientMock::Impl::AceProUnit::ace_manager_json_locked() const {
     return {
         {"ace_instances", 1},
         {"current_index", ace_current_index_},
@@ -88,7 +90,7 @@ nlohmann::json MoonrakerClientMock::Impl::ace_manager_json_locked() const {
     };
 }
 
-nlohmann::json MoonrakerClientMock::Impl::ace_instance_json_locked() const {
+nlohmann::json MoonrakerClientMock::Impl::AceProUnit::ace_instance_json_locked() const {
     nlohmann::json slots = nlohmann::json::array();
     for (int i = 0; i < kAceSlots; ++i) {
         const AceMockSlot& slot = ace_slots_[static_cast<size_t>(i)];
@@ -129,8 +131,8 @@ nlohmann::json MoonrakerClientMock::Impl::ace_instance_json_locked() const {
     };
 }
 
-nlohmann::json MoonrakerClientMock::Impl::ace_status_json() const {
-    if (!is_mock_ace()) {
+nlohmann::json MoonrakerClientMock::Impl::AceProUnit::ace_status_json() const {
+    if (!owner_.is_mock_ace()) {
         return nlohmann::json::object();
     }
     std::lock_guard<std::mutex> lock(ace_mutex_);
@@ -140,7 +142,7 @@ nlohmann::json MoonrakerClientMock::Impl::ace_status_json() const {
 }
 
 MoonrakerClientMock::Impl::GcodeResult
-MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
+MoonrakerClientMock::Impl::AceProUnit::gcode_ace(const std::string& gcode) {
     const std::string cmd = gcode.substr(0, gcode.find_first_of(" \t"));
     const bool change = cmd == "ACE_CHANGE_TOOL";
     const bool dry = cmd == "ACE_START_DRYING" || cmd == "ACE_STOP_DRYING";
@@ -151,9 +153,9 @@ MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
     }
     const auto refuse = [this](const std::string& why) -> GcodeResult {
         spdlog::info("[MoonrakerClientMock] ACE mock refused: {}", why);
-        dispatch_gcode_response("!! " + why);
-        std::lock_guard<std::mutex> lock(gcode_error_mutex_);
-        last_gcode_error_ = why;
+        owner_.dispatch_gcode_response("!! " + why);
+        std::lock_guard<std::mutex> lock(owner_.gcode_error_mutex_);
+        owner_.last_gcode_error_ = why;
         return 1;
     };
     // The driver acts on every unit when a dryer command names none; one unit is all
@@ -177,7 +179,7 @@ MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
                 ace_dryer_remain_s_ = 0.0;
             }
         }
-        dispatch_status_update(ace_status_json());
+        owner_.dispatch_status_update(ace_status_json());
         return 0;
     }
 
@@ -211,7 +213,7 @@ MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
                 }
             }
         }
-        dispatch_status_update(ace_status_json());
+        owner_.dispatch_status_update(ace_status_json());
         return 0;
     }
 
@@ -273,7 +275,7 @@ MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
                 ace_toolhead_sensor_ = delta["toolhead_sensor"].get<bool>();
             }
         }
-        dispatch_status_update(frame);
+        owner_.dispatch_status_update(frame);
     };
     const nlohmann::json last = deltas.back();
     deltas.pop_back();
@@ -282,14 +284,14 @@ MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
         steps.emplace_back([apply, delta] { apply(delta); });
     }
     const int target = *tool;
-    play_console_steps(std::move(steps), kAceStepMs, [apply, last, target] {
+    owner_.play_console_steps(std::move(steps), kAceStepMs, [apply, last, target] {
         apply(last);
         spdlog::info("[MoonrakerClientMock] ACE mock: tool {} seated", target);
     });
     return 0;
 }
 
-void MoonrakerClientMock::Impl::service_ace_dryer(double dt_s) {
+void MoonrakerClientMock::Impl::AceProUnit::service_ace_dryer(double dt_s) {
     bool publish = false;
     {
         std::lock_guard<std::mutex> lock(ace_mutex_);
@@ -324,6 +326,23 @@ void MoonrakerClientMock::Impl::service_ace_dryer(double dt_s) {
                        {"temp", instance["temp"]},
                        {"fan_speed", instance["fan_speed"]}}}};
         }
-        dispatch_status_update(frame);
+        owner_.dispatch_status_update(frame);
     }
+}
+
+void MoonrakerClientMock::Impl::init_ace() {
+    ace_->init_ace();
+}
+
+void MoonrakerClientMock::Impl::service_ace_dryer(double dt_s) {
+    ace_->service_ace_dryer(dt_s);
+}
+
+nlohmann::json MoonrakerClientMock::Impl::ace_status_json() const {
+    return ace_->ace_status_json();
+}
+
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_ace(const std::string& gcode) {
+    return ace_->gcode_ace(gcode);
 }

@@ -7,6 +7,8 @@
 // acks, as the real macro does, and the heater follows INDX's own
 // M104/M109 rule: nothing heats with no tool on the head or a no-hotend tool.
 
+#include "moonraker_client_mock_indx.h"
+
 #include "core/text_io.h"
 #include "env_knobs.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -67,7 +69,7 @@ bool MoonrakerClientMock::Impl::is_mock_indx() const {
                                            std::getenv("HELIX_MOCK_PRINTER")) == "indx";
 }
 
-void MoonrakerClientMock::Impl::read_indx_knobs() {
+void MoonrakerClientMock::Impl::IndxRig::read_indx_knobs() {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     indx_ = IndxMockState{};
     indx_.tool_count =
@@ -93,7 +95,7 @@ void MoonrakerClientMock::Impl::read_indx_knobs() {
                  indx_.tool_count, f.empty() ? "none" : f, indx_.spool_macros, indx_.screen_api);
 }
 
-void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) const {
+void MoonrakerClientMock::Impl::IndxRig::append_indx_objects(nlohmann::json& objects) const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     if (!indx_.kalico) {
         objects.push_back("indx");
@@ -122,7 +124,7 @@ void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) con
     }
 }
 
-nlohmann::json MoonrakerClientMock::Impl::indx_config_sections() const {
+nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_config_sections() const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     nlohmann::json config = nlohmann::json::object();
     config["indx"] = {{"mcu", "indxmcu"}};
@@ -142,7 +144,7 @@ nlohmann::json MoonrakerClientMock::Impl::indx_config_sections() const {
     return config;
 }
 
-nlohmann::json MoonrakerClientMock::Impl::indx_screen_json() const {
+nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_screen_json() const {
     // The Suite's screen.actions, with the hints its status gives for the
     // clear cases. Caller holds indx_mutex_.
     const auto hint = [](const std::string& why) {
@@ -227,7 +229,7 @@ nlohmann::json MoonrakerClientMock::Impl::indx_screen_json() const {
             {"actions", actions}};
 }
 
-nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::IndxRig::indx_status_json() const {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     nlohmann::json status = nlohmann::json::object();
     nlohmann::json variables = {{"active_tool", indx_.active_tool},
@@ -279,7 +281,7 @@ nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
     return status;
 }
 
-void MoonrakerClientMock::Impl::publish_indx_if_changed() {
+void MoonrakerClientMock::Impl::IndxRig::publish_indx_if_changed() {
     nlohmann::json frame = indx_status_json();
     {
         std::lock_guard<std::mutex> lock(indx_mutex_);
@@ -288,19 +290,19 @@ void MoonrakerClientMock::Impl::publish_indx_if_changed() {
         }
         indx_published_ = frame;
     }
-    dispatch_status_update(frame);
+    owner_.dispatch_status_update(frame);
 }
 
 MoonrakerClientMock::Impl::GcodeResult
-MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
+MoonrakerClientMock::Impl::IndxRig::gcode_indx(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     // Klipper reads a command name in any case.
     const std::string cmd = helix::text_io::to_upper(gcode.substr(0, token_end));
     auto refuse = [this](const std::string& message) {
         spdlog::warn("[MoonrakerClientMock] INDX gcode rejected: {}", message);
-        dispatch_gcode_response("!! " + message);
-        std::lock_guard<std::mutex> lock(gcode_error_mutex_);
-        last_gcode_error_ = message;
+        owner_.dispatch_gcode_response("!! " + message);
+        std::lock_guard<std::mutex> lock(owner_.gcode_error_mutex_);
+        owner_.last_gcode_error_ = message;
         return 1;
     };
 
@@ -346,7 +348,8 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         if (!why.empty()) {
             return refuse(why);
         }
-        return gcode_heater_temperature("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=" + value);
+        return owner_.gcode_heater_temperature("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=" +
+                                               value);
     }
 
     // What every macro that docks refuses on. Caller holds indx_mutex_.
@@ -387,7 +390,7 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
             }
         }
         run_indx_change(*t, 0.0);
-        dispatch_gcode_response("INDX: T" + std::to_string(*t) + " unloaded");
+        owner_.dispatch_gcode_response("INDX: T" + std::to_string(*t) + " unloaded");
         return 0;
     }
     if (cmd == "TC_CYCLE_ALL" || cmd == "INDX_TEST_ALL_TOOLS") {
@@ -449,11 +452,11 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         return 0;
     }
     if (cmd == "INDX_SETUP") {
-        dispatch_gcode_response("// INDX: setup asks before each step");
+        owner_.dispatch_gcode_response("// INDX: setup asks before each step");
         return 0;
     }
     if (cmd == "INDX_SUPPORT_BUNDLE") {
-        dispatch_gcode_response("// INDX: support bundle saved to ~/printer_data/logs");
+        owner_.dispatch_gcode_response("// INDX: support bundle saved to ~/printer_data/logs");
         return 0;
     }
     if (cmd == "INDX_STATUS") {
@@ -463,7 +466,7 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
             line = "// INDX: " + std::to_string(indx_.tool_count) + " tools, active " +
                    std::to_string(indx_.active_tool);
         }
-        dispatch_gcode_response(line);
+        owner_.dispatch_gcode_response(line);
         return 0;
     }
     if (cmd == "INDX_CAL_HEATER" || cmd == "INDX_CAL_FAN") {
@@ -471,17 +474,17 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         // and returns; with it, the step fetches a tool and settles the heater
         // itself.
         if (param(gcode, "CONFIRM") != "1") {
-            dispatch_gcode_response("// INDX: " + cmd + " asks before it starts");
+            owner_.dispatch_gcode_response("// INDX: " + cmd + " asks before it starts");
             return 0;
         }
-        dispatch_gcode_response(cmd == "INDX_CAL_HEATER"
-                                    ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
-                                      "parameters and restart."
-                                    : "Run SAVE_CONFIG to save the new fan parameters.");
+        owner_.dispatch_gcode_response(
+            cmd == "INDX_CAL_HEATER" ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
+                                       "parameters and restart."
+                                     : "Run SAVE_CONFIG to save the new fan parameters.");
         return 0;
     }
     if (cmd == "INDX_CALIBRATE" || cmd == "INDX_FAN_CALIBRATE") {
-        if (cmd == "INDX_CALIBRATE" && extruder_target_.load() > 0) {
+        if (cmd == "INDX_CALIBRATE" && owner_.extruder_target_.load() > 0) {
             return refuse(
                 "Cannot calibrate while the heater is active. Turn the heater off first.");
         }
@@ -491,8 +494,8 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
                 return refuse("No tool on the head");
             }
         }
-        dispatch_gcode_response(cmd == "INDX_CALIBRATE"
-                                    ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
+        owner_.dispatch_gcode_response(
+            cmd == "INDX_CALIBRATE" ? "INDX calibration complete. Run SAVE_CONFIG to save the new "
                                       "parameters and restart."
                                     : "Run SAVE_CONFIG to save the new fan parameters.");
         return 0;
@@ -501,7 +504,7 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         return std::nullopt;
     }
 
-    double target = extruder_target_.load();
+    double target = owner_.extruder_target_.load();
     if (cmd == "LOAD_FILAMENT") {
         // LOAD_FILAMENT heats to TEMP=, else its TYPE preset's load temperature.
         static const std::map<std::string, double> kPresetTemps = {
@@ -513,8 +516,8 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
     }
     bool xyz_homed = false;
     {
-        std::lock_guard<std::mutex> lock(homed_axes_mutex_);
-        xyz_homed = homed_axes_.find("xyz") != std::string::npos;
+        std::lock_guard<std::mutex> lock(owner_.homed_axes_mutex_);
+        xyz_homed = owner_.homed_axes_.find("xyz") != std::string::npos;
     }
     {
         std::lock_guard<std::mutex> lock(indx_mutex_);
@@ -545,15 +548,15 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
     // park and the pickup are both on the wire before this acks.
     run_indx_change(park ? -1 : tool, target);
     if (cmd == "LOAD_FILAMENT") {
-        dispatch_gcode_response("LOAD_FILAMENT: T" + std::to_string(tool) + " loaded");
+        owner_.dispatch_gcode_response("LOAD_FILAMENT: T" + std::to_string(tool) + " loaded");
     }
     spdlog::info("[MoonrakerClientMock] INDX {}: {}", cmd, park ? "parking" : "changing tool");
     return 0;
 }
 
-void MoonrakerClientMock::Impl::run_indx_change(int tool, double target_c) {
+void MoonrakerClientMock::Impl::IndxRig::run_indx_change(int tool, double target_c) {
     // The coil goes off before the head drives into a dock.
-    set_extruder_target(0.0);
+    owner_.set_extruder_target(0.0);
     bool parks = false;
     {
         std::lock_guard<std::mutex> lock(indx_mutex_);
@@ -581,7 +584,7 @@ void MoonrakerClientMock::Impl::run_indx_change(int tool, double target_c) {
     }
     publish_indx_if_changed();
     if (heat) {
-        set_extruder_target(target_c);
+        owner_.set_extruder_target(target_c);
     }
 }
 
@@ -615,4 +618,25 @@ bool MoonrakerClientMock::Impl::simulate_indx_blocking(
             }
         });
     return true;
+}
+
+void MoonrakerClientMock::Impl::read_indx_knobs() {
+    indx_rig_->read_indx_knobs();
+}
+
+void MoonrakerClientMock::Impl::append_indx_objects(nlohmann::json& objects) const {
+    indx_rig_->append_indx_objects(objects);
+}
+
+nlohmann::json MoonrakerClientMock::Impl::indx_config_sections() const {
+    return indx_rig_->indx_config_sections();
+}
+
+nlohmann::json MoonrakerClientMock::Impl::indx_status_json() const {
+    return indx_rig_->indx_status_json();
+}
+
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
+    return indx_rig_->gcode_indx(gcode);
 }
