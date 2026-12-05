@@ -6,11 +6,13 @@
 #include "board_identity.h"
 #include "config.h"
 #include "core/file_io.h"
+#include "core/process_table.h"
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"
 #include "local_plugin_installer.h"
 #include "lvgl.h"
+#include "memory_utils.h"
 #include "platform_info.h"
 #include "system/child_process.h"
 #include "system/moonraker_local_probe.h"
@@ -25,6 +27,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -643,9 +646,52 @@ PluginRestartOutcome restart_moonraker_for_plugin(const std::string& script_path
     }
 }
 
-bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loaded) {
-    return outcome == PluginRestartOutcome::Restarted ||
-           (outcome == PluginRestartOutcome::NeedsManual && plugin_was_loaded);
+bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loaded,
+                             const std::string& process_before, const std::string& process_after) {
+    if (outcome == PluginRestartOutcome::Restarted) {
+        return true;
+    }
+    if (outcome != PluginRestartOutcome::NeedsManual || !plugin_was_loaded) {
+        return false;
+    }
+    if (process_before.empty() && process_after.empty()) {
+        return true;
+    }
+    return process_before != process_after;
+}
+
+std::string moonraker_process_identity(const std::string& proc_root) {
+#if defined(ESP_PLATFORM)
+    // The firmware has no local Moonraker and no /proc to read one from.
+    (void)proc_root;
+    return "";
+#else
+    std::vector<std::string> parts;
+    for (const auto& proc : diag::select_moonraker_processes(proc::read_process_table(proc_root))) {
+        if (!diag::is_moonraker_server(proc.cmdline)) {
+            continue;
+        }
+        const std::string stat_path = proc_root + "/" + std::to_string(proc.pid) + "/stat";
+        const auto stat = read_proc_stat(stat_path.c_str());
+        if (!stat) {
+            continue;
+        }
+        parts.push_back(std::to_string(proc.pid) + "@" + std::to_string(stat->start_ticks));
+    }
+    if (parts.empty()) {
+        return "";
+    }
+    std::sort(parts.begin(), parts.end());
+    std::string identity =
+        text_io::read_file(proc_root + "/sys/kernel/random/boot_id", 64).value_or("");
+    while (!identity.empty() && std::isspace(static_cast<unsigned char>(identity.back()))) {
+        identity.pop_back();
+    }
+    for (const auto& part : parts) {
+        identity += "/" + part;
+    }
+    return identity;
+#endif
 }
 
 std::string parse_plugin_version(std::string_view text) {
@@ -693,7 +739,8 @@ PluginSelfHealStep decide_plugin_self_heal(const PluginSelfHealFacts& facts) {
     }
     if (facts.link == PluginLinkCheck::Current && version_differs &&
         facts.memory.restarted_for_bundled == facts.bundled_version &&
-        facts.memory.restarted_for_reported == facts.reported_version) {
+        facts.memory.restarted_for_reported == facts.reported_version &&
+        facts.memory.restarted_moonraker == facts.moonraker_process) {
         return PluginSelfHealStep::GiveUp;
     }
     if (facts.link == PluginLinkCheck::Relinked && !facts.plugin_file.empty() &&
@@ -718,6 +765,7 @@ PluginSelfHealMemory remember_plugin_self_heal(const PluginSelfHealFacts& facts,
         if (version_differs) {
             memory.restarted_for_bundled = facts.bundled_version;
             memory.restarted_for_reported = facts.reported_version;
+            memory.restarted_moonraker = facts.moonraker_process;
         }
         if (facts.link == PluginLinkCheck::Relinked) {
             memory.relinked_for = facts.plugin_file;
@@ -725,6 +773,7 @@ PluginSelfHealMemory remember_plugin_self_heal(const PluginSelfHealFacts& facts,
     } else if (!version_differs) {
         memory.restarted_for_bundled.clear();
         memory.restarted_for_reported.clear();
+        memory.restarted_moonraker.clear();
     }
     if (facts.link == PluginLinkCheck::Current) {
         memory.relinked_for.clear();

@@ -245,7 +245,10 @@ while [ $# -gt 0 ]; do
 done
 printf '%s %s\n' "$method" "$url" >> "$d/log"
 if [ -e "$d/bounce" ]; then
-    rm -f "$d/bounce"
+    # The file holds how many more requests go unanswered; empty means one.
+    left=$(cat "$d/bounce")
+    left=$((${left:-1} - 1))
+    if [ "$left" -gt 0 ]; then echo "$left" > "$d/bounce"; else rm -f "$d/bounce"; fi
     [ -z "$fmt" ] || printf '\n000'
     exit 7
 fi
@@ -264,7 +267,8 @@ elif [ "$method" = POST ]; then
         case "$url" in
             */machine/services/restart*)
                 if [ ! -e "$d/inert" ]; then
-                    : > "$d/bounce"
+                    # A new process is a while coming up: quiet for two probes.
+                    echo 2 > "$d/bounce"
                     [ ! -e "$d/new_version" ] || cp "$d/new_version" "$d/version"
                 fi ;;
             */server/restart)

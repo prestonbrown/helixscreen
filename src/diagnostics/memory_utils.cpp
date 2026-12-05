@@ -162,9 +162,11 @@ bool parse_proc_stat(const std::string& line, ProcStat& out) {
     if (open == std::string::npos || close == std::string::npos || close < open) {
         return false;
     }
-    // Fields after comm, from field 3 (state) on: majflt is field 12, rss field 24.
+    // Fields after comm, from field 3 (state) on: majflt is field 12, starttime field 22,
+    // rss field 24.
     constexpr size_t kStateIndex = 3 - 3;
     constexpr size_t kMajfltIndex = 12 - 3;
+    constexpr size_t kStartIndex = 22 - 3;
     constexpr size_t kRssIndex = 24 - 3;
     std::vector<std::string> fields;
     size_t pos = close + 1;
@@ -179,14 +181,16 @@ bool parse_proc_stat(const std::string& line, ProcStat& out) {
         pos = end;
     }
     const auto majflt = tio::parse_leading<unsigned long long>(fields[kMajfltIndex]);
+    const auto start = tio::parse_leading<unsigned long long>(fields[kStartIndex]);
     const auto rss = tio::parse_leading<long long>(fields[kRssIndex]);
-    if (!majflt || !rss) {
+    if (!majflt || !start || !rss) {
         return false;
     }
     out.comm = line.substr(open + 1, close - open - 1);
     out.state = fields[kStateIndex];
     out.major_faults = *majflt;
     out.rss_pages = *rss;
+    out.start_ticks = *start;
     return true;
 }
 

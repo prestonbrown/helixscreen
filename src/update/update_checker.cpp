@@ -3909,6 +3909,14 @@ void UpdateChecker::sync_moonraker_channel_for(const std::string& install_root) 
     // Moonraker's update manager tracks HelixScreen at all (#2154).
     if (!api || helix::firmware_supervised())
         return;
+    // Whatever updates HelixScreen instead of the app (HELIX_DISABLE_AUTO_UPDATES: a
+    // vendor's updater, as FLSUN_Updater is on the FLSUN T1) owns HelixScreen's entry in
+    // Moonraker's update manager too, and may be the only way this install updates.
+    if (externally_managed_ ? externally_managed_() : updates_externally_managed()) {
+        spdlog::debug("[UpdateChecker] Updates are managed outside the app; leaving "
+                      "Moonraker's HelixScreen update entry to whatever manages them");
+        return;
+    }
     moonraker_sync_root_ = install_root;
 
     // The stanza belongs to whichever HelixScreen the installer put on that machine.
@@ -3997,8 +4005,11 @@ void UpdateChecker::sync_moonraker_channel_for(const std::string& install_root) 
             const std::string& content = files.at(file);
             const std::string live =
                 listed ? content : MoonrakerConfigManager::switch_section_on(content, kHelixStanza);
-            const std::string path =
-                MoonrakerConfigManager::get_section_value(live, kHelixStanza, "path");
+            // Moonraker expands a home reference with its own user's home, which is
+            // this app's: the installer runs both as the Klipper user.
+            const std::string path = helix::paths::expand_home(
+                MoonrakerConfigManager::get_section_value(live, kHelixStanza, "path"),
+                helix::paths::home());
             if (!same_directory(path, install_root)) {
                 spdlog::debug("[UpdateChecker] {}'s helixscreen stanza is for '{}', not this "
                               "install ({}); leaving it alone",

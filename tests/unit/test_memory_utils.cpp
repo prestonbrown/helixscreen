@@ -681,7 +681,8 @@ TEST_CASE("periodic heap trim: a device's own threshold replaces the default",
 // Per-process memory for telemetry [memory][proc_stat]
 // ============================================================================
 
-TEST_CASE("parse_proc_stat reads comm, major faults and resident pages", "[memory][proc_stat]") {
+TEST_CASE("parse_proc_stat reads comm, major faults, start time and resident pages",
+          "[memory][proc_stat]") {
     ProcStat st;
     // A comm may hold spaces and parentheses; it ends at the LAST ')'.
     REQUIRE(parse_proc_stat("812 (my (odd) name) S 1 812 812 0 -1 4194560 2000 0 37 0 50 20 0 0 20 "
@@ -690,6 +691,7 @@ TEST_CASE("parse_proc_stat reads comm, major faults and resident pages", "[memor
     CHECK(st.comm == "my (odd) name");
     CHECK(st.major_faults == 37);
     CHECK(st.rss_pages == 9000);
+    CHECK(st.start_ticks == 1500);
 
     CHECK_FALSE(parse_proc_stat("", st));
     CHECK_FALSE(parse_proc_stat("812 (truncated) S 1 812", st));

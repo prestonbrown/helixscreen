@@ -202,6 +202,16 @@ std::string dirname(const std::string& path) {
     return p.substr(0, slash);
 }
 
+std::string expand_home(const std::string& path, const std::string& home) {
+    if (home.empty()) {
+        return path;
+    }
+    if (path.empty() || path[0] != '~' || (path.size() > 1 && path[1] != '/')) {
+        return path;
+    }
+    return home + path.substr(1);
+}
+
 std::string strip_trailing_slash(const std::string& path) {
     std::string s = path;
     while (s.size() > 1 && s.back() == '/') {

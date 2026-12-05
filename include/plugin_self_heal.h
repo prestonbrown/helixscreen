@@ -8,6 +8,7 @@
 #include "helix_plugin_installer.h"
 
 #include <functional>
+#include <string>
 
 namespace helix {
 class PrinterState;
@@ -55,12 +56,15 @@ class PluginSelfHeal {
   private:
     friend struct PluginSelfHealTestAccess;
 
-    void act(bool local, PluginLinkCheck link);
+    /// @p moonraker_process: moonraker_process_identity() as the link was checked.
+    void act(bool local, PluginLinkCheck link, const std::string& moonraker_process = "");
     static void log_keeping_newer(const std::string& reported, const std::string& bundled);
     /// A pending restart looks again: on a lifecycle change or a timer tick.
     void recheck_restart();
     void restart_moonraker();
-    void on_restarted(PluginRestartOutcome outcome);
+    /// @p process_before and @p process_after: moonraker_process_identity() around the restart.
+    void on_restarted(PluginRestartOutcome outcome, const std::string& process_before,
+                      const std::string& process_after);
     /// PluginSelfHealMemory as the config holds it now.
     static PluginSelfHealMemory load_memory();
     /// Store what @p facts.memory becomes (remember_plugin_self_heal()).
@@ -81,6 +85,8 @@ class PluginSelfHeal {
 
     // Set when the check starts; a failed relink waits for the next start.
     static bool ran_this_start_;
+    /// Where moonraker_process_identity() reads the process table: /proc.
+    static std::string proc_root_;
 };
 
 } // namespace helix

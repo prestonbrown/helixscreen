@@ -377,6 +377,26 @@ TEST_CASE("moonraker_loads_python_addons reads the daemon's executable", "[plugi
     CHECK_FALSE(moonraker_loads_python_addons({{4, "moonruster"}, {5, "/usr/bin/rusticc"}}));
 }
 
+TEST_CASE("is_moonraker_server names Moonraker itself, never a companion",
+          "[plugin_installer][2252]") {
+    using helix::diag::is_moonraker_server;
+    CHECK(
+        is_moonraker_server("/home/pi/moonraker-env/bin/python "
+                            "/home/pi/moonraker/moonraker/moonraker.py -d /home/pi/printer_data"));
+    CHECK(is_moonraker_server("/home/pi/moonraker-env/bin/python -m moonraker -d /x"));
+    CHECK(is_moonraker_server("/home/pi/moonraker-env/bin/python -u /home/pi/moonraker-env/bin/"
+                              "moonraker -d /x"));
+    CHECK(is_moonraker_server("/usr/bin/moonruster -d /etc/klipper"));
+    CHECK_FALSE(is_moonraker_server("/home/pi/moonraker-obico-env/bin/python3 -m "
+                                    "moonraker_obico.app -c /x/moonraker-obico.cfg"));
+    CHECK_FALSE(is_moonraker_server("/home/pi/env/bin/python /home/pi/moonraker-telegram-bot/bot/"
+                                    "main.py -c /home/pi/printer_data/config/moonraker.conf"));
+    CHECK_FALSE(is_moonraker_server("/home/pi/klippy-env/bin/python /home/pi/klipper/klippy/"
+                                    "klippy.py /home/pi/printer_data/config/printer.cfg"));
+    CHECK_FALSE(is_moonraker_server("/usr/bin/tail -f /home/pi/printer_data/logs/moonraker.log"));
+    CHECK_FALSE(is_moonraker_server(""));
+}
+
 TEST_CASE("find_moonraker_processes survives the live /proc", "[bundle][ad5x]") {
     // The rule itself is covered above against a fixture; all this thin caller
     // adds is the walk. What can go wrong here is structural and machine

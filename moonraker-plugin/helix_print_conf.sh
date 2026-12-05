@@ -396,13 +396,6 @@ plugin_version_in() {
         sub(/"$/, "", s); print s; exit }'
 }
 
-# Print the HelixPrint plugin version the Moonraker at base URL @1 runs, from
-# /server/helix/status, waiting at most @2 seconds (default 5); nothing when
-# it runs none or does not say.
-moonraker_plugin_version() {
-    moonraker_get "$1/server/helix/status" "${2:-5}" | plugin_version_in
-}
-
 # Print how many samples /machine/proc_stats at base URL @1 holds of
 # Moonraker's own process; nothing when it does not say. Moonraker takes one a
 # second from its start and keeps the last 30, so a count that falls is a new
@@ -414,16 +407,23 @@ moonraker_stat_samples() {
 }
 
 # Print the moonraker_restart mode that has the Moonraker at base URL @1 run
-# plugin version @2: "load" when it runs no plugin, as an in-place restart
-# imports one it has not; "plugin" when it runs another version, which only
-# a new process reads; "none" when it runs @2 already, or any version with
-# @2 empty.
+# plugin version @2: "load" when /server/helix/status answers without a
+# version, so it runs no plugin and an in-place restart imports one; "plugin"
+# when it runs another version, which only a new process reads, and also when
+# the endpoint does not answer at all: a plugin it may already run stays loaded
+# through an in-place restart, and a new process loads the plugin either way;
+# "none" when it runs @2 already, or any version with @2 empty.
 # UNCALLED_OK: moonraker-plugin/install.sh calls it; the main installer never
 # restarts Moonraker for the plugin.
 plugin_restart_mode() {
-    _prm_running=$(moonraker_plugin_version "$1")
+    moonraker_request GET "$1/server/helix/status" 5 || :
+    _prm_running=$(printf '%s' "$HTTP_BODY" | plugin_version_in)
     if [ -z "$_prm_running" ]; then
-        printf 'load'
+        if [ -n "$HTTP_STATUS" ]; then
+            printf 'load'
+        else
+            printf 'plugin'
+        fi
     elif [ -n "${2:-}" ] && [ "$_prm_running" != "$2" ]; then
         printf 'plugin'
     else
@@ -637,11 +637,14 @@ moonraker_restart() {
     # A plugin restart counts once the plugin reports the version wanted. The
     # instance that took the request reports the old one, or none, so it is
     # never taken for the new; with no version wanted, Moonraker has to have
-    # restarted first. Going quiet, or a fall in its process samples when a
-    # restart is too quick for a probe to miss, also tells a service restart
-    # that happened from one Moonraker accepted and never carried out.
+    # restarted first. Going quiet for two probes in a row, or a fall in its
+    # process samples when a restart is too quick for a probe to miss, also
+    # tells a service restart that happened from one Moonraker accepted and
+    # never carried out. One unanswered probe does not: a busy Moonraker on a
+    # slow board misses one now and then.
     _mrs_n=0
     _mrs_restarted=""
+    _mrs_quiet=0
     while :; do
         if [ "$_mrs_mode" = config ]; then
             moonraker_request GET "$_mrs_url/server/info" 2 || :
@@ -655,7 +658,12 @@ moonraker_restart() {
                 break
             fi
         fi
-        [ -n "$HTTP_STATUS" ] || _mrs_restarted=1
+        if [ -n "$HTTP_STATUS" ]; then
+            _mrs_quiet=0
+        else
+            _mrs_quiet=$((_mrs_quiet + 1))
+            [ "$_mrs_quiet" -lt 2 ] || _mrs_restarted=1
+        fi
         if [ "$_mrs_mode" = plugin ] && [ -z "$_mrs_restarted" ] && [ -n "$_mrs_samples" ]; then
             _mrs_count=$(moonraker_stat_samples "$_mrs_url")
             if [ -n "$_mrs_count" ]; then

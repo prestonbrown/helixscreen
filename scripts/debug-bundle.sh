@@ -301,10 +301,19 @@ if disp:
     mode_names = {0: \"Auto\", 1: \"3D View\", 2: \"2D Layers\", 3: \"Thumbnail Only\"}
     print(f'G-code:     {mode_names.get(gcode_mode, \"Unknown\")} (mode={gcode_mode})')
 
-# Touch calibration
-cal = st.get('input', {}).get('calibration', {})
-if cal:
-    print(f'Touch cal:  {\"valid\" if cal.get(\"valid\") else \"NOT calibrated\"}')
+# Touch calibration: a stored touch range (input.touch_range) maps the panel on its
+# own, with or without a residual affine (input.calibration).
+inp = st.get('input', {})
+cal = inp.get('calibration', {})
+touch_range = inp.get('touch_range', {})
+if cal or touch_range:
+    if cal.get('valid'):
+        touch_cal = 'valid'
+    elif touch_range.get('valid'):
+        touch_cal = 'range calibrated'
+    else:
+        touch_cal = 'NOT calibrated'
+    print(f'Touch cal:  {touch_cal}')
 
 # Fans
 fans = st.get('printer', {}).get('fans', {})

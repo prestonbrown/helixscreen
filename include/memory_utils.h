@@ -230,6 +230,7 @@ struct ProcStat {
     std::string state; ///< scheduler state, one letter: R running, S sleeping, D in disk sleep
     uint64_t major_faults = 0; ///< majflt: faults that read a page from storage
     int64_t rss_pages = 0;     ///< resident set, in pages
+    uint64_t start_ticks = 0;  ///< starttime: clock ticks after boot the process started
 };
 
 /// Parse one /proc/<pid>/stat line. comm runs from the first '(' to the LAST

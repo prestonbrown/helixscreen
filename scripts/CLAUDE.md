@@ -152,6 +152,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_thumbnail_cache_guard.py` | Fail on calls to `ThumbnailCache`'s legacy overloads without a load context |
 | `check_lfs_sites.py` | Fail if a site that needs 64-bit `off_t` on 32-bit targets loses it |
 | `check_link_parity.py` | Fail if the fbdev or EGL variant link lacks an object the main link has |
+| `check_static_pthread_symbols.sh` | Fail a static glibc binary whose nm map lacks a pthread function libstdc++ calls weakly (ld turns each call into nop.w); the `symbols` step runs it where `STATIC_PTHREAD_CHECK=yes`. Tests: `tests/shell/test_static_pthread_symbols_gate.bats` |
 | `check_gpu_lib_callers.py` | Build-time gate: only reviewed objects may call the dlopened GPU libraries |
 | `gpu_lib_return_kinds.py` | Build step: return-type table for the GPU library stand-ins |
 | `check_gcode_error_ownership.py` | Hard gate: an inline `execute_gcode()` error lambda must not silently swallow errors |
