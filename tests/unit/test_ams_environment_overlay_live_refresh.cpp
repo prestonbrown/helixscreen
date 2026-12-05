@@ -36,6 +36,7 @@
 #include <lvgl/lvgl.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -197,6 +198,84 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_dropdown_get_selected(dropdown) == 1);
     CHECK(shown_preset().find(" " + temp_text()) != std::string::npos);
+
+    overlay.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().set_backend(nullptr);
+}
+
+namespace {
+/// A dryer running a cycle at 35°C that reports as much of it as the test sets.
+class RunningCycleMock : public AmsBackendMock {
+  public:
+    RunningCycleMock() : AmsBackendMock(4) {}
+
+    [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override {
+        DryerInfo d = AmsBackendMock::get_dryer_info(unit);
+        d.active = active;
+        d.target_temp_c = 35.0f;
+        d.remaining_min = remaining_min;
+        d.duration_min = duration_min;
+        d.cycle_humidity_target = humidity_target;
+        return d;
+    }
+
+    bool active = true;
+    int remaining_min = 0;
+    int duration_min = 0;
+    std::optional<float> humidity_target;
+};
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "While a cycle runs the dryer fields show it, blank where it is not reported",
+                 "[ams][dryer][drying_report]") {
+    using helix::ui::get_ams_environment_overlay;
+    auto mock = std::make_unique<RunningCycleMock>();
+    mock->set_dryer_enabled(true);
+    mock->set_environment_mode("dryer");
+    REQUIRE(mock->start().success());
+    auto* backend = mock.get();
+    AmsState::instance().set_backend(std::move(mock));
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().sync_from_backend();
+
+    auto& overlay = get_ams_environment_overlay();
+    overlay.init_subjects();
+    overlay.register_callbacks();
+    lv_obj_t* root = overlay.create(test_screen());
+    REQUIRE(root != nullptr);
+    const auto text = [root](const char* name) {
+        lv_obj_t* input = lv_obj_find_by_name(root, name);
+        REQUIRE(input != nullptr);
+        return std::string(lv_textarea_get_text(input));
+    };
+
+    // A cycle started elsewhere: the heater's target is known, its time and humidity
+    // target are not.
+    overlay.on_activate();
+    overlay.refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text("temp_input") == "35");
+    CHECK(text("duration_input").empty());
+    CHECK(text("humidity_target_input").empty());
+    CHECK(subject_string("ams_env_overlay_drying_text") == "Drying");
+
+    // Happy Hare's report arrives.
+    backend->remaining_min = 299;
+    backend->duration_min = 300;
+    backend->humidity_target = 15.0f;
+    overlay.refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text("duration_input") == "299");
+    CHECK(text("humidity_target_input") == "15");
+    CHECK(subject_string("ams_env_overlay_drying_text") == "Drying: 4:59 left");
+
+    // Once the cycle ends, its humidity target is not the next start's.
+    backend->active = false;
+    overlay.refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text("humidity_target_input").empty());
 
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();

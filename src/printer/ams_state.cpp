@@ -1292,15 +1292,16 @@ AmsState::UnitEnvIndicator AmsState::compute_unit_env_indicator(AmsBackend* back
 
     if (out.visible && dryer.supported && dryer.active) {
         out.drying_active = true;
-        // Compact countdown for the small indicator
-        const int hrs = dryer.remaining_min / 60;
-        const int mins = dryer.remaining_min % 60;
-        char drying_buf[kEnvIndDryingBufSize];
-        if (hrs > 0)
-            snprintf(drying_buf, sizeof(drying_buf), "%d:%02d", hrs, mins);
-        else
-            snprintf(drying_buf, sizeof(drying_buf), "%d min", mins);
-        out.drying_text = drying_buf;
+        // Compact countdown for the small indicator; none for a time left nobody reports.
+        const int left = dryer.known_remaining_min();
+        if (left >= 0) {
+            char drying_buf[kEnvIndDryingBufSize];
+            if (left >= 60)
+                snprintf(drying_buf, sizeof(drying_buf), "%d:%02d", left / 60, left % 60);
+            else
+                snprintf(drying_buf, sizeof(drying_buf), "%d min", left);
+            out.drying_text = drying_buf;
+        }
     }
     return out;
 }

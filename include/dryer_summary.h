@@ -140,8 +140,8 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
         s.name = zone.label;
         s.drying = zone.dryer.active || zone.state == printer::ZoneDryingState::Active;
         if (s.drying) {
-            s.remaining_min = zone.dryer.remaining_min;
-            s.progress_pct = progress_pct_from(zone.dryer.remaining_min, zone.dryer.duration_min);
+            s.remaining_min = zone.dryer.known_remaining_min();
+            s.progress_pct = progress_pct_from(s.remaining_min, zone.dryer.duration_min);
             s.target_c = static_cast<int>(std::lround(zone.dryer.target_temp_c));
         }
         s.current_c = zone.env.has_temperature()
