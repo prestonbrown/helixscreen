@@ -809,11 +809,10 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
     }
 }
 
-/// The linked-lanes bracket over the unit view @p container stands in; null with none.
+/// The linked-lanes bracket in the column the unit view @p container stands in; null where
+/// that column has none. Another panel's bracket on the same screen is never this view's.
 lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
-    lv_obj_t* column = container;
-    while (column && !lv_obj_find_by_name(column, "endless_arrows"))
-        column = lv_obj_get_parent(column);
+    lv_obj_t* column = helix::ui::ams_detail_layout::view_column(container);
     return column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
 }
 

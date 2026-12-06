@@ -817,6 +817,50 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit view: another panel's unit view leaves this panel's linked-lanes "
+                 "mark where it is",
+                 "[ams][tray][ui_integration][stagger_spools][endless_spool]") {
+    constexpr int kTools = 7;
+    build("off", kTools, /*tool_changer=*/true);
+    process_lvgl(30);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* arrows = lv_obj_find_by_name(panel_obj_, "endless_arrows");
+    REQUIRE(arrows != nullptr);
+    lv_point_t before[kTools];
+    for (int i = 0; i < kTools; ++i)
+        before[i] = helix::ui::endless_spool_lane_foot(arrows, i);
+    // The staggered row anchors its front lanes below the bracket's foot.
+    REQUIRE(before[0].y > before[1].y);
+
+    // A unit view in a page of its own, as the overview lays one out, of the same loose unit.
+    lv_obj_t* page = lv_obj_create(test_screen());
+    lv_obj_set_name(page, "unit_detail_container");
+    lv_obj_set_size(page, 400, 300);
+    lv_obj_t* root = static_cast<lv_obj_t*>(lv_xml_create(page, "ams_unit_detail", nullptr));
+    REQUIRE(root != nullptr);
+    lv_obj_update_layout(test_screen());
+    AmsDetailWidgets other = ams_detail_find_widgets(root);
+    helix::ui::WidgetRef other_slots[kAmsDetailMaxSlots];
+    auto made =
+        ams_detail_create_slots(other, other_slots, kAmsDetailMaxSlots, 0, nullptr, nullptr);
+    REQUIRE(made.slot_count == kTools);
+    ams_detail_update_tray(other, other_slots, made.slot_count, 0);
+    lv_obj_set_y(page, 150);
+    lv_obj_update_layout(test_screen());
+
+    for (int i = 0; i < kTools; ++i) {
+        CAPTURE(i);
+        const lv_point_t foot = helix::ui::endless_spool_lane_foot(arrows, i);
+        CHECK(foot.x == before[i].x);
+        CHECK(foot.y == before[i].y);
+    }
+    int other_count = made.slot_count;
+    ams_detail_destroy_slots(other, other_slots, other_count);
+    lv_obj_delete(page);
+    process_lvgl(10);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS drawn unit: a linked-lanes mark shown after the unit is laid out drops to "
                  "each lane's label",
                  "[ams][tray][ui_integration][endless_spool][unit-art]") {
