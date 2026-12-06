@@ -137,9 +137,10 @@ inline lv_timer_t* first_deferred_delete(const DeferredDeleteShape& shape) {
 } // namespace detail
 
 /// Runs the object deletes LVGL holds for its next tick, and nothing else.
-/// Returns how many ran: 0 with LVGL not up, or with nothing deferred.
+/// Returns how many ran: 0 with LVGL not up, with no display (no object, so
+/// no delete, exists without one), or with nothing deferred.
 inline int run_pending_object_deletes() {
-    if (!lv_is_initialized()) {
+    if (!lv_is_initialized() || lv_display_get_next(nullptr) == nullptr) {
         return 0;
     }
     static detail::DeferredDeleteShape shape;
