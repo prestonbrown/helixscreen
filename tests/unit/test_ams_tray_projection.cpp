@@ -468,6 +468,21 @@ TEST_CASE("loose spool row: staggered lanes stand half a row's pitch apart, a tu
     }
 }
 
+TEST_CASE("loose spool row: a back slot takes taps on its tube down the front row",
+          "[ams][tray][stagger_spools]") {
+    // A back slot spanning x 100..199, y 0..79, its tube 10 px either side of its middle.
+    helix::ui::AmsSlotHitBand band;
+    band.tube_drop = 90;
+    band.tube_half = 10;
+    CHECK(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 150, 40));
+    CHECK(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 158, 120));
+    CHECK_FALSE(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 170, 120));
+    CHECK_FALSE(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 150, 180));
+    // Its click area reaches out on every side for the strip; only the strip counts.
+    CHECK_FALSE(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 95, 40));
+    CHECK_FALSE(helix::ui::ams_slot_takes_tap(band, 100, 0, 199, 79, 150, -5));
+}
+
 TEST_CASE("loose spool row: two rows too many keep a usable spool and scroll",
           "[ams][tray][stagger_spools]") {
     const helix::ui::AmsLooseSpoolSizes s = loose_sizes();

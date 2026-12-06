@@ -177,6 +177,10 @@ struct AmsSlotHitBand {
     /// The slot-local heights at which the left and right insets are measured.
     int32_t left_y = 0;
     int32_t right_y = 0;
+    /// A strip under the slot it takes too: a staggered back lane's tube where it runs down past
+    /// the front row, @p tube_drop tall and @p tube_half either side of the slot's middle.
+    int32_t tube_drop = 0;
+    int32_t tube_half = 0;
 };
 
 /// Whether a tap at (@p x, @p y) falls in @p band of a slot whose left, top and right edges
@@ -189,6 +193,18 @@ inline bool ams_slot_hit_band_holds(const AmsSlotHitBand& band, int32_t x1, int3
     if (band.right_inset > 0 && (float)x > (float)(x2 - band.right_inset) + lean(band.right_y))
         return false;
     return true;
+}
+
+/// Whether a tap at (@p x, @p y) reaches a slot spanning @p x1..@p x2 and @p y1..@p y2 with
+/// @p band: inside the slot and its band, or in the strip under it (AmsSlotHitBand::tube_drop).
+/// The slot's tap area reaches past its edges only for that strip.
+inline bool ams_slot_takes_tap(const AmsSlotHitBand& band, int32_t x1, int32_t y1, int32_t x2,
+                               int32_t y2, int32_t x, int32_t y) {
+    if (band.tube_drop <= 0)
+        return ams_slot_hit_band_holds(band, x1, y1, x2, x, y);
+    if (y > y2)
+        return y <= y2 + band.tube_drop && std::abs(x - (x1 + x2) / 2) <= band.tube_half;
+    return x >= x1 && x <= x2 && y >= y1 && ams_slot_hit_band_holds(band, x1, y1, x2, x, y);
 }
 
 /// A drawn lane in screen pixels: its spool's middle and its outlet below.

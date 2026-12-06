@@ -648,9 +648,9 @@ static void ams_slot_event_cb(lv_event_t* e) {
         }
         lv_area_t area;
         lv_obj_get_coords(obj, &area);
-        info->res = info->res &&
-                    helix::ui::ams_slot_hit_band_holds(data->hit_band, area.x1, area.y1, area.x2,
-                                                       info->point->x, info->point->y);
+        info->res =
+            info->res && helix::ui::ams_slot_takes_tap(data->hit_band, area.x1, area.y1, area.x2,
+                                                       area.y2, info->point->x, info->point->y);
     }
 }
 
@@ -1325,6 +1325,9 @@ void helix::ui::ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band)
     data->hit_band = band;
     data->hit_band.left_inset = std::max<int32_t>(0, band.left_inset);
     data->hit_band.right_inset = std::max<int32_t>(0, band.right_inset);
+    data->hit_band.tube_drop = std::max<int32_t>(0, band.tube_drop);
+    // LVGL asks the slot only about points within its extended click area.
+    lv_obj_set_ext_click_area(obj, data->hit_band.tube_drop);
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings

@@ -212,5 +212,20 @@ struct EndlessSpoolMarkLimits {
 endless_spool_marks(const helix::printer::EndlessSpoolConfig& config, int slot_count,
                     const EndlessSpoolMarkLimits& limits = {});
 
+/**
+ * @brief Drop each lane's ticks to a row of slots below the widget
+ *
+ * Lane i's ticks run down, in the slot row's column, to @p drop[i] below @p frame's top, read
+ * where @p frame stands when drawn, so they follow the row however the panel lays it out and
+ * however the row scrolls. Replaces any anchors; a count of 0, or no frame, returns every
+ * lane's ticks to the widget's foot.
+ */
+void endless_spool_arrows_set_lane_drops(lv_obj_t* obj, lv_obj_t* frame, const int32_t* drop,
+                                         int count);
+
+/// Where lane @p slot's marks meet it, in screen coordinates: the column its verticals drop in
+/// (before an arrow end's sideways lane) and the row its tick runs down to.
+lv_point_t endless_spool_lane_foot(lv_obj_t* obj, int slot);
+
 } // namespace helix::ui
 #endif

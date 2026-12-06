@@ -741,16 +741,78 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(nearest >= min_gap);
     }
 
-    // Every spool takes a tap where it is drawn.
+    // Every spool takes a tap where it is drawn, and a back lane's tube where it passes the
+    // front row reaches its own lane, as a tube tap below the row does.
+    const auto reaches = [&](lv_point_t p, int lane) {
+        for (lv_obj_t* o = lv_indev_search_obj(test_screen(), &p); o; o = lv_obj_get_parent(o))
+            if (o == slot(lane))
+                return true;
+        return false;
+    };
+    const lv_area_t front = spool_area(slot(0));
     for (int i = 0; i < tools; ++i) {
         CAPTURE(i);
         const lv_area_t a = spool_area(slot(i));
-        lv_point_t p{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
-        bool reaches = false;
-        for (lv_obj_t* o = lv_indev_search_obj(test_screen(), &p); o && !reaches;
-             o = lv_obj_get_parent(o))
-            reaches = o == slot(i);
-        CHECK(reaches);
+        CHECK(reaches({(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2}, i));
+        if (i % 2)
+            CHECK(reaches({g.slot_x[i], (front.y1 + front.y2) / 2}, i));
+    }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS tool changer of 7 tools: a linked-lanes mark drops to each lane's own row",
+                 "[ams][tray][ui_integration][stagger_spools][endless_spool]") {
+    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
+    CAPTURE(size.first, size.second);
+    helix::test::ScopedGeometry screen(size.first, size.second);
+    constexpr int kTools = 7;
+    build("off", kTools, /*tool_changer=*/true);
+    process_lvgl(30);
+    lv_obj_update_layout(test_screen());
+
+    // The widget laid out as the panel lays it out over its row, every lane in one group.
+    lv_obj_t* arrows = lv_obj_find_by_name(panel_obj_, "endless_arrows");
+    REQUIRE(arrows != nullptr);
+    const AmsSlotLayout layout =
+        helix::ui::ams_detail_slot_layout(lv_obj_get_content_width(container_), kTools);
+    REQUIRE(layout.spool_rows == 2);
+    ui_endless_spool_arrows_set_slot_count(arrows, kTools);
+    ui_endless_spool_arrows_set_slot_width(arrows, layout.slot_width);
+    ui_endless_spool_arrows_set_slot_overlap(arrows, layout.overlap);
+    ui_endless_spool_arrows_set_slot_offset(arrows, layout.centering_offset);
+    helix::printer::EndlessSpoolConfig config;
+    helix::printer::EndlessSpoolGroup group;
+    for (int i = 0; i < kTools; ++i)
+        group.members.push_back(i);
+    config.groups.push_back(group);
+    ui_endless_spool_arrows_set_groups(arrows, config);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_is_hidden(arrows));
+
+    for (int i = 0; i < kTools; ++i) {
+        CAPTURE(i);
+        const lv_point_t foot = helix::ui::endless_spool_lane_foot(arrows, i);
+        const lv_area_t a = spool_area(slot(i));
+        lv_area_t s;
+        lv_obj_get_coords(slot(i), &s);
+        CAPTURE(foot.x, foot.y, a.x1, a.x2, s.y1);
+        // In the lane's own column, down to the top of its own slot: a front lane's below the
+        // back row.
+        CHECK(std::abs(foot.x - (a.x1 + a.x2) / 2) <= 2);
+        CHECK(std::abs(foot.y - s.y1) <= lv_obj_get_style_pad_top(slot(i), LV_PART_MAIN));
+        // A front lane's tick runs down between two back spools and their labels, clear of both.
+        if (i % 2 == 0) {
+            for (int b = 1; b < kTools; b += 2) {
+                const lv_area_t back = spool_area(slot(b));
+                CHECK((foot.x < back.x1 - 1 || foot.x > back.x2 + 1));
+                lv_obj_t* label = ui_ams_slot_get_material_label(slot(b));
+                if (label && lv_obj_is_visible(label)) {
+                    lv_area_t la;
+                    lv_obj_get_coords(label, &la);
+                    CHECK((foot.x < la.x1 - 1 || foot.x > la.x2 + 1));
+                }
+            }
+        }
     }
 }
 
