@@ -319,10 +319,11 @@ void size_lane_row(const AmsDetailWidgets& w, const AmsSlotLayout& layout) {
 
 namespace {
 /// Two spool rows stand the front lanes (ams_slot_back_row()) a back slot's height below the
-/// back lanes, each label in its own slot over its @p spool and no wider, clear of the back
-/// lanes' tubes running down past it. A tap on a back lane's tube there reaches its own slot:
-/// the front slots give up their edges beside their spools, and each back slot takes the strip
-/// under it down the front row. The slots are new: one row leaves them as made.
+/// back lanes, each label in its own slot (ui_ams_slot_set_layout_info()) over its @p spool and
+/// no wider, clear of the back lanes' tubes running down past it. A tap on a back lane's tube there
+/// reaches its own slot: the front slots give up their edges beside their spools, and each back
+/// slot takes the strip under it down the front row. The slots are new: one row leaves them as
+/// made.
 void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const AmsSlotLayout& layout,
                         int32_t spool) {
     if (layout.spool_rows < 2 || count <= 0 || !slot_widgets[0])
@@ -330,7 +331,6 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
     const int32_t inset = std::max<int32_t>(0, (layout.slot_width - spool) / 2);
     for (int i = 0; i < count; ++i) {
         if (lv_obj_t* slot = slot_widgets[i]) {
-            ui_ams_slot_set_layout_info(slot, i, count, 0, layout.spool_rows);
             // DECLARATIVE_OK: measured layout; the staggered rows come from the lane count
             lv_obj_set_style_pad_left(slot, inset, LV_PART_MAIN);
             lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
@@ -403,6 +403,19 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
         count = max_slots;
     }
 
+    // The row's layout comes from the slot container's width alone, so each slot is made for
+    // it: a staggered row's labels stand in their slots from the start.
+    // A tray-drawn unit whose selector the path draws (either of its drawings, open or
+    // enclosed: the lid is settled with the tray) leaves the path that drawing's room.
+    const tray::UnitShell* shell = view_shell(info, unit_index, false);
+    const bool drawn = unit_view_draws_art(info, unit_index, count);
+    set_layout_unit(unit_index, w.slot_grid,
+                    !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
+    lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
+    lv_obj_update_layout(slot_area);
+    int32_t available_width = lv_obj_get_content_width(slot_area);
+    result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
+
     // ams_slot_view.xml wires these to each slot's press, release and lost press.
     lv_xml_register_event_cb(nullptr, "on_ams_detail_slot_pressed", slot_pressed_cb);
     lv_xml_register_event_cb(nullptr, "on_ams_detail_slot_released", slot_released_cb);
@@ -416,7 +429,7 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
         int global_index = i + slot_offset;
         ui_ams_slot_set_index(slot, global_index);
-        ui_ams_slot_set_layout_info(slot, i, count);
+        ui_ams_slot_set_layout_info(slot, i, count, 0, result.layout.spool_rows);
 
         slot_widgets[i] = slot;
         lv_obj_set_user_data(slot, reinterpret_cast<void*>(static_cast<intptr_t>(global_index)));
@@ -425,18 +438,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
     result.slot_count = count;
     helix::ui::ams_detail_sync_slot_states(slot_widgets, count);
-
-    // Calculate and apply slot sizing
-    // A tray-drawn unit whose selector the path draws (either of its drawings, open or
-    // enclosed: the lid is settled with the tray) leaves the path that drawing's room.
-    const tray::UnitShell* shell = view_shell(info, unit_index, false);
-    const bool drawn = unit_view_draws_art(info, unit_index, count);
-    set_layout_unit(unit_index, w.slot_grid,
-                    !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
-    lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
-    lv_obj_update_layout(slot_area);
-    int32_t available_width = lv_obj_get_content_width(slot_area);
-    result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
 
     lv_obj_set_style_pad_column(w.slot_grid, result.layout.overlap > 0 ? -result.layout.overlap : 0,
                                 LV_PART_MAIN);
