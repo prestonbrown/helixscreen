@@ -1519,7 +1519,7 @@ helix::ui::AmsStaggeredSpoolRow loose_staggered_row(int32_t available_width, int
     // A back lane's tube keeps a box's gap from the front spools either side, as the path keeps
     // its tubes from a box: half a gauge, never under 2 px, and a pixel for rounding.
     const int32_t gauge = std::max(scale.tube_gauge, helix::ui::kPathTubeLimits.floor);
-    sizes.tube = helix::ui::haloed_tube_width(gauge) + std::max(4, gauge) + 2;
+    sizes.tube = helix::ui::haloed_tube_width(gauge) + std::max<int32_t>(4, gauge) + 2;
     sizes.head = helix::ui::tool_badge_row_step(helix::ui::tool_badge_look());
     const helix::ui::AmsStaggeredSpoolRow row =
         helix::ui::calculate_ams_staggered_spool_row(available_width, slot_count, sizes);
