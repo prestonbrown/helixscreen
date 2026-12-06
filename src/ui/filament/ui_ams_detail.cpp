@@ -336,6 +336,8 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
             lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
         }
     }
+    // Measured once, as the slots are made: a back slot that grew afterwards would overlap the
+    // front row and leave its tube strip short until the row is laid out again.
     lv_obj_update_layout(lv_obj_get_parent(slot_widgets[0]));
     int32_t back_h = 0;
     for (int i = 0; i < count; ++i) {
