@@ -539,7 +539,7 @@ std::vector<helix::ui::pathgeo::PathPoint> route_points(const helix::ui::fpath::
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tool changer of 64 tools: lanes keep a usable pitch and scroll, heads under "
                  "them",
-                 "[ams][tray][ui_integration][filament-path]") {
+                 "[ams][tray][ui_integration][filament-path][slow]") {
     const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
     CAPTURE(size.first, size.second);
     helix::test::ScopedGeometry screen(size.first, size.second);
@@ -762,7 +762,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tool changer at the most tools two rows hold without scrolling: every head "
                  "and tool tag stands clear of the next",
-                 "[ams][tray][ui_integration][filament-path][stagger_spools]") {
+                 "[ams][tray][ui_integration][filament-path][stagger_spools][slow]") {
     namespace fp = helix::ui::fpath;
     // The largest count each screen staggers without scrolling.
     const auto rig = GENERATE(std::make_tuple(480, 272, 9), std::make_tuple(800, 480, 10));
@@ -911,7 +911,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS drawn unit: a linked-lanes mark shown after the unit is laid out drops to "
                  "each lane's label",
-                 "[ams][tray][ui_integration][endless_spool][unit-art]") {
+                 "[ams][tray][ui_integration][endless_spool][unit-art][slow]") {
     unit_name_ = "BoxTurtle 1";
     build("passive", 4);
     process_lvgl(20);
