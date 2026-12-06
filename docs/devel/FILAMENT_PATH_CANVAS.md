@@ -724,7 +724,7 @@ slots give up their edges beside their spools, and each back slot takes the stri
 (`AmsSlotHitBand::tube_drop`, `helix::ui::ams_slot_takes_tap()`), as a tube tap on the canvas
 below does. The linked-lanes bracket over the row drops each lane's tick to its own slot's
 top, a front lane's between two back spools (`anchor_loose_lanes()`,
-`helix::ui::endless_spool_arrows_set_lane_drops()`), measured from the row so the ticks follow
+`helix::ui::endless_spool_arrows_set_lane_anchors()`), measured from the row so the ticks follow
 it as the panel lays it out and scrolls.
 
 The canvas reads each lane's spool where the grid stands it: `ams_detail_sync_lane_entry()`

@@ -816,6 +816,42 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS drawn unit: a linked-lanes mark shown after the unit is laid out drops to "
+                 "each lane's label",
+                 "[ams][tray][ui_integration][endless_spool][unit-art]") {
+    unit_name_ = "BoxTurtle 1";
+    build("passive", 4);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* arrows = lv_obj_find_by_name(panel_obj_, "endless_arrows");
+    REQUIRE(arrows != nullptr);
+    REQUIRE(lv_obj_is_hidden(arrows));
+
+    // A backup set once the unit stands: the bracket shows over it and the unit moves down.
+    AmsBackend* backend = AmsState::instance().get_backend();
+    REQUIRE(backend->set_endless_spool_backup(0, 1).success());
+    AmsPanelTestAccess::update_endless_arrows(*panel_);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_is_hidden(arrows));
+
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        lv_obj_t* label = ui_ams_slot_get_material_label(slot(i));
+        REQUIRE(label != nullptr);
+        REQUIRE_FALSE(lv_obj_is_hidden(label));
+        lv_area_t la;
+        lv_obj_get_coords(label, &la);
+        const lv_point_t foot = helix::ui::endless_spool_lane_foot(arrows, i);
+        CAPTURE(foot.x, foot.y, la.x1, la.x2, la.y1);
+        // Over its own label, its tick ending on the label's top.
+        CHECK(foot.x >= la.x1);
+        CHECK(foot.x <= la.x2);
+        CHECK(std::abs(foot.y - (la.y1 - 1)) <= 1);
+    }
+}
+
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS tool changer: each tube hangs from just below its spool",
                  "[ams][tray][ui_integration][filament-path]") {
     const auto size = GENERATE(std::make_pair(480, 320), std::make_pair(800, 480));

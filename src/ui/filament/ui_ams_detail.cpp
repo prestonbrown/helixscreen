@@ -809,10 +809,6 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
     }
 }
 
-/// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
-/// label's top. A lane with no label stops at the labels' row, so its tick never runs down over
-/// the unit; with no label on any lane, at its spool's top. With no drawing, or a unit whose
-/// lanes are not the system's first, the bracket keeps the slot row.
 /// The linked-lanes bracket over the unit view @p container stands in; null with none.
 lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
     lv_obj_t* column = container;
@@ -821,6 +817,11 @@ lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
     return column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
 }
 
+/// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
+/// label's top. A lane with no label stops at the labels' row, so its tick never runs down over
+/// the unit; with no label on any lane, at its spool's top. With no drawing, or a unit whose
+/// lanes are not the system's first, the bracket keeps the slot row. Measured from
+/// @p container, whose top left is @p origin, so the ticks follow the unit.
 void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n,
                          lv_point_t origin, const UnitViewArt* art) {
     lv_obj_t* bracket = linked_lanes_bracket(container);
@@ -836,13 +837,13 @@ void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
             count = 0;
             break;
         }
-        x[i] = origin.x + (int32_t)std::lround(s_tray.label_x[i]);
+        x[i] = (int32_t)std::lround(s_tray.label_x[i]);
         y[i] = INT32_MIN;
         lv_obj_t* label = ui_ams_slot_get_material_label(slot_widgets[i]);
         if (label && s_tray.label_shown[i] && !lv_obj_is_hidden(label)) {
             lv_area_t la;
             lv_obj_get_coords(label, &la);
-            y[i] = la.y1 - 1;
+            y[i] = la.y1 - 1 - origin.y;
         }
     }
     // The labels' nearest row: the lowest label top.
@@ -851,8 +852,8 @@ void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
         row = std::max(row, y[i]);
     for (int i = 0; i < count; ++i)
         if (y[i] == INT32_MIN)
-            y[i] = row != INT32_MIN ? row : origin.y + art->lane[i].y1;
-    ui_endless_spool_arrows_set_lane_anchors(bracket, x, y, count);
+            y[i] = row != INT32_MIN ? row : art->lane[i].y1;
+    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, x, y, count);
 }
 
 /// Anchors the linked-lanes bracket over loose spools. Over two staggered rows each lane's tick
@@ -874,7 +875,7 @@ void anchor_loose_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_wid
             drop[i] = a.y1 - c.y1 + lv_obj_get_style_pad_top(slot, LV_PART_MAIN) - 1;
         }
     }
-    helix::ui::endless_spool_arrows_set_lane_drops(bracket, container, drop, count);
+    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, nullptr, drop, count);
 }
 
 } // namespace
