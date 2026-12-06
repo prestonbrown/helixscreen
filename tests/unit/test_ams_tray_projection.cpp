@@ -495,6 +495,16 @@ TEST_CASE("loose spool row: two rows too many keep a usable spool and scroll",
     CHECK(many.layout.slot_width - many.layout.overlap == 36);
     CHECK(many.layout.centering_offset == 0);
     CHECK(many.layout.content_width == 17 * 36);
+
+    // Eleven leave 48 px spools at a 34 px pitch, but eleven heads a 40 px step apart do not
+    // fit 416 px: the lanes stand 40 apart, each head under its own, and scroll.
+    helix::ui::AmsLooseSpoolSizes heads = s;
+    heads.head = 40;
+    CHECK(helix::ui::calculate_ams_staggered_spool_row(416, 10, heads).layout.content_width == 0);
+    const helix::ui::AmsStaggeredSpoolRow eleven =
+        helix::ui::calculate_ams_staggered_spool_row(416, 11, heads);
+    CHECK(eleven.layout.slot_width - eleven.layout.overlap == 40);
+    CHECK(eleven.layout.content_width == 12 * 40);
 }
 
 TEST_CASE("stagger rows: 1.5 lines from the medium breakpoint up", "[ams][tray][stagger]") {

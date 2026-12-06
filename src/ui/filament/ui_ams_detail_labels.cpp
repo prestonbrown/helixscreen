@@ -14,6 +14,7 @@
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_spool_canvas.h"
+#include "ui_toolhead_badge.h"
 #include "ui_toolhead_view.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
@@ -1519,12 +1520,13 @@ helix::ui::AmsStaggeredSpoolRow loose_staggered_row(int32_t available_width, int
     // its tubes from a box: half a gauge, never under 2 px, and a pixel for rounding.
     const int32_t gauge = std::max(scale.tube_gauge, helix::ui::kPathTubeLimits.floor);
     sizes.tube = helix::ui::haloed_tube_width(gauge) + std::max(4, gauge) + 2;
+    sizes.head = helix::ui::tool_badge_row_step(helix::ui::tool_badge_look());
     const helix::ui::AmsStaggeredSpoolRow row =
         helix::ui::calculate_ams_staggered_spool_row(available_width, slot_count, sizes);
     spdlog::debug("[AmsDetail] Loose row: {} spools in {} px (full {}, least {}, slack {}, tube "
-                  "{}): {} row(s), spool {}",
+                  "{}, head {}): {} row(s), spool {}",
                   slot_count, available_width, sizes.full, sizes.least, sizes.slack, sizes.tube,
-                  row.layout.spool_rows, row.spool);
+                  sizes.head, row.layout.spool_rows, row.spool);
     return row;
 }
 } // namespace

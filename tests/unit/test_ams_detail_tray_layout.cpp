@@ -760,6 +760,54 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS tool changer at the most tools two rows hold without scrolling: every head "
+                 "and tool tag stands clear of the next",
+                 "[ams][tray][ui_integration][filament-path][stagger_spools]") {
+    namespace fp = helix::ui::fpath;
+    // The largest count each screen staggers without scrolling.
+    const auto rig = GENERATE(std::make_tuple(480, 272, 9), std::make_tuple(800, 480, 10));
+    const int tools = std::get<2>(rig);
+    CAPTURE(std::get<0>(rig), std::get<1>(rig), tools);
+    helix::test::ScopedGeometry screen(std::get<0>(rig), std::get<1>(rig));
+    build("off", tools, /*tool_changer=*/true);
+    process_lvgl(30);
+    lv_obj_update_layout(test_screen());
+    const int32_t width = lv_obj_get_content_width(container_);
+    const AmsSlotLayout fits = helix::ui::ams_detail_slot_layout(width, tools);
+    REQUIRE(fits.spool_rows == 2);
+    REQUIRE(fits.content_width == 0);
+    REQUIRE(helix::ui::ams_detail_slot_layout(width, tools + 1).content_width > 0);
+
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(canvas != nullptr);
+    const auto* data = fp::get_data(canvas);
+    REQUIRE(data != nullptr);
+    const fp::BaseGeometry g = fp::compute_base_geometry(canvas, data);
+    const fp::ParallelRows rows = fp::parallel_rows(*data, g);
+    const int32_t nozzle_dx = fp::path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx;
+    // Each head clear of the last, and each tool tag a gap clear of the last tag, so their
+    // numbers read apart.
+    const int32_t gap = theme_manager_get_spacing("space_xs");
+    int32_t head_right = INT32_MIN, tag_right = INT32_MIN;
+    for (int i = 0; i < tools; ++i) {
+        CAPTURE(i);
+        const int32_t x = fp::parallel_head_x(*data, g, rows, i);
+        const helix::ui::GlyphBounds b =
+            helix::ui::toolhead_glyph_bounds(x + nozzle_dx, rows.toolhead_y, rows.tool_scale);
+        CAPTURE(x, b.left, b.right, head_right);
+        CHECK(b.left > head_right);
+        head_right = b.right;
+        if (data->theme.tool_tag_w > 0) {
+            const lv_area_t tag = helix::ui::toolhead_badge_rect(
+                b, data->theme.tool_tag_w, data->theme.tool_tag_h, data->theme.tool_tag_inset);
+            CAPTURE(tag.x1, tag.x2, tag_right, gap);
+            CHECK(tag.x1 > tag_right + gap - 1);
+            tag_right = tag.x2;
+        }
+    }
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tool changer of 7 tools: a linked-lanes mark drops to each lane's own row",
                  "[ams][tray][ui_integration][stagger_spools][endless_spool]") {
     const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));

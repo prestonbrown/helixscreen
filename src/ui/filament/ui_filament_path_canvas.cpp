@@ -112,6 +112,7 @@ static void load_theme_sizes(FilamentPathData* data) {
     theme.tool_tag_h = tag.height;
     theme.tool_tag_w = helix::ui::tool_badge_width(tag, "T00");
     theme.tool_tag_inset = tag.inset;
+    theme.tool_tag_step = helix::ui::tool_badge_row_step(tag);
 
     // Get responsive font from globals.xml (font_small → responsive variant)
     const char* font_name = lv_xml_get_const(nullptr, "font_small");

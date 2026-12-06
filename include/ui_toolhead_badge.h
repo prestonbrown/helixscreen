@@ -86,6 +86,10 @@ bool badge_clears_tube(const lv_area_t& badge, int32_t cx, int32_t tube_end_y, i
 /// Badge width for @p label: its text plus padding, at least the minimum width.
 int32_t tool_badge_width(const ToolBadgeLook& look, const char* label);
 
+/// The least step between neighbouring heads in a row whose badges overhang the same corner:
+/// the widest two-digit badge and a gap, so no badge reaches the next.
+int32_t tool_badge_row_step(const ToolBadgeLook& look);
+
 /// Draw @p label's badge at @p corner of the glyph, at full opacity whatever the
 /// glyph's dim. Paint it after every glyph, so a neighbour never covers it.
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,

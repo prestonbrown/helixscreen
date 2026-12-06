@@ -170,6 +170,10 @@ int32_t tool_badge_width(const ToolBadgeLook& look, const char* label) {
     return LV_MAX(look.min_width, text + 2 * look.pad_h);
 }
 
+int32_t tool_badge_row_step(const ToolBadgeLook& look) {
+    return tool_badge_width(look, "T00") + theme_manager_get_spacing("space_xs");
+}
+
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,
                          const char* label, BadgeCorner corner) {
     if (!label || !label[0] || !look.font)

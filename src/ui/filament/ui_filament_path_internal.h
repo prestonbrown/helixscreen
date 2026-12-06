@@ -176,6 +176,7 @@ struct ThemeCache {
     int32_t tool_tag_h = 0;      // a head's tool tag, which hangs half below the head
     int32_t tool_tag_w = 0;      // the widest tool tag, which overhangs a head's lower right
     int32_t tool_tag_inset = 0;  // how far a tool tag stays from its head's center column
+    int32_t tool_tag_step = 0;   // the least step between heads whose tags stand clear
 
     const lv_font_t* label_font = nullptr;
 

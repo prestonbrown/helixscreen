@@ -733,12 +733,16 @@ measures every spool's flange, the lanes enter at the lowest, and each back lane
 straight down between the front spools before the lane's usual run to its head, and the
 overlay canvas's overhang grows by the highest rise (`layered_overhang()`), so the back tubes
 draw over the front row without the widget's tap area reaching it. The heads stay one row in
-tool order; where their least size is wider than the lanes' pitch (nine tools at 480x272)
-they spread and the tubes lean out to them below the front row.
+tool order, each at least its width and gap from the next and no closer than its tool tag needs
+to stand a gap clear of the next tag (`tool_badge_row_step()`, read by `head_step()`); where
+that is wider than the lanes' pitch (nine tools at 480x272) they spread and the tubes lean out
+to them below the front row.
 
-Where two rows would hold the spools only below `kAmsUsableSpoolPx`, the lanes stand that far
-apart from the left, as a row that never staggers (no view scale) does, so each head under its
-lane keeps the room it has in one row. `AmsSlotLayout::content_width` is then the row's width: `ams_detail_create_slots()` gives the slot
+One rule decides whether the two rows fit: every spool at least `kAmsUsableSpoolPx` and every
+head a `tool_badge_row_step()` from the next across the row's width (ten tools at 800x480, nine
+at 480x272). Where either fails, the lanes stand far enough apart for both, never closer than a
+usable spool, so each head stands under its own lane, and they start at the left, as a row
+that never staggers (no view scale) does. `AmsSlotLayout::content_width` is then the row's width: `ams_detail_create_slots()` gives the slot
 grid and the layers over it (labels, tray, badges) that width, and `slot_container`
 (`ams_unit_detail.xml`) scrolls it sideways. A row that fits leaves `slot_container` nothing
 to scroll.

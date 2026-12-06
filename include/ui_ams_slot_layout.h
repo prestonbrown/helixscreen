@@ -114,6 +114,9 @@ struct AmsLooseSpoolSizes {
     /// The room a back lane's tube takes between two front spools: its width, halo included,
     /// and a gap each side. A spool's badge stands inside its spool's square.
     int32_t tube = 0;
+    /// The least step between neighbouring heads in the head row below the lanes: a tool tag
+    /// and a gap.
+    int32_t head = 0;
 };
 
 /// A row of loose spools laid out in two staggered rows, and the spool size it draws.
@@ -129,9 +132,13 @@ struct AmsStaggeredSpoolRow {
  * Each slot is two pitches wide and overlaps each neighbour by one, so the lanes stand a pitch
  * apart along the row and each row's spools two pitches apart: a back lane's tube runs down
  * midway between two front spools, clear of both, their badges included. The spools grow to
- * full size as far as that room allows. Where it would hold them only below @p sizes.least, the
- * lanes stand that far apart (each spool at least that size), start at the left and run past
- * @p available_width: content_width is their width, and they scroll sideways.
+ * full size as far as that room allows.
+ *
+ * One rule decides whether the rows fit: every spool at least @p sizes.least, and every lane's
+ * head @p sizes.head from the next, the heads standing under their lanes or spread wider
+ * across the row. Where either fails, the lanes stand far enough apart for both, and never
+ * closer than a usable spool, so each head stands under its own lane; they start at the left
+ * and run past @p available_width: content_width is their width, and they scroll sideways.
  *
  * Three or more spools that one row holds at full size, and fewer than three, keep one row:
  * the result's spool_rows is 1 and its layout is otherwise empty.
@@ -153,10 +160,9 @@ inline AmsStaggeredSpoolRow calculate_ams_staggered_spool_row(int32_t available_
     // n lanes a pitch apart, each slot two pitches wide: n + 1 pitches in all.
     int32_t pitch = available_width / (slot_count + 1);
     row.spool = spool_at(pitch);
-    if (row.spool < sizes.least) {
-        // A row that scrolls keeps its lanes a usable spool apart, as one row does, so a head
-        // under each lane has the room it has there.
-        pitch = std::max(sizes.least, (sizes.least + sizes.tube + 1) / 2);
+    if (row.spool < sizes.least || (int64_t)slot_count * sizes.head > available_width) {
+        // A row that scrolls cannot spread its heads: each stands under its own lane.
+        pitch = std::max({sizes.least, (sizes.least + sizes.tube + 1) / 2, sizes.head});
         row.spool = spool_at(pitch);
         layout.content_width = (slot_count + 1) * pitch;
     } else {
