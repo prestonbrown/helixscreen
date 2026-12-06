@@ -953,7 +953,9 @@ void HelixTestFixture::reset_all(bool case_start) {
     // deinit_subjects(), which frees observer nodes on the managers' subjects.
     // Running that for EVERY fixture walks into the same observer-lifetime trap
     // that keeps PrinterStateTestAccess::reset() out of this function.
-    // forget_printer() clears the sensor lists and touches no subject.
+    // forget_printer() clears the sensor lists and never deinitializes the
+    // managers' own subjects. SensorState's list comes from Moonraker's
+    // server.sensors, not discovery, so its forget_printer() keeps it.
     for (auto* manager : helix::sensors::sensor_managers()) {
         manager->forget_printer();
     }

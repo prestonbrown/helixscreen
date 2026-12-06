@@ -1068,8 +1068,9 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described is not asked a
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
     std::time_t& wall = helper.test_wall_clock(1'000'000);
-    bool printing = true;
-    HappyHareTestAccess::job_running_fn(helper) = [&printing] { return printing; };
+    // Shared, not a local: the fixture's teardown drain may still ask whether a job runs.
+    auto printing = std::make_shared<bool>(true);
+    HappyHareTestAccess::job_running_fn(helper) = [printing] { return *printing; };
     helper.test_parse_mmu_state(kAllGatesDrying);
     for (int i = 0; i < 3; ++i) {
         wall += 5;
@@ -1078,7 +1079,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described is not asked a
     }
     CHECK(heater_queries(helper.captured_gcodes) == 0);
 
-    printing = false;
+    *printing = false;
     wall += 5;
     helper.test_parse_mmu_state({{"action", "Idle"}});
     helix::ui::UpdateQueue::instance().drain();

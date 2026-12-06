@@ -798,9 +798,10 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare v4 entry sensor that is disabled reads as
     nlohmann::json params = fx["entry_sensors"];
     params["mmu"] = fx["mmu_status"];
     feed_params(helper, params);
-    int state_events = 0;
-    helper.set_event_callback([&](const std::string& name, const std::string&) {
-        state_events += name == helix::AmsBackend::EVENT_STATE_CHANGED ? 1 : 0;
+    // Shared, not a local: the backend keeps the callback past the body, into teardown.
+    auto state_events = std::make_shared<int>(0);
+    helper.set_event_callback([state_events](const std::string& name, const std::string&) {
+        *state_events += name == helix::AmsBackend::EVENT_STATE_CHANGED ? 1 : 0;
     });
 
     REQUIRE(helper.slot_has_prep_sensor(3));
@@ -809,7 +810,7 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare v4 entry sensor that is disabled reads as
     CHECK_FALSE(helper.get_gate_sensor(2)->pre_gate_triggered);
     feed_params(helper, {{"filament_switch_sensor mmu_entry_3", {{"enabled", true}}}});
     CHECK(helper.get_gate_sensor(3)->pre_gate_triggered);
-    CHECK(state_events == 1); // a sensor-only frame still reaches the UI
+    CHECK(*state_events == 1); // a sensor-only frame still reaches the UI
     CHECK(helper.get_system_info().units[0].has_slot_sensors);
 }
 
