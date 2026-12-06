@@ -48,7 +48,16 @@
     "ace_humidity",
     "ace_slots",
     "ace_status",
-    "ace_action"
+    "ace_action",
+    "has_heater",
+    "dry_max_temp",
+    "drying",
+    "dry_target",
+    "dry_remaining",
+    "dry_minutes",
+    "dry_rotate",
+    "temperature",
+    "humidity"
   ],
   "AFC_buffer Turtle_1": [
     "state",

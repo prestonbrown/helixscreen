@@ -6485,6 +6485,7 @@
   <translation tag="This skew is saved. Prints run with it." nl="Deze scheefstand is opgeslagen. Prints gebruiken hem."/>
   <translation tag="This skew is too large to be real. Measure the ring again." nl="Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw."/>
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
+  <translation tag="This spool can load into either toolhead." nl="Deze spoel kan in elk van beide printkoppen worden geladen."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." nl="Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." nl="De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan."/>

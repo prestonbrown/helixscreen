@@ -6485,6 +6485,7 @@
   <translation tag="This skew is saved. Prints run with it." ja="このスキューは保存済みです。印刷に適用されます。"/>
   <translation tag="This skew is too large to be real. Measure the ring again." ja="このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。"/>
   <translation tag="This slot feeds no tool" ja="このスロットはどのツールにも供給しません"/>
+  <translation tag="This spool can load into either toolhead." ja="このスプールはどちらのツールヘッドにも装填できます。"/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ja="このスプールはもうここにありません。破棄して戻してから編集してください。"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ja="このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ja="このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。"/>

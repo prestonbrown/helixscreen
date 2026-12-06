@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Jobs: loads, tool changes, ejects, lane moves, bypass and an ACE unit's dryer.
+// Jobs: loads, tool changes, ejects, lane moves, bypass and a unit's dryer.
 
 #include "ace_slot_parse.h"
 #include "ams_backend_afc_internal.h"
@@ -34,18 +34,36 @@ const AmsBackendAfc::AfcAceUnit* AmsBackendAfc::ace_unit_locked(int unit) const 
     return it != ace_units_.end() && it->second.has_dryer ? &it->second : nullptr;
 }
 
-std::optional<DryerInfo> AmsBackendAfc::dryer_locked(int unit) const {
-    const AfcAceUnit* ace = ace_unit_locked(unit);
-    return ace ? std::optional(ace->dryer) : std::nullopt;
+std::optional<AmsBackendAfc::UnitDryer> AmsBackendAfc::unit_dryer_locked(int unit) const {
+    if (const AfcAceUnit* ace = ace_unit_locked(unit)) {
+        return UnitDryer{ace->name, ace->dryer, false};
+    }
+    if (unit < 0 || static_cast<size_t>(unit) >= system_info_.units.size()) {
+        return std::nullopt;
+    }
+    const auto it = bambu_units_.find(system_info_.units[static_cast<size_t>(unit)].name);
+    if (it == bambu_units_.end() || !it->second.dryer.supported) {
+        return std::nullopt;
+    }
+    return UnitDryer{it->second.name, it->second.dryer, true};
 }
 
-AmsError AmsBackendAfc::ace_dryer_gcode_locked(int unit, const char* command,
-                                               std::string& gcode) const {
-    const std::string& name = ace_unit_locked(unit)->name;
-    if (!IMoonrakerAPI::is_safe_gcode_param(name)) {
-        return AmsErrorHelper::invalid_parameter("unit name " + name);
+std::optional<DryerInfo> AmsBackendAfc::dryer_locked(int unit) const {
+    const auto found = unit_dryer_locked(unit);
+    return found ? std::optional(found->dryer) : std::nullopt;
+}
+
+AmsError AmsBackendAfc::unit_dryer_gcode_locked(int unit, const char* ace_command,
+                                                const char* bambu_command,
+                                                std::string& gcode) const {
+    const auto found = unit_dryer_locked(unit);
+    if (!found) {
+        return AmsErrorHelper::not_supported("Dryer");
     }
-    gcode = fmt::format("{} UNIT={}", command, name);
+    if (!IMoonrakerAPI::is_safe_gcode_param(found->name)) {
+        return AmsErrorHelper::invalid_parameter("unit name " + found->name);
+    }
+    gcode = fmt::format("{} UNIT={}", found->bambu ? bambu_command : ace_command, found->name);
     return AmsErrorHelper::success();
 }
 
@@ -55,14 +73,17 @@ AmsError AmsBackendAfc::dryer_start_gcode_locked(const DryingRequest& request,
     if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
         return refused;
     }
-    AmsError named = ace_dryer_gcode_locked(request.unit, "AFC_ACE_DRY", gcode);
-    gcode +=
-        fmt::format(" TEMP={} DURATION={}", static_cast<int>(request.temp_c), request.duration_min);
+    AmsError named =
+        unit_dryer_gcode_locked(request.unit, "AFC_ACE_DRY", "AFC_BAMBU_HEATER_START", gcode);
+    const auto found = unit_dryer_locked(request.unit);
+    gcode += fmt::format(" TEMP={} {}={}{}", static_cast<int>(request.temp_c),
+                         found && found->bambu ? "TIME" : "DURATION", request.duration_min,
+                         request.rotate ? " ROTATE=1" : "");
     return named;
 }
 
 AmsError AmsBackendAfc::dryer_stop_gcode_locked(int unit, std::string& gcode) const {
-    return ace_dryer_gcode_locked(unit, "AFC_ACE_DRY_STOP", gcode);
+    return unit_dryer_gcode_locked(unit, "AFC_ACE_DRY_STOP", "AFC_BAMBU_HEATER_STOP", gcode);
 }
 
 bool AmsBackendAfc::supports_tool_park() const {
@@ -219,6 +240,15 @@ AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
     // By lane on every machine: AFC finds the lane's extruder and swaps to that head itself. A
     // T number is no name for a lane, since SET_MAP moves it and several lanes can feed a head.
     plan.gcode = "CHANGE_TOOL LANE=" + lane;
+    if (const auto chosen = load_extruders_.find(lane); chosen != load_extruders_.end()) {
+        if (!IMoonrakerAPI::is_safe_gcode_param(chosen->second)) {
+            return AmsErrorHelper::invalid_parameter("extruder " + chosen->second);
+        }
+        // The switch moves the lane to the chosen extruder first, unloading it where it is
+        // loaded. One script: a refused move stops the load.
+        plan.gcode = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1\n{}",
+                                 lane, chosen->second, plan.gcode);
+    }
     plan.action = AmsAction::LOADING;
     plan.target_slot = slot_index;
     cool_lane_nozzle_locked(slot_index, plan);
@@ -258,6 +288,13 @@ AmsError AmsBackendAfc::plan_bypass_locked(bool on, JobPlan& plan) const {
                              system_info_.has_hardware_bypass_sensor ? "bypass" : "virtual_bypass",
                              on ? 1 : 0);
     return AmsErrorHelper::success();
+}
+
+void AmsBackendAfc::on_job_started_locked(const JobRequest& want, const JobPlan& /*plan*/) {
+    // The head picked for a load holds for that one load.
+    if (want.kind == JobKind::Load) {
+        load_extruders_.erase(slots_.name_of(want.target));
+    }
 }
 
 void AmsBackendAfc::on_job_ended_locked(JobKind kind, const JobPlan& /*plan*/, JobOutcome outcome) {

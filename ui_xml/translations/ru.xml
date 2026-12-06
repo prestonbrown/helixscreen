@@ -6557,6 +6557,7 @@
   <translation tag="This skew is saved. Prints run with it." ru="Этот перекос сохранён. Печать идёт с ним."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ru="Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
+  <translation tag="This spool can load into either toolhead." ru="Эту катушку можно загрузить в любую из двух печатающих головок."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ru="Этой катушки здесь больше нет. Отмените, верните её на место, затем измените."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>

@@ -6493,6 +6493,7 @@
   <translation tag="This skew is saved. Prints run with it." fr="Cet équerrage est enregistré. Les impressions l&apos;utilisent."/>
   <translation tag="This skew is too large to be real. Measure the ring again." fr="Cet écart d&apos;équerrage est trop grand pour être réel. Remesurez l&apos;anneau."/>
   <translation tag="This slot feeds no tool" fr="Ce slot n&apos;alimente aucun outil"/>
+  <translation tag="This spool can load into either toolhead." fr="Cette bobine peut être chargée dans l&apos;une ou l&apos;autre tête d&apos;outil."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." fr="Cette bobine n’est plus là. Abandonnez, remettez-la, puis modifiez-la."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." fr="Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." fr="Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Appuyez à nouveau sur Enregistrer."/>

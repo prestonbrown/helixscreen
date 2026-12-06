@@ -1572,6 +1572,12 @@ DryingRequest AmsEnvironmentOverlay::request_from_inputs(const DryerInfo& dryer,
 }
 
 void AmsEnvironmentOverlay::show_cycle_in_inputs(const DryerInfo& dryer) {
+    // An edit restarts the cycle with what the page shows, so a cycle that turns the
+    // spools shows Rotate on.
+    if (dryer.rotating && !dry_rotate_) {
+        dry_rotate_ = true;
+        publish_dry_gates();
+    }
     char buf[16] = "";
     if (temp_input_ && dryer.target_temp_c > 0.0f) {
         snprintf(buf, sizeof(buf), "%d",

@@ -786,7 +786,66 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     return ace;
 }
 
+constexpr const char* kBambuKeys[] = {"has_heater", "dry_max_temp",  "drying",
+                                      "dry_target", "dry_remaining", "dry_minutes",
+                                      "dry_rotate", "temperature",   "humidity"};
+
+/// A cycle's time as a whole number of minutes, read from @p unit units of a
+/// second each and rounded up; null clears it.
+Clearable<int> read_minutes(const nlohmann::json& data, const char* key, int seconds_per_unit) {
+    const Clearable<float> v = read_clearable<float>(data, key);
+    if (!v || !*v) {
+        return v ? Clearable<int>{std::optional<int>{}} : std::nullopt;
+    }
+    const long seconds = std::lround(**v * static_cast<float>(seconds_per_unit));
+    return std::optional<int>{seconds <= 0 ? 0 : static_cast<int>((seconds + 59) / 60)};
+}
+
+std::optional<BambuUnitDelta> parse_bambu_unit(const nlohmann::json& data) {
+    if (std::none_of(std::begin(kBambuKeys), std::end(kBambuKeys),
+                     [&data](const char* key) { return json_util::has_member(data, key); })) {
+        return std::nullopt;
+    }
+    BambuUnitDelta bambu;
+    bambu.has_heater = ams::read_field<bool>(data, "has_heater");
+    bambu.dry_max_temp_c = ams::read_field<float>(data, "dry_max_temp");
+    bambu.drying = ams::read_field<bool>(data, "drying");
+    bambu.dry_target_c = read_clearable<float>(data, "dry_target");
+    bambu.dry_remaining_min = read_minutes(data, "dry_remaining", 1);
+    bambu.dry_duration_min = read_minutes(data, "dry_minutes", 60);
+    bambu.dry_rotate = read_clearable<int>(data, "dry_rotate");
+    bambu.temperature_c = ams::read_field<float>(data, "temperature");
+    bambu.humidity_pct = ams::read_field<float>(data, "humidity");
+    return bambu;
+}
+
+/// @p obj[key] as a map of its string-valued members; a member of another type
+/// (null for an outlet with no extruder) is left out.
+std::optional<std::map<std::string, std::string>> read_string_map(const nlohmann::json& obj,
+                                                                  const char* key) {
+    const auto* it = json_util::find_object(obj, key);
+    if (it == nullptr) {
+        return std::nullopt;
+    }
+    std::map<std::string, std::string> out;
+    json_util::for_each_member(*it, [&](const std::string& name, const nlohmann::json& value) {
+        if (value.is_string() && !value.get<std::string>().empty()) {
+            out[name] = value.get<std::string>();
+        }
+    });
+    return out;
+}
+
 } // namespace
+
+SwitchDelta parse_switch(const nlohmann::json& data) {
+    SwitchDelta d;
+    d.answering = ams::read_field<bool>(data, "answering");
+    d.calibrated = ams::read_field<bool>(data, "calibrated");
+    d.outlets = read_string_map(data, "outlets");
+    d.lanes = read_string_map(data, "lanes");
+    return d;
+}
 
 std::optional<AceAction> parse_ace_action(std::string_view action) {
     action = helix::text_io::trim(action);
@@ -831,6 +890,7 @@ LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
 std::vector<std::string> unit_object_fields() {
     std::vector<std::string> fields = {"lanes", "extruders", "hubs", "buffers", "cfs"};
     fields.insert(fields.end(), std::begin(kAceKeys), std::end(kAceKeys));
+    fields.insert(fields.end(), std::begin(kBambuKeys), std::end(kBambuKeys));
     return fields;
 }
 
@@ -839,6 +899,7 @@ UnitObjectDelta parse_unit_object(const nlohmann::json& data) {
                       read_string_list(data, "hubs"), read_string_list(data, "buffers")};
     if (data.is_object()) {
         d.ace = parse_ace_unit(data);
+        d.bambu = parse_bambu_unit(data);
         d.cfs_lane_tags = parse_cfs_lane_tags(data);
     }
     return d;
@@ -943,6 +1004,8 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
             f.extruders[*ext] = parse_extruder_object(value);
         } else if (auto buf = object_name(key, "AFC_buffer ")) {
             f.buffers[*buf] = parse_buffer(value);
+        } else if (auto sw = object_name(key, "AFC_BridgeBox_switch ")) {
+            f.switches[*sw] = parse_switch(value);
         } else if (key.rfind("AFC_", 0) == 0 && key.find(' ') != std::string::npos) {
             f.units[key] = parse_unit_object(value);
         }

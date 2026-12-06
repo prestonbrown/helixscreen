@@ -234,6 +234,9 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                 if (it->second.ace) {
                     apply_ace_unit(unit_info, *it->second.ace);
                 }
+                if (it->second.bambu) {
+                    apply_bambu_unit(unit_info, *it->second.bambu);
+                }
                 if (it->second.cfs_lane_tags) {
                     for (const auto& [lane, tag] : *it->second.cfs_lane_tags) {
                         if (tag) {
@@ -244,6 +247,18 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                     }
                 }
                 state_changed = true;
+            }
+        }
+
+        for (const auto& [name, delta] : frame.switches) {
+            AfcSwitch& sw = switches_[name];
+            sw.answering = delta.answering.value_or(sw.answering);
+            sw.calibrated = delta.calibrated.value_or(sw.calibrated);
+            if (delta.outlets) {
+                sw.outlets = *delta.outlets;
+            }
+            if (delta.lanes) {
+                sw.lanes = *delta.lanes;
             }
         }
 
@@ -1249,6 +1264,70 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
             env.has_humidity = true;
         }
         ace.environment = env;
+    }
+    apply_unit_environment();
+}
+
+void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
+                                     const afc::BambuUnitDelta& data) {
+    const std::string key = unit_info.type + " " + unit_info.name;
+    auto it = bambu_units_.find(key);
+    if (it == bambu_units_.end()) {
+        // A unit is one once it has said whether it has a heater; any other
+        // unit object can carry a `temperature` or `drying` of its own.
+        if (!data.has_heater) {
+            return;
+        }
+        it = bambu_units_.emplace(key, AfcBambuUnit{}).first;
+        it->second.name = unit_info.name;
+        // 35 C is the floor AFC_BambuAMS.py starts a cycle at; Bambu's AMS
+        // firmware takes a cycle of up to 48 hours.
+        it->second.dryer.min_temp_c = 35.0f;
+        it->second.dryer.max_duration_min = 48 * 60;
+        it->second.dryer.allows_during_print = true;
+        // The unit turns every spool free to spin, one heater for the box.
+        it->second.dryer.supports_rotation = true;
+    }
+    AfcBambuUnit& bambu = it->second;
+    DryerInfo& dryer = bambu.dryer;
+    if (data.has_heater) {
+        bambu.has_heater = *data.has_heater;
+    }
+    if (data.dry_max_temp_c) {
+        dryer.max_temp_c = *data.dry_max_temp_c;
+    }
+    dryer.supported = bambu.has_heater && dryer.max_temp_c > 0.0f;
+    if (data.drying) {
+        dryer.active = *data.drying;
+    }
+    if (data.dry_target_c) {
+        dryer.target_temp_c = data.dry_target_c->value_or(0.0f);
+    }
+    if (data.dry_remaining_min) {
+        dryer.remaining_min = data.dry_remaining_min->value_or(0);
+    }
+    if (data.dry_duration_min) {
+        dryer.duration_min = data.dry_duration_min->value_or(0);
+    }
+    if (data.dry_rotate) {
+        dryer.rotating = data.dry_rotate->value_or(0) != 0;
+    }
+    if (!dryer.active) {
+        dryer.target_temp_c = 0.0f;
+        dryer.remaining_min = 0;
+        dryer.rotating = false;
+    }
+    if (data.temperature_c || data.humidity_pct) {
+        EnvironmentData env = bambu.environment.value_or(EnvironmentData{});
+        if (data.temperature_c) {
+            env.temperature_c = *data.temperature_c;
+            dryer.current_temp_c = *data.temperature_c;
+        }
+        if (data.humidity_pct) {
+            env.humidity_pct = *data.humidity_pct;
+            env.has_humidity = true;
+        }
+        bambu.environment = env;
     }
     apply_unit_environment();
 }

@@ -6714,6 +6714,7 @@ translations:
   This skew is saved. Prints run with it.: Этот перекос сохранён. Печать идёт с ним.
   This skew is too large to be real. Measure the ring again.: Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова.
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
+  This spool can load into either toolhead.: 'Эту катушку можно загрузить в любую из двух печатающих головок.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Этой катушки здесь больше нет. Отмените, верните её на место, затем измените.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'

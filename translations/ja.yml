@@ -6714,6 +6714,7 @@ translations:
   This skew is saved. Prints run with it.: 'このスキューは保存済みです。印刷に適用されます。'
   This skew is too large to be real. Measure the ring again.: 'このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。'
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
+  This spool can load into either toolhead.: 'このスプールはどちらのツールヘッドにも装填できます。'
   This spool is no longer here. Discard, put it back, then edit it.: 'このスプールはもうここにありません。破棄して戻してから編集してください。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'

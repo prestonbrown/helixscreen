@@ -6714,6 +6714,7 @@ translations:
   This skew is saved. Prints run with it.: Este descuadre está guardado. Las impresiones lo usan.
   This skew is too large to be real. Measure the ring again.: Este descuadre es demasiado grande para ser real. Vuelve a medir el anillo.
   This slot feeds no tool: 'Esta ranura no alimenta ninguna herramienta'
+  This spool can load into either toolhead.: 'Esta bobina puede cargarse en cualquiera de los dos cabezales.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Esta bobina ya no está aquí. Descarte, vuelva a ponerla y luego edítela.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar.'

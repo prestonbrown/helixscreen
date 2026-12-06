@@ -6485,6 +6485,7 @@
   <translation tag="This skew is saved. Prints run with it." it="Questo fuorisquadro è salvato. Le stampe lo usano."/>
   <translation tag="This skew is too large to be real. Measure the ring again." it="Questo fuorisquadro è troppo grande per essere reale. Rimisura l&apos;anello."/>
   <translation tag="This slot feeds no tool" it="Questo slot non alimenta alcuno strumento"/>
+  <translation tag="This spool can load into either toolhead." it="Questa bobina può essere caricata in una qualsiasi delle due testine."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." it="Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." it="Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." it="I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva."/>

@@ -6557,6 +6557,7 @@
   <translation tag="This skew is saved. Prints run with it." pl="Ten przekos jest zapisany. Wydruki go używają."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pl="Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie."/>
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
+  <translation tag="This spool can load into either toolhead." pl="Tę szpulę można załadować do dowolnej z dwóch głowic."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." pl="Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>

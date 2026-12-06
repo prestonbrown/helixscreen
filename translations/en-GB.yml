@@ -6680,6 +6680,7 @@ translations:
   This skew is saved. Prints run with it.: ''
   This skew is too large to be real. Measure the ring again.: ''
   This slot feeds no tool: ''
+  This spool can load into either toolhead.: ''
   This spool is no longer here. Discard, put it back, then edit it.: ''
   This spool ran out, so the CFS cannot pull the leftover filament back.: ''
   This spool's details haven't loaded from Spoolman yet. Try Save again.: ''

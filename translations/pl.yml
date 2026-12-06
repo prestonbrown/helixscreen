@@ -6811,6 +6811,7 @@ translations:
   This skew is saved. Prints run with it.: Ten przekos jest zapisany. Wydruki go używają.
   This skew is too large to be real. Measure the ring again.: Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie.
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
+  This spool can load into either toolhead.: 'Tę szpulę można załadować do dowolnej z dwóch głowic.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.

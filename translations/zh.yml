@@ -6714,6 +6714,7 @@ translations:
   This skew is saved. Prints run with it.: '此偏斜值已保存。打印时会应用。'
   This skew is too large to be real. Measure the ring again.: '此偏斜值过大，不可能属实。请重新测量圆环。'
   This slot feeds no tool: '此槽位不向任何工具供料'
+  This spool can load into either toolhead.: '此料盘可以加载到任一工具头。'
   This spool is no longer here. Discard, put it back, then edit it.: '此料盘已不在这里。请先丢弃，放回后再编辑。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'

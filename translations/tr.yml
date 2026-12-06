@@ -6600,6 +6600,7 @@ translations:
   This skew is saved. Prints run with it.: "Bu eğiklik kaydedildi. Baskılarda kullanılıyor."
   This skew is too large to be real. Measure the ring again.: "Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
+  This spool can load into either toolhead.: 'Bu makara iki baskı kafasından herhangi birine yüklenebilir.'
   "This spool is no longer here. Discard, put it back, then edit it.": "Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."
   "This spool's details haven't loaded from Spoolman yet. Try Save again.": "Bu makaranın bilgileri Spoolman'dan henüz yüklenmedi. Yeniden Kaydet'i deneyin."

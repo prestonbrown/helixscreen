@@ -6485,6 +6485,7 @@
   <translation tag="This skew is saved. Prints run with it." pt="Este skew está salvo. As impressões o usam."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pt="Este skew é grande demais para ser real. Meça o anel de novo."/>
   <translation tag="This slot feeds no tool" pt="Este slot não alimenta nenhuma ferramenta"/>
+  <translation tag="This spool can load into either toolhead." pt="Este carretel pode ser carregado em qualquer um dos dois cabeçotes."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." pt="Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pt="Este carretel acabou, então o CFS não consegue recolher o filamento restante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente."/>

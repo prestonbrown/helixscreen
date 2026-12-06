@@ -6714,6 +6714,7 @@ translations:
   This skew is saved. Prints run with it.: Diese Schräglage ist gespeichert. Drucke laufen damit.
   This skew is too large to be real. Measure the ring again.: Diese Schräglage ist zu groß, um echt zu sein. Miss den Ring erneut.
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
+  This spool can load into either toolhead.: 'Diese Spule kann in jeden der beiden Werkzeugköpfe geladen werden.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Diese Spule ist nicht mehr hier. Verwerfen Sie, legen Sie sie zurück und bearbeiten Sie sie dann.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern.'

@@ -6485,6 +6485,7 @@
   <translation tag="This skew is saved. Prints run with it."/>
   <translation tag="This skew is too large to be real. Measure the ring again."/>
   <translation tag="This slot feeds no tool"/>
+  <translation tag="This spool can load into either toolhead."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>

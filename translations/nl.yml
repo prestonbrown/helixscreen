@@ -6819,6 +6819,7 @@ translations:
   This skew is saved. Prints run with it.: Deze scheefstand is opgeslagen. Prints gebruiken hem.
   This skew is too large to be real. Measure the ring again.: Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw.
   This slot feeds no tool: Dit slot voedt geen tool
+  This spool can load into either toolhead.: 'Deze spoel kan in elk van beide printkoppen worden geladen.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan.

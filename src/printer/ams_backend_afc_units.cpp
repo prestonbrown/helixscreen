@@ -87,6 +87,11 @@ void AmsBackendAfc::apply_unit_environment() {
             unit.environment = ace->second.environment;
             has_unit_environment_ = true;
         }
+        const auto bambu = bambu_units_.find(unit.name);
+        if (bambu != bambu_units_.end() && bambu->second.environment) {
+            unit.environment = bambu->second.environment;
+            has_unit_environment_ = true;
+        }
     }
     if (oams_env_.empty()) {
         return;
