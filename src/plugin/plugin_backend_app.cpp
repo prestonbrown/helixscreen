@@ -10,6 +10,7 @@
 #include "core/update_queue.h"
 #include "helix_version.h"
 #include "host_identity.h"
+#include "hv/hsocket.h"
 #include "hv/requests.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
@@ -58,6 +59,20 @@ std::vector<std::string> resolve_host_ips(const std::string& host) {
     std::vector<std::string> ips;
     if (host.empty())
         return ips;
+#if defined(__GLIBC__) && (defined(__arm__) || defined(__mips__))
+    // No getaddrinfo() here (see safe_resolve.h): a static build loads the host's NSS
+    // modules, and an older system glibc then aborts in _dl_call_libc_early_init (an FLSun
+    // T1 on Debian 10 running the cc1 build, on any plugin request to a host name). libhv's
+    // ResolveAddr takes its direct UDP DNS path on these builds and fails closed; it is also
+    // what the request connects with, so the address checked is the one used. One IPv4.
+    sockaddr_u addr{};
+    if (ResolveAddr(host.c_str(), &addr) != 0)
+        return ips;
+    char ip[SOCKADDR_STRLEN] = {};
+    if (sockaddr_ip(&addr, ip, sizeof(ip)) && *ip)
+        ips.push_back(canonical_ip(ip));
+    return ips;
+#else
     addrinfo hints{};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
@@ -72,6 +87,7 @@ std::vector<std::string> resolve_host_ips(const std::string& host) {
     }
     freeaddrinfo(result);
     return ips;
+#endif
 }
 
 std::string configured_moonraker_host() {
