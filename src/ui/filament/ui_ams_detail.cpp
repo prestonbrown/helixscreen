@@ -315,6 +315,37 @@ void size_lane_row(const AmsDetailWidgets& w, const AmsSlotLayout& layout) {
 }
 } // namespace
 
+namespace {
+/// Two spool rows stand the front lanes (ams_slot_back_row()) a back slot's height below the
+/// back lanes, each label in its own slot over its @p spool and no wider, clear of the back
+/// lanes' tubes running down past it. The slots are new: one row leaves them as made.
+void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const AmsSlotLayout& layout,
+                        int32_t spool) {
+    if (layout.spool_rows < 2 || count <= 0 || !slot_widgets[0])
+        return;
+    const int32_t inset = std::max<int32_t>(0, (layout.slot_width - spool) / 2);
+    for (int i = 0; i < count; ++i) {
+        if (lv_obj_t* slot = slot_widgets[i]) {
+            ui_ams_slot_set_layout_info(slot, i, count, 0, layout.spool_rows);
+            // DECLARATIVE_OK: measured layout; the staggered rows come from the lane count
+            lv_obj_set_style_pad_left(slot, inset, LV_PART_MAIN);
+            lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
+        }
+    }
+    lv_obj_update_layout(lv_obj_get_parent(slot_widgets[0]));
+    int32_t back_h = 0;
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i] && helix::ui::ams_slot_back_row(layout, i))
+            back_h = std::max(back_h, lv_obj_get_height(slot_widgets[i]));
+    }
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i] && !helix::ui::ams_slot_back_row(layout, i))
+            // DECLARATIVE_OK: as above
+            lv_obj_set_style_margin_top(slot_widgets[i], back_h, LV_PART_MAIN);
+    }
+}
+} // namespace
+
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             helix::ui::WidgetRef slot_widgets[], int max_slots,
                                             int unit_index, lv_event_cb_t click_cb,
@@ -424,6 +455,8 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                              helix::ui::ams_slot_hit_band(result.layout, i, count));
         }
     }
+    stagger_spool_rows(slot_widgets, count, result.layout,
+                       helix::ui::ams_detail_spool_size(available_width, count));
 
     spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
                   "scrolling width={})",

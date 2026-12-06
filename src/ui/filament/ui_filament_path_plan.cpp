@@ -2070,7 +2070,16 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
                 add_band(out, BandKind::Lane, {x, start}, {-k / norm, 1.0f / norm}, state,
                          lane.color, false);
             }
-        } else if (data.slot_has_prep_sensor[i]) {
+        } else {
+            // A staggered back row's lane leaves its spool above the front row's and runs
+            // straight down between two front spools to their row.
+            if (const int32_t rise = std::max<int32_t>(0, data.lane_entry_rise[i]); rise > 0)
+                append_line(*r, x, (float)(entry_y - rise), x, top,
+                            lane.style(PathSegment::SPOOL, data.slot_has_prep_sensor[i]
+                                                               ? PathSegment::PREP
+                                                               : kParallelRunUntil));
+        }
+        if (!data.art_sensors && data.slot_has_prep_sensor[i]) {
             // Filament the entry sensor alone sees fills the tube to its band.
             append_line(*r, x, (float)entry_y, x, (float)rows.prep_y,
                         lane.style(PathSegment::SPOOL, PathSegment::PREP));

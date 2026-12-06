@@ -970,6 +970,10 @@ void ui_filament_path_canvas_set_lane_entry_rise(lv_obj_t* obj, int slot, int32_
     rise = std::max<int32_t>(0, rise);
     if (data->lane_entry_rise[slot] != rise) {
         data->lane_entry_rise[slot] = rise;
+        // A lane rising past the canvas's overhang widens it (layered_overhang()).
+        lv_obj_refresh_ext_draw_size(obj);
+        if (lv_obj_t* parent = lv_obj_get_parent(obj))
+            lv_obj_refresh_ext_draw_size(parent);
         layered_mark_dirty(obj);
     }
 }

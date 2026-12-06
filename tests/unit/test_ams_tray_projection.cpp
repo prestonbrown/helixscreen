@@ -406,6 +406,82 @@ TEST_CASE("slot layout: lanes too many for the least pitch keep it and run wider
     CHECK(four.content_width == 144);
 }
 
+namespace {
+/// A loose row at 800x480's sizes: 91 px spools at full size, each with 13 px of slack, and a
+/// back lane's tube taking 20 px between two front spools.
+helix::ui::AmsLooseSpoolSizes loose_sizes() {
+    helix::ui::AmsLooseSpoolSizes s;
+    s.full = 91;
+    s.least = 36;
+    s.slack = 13;
+    s.tube = 20;
+    return s;
+}
+} // namespace
+
+TEST_CASE("loose spool row: two staggered rows only where one row cannot hold them at full size",
+          "[ams][tray][stagger_spools]") {
+    const helix::ui::AmsLooseSpoolSizes s = loose_sizes();
+    // Four at full size and their slack take 416 px: one row.
+    CHECK(helix::ui::calculate_ams_staggered_spool_row(416, 4, s).layout.spool_rows == 1);
+    // A fifth does not fit: two rows.
+    CHECK(helix::ui::calculate_ams_staggered_spool_row(416, 5, s).layout.spool_rows == 2);
+    // Three too many for their row stagger; two never do.
+    CHECK(helix::ui::calculate_ams_staggered_spool_row(200, 3, s).layout.spool_rows == 2);
+    CHECK(helix::ui::calculate_ams_staggered_spool_row(100, 2, s).layout.spool_rows == 1);
+}
+
+TEST_CASE("loose spool row: staggered lanes stand half a row's pitch apart, a tube between",
+          "[ams][tray][stagger_spools]") {
+    const helix::ui::AmsLooseSpoolSizes s = loose_sizes();
+    SECTION("five: full-size spools, the rows centered") {
+        const helix::ui::AmsStaggeredSpoolRow five =
+            helix::ui::calculate_ams_staggered_spool_row(416, 5, s);
+        // Six pitches of 69: each slot two wide, overlapping its neighbour by one.
+        CHECK(five.layout.slot_width == 138);
+        CHECK(five.layout.overlap == 69);
+        CHECK(five.layout.centering_offset == 1);
+        CHECK(five.layout.content_width == 0);
+        CHECK(five.spool == 91);
+    }
+    SECTION("nine: spools shrink to leave a back lane's tube its room") {
+        const helix::ui::AmsStaggeredSpoolRow nine =
+            helix::ui::calculate_ams_staggered_spool_row(416, 9, s);
+        CHECK(nine.layout.slot_width - nine.layout.overlap == 41);
+        // A front spool and a tube in the two pitches to the next front spool.
+        CHECK(nine.spool == 2 * 41 - s.tube);
+        CHECK(nine.layout.content_width == 0);
+    }
+    SECTION("odd lanes stand in the back row") {
+        const AmsSlotLayout two = helix::ui::calculate_ams_staggered_spool_row(416, 5, s).layout;
+        CHECK_FALSE(helix::ui::ams_slot_back_row(two, 0));
+        CHECK(helix::ui::ams_slot_back_row(two, 1));
+        CHECK_FALSE(helix::ui::ams_slot_back_row(two, 2));
+        CHECK(helix::ui::ams_slot_back_row(two, 3));
+        CHECK_FALSE(helix::ui::ams_slot_back_row(calculate_ams_slot_layout(416, 4), 1));
+    }
+    SECTION("staggered neighbours stand in different rows, so each slot keeps its whole width") {
+        const AmsSlotLayout two = helix::ui::calculate_ams_staggered_spool_row(416, 5, s).layout;
+        const helix::ui::AmsSlotHitBand band = helix::ui::ams_slot_hit_band(two, 2, 5);
+        CHECK(band.left_inset == 0);
+        CHECK(band.right_inset == 0);
+    }
+}
+
+TEST_CASE("loose spool row: two rows too many keep a usable spool and scroll",
+          "[ams][tray][stagger_spools]") {
+    const helix::ui::AmsLooseSpoolSizes s = loose_sizes();
+    // Sixteen in 416 px would stand 24 apart, leaving 28 px spools: they stand a usable spool
+    // (36 px) apart from the left, 17 pitches wide, each spool what two pitches leave a tube.
+    const helix::ui::AmsStaggeredSpoolRow many =
+        helix::ui::calculate_ams_staggered_spool_row(416, 16, s);
+    CHECK(many.layout.spool_rows == 2);
+    CHECK(many.spool == 2 * 36 - s.tube);
+    CHECK(many.layout.slot_width - many.layout.overlap == 36);
+    CHECK(many.layout.centering_offset == 0);
+    CHECK(many.layout.content_width == 17 * 36);
+}
+
 TEST_CASE("stagger rows: 1.5 lines from the medium breakpoint up", "[ams][tray][stagger]") {
     CHECK(ams_stagger_row_height(22, UiBreakpoint::Medium) == 33);
     CHECK(ams_stagger_row_height(22, UiBreakpoint::Large) == 33);
