@@ -338,6 +338,7 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
 
   private:
     bool has_api_ = false;
+    std::time_t test_wall_ = 0;
 
   public:
     /// Mark unit @p u so a test can tell whether the unit list was rebuilt.
@@ -436,6 +437,15 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
     /// Override the clock function for deterministic countdown tests
     void test_set_clock(std::function<std::time_t()> fn) {
         HappyHareTestAccess::now_fn(*this) = std::move(fn);
+    }
+
+    /// A wall clock the helper owns, set to @p start, for a test that advances time by
+    /// writing through the returned reference. It lives as long as the backend, so
+    /// callbacks a fixture drains after the test body still read a live value.
+    std::time_t& test_wall_clock(std::time_t start) {
+        test_wall_ = start;
+        test_set_clock([this] { return test_wall_; });
+        return test_wall_;
     }
 
     /// Expose apply_heater_config for testing (simulates the async configfile query result)
