@@ -67,6 +67,7 @@
 #include "test_helpers/filament_sensor_manager_test_access.h"
 #include "test_helpers/layout_manager_test_access.h"
 #include "test_helpers/navigation_manager_test_access.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/print_control_buttons_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/test_sandbox.h"
@@ -691,6 +692,10 @@ void HelixTestFixture::reset_all(bool case_start) {
     // real toast widgets, a notification row one test raised would read back in
     // the next, and a hook capturing a finished test's locals would still run.
     ToastManager::instance().deinit_subjects();
+    // The deinit hands the toast stack to a deferred delete, and no LVGL tick
+    // runs before the next case: left parked, its hidden toasts' close buttons
+    // are the first a lookup on the top layer finds.
+    helix::test::run_pending_object_deletes();
     helix::ui::clear_test_hooks();
     helix::PendingStartupWarnings::instance().clear();
     NotificationHistory::instance().clear();
