@@ -56,6 +56,7 @@ struct AfcLaneSensors {
     bool prep = false;               ///< <lane>_prep optical sensor
     bool load = false;               ///< <lane>_load optical sensor
     bool loaded_to_hub = false;      ///< Latched at prep; cannot distinguish hub from prepped-once
+    bool tool_loaded = false;        ///< Loaded into its toolhead, as AFC last published it
     bool has_selector = false;       ///< Whether `selector` was ever seen (HTLF, QuattroBox only)
     bool selector = false;           ///< Physical selector position sensor
     std::string buffer_status;       ///< Lane's buffer state (advance/trailing endstop wording)
