@@ -60,7 +60,6 @@
 #include "system/crash_error_log_sink.h"
 #include "system_settings_manager.h"
 #include "target_tool.h"
-#include "temperature_sensor_manager.h"
 #include "test_helpers/ams_state_test_access.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/emergency_stop_test_access.h"
@@ -941,21 +940,24 @@ void HelixTestFixture::reset_all(bool case_start) {
     // Config::df() regardless of which printer a prior test left active.
     helix::PanelWidgetManager::instance().clear_all_panel_configs();
 
-    // TemperatureSensorManager is a process singleton whose sensor list has no
-    // lifetime hook: only another discover() or deinit_subjects() clears it, and
-    // no fixture calls either. A widget built against an empty config
-    // auto-selects get_sensors_sorted().front(), so one sensor left behind makes
-    // a thermistor tile render a live reading and display name where a clean
-    // process renders its placeholders — wider content in the same tile, which
-    // is enough to clip the tightest layout the content-fits sweep measures.
+    // The sensor managers are process singletons whose sensor lists have no
+    // lifetime hook: a case that runs the discovery sequence fills every one of
+    // them with its printer's sensors, and only a printer switch forgets them.
+    // Left behind, they speak for the next case's printer. One temperature
+    // sensor makes a thermistor tile auto-select it and render a live reading
+    // and display name where a clean process renders its placeholders, wider
+    // content that clips the tightest layout the content-fits sweep measures.
+    // A scanning probe prices every bed mesh at the one minute a scan takes.
     //
-    // discover({}) and not TemperatureSensorManagerTestAccess::reset(): reset()
-    // also calls deinit_subjects(), which frees observer nodes on the temp
-    // subjects. Running that for EVERY fixture walks into the same
-    // observer-lifetime trap that keeps PrinterStateTestAccess::reset() out of
-    // this function. discover({}) clears the sensor list and touches no subject.
-    helix::sensors::TemperatureSensorManager::instance().discover({});
-    // discover() publishes through the UpdateQueue; nothing may stay queued past the fixture.
+    // forget_printer() and not a TestAccess reset(): reset() also calls
+    // deinit_subjects(), which frees observer nodes on the managers' subjects.
+    // Running that for EVERY fixture walks into the same observer-lifetime trap
+    // that keeps PrinterStateTestAccess::reset() out of this function.
+    // forget_printer() clears the sensor lists and touches no subject.
+    for (auto* manager : helix::sensors::sensor_managers()) {
+        manager->forget_printer();
+    }
+    // forget_printer() publishes through the UpdateQueue; nothing may stay queued past the fixture.
     helix::ui::UpdateQueue::instance().drain();
 
     // FilamentSensorManager's sensor list has the same lack of a lifetime hook,
