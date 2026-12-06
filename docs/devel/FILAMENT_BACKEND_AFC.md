@@ -76,6 +76,18 @@ unit object has been parsed (lane-only frames arrive first, and the object-forma
 never populates the roster). A single Box Turtle in toolchanger mode therefore reports
 `PARALLEL` system-wide and draws four toolheads rather than one nozzle behind a hub.
 
+### Units that join at runtime
+
+`AFC.units` can grow while Klipper runs: BridgeBox keeps pooled spare bays (an
+`AFC_BambuAMS` object and its `AFC_lane` objects from startup, in neither `AFC.units` nor
+`AFC.lanes`) and fills one when a unit is plugged in. A lane no unit lists is not a slot,
+so a spare's lanes stay off screen until its unit claims them. When `AFC.units` changes,
+each unit keeps the lanes, extruders, hubs and buffers its object last sent, since
+Moonraker never resends an unchanged object. A unit that joins, or a unit object that
+brings in new lanes, makes `schedule_roster_refresh_locked()` query every AFC object once
+the frame is done: the joined unit's object may have landed before `AFC.units` named it,
+and its lanes' state before they were slots.
+
 ### The `map` Field Problem
 
 AFC assigns each lane a virtual tool number via the `map` field (e.g., `"T4"`). **For HUB units, AFC gives each lane a unique map value even though all lanes physically feed the same extruder.**

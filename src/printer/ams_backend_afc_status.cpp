@@ -228,6 +228,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         // Before anything that places a lane in a unit: units first, or every buffer of the first
         // frame lands on unit 0.
+        const int slots_before_units = slots_.is_initialized() ? slots_.slot_count() : -1;
         for (auto& unit_info : unit_infos_) {
             if (auto it = frame.units.find(unit_info.klipper_key); it != frame.units.end()) {
                 apply_unit_object(unit_info, it->second);
@@ -248,6 +249,12 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                 }
                 state_changed = true;
             }
+        }
+
+        // The lane objects were applied above against the slots as they stood, so
+        // the lanes a unit just brought in missed this frame's state.
+        if (slots_before_units >= 0 && slots_.slot_count() > slots_before_units) {
+            schedule_roster_refresh_locked("a unit brought in new lanes");
         }
 
         for (const auto& [name, delta] : frame.switches) {
@@ -645,11 +652,22 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     }
 
     if (afc.units) {
-        // Capture unit-to-lane mapping for multi-unit reorganization
+        // Each unit keeps what its own object last said: Moonraker sends only changed keys, so
+        // a unit whose object did not change never resends its lanes.
         unit_lane_map_ = afc.units->lane_map;
+        std::vector<AfcUnitInfo> previous_units = std::move(unit_infos_);
         unit_infos_.clear();
+        bool unit_joined = false;
         for (const auto& ref : afc.units->refs) {
             AfcUnitInfo info;
+            const auto prev = std::find_if(
+                previous_units.begin(), previous_units.end(),
+                [&](const AfcUnitInfo& p) { return p.klipper_key == ref.klipper_key; });
+            if (prev != previous_units.end()) {
+                info = std::move(*prev);
+            } else {
+                unit_joined = !previous_units.empty();
+            }
             info.type = ref.type;
             info.name = ref.name;
             info.klipper_key = ref.klipper_key;
@@ -658,6 +676,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
             unit_infos_.push_back(std::move(info));
         }
         refresh_carriage_can_be_empty_locked();
+        if (unit_joined) {
+            schedule_roster_refresh_locked("AFC.units gained a unit");
+        }
 
         // Update existing unit names and connection status (object format)
         const auto& entries = afc.units->entries;

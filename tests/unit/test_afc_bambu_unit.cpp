@@ -13,6 +13,10 @@
 #include "ams_backend_afc.h"
 #include "ams_dryer.h"
 #include "ams_load_head_choice.h"
+#include "core/update_queue.h"
+#include "json_utils.h"
+#include "test_helpers/afc_lane_feed.h"
+#include "test_helpers/mock_client_subclass.h"
 #include "test_helpers/registered_backend.h"
 
 #include <string>
@@ -26,10 +30,12 @@ namespace helix {
 
 class AfcBambuHelper : public AmsBackendAfc {
   public:
-    explicit AfcBambuHelper(const std::vector<std::string>& names)
-        : AmsBackendAfc(nullptr, nullptr) {
-        // The unit objects build the slots from the discovered lanes.
+    explicit AfcBambuHelper(const std::vector<std::string>& names,
+                            IMoonrakerClient* client = nullptr)
+        : AmsBackendAfc(nullptr, client) {
+        // As on_started(): the discovered lanes are slots before the first frame.
         set_discovered_lanes(names, {});
+        helix::test::init_afc_lanes(*this, names);
         running_ = true;
     }
 
@@ -48,6 +54,31 @@ class AfcBambuHelper : public AmsBackendAfc {
 
     [[nodiscard]] AmsUnit unit(int index) const {
         return get_system_info().units.at(static_cast<size_t>(index));
+    }
+};
+
+/// Answers a query that names the AFC object with what Klipper holds now.
+class AfcStatusClient : public helix::testing::MockClientSubclass {
+  public:
+    nlohmann::json status;
+    int queries = 0;
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const nlohmann::json& params,
+        helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        const auto* objects = json_util::find_member(params, "objects");
+        if (method == "printer.objects.query" && objects && objects->contains("AFC")) {
+            ++queries;
+            if (success_cb) {
+                success_cb({{"result", {{"status", status}}}});
+            }
+            return 0;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
     }
 };
 
@@ -249,4 +280,81 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(chooser->load_heads_for_slot(0).empty());
         CHECK_FALSE(chooser->set_load_head(0, 1).success());
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC unit claimed live: a pooled spare joins with its lanes",
+                 "[afc][afc_live_unit][ams]") {
+    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes()};
+    AfcBambuHelper& afc = *reg;
+    const nlohmann::json four = {"lane1", "lane2", "lane3", "lane4"};
+    const nlohmann::json spare = {"lane5", "lane6", "lane7", "lane8"};
+    nlohmann::json boot = {
+        {"AFC", {{"units", {"BambuAMS AMS_1"}}, {"lanes", four}, {"extruders", {"extruder"}}}},
+        {"AFC_BambuAMS AMS_1",
+         {{"lanes", four}, {"extruders", {"extruder"}}, {"hubs", nlohmann::json::array()}}},
+        // The spare bay BridgeBox keeps for a unit plugged in later: its object and
+        // its lanes' objects exist from startup, AFC.units and AFC.lanes leave it out.
+        {"AFC_BambuAMS AMS_2",
+         {{"lanes", nlohmann::json::array()},
+          {"extruders", {"extruder"}},
+          {"hubs", nlohmann::json::array()}}}};
+    for (int i = 1; i <= 8; ++i) {
+        boot["AFC_lane lane" + std::to_string(i)] = {
+            {"extruder", "extruder"}, {"prep", i <= 4}, {"load", false}, {"status", "None"}};
+    }
+    afc.feed(boot);
+    REQUIRE(afc.get_system_info().units.size() == 1);
+    REQUIRE(afc.get_system_info().total_slots == 4);
+
+    // The claim: AMS_2 takes its lanes and joins AFC.units and AFC.lanes. AMS_1's
+    // object did not change, so Moonraker sends nothing for it.
+    afc.feed(
+        {{"AFC",
+          {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}},
+           {"lanes", {"lane1", "lane2", "lane3", "lane4", "lane5", "lane6", "lane7", "lane8"}}}},
+         {"AFC_BambuAMS AMS_2", {{"lanes", spare}}},
+         {"AFC_lane lane5", {{"prep", true}, {"load", true}, {"status", "Loaded"}}}});
+
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.units.size() == 2);
+    CHECK(info.total_slots == 8);
+    CHECK(info.units[0].slot_count == 4);
+    CHECK(info.units[1].slot_count == 4);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC unit claimed live: what landed before AFC.units named it is fetched",
+                 "[afc][afc_live_unit][ams]") {
+    helix::testing::ShutdownFirst<AfcStatusClient> client;
+    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes(), &client};
+    AfcBambuHelper& afc = *reg;
+    const nlohmann::json four = {"lane1", "lane2", "lane3", "lane4"};
+    const nlohmann::json spare = {"lane5", "lane6", "lane7", "lane8"};
+    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1"}}, {"lanes", four}}},
+              {"AFC_BambuAMS AMS_1", {{"lanes", four}, {"extruders", {"extruder"}}}},
+              {"AFC_BambuAMS AMS_2", {{"lanes", nlohmann::json::array()}}}});
+    REQUIRE(afc.get_system_info().total_slots == 4);
+
+    // Klipper after the claim, as a full query returns it.
+    client.status = {
+        {"AFC",
+         {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}},
+          {"lanes", {"lane1", "lane2", "lane3", "lane4", "lane5", "lane6", "lane7", "lane8"}}}},
+        {"AFC_BambuAMS AMS_1", {{"lanes", four}, {"extruders", {"extruder"}}}},
+        {"AFC_BambuAMS AMS_2", {{"lanes", spare}, {"extruders", {"extruder"}}}},
+        {"AFC_lane lane5", {{"material", "PETG"}}}};
+
+    // The claim's frames in the order that loses them: the unit's object first,
+    // while AFC.units does not name it, and its lane's state with it.
+    afc.feed(
+        {{"AFC_BambuAMS AMS_2", {{"lanes", spare}}}, {"AFC_lane lane5", {{"material", "PETG"}}}});
+    afc.feed({{"AFC", client.status["AFC"]}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    REQUIRE(client.queries > 0);
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.units.size() == 2);
+    CHECK(info.total_slots == 8);
+    REQUIRE(info.units[1].slots.size() == 4);
+    CHECK(info.units[1].slots[0].material == "PETG");
 }

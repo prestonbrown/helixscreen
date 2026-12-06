@@ -481,6 +481,34 @@ bool AmsBackendAfc::apply_gcode_help_response(const nlohmann::json& response) {
 
 // Initial State Query
 
+void AmsBackendAfc::schedule_roster_refresh_locked(const char* reason) {
+    if (!client_) {
+        return;
+    }
+    if (roster_refresh_pending_) {
+        roster_refresh_again_ = true;
+        return;
+    }
+    roster_refresh_pending_ = true;
+    spdlog::info("[AMS AFC] Unit roster changed at runtime ({}), re-querying AFC objects", reason);
+    // Deferred: the caller holds mutex_ mid-frame, and the query names the units
+    // and slots that frame is still building.
+    lifetime_.token().defer("AmsBackendAfc::roster_refresh", [this]() { query_initial_state(); });
+}
+
+void AmsBackendAfc::finish_roster_refresh() {
+    bool again = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        again = roster_refresh_again_;
+        roster_refresh_again_ = false;
+        roster_refresh_pending_ = again;
+    }
+    if (again) {
+        query_initial_state();
+    }
+}
+
 void AmsBackendAfc::query_initial_state() {
     if (!client_) {
         spdlog::warn("[AMS AFC] Cannot query initial state: client is null");
@@ -541,10 +569,13 @@ void AmsBackendAfc::query_initial_state() {
                 } else {
                     spdlog::warn("[AMS AFC] Initial state query returned unexpected format");
                 }
+                finish_roster_refresh();
             });
         },
-        [](const MoonrakerError& err) {
+        [this, token](const MoonrakerError& err) {
             spdlog::warn("[AMS AFC] Failed to query initial state: {}", err.message);
+            token.defer("AmsBackendAfc::query_initial_state_error",
+                        [this]() { finish_roster_refresh(); });
         });
 }
 
@@ -966,7 +997,19 @@ void AmsBackendAfc::reorder_slots_by_name_unlocked(
  * @pre slots_ must be initialized (slots exist in system_info_.units[0])
  */
 void AmsBackendAfc::reorganize_slots() {
-    if (unit_lane_map_.size() <= 1) {
+    // One unit keeps the registry as it stands, unless the registry holds a lane
+    // that unit does not list: a pooled spare bay (BridgeBox) is an AFC_lane from
+    // startup but belongs to no unit until a unit plugged in later claims it.
+    const auto unit_lists_every_slot = [this]() {
+        const std::vector<std::string>& lanes = unit_lane_map_.begin()->second;
+        for (int i = 0; i < slots_.slot_count(); ++i) {
+            if (std::find(lanes.begin(), lanes.end(), slots_.name_of(i)) == lanes.end()) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (unit_lane_map_.empty() || (unit_lane_map_.size() == 1 && unit_lists_every_slot())) {
         if (!unit_lane_map_.empty() && !system_info_.units.empty()) {
             const auto& map_name = unit_lane_map_.begin()->first;
             system_info_.units[0].name = map_name;

@@ -722,6 +722,9 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// For asking again: the subscription's first response brings the state at startup.
     void query_initial_state();
 
+    /// A roster refresh's query answered: run the one asked for meanwhile, if any.
+    void finish_roster_refresh();
+
     /// The lane_data namespace: AFC's color, material and spool per lane.
     void query_lane_data();
 
@@ -844,6 +847,12 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     /// rebuild_unit_map_from_klipper() once every known unit has lanes.
     void rebuild_unit_map_when_complete();
+
+    /// Query every AFC object again once the frame in hand is done: a unit that joins at
+    /// runtime (a pooled spare BridgeBox claims for a unit plugged in) may have sent its object
+    /// before AFC.units named it, and its lanes' state before they had slots, and Moonraker
+    /// resends neither. One query covers a claim's several frames.
+    void schedule_roster_refresh_locked(const char* reason);
 
     void rebuild_unit_map_from_klipper();
 
@@ -1272,6 +1281,10 @@ class AmsBackendAfc : public AmsEngineBackend,
         extruders_; ///< Per-extruder info (populated from system.extruders)
 
     std::vector<AfcUnitInfo> unit_infos_; ///< Parsed from flat string "Type Name" units
+    /// A roster refresh query is queued or in flight.
+    bool roster_refresh_pending_ = false;
+    /// The roster changed again while one was: query once more after it.
+    bool roster_refresh_again_ = false;
 
     /// Section names, which are object keys and G-code keys, not Klipper's extruder names:
     /// klipper_extruder_name_unlocked().
