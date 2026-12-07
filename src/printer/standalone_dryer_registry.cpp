@@ -292,11 +292,7 @@ void notify_changed() {
         return;
     }
     s_notify_pending = true;
-    ui::queue_update("standalone_dryer_version", [] {
-        if (s_version_subject.is_live()) {
-            bump_version();
-        }
-    });
+    ui::queue_update("standalone_dryer_version", [] { bump_version(); });
 }
 
 } // namespace
