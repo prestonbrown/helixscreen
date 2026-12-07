@@ -262,6 +262,15 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             // action, the direction latch and the step bar's index, while its
             // absent fields leave the tool and dock state the object carries alone.
             apply_tool_sensor_locked(*reading);
+            // A swap nothing of ours dispatched has no ack to end it. Opened
+            // here, ended by end_marker_swap_on_idle_locked().
+            const bool swapping = system_info_.action == AmsAction::SELECTING ||
+                                  system_info_.action == AmsAction::UNLOADING;
+            if (swapping && !marker_swap_open_ && !pending_dispatch_action_.has_value() &&
+                !feed_active_) {
+                marker_swap_open_ = true;
+                marker_swap_saw_printing_ = klipper_printing_.value_or(true);
+            }
         }
         emit_event(EVENT_STATE_CHANGED);
         return;
@@ -946,6 +955,10 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             state_changed = true;
         }
 
+        if (end_marker_swap_on_idle_locked(params)) {
+            state_changed = true;
+        }
+
         // Check for individual tool updates (e.g., "tool T0", "tool T1")
         for (const auto& tool_name : tool_names_) {
             std::string key = "tool " + tool_name;
@@ -1006,6 +1019,46 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
     if (state_changed) {
         emit_event(EVENT_STATE_CHANGED);
     }
+}
+
+bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json& params) {
+    const auto* idle = helix::json_util::find_object(params, "idle_timeout");
+    if (idle == nullptr) {
+        return false;
+    }
+    const auto state = helix::json_util::read_field<std::string>(*idle, "state");
+    if (!state) {
+        return false;
+    }
+    const bool printing = *state == "Printing";
+    klipper_printing_ = printing;
+    if (!marker_swap_open_) {
+        return false;
+    }
+    if (printing) {
+        marker_swap_saw_printing_ = true;
+        return false;
+    }
+    if (!marker_swap_saw_printing_) {
+        return false;
+    }
+    // The swap macro is one G-code command, so Klipper no longer executing
+    // anything means it has finished, however it ended.
+    marker_swap_open_ = false;
+    if (pending_dispatch_action_.has_value() || feed_active_ ||
+        (system_info_.action != AmsAction::SELECTING &&
+         system_info_.action != AmsAction::UNLOADING)) {
+        return false;
+    }
+    spdlog::info("{} Swap the screen did not start has ended: Klipper reads {}", backend_log_tag(),
+                 *state);
+    system_info_.action = AmsAction::IDLE;
+    system_info_.operation_detail.clear();
+    system_info_.operation_phase = -1;
+    step_action_.reset();
+    operation_confirmed_ = false;
+    feeder_opened_this_operation_ = false;
+    return true;
 }
 
 int AmsBackendToolChanger::slot_for_tool_locked(int tool) const {
@@ -1785,6 +1838,8 @@ uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
     const uint64_t generation = ++dispatch_generation_;
     pending_dispatch_action_ = action;
     controller_op_is_park_ = action == AmsAction::UNLOADING;
+    // This dispatch's ack owns the action now.
+    marker_swap_open_ = false;
 
     // A prior swap can reach IDLE without ever passing through the idle/ready
     // branch of apply_tool_sensor_locked() - e.g. a frame carrying only
@@ -2928,6 +2983,7 @@ void AmsBackendToolChanger::on_connection_lost() {
         // the reconnect finds.
         std::lock_guard<std::mutex> lock(mutex_);
         last_operation_word_.clear();
+        klipper_printing_.reset();
         clear_tool_listing_locked();
     }
     frame_print_state_current_ = false;
