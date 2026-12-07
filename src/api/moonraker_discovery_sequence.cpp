@@ -1310,7 +1310,8 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // matching Mainsail). Section names in configfile.settings are
         // lowercased by Klipper; store keyed the same way so
         // PrinterFanState::normalize_speed() (lowercased lookup) matches.
-        for (const auto& [section, cfg_vals] : settings.items()) {
+        helix::json_util::for_each_member(settings, [&](const std::string& section,
+                                                        const json& cfg_vals) {
             const auto kind = hw::classify_object(section).kind;
             const bool is_fan_section =
                 kind == hw::ObjectKind::Fan || kind == hw::ObjectKind::HeaterFan ||
@@ -1320,15 +1321,15 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
                                        ? helix::json_util::read_field<double>(cfg_vals, "max_power")
                                        : std::nullopt;
             if (!max_power) {
-                continue;
+                return;
             }
             double mp = *max_power;
             if (mp <= 0.0 || mp >= 1.0) {
-                continue; // 1.0 (or invalid) means no scaling
+                return; // 1.0 (or invalid) means no scaling
             }
             hardware_.set_fan_max_power(section, mp);
             spdlog::debug("[Discovery] Fan '{}' max_power: {}", section, mp);
-        }
+        });
         hardware_.set_fan_tachometers(helix::fan_tach::map_from_config(settings));
         hardware_.set_heater_fans(helix::fan_heaters::map_from_config(settings));
         for (const auto& t : hardware_.fan_tachometers()) {
@@ -1612,9 +1613,9 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
 
     // Leveling-skip gates and flags (include/preprint_skip_wrappers.h).
     const json skip_fields = helix::skip_wrappers::status_fields(hw.skip_active(), hw.has_z_tilt());
-    for (auto it = skip_fields.begin(); it != skip_fields.end(); ++it) {
-        subscription_objects[it.key()] = it.value();
-    }
+    helix::json_util::for_each_member(skip_fields, [&](const std::string& key, const json& fields) {
+        subscription_objects[key] = fields;
+    });
 
     // Exclude object (for mid-print object exclusion). PrinterState reads
     // excluded_objects + objects (with name/center/polygon) + current_object.
@@ -1655,7 +1656,7 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // An object already subscribed keeps its field list (bed_mesh carries
     // profiles). See include/material_z_offset.h.
     for (const auto& obj : helix::material_zoffset::required_status_objects(hw)) {
-        if (!subscription_objects.contains(obj)) {
+        if (!helix::json_util::has_member(subscription_objects, obj)) {
             subscription_objects[obj] = nullptr;
         }
     }
@@ -1780,9 +1781,9 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
         const json filament_objects = AmsBackend::required_status_objects(hw);
         if (!filament_objects.empty()) {
             std::vector<std::string> names;
-            for (auto it = filament_objects.begin(); it != filament_objects.end(); ++it) {
-                names.push_back(it.key());
-            }
+            helix::json_util::for_each_member(
+                filament_objects,
+                [&](const std::string& key, const json&) { names.push_back(key); });
             spdlog::info("[Moonraker Client] Subscribing to {} filament system objects ({}): {}",
                          names.size(), ams_type_to_string(hw.mmu_type()), json(names).dump());
         }
