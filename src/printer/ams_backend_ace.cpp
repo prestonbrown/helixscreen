@@ -123,9 +123,7 @@ std::string ace_unit_short_name(const std::string& protocol) {
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 nlohmann::json AmsBackendAce::required_status_objects(const helix::PrinterDiscovery& hw) {
     nlohmann::json objects = nlohmann::json::object();
@@ -155,9 +153,7 @@ AmsBackendAce::~AmsBackendAce() {
     stop_rest_fallback();
 }
 
-// ============================================================================
 // AmsSubscriptionBackend Hooks
-// ============================================================================
 
 void AmsBackendAce::on_started() {
     spdlog::info("[ACE] Backend started — querying initial filament_hub/ace state via WebSocket");
@@ -395,18 +391,14 @@ void AmsBackendAce::handle_status(const json& status_obj) {
     emit_event(EVENT_STATE_CHANGED);
 }
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendAce::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return system_info_;
 }
 
-// ============================================================================
 // Path Visualization
-// ============================================================================
 
 PathTopology AmsBackendAce::get_topology() const {
     return PathTopology::HUB;
@@ -508,9 +500,7 @@ PathSegment AmsBackendAce::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// ============================================================================
 // Filament Operations
-// ============================================================================
 
 AmsError AmsBackendAce::do_load_filament(int slot_index) {
     auto err = validate_slot_index(slot_index);
@@ -655,9 +645,7 @@ AmsError AmsBackendAce::do_change_tool(int tool_number) {
     return do_load_filament(slot);
 }
 
-// ============================================================================
 // Recovery Operations
-// ============================================================================
 
 bool AmsBackendAce::reset_available() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -721,9 +709,7 @@ AmsError AmsBackendAce::do_cancel() {
     return execute_gcode("ACE_CHANGE_TOOL TOOL=-1");
 }
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 namespace {
 
@@ -969,9 +955,7 @@ helix::FirmwareRouting AmsBackendAce::firmware_default_routing() const {
     return helix::FirmwareRouting::from_table(std::move(table));
 }
 
-// ============================================================================
 // Bypass Mode (not supported)
-// ============================================================================
 
 void AmsBackendAce::set_discovery(const helix::PrinterDiscovery& discovery) {
     const helix::BypassMacros detected =
@@ -1069,9 +1053,7 @@ bool AmsBackendAce::is_bypass_active() const {
     return ace_pro_enabled_seen_ && !ace_pro_enabled_;
 }
 
-// ============================================================================
 // Dryer Control
-// ============================================================================
 
 DryerInfo AmsBackendAce::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1153,9 +1135,7 @@ std::vector<DryingPreset> AmsBackendAce::get_drying_presets() const {
     return get_default_drying_presets();
 }
 
-// ============================================================================
 // Combined ACE Object Parsing (WebSocket subscription path)
-// ============================================================================
 
 SlotInfo* AmsBackendAce::mutable_slot_locked(int slot_index) {
     // Caller holds mutex_.
@@ -1903,9 +1883,7 @@ const json* AmsBackendAce::manager_ace_object(const json& status) {
     return &ace;
 }
 
-// ============================================================================
 // REST Fallback (for BunnyACE/DuckACE)
-// ============================================================================
 
 void AmsBackendAce::start_rest_fallback() {
     use_rest_fallback_ = true;
@@ -2160,9 +2138,7 @@ void AmsBackendAce::on_vendor_state(const json& payload) {
     }
 }
 
-// ============================================================================
 // REST Response Parsing (fallback path)
-// ============================================================================
 
 void AmsBackendAce::parse_info_response(const json& data) {
     const helix::ace::InfoResponse info = helix::ace::parse_info_response(data);
@@ -2401,9 +2377,7 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
     return changed;
 }
 
-// ============================================================================
 // Device Actions
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendAce::get_device_sections() const {
     using helix::printer::device_section;
@@ -2595,9 +2569,7 @@ AmsError AmsBackendAce::do_execute_device_action(const std::string& action_id,
     return AmsErrorHelper::not_supported("Unknown ACE action: " + action_id);
 }
 
-// ============================================================================
 // Endless Spool
-// ============================================================================
 
 helix::printer::EndlessSpoolCapabilities AmsBackendAce::get_endless_spool_capabilities() const {
     using namespace helix::printer;
@@ -2677,9 +2649,7 @@ helix::printer::EndlessSpoolConfig AmsBackendAce::endless_spool_config_locked() 
     return helix::printer::endless_spool_config_from_groups(group_ids);
 }
 
-// ============================================================================
 // Slot Override Layering (shared FilamentSlotOverrideStore)
-// ============================================================================
 
 void AmsBackendAce::check_hardware_event_clear(SlotInfo& slot, int slot_index, SlotStatus prev,
                                                SlotStatus curr,

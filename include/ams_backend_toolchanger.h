@@ -1194,7 +1194,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     // on the carriage ("Tool tool T4 already selected") without touching
     // `status`, so a no-op produces no frame at all and the action never leaves
     // SELECTING — the filament panel spins and is_busy() locks out every later
-    // operation until restart. Same defect and same fix as AFC (#1183): set the
+    // operation until restart. Same approach as AFC (#1183): set the
     // action optimistically so there is a transition to complete, and resolve it
     // on the macro's own gcode ack when the toolchanger never claimed the op.
 

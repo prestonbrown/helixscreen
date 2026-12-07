@@ -182,9 +182,7 @@ std::string afc_state_detail(std::string_view raw) {
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 AmsBackendAfc::AmsBackendAfc(IMoonrakerAPI* api, IMoonrakerClient* client)
     : AmsSubscriptionBackend(api, client) {
@@ -217,9 +215,7 @@ AmsBackendAfc::~AmsBackendAfc() {
     lifetime_.invalidate();
 }
 
-// ============================================================================
 // Sensor Ownership (#1054)
-// ============================================================================
 
 bool AmsBackendAfc::owns_filament_sensor(const std::string& bare_name,
                                          const helix::PrinterDiscovery& discovery) {
@@ -265,9 +261,7 @@ bool AmsBackendAfc::owns_filament_sensor(const std::string& bare_name,
     return ends_with(bare_name, "_home_pin");
 }
 
-// ============================================================================
 // Capability queries
-// ============================================================================
 
 bool AmsBackendAfc::auto_unloads_after_print() const {
     // AFC's post-print unload depends on the user's end-of-print macros, so
@@ -275,9 +269,7 @@ bool AmsBackendAfc::auto_unloads_after_print() const {
     return SettingsManager::instance().get_unload_after_print();
 }
 
-// ============================================================================
 // Lifecycle Management
-// ============================================================================
 
 void AmsBackendAfc::on_started() {
     // Version is informational only (see apply_afc_version_response) — nothing
@@ -506,15 +498,11 @@ void AmsBackendAfc::set_discovered_sensors(const std::vector<std::string>& senso
 
 // stop(), release_subscriptions(), is_running() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // Event System
-// ============================================================================
 
 // set_event_callback() and emit_event() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 void AmsBackendAfc::refresh_translated_texts() {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1877,9 +1865,7 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     return PathSegment::NONE;
 }
 
-// ============================================================================
 // Moonraker Status Update Handling
-// ============================================================================
 
 void AmsBackendAfc::handle_status(const nlohmann::json& params) {
     bool state_changed = false;
@@ -2973,7 +2959,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     apply_toolchange_hold_locked(action_at_frame_start, detail_at_frame_start);
     apply_load_target_locked();
 
-    // --- Stuck-action bookkeeping (see check_action_timeout) ----------------
+    // Stuck-action bookkeeping (see check_action_timeout)
     //
     // Re-assert the latch last so it outranks both the state->action mapping
     // above and the AFC.message block, which also writes operation_detail.
@@ -2994,9 +2980,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     }
 }
 
-// ============================================================================
 // AFC Object Parsing (AFC_stepper, AFC_hub, AFC_extruder)
-// ============================================================================
 
 void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_name,
                                       const afc::LaneStatusDelta& data) {
@@ -4055,9 +4039,7 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
     }
 }
 
-// ============================================================================
 // Version Detection
-// ============================================================================
 
 bool AmsBackendAfc::apply_afc_version_response(const nlohmann::json& response) {
     const nlohmann::json& value = afc::database_item_value(response);
@@ -4275,9 +4257,7 @@ bool AmsBackendAfc::apply_gcode_help_response(const nlohmann::json& response) {
     return true;
 }
 
-// ============================================================================
 // Initial State Query
-// ============================================================================
 
 void AmsBackendAfc::query_initial_state() {
     if (!client_) {
@@ -4349,9 +4329,7 @@ void AmsBackendAfc::query_initial_state() {
         });
 }
 
-// ============================================================================
 // Lane Data Queries
-// ============================================================================
 
 void AmsBackendAfc::query_lane_data() {
     if (!client_) {
@@ -4967,7 +4945,7 @@ bool AmsBackendAfc::toolhead_sensor_known_fitted() const {
 }
 
 void AmsBackendAfc::apply_mount_state(bool extruder_set_active_slot, bool afc_stated_unloaded) {
-    // --- AFC's own carriage signal, preferred where it exists ---
+    // AFC's own carriage signal, preferred where it exists
     //
     // Gated on more than one extruder. A Box Turtle has a single extruder and no
     // carriage at all; if AFC publishes on_shuttle:false there, reading it would
@@ -5387,9 +5365,7 @@ void AmsBackendAfc::reorganize_slots() {
                  system_info_.total_slots);
 }
 
-// ============================================================================
 // Filament Operations
-// ============================================================================
 
 // check_preconditions() provided by AmsSubscriptionBackend
 
@@ -5638,9 +5614,7 @@ AmsError AmsBackendAfc::do_change_tool(int tool_number) {
     return dispatch_operation(std::move(cmd), AmsAction::SELECTING);
 }
 
-// ============================================================================
 // Recovery Operations
-// ============================================================================
 
 AmsError AmsBackendAfc::recover() {
     {
@@ -6364,9 +6338,7 @@ AmsError AmsBackendAfc::do_cancel() {
                                 lv_tr("AFC failure reset failed"));
 }
 
-// ============================================================================
 // Configuration Operations
-// ============================================================================
 
 namespace {
 
@@ -6837,9 +6809,7 @@ AmsError AmsBackendAfc::set_tool_mapping_impl(int tool_number, int slot_index) {
     return AmsErrorHelper::success();
 }
 
-// ============================================================================
 // Bypass Mode Operations
-// ============================================================================
 
 AmsError AmsBackendAfc::enable_bypass() {
     {
@@ -6923,9 +6893,7 @@ AmsError AmsBackendAfc::can_load_lane(int /*slot_index*/) const {
     return lane_load_refusal_locked();
 }
 
-// ============================================================================
 // Endless Spool Operations
-// ============================================================================
 
 helix::printer::EndlessSpoolCapabilities AmsBackendAfc::get_endless_spool_capabilities() const {
     // AFC has no global on/off switch: a lane either names a runout lane or it
@@ -6938,9 +6906,7 @@ helix::printer::EndlessSpoolCapabilities AmsBackendAfc::get_endless_spool_capabi
             .editability = helix::printer::EndlessSpoolEditability::PerSlot};
 }
 
-// ============================================================================
 // Tool Mapping Operations
-// ============================================================================
 
 std::vector<int> AmsBackendAfc::get_tool_mapping() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -7067,9 +7033,7 @@ AmsError AmsBackendAfc::reset_tool_mappings() {
 // the runout lanes, and the "loop the setter with -1" fallback is
 // AmsBackend::reset_endless_spool() for every editable backend.
 
-// ============================================================================
 // AFC Config File Management
-// ============================================================================
 
 void AmsBackendAfc::load_afc_configs() {
     if (configs_loading_.load() || configs_loaded_.load()) {
@@ -7210,9 +7174,7 @@ void AmsBackendAfc::refresh_tip_method_locked() {
     system_info_.tip_method = method;
 }
 
-// ============================================================================
 // Device Actions (AFC-specific calibration and speed settings)
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -7426,7 +7388,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         actions.push_back(std::move(a));
     }
 
-    // ---- Overlay dynamic values from config onto default actions ----
+    // Overlay dynamic values from config onto default actions
 
     // Acquire barrier pairs with release in load_afc_configs() to ensure
     // parser state written on bg thread is visible here on the main thread.
@@ -7662,7 +7624,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // ---- Toolhead distance actions (single + multi-extruder) ----
+    // Toolhead distance actions (single + multi-extruder)
     // Longest-prefix-first: tool_stn is a prefix of tool_stn_unload
     auto parse_toolhead_action = [](const std::string& id) -> std::pair<std::string, int> {
         static const std::vector<std::string> fields = {"tool_sensor_after_extruder",
@@ -7724,7 +7686,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // ---- Config-backed hub and tip-forming macro var actions ----
+    // Config-backed hub and tip-forming macro var actions
     // Each marks its file dirty; the user saves the changes together.
     if (const auto* row = find_config_backed_action(action_id);
         row != nullptr && row->source != ConfigSource::Afc) {
@@ -7763,7 +7725,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // ---- Purge/wipe toggles — immediate via AFC_TOGGLE_MACRO G-code ----
+    // Purge/wipe toggles — immediate via AFC_TOGGLE_MACRO G-code
     if (action_id == "purge_enabled") {
         const auto [val, value_err] = printer::device_action_value<bool>(value, "purge state");
         if (!value_err) {
@@ -7781,7 +7743,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // ---- Purge length — config-backed, no runtime G-code available ----
+    // Purge length — config-backed, no runtime G-code available
     if (action_id == "purge_length") {
         if (!afc_config_ || !afc_config_->is_loaded()) {
             return AmsError(AmsResult::WRONG_STATE, "AFC config not loaded",

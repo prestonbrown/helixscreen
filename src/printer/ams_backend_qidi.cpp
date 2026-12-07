@@ -245,7 +245,7 @@ AmsBackendQidi::AmsBackendQidi(IMoonrakerAPI* api, helix::IMoonrakerClient* clie
 
 AmsBackendQidi::~AmsBackendQidi() = default;
 
-// --- Lifecycle hooks ---
+// Lifecycle hooks
 
 std::optional<helix::ams::TagReading> AmsBackendQidi::tag_reading(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1016,7 +1016,7 @@ void AmsBackendQidi::apply_filas_list(const std::string& content) {
                  vendor_names_.size());
 }
 
-// --- State queries ---
+// State queries
 
 AmsSystemInfo AmsBackendQidi::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1036,7 +1036,7 @@ bool AmsBackendQidi::is_bypass_active() const {
     return false;
 }
 
-// --- Path visualisation ---
+// Path visualisation
 
 PathSegment AmsBackendQidi::get_filament_segment() const {
     return PathSegment::NONE;
@@ -1050,7 +1050,7 @@ PathSegment AmsBackendQidi::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// --- Filament operations ---
+// Filament operations
 //
 // The write-path is always enabled. Every QIDI write op logs at info (a per-op
 // entry log here, plus the raw G-code via execute_gcode) so field behavior is
@@ -1247,7 +1247,7 @@ AmsError AmsBackendQidi::do_change_tool(int tool_number) {
     return do_load_filament(slot_index);
 }
 
-// --- Recovery ---
+// Recovery
 
 AmsError AmsBackendQidi::recover() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
@@ -1443,7 +1443,7 @@ AmsError AmsBackendQidi::eject_lane(int slot_index) {
                          " DISTANCE=" + std::to_string(-eject_distance_mm()));
 }
 
-// --- Configuration ---
+// Configuration
 
 int AmsBackendQidi::resolve_fila_id(const std::map<int, FilaProfile>& profiles,
                                     const std::string& material, const std::string& name) {
@@ -1789,7 +1789,7 @@ void AmsBackendQidi::clear_override_fields(SlotInfo& slot) const {
     slot.nozzle_temp_max = 0;
 }
 
-// --- Bypass ---
+// Bypass
 
 AmsError AmsBackendQidi::enable_bypass() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
@@ -1801,7 +1801,7 @@ AmsError AmsBackendQidi::disable_bypass() {
     return AmsErrorHelper::not_supported("QIDI Box disable_bypass");
 }
 
-// --- Dryer / box-heater control (issue #1019) ---
+// Dryer / box-heater control (issue #1019)
 
 DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1884,9 +1884,7 @@ AmsError AmsBackendQidi::stop_drying(int unit) {
                          " TARGET=0");
 }
 
-// ============================================================================
 // Device actions: lane eject distance and speed
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendQidi::get_device_sections() const {
     return {helix::printer::device_section("filament_control", 0,

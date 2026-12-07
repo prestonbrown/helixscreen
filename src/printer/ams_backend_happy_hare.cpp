@@ -112,9 +112,7 @@ bool zone_state_live(const std::string& firmware_state) {
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::PrinterDiscovery& hw) {
     nlohmann::json objects = nlohmann::json::object();
@@ -198,9 +196,7 @@ AmsBackendHappyHare::AmsBackendHappyHare(IMoonrakerAPI* api, IMoonrakerClient* c
     spdlog::debug("[AMS HappyHare] Backend created");
 }
 
-// ============================================================================
 // Sensor Ownership (#1054)
-// ============================================================================
 
 bool AmsBackendHappyHare::owns_filament_sensor(const std::string& bare_name,
                                                const helix::PrinterDiscovery& discovery) {
@@ -218,9 +214,7 @@ AmsBackendHappyHare::~AmsBackendHappyHare() {
     lifetime_.invalidate();
 }
 
-// ============================================================================
 // Lifecycle Management
-// ============================================================================
 
 void AmsBackendHappyHare::on_started() {
     // Private namespace: Happy Hare's own plugin writes lane_data, so
@@ -262,15 +256,11 @@ void AmsBackendHappyHare::on_stopping() {
 
 // stop(), release_subscriptions(), is_running() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // Event System
-// ============================================================================
 
 // set_event_callback() and emit_event() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -532,9 +522,7 @@ bool AmsBackendHappyHare::slot_has_prep_sensor(int slot_index) const {
     return gate != nullptr && gate->has_pre_gate_sensor;
 }
 
-// ============================================================================
 // Moonraker Status Update Handling
-// ============================================================================
 
 void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
     spdlog::trace("[AMS HappyHare] Received status update");
@@ -1054,7 +1042,7 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
 }
 
 void AmsBackendHappyHare::apply_mmu_telemetry_locked(const happy_hare::MmuTelemetryDelta& t) {
-    // === Happy Hare v4 extended status fields ===
+    // Happy Hare v4 extended status fields
 
     // v4's per-gate list wins over the deprecated single value; the selected
     // gate may move without it. v3's list holds only the gates fitted with an
@@ -1778,9 +1766,7 @@ void AmsBackendHappyHare::refresh_gate_statuses_locked() {
     }
 }
 
-// ============================================================================
 // Error Classification
-// ============================================================================
 
 std::vector<helix::RecoveryAction> AmsBackendHappyHare::build_recovery_actions() const {
     return recovery_actions_locked(/*print_paused=*/true);
@@ -2230,9 +2216,7 @@ void AmsBackendHappyHare::apply_selector_type_config(const nlohmann::json& setti
     emit_event(EVENT_STATE_CHANGED);
 }
 
-// ============================================================================
 // Heater Config Query
-// ============================================================================
 
 bool AmsBackendHappyHare::apply_filament_heater_status(const nlohmann::json& params) {
     // Gather every configured heater object: the scalar primary (shared enclosure)
@@ -2437,9 +2421,7 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
     }
 }
 
-// ============================================================================
 // Config Defaults Query
-// ============================================================================
 
 void AmsBackendHappyHare::apply_config_defaults(const nlohmann::json& settings,
                                                 const happy_hare::MachineLayout& layout) {
@@ -2842,9 +2824,7 @@ void AmsBackendHappyHare::reapply_overrides() {
     }
 }
 
-// ============================================================================
 // Filament Operations
-// ============================================================================
 
 // check_preconditions() provided by AmsSubscriptionBackend
 
@@ -2936,9 +2916,7 @@ AmsError AmsBackendHappyHare::do_change_tool(int tool_number) {
     return dispatch_filament_op(cmd);
 }
 
-// ============================================================================
 // Recovery Operations
-// ============================================================================
 
 AmsError AmsBackendHappyHare::recover() {
     {
@@ -3211,9 +3189,7 @@ AmsError AmsBackendHappyHare::do_cancel() {
     return execute_gcode("MMU_PAUSE");
 }
 
-// ============================================================================
 // Configuration Operations
-// ============================================================================
 
 namespace {
 /// The Clear Spool funnel hands the backend a slot with nothing on it: no
@@ -3625,9 +3601,7 @@ AmsError AmsBackendHappyHare::set_tool_mapping_impl(int tool_number, int slot_in
     return execute_gcode(cmd);
 }
 
-// ============================================================================
 // Bypass Mode Operations
-// ============================================================================
 
 AmsError AmsBackendHappyHare::enable_bypass() {
     {
@@ -3705,9 +3679,7 @@ std::optional<bool> AmsBackendHappyHare::toolhead_filament_unaccounted() const {
     return system_info_.current_slot == -1;
 }
 
-// ============================================================================
 // Endless Spool Operations (group-based, runtime-editable on a single unit)
-// ============================================================================
 
 helix::printer::EndlessSpoolCapabilities
 AmsBackendHappyHare::get_endless_spool_capabilities() const {
@@ -3880,9 +3852,7 @@ AmsError AmsBackendHappyHare::reset_endless_spool() {
     return execute_gcode("MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1");
 }
 
-// ============================================================================
 // Dryer Control (v4 - KMS/EMU hardware)
-// ============================================================================
 
 bool AmsBackendHappyHare::unit_has_per_gate_heaters_locked(int unit) const {
     auto per_gate = [](const std::vector<std::string>& heaters) {
