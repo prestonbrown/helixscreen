@@ -207,6 +207,11 @@ TEST_CASE("AP steering: the first join holds an alternative to the steering limi
     REQUIRE(pick.has_value());
     CHECK(pick->bssid == kApB);
 
+    // Held to the strongest avoided AP the scan saw, whatever order they come in.
+    CHECK_FALSE(
+        first_join({kApA, kApB}, {{kApA, -50, 1}, {kApB, -70, 6}, {kApC, -50 - margin - 1, 11}})
+            .has_value());
+
     // Too weak to use at all, avoided AP in range or not.
     CHECK_FALSE(first_join({kApA}, {{kApB, WifiApSteering::kMinRssi - 1, 6}}).has_value());
     CHECK(first_join({kApA}, {{kApB, WifiApSteering::kMinRssi, 6}}).has_value());
