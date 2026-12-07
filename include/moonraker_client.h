@@ -876,9 +876,17 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     void start_health_timer();
     void stop_health_timer();
-    /// One health-timer tick: request timeouts, the Klippy state poll, reconnect
-    /// staleness. The timer calls it under callback_lifecycle_mutex_.
-    void on_health_tick();
+    /// One health-timer tick at @p now: request timeouts, the Klippy state poll, a
+    /// stalled discovery pass, reconnect staleness. The timer calls it under
+    /// callback_lifecycle_mutex_.
+    void on_health_tick(std::chrono::steady_clock::time_point now);
+
+    /// How long a discovery pass may wait on one request before it is started again:
+    /// the request timeout, after which every request has an answer, and two ticks.
+    [[nodiscard]] std::chrono::milliseconds discovery_stall_limit() const {
+        return std::chrono::milliseconds(tracker_.get_default_timeout() +
+                                         2 * kHealthCheckIntervalMs);
+    }
 
     // Builds the reconn_setting_t from reconnect_min_delay_ms_/reconnect_max_delay_ms_
     // and installs it via setReconnect(). Shared by connect() and
