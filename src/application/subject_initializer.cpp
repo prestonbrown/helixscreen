@@ -191,17 +191,9 @@ void SubjectInitializer::init_core_and_state() {
     // warm_orca_tables() above — see FILAMENT_MANAGEMENT.md § "User overlay format".
     filament::merge_user_orca_overrides(helix::printer::FilamentCatalog::load_user_orca_type_map());
 
-    init_ams_subjects();
-
-    // Z-offset save availability. Derived from PrinterState's strategy and
-    // machine-wide offset plus ToolState's per-tool dirty flag, so it registers
-    // after all three, and before any panel XML binds the name.
-    helix::material_zoffset::MaterialZOffsetState::instance().init_subjects();
-    helix::zoffset::init_save_available_subject();
-    helix::zoffset::init_step_index_subject();
-
-    // Standalone dryers: the registry's version subject. Their commands leave through the
-    // api the discovery step hands the registry.
+    // Standalone dryers: the registry's version subject comes before the AMS subjects, since
+    // the filament panel's dryer entry observes it when its own subjects come up. Their
+    // commands leave through the api the discovery step hands the registry.
     {
         auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
         dryers.init_subjects();
@@ -210,6 +202,15 @@ void SubjectInitializer::init_core_and_state() {
             get_printer_state().print_state().set_spool_latch_standalone_tokens(std::move(tokens));
         });
     }
+
+    init_ams_subjects();
+
+    // Z-offset save availability. Derived from PrinterState's strategy and
+    // machine-wide offset plus ToolState's per-tool dirty flag, so it registers
+    // after all three, and before any panel XML binds the name.
+    helix::material_zoffset::MaterialZOffsetState::instance().init_subjects();
+    helix::zoffset::init_save_available_subject();
+    helix::zoffset::init_step_index_subject();
 
     // The active bed mesh's stats, read by BedMeshPanel's XML and the home tile. They
     // exist from here, so neither depends on the panel having been opened.
