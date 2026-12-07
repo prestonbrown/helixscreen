@@ -323,3 +323,29 @@ TEST_CASE_METHOD(
     overlay.check_confirmation_for_test(13500);
     CHECK(shown_int("flc_unconfirmed") == 0);
 }
+
+TEST_CASE_METHOD(
+    ShownCoachFixture,
+    "the coach's strip map shows one row per strip and the judging shows three samples",
+    "[first_layer_coach][flc_overlay]") {
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    // A five-strip pass, as a printer whose Z axis clamps the sixth makes.
+    helix::coach::Pass five{50, {0, -50, -100, -150, -200}};
+    overlay.start_run_for_test(five, 0);
+    status(
+        {{"print_stats", {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
+    lv_obj_t* root = overlay.get_root();
+    lv_obj_t* map = lv_obj_find_by_name(root, "flc_run_map");
+    REQUIRE(map != nullptr);
+    lv_obj_t* fifth = lv_obj_find_by_name(map, "flc_strip_4");
+    lv_obj_t* sixth = lv_obj_find_by_name(map, "flc_strip_5");
+    REQUIRE(fifth != nullptr);
+    REQUIRE(sixth != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(fifth));
+    CHECK(lv_obj_is_hidden(sixth));
+
+    lv_obj_t* samples = lv_obj_find_by_name(root, "flc_samples");
+    REQUIRE(samples != nullptr);
+    CHECK(lv_obj_get_child_count(samples) == 3);
+}
