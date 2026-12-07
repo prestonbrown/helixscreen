@@ -86,6 +86,7 @@ src/mock/moonraker_client_mock_indx.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_discovery.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_purifier.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_pa.cpp  # not in the v1 Core+AMS cut
+src/mock/moonraker_client_mock_respond_markers.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_reforge.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_temperature.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_multiace.cpp  # not in the v1 Core+AMS cut
@@ -383,6 +384,7 @@ src/ui/calibration/ui_calibration_result.cpp  # its result pages are on screens 
 src/ui/calibration/ui_calibration_time.cpp  # its time lines are on screens outside the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pa.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_overlay_pa_tuning.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_overlay_first_layer_coach.cpp  # not in the v1 Core+AMS cut
 src/printer/pa_nonlinear_tuning.cpp  # only the PA tuning overlay uses it
 src/printer/pa_tower_plan.cpp  # only the PA tuning overlays use it
 src/ui/calibration/ui_overlay_pa_nonlinear.cpp  # not in the v1 Core+AMS cut

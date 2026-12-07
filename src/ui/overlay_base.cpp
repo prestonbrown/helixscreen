@@ -3,6 +3,7 @@
 
 #include "overlay_base.h"
 
+#include "ui_nav.h"
 #include "ui_nav_manager.h"
 #include "ui_next_tick.h"
 #include "ui_open_instances.h"
@@ -252,6 +253,30 @@ void OverlayBase::close() {
     if (overlay_root_) {
         helix::nav::close_overlay(overlay_root_);
     }
+}
+
+bool OverlayBase::raise_to_top(int attempts_left) {
+    lv_obj_t* root = get_root();
+    if (root && helix::nav::is_on_top(root)) {
+        raise_in_progress_ = false;
+        return false;
+    }
+    if (root && helix::nav::is_in_stack(root)) {
+        if (attempts_left <= 0) {
+            // The chain gives up: whatever deactivates this overlay from now on
+            // is not the raise.
+            raise_in_progress_ = false;
+            return false;
+        }
+        raise_in_progress_ = true;
+        close();
+        object_lifetime_.defer("OverlayBase::raise_to_top",
+                               [this, attempts_left]() { raise_to_top(attempts_left - 1); });
+        return true;
+    }
+    raise_in_progress_ = false;
+    show(lv_screen_active());
+    return true;
 }
 
 void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {

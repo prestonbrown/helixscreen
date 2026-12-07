@@ -35,6 +35,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::BedMesh:
     case StepKind::PressureAdvance:
     case StepKind::PressureAdvanceTuning:
+    case StepKind::FirstLayerCoach:
         return true;
     // A result per axis, belt, screw, tool or band: the step's own screen shows it.
     case StepKind::InputShaper:

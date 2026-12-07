@@ -1106,6 +1106,7 @@ std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
 void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
+    has_respond_.reset();
 
     // Hardware lists
     heaters_.clear();
@@ -1277,6 +1278,10 @@ void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings)
         }
     };
     read_positive("filament_diameter", filament_diameter_mm_);
+}
+
+void PrinterDiscovery::parse_respond(const nlohmann::json& settings) {
+    has_respond_ = helix::json_util::find_object(settings, "respond") != nullptr;
 }
 
 void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {

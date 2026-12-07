@@ -1,0 +1,150 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+// The test-print plumbing every by-eye tuning routine shares: how the print
+// starts and ends on this printer, where on the bed it may go, how fast it may
+// extrude, and which uploaded files are a tuner's own. Nothing here knows what
+// is being tuned. Pure: no LVGL, no network.
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace helix::tuning {
+
+/// The file the pressure advance tuner uploads and prints its tower from.
+inline constexpr const char* kPaTowerFile = "helix_pa_tuning.gcode";
+/// The print_stats filename the firmware's own PA tower (PRINT_PA_TOWER) prints under.
+inline constexpr const char* kFirmwarePaTowerPrintName = "PA tower";
+/// The prefix of every file the First-Layer Coach uploads.
+inline constexpr const char* kFirstLayerCoachFilePrefix = "helix_first_layer_coach";
+
+/// Whether @p filename is a test print one of the tuners prints. The tuner
+/// shows that print's end itself, so the ordinary completion alert stays out of
+/// it. A staged copy whose name wraps the uploaded file's still counts.
+bool is_tuner_print(std::string_view filename);
+
+/// How the test print starts and ends on this printer. Its own start macro,
+/// when it has one, homes, levels and primes the way every sliced file does;
+/// without one the file homes and heats by itself.
+struct MachineMacros {
+    std::string start;              ///< empty: plain G28 and heat
+    std::string start_bed_param;    ///< empty when the macro takes none we recognise
+    std::string start_nozzle_param; ///< likewise
+    std::string end;                ///< empty: plain cooldown
+    /// The parameter the start macro reads the print's material from; empty
+    /// when it reads none.
+    std::string start_material_param;
+};
+
+/// The parameters a macro takes (upper case), or nullopt when the printer has
+/// no macro of that name.
+using MacroParamsLookup =
+    std::function<std::optional<std::vector<std::string>>(const std::string& name)>;
+
+/// The first start and end macros the printer defines, in candidate order, and
+/// the start macro's bed and nozzle temperature and material parameters.
+MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidates,
+                                  const std::vector<std::string>& end_candidates,
+                                  const MacroParamsLookup& params_of);
+
+/// The start macro call with the temperatures and material it accepts, e.g.
+/// "PRINT_START BED_TEMP=60 EXTRUDER_TEMP=210 MATERIAL=PLA". Empty without a
+/// start macro. The material is left out when it is empty or holds a character
+/// a gcode parameter value cannot carry.
+std::string start_macro_call(const MachineMacros& m, int bed_temp, int nozzle_temp,
+                             std::string_view material = {});
+
+/// Where on the bed the test print and its prime line may go, gcode space.
+struct PrintArea {
+    float x_min = 0.0f;
+    float x_max = 0.0f;
+    float y_min = 0.0f;
+    float y_max = 0.0f;
+};
+
+/// What the printer says about its printable area.
+struct AreaSources {
+    /// toolhead axis_minimum/maximum, gcode space. Required.
+    bool has_axes = false;
+    float axis_x_min = 0.0f, axis_x_max = 0.0f, axis_y_min = 0.0f, axis_y_max = 0.0f;
+    /// [bed_mesh] mesh_min/mesh_max, gcode space: the plate itself, where a
+    /// negative position_min reaches a purge bucket or brush beyond it.
+    bool has_plate = false;
+    float plate_x_min = 0.0f, plate_x_max = 0.0f, plate_y_min = 0.0f, plate_y_max = 0.0f;
+    /// A round bed (delta): the axes are the circumscribed square.
+    bool round_bed = false;
+};
+
+/// The rectangle the test print may use: the plate within the axes; on a round
+/// bed the square inscribed in the axes' circle. nullopt without axes.
+std::optional<PrintArea> printable_area(const AreaSources& src);
+
+/// What readies and releases the machine for a test print, whatever it tunes.
+struct MachineSetup {
+    int nozzle_temp = 210;
+    int bed_temp = 60;
+    /// Tool to select before printing; -1 prints with whatever is mounted.
+    /// Only a printer with several physical extruders gets one: an AMS lane
+    /// is not a tool to mount here.
+    int tool = -1;
+    /// The command that mounts @c tool's head (AmsBackend::head_select_gcode()),
+    /// sent once the nozzle is hot. Empty sends none.
+    std::string select_head_gcode;
+    /// Klipper heater of the extruder the test prints with.
+    std::string heater = "extruder";
+    MachineMacros macros;
+    std::string material;
+};
+
+/// The lines that ready the machine for a test print: heat, home or run the
+/// start macro, wait for temperature, mount the head. A generated test print
+/// opens with them; a print the firmware generates sends them first.
+std::vector<std::string> machine_ready_lines(const MachineSetup& m);
+
+/// How a test print's job ended, which decides what its finish may send.
+enum class JobEnd {
+    /// The print ran to its end: the machine is hot and where the print left it.
+    Completed,
+    /// Canceled, refused or lost: the firmware's cancel path has already run the
+    /// end of the print and turned the heaters off, so the nozzle may be cold.
+    Stopped,
+};
+
+/// The lines that end a test print. Completed: the end macro or a lift, then
+/// heaters, fan and motors off. Stopped: heaters off only, since an end macro
+/// that retracts fails on a cold nozzle.
+std::vector<std::string> machine_finish_lines(const MachineSetup& m,
+                                              JobEnd end = JobEnd::Completed);
+
+/// The line width a test print extrudes at: the usual slicer default for a nozzle.
+[[nodiscard]] double line_width_mm(float nozzle_diameter_mm);
+
+/// Filament length per mm of travel for a line of width @p w and height @p h.
+[[nodiscard]] double e_per_mm(double w, double h, double filament_diameter_mm);
+
+/// Seconds to extrude or travel @p length_mm at @p speed_mm_s, at least 1 mm/s.
+[[nodiscard]] double move_seconds(double length_mm, double speed_mm_s);
+
+/// Lowers @p speed_mm_s, in whole mm/s, until a line @p line_width_mm wide and
+/// @p layer_mm tall at that speed fits @p max_flow_mm3_s. Nothing changes while
+/// the limit is unknown (0 or less), and a speed the limit would take under
+/// 1 mm/s stays as it is. @return true when the speed was lowered.
+bool hold_speed_to_flow(float& speed_mm_s, float max_flow_mm3_s, float layer_mm,
+                        float line_width_mm);
+
+/// Retraction after the prime line, mm; the print undoes it before its first
+/// extrusion.
+inline constexpr double kPrimeRetractMm = 0.8;
+
+/// The prime line along the front edge of @p bed, clear of a test print
+/// centred on it: lift, travel, draw, retract and lift off. The nozzle is left
+/// kPrimeRetractMm retracted.
+std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_layer_mm,
+                                          double line_width_mm, float filament_diameter_mm);
+
+} // namespace helix::tuning
