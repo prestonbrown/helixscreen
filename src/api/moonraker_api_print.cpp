@@ -27,7 +27,7 @@ void MoonrakerAPI::get_klippy_status(KlippyStatusCallback on_result, ErrorCallba
 }
 
 void MoonrakerAPI::get_print_state(StringCallback on_result, ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"print_stats", nullptr}})}};
+    json params = helix::json_util::objects_params(helix::json_util::null_object({"print_stats"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,

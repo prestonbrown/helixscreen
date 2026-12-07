@@ -106,8 +106,8 @@ std::optional<double> helix::spoolman_detail::parse_extra_number(const nlohmann:
     if (!extra.is_object()) {
         return std::nullopt;
     }
-    auto it = extra.find(key);
-    if (it == extra.end()) {
+    const auto* it = helix::json_util::find_member(extra, key);
+    if (it == nullptr) {
         return std::nullopt;
     }
     if (it->is_number()) {
@@ -132,8 +132,8 @@ std::string helix::spoolman_detail::parse_extra_orca_filament_id(const nlohmann:
     if (!extra.is_object()) {
         return {};
     }
-    auto it = extra.find(kSpoolmanOrcaIdExtraKey);
-    if (it == extra.end() || !it->is_string()) {
+    const auto* it = helix::json_util::find_member(extra, kSpoolmanOrcaIdExtraKey);
+    if (it == nullptr || !it->is_string()) {
         return {};
     }
     const std::string& raw = it->get_ref<const std::string&>();
@@ -561,8 +561,8 @@ void MoonrakerSpoolmanAPI::get_spoolman_currency(
     client_.send_jsonrpc(
         "server.spoolman.proxy", params,
         [on_success](const json& response) {
-            const auto it = response.find("result");
-            const std::string currency = it == response.end()
+            const auto* it = helix::json_util::find_member(response, "result");
+            const std::string currency = it == nullptr
                                              ? std::string{}
                                              : helix::spoolman_detail::parse_spoolman_currency(*it);
             spdlog::debug("[SpoolmanAPI] Spoolman currency: '{}'", currency);

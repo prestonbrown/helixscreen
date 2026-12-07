@@ -3,6 +3,8 @@
 
 #include "moonraker_subscription_merge.h"
 
+#include "json_utils.h"
+
 #include <string>
 #include <unordered_set>
 
@@ -29,24 +31,23 @@ nlohmann::json merge_subscription_objects(const nlohmann::json& app, const nlohm
     if (!extra.is_object())
         return merged;
 
-    for (auto it = extra.begin(); it != extra.end(); ++it) {
-        const auto& fields = it.value();
+    json_util::for_each_member(extra, [&](const std::string& key, const nlohmann::json& fields) {
         if (!fields.is_null() && !is_field_list(fields))
-            continue;
+            return;
 
-        auto existing = merged.find(it.key());
-        if (existing == merged.end()) {
-            merged[it.key()] = fields;
-            continue;
+        auto* existing = json_util::find_member(merged, key);
+        if (existing == nullptr) {
+            merged[key] = fields;
+            return;
         }
         if (existing->is_null())
-            continue;
+            return;
         if (fields.is_null()) {
             *existing = nullptr;
-            continue;
+            return;
         }
         if (!existing->is_array())
-            continue;
+            return;
 
         std::unordered_set<std::string> seen;
         for (const auto& f : *existing) {
@@ -57,7 +58,7 @@ nlohmann::json merge_subscription_objects(const nlohmann::json& app, const nlohm
             if (seen.insert(f.get<std::string>()).second)
                 existing->push_back(f);
         }
-    }
+    });
     return merged;
 }
 
