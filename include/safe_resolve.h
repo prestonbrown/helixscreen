@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Safe hostname resolution that avoids glibc __check_pf() SIGSEGV on
-// embedded 32-bit ARM/MIPS glibc builds (AD5M, SonicPad, K1).
-// On those platforms uses libhv's direct UDP DNS resolver and fails closed
-// on error — calling getaddrinfo() reintroduces the crash this guards against.
-// Elsewhere (Pi/aarch64, desktop) falls through to getaddrinfo().
+// Safe hostname resolution for embedded 32-bit ARM/MIPS glibc builds (AD5M, CC1,
+// SonicPad, K1). There getaddrinfo() can SIGSEGV inside __check_pf(), and the
+// statically linked armv7 build aborts in dlopen when NSS loads the host's own
+// libnss_*.so and libc. On those platforms this uses libhv's direct UDP DNS
+// resolver and fails closed on error. Elsewhere (Pi/aarch64, desktop) it falls
+// through to getaddrinfo(). This is the one file that may call into NSS
+// (scripts/check_source_rules.py --rule nss-lookup).
 
 #pragma once
 
@@ -14,6 +16,7 @@
 #include <netinet/in.h>
 #include <string>
 #include <sys/socket.h>
+#include <vector>
 
 #if defined(__GLIBC__) && (defined(__arm__) || defined(__mips__))
 extern "C" {
@@ -64,6 +67,44 @@ inline int safe_resolve(const std::string& host, int port, struct sockaddr_in& a
     freeaddrinfo(result);
     return 0;
 #endif
+}
+
+/// Every address @p host resolves to, in numeric form; empty when it does not resolve.
+/// A numeric host is returned as written. On the platforms safe_resolve() guards that
+/// is at most one IPv4 address, from the same resolver a libhv connect uses.
+inline std::vector<std::string> safe_resolve_ips(const std::string& host) {
+    std::vector<std::string> ips;
+    if (host.empty()) {
+        return ips;
+    }
+    char buf[INET6_ADDRSTRLEN] = {};
+#if defined(__GLIBC__) && (defined(__arm__) || defined(__mips__))
+    struct in6_addr v6;
+    if (inet_pton(AF_INET6, host.c_str(), &v6) == 1) {
+        ips.push_back(host);
+        return ips;
+    }
+    struct sockaddr_in addr;
+    if (safe_resolve(host, 0, addr) == 0 && inet_ntop(AF_INET, &addr.sin_addr, buf, sizeof(buf))) {
+        ips.emplace_back(buf);
+    }
+#else
+    struct addrinfo hints {
+    }, *result = nullptr;
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(host.c_str(), nullptr, &hints, &result) != 0) {
+        return ips;
+    }
+    for (struct addrinfo* ai = result; ai; ai = ai->ai_next) {
+        if (getnameinfo(ai->ai_addr, ai->ai_addrlen, buf, sizeof(buf), nullptr, 0,
+                        NI_NUMERICHOST) == 0) {
+            ips.emplace_back(buf);
+        }
+    }
+    freeaddrinfo(result);
+#endif
+    return ips;
 }
 
 } // namespace helix
