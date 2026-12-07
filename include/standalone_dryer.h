@@ -9,6 +9,7 @@
 
 #include "ams_dryer.h"
 #include "ams_error.h"
+#include "core/observer_guard.h"
 #include "json_fwd.h"
 #include "zone_host.h"
 
@@ -149,6 +150,9 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
     void deinit_subjects();
     /// Bumps (coalesced) on any change a surface shows.
     [[nodiscard]] lv_subject_t* version_subject();
+    /// Lifetime to hand observe<int>() for version_subject(): it ends when the subject is
+    /// deinitialized.
+    [[nodiscard]] SubjectLifetime subjects_lifetime() const;
 
     /// Replace the native dryers with the rows that match @p hw.
     void on_discovery(const PrinterDiscovery& hw);

@@ -285,6 +285,10 @@ lv_subject_t* StandaloneDryerRegistry::version_subject() {
     return s_version_subject.is_live() ? &s_version_subject : nullptr;
 }
 
+SubjectLifetime StandaloneDryerRegistry::subjects_lifetime() const {
+    return s_subjects.get_subjects_lifetime();
+}
+
 namespace {
 
 /// Marks a change surfaces show: one queued bump, at most one per kNotifyCoalesceMs.
