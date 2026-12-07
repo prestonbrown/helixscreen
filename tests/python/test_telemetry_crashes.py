@@ -229,6 +229,11 @@ def test_crash_platform_override_still_wins():
     ("ad5m", "ad5m", ["ad5m", "armv7"]),
     # The mips build covers the K1 family and the AD5X.
     ("mips", "ad5x", ["mips", "ad5x"]),
+    # No board reported: every board the shared build covers, in table order.
+    ("armv7", "", ["armv7", "cc1", "ad5m"]),
+    ("armv7", None, ["armv7", "cc1", "ad5m"]),
+    # A board the shared build does not cover is not guessed at.
+    ("armv7", "generic", ["armv7"]),
     ("k1", "", ["k1", "mips"]),
     # Boards with a build of their own never borrow another's map.
     ("k2", "k2", ["k2"]),

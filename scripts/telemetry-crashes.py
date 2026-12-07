@@ -169,12 +169,17 @@ def symbol_platform_candidates(platform: str, board: Optional[str] = None) -> li
     """Symbol map names to try for a crash, most specific first.
 
     A board-named platform falls back to the shared build that covers it, and
-    a shared build's platform falls back to the crash's board. A platform with
-    a build of its own (pi, pi32, k2, ...) has exactly one candidate.
+    a shared build's platform falls back to the crash's board, or to every board
+    it covers when the crash names none. A platform with a build of its own
+    (pi, pi32, k2, ...) has exactly one candidate.
     """
     candidates = [platform]
-    if platform in SHARED_BUILD_BOARDS and board in SHARED_BUILD_BOARDS[platform]:
-        candidates.append(board)
+    if platform in SHARED_BUILD_BOARDS:
+        boards = SHARED_BUILD_BOARDS[platform]
+        if not board:
+            candidates.extend(boards)
+        elif board in boards:
+            candidates.append(board)
     for shared, boards in SHARED_BUILD_BOARDS.items():
         if platform in boards:
             candidates.append(shared)
