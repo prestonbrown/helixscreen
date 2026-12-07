@@ -2511,14 +2511,25 @@ extract_release() {
     # restore the *old* shipped versions on top of the new ones — users would
     # be stuck on stale printer_database.json / themes / presets forever.
     # User-state files (settings.json, telemetry_*.json, custom_images/,
-    # printer_database.d/, themes/<user-themes>.json) are untouched.
+    # printer_database.d/, themes/<user-themes>.json, sounds/<user-themes>.json)
+    # are untouched.
     if [ -n "${INSTALL_BACKUP:-}" ] && [ -d "${INSTALL_BACKUP}/config" ]; then
         for _legacy_seed in printer_database.json printing_tips.json default_layout.json helix_macros.cfg; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -f "${INSTALL_BACKUP}/config/${_legacy_seed}" 2>/dev/null || true
         done
-        for _legacy_seed_dir in presets print_start_profiles sounds platform; do
+        for _legacy_seed_dir in presets print_start_profiles platform; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -rf "${INSTALL_BACKUP}/config/${_legacy_seed_dir}" 2>/dev/null || true
         done
+        # config/sounds/ holds the user's own sound themes (uploaded from Web Setup or
+        # dropped in by hand). Older releases also shipped their themes there; a copy
+        # of a theme this release ships would shadow it, so only those names go.
+        if [ -d "${INSTALL_BACKUP}/config/sounds" ]; then
+            for _shipped_sound in "${INSTALL_DIR}/assets/config/sounds"/*.json; do
+                [ -e "$_shipped_sound" ] || continue
+                $(file_sudo "${INSTALL_BACKUP}/config/sounds") rm -f \
+                    "${INSTALL_BACKUP}/config/sounds/$(basename "$_shipped_sound")" 2>/dev/null || true
+            done
+        fi
         # themes/defaults moved out of themes/; keep user themes (sibling files).
         $(file_sudo "${INSTALL_BACKUP}/config/themes") rm -rf "${INSTALL_BACKUP}/config/themes/defaults" 2>/dev/null || true
         # Transient crash/watchdog state must never be restored. A fresh install
