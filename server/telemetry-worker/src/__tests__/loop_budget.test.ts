@@ -134,7 +134,9 @@ async function subrequestsOf(cron: string): Promise<number> {
   await worker.scheduled({ cron, scheduledTime: MONDAY.getTime(), noRetry() {} } as never, env() as never, ctx as never)
   await Promise.allSettled(waits)
   const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
+  const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
   fetchSpy.mockRestore()
+  expect(tokens, `cron "${cron}" minted ${tokens} installation tokens`).toBeLessThanOrEqual(1)
   return sent
 }
 

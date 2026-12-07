@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
 import { loadState, saveState, alertDue, type LoopState } from '../loop/state'
-import { githubIssueTracker, resendMailer, r2Store } from '../loop/ports'
+import { githubIssueTracker, githubReleasedVersions, resendMailer, r2Store } from '../loop/ports'
 import { markerFor } from '../loop/fingerprint'
 import { ALL_ISSUE_LABELS } from '../loop/issues'
 import { ALERT_REPEAT_DAYS } from '../loop/thresholds'
@@ -247,6 +247,26 @@ describe('githubIssueTracker request shape', () => {
     const { impl, seen } = fakeFetch([])
     await expect(githubIssueTracker({ GITHUB_REPO: 'a/b' }, { fetch: impl }).reopen(1)).rejects.toThrow(/not configured/)
     expect(seen).toHaveLength(0)
+  })
+})
+
+describe('githubReleasedVersions', () => {
+  it('lists every v tag in one request and returns the exact versions', async () => {
+    const { impl, seen } = fakeFetch([
+      { json: [{ ref: 'refs/tags/v1.1.1' }, { ref: 'refs/tags/v1.2.0-alpha.7' }, { ref: 'refs/tags/vnext' }] },
+    ])
+    const versions = await githubReleasedVersions(env, { fetch: impl, getToken })()
+    expect([...versions!].sort()).toEqual(['1.1.1', '1.2.0-alpha.7', 'next'])
+    expect(seen).toHaveLength(1)
+    expect(seen[0].url).toBe('https://api.github.com/repos/acme/widgets/git/matching-refs/tags/v')
+    expect((seen[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+  })
+
+  it('rejects when GitHub answers with anything but a ref list', async () => {
+    for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
+      const { impl } = fakeFetch([answer])
+      await expect(githubReleasedVersions(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the release tags/)
+    }
   })
 })
 

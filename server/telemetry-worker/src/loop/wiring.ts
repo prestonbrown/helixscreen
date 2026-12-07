@@ -6,7 +6,7 @@ import { fetchHealth } from "../health_source";
 import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfig } from "../queries";
 import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
-import { githubIssueTracker, r2Store, resendMailer, type LoopEnv } from "./ports";
+import { githubConfigured, githubIssueTracker, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
 import { runLoop, type LoopDeps } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
@@ -22,6 +22,7 @@ export function queryConfigOf(env: LoopWorkerEnv): QueryConfig | null {
 }
 
 export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): LoopDeps {
+  const github = githubConfigured(env) ? { getToken: githubToken(env) } : null;
   return {
     health: () => fetchHealth(config, now.toISOString().slice(0, 10)),
     async updateGroups(): Promise<UpdateFailureGroup[]> {
@@ -29,11 +30,14 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
       return rowsOf(res).map((r) => ({
         platform: str(r.platform),
         reason: str(r.reason),
+        from: str(r.from_ver),
+        to: str(r.to_ver),
         failures: num(r.failures),
         devices: num(r.devices),
       }));
     },
-    tracker: env.GITHUB_REPO && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY ? githubIssueTracker(env) : null,
+    releasedVersions: github ? githubReleasedVersions(env, github) : null,
+    tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
     now,

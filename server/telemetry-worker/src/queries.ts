@@ -1482,19 +1482,21 @@ export function errorsByDeviceSql(w: readonly [number, number], filters?: Filter
 }
 
 /**
- * Failed self-updates grouped by (platform, reason) in window `w`, leaving out
- * the deferred-for-print reason: sample-weighted failures and distinct devices,
- * as rows { platform, reason, failures, devices }.
+ * Failed self-updates grouped by (platform, reason, running version, target version) in
+ * window `w`, leaving out the deferred-for-print reason: sample-weighted failures and
+ * distinct devices, as rows { platform, reason, from_ver, to_ver, failures, devices }.
  */
 export function updateFailureGroupsQuery(w: readonly [number, number]): string {
   return `SELECT
       ${updateFailed("app_platform")} as platform,
       ${updateFailed("reason")} as reason,
+      ${updateFailed("from_version")} as from_ver,
+      ${updateFailed("version")} as to_ver,
       ${wCount()} as failures,
       count(DISTINCT ${updateFailed("device_id")}) as devices
     FROM ${DATASET}
     WHERE ${windowClause(w)} AND index1 = 'update_failed' AND ${updateFailed("reason")} != '${UPDATE_DEFERRED_REASON}'
-    GROUP BY platform, reason`;
+    GROUP BY platform, reason, from_ver, to_ver`;
 }
 
 /**

@@ -2,10 +2,11 @@
 // Production adapters for the loop's outside dependencies (GitHub, email, R2). The
 // interfaces live in types.ts; loop logic depends on those only.
 
-import { githubFetch, getInstallationToken } from '../../../shared/github'
+import { githubFetch, getInstallationToken, releaseTagVersions } from '../../../shared/github'
 import { sendEmail } from '../../../shared/email'
 import { fingerprintInBody } from './fingerprint'
 import { ALL_ISSUE_LABELS, TELEMETRY_LABEL } from './issues'
+import type { ReleasedVersions } from './findings'
 import type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
 
 export type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
@@ -72,17 +73,35 @@ function once<T>(work: () => Promise<T>): () => Promise<T> {
     }))
 }
 
-export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTracker {
-  const fetchImpl = deps.fetch ?? fetch
-  let cachedToken: Promise<string> | null = null
-  const token = (): Promise<string> => {
-    if (deps.getToken) return deps.getToken()
+/** True when the GitHub App the loop files issues and reads tags with is configured. */
+export function githubConfigured(env: LoopEnv): boolean {
+  return Boolean(env.GITHUB_REPO && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY)
+}
+
+/** The GitHub App's installation token, minted once per invocation and shared by every caller. */
+export function githubToken(env: LoopEnv): () => Promise<string> {
+  return once(() => {
     const { GITHUB_REPO: repo, GITHUB_APP_ID: appId, GITHUB_APP_PRIVATE_KEY: pem } = env
     if (!repo || !appId || !pem) return Promise.reject(new Error('GitHub App is not configured'))
     const [owner, name] = repo.split('/')
-    cachedToken ??= getInstallationToken(appId, pem, owner, name)
-    return cachedToken
+    return getInstallationToken(appId, pem, owner, name)
+  })
+}
+
+/** Every version with a release tag in the repo, from one request; rejects when GitHub does not list them. */
+export function githubReleasedVersions(env: LoopEnv, deps: GithubDeps = {}): () => Promise<ReleasedVersions> {
+  const token = deps.getToken ?? githubToken(env)
+  return async () => {
+    const [owner, name] = (env.GITHUB_REPO ?? '').split('/')
+    const versions = await releaseTagVersions(await token(), owner, name, '', USER_AGENT, deps.fetch ?? fetch)
+    if (versions === null) throw new Error('GitHub did not list the release tags')
+    return versions
   }
+}
+
+export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTracker {
+  const fetchImpl = deps.fetch ?? fetch
+  const token = deps.getToken ?? githubToken(env)
   const repo = env.GITHUB_REPO ?? ''
 
   const send = async (path: string, options: RequestInit = {}): Promise<Response> =>

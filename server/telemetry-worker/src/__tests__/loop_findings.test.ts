@@ -142,6 +142,8 @@ describe('update failures', () => {
   const grp = (devices: number): UpdateFailureGroup => ({
     platform: 'Pi',
     reason: 'Download_Failed',
+    from: '1.0.3',
+    to: '1.0.4',
     failures: devices * 3,
     devices,
   })
@@ -157,6 +159,71 @@ describe('update failures', () => {
   it('does not file one device below it', () => {
     const f = run(health(), [grp(T.UPDATE_FAILURE_ISSUE_DEVICES - 1)])
     expect(f.flatMap((x) => x.actions)).not.toContain('issue')
+  })
+})
+
+describe('builds of versions that were never released', () => {
+  const RELEASED = new Set(['1.0.3', '1.0.4', '1.1.1'])
+  const released = (h: HealthPayload, groups: UpdateFailureGroup[] = []) => findingsFromHealth(h, groups, WEEK, RELEASED)
+  const upd = (from: string, to: string, devices: number, reason = 'unsigned_manifest'): UpdateFailureGroup => ({
+    platform: 'pi',
+    reason,
+    from,
+    to,
+    failures: devices * 2,
+    devices,
+  })
+
+  it('reports a crash cluster on an untagged version, with no alert or issue, and says why', () => {
+    const f = released(health({ crash_clusters: [cluster(9, 0, '1.2.0-beta.1')] }))
+    expect(f).toHaveLength(1)
+    expect(f[0].fingerprint).toBe('crash_cluster:sigsegv|segv_maperr|1.2.0-beta.1')
+    expect(f[0].actions).toEqual(['report'])
+    expect(f[0].title).toBe('Crash SIGSEGV SEGV_MAPERR in 1.2.0-beta.1 (not a release)')
+    expect(f[0].summary.release).toBe('no v1.2.0-beta.1 tag')
+  })
+
+  it('keeps a crash cluster on a released version as it was', () => {
+    const f = released(health({ crash_clusters: [cluster(9, 0, '1.1.1')] }))
+    expect(f[0].actions).toEqual(['alert', 'issue', 'report'])
+    expect(f[0].title).toBe('Crash SIGSEGV SEGV_MAPERR in 1.1.1')
+    expect(f[0].summary.release).toBeUndefined()
+  })
+
+  it('counts every version when the released set is unknown', () => {
+    const f = findingsFromHealth(health({ crash_clusters: [cluster(9, 0, '1.2.0-beta.1')] }), [], WEEK, null)
+    expect(f[0].actions).toEqual(['alert', 'issue', 'report'])
+  })
+
+  it('reports a release regression of an untagged version without alerting', () => {
+    const rel = { version: '9.9.9-fork', cur: win(T.RELEASE_REGRESSION_MIN_DEVICES, 0.5), prev: win(100, 0.99) }
+    const f = released(health({ releases: [rel] }))
+    expect(f).toHaveLength(1)
+    expect(f[0].actions).toEqual(['report'])
+    expect(f[0].summary.release).toBe('no v9.9.9-fork tag')
+  })
+
+  it('files update failures between releases and reports those touching an untagged version apart', () => {
+    const f = released(health(), [
+      upd('1.0.3', '1.0.4', 2, 'download_failed'),
+      upd('1.1.1', '1.0.4', 1, 'download_failed'),
+      upd('1.2.0-beta.1', '1.3.28343', 7),
+      upd('1.1.1', '1.3.28343', 1),
+      upd('1.2.0-beta.1', '1.0.4', 1, 'download_failed'),
+    ])
+    const ours = f.find((x) => x.fingerprint === 'update_failure:pi|download_failed')!
+    expect(ours.actions).toEqual(['issue', 'report'])
+    expect(ours.summary).toMatchObject({ failures: 6, devices: 3 })
+    const fork = f.filter((x) => x.summary.release !== undefined)
+    expect(fork.map((x) => x.fingerprint).sort()).toEqual([
+      'update_failure:pi|download_failed|unreleased',
+      'update_failure:pi|unsigned_manifest|unreleased',
+    ])
+    const unsigned = fork.find((x) => x.fingerprint === 'update_failure:pi|unsigned_manifest|unreleased')!
+    expect(unsigned.actions).toEqual(['report'])
+    expect(unsigned.summary).toMatchObject({ failures: 16, devices: 8, release: 'untagged: 1.2.0-beta.1, 1.3.28343' })
+    expect(unsigned.title).toBe('Update failures on pi: unsigned_manifest (not a release)')
+    expect(f.some((x) => x.fingerprint === 'update_failure:pi|unsigned_manifest')).toBe(false)
   })
 })
 
@@ -234,7 +301,7 @@ describe('ordering and safety', () => {
         errors: [{ category: 'c', code: 'x', cur: 9, prev: 0, devices: 9, status: 'new' }],
         data_health: [{ kind: 'k', latest: 0, median: 9, low: true }],
       }),
-      [{ platform: 'p', reason: 'r', failures: 9, devices: 9 }],
+      [{ platform: 'p', reason: 'r', from: '1.0.3', to: '1.0.4', failures: 9, devices: 9 }],
     )
     expect(f.length).toBeGreaterThan(3)
     for (const x of f) {
@@ -252,9 +319,9 @@ describe('updateFailureGroupsQuery', () => {
     expect(UPDATE_DEFERRED_REASON).toBe('print_in_progress')
   })
 
-  it('groups update_failed rows by platform and reason over the window', () => {
+  it('groups update_failed rows by platform, reason and the versions moved between, over the window', () => {
     expect(sql).toContain("index1 = 'update_failed'")
-    expect(sql).toContain('GROUP BY platform, reason')
+    expect(sql).toContain('GROUP BY platform, reason, from_ver, to_ver')
     expect(sql).toContain('count(DISTINCT')
     expect(sql).toContain("INTERVAL '7' DAY")
   })
