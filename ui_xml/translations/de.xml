@@ -912,6 +912,8 @@
   <translation tag="Center QR code in frame" de="QR-Code im Rahmen zentrieren"/>
   <translation tag="Chamb:" de="Kamm.:"/>
   <translation tag="Chamber" de="Kammer"/>
+  <translation tag="Chamber A" de="Kammer A"/>
+  <translation tag="Chamber B" de="Kammer B"/>
   <translation tag="Chamber Cooling Fan" de="Kammer-Kühllüfter"/>
   <translation tag="Chamber Dryer" de="Kammertrockner"/>
   <translation tag="Chamber Fan" de="Kammerlüfter"/>
@@ -1590,8 +1592,10 @@
   <translation tag="Dry Filament on the Bed" de="Filament auf dem Heizbett trocknen"/>
   <translation tag="Dry spools on the heated bed" de="Spulen auf dem Heizbett trocknen"/>
   <translation tag="Dryer already running" de="Trockner läuft bereits"/>
+  <translation tag="Dryer command failed" de="Trocknerbefehl fehlgeschlagen"/>
   <translation tag="Dryer fault" de="Trocknerfehler"/>
   <translation tag="Dryer is not running" de="Trockner läuft nicht"/>
+  <translation tag="Dryers" de="Trockner"/>
   <translation tag="Drying" de="Trocknen"/>
   <translation tag="Drying is already running" de="Trocknung läuft bereits"/>
   <translation tag="Drying on the bed" de="Trocknung auf dem Heizbett"/>
@@ -2140,6 +2144,7 @@
   <translation tag="FlashForge Creator 5" de="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" de="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" de="FlashForge IFS"/>
+  <translation tag="Flashforge VDS" de="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" de="Flach, Linien verschmolzen, glatt"/>
   <translation tag="Flip" de="Spiegeln"/>
   <translation tag="Flip Clock" de="Klappzahluhr"/>
@@ -2673,6 +2678,7 @@
   <translation tag="Keep current" de="Aktuelle behalten"/>
   <translation tag="Keep current ({})" de="Aktuellen behalten ({})"/>
   <translation tag="Keep dry" de="Trocken halten"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." de="Trocken halten lässt sich bei Offline-Trockner oder Fehler nicht einschalten."/>
   <translation tag="Keep dry change failed" de="Ändern von „Trocken halten“ fehlgeschlagen"/>
   <translation tag="Keep for Now" de="Vorerst behalten"/>
   <translation tag="Keep hands clear" de="Hände fernhalten"/>
@@ -5314,6 +5320,8 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." de="Der Treiber für {1} hat einen Kurzschluss in der Motorverkabelung erkannt: ein beschädigtes Motorkabel, ein beschädigter Stecker oder Motor, oder ein defekter Treiber."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." de="Der Treiber für {1} hat einen Abfall oder Reset der Motorstromversorgung erkannt, während die Platine weiterlief: Das Motornetzteil ist aus, ein Notaus-Relais ist offen oder ein Stromstecker ist locker."/>
   <translation tag="The dryer did not take the command." de="Der Trockner hat den Befehl nicht angenommen."/>
+  <translation tag="The dryer is no longer reported by the printer." de="Der Trockner wird vom Drucker nicht mehr gemeldet."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" de="Der Trockner antwortet nicht. ff-vds einrichten: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." de="Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." de="Die genaue Stoppstelle wurde nicht gefunden. Der Druck wird am Anfang der nächsten Schicht fortgesetzt und überspringt den Rest dieser Schicht."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" de="Der Extruder kann es nicht gleichmäßig fördern. Spule auf Verheddern oder Knoten prüfen und den PTFE-Schlauch auf starke Biegungen"/>
@@ -6873,6 +6881,7 @@
   <translation tag="{} steps · about {} min" de="{} Schritte · etwa {} Min."/>
   <translation tag="{} steps · {} min" de="{} Schritte · {} Min."/>
   <translation tag="{} stopped" de="{} gestoppt"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." de="{} wurde beendet. Das Trocknen läuft am Trockner selbst weiter."/>
   <translation tag="{} target set to {}°C" de="{}-Zieltemperatur auf {}°C gesetzt"/>
   <translation tag="{} temperature reading failed" de="{}: Temperaturmessung fehlgeschlagen"/>
   <translation tag="{} things left to confirm" de="Noch {} Punkte zu bestätigen"/>

@@ -912,6 +912,8 @@
   <translation tag="Center QR code in frame" pt="Centralize o código QR no quadro"/>
   <translation tag="Chamb:" pt="Câmara:"/>
   <translation tag="Chamber" pt="Câmara"/>
+  <translation tag="Chamber A" pt="Câmara A"/>
+  <translation tag="Chamber B" pt="Câmara B"/>
   <translation tag="Chamber Cooling Fan" pt="Ventoinha de Resfriamento da Câmara"/>
   <translation tag="Chamber Dryer" pt="Secador da câmara"/>
   <translation tag="Chamber Fan" pt="Ventoinha da Câmara"/>
@@ -1590,8 +1592,10 @@
   <translation tag="Dry Filament on the Bed" pt="Secar filamento na mesa"/>
   <translation tag="Dry spools on the heated bed" pt="Secar carretéis na mesa aquecida"/>
   <translation tag="Dryer already running" pt="O secador já está em funcionamento"/>
+  <translation tag="Dryer command failed" pt="Falha no comando do secador"/>
   <translation tag="Dryer fault" pt="Falha do secador"/>
   <translation tag="Dryer is not running" pt="O secador não está em funcionamento"/>
+  <translation tag="Dryers" pt="Secadores"/>
   <translation tag="Drying" pt="Secando"/>
   <translation tag="Drying is already running" pt="A secagem já está em andamento"/>
   <translation tag="Drying on the bed" pt="Secando na mesa"/>
@@ -2140,6 +2144,7 @@
   <translation tag="FlashForge Creator 5" pt="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" pt="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" pt="FlashForge IFS"/>
+  <translation tag="Flashforge VDS" pt="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" pt="Plana, linhas fundidas, lisa"/>
   <translation tag="Flip" pt="Inverter"/>
   <translation tag="Flip Clock" pt="Relógio de palhetas"/>
@@ -2673,6 +2678,7 @@
   <translation tag="Keep current" pt="Manter atual"/>
   <translation tag="Keep current ({})" pt="Manter atual ({})"/>
   <translation tag="Keep dry" pt="Manter seco"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." pt="Manter seco não pode ser ativado enquanto o secador está offline ou com falha."/>
   <translation tag="Keep dry change failed" pt="Falha ao alterar Manter seco"/>
   <translation tag="Keep for Now" pt="Manter por enquanto"/>
   <translation tag="Keep hands clear" pt="Mantenha as mãos afastadas"/>
@@ -5314,6 +5320,8 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." pt="O driver de {1} detectou um curto na fiação do motor: um cabo, conector ou motor danificado, ou um driver com defeito."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." pt="O driver de {1} viu a alimentação do motor cair ou reiniciar enquanto a placa continuava funcionando: a fonte dos motores está desligada, um relé de parada de emergência está aberto ou um conector de alimentação está solto."/>
   <translation tag="The dryer did not take the command." pt="O secador não aceitou o comando."/>
+  <translation tag="The dryer is no longer reported by the printer." pt="O secador não é mais informado pela impressora."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" pt="O secador não responde. Configure o ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." pt="A parada de emergência foi acionada em uma tela ou em uma interface web, e a impressora desligou."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." pt="O ponto exato de parada não foi encontrado. A impressão é retomada no início da próxima camada e pula o restante desta."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pt="O extrusor não consegue puxar com suavidade. Verifique se o carretel está embaraçado ou com nós, e se o tubo PTFE tem uma curva acentuada"/>
@@ -6873,6 +6881,7 @@
   <translation tag="{} steps · about {} min" pt="{} etapas · cerca de {} min"/>
   <translation tag="{} steps · {} min" pt="{} etapas · {} min"/>
   <translation tag="{} stopped" pt="{} interrompida"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." pt="{} parou. A secagem continua no próprio secador."/>
   <translation tag="{} target set to {}°C" pt="{} configurado para {}°C"/>
   <translation tag="{} temperature reading failed" pt="Falha na leitura da temperatura de {}"/>
   <translation tag="{} things left to confirm" pt="Faltam {} itens para confirmar"/>

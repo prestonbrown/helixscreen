@@ -954,6 +954,8 @@
   <translation tag="Center QR code in frame" ru="Расположите QR-код в центре кадра"/>
   <translation tag="Chamb:" ru="Камера:"/>
   <translation tag="Chamber" ru="Камера"/>
+  <translation tag="Chamber A" ru="Камера A"/>
+  <translation tag="Chamber B" ru="Камера B"/>
   <translation tag="Chamber Cooling Fan" ru="Вентилятор охлаждения камеры"/>
   <translation tag="Chamber Dryer" ru="Сушилка камеры"/>
   <translation tag="Chamber Fan" ru="Вентилятор камеры"/>
@@ -1635,8 +1637,10 @@
   <translation tag="Dry Filament on the Bed" ru="Сушка филамента на столе"/>
   <translation tag="Dry spools on the heated bed" ru="Сушка катушек на нагреваемом столе"/>
   <translation tag="Dryer already running" ru="Сушилка уже работает"/>
+  <translation tag="Dryer command failed" ru="Не удалось выполнить команду сушилки"/>
   <translation tag="Dryer fault" ru="Неисправность сушилки"/>
   <translation tag="Dryer is not running" ru="Сушилка не работает"/>
+  <translation tag="Dryers" ru="Сушилки"/>
   <translation tag="Drying" ru="Сушка"/>
   <translation tag="Drying is already running" ru="Сушка уже идёт"/>
   <translation tag="Drying on the bed" ru="Сушка на столе"/>
@@ -2185,6 +2189,7 @@
   <translation tag="FlashForge Creator 5" ru="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" ru="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" ru="FlashForge IFS"/>
+  <translation tag="Flashforge VDS" ru="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" ru="Плоская, линии слились, гладкая"/>
   <translation tag="Flip" ru="Отразить"/>
   <translation tag="Flip Clock" ru="Перекидные часы"/>
@@ -2721,6 +2726,7 @@
   <translation tag="Keep current" ru="Оставить текущую"/>
   <translation tag="Keep current ({})" ru="Оставить текущее ({})"/>
   <translation tag="Keep dry" ru="Поддерживать сухость"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." ru="«Поддерживать сухость» нельзя включить, пока сушилка не в сети или неисправна."/>
   <translation tag="Keep dry change failed" ru="Не удалось изменить «Поддерживать сухость»"/>
   <translation tag="Keep for Now" ru="Пока оставить"/>
   <translation tag="Keep hands clear" ru="Держите руки подальше"/>
@@ -5380,6 +5386,8 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." ru="Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ru="Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания."/>
   <translation tag="The dryer did not take the command." ru="Сушилка не приняла команду."/>
+  <translation tag="The dryer is no longer reported by the printer." ru="Принтер больше не сообщает об этой сушилке."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" ru="Сушилка не отвечает. Настройте ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>
@@ -6966,6 +6974,7 @@
   <translation tag="{} steps · about {} min" ru="Шагов: {} · около {} мин"/>
   <translation tag="{} steps · {} min" ru="Шагов: {} · {} мин"/>
   <translation tag="{} stopped" ru="{}: остановлено"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." ru="{} остановлен. Сушка продолжается на самой сушилке."/>
   <translation tag="{} target set to {}°C" ru="Целевая температура {} — {}°C"/>
   <translation tag="{} temperature reading failed" ru="{}: ошибка датчика температуры"/>
   <translation tag="{} things left to confirm" ru="Осталось подтвердить пунктов: {}"/>

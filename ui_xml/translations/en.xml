@@ -912,6 +912,8 @@
   <translation tag="Center QR code in frame" en="Center QR code in frame"/>
   <translation tag="Chamb:" en="Chamb:"/>
   <translation tag="Chamber" en="Chamber"/>
+  <translation tag="Chamber A" en="Chamber A"/>
+  <translation tag="Chamber B" en="Chamber B"/>
   <translation tag="Chamber Cooling Fan" en="Chamber Cooling Fan"/>
   <translation tag="Chamber Dryer" en="Chamber Dryer"/>
   <translation tag="Chamber Fan" en="Chamber Fan"/>
@@ -1590,8 +1592,10 @@
   <translation tag="Dry Filament on the Bed" en="Dry Filament on the Bed"/>
   <translation tag="Dry spools on the heated bed" en="Dry spools on the heated bed"/>
   <translation tag="Dryer already running" en="Dryer already running"/>
+  <translation tag="Dryer command failed" en="Dryer command failed"/>
   <translation tag="Dryer fault" en="Dryer fault"/>
   <translation tag="Dryer is not running" en="Dryer is not running"/>
+  <translation tag="Dryers" en="Dryers"/>
   <translation tag="Drying" en="Drying"/>
   <translation tag="Drying is already running" en="Drying is already running"/>
   <translation tag="Drying on the bed" en="Drying on the bed"/>
@@ -2140,6 +2144,7 @@
   <translation tag="FlashForge Creator 5" en="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" en="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" en="FlashForge IFS"/>
+  <translation tag="Flashforge VDS" en="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" en="Flat, lines fused, smooth"/>
   <translation tag="Flip" en="Flip"/>
   <translation tag="Flip Clock" en="Flip Clock"/>
@@ -2673,6 +2678,7 @@
   <translation tag="Keep current" en="Keep current"/>
   <translation tag="Keep current ({})" en="Keep current ({})"/>
   <translation tag="Keep dry" en="Keep dry"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." en="Keep dry cannot turn on while the dryer is offline or faulted."/>
   <translation tag="Keep dry change failed" en="Keep dry change failed"/>
   <translation tag="Keep for Now" en="Keep for Now"/>
   <translation tag="Keep hands clear" en="Keep hands clear"/>
@@ -5314,6 +5320,8 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." en="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." en="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose."/>
   <translation tag="The dryer did not take the command." en="The dryer did not take the command."/>
+  <translation tag="The dryer is no longer reported by the printer." en="The dryer is no longer reported by the printer."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" en="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." en="The emergency stop was pressed on a screen or in a web interface, and the printer shut down."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." en="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" en="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend"/>
@@ -6873,6 +6881,7 @@
   <translation tag="{} steps · about {} min" en="{} steps · about {} min"/>
   <translation tag="{} steps · {} min" en="{} steps · {} min"/>
   <translation tag="{} stopped" en="{} stopped"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." en="{} stopped. Drying continues on the dryer itself."/>
   <translation tag="{} target set to {}°C" en="{} target set to {}°C"/>
   <translation tag="{} temperature reading failed" en="{} temperature reading failed"/>
   <translation tag="{} things left to confirm" en="{} things left to confirm"/>

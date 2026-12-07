@@ -954,6 +954,8 @@
   <translation tag="Center QR code in frame" pl="Umieść kod QR na środku kadru"/>
   <translation tag="Chamb:" pl="Kom.:"/>
   <translation tag="Chamber" pl="Komora"/>
+  <translation tag="Chamber A" pl="Komora A"/>
+  <translation tag="Chamber B" pl="Komora B"/>
   <translation tag="Chamber Cooling Fan" pl="Wentylator chłodzący komory"/>
   <translation tag="Chamber Dryer" pl="Suszarka komory"/>
   <translation tag="Chamber Fan" pl="Wentylator komory"/>
@@ -1635,8 +1637,10 @@
   <translation tag="Dry Filament on the Bed" pl="Suszenie filamentu na stole"/>
   <translation tag="Dry spools on the heated bed" pl="Susz szpule na podgrzewanym stole"/>
   <translation tag="Dryer already running" pl="Suszarka już działa"/>
+  <translation tag="Dryer command failed" pl="Polecenie suszarki nie powiodło się"/>
   <translation tag="Dryer fault" pl="Usterka suszarki"/>
   <translation tag="Dryer is not running" pl="Suszarka nie działa"/>
+  <translation tag="Dryers" pl="Suszarki"/>
   <translation tag="Drying" pl="Suszenie"/>
   <translation tag="Drying is already running" pl="Suszenie już trwa"/>
   <translation tag="Drying on the bed" pl="Suszenie na stole"/>
@@ -2185,6 +2189,7 @@
   <translation tag="FlashForge Creator 5" pl="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" pl="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" pl="FlashForge IFS"/>
+  <translation tag="Flashforge VDS" pl="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" pl="Płaska, linie zlane, gładka"/>
   <translation tag="Flip" pl="Odwróć"/>
   <translation tag="Flip Clock" pl="Zegar klapkowy"/>
@@ -2721,6 +2726,7 @@
   <translation tag="Keep current" pl="Zachowaj bieżące"/>
   <translation tag="Keep current ({})" pl="Zachowaj bieżące ({})"/>
   <translation tag="Keep dry" pl="Utrzymuj suchość"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." pl="Utrzymuj suchość nie może zostać włączone, gdy suszarka jest offline lub ma usterkę."/>
   <translation tag="Keep dry change failed" pl="Nie udało się zmienić ustawienia Utrzymuj suchość"/>
   <translation tag="Keep for Now" pl="Na razie zachowaj"/>
   <translation tag="Keep hands clear" pl="Trzymaj ręce z dala"/>
@@ -5380,6 +5386,8 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." pl="Sterownik {1} wykrył zwarcie w okablowaniu silnika: uszkodzony kabel, złącze lub silnik albo uszkodzony sterownik."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." pl="Sterownik {1} wykrył spadek lub reset zasilania silnika przy działającej płycie: zasilacz silników jest wyłączony, przekaźnik zatrzymania awaryjnego otwarty albo złącze zasilania luźne."/>
   <translation tag="The dryer did not take the command." pl="Suszarka nie przyjęła polecenia."/>
+  <translation tag="The dryer is no longer reported by the printer." pl="Drukarka nie zgłasza już tej suszarki."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" pl="Suszarka nie odpowiada. Skonfiguruj ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." pl="Naciśnięto zatrzymanie awaryjne na ekranie lub w interfejsie WWW i drukarka się wyłączyła."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." pl="Nie udało się ustalić dokładnego miejsca zatrzymania. Wydruk wznowi się od początku następnej warstwy, pomijając resztę bieżącej."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pl="Ekstruder nie może go płynnie wciągać. Sprawdź, czy szpula nie jest splątana lub zasupłana, a rurka PTFE mocno zagięta"/>
@@ -6966,6 +6974,7 @@
   <translation tag="{} steps · about {} min" pl="Kroki: {} · około {} min"/>
   <translation tag="{} steps · {} min" pl="Kroki: {} · {} min"/>
   <translation tag="{} stopped" pl="{} zatrzymano"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." pl="{} zatrzymano. Suszenie trwa dalej na samej suszarce."/>
   <translation tag="{} target set to {}°C" pl="Temperatura docelowa {} ustawiona na {}°C"/>
   <translation tag="{} temperature reading failed" pl="Odczyt temperatury {} nieudany"/>
   <translation tag="{} things left to confirm" pl="Do potwierdzenia: {}"/>
