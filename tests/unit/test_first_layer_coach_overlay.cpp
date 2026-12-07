@@ -65,10 +65,15 @@ struct CoachFixture : LVGLTestFixture {
         status({{"print_stats",
                  {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
     }
-    /// A strip marker arrives; the printer's report of what it was sent follows.
-    void strip(int n) {
+    /// A strip marker arrives, and nothing else yet.
+    void marker(int n) {
         overlay.on_gcode_line_for_test("echo: helix_coach:strip=" + std::to_string(n) + "/6");
         helix::ui::UpdateQueue::instance().drain();
+    }
+    /// A strip marker arrives; the printer's report of what it was sent follows.
+    void strip(int n) {
+        marker(n);
+        report_offset(overlay.session_for_test().asked_microns() / 1000.0);
     }
     static std::string shown(const char* name) {
         return lv_subject_get_string(lv_xml_get_subject(nullptr, name));
@@ -221,4 +226,28 @@ TEST_CASE_METHOD(ShownCoachFixture,
     NavigationManager::instance().go_back();
     settle();
     CHECK(overlay.stage() == FirstLayerCoachOverlay::SETUP);
+}
+
+TEST_CASE_METHOD(CoachFixture,
+                 "the coach hears only what the printer reports, not the step it expects",
+                 "[first_layer_coach][flc_overlay]") {
+    report_offset(0.0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
+    printing();
+    strip(1);
+    marker(2); // sends -0.050; the printer's report of it is still on its way
+    REQUIRE(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+
+    SECTION("a tap racing the report keeps the run's own record") {
+        overlay.back_off_for_test(false); // back to 0, before any report
+        report_offset(-0.050);            // the first send's report, late
+        CHECK(overlay.session_for_test().asked_microns() == 0);
+        report_offset(0.0);
+        CHECK(overlay.session_for_test().asked_microns() == 0);
+    }
+    SECTION("a send the printer never reports is not recorded as printed") {
+        status({{"print_stats", {{"state", "complete"}}}});
+        REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+        CHECK(overlay.session_for_test().strips()[1].printed_microns == 0);
+    }
 }

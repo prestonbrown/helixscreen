@@ -479,8 +479,10 @@ void FirstLayerCoachOverlay::delete_test_file() {
 void FirstLayerCoachOverlay::begin_observing() {
     auto& state = get_printer_state();
     const auto lifetime = state.get_subjects_lifetime();
+    // What the printer reported, never the value zoffset::adjust() publishes
+    // ahead of it: a send the printer never applied must not count as printed.
     offset_observer_ = helix::ui::observe<int>(
-        state.motion_state().get_gcode_z_offset_subject(), this,
+        state.motion_state().get_reported_z_offset_subject(), this,
         [](FirstLayerCoachOverlay* self, int microns) { self->on_offset_reported(microns); },
         lifetime);
     // RAW_PRINT_STATE_OK: the run follows the printer's own job for the uploaded

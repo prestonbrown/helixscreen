@@ -169,6 +169,14 @@ class PrinterMotionState {
         return z_offset_reported_;
     }
 
+    /// gcode_move.homing_origin[2] in microns, set by each report the printer
+    /// sends and by nothing else. get_gcode_z_offset_subject() also takes the
+    /// value a baby-step expects before the printer confirms it; a run that
+    /// must know what the printer actually holds observes this one.
+    lv_subject_t* get_reported_z_offset_subject() {
+        return &reported_z_offset_;
+    }
+
     // Z-offset accessors (microns)
     lv_subject_t* get_gcode_z_offset_subject() {
         return &gcode_z_offset_;
@@ -251,6 +259,7 @@ class PrinterMotionState {
 
     // Z-offset subjects
     helix::Subject gcode_z_offset_{};
+    helix::Subject reported_z_offset_{};
     helix::Subject pending_z_offset_delta_{};
     // Firmware-persisted z-offset (ZMOD save_variables.gcode_offsets.z). Valid
     // flag is separate because 0 is a legitimate stored offset, so it cannot

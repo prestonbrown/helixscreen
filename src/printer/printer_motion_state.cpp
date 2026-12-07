@@ -56,6 +56,8 @@ void PrinterMotionState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(live_velocity, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(gcode_z_offset, 0, subjects_,
                      register_xml); // Z-offset in microns from homing_origin[2]
+    // C++ only: what the printer last reported, which no optimistic write touches.
+    INIT_SUBJECT_INT(reported_z_offset, 0, subjects_, false);
     INIT_SUBJECT_INT(pending_z_offset_delta, 0, subjects_,
                      register_xml); // Accumulated adjustment during print
     INIT_SUBJECT_INT(persisted_z_offset, 0, subjects_,
@@ -188,6 +190,10 @@ void PrinterMotionState::update_from_status(const nlohmann::json& status) {
             }
             if (origin.size() >= 3 && origin[2].is_number()) {
                 z_offset_reported_ = true;
+                // Every report, a repeat included: a run waiting on its send
+                // hears the printer confirm it.
+                lv_subject_set_int(&reported_z_offset_,
+                                   static_cast<int>(std::lround(origin[2].get<double>() * 1000.0)));
                 // Round (not truncate) so Klipper's float accumulation of relative
                 // Z_ADJUST deltas (0.04 - 0.01 -> 0.0299999) snaps back to a clean
                 // micron value; truncation left the display stuck at 0.029 and made
