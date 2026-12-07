@@ -20,6 +20,10 @@ struct Credential {
     std::string host;
     int port = 0;
     std::string api_key; ///< Empty: this printer takes no key.
+    /// The name the printer was saved under when the connection reaches it at another
+    /// one (loopback for this machine's own address); "" when they are the same. The
+    /// key goes to both: they are one Moonraker.
+    std::string saved_host{};
 };
 
 /// Records the active printer's credential, replacing the previous one. A new
@@ -48,7 +52,8 @@ void mark_authorized();
 [[nodiscard]] bool unauthorized();
 
 /// The key to send to @p host:@p port: the recorded key when that is the
-/// printer it belongs to, else empty. Hosts compare case-insensitively.
+/// printer it belongs to, at its host or saved_host, else empty. Hosts compare
+/// case-insensitively.
 [[nodiscard]] std::string key_for(std::string_view host, int port);
 
 /// key_for() of the host and port in @p url ("ws://host:port/websocket",

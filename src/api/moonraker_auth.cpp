@@ -31,7 +31,10 @@ std::atomic<bool>& refused() {
 /// Caller holds credential_mutex().
 const std::string* key_for_locked(std::string_view host, int port) {
     const Credential& c = stored_credential();
-    if (c.api_key.empty() || c.port != port || !text_io::equals_ignore_case(c.host, host)) {
+    const bool its_host =
+        text_io::equals_ignore_case(c.host, host) ||
+        (!c.saved_host.empty() && text_io::equals_ignore_case(c.saved_host, host));
+    if (c.api_key.empty() || c.port != port || !its_host) {
         return nullptr;
     }
     return &c.api_key;

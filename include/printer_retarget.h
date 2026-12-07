@@ -20,6 +20,8 @@ std::string active_printer_http_url(const std::string& default_host = "");
 
 /// The active printer's Moonraker address and API key, from its saved settings: the
 /// same host and port active_printer_ws_url() connects to, so the key matches it.
+/// This machine saved under its LAN address or host name is connected to at
+/// 127.0.0.1 (moonraker_connect_host()), with the saved name kept in saved_host.
 moonraker_auth::Credential active_printer_credential(const std::string& default_host = "");
 
 /// Sets the API key in @p printer_id's settings entry, false when @p api_key is blank.
