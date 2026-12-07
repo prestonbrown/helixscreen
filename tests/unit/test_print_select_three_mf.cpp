@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_print_preparation_manager.h"
+#include "ui_print_start_controller.h"
 
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
+#include "../test_helpers/print_start_controller_test_access.h"
+#include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/stored_zip.h"
+#include "ams_backend_ad5x_ifs.h"
+#include "ams_state.h"
+#include "printer_discovery.h"
 #include "three_mf_reader.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_load_context.h"
@@ -562,29 +568,41 @@ TEST_CASE_METHOD(ArchivePanel, "the plate stepper offers only the plates the pri
     CHECK(route.plate == 5);
 }
 
-TEST_CASE_METHOD(ArchivePanel,
-                 "a .3mf the printer starts by plate numbers its tools by the slicer's filament id",
-                 "[print_select][three_mf][native_3mf]") {
-    // The plate uses filaments 2-4, so its G-code sends T1-T3. Z-Mod's metadata
-    // lists the three in order with their ids dropped, which reads as T0-T2.
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
+namespace {
+
+/// A plate using filaments 2-4, so its G-code sends T1-T3.
+std::string card_plate_archive() {
     const std::string info = R"(<config><plate><metadata key="index" value="1"/>
 <filament id="2" type="PLA" color="#FF0000" used_m="1" used_g="3"/>
 <filament id="3" type="PETG" color="#00FF00" used_m="1" used_g="3"/>
 <filament id="4" type="ABS" color="#0000FF" used_m="1" used_g="3"/>
 </plate></config>)";
-    PlantedGcode file("Card.gcode.3mf", "",
-                      helix::test::stored_zip({{"Metadata/plate_1.gcode", "T1\nT2\nT3\n"},
-                                               {"Metadata/slice_info.config", info}}));
-    panel_->refresh_files(true);
-    drain();
+    return helix::test::stored_zip(
+        {{"Metadata/plate_1.gcode", "T1\nT2\nT3\n"}, {"Metadata/slice_info.config", info}});
+}
+
+/// What Z-Mod's Moonraker reports for that plate: the three filaments in
+/// order with their ids dropped, which reads as T0-T2.
+FileMetadata card_plate_zmod_metadata(const std::string& name) {
     FileMetadata meta;
-    meta.filename = file.name();
+    meta.filename = name;
     meta.estimated_time = 600;
     meta.sliced_plates = std::vector<int>{1};
     meta.plate_index = 1;
     meta.filament_colors = {"#FF0000", "#00FF00", "#0000FF"};
     meta.filament_type = "PLA;PETG;ABS";
+    return meta;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ArchivePanel,
+                 "a .3mf the printer starts by plate numbers its tools by the slicer's filament id",
+                 "[print_select][three_mf][native_3mf]") {
+    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
+    PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
+    panel_->refresh_files(true);
+    drain();
     SECTION("the archive is read once the metadata names the plates") {
         REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name()));
         PrintFileData unread = *PrintSelectPanelTestAccess::find_file(*panel_, file.name());
@@ -596,7 +614,8 @@ TEST_CASE_METHOD(ArchivePanel,
         REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name()));
         REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name())->archive);
     }
-    PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(), meta);
+    PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(),
+                                               card_plate_zmod_metadata(file.name()));
     drain();
 
     const PrintFileData* row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
@@ -612,4 +631,38 @@ TEST_CASE_METHOD(ArchivePanel,
     auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
     REQUIRE(detail);
     CHECK(detail->get_tools_used() == std::set<int>{1, 2, 3});
+}
+
+TEST_CASE_METHOD(ArchivePanel,
+                 "a Z-Mod AD5X starts a plate using filaments 2-4 with its map for T1-T3",
+                 "[print_select][three_mf][native_3mf][print_start_params]") {
+    // An AD5X whose Moonraker takes the print's map as `tools`: index the
+    // G-code tool, value the 1-based IFS port.
+    AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend(nullptr, nullptr);
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs"}));
+    hw.set_server_takes_print_start_tools(true);
+    (*backend).set_discovery(hw);
+
+    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
+    PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
+    panel_->refresh_files(true);
+    drain();
+    PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(),
+                                               card_plate_zmod_metadata(file.name()));
+    drain();
+    PrintSelectPanelTestAccess::open_file(*panel_, file.name());
+    drain();
+
+    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+    REQUIRE(controller);
+    // T0 left to the firmware, T1-T3 on ports 2-4: Z-Mod sizes its map from the
+    // highest tool it is given, so the G-code's T3 has an entry.
+    const helix::PrintStartParams params =
+        PrintStartControllerTestAccess::print_start_params(*controller);
+    const auto tools = params.find("tools");
+    REQUIRE(tools != params.end());
+    CHECK(tools->second == ",2,3,4");
+    CHECK(params.size() == 1);
 }
