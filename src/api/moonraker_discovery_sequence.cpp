@@ -218,34 +218,62 @@ void MoonrakerDiscoverySequence::end_pass() {
 
 bool MoonrakerDiscoverySequence::restart_if_stalled(std::chrono::steady_clock::time_point now,
                                                     std::chrono::milliseconds limit) {
+    std::unique_lock<std::mutex> lock(pass_mutex_);
     const auto sent_at = step_sent_at_.load();
     if (sent_at == 0) {
         return false;
     }
     const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::duration{now.time_since_epoch().count() - sent_at});
-    if (waited <= limit) {
+    if (waited <= limit * (1 << consecutive_restarts_)) {
         return false;
     }
+    const char* step = step_.load();
+    if (consecutive_restarts_ >= kMaxStallRestarts) {
+        lock.unlock();
+        const std::string reason = fmt::format("Discovery made no progress waiting on {}", step);
+        spdlog::error("[Moonraker Client] {} after {} restarts; giving up", reason,
+                      kMaxStallRestarts);
+        client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
+        report_discovery_error(reason);
+        return false;
+    }
+    ++consecutive_restarts_;
+    const uint64_t seq = begin_pass_locked(on_complete_discovery_, on_error_discovery_);
+    const int restart = consecutive_restarts_;
+    lock.unlock();
     spdlog::warn("[Moonraker Client] Discovery has waited {}ms on {} with no result; starting it "
-                 "again",
-                 waited.count(), step_.load());
-    start(on_complete_discovery_, on_error_discovery_);
+                 "again (restart {} of {})",
+                 waited.count(), step, restart, kMaxStallRestarts);
+    run_pass(seq);
     return true;
+}
+
+uint64_t MoonrakerDiscoverySequence::begin_pass_locked(
+    helix::SharedCallback<void()> on_complete,
+    helix::SharedCallback<void(const std::string&)> on_error) {
+    // Snapshot the connection generation for stale detection, and move the sequence on
+    // so every reply still in flight for an earlier pass is stale.
+    on_complete_discovery_ = std::move(on_complete);
+    on_error_discovery_ = std::move(on_error);
+    discovery_generation_.store(client_.connection_generation());
+    return ++discovery_sequence_;
 }
 
 void MoonrakerDiscoverySequence::start(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) {
     spdlog::debug("[Moonraker Client] Starting printer auto-discovery");
+    uint64_t seq = 0;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        consecutive_restarts_ = 0;
+        seq = begin_pass_locked(std::move(on_complete), std::move(on_error));
+    }
+    run_pass(seq);
+}
 
-    // Store callbacks and snapshot the connection generation for stale detection.
-    // Bump discovery_sequence_ so any in-flight callbacks from a prior start() are stale.
-    on_complete_discovery_ = std::move(on_complete);
-    on_error_discovery_ = std::move(on_error);
-    discovery_generation_ = client_.connection_generation();
-    uint64_t seq = ++discovery_sequence_;
-
+void MoonrakerDiscoverySequence::run_pass(uint64_t seq) {
     // Step 0: Identify ourselves to Moonraker to enable receiving notifications
     // Skip if we've already identified on this connection (e.g., wizard tested, then completed)
     if (identified_.load()) {
@@ -303,9 +331,14 @@ void MoonrakerDiscoverySequence::on_identify_failed(uint64_t seq, const Moonrake
 
 void MoonrakerDiscoverySequence::report_discovery_error(const std::string& reason) {
     end_pass();
-    if (on_error_discovery_) {
-        auto cb = std::move(on_error_discovery_);
+    helix::SharedCallback<void(const std::string&)> cb;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        cb = std::move(on_error_discovery_);
+        on_error_discovery_ = nullptr;
         on_complete_discovery_ = nullptr;
+    }
+    if (cb) {
         cb(reason);
     }
 }
@@ -792,8 +825,6 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
 
 void MoonrakerDiscoverySequence::report_objects_list_failure(const std::string& reason) {
     client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
-    spdlog::debug("[Moonraker Client] Invoking discovery on_error callback, on_error={}",
-                  on_error_discovery_ ? "valid" : "null");
     report_discovery_error(reason);
 }
 
@@ -1982,9 +2013,14 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
         on_discovery_complete_(hw_snapshot, initial_status, status_generation);
     }
     discovery_completed_.store(true);
-    if (on_complete_discovery_) {
-        auto cb = std::move(on_complete_discovery_);
+    helix::SharedCallback<void()> cb;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        cb = std::move(on_complete_discovery_);
+        on_complete_discovery_ = nullptr;
         on_error_discovery_ = nullptr;
+    }
+    if (cb) {
         cb();
     }
 }
