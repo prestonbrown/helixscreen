@@ -1051,7 +1051,7 @@ class WifiBackendEsp : public WifiBackend {
         nvs_handle_t h;
         esp_err_t rc = nvs_open(kNvsApNamespace, NVS_READWRITE, &h);
         if (rc != ESP_OK) {
-            ESP_LOGW(TAG, "nvs_open(wifi_ap) failed: %s", esp_err_to_name(rc));
+            ESP_LOGW(TAG, "nvs_open(wifi_ap) failed: 0x%x", static_cast<unsigned>(rc));
             return;
         }
         std::string text;
@@ -1060,11 +1060,18 @@ class WifiBackendEsp : public WifiBackend {
             records = helix::parse_ap_avoid_records(text);
         }
         records = helix::remember_avoided_ap(std::move(records), bssid);
-        nvs_set_str(h, kNvsKeyAvoid, helix::format_ap_avoid_records(records).c_str());
-        rc = nvs_commit(h);
+        rc = nvs_set_str(h, kNvsKeyAvoid, helix::format_ap_avoid_records(records).c_str());
+        if (rc == ESP_OK) {
+            rc = nvs_commit(h);
+        }
         nvs_close(h);
-        ESP_LOGI(TAG, "avoiding %s for the next %d station starts (%s)",
-                 helix::format_bssid(bssid).c_str(), helix::kApAvoidStarts, esp_err_to_name(rc));
+        if (rc != ESP_OK) {
+            ESP_LOGW(TAG, "could not store %s as avoided: 0x%x", helix::format_bssid(bssid).c_str(),
+                     static_cast<unsigned>(rc));
+            return;
+        }
+        ESP_LOGI(TAG, "avoiding %s for the next %d station starts",
+                 helix::format_bssid(bssid).c_str(), helix::kApAvoidStarts);
     }
 
     // System event loop task, at station start. false: the scan did not start
@@ -1083,7 +1090,8 @@ class WifiBackendEsp : public WifiBackend {
         const esp_err_t rc = esp_wifi_scan_start(&scan_cfg, false);
         if (rc != ESP_OK) {
             join_scan_pending_.store(false);
-            ESP_LOGW(TAG, "join scan not started: %s; joining by signal", esp_err_to_name(rc));
+            ESP_LOGW(TAG, "join scan not started: 0x%x; joining by signal",
+                     static_cast<unsigned>(rc));
             return false;
         }
         return true;
