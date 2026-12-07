@@ -17,6 +17,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "static_panel_registry.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <array>
 
 #include "../catch_amalgamated.hpp"
@@ -102,4 +104,17 @@ TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: a result is still shown on 
     settle();
     CHECK(panel().get_state() == PACalibrationPanel::COMPLETE);
     CHECK(panel().last_result() == Catch::Approx(0.042f));
+}
+
+TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool changer has a chip",
+                 "[pa_cal]") {
+    // The tool row is a <repeat> over pa_cal_tool_count; a head without its subjects
+    // gets a chip that can never show a selection.
+    for (int head = 0; head < 8; ++head) {
+        INFO("head " << head);
+        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_selected_{}", head).c_str()) !=
+              nullptr);
+        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_sub_{}", head).c_str()) !=
+              nullptr);
+    }
 }
