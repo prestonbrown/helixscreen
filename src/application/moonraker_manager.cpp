@@ -276,6 +276,7 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
     // waiting for in-flight callbacks before destroying api.
     // The alive flag provides early-out for callbacks queued during shutdown (#435, #628).
     auto alive = m_alive;
+    auto tok = lifetime_.token();
     return m_client->connect(
         websocket_url.c_str(),
         [client, api, alive]() {
@@ -298,14 +299,14 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
                 // so all discovery paths (startup + post-wizard) share one call.
             });
         },
-        [this, client, alive]() {
+        [client, alive, tok]() {
             if (!alive->load())
                 return;
             // Disconnected - state changes are handled via notification queue.
             // A refused connect to this machine's Moonraker over loopback may mean it
             // listens only on the LAN address; the main thread checks and falls back.
             if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
-                lifetime_.defer("MoonrakerManager::loopback_refused", [] {
+                tok.defer("MoonrakerManager::loopback_refused", [] {
                     helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect);
                 });
             }
