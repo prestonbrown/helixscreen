@@ -36,10 +36,9 @@ inline constexpr uint32_t kCompanionMinIntervalMs = 1000;
 /// often even when unchanged, so a plugin that restarted holds it again.
 inline constexpr uint32_t kCompanionKeepaliveMs = 15000;
 
-/// The plugin's answer for companion_status, and the connection it was read on.
+/// The plugin's answer for companion_status.
 struct CompanionFeatureProbe {
     PluginFeatureProbe probe;
-    uint64_t connection = 0;
 };
 
 /// What the screen shows, as the subjects hold it.
@@ -122,6 +121,9 @@ class CompanionStatusPublisher {
     bool connected_ = false;
     /// Ready counts only from a probe of the current connection.
     VendorStateTracker feature_tracker_;
+    /// Counts the connected transitions seen; a probe counts as current only when first
+    /// seen at the current count.
+    uint64_t connection_epoch_ = 0;
     CompanionStatusPacer pacer_;
     /// The last status sent on this connection, serialized; empty when none.
     std::string last_sent_;

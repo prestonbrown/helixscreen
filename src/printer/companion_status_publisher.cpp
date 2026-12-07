@@ -101,8 +101,7 @@ CompanionStatusPublisher::CompanionStatusPublisher(IMoonrakerAPI* api, InputsSou
     : api_(api), inputs_(inputs ? std::move(inputs) : InputsSource(read_inputs)),
       feature_(feature ? std::move(feature) : FeatureSource([this] {
           return CompanionFeatureProbe{
-              current_plugin_feature(kCompanionStatusFeature, kCompanionStatusMinVersion),
-              api_ != nullptr ? api_->get_client().connection_generation() : 0};
+              current_plugin_feature(kCompanionStatusFeature, kCompanionStatusMinVersion)};
       })),
       sender_(std::move(sender)) {
     if (!sender_) {
@@ -163,6 +162,12 @@ void CompanionStatusPublisher::on_connection_state(ConnectionState state) {
         return;
     }
     connected_ = connected;
+    if (connected_) {
+        // A Ready from before this connection stands until discovery probes again. The
+        // client's own connection counter misses an automatic reconnect, so this one
+        // counts every connected transition seen here.
+        ++connection_epoch_;
+    }
     // The plugin on a new connection holds no copy of this one's status.
     last_sent_.clear();
     pacer_.reset();
@@ -177,7 +182,7 @@ void CompanionStatusPublisher::evaluate(uint32_t now_ms) {
     // True on becoming usable and on each later probe: the plugin may have
     // restarted and holds nothing of ours.
     const bool resend =
-        feature_tracker_.update(feature.probe.state, feature.probe.seq, feature.connection);
+        feature_tracker_.update(feature.probe.state, feature.probe.seq, connection_epoch_);
     if (!companion_status_may_send(feature.probe.state, connected_) ||
         !feature_tracker_.pushing()) {
         return;

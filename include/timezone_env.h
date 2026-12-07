@@ -72,6 +72,17 @@ void apply_system();
 // Nothing when it cannot be read.
 [[nodiscard]] std::optional<std::string> host_posix_tz(const char* path = "/etc/localtime");
 
+// The TZ the process inherited, before apply() or apply_system() changed it;
+// nothing when it had none.
+[[nodiscard]] std::optional<std::string> inherited_tz();
+
+// The POSIX TZ rule the system zone gives, as apply_system() would apply it:
+// the inherited TZ (@p inherited_tz, nullptr when none) when it is a rule
+// itself (not empty, not ":path", not a zone name such as "Europe/Berlin"),
+// else the footer of the host's TZif file at @p localtime_path.
+[[nodiscard]] std::optional<std::string>
+system_posix_tz(const char* inherited_tz, const char* localtime_path = "/etc/localtime");
+
 // Test hook: exposes the TZDIR configuration step with injectable probe paths.
 // system_probe: filesystem path that, if missing, triggers the bundled fallback
 //   (default: "/usr/share/zoneinfo/UTC").

@@ -228,6 +228,30 @@ std::optional<std::string> tzif_posix_footer(std::string_view bytes) {
     return std::string(footer);
 }
 
+std::optional<std::string> inherited_tz() {
+    record_startup_tz();
+    if (!startup_tz_set_) {
+        return std::nullopt;
+    }
+    return startup_tz_;
+}
+
+std::optional<std::string> system_posix_tz(const char* inherited, const char* localtime_path) {
+    if (inherited != nullptr) {
+        const std::string_view tz = inherited;
+        // A rule has a UTC offset, so a digit, before any transition rule (those may
+        // hold '/'); a zone name has a '/' and a ":path" a leading ':'.
+        const std::string_view zone = tz.substr(0, tz.find(','));
+        const bool rule = plausible_posix_tz(tz) && tz.front() != ':' &&
+                          zone.find('/') == std::string_view::npos &&
+                          zone.find_first_of("0123456789") != std::string_view::npos;
+        if (rule) {
+            return std::string(tz);
+        }
+    }
+    return host_posix_tz(localtime_path);
+}
+
 std::optional<std::string> host_posix_tz(const char* path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {

@@ -1033,7 +1033,10 @@ std::string DisplaySettingsManager::posix_tz_for(const std::string& iana_id,
 }
 
 std::string DisplaySettingsManager::active_posix_tz() const {
-    return posix_tz_for(get_timezone(), helix::timezone_env::host_posix_tz().value_or(""));
+    const auto inherited = helix::timezone_env::inherited_tz();
+    return posix_tz_for(get_timezone(), helix::timezone_env::system_posix_tz(
+                                            inherited ? inherited->c_str() : nullptr)
+                                            .value_or(""));
 }
 
 void DisplaySettingsManager::set_timezone(const std::string& iana_id) {

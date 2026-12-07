@@ -41,7 +41,7 @@ struct PublisherFixture : LVGLTestFixture {
     CompanionStatusPublisher make() {
         return CompanionStatusPublisher(
             nullptr, [this] { return inputs; },
-            [this] { return CompanionFeatureProbe{{feature, probe_seq}, connection}; },
+            [this] { return CompanionFeatureProbe{{feature, probe_seq}}; },
             [this](const json& status, std::function<void()> on_failure) {
                 sent.push_back(status);
                 failure = std::move(on_failure);
@@ -53,7 +53,6 @@ struct PublisherFixture : LVGLTestFixture {
     CompanionStatusInputs inputs = printing_inputs();
     PluginFeatureState feature = PluginFeatureState::Ready;
     int probe_seq = 1;
-    uint64_t connection = 1;
     std::vector<json> sent;
     std::function<void()> failure;
 };
@@ -233,19 +232,6 @@ TEST_CASE_METHOD(PublisherFixture,
     CHECK(sent.size() == 2);
 }
 
-TEST_CASE_METHOD(PublisherFixture, "companion status: a new connection sends at once",
-                 "[companion_status]") {
-    auto p = make();
-    connect(p);
-    p.evaluate(10000);
-    REQUIRE(sent.size() == 1);
-
-    p.on_connection_state(ConnectionState::DISCONNECTED);
-    p.on_connection_state(ConnectionState::CONNECTED);
-    p.evaluate(10200);
-    CHECK(sent.size() == 2);
-}
-
 TEST_CASE_METHOD(PublisherFixture,
                  "companion status: a Ready left from the last connection waits for a new probe",
                  "[companion_status]") {
@@ -256,7 +242,7 @@ TEST_CASE_METHOD(PublisherFixture,
 
     p.on_connection_state(ConnectionState::DISCONNECTED);
     p.on_connection_state(ConnectionState::CONNECTED);
-    connection = 2; // the client reconnected; the features map is still the old one's
+    // The client reconnected by itself: its own counter does not move.
     p.evaluate(20000);
     CHECK(sent.size() == 1);
 
@@ -293,11 +279,19 @@ struct StartedPublisherFixture : LVGLUITestFixture {
         state().set_printer_connection_state(static_cast<int>(ConnectionState::CONNECTED), "Ready");
         drain();
     }
+    /// Connected, and the plugin probed since.
+    void connect_and_probe() {
+        connect();
+        ++probe_seq;
+        lv_tick_inc(1000);
+        lv_timer_handler();
+    }
     CompanionStatusInputs inputs = printing_inputs();
+    int probe_seq = 0; // discovery probes only after the connection is up
     std::vector<json> sent;
     CompanionStatusPublisher publisher{
         nullptr, [this] { return inputs; },
-        [] { return CompanionFeatureProbe{{PluginFeatureState::Ready, 1}, 1}; },
+        [this] { return CompanionFeatureProbe{{PluginFeatureState::Ready, probe_seq}}; },
         [this](const json& status, std::function<void()>) { sent.push_back(status); }};
 };
 
@@ -307,7 +301,7 @@ TEST_CASE_METHOD(
     StartedPublisherFixture,
     "companion status: a print with unchanged figures is repeated every 15 s by the timer",
     "[companion_status]") {
-    connect();
+    connect_and_probe();
     REQUIRE(sent.size() == 1);
 
     lv_tick_inc(5000);
@@ -321,6 +315,26 @@ TEST_CASE_METHOD(
 
     inputs.active = false;
     lv_tick_inc(40000);
+    lv_timer_handler();
+    CHECK(sent.size() == 2);
+}
+
+TEST_CASE_METHOD(StartedPublisherFixture,
+                 "companion status: an automatic reconnect waits for a fresh probe",
+                 "[companion_status]") {
+    connect_and_probe();
+    REQUIRE(sent.size() == 1);
+
+    // libhv reconnects by itself after a Moonraker restart; no probe has run since.
+    state().set_printer_connection_state(static_cast<int>(ConnectionState::DISCONNECTED), "");
+    drain();
+    connect();
+    lv_tick_inc(2000);
+    lv_timer_handler();
+    CHECK(sent.size() == 1);
+
+    probe_seq = 2;
+    lv_tick_inc(2000);
     lv_timer_handler();
     CHECK(sent.size() == 2);
 }
@@ -348,4 +362,42 @@ TEST_CASE("companion status: the mock plugin keeps the status and broadcasts a c
     CHECK(call({{"status", status}}) == json{{"status", status}});
     CHECK(call(json::object()) == json{{"status", status}});
     CHECK(broadcasts == std::vector<json>{status});
+}
+
+TEST_CASE("companion status: the mock plugin rebroadcasts after 10 s and reads null after 60 s",
+          "[companion_status]") {
+    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    double now = 100;
+    client.companion_relay().clock = [&] { return now; };
+    int broadcasts = 0;
+    client.register_method_callback("notify_helix_companion_status", "test",
+                                    [&](const json&) { ++broadcasts; });
+    const json status = companion_status_message(printing_inputs());
+    const auto post = [&] {
+        client.send_jsonrpc(
+            kCompanionStatusMethod, json{{"status", status}}, [](const json&) {},
+            [](const MoonrakerError&) {});
+    };
+    const auto read = [&] {
+        json result;
+        client.send_jsonrpc(
+            kCompanionStatusMethod, json::object(),
+            [&](const json& r) { result = r.value("result", json()); },
+            [](const MoonrakerError&) {});
+        return result;
+    };
+
+    post();
+    now += 9.5;
+    post();
+    CHECK(broadcasts == 1);
+    now += 0.5;
+    post();
+    CHECK(broadcasts == 2);
+
+    now += 60;
+    CHECK(read() == json{{"status", status}});
+    now += 0.5;
+    CHECK(read() == json{{"status", nullptr}});
 }

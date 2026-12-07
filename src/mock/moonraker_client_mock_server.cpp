@@ -34,6 +34,15 @@ nlohmann::json mock_server_components(bool with_spoolman) {
     return comps;
 }
 
+// The companion_status relay's timing, as helix_companion.py has it.
+constexpr double kCompanionRebroadcastS = 10.0;
+constexpr double kCompanionMaxAgeS = 60.0;
+
+double steady_seconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 } // namespace
 
 namespace mock_internal {
@@ -788,18 +797,29 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             return true;
         }
+        auto& relay = self->companion_relay();
+        const double now = relay.clock ? relay.clock() : steady_seconds();
         const json* posted = helix::json_util::find_member(params, "status");
-        json status = self->impl().mock_db_get("helix_print", "companion_status");
-        if (posted != nullptr && !posted->is_null() && *posted != status) {
-            status = *posted;
-            self->impl().mock_db_set("helix_print", "companion_status", status);
-            self->dispatch_method_callback("notify_helix_companion_status",
-                                           json{{"jsonrpc", "2.0"},
-                                                {"method", "notify_helix_companion_status"},
-                                                {"params", {status}}});
+        if (posted != nullptr && !posted->is_null()) {
+            const bool equal = *posted == relay.status;
+            relay.status = *posted;
+            relay.received_s = now;
+            // An equal status goes out again once kCompanionRebroadcastS has passed.
+            if (!equal || !relay.broadcast_any ||
+                now - relay.broadcast_s >= kCompanionRebroadcastS) {
+                relay.broadcast_any = true;
+                relay.broadcast_s = now;
+                self->dispatch_method_callback("notify_helix_companion_status",
+                                               json{{"jsonrpc", "2.0"},
+                                                    {"method", "notify_helix_companion_status"},
+                                                    {"params", {relay.status}}});
+            }
         }
+        // A read returns null once the copy is older than kCompanionMaxAgeS.
+        const bool stale = relay.status.is_null() || now - relay.received_s > kCompanionMaxAgeS;
         if (success_cb) {
-            success_cb(json{{"jsonrpc", "2.0"}, {"result", {{"status", status}}}});
+            success_cb(json{{"jsonrpc", "2.0"},
+                            {"result", {{"status", stale ? json(nullptr) : relay.status}}}});
         }
         return true;
     };
