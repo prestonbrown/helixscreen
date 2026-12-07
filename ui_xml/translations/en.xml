@@ -6810,6 +6810,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." en="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout."/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." en="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool."/>
   <translation tag="{} is looser" en="{} is looser"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." en="{} is no longer connected. A cycle already running continues on the dryer."/>
   <translation tag="{} is not available on this device. Printing original file." en="{} is not available on this device. Printing original file."/>
   <translation tag="{} is not heating" en="{} is not heating"/>
   <translation tag="{} is not set up on this printer" en="{} is not set up on this printer"/>

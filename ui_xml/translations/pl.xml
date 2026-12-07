@@ -6885,6 +6885,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." pl="{} jest zainstalowany, ale jego ustawienie Nieskończonej szpuli jest wyłączone, więc nic się nie przełączy po skończeniu filamentu."/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." pl="{} jest zainstalowany, ale nie udało się odczytać ustawienia Nieskończonej szpuli - nie licz na Nieskończoną szpulę."/>
   <translation tag="{} is looser" pl="{} jest luźniejszy"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." pl="{} nie jest już połączone. Trwający cykl jest kontynuowany na suszarce."/>
   <translation tag="{} is not available on this device. Printing original file." pl="{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku."/>
   <translation tag="{} is not heating" pl="{} nie grzeje"/>
   <translation tag="{} is not set up on this printer" pl="{} nie jest skonfigurowany na tej drukarce"/>

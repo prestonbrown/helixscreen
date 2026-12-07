@@ -6885,6 +6885,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." ru="{} установлен, но его настройка бесконечной катушки выключена, поэтому при обрыве ничего не переключится."/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." ru="{} установлен, но прочитать его настройку бесконечной катушки не удалось - не рассчитывайте на бесконечную катушку."/>
   <translation tag="{} is looser" ru="{} слабее"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." ru="{} больше не подключен. Уже идущий цикл продолжается на сушилке."/>
   <translation tag="{} is not available on this device. Printing original file." ru="{} недоступно на этом устройстве. Будет напечатан исходный файл."/>
   <translation tag="{} is not heating" ru="{}: не нагревается"/>
   <translation tag="{} is not set up on this printer" ru="{} не настроен на этом принтере"/>

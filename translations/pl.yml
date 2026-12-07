@@ -7356,6 +7356,7 @@ translations:
   '{} steps · {} min': 'Kroki: {} · {} min'
   '{} stopped': "{} zatrzymano"
   '{} stopped. Drying continues on the dryer itself.': '{} zatrzymano. Suszenie trwa dalej na samej suszarce.'
+  '{} is no longer connected. A cycle already running continues on the dryer.': '{} nie jest już połączone. Trwający cykl jest kontynuowany na suszarce.'
   '{} target set to {}°C': Temperatura docelowa {} ustawiona na {}°C
   '{} temperature reading failed': Odczyt temperatury {} nieudany
   '{} things left to confirm': 'Do potwierdzenia: {}'

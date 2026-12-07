@@ -6810,6 +6810,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." ja="{} はインストールされていますが、エンドレススプールの設定がオフになっているため、フィラメント切れになっても何も切り替わりません。"/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." ja="{} はインストールされていますが、エンドレススプールの設定を読み取れませんでした - エンドレススプールを当てにしないでください。"/>
   <translation tag="{} is looser" ja="{}の方が緩い"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." ja="{} は接続されていません。実行中のサイクルはドライヤー側で続行されます。"/>
   <translation tag="{} is not available on this device. Printing original file." ja="このデバイスでは {} を利用できません。元のファイルを印刷します。"/>
   <translation tag="{} is not heating" ja="{} が加熱していません"/>
   <translation tag="{} is not set up on this printer" ja="{} はこのプリンターで設定されていません"/>

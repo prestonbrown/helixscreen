@@ -7125,6 +7125,7 @@ translations:
   '{} steps · {} min': '{}ステップ · {}分'
   '{} stopped': "{}を停止しました"
   '{} stopped. Drying continues on the dryer itself.': '{} が停止しました。乾燥はドライヤー本体で続行されます。'
+  '{} is no longer connected. A cycle already running continues on the dryer.': '{} は接続されていません。実行中のサイクルはドライヤー側で続行されます。'
   '{} target set to {}°C': '{} 目標温度を {}°C に設定しました'
   '{} temperature reading failed': '{} の温度を読み取れません'
   '{} things left to confirm': 確認があと{}件
