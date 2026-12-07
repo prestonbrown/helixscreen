@@ -27,6 +27,7 @@
 #include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/print_select_detail_view_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -390,6 +391,34 @@ row(int tool, int slot, bool picked,
     return m;
 }
 } // namespace
+
+TEST_CASE("a lane picked on a .3mf whose palette is the printer's writes no tool table",
+          "[remap-restore][print_start_params]") {
+    // The printer's metadata may list a plate's filaments with their ids
+    // dropped, so a row's tool index need not be the G-code tool it routes.
+    LVGLTestFixture fx;
+    ConfigDirGuard config_dir{"remap_3mf_metadata_palette"};
+    ScopedCountingBackend be{{1, 2}};
+    be.backend->reported_slots = 4;
+    Harness h;
+    h.set_klippy(KlippyState::READY);
+    helix::ui::PrintSelectDetailView view;
+    h.controller.set_detail_view(&view);
+
+    SECTION("a .3mf: nothing is written") {
+        PrintSelectDetailViewTestAccess::set_current_filename(view, "Card.gcode.3mf");
+        view.set_filament_mappings({row(0, 3, true)});
+        CHECK_FALSE(PrintStartControllerTestAccess::apply_remaps(h.controller));
+        CHECK(be.backend->calls.empty());
+    }
+    SECTION("a .gcode: the pick is written") {
+        PrintSelectDetailViewTestAccess::set_current_filename(view, "Card.gcode");
+        view.set_filament_mappings({row(0, 3, true)});
+        CHECK(PrintStartControllerTestAccess::apply_remaps(h.controller));
+        CHECK(be.backend->calls.size() == 1);
+    }
+    h.controller.set_detail_view(nullptr);
+}
 
 TEST_CASE("remap restore: a deferred restore is the next print's snapshot and seed",
           "[remap-restore][1859]") {
