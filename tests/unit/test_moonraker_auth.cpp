@@ -25,6 +25,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -61,6 +62,18 @@ TEST_CASE("moonraker auth: the key goes only to its own printer", "[moonraker-au
 
     set_credential({"printer.lan", 7125, ""});
     CHECK(key_for("printer.lan", 7125).empty());
+}
+
+TEST_CASE("moonraker auth: a printer reached over loopback keeps its key at its saved name",
+          "[moonraker-auth]") {
+    CredentialGuard guard;
+    set_credential({"127.0.0.1", 7125, "k", "Printer.LAN"});
+
+    CHECK(key_for("127.0.0.1", 7125) == "k");
+    CHECK(key_for("printer.lan", 7125) == "k");
+    CHECK(key_for("printer.lan", 7126).empty());
+    CHECK(key_for("other.lan", 7125).empty());
+    CHECK(header_action("printer.lan", 7125, "").action == HeaderAction::Set);
 }
 
 TEST_CASE("moonraker auth: what a request does with its header", "[moonraker-auth]") {
@@ -180,6 +193,31 @@ TEST_CASE("moonraker auth: the active printer's saved key", "[moonraker-auth]") 
         CHECK(c.port == helix::kDefaultMoonrakerPort);
         CHECK(active_printer_ws_url() ==
               "ws://printer.lan:" + std::to_string(helix::kDefaultMoonrakerPort) + "/websocket");
+    }
+    SECTION("this machine saved by its own name connects over loopback; its key goes to both") {
+        char own[256] = {};
+        REQUIRE(gethostname(own, sizeof(own) - 1) == 0);
+        printer["moonraker_host"] = own;
+        // No listener on this port: a Moonraker still starting, on its default wildcard.
+        printer["moonraker_port"] = 1;
+        printer["moonraker_api_key"] = "k";
+        const Credential c = active_printer_credential();
+        CHECK(c.host == "127.0.0.1");
+        CHECK(c.saved_host == own);
+        CHECK(active_printer_ws_url() == "ws://127.0.0.1:1/websocket");
+        CHECK(active_printer_http_url() == "http://127.0.0.1:1");
+        CredentialGuard guard;
+        set_credential(c);
+        CHECK(key_for(own, 1) == "k");
+        CHECK(key_for("127.0.0.1", 1) == "k");
+    }
+    SECTION("another machine's address is connected to as saved") {
+        printer["moonraker_host"] = "192.0.2.1";
+        const Credential c = active_printer_credential();
+        CHECK(c.host == "192.0.2.1");
+        CHECK(c.saved_host.empty());
+        CHECK(active_printer_ws_url() ==
+              "ws://192.0.2.1:" + std::to_string(helix::kDefaultMoonrakerPort) + "/websocket");
     }
     SECTION("false, absent and blank all mean no key") {
         printer["moonraker_api_key"] = false;

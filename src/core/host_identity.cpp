@@ -3,6 +3,7 @@
 
 #include "host_identity.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <initializer_list>
@@ -108,12 +109,29 @@ bool is_moonraker_on_same_host(std::string_view host) {
             return it->second;
     }
 
-    const bool result =
-        is_loopback_literal(host) || matches_own_hostname(host) || matches_local_interface_ip(host);
+    const bool result = is_loopback_literal(host) || names_this_machine(host);
 
     std::lock_guard<std::mutex> lock(g_cache_mutex);
     g_cache.emplace(std::move(key), result);
     return result;
+}
+
+bool names_this_machine(std::string_view host) {
+    return !host.empty() && (matches_own_hostname(host) || matches_local_interface_ip(host));
+}
+
+std::string moonraker_connect_host(const std::string& saved_host, bool names_this_machine,
+                                   const std::vector<std::string>& listeners) {
+    if (!names_this_machine || saved_host.empty() || is_loopback_literal(saved_host)) {
+        return saved_host;
+    }
+    const auto reaches_loopback = [](const std::string& listener) {
+        return listener.rfind("0.0.0.0:", 0) == 0 || listener.rfind("127.", 0) == 0;
+    };
+    if (!listeners.empty() && std::none_of(listeners.begin(), listeners.end(), reaches_loopback)) {
+        return saved_host;
+    }
+    return "127.0.0.1";
 }
 
 void invalidate_host_identity_cache() {

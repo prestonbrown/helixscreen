@@ -9,6 +9,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/text_io.h"
+#include "host_identity.h"
 #include "i_moonraker_client.h"
 #include "lap_log.h"
 #include "moonraker_manager.h"
@@ -17,6 +18,9 @@
 #include "printer_state.h"
 #include "sound_manager.h"
 #include "utils/network_validation.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "system/moonraker_local_probe.h"
+#endif
 
 #include <spdlog/spdlog.h>
 
@@ -39,6 +43,25 @@ IMoonrakerClient* disconnect_for_retarget() {
     EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::SHORT);
     client->disconnect();
     return client;
+}
+
+/// A Moonraker on this machine saved under its LAN address or host name is reached over
+/// loopback, so a drop of the LAN link leaves the screen connected to it.
+void reach_own_moonraker_over_loopback(moonraker_auth::Credential& c) {
+#if defined(HELIX_PLATFORM_ESP32)
+    (void)c;
+#else
+    if (c.port <= 0 || c.port > 65535 || !names_this_machine(c.host)) {
+        return;
+    }
+    std::string host = moonraker_connect_host(
+        c.host, true, diag::listeners_on_port(static_cast<uint16_t>(c.port)));
+    if (host != c.host) {
+        spdlog::debug("[PrinterRetarget] {} is this machine; connecting over {}", c.host, host);
+        c.saved_host = std::move(c.host);
+        c.host = std::move(host);
+    }
+#endif
 }
 
 /// The active printer's Moonraker as "host:port".
@@ -101,6 +124,7 @@ moonraker_auth::Credential active_printer_credential(const std::string& default_
         key && key->is_string()) {
         c.api_key = std::string(text_io::trim(key->get<std::string>()));
     }
+    reach_own_moonraker_over_loopback(c);
     return c;
 }
 
