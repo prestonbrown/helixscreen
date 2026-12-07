@@ -1213,6 +1213,48 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("Fan role config: a role fan is compared with the name the other fan actually shows",
+          "[fan][role_config][display_name]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    SECTION("an unassigned chamber_fan shows its refined name, which no role label matches") {
+        helix::FanRoleConfig roles;
+        roles.chamber_fan = "fan_generic nevermore";
+        state.fan_state().init_fans({"temperature_fan chamber_fan", "fan_generic nevermore"},
+                                    roles);
+        REQUIRE(name_of("temperature_fan chamber_fan") == "Chamber Cooling Fan");
+        CHECK(name_of("fan_generic nevermore") == "Chamber Fan");
+    }
+
+    SECTION("a role fan whose own name is its role label gets no suffix repeating it") {
+        auto* config = Config::get_instance();
+        const std::string key = config->df() + "fans/names/fan_generic bento_mini";
+        const std::string orig = config->get<std::string>(key, "");
+        config->set(key, std::string("Exhaust Fan"));
+
+        helix::FanRoleConfig roles;
+        roles.exhaust_fan = "fan_generic exhaust_fan";
+        state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+        REQUIRE(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+
+        config->set(key, orig);
+    }
+}
+
 TEST_CASE("Fan labels: every role at every length", "[fan][fan_labels]") {
     struct Row {
         FanRole role;
