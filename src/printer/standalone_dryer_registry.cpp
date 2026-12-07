@@ -767,6 +767,11 @@ AmsError StandaloneDryerRegistry::set_keep_dry(int unit, bool on) {
     if (f.dryer->offline) {
         return AmsErrorHelper::unit_offline("dryer '" + f.dryer->spec.id + "' is offline");
     }
+    // Turning it on starts heating by itself, so it is refused where a start would be;
+    // turning it off is always allowed while the dryer answers.
+    if (on && build_info(*f.dryer, *f.zone).start_blocked()) {
+        return AmsErrorHelper::invalid_parameter("dryer reports a fault that blocks heating");
+    }
     const auto set_keep = f.dryer->control.set_keep_dry;
     const std::string zone_id = f.zone->spec.id;
     return set_keep(zone_id, on);
