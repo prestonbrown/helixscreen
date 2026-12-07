@@ -484,7 +484,31 @@ std::string PrinterFanState::resolve_display_name(const std::string& object_name
     const std::string english = disambiguate_chamber_fan_name(
         object_name, type,
         role_name.empty() ? get_display_name(object_name, DeviceType::FAN) : role_name);
-    return lv_tr(english.c_str());
+    std::string shown = lv_tr(english.c_str());
+    if (!role_name.empty() && name_held_by_unassigned_fan(object_name, shown)) {
+        // The role fan also names its own hardware, so the two rows read apart.
+        shown +=
+            " (" + std::string(lv_tr(get_display_name(object_name, DeviceType::FAN).c_str())) + ")";
+    }
+    return shown;
+}
+
+bool PrinterFanState::name_held_by_unassigned_fan(const std::string& object_name,
+                                                  const std::string& shown) const {
+    for (const auto& other : discovered_objects_) {
+        if (other == object_name || !get_role_display_name(other).empty()) {
+            continue;
+        }
+        const std::string other_custom = custom_name(other);
+        const std::string other_shown =
+            other_custom.empty()
+                ? std::string(lv_tr(get_display_name(other, DeviceType::FAN).c_str()))
+                : other_custom;
+        if (other_shown == shown) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void PrinterFanState::refresh_display_names() {
@@ -762,18 +786,13 @@ void PrinterFanState::rename_fan(const std::string& object_name, const std::stri
                       object_name);
     }
 
+    // Every fan re-resolves: a role fan's name depends on what the other fans show.
     bool matched = false;
     for (auto& fan : fans_) {
+        fan.display_name = resolve_display_name(fan.object_name, fan.type);
         if (fan.object_name == object_name) {
             matched = true;
-            if (new_name.empty()) {
-                // Revert to role name or auto-generated name
-                fan.display_name = resolve_display_name(object_name, fan.type);
-            } else {
-                fan.display_name = new_name;
-            }
             spdlog::info("[PrinterFanState] Renamed '{}' -> '{}'", object_name, fan.display_name);
-            break;
         }
     }
 
