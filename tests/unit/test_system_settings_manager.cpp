@@ -46,8 +46,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager default values after in
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code conversion",
                  "[system_settings]") {
     SECTION("language_index_to_code valid indices") {
-        const char* codes[] = {"en", "en-GB", "de", "fr", "es", "ru", "pt", "it", "pl", "zh", "ja"};
-        for (int i = 0; i < 11; ++i) {
+        const char* codes[] = {"en", "en-GB", "de", "fr", "es", "ru",
+                               "pt", "it",    "pl", "tr", "zh", "ja"};
+        for (int i = 0; i < 12; ++i) {
             CAPTURE(i);
             REQUIRE(SystemSettingsManager::language_index_to_code(i) == codes[i]);
         }
@@ -63,7 +64,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code con
         REQUIRE(SystemSettingsManager::language_code_to_index("en-GB") == 1);
         REQUIRE(SystemSettingsManager::language_code_to_index("de") == 2);
         REQUIRE(SystemSettingsManager::language_code_to_index("pl") == 8);
-        REQUIRE(SystemSettingsManager::language_code_to_index("ja") == 10);
+        REQUIRE(SystemSettingsManager::language_code_to_index("tr") == 9);
+        REQUIRE(SystemSettingsManager::language_code_to_index("zh") == 10);
+        REQUIRE(SystemSettingsManager::language_code_to_index("ja") == 11);
     }
 
     SECTION("language_code_to_index unknown code defaults to 0") {
@@ -162,6 +165,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language options string
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("en-GB")) == "English (UK)");
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("de")) == "Deutsch");
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("pl")) == "Polski");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("tr")) == "Türkçe");
     REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ja")) == "日本語");
 }
 

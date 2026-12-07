@@ -40,7 +40,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Each language chooser row saves its own cod
 
     const char* rows[] = {"lang_item_en", "lang_item_de", "lang_item_fr", "lang_item_es",
                           "lang_item_ru", "lang_item_pt", "lang_item_it", "lang_item_pl",
-                          "lang_item_ja", "lang_item_zh"};
+                          "lang_item_tr", "lang_item_ja", "lang_item_zh"};
     for (const char* row : rows) {
         CAPTURE(row);
         lv_obj_t* btn = lv_obj_find_by_name(wizard, row);

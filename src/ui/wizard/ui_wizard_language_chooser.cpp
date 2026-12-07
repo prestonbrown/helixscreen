@@ -42,10 +42,11 @@ static const char* kWelcomeTranslations[] = {
     "Bem-vindo!",        // pt
     "Benvenuto!",        // it
     "Witamy!",           // pl
+    "Hoş geldiniz!",     // tr
     "欢迎！",            // zh
     "ようこそ！",        // ja
 };
-static constexpr int kWelcomeCount = 10;
+static constexpr int kWelcomeCount = 11;
 
 // Timer period for cycling welcome text
 static constexpr uint32_t kWelcomeCycleMs = 2500;
