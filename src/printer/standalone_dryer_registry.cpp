@@ -586,6 +586,8 @@ void StandaloneDryerRegistry::update_from_status(const nlohmann::json& status) {
 }
 
 void StandaloneDryerRegistry::reset_printer_scope() {
+    // The sender holds the old printer's api, which dies with the session.
+    s_gcode_sender = nullptr;
     const size_t before = dryers_.size();
     dryers_.erase(std::remove_if(dryers_.begin(), dryers_.end(),
                                  [](const Dryer& d) { return d.owner == kNativeOwner; }),
