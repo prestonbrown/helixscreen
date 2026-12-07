@@ -22,7 +22,6 @@
 #include "gcode_preview_fetcher.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
-#include "printer_state.h"
 
 #if defined(HELIX_PLATFORM_ESP32)
 #include "esp_psram_thumbnail.h"
@@ -31,6 +30,10 @@
 #include <functional>
 #include <memory>
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix::ui {
 

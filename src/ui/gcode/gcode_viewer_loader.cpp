@@ -36,6 +36,7 @@
 #include "lvgl.h"
 #include "memory_utils.h"
 #include "print_status_preview_decision.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"

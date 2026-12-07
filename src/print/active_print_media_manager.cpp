@@ -16,6 +16,8 @@
 #include "print_cost_service.h"
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "three_mf_reader.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_load_context.h"

@@ -15,6 +15,7 @@
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

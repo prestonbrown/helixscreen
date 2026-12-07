@@ -29,6 +29,7 @@
 #include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/print_history_manager_test_access.h"
 #include "print_activity.h"
+#include "printer_network_state.h"
 #include "src/ui/panel_widgets/print_stats_widget.h"
 
 #include <atomic>

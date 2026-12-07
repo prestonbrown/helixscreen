@@ -44,6 +44,8 @@
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
+
+#include "printer_network_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_firmware_update.h"
 #endif

@@ -26,6 +26,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_manager.h"
 #include "print_start_collector.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

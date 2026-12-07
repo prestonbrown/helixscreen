@@ -17,10 +17,13 @@
 #include "core/subject.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix::ui {
 

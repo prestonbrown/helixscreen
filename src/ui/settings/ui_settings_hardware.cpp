@@ -14,6 +14,7 @@
 #include "hardware_validator.h"
 #include "i_moonraker_api.h"
 #include "led/led_controller.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"

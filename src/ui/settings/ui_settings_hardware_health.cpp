@@ -25,6 +25,7 @@
 #include "hardware_validator.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "spdlog/fmt/fmt.h"
 #include "translation_loader.h"

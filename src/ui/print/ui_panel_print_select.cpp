@@ -65,6 +65,9 @@
 #include "print_lifecycle_state.h" // job_holds_machine()
 #include "print_start_analyzer.h"
 #include "print_start_inputs.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "published_hold.h"
 #include "queued_job_options.h"

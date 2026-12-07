@@ -19,6 +19,7 @@
 #include "plugin_status_refresh.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
+#include "printer_state.h"
 #include "signal_macro_names.h"
 #include "sliced_signal_names.h"
 

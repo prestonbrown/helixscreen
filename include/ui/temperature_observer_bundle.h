@@ -18,6 +18,7 @@
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 namespace helix::ui {
 

@@ -18,6 +18,7 @@
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "queued_job_start.h"
 #include "src/ui/panel_widgets/content_chrome.h"

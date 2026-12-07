@@ -32,6 +32,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"
+#include "printer_motion_state.h"
 
 #include <algorithm>
 #include <array>

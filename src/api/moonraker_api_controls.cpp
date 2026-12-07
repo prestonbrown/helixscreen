@@ -14,6 +14,10 @@
 #include "moonraker_api_internal.h"
 #include "moonraker_gcode_guards.h"
 #include "moonraker_liveness.h"
+#include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "sensor_state.h"
 #include "spdlog/spdlog.h"
@@ -601,8 +605,7 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
     }
 
     // Query printer configuration for safety limits
-    json params = {
-        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
+    json params = helix::json_util::configfile_params({"settings"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -702,62 +705,63 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
             state_.set_z_position_endstop_known(endstop.has_value());
 
             // Extract temperature limits from heater configurations
-            for (const auto& [key, value] : settings.items()) {
-                // temperature_fan targets are settable too (the thermistor tile).
-                if ((key.find("extruder") != std::string::npos ||
-                     key.find("heater_") != std::string::npos ||
-                     key.rfind("temperature_fan ", 0) == 0) &&
-                    value.is_object()) {
-                    if (auto max_temp_field =
-                            helix::json_util::read_field<double>(value, "max_temp")) {
-                        double max_temp = *max_temp_field;
-                        // Keyed on the section header, because that IS the
-                        // name a send arrives with:
-                        // TemperatureController::resolved_name() hands
-                        // set_temperature() "extruder", "heater_bed", or the
-                        // whole "heater_generic chamber_heater". Adopted as-is
-                        // rather than widened - a 290C hotend has to be able to
-                        // LOWER its bound, which is exactly what the global
-                        // below cannot do (#1355). set_max_temp_for() folds the
-                        // case so the key matches the lookup whatever Klipper
-                        // reported; a raw insert here does not.
-                        safety_limits_.set_max_temp_for(key, max_temp);
-                        updated = true;
-
-                        // The global stays a permissive sanity net for callers
-                        // that have no heater name to hand, so it only widens.
-                        if (max_temp > safety_limits_.max_temperature_celsius) {
-                            safety_limits_.max_temperature_celsius = max_temp;
-                        }
-                    }
-                    if (auto min_temp_field =
-                            helix::json_util::read_field<double>(value, "min_temp")) {
-                        double min_temp = *min_temp_field;
-                        // Use the lowest heater min_temp as temperature limit
-                        if (min_temp < safety_limits_.min_temperature_celsius) {
-                            safety_limits_.min_temperature_celsius = min_temp;
+            helix::json_util::for_each_member(
+                settings, [&](const std::string& key, const json& value) {
+                    // temperature_fan targets are settable too (the thermistor tile).
+                    if ((key.find("extruder") != std::string::npos ||
+                         key.find("heater_") != std::string::npos ||
+                         key.rfind("temperature_fan ", 0) == 0) &&
+                        value.is_object()) {
+                        if (auto max_temp_field =
+                                helix::json_util::read_field<double>(value, "max_temp")) {
+                            double max_temp = *max_temp_field;
+                            // Keyed on the section header, because that IS the
+                            // name a send arrives with:
+                            // TemperatureController::resolved_name() hands
+                            // set_temperature() "extruder", "heater_bed", or the
+                            // whole "heater_generic chamber_heater". Adopted as-is
+                            // rather than widened - a 290C hotend has to be able to
+                            // LOWER its bound, which is exactly what the global
+                            // below cannot do (#1355). set_max_temp_for() folds the
+                            // case so the key matches the lookup whatever Klipper
+                            // reported; a raw insert here does not.
+                            safety_limits_.set_max_temp_for(key, max_temp);
                             updated = true;
+
+                            // The global stays a permissive sanity net for callers
+                            // that have no heater name to hand, so it only widens.
+                            if (max_temp > safety_limits_.max_temperature_celsius) {
+                                safety_limits_.max_temperature_celsius = max_temp;
+                            }
+                        }
+                        if (auto min_temp_field =
+                                helix::json_util::read_field<double>(value, "min_temp")) {
+                            double min_temp = *min_temp_field;
+                            // Use the lowest heater min_temp as temperature limit
+                            if (min_temp < safety_limits_.min_temperature_celsius) {
+                                safety_limits_.min_temperature_celsius = min_temp;
+                                updated = true;
+                            }
+                        }
+                        // Every extruder section carries its own min_extrude_temp;
+                        // the primary one's is also the global floor for callers
+                        // with no extruder name to hand.
+                        const auto min_extrude_field =
+                            helix::is_extruder_name(key)
+                                ? helix::json_util::read_field<double>(value, "min_extrude_temp")
+                                : std::nullopt;
+                        if (min_extrude_field) {
+                            double min_extrude = *min_extrude_field;
+                            safety_limits_.set_min_extrude_temp_for(key, min_extrude);
+                            if (key == "extruder") {
+                                safety_limits_.min_extrude_temp_celsius = min_extrude;
+                            }
+                            updated = true;
+                            spdlog::debug("[Moonraker API] {} min_extrude_temp from config: {}°C",
+                                          key, min_extrude);
                         }
                     }
-                    // Every extruder section carries its own min_extrude_temp;
-                    // the primary one's is also the global floor for callers
-                    // with no extruder name to hand.
-                    const auto min_extrude_field =
-                        helix::is_extruder_name(key)
-                            ? helix::json_util::read_field<double>(value, "min_extrude_temp")
-                            : std::nullopt;
-                    if (min_extrude_field) {
-                        double min_extrude = *min_extrude_field;
-                        safety_limits_.set_min_extrude_temp_for(key, min_extrude);
-                        if (key == "extruder") {
-                            safety_limits_.min_extrude_temp_celsius = min_extrude;
-                        }
-                        updated = true;
-                        spdlog::debug("[Moonraker API] {} min_extrude_temp from config: {}°C", key,
-                                      min_extrude);
-                    }
-                }
-            }
+                });
 
             // Klipper's min_temp/min_extrude_temp are sensor sanity floors and may
             // legitimately be negative (an open thermistor on an unmounted tool).

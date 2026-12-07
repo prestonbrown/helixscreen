@@ -26,6 +26,7 @@
 #include "core/update_queue.h"
 #include "filament_consumption_tracker.h"
 #include "filament_consumption_tracker_test_access.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

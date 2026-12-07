@@ -5,8 +5,14 @@
 #include "capability_overrides.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
+#include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_fan_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <mutex>
 #include <vector>
@@ -69,7 +75,7 @@ class PrinterStateTestAccess {
   public:
     /// printer_has_chamber_sensor: 1 while the resolved chamber sensor name is set.
     static lv_subject_t* has_chamber_sensor_subject(PrinterState& ps) {
-        return ps.capabilities_state_.subject(Capability::HasChamberSensor);
+        return ps.capabilities_state().subject(Capability::HasChamberSensor);
     }
 
     /// Full teardown: clear the data AND tear the subjects down.
@@ -118,8 +124,8 @@ class PrinterStateTestAccess {
         // checks it: after an lv_init() cycle the flag still reads true while every
         // subject points at freed memory, and re-initing them would touch it.
         if (ps.subjects_initialized_ && ps.cached_display_ == lv_display_get_default()) {
-            ps.fan_state_.init_fans({});
-            ps.temperature_state_.init_extruders({});
+            ps.fan_state().init_fans({});
+            ps.temperature_state().init_extruders({});
         }
         // Everything a printer switch forgets, through the same routine
         // production teardown runs, so the two cannot drift apart.
@@ -131,57 +137,57 @@ class PrinterStateTestAccess {
 
     /// Every domain member, in declaration order.
     static std::vector<const void*> domain_members(PrinterState& ps) {
-        return {&ps.temperature_state_,
-                &ps.motion_state_,
-                &ps.fan_state_,
-                &ps.print_domain_,
-                &ps.capabilities_state_,
-                &ps.plugin_status_state_,
-                &ps.calibration_state_,
-                &ps.hardware_validation_state_,
-                &ps.composite_visibility_state_,
-                &ps.network_state_,
-                &ps.versions_state_,
-                &ps.excluded_objects_state_,
-                &ps.profile_state_};
+        return {&ps.temperature_state(),
+                &ps.motion_state(),
+                &ps.fan_state(),
+                &ps.print_state(),
+                &ps.capabilities_state(),
+                &ps.plugin_status_state(),
+                &ps.calibration_state(),
+                &ps.hardware_validation_state(),
+                &ps.composite_visibility_state(),
+                &ps.network_state(),
+                &ps.versions_state(),
+                &ps.excluded_objects_state(),
+                &ps.profile_state()};
     }
 
     /// The live discovery, writable: what a discovery pass would have stored, without
     /// set_hardware()'s capability derivation.
     static PrinterDiscovery& discovery(PrinterState& ps) {
-        return ps.discovery_;
+        return ps.discovery();
     }
 
     static PrinterFanState& get_fan_state(PrinterState& ps) {
-        return ps.fan_state_;
+        return ps.fan_state();
     }
 
     /// Pin the calibration strategy directly, bypassing the printer DB lookup
     /// that set_printer_type_sync() drives, for tests that need one specific
     /// arm of a strategy branch.
     static void pin_z_offset_strategy(PrinterState& ps, ZOffsetCalibrationStrategy strategy) {
-        PrinterProfileStateTestAccess::pin_strategy(ps.profile_state_, strategy);
+        PrinterProfileStateTestAccess::pin_strategy(ps.profile_state(), strategy);
     }
 
     static PrinterPrintState& get_print_state(PrinterState& ps) {
-        return ps.print_domain_;
+        return ps.print_state();
     }
 
     /// Non-const temperature state (temperature_state() returns a const ref;
     /// subject getters are non-const)
     static PrinterTemperatureState& get_temperature_state(PrinterState& ps) {
-        return ps.temperature_state_;
+        return ps.temperature_state();
     }
 
     static PrinterCapabilitiesState& get_capabilities_state(PrinterState& ps) {
-        return ps.capabilities_state_;
+        return ps.capabilities_state();
     }
 
     /// Inject a synthetic pre-print option set (bypasses the printer DB) so tests
     /// can exercise option configurations that no shipped printer declares yet —
     /// e.g. a bed_mesh option with a custom adaptive_param name.
     static void set_option_set(PrinterState& ps, PrePrintOptionSet set) {
-        PrinterProfileStateTestAccess::set_option_set(ps.profile_state_, std::move(set));
+        PrinterProfileStateTestAccess::set_option_set(ps.profile_state(), std::move(set));
     }
 
     /// The settings a self-storing firmware reports, as a status frame would

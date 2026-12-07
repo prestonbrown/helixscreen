@@ -10,6 +10,7 @@
 #include "panel_widget_registry.h"
 #include "printer_image_regions.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
 
 #include "../catch_amalgamated.hpp"

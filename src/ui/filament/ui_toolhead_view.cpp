@@ -24,16 +24,20 @@ helix::ToolheadStyle configured_style() {
 
 } // namespace
 
-UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder) {
-    const ToolheadArt* art = toolhead_art_for(style);
-    if (!art || art->color_regions == 0)
-        return {};
+std::string toolhead_extruder_key(const std::string& extruder) {
     std::string key = extruder;
     if (key.empty()) {
         if (const ToolInfo* active = ToolState::instance().active_tool())
             key = active->extruder_name.value_or("");
     }
-    return helix::SettingsManager::instance().get_toolhead_colors(key.empty() ? "extruder" : key);
+    return key.empty() ? "extruder" : key;
+}
+
+UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder) {
+    const ToolheadArt* art = toolhead_art_for(style);
+    if (!art || art->color_regions == 0)
+        return {};
+    return helix::SettingsManager::instance().get_toolhead_colors(toolhead_extruder_key(extruder));
 }
 
 int32_t toolhead_drawn_scale(ToolheadStyle style, int32_t scale) {

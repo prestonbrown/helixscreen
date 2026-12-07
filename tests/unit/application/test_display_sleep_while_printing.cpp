@@ -28,6 +28,7 @@
 #include "display_settings_manager.h"
 #include "lvgl_test_fixture.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/printer_state_test_access.h"

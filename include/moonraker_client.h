@@ -37,6 +37,7 @@
 
 #pragma once
 
+#include "build_volume.h"
 #include "connection_state.h"
 #include "helix_shared_callback.h"
 #include "hv/Event.h" // TimerID
@@ -49,7 +50,6 @@
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "moonraker_types.h"
-#include "printer_detector.h" // For BuildVolume struct
 #include "printer_discovery.h"
 #include "spdlog/spdlog.h"
 #include "status_snapshot_freshness.h"

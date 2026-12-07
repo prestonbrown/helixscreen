@@ -29,6 +29,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
+#include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 

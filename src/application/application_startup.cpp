@@ -39,6 +39,7 @@
 #include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "refresh_period_hold.h"
 #include "remote_screen_service.h"

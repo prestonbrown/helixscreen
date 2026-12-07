@@ -26,6 +26,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "panel_lifecycle.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 

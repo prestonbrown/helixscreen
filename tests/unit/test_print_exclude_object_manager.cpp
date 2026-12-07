@@ -32,6 +32,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "printer_excluded_objects_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

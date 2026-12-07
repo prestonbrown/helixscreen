@@ -18,6 +18,7 @@
 #include "gcode_error_router.h"
 #include "print_stop_reason.h"
 #include "printer_event_journal.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 #include "test_helpers/backend_harness.h"

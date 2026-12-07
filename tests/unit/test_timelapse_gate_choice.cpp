@@ -17,6 +17,7 @@
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
 #include "printer_pending_restore.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "timelapse_state.h"
 

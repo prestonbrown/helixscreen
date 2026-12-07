@@ -20,6 +20,8 @@
 #include "home_layout_sync.h"
 #include "print_lifecycle_state.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 

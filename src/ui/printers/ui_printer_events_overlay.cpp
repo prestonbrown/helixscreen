@@ -9,6 +9,7 @@
 #include "json_utils.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>

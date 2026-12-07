@@ -16,6 +16,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "motor_ripple_store.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <array>

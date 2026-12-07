@@ -34,6 +34,7 @@
 #include "filament_database.h"
 #include "filament_slot_override_store.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "hv/hlog.h"
 #include "lane_source_store.h"
 #include "led/led_controller.h"
 #include "logging_init.h"
@@ -45,6 +46,7 @@
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
 #include "printer_image_manager.h"
+#include "printer_print_state.h"
 #include "region_defaults.h"
 #include "rpc_error_correlation.h"
 #include "runtime_config.h"
@@ -129,6 +131,21 @@ struct ForceDummyVideoDriver {
     }
 };
 const ForceDummyVideoDriver g_force_dummy_video_driver;
+
+// Create libhv's default logger before main(), while this is the only thread.
+// libhv creates it lazily, with no lock, on its first log call
+// (hv_default_logger() in lib/libhv/base/hlog.c), and every hloop_new() logs.
+// A fixture that starts a libhv server (whose loop thread builds an event loop)
+// and then an event loop of its own on the main thread, as the first libhv user
+// in the process, sends both threads into that first call at once: both may
+// create a logger, and both run logger_create()'s timezone setup (tzset(),
+// gmtime()'s shared buffer, the static gmtoff) together (ThreadSanitizer, #2177). The app creates
+// it in logging::init_early().
+struct CreateLibhvLogger {
+    CreateLibhvLogger() : logger(hv_default_logger()) {}
+    logger_t* logger;
+};
+const CreateLibhvLogger g_create_libhv_logger;
 
 namespace fs = std::filesystem;
 
@@ -225,6 +242,10 @@ void restore_default_logger() {
 } // namespace
 
 namespace helix::test {
+
+logger_s* libhv_logger_created_before_main() {
+    return g_create_libhv_logger.logger;
+}
 
 const std::string& config_sandbox_dir() {
     return g_config_sandbox.dir;

@@ -9,6 +9,7 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
+#include "printer_network_state.h"
 
 #include <spdlog/spdlog.h>
 

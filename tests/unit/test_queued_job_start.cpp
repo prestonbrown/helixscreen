@@ -29,6 +29,8 @@
 #include "moonraker_client_mock.h"
 #include "preprint_skip_wrappers.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "queued_job_start.h"
 
 #include <memory>

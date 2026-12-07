@@ -6,6 +6,7 @@
  */
 
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

@@ -27,6 +27,7 @@
 #include "../test_helpers/temperature_history_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "printer_temperature_state.h"
 
 #include <atomic>
 #include <chrono>

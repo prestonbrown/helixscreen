@@ -47,6 +47,7 @@
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/update_checker.h"
 #include "test_helpers/printer_state_test_access.h"

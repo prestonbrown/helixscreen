@@ -9,6 +9,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "core/update_queue.h"
 #include "panel_widget_manager.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/fan_widget.h"
 

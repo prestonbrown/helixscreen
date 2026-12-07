@@ -20,6 +20,9 @@
 #include "moonraker_api.h"
 #include "moonraker_validation.h"
 #include "pid_calibrate_tolerance.h"
+#include "printer_calibration_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "probe_preparation.h"
 #include "resonance_console.h"
@@ -58,11 +61,11 @@ void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
 
     spdlog::debug("[MoonrakerAPI] update_bed_mesh called with keys: {}", [&]() {
         std::string keys;
-        for (auto it = bed_mesh.begin(); it != bed_mesh.end(); ++it) {
+        json_util::for_each_member(bed_mesh, [&](const std::string& key, const json&) {
             if (!keys.empty())
                 keys += ", ";
-            keys += it.key();
-        }
+            keys += key;
+        });
         return keys;
     }());
 
@@ -220,7 +223,8 @@ MoonrakerAdvancedAPI::get_bed_mesh_profile(const std::string& profile_name) cons
 void MoonrakerAdvancedAPI::get_excluded_objects(
     std::function<void(const std::set<std::string>&)> on_success, ErrorCallback on_error) {
     // Query exclude_object state from Klipper
-    json params = {{"objects", json::object({{"exclude_object", nullptr}})}};
+    json params =
+        helix::json_util::objects_params(helix::json_util::null_object({"exclude_object"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -250,7 +254,8 @@ void MoonrakerAdvancedAPI::get_excluded_objects(
 void MoonrakerAdvancedAPI::get_available_objects(
     std::function<void(const std::vector<std::string>&)> on_success, ErrorCallback on_error) {
     // Query exclude_object state from Klipper
-    json params = {{"objects", json::object({{"exclude_object", nullptr}})}};
+    json params =
+        helix::json_util::objects_params(helix::json_util::null_object({"exclude_object"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -2947,8 +2952,7 @@ void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_
 
     // Query configfile to get saved input_shaper settings from printer.cfg
     // (the input_shaper runtime object is empty — config lives in configfile)
-    json params = {
-        {"objects", json::object({{"configfile", helix::json_util::string_array({"config"})}})}};
+    json params = helix::json_util::configfile_params({"config"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3034,7 +3038,7 @@ void MoonrakerAdvancedAPI::get_machine_limits(MachineLimitsCallback on_success,
     spdlog::debug("[Moonraker API] Querying machine limits from toolhead");
 
     // Query toolhead object for current velocity/acceleration limits
-    json params = {{"objects", {{"toolhead", nullptr}}}};
+    json params = helix::json_util::objects_params(helix::json_util::null_object({"toolhead"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3137,8 +3141,7 @@ json MoonrakerAdvancedAPI::pending_items_from(const json& response) {
 
 void MoonrakerAdvancedAPI::get_save_config_pending_items(
     helix::SharedCallback<void(const json&)> on_items, ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"configfile", helix::json_util::string_array(
-                                                                {"save_config_pending_items"})}})}};
+    json params = helix::json_util::configfile_params({"save_config_pending_items"});
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [on_items](const json& response) {
@@ -3239,8 +3242,7 @@ std::vector<MacroInfo> MoonrakerAdvancedAPI::get_user_macros(bool /*include_syst
 void MoonrakerAdvancedAPI::get_heater_pid_values(
     const std::string& heater, MoonrakerAdvancedAPI::PIDCalibrateCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {
-        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
+    json params = helix::json_util::configfile_params({"settings"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3310,8 +3312,7 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
 void MoonrakerAdvancedAPI::get_heater_control_type(
     const std::string& heater, MoonrakerAdvancedAPI::HeaterControlTypeCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {
-        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
+    json params = helix::json_util::configfile_params({"settings"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,

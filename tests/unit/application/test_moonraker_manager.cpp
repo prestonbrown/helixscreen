@@ -13,6 +13,8 @@
  * integration tests.
  */
 
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "runtime_config.h"
 
 #include <fstream>

@@ -21,6 +21,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "misc/lv_timer_private.h"
 #include "moonraker_error.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

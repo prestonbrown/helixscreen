@@ -28,6 +28,11 @@ struct GlyphBounds {
 /// @p scale. ANTHEAD reports the default glyph on ESP32, which draws it there.
 GlyphBounds toolhead_bounds(ToolheadStyle style, int32_t cx, int32_t nozzle_y, int32_t scale);
 
+/// Whether @p point is on @p style's glyph drawn at (@p cx, @p nozzle_y) at @p scale, or within
+/// @p margin of it.
+bool toolhead_hit(ToolheadStyle style, lv_point_t point, int32_t cx, int32_t nozzle_y,
+                  int32_t scale, int32_t margin);
+
 /// The nozzle row at which @p style's glyph, drawn at @p scale, ends on @p bottom_y.
 /// A layout that stands its head on a line keeps every head's art inside the
 /// space above that line, whatever the head's proportions.

@@ -21,6 +21,8 @@
 #include "panel_widget_manager.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 #include "test_helpers/holding_motion_api.h"

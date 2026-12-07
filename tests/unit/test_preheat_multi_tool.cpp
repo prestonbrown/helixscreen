@@ -25,6 +25,7 @@
 #include "panel_widget_manager.h"
 #include "preheat_widget.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "temperature_controller.h"
 #include "tool_state.h"
 

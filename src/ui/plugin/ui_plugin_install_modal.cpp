@@ -13,6 +13,7 @@
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "theme_manager.h"

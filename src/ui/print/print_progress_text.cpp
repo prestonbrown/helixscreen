@@ -7,6 +7,10 @@
 #include "display_settings_manager.h"
 #include "format_utils.h"
 #include "print_cost_service.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "tune_controller.h"
 
 #include <spdlog/spdlog.h>

@@ -12,6 +12,7 @@
 #include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_toast_manager.h"
+#include "ui_toolhead_view.h"
 #include "ui_utils.h"
 
 #include "ams_state.h"
@@ -210,12 +211,17 @@ void ToolheadSettingsOverlay::on_activate() {
     nozzle_size::set_size_command_listener(
         [this, token]() { token.defer("Toolhead::probe_settled", [this]() { populate(); }); });
     populate();
+    if (colors_focus_ >= 0) {
+        scroll_to_colors(colors_focus_);
+        colors_focus_ = -1;
+    }
 }
 
 void ToolheadSettingsOverlay::on_deactivating(DeactivateReason reason) {
     nozzle_size::set_size_command_listener({});
     // Custom lasts while the page is open: the next printer's heads open on their own colors.
     custom_colors_.clear();
+    colors_focus_ = -1;
     OverlayBase::on_deactivating(reason);
 }
 
@@ -241,6 +247,41 @@ void ToolheadSettingsOverlay::refresh_summary() {
     if (are_subjects_initialized()) {
         lv_subject_set_string(summary_.get(), text.c_str());
     }
+}
+
+bool ToolheadSettingsOverlay::show_head_colors(lv_obj_t* parent_screen,
+                                               const std::string& extruder) {
+    if (!colorable_art())
+        return false;
+    const std::string key = helix::ui::toolhead_extruder_key(extruder);
+    const auto cap =
+        nozzle_size::nozzle_capability(nozzle_size::inputs_from_state(get_printer_state()));
+    const auto head = std::find_if(cap.heads.begin(), cap.heads.end(),
+                                   [&](const auto& h) { return h.extruder == key; });
+    if (head == cap.heads.end())
+        return false;
+    spdlog::info("[{}] Opening the colors of {}", get_name(), key);
+    // The cards are built when the page activates, after show() returns.
+    colors_focus_ = head->extruder_index;
+    if (!show(parent_screen)) {
+        colors_focus_ = -1;
+        return false;
+    }
+    return true;
+}
+
+void ToolheadSettingsOverlay::scroll_to_colors(int extruder_index) {
+    const std::string card_name = kHeadPrefix + std::to_string(extruder_index);
+    lv_obj_t* card =
+        overlay_root_ ? lv_obj_find_by_name(overlay_root_, card_name.c_str()) : nullptr;
+    if (lv_obj_t* row = card ? lv_obj_find_by_name(card, "colors_row") : nullptr) {
+        lv_obj_update_layout(overlay_root_);
+        lv_obj_scroll_to_view_recursive(row, LV_ANIM_OFF);
+    }
+}
+
+bool open_head_colors(const std::string& extruder) {
+    return get_toolhead_settings_overlay().show_head_colors(lv_screen_active(), extruder);
 }
 
 void ToolheadSettingsOverlay::populate() {

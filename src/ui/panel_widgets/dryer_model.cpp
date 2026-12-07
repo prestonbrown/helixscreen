@@ -11,7 +11,9 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix_psram_attr.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>

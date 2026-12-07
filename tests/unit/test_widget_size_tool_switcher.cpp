@@ -31,6 +31,8 @@
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/tool_switcher_widget.h"
 #include "theme_manager.h"
 #include "tool_state.h"

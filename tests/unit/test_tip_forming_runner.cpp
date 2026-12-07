@@ -18,6 +18,7 @@
 #include "display_numbering.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "tip_forming_runner.h"
 
 #include <memory>

@@ -27,7 +27,9 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <memory>
 

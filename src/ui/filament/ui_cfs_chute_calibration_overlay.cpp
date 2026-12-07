@@ -24,6 +24,8 @@
 #include "core/subject.h"
 #include "firmware_error_envelope.h"
 #include "moonraker_error.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "unit_conversions.h"
 

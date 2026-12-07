@@ -205,8 +205,7 @@ nlohmann::json AmsBackendQidi::required_status_objects(const helix::PrinterDisco
         // box_extras carries box_drying_state.box<N>.{dry_state, end_time} for the
         // dryer countdown; save_variables carries slot/box state. Subscribing keeps
         // both pushing live to handle_status().
-        objects["box_extras"] = nullptr;
-        objects["save_variables"] = nullptr;
+        objects = helix::json_util::null_object({"box_extras", "save_variables"});
         // Each slot's firmware-resolved filament info, the only resolution
         // for a string product id. Only the "box" field: the rest of the
         // controller is load-state chatter.
@@ -299,17 +298,16 @@ void AmsBackendQidi::on_started() {
     // objects. A machine may have 0..4 physical boxes; missing objects are
     // harmless in Moonraker's query response, and save_variables.box_count gates
     // which units are actually modeled.
-    auto objects = nlohmann::json::object(
-        {{"save_variables", nullptr},
-         {"box_extras", nullptr},
-         {"multi_color_controller", helix::json_util::string_array({"box"})}});
+    std::vector<std::string> names{"save_variables", "box_extras"};
     for (int box = 1; box <= kQidiMaxBoxes; ++box) {
-        objects[fmt::format("heater_generic heater_box{}", box)] = nullptr;
-        objects[fmt::format("aht20_f heater_box{}", box)] = nullptr;
-        objects[fmt::format("temperature_sensor heater_temp_a_box{}", box)] = nullptr;
-        objects[fmt::format("temperature_sensor heater_temp_b_box{}", box)] = nullptr;
+        names.push_back(fmt::format("heater_generic heater_box{}", box));
+        names.push_back(fmt::format("aht20_f heater_box{}", box));
+        names.push_back(fmt::format("temperature_sensor heater_temp_a_box{}", box));
+        names.push_back(fmt::format("temperature_sensor heater_temp_b_box{}", box));
     }
-    nlohmann::json params = {{"objects", std::move(objects)}};
+    auto objects = helix::json_util::null_object(names);
+    objects["multi_color_controller"] = helix::json_util::string_array({"box"});
+    nlohmann::json params = helix::json_util::objects_params(std::move(objects));
 
     auto token = lifetime_.token();
     client_->send_jsonrpc("printer.objects.query", params, [this, token](nlohmann::json response) {
@@ -322,8 +320,7 @@ void AmsBackendQidi::on_started() {
     // Query printer.configfile.settings to refine dryer_info_.max_temp_c from
     // the real Klipper settable ceiling (max_temp or target_max_temp_heater_generic).
     {
-        nlohmann::json cfg_params = {
-            {"objects", nlohmann::json::object({{"configfile", {"settings"}}})}};
+        const nlohmann::json cfg_params = helix::json_util::configfile_params({"settings"});
         auto cfg_token = lifetime_.token();
         client_->send_jsonrpc(
             "printer.objects.query", cfg_params,
@@ -651,15 +648,15 @@ void AmsBackendQidi::parse_save_variables(const nlohmann::json& variables) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
 
-    for (auto it = variables.begin(); it != variables.end(); ++it) {
-        const std::string& key = it.key();
-        if (key.rfind("filament_slot", 0) == 0 || key.rfind("color_slot", 0) == 0 ||
-            key.rfind("vendor_slot", 0) == 0) {
-            identity_vars_[key] = it.value();
-        }
-    }
+    helix::json_util::for_each_member(
+        variables, [&](const std::string& key, const nlohmann::json& v) {
+            if (key.rfind("filament_slot", 0) == 0 || key.rfind("color_slot", 0) == 0 ||
+                key.rfind("vendor_slot", 0) == 0) {
+                identity_vars_[key] = v;
+            }
+        });
 
-    if (const auto step = variables.find("retry_step"); step != variables.end()) {
+    if (const auto* step = helix::json_util::find_member(variables, "retry_step")) {
         retry_step_ = step->is_string() ? step->get<std::string>() : std::string();
     }
 

@@ -10,6 +10,8 @@
 #include "platform_info.h"
 #include "plugin_permissions.h"
 #include "print_lifecycle_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spdlog/spdlog.h"
 #include "spool_latch_gate.h"

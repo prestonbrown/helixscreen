@@ -16,7 +16,9 @@
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "toolchanger_addon.h"
 
 #include <spdlog/fmt/fmt.h>

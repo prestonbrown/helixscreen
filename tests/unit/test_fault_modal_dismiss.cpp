@@ -33,6 +33,7 @@
 #include "fault_modal_registry.h"
 #include "moonraker_api.h"
 #include "print_completion.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

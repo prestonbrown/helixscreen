@@ -17,6 +17,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "lvgl/lvgl.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_image_regions.h"
 #include "printer_state.h"

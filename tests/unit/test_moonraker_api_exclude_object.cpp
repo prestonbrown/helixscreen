@@ -24,6 +24,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "printer_state.h"
 
 #include <chrono>
 #include <thread>

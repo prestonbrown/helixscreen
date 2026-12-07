@@ -10,6 +10,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <chrono>

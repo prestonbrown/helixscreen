@@ -3,6 +3,8 @@
 
 #include "temperature_history_manager.h"
 
+#include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "spdlog/spdlog.h"
 #include "temperature_sensor_manager.h"
 

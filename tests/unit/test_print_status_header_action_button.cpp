@@ -20,6 +20,7 @@
 #include "../test_helpers/widget_in_tree.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <fstream>

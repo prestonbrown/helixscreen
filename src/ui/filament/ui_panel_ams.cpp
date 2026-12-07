@@ -46,6 +46,7 @@
 #include "lvgl.h"
 #include "overlay_base.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
