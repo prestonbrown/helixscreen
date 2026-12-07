@@ -160,6 +160,17 @@ size_t read_sequence_length(lua_State* L, int idx, size_t max, const char* what)
     const size_t n = lua_rawlen(L, idx);
     if (n > max)
         luaL_error(L, "%s has too many entries (at most %d)", what, static_cast<int>(max));
+    // A list is only its 1..n entries: any other key would be silently ignored otherwise.
+    const int table = lua_absindex(L, idx);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        lua_pop(L, 1);
+        const bool in_sequence = lua_type(L, -1) == LUA_TNUMBER && lua_isinteger(L, -1) &&
+                                 lua_tointeger(L, -1) >= 1 &&
+                                 static_cast<size_t>(lua_tointeger(L, -1)) <= n;
+        if (!in_sequence)
+            luaL_error(L, "%s must be a plain list of entries", what);
+    }
     return n;
 }
 
