@@ -186,11 +186,14 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
     void remove_dryer(const std::string& owner, const std::string& dryer_id) override;
     void remove_owner(const std::string& owner) override;
 
+    /// Storage types, defined in the registry's .cpp; public so its file-local helpers
+    /// can take them.
+    struct Zone;
+    struct Dryer;
+
   private:
     StandaloneDryerRegistry();
     ~StandaloneDryerRegistry();
-    struct Zone;
-    struct Dryer;
     std::vector<Dryer> dryers_;
     int next_handle_ = 1;
 };
