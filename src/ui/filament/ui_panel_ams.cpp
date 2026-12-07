@@ -5,6 +5,7 @@
 
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
+#include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
@@ -124,6 +125,7 @@ void ensure_ams_widgets_registered() {
     // Register AMS overlay callbacks BEFORE XML parsing
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_environment_overlay().register_callbacks();
+    helix::ui::ams_dryer_entry_register_callbacks();
 
     // Context menu callbacks registered by helix::ui::AmsContextMenu class
     // Slot editor and color picker callbacks registered by helix::ui::AmsEditOverlay class
@@ -176,6 +178,7 @@ void AmsPanel::init_subjects() {
     // AmsState handles all subject registration centrally
     // We just ensure it's initialized before panel creation
     AmsState::instance().init_subjects(true);
+    helix::ui::ams_dryer_entry_init_subjects();
 
     // NOTE: Backend creation is handled by:
     // - main.cpp (mock mode at startup)

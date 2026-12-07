@@ -954,6 +954,8 @@ translations:
   Center QR code in frame: Center QR code in frame
   'Chamb:': 'Chamb:'
   Chamber: Chamber
+  Chamber A: Chamber A
+  Chamber B: Chamber B
   Chamber Cooling Fan: Chamber Cooling Fan
   Chamber Dryer: Chamber Dryer
   Chamber Fan: Chamber Fan
@@ -1690,8 +1692,10 @@ translations:
   Dry Filament on the Bed: Dry Filament on the Bed
   Dry spools on the heated bed: Dry spools on the heated bed
   Dryer already running: Dryer already running
+  Dryer command failed: Dryer command failed
   Dryer fault: Dryer fault
   Dryer is not running: Dryer is not running
+  Dryers: Dryers
   Drying: Drying
   Drying is already running: Drying is already running
   Drying on the bed: Drying on the bed
@@ -2242,6 +2246,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: Flashforge VDS
   Flat, lines fused, smooth: Flat, lines fused, smooth
   Flip: Flip
   Flip Clock: Flip Clock
@@ -2782,6 +2787,7 @@ translations:
   Keep current: Keep current
   Keep current ({}): Keep current ({})
   Keep dry: Keep dry
+  Keep dry cannot turn on while the dryer is offline or faulted.: Keep dry cannot turn on while the dryer is offline or faulted.
   Keep dry change failed: Keep dry change failed
   Keep for Now: Keep for Now
   Keep hands clear: Keep hands clear
@@ -5464,6 +5470,8 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   The dryer did not take the command.: The dryer did not take the command.
+  The dryer is no longer reported by the printer.: The dryer is no longer reported by the printer.
+  'The dryer is not answering. Set up ff-vds: {}': 'The dryer is not answering. Set up ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: The emergency stop was pressed on a screen or in a web interface, and the printer shut down.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
@@ -7077,6 +7085,7 @@ translations:
   '{} steps · about {} min': '{} steps · about {} min'
   '{} steps · {} min': '{} steps · {} min'
   '{} stopped': '{} stopped'
+  '{} stopped. Drying continues on the dryer itself.': '{} stopped. Drying continues on the dryer itself.'
   '{} target set to {}°C': '{} target set to {}°C'
   '{} temperature reading failed': '{} temperature reading failed'
   '{} things left to confirm': '{} things left to confirm'

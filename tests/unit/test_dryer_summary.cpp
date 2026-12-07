@@ -383,3 +383,26 @@ TEST_CASE("dryer summary: sources differing only in host are not equal",
     b.host = printer::ZoneHostKind::Standalone;
     CHECK_FALSE(a == b);
 }
+
+TEST_CASE("dryer summary: a source carries whether its dryer answers",
+          "[dryer][summary][standalone]") {
+    auto zone = standalone_zone(3, "vds", "a", "Chamber A");
+    DryerSummaryInput in;
+    in.zones = {zone};
+    CHECK_FALSE(summarize_dryers(in).sources[0].offline);
+    CHECK_FALSE(all_sources_offline(summarize_dryers(in)));
+
+    in.zones[0].dryer.offline = true;
+    const DryerSummary offline = summarize_dryers(in);
+    CHECK(offline.sources[0].offline);
+    CHECK(all_sources_offline(offline));
+}
+
+TEST_CASE("dryer summary: one source that answers keeps the tile from reading offline",
+          "[dryer][summary][standalone]") {
+    DryerSummaryInput in;
+    in.zones = {standalone_zone(3, "vds", "a", "Chamber A"), box(0, "AMS Box", true)};
+    in.zones[0].dryer.offline = true;
+    CHECK_FALSE(all_sources_offline(summarize_dryers(in)));
+    CHECK_FALSE(all_sources_offline(summarize_dryers({})));
+}

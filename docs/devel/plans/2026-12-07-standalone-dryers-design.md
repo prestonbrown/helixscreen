@@ -536,9 +536,10 @@ row, which subscribes whole objects).
   `set_dryer_mirror_unit`, the AMS per-unit observers in `on_activate` (a handle must
   never index `AmsState`'s per-unit subjects), unit logo and art, `zone_slot_text`, the
   queued banner, gate chips (`publish_dry_gates`), slot-material comfort rows and
-  `auto_select_preset` (a standalone zone uses `fallback_comfort_materials()` and the
-  first preset).
-- Title: a standalone zone shows `device_label` (tabs carry the zone labels). The
+  `auto_select_preset` (a standalone zone has no slots to take a material from, so its
+  fields follow the preset the dropdown shows: the first until the user picks another).
+- Title: a standalone zone shows `device_label` (tabs carry the zone labels); one chamber shown alone
+  of a dryer with several reads `device_label + " " + label`. The
   `slots_text` line shows `source_note` ("Plugin: VDS Dryer"); empty for native dryers.
 - `on_activate` also observes the registry's version subject; `on_deactivating` resets it.
 - "View all boxes" counts and opens `all_environment_zones()` (no longer gated on a

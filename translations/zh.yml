@@ -950,6 +950,8 @@ translations:
   Center QR code in frame: 将 QR 码对准画面中央
   'Chamb:': '腔:'
   Chamber: 腔体
+  Chamber A: ''
+  Chamber B: ''
   Chamber Cooling Fan: 腔体冷却风扇
   Chamber Dryer: '腔体烘干'
   Chamber Fan: 腔体风扇
@@ -1694,8 +1696,10 @@ translations:
   Dry spools on the heated bed: 在热床上烘干料盘
 
   Dryer already running: '烘干机已在运行'
+  Dryer command failed: ''
   Dryer fault: '干燥器故障'
   Dryer is not running: '烘干机未在运行'
+  Dryers: 干燥器
   Drying: 烘干中
   Drying is already running: 烘干已在进行中
 
@@ -2251,6 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: ''
   Flat, lines fused, smooth: 平整、线条融合、光滑
   Flip: 翻转
   Flip Clock: 翻页时钟
@@ -2795,6 +2800,7 @@ translations:
   Keep current: 保留当前
   Keep current ({}): 保持当前值 ({})
   Keep dry: '保持干燥'
+  Keep dry cannot turn on while the dryer is offline or faulted.: '干燥器离线或有故障时无法开启“保持干燥”。'
   Keep dry change failed: '更改“保持干燥”失败'
   Keep for Now: "暂时保留"
   Keep hands clear: '请勿将手靠近'
@@ -5497,6 +5503,8 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : '{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。'
   The dryer did not take the command.: '干燥器未接受该命令。'
+  The dryer is no longer reported by the printer.: '打印机不再报告此干燥器。'
+  'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。
@@ -7116,6 +7124,7 @@ translations:
   '{} steps · about {} min': '{} 个步骤 · 约 {} 分钟'
   '{} steps · {} min': '{} 个步骤 · {} 分钟'
   '{} stopped': "{}已停止"
+  '{} stopped. Drying continues on the dryer itself.': ''
   '{} target set to {}°C': '{} 目标已设为 {}°C'
   '{} temperature reading failed': '{} 温度读取失败'
   '{} things left to confirm': 还有 {} 项待确认

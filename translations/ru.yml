@@ -1006,6 +1006,8 @@ translations:
   Center QR code in frame: Расположите QR-код в центре кадра
   'Chamb:': 'Камера:'
   Chamber: Камера
+  Chamber A: ''
+  Chamber B: ''
   Chamber Cooling Fan: Вентилятор охлаждения камеры
   Chamber Dryer: 'Сушилка камеры'
   Chamber Fan: Вентилятор камеры
@@ -1754,8 +1756,10 @@ translations:
   Dry spools on the heated bed: Сушка катушек на нагреваемом столе
 
   Dryer already running: 'Сушилка уже работает'
+  Dryer command failed: ''
   Dryer fault: 'Неисправность сушилки'
   Dryer is not running: 'Сушилка не работает'
+  Dryers: Сушилки
   Drying: Сушка
   Drying is already running: Сушка уже идёт
 
@@ -2311,6 +2315,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: ''
   Flat, lines fused, smooth: Плоская, линии слились, гладкая
   Flip: Отразить
   Flip Clock: Перекидные часы
@@ -2859,6 +2864,7 @@ translations:
   Keep current: Оставить текущую
   Keep current ({}): Оставить текущее ({})
   Keep dry: 'Поддерживать сухость'
+  Keep dry cannot turn on while the dryer is offline or faulted.: '«Поддерживать сухость» нельзя включить, пока сушилка не в сети или неисправна.'
   Keep dry change failed: 'Не удалось изменить «Поддерживать сухость»'
   Keep for Now: "Пока оставить"
   Keep hands clear: 'Держите руки подальше'
@@ -5585,6 +5591,8 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания.'
   The dryer did not take the command.: 'Сушилка не приняла команду.'
+  The dryer is no longer reported by the printer.: 'Принтер больше не сообщает об этой сушилке.'
+  'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.
@@ -7240,6 +7248,7 @@ translations:
   '{} steps · about {} min': 'Шагов: {} · около {} мин'
   '{} steps · {} min': 'Шагов: {} · {} мин'
   '{} stopped': "{}: остановлено"
+  '{} stopped. Drying continues on the dryer itself.': ''
   '{} target set to {}°C': Целевая температура {} — {}°C
   '{} temperature reading failed': '{}: ошибка датчика температуры'
   '{} things left to confirm': 'Осталось подтвердить пунктов: {}'

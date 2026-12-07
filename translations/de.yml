@@ -950,6 +950,8 @@ translations:
   Center QR code in frame: QR-Code im Rahmen zentrieren
   'Chamb:': 'Kamm.:'
   Chamber: Kammer
+  Chamber A: ''
+  Chamber B: ''
   Chamber Cooling Fan: Kammer-Kühllüfter
   Chamber Dryer: 'Kammertrockner'
   Chamber Fan: Kammerlüfter
@@ -1694,8 +1696,10 @@ translations:
   Dry spools on the heated bed: Spulen auf dem Heizbett trocknen
 
   Dryer already running: 'Trockner läuft bereits'
+  Dryer command failed: ''
   Dryer fault: 'Trocknerfehler'
   Dryer is not running: 'Trockner läuft nicht'
+  Dryers: Trockner
   Drying: Trocknen
   Drying is already running: Trocknung läuft bereits
 
@@ -2251,6 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: ''
   Flat, lines fused, smooth: Flach, Linien verschmolzen, glatt
   Flip: Spiegeln
   Flip Clock: Klappzahluhr
@@ -2795,6 +2800,7 @@ translations:
   Keep current: Aktuelle behalten
   Keep current ({}): Aktuellen behalten ({})
   Keep dry: 'Trocken halten'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'Trocken halten lässt sich bei Offline-Trockner oder Fehler nicht einschalten.'
   Keep dry change failed: 'Ändern von „Trocken halten“ fehlgeschlagen'
   Keep for Now: "Vorerst behalten"
   Keep hands clear: 'Hände fernhalten'
@@ -5497,6 +5503,8 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Der Treiber für {1} hat einen Abfall oder Reset der Motorstromversorgung erkannt, während die Platine weiterlief: Das Motornetzteil ist aus, ein Notaus-Relais ist offen oder ein Stromstecker ist locker.'
   The dryer did not take the command.: 'Der Trockner hat den Befehl nicht angenommen.'
+  The dryer is no longer reported by the printer.: 'Der Trockner wird vom Drucker nicht mehr gemeldet.'
+  'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Die genaue Stoppstelle wurde nicht gefunden. Der Druck wird am Anfang der nächsten Schicht fortgesetzt und überspringt den Rest dieser Schicht.
@@ -7116,6 +7124,7 @@ translations:
   '{} steps · about {} min': '{} Schritte · etwa {} Min.'
   '{} steps · {} min': '{} Schritte · {} Min.'
   '{} stopped': "{} gestoppt"
+  '{} stopped. Drying continues on the dryer itself.': ''
   '{} target set to {}°C': '{}-Zieltemperatur auf {}°C gesetzt'
   '{} temperature reading failed': '{}: Temperaturmessung fehlgeschlagen'
   '{} things left to confirm': Noch {} Punkte zu bestätigen

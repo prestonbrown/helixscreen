@@ -950,6 +950,8 @@ translations:
   Center QR code in frame: Centra il codice QR nell'inquadratura
   'Chamb:': 'Camera:'
   Chamber: Camera
+  Chamber A: ''
+  Chamber B: ''
   Chamber Cooling Fan: Ventola raffreddamento camera
   Chamber Dryer: 'Essiccatore camera'
   Chamber Fan: Ventola camera
@@ -1694,8 +1696,10 @@ translations:
   Dry spools on the heated bed: Essicca le bobine sul piano riscaldato
 
   Dryer already running: 'L''essiccatore è già in funzione'
+  Dryer command failed: ''
   Dryer fault: 'Guasto dell''essiccatore'
   Dryer is not running: 'L''essiccatore non è in funzione'
+  Dryers: Essiccatori
   Drying: Essiccazione
   Drying is already running: Un'essiccazione è già in corso
 
@@ -2251,6 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: ''
   Flat, lines fused, smooth: Piatto, linee fuse, liscio
   Flip: Capovolgi
   Flip Clock: Orologio a palette
@@ -2795,6 +2800,7 @@ translations:
   Keep current: Mantieni attuale
   Keep current ({}): Mantieni attuale ({})
   Keep dry: 'Mantieni asciutto'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'Mantieni asciutto non si può attivare mentre l''essiccatore è offline o in errore.'
   Keep dry change failed: 'Impossibile cambiare Mantieni asciutto'
   Keep for Now: "Mantieni per ora"
   Keep hands clear: 'Tieni lontane le mani'
@@ -5497,6 +5503,8 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : "Il driver di {1} ha visto l'alimentazione del motore calare o azzerarsi mentre la scheda restava in funzione: l'alimentatore dei motori è spento, un relè di arresto di emergenza è aperto oppure un connettore di alimentazione è allentato."
   The dryer did not take the command.: 'L''essiccatore non ha accettato il comando.'
+  The dryer is no longer reported by the printer.: 'L''essiccatore non è più segnalato dalla stampante.'
+  'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arresto di emergenza è stato premuto su uno schermo o in un'interfaccia web, e la stampante si è spenta.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 'Il punto di arresto esatto non è stato trovato. La stampa riprende dall''inizio dello strato successivo e salta il resto di questo.'
@@ -7116,6 +7124,7 @@ translations:
   '{} steps · about {} min': '{} passaggi · circa {} min'
   '{} steps · {} min': '{} passi · {} min'
   '{} stopped': "{} interrotta"
+  '{} stopped. Drying continues on the dryer itself.': ''
   '{} target set to {}°C': Obiettivo {} impostato a {}°C
   '{} temperature reading failed': '{} lettura temperatura non riuscita'
   '{} things left to confirm': '{} cose da confermare'

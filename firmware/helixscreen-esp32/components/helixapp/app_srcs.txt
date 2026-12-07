@@ -619,6 +619,7 @@ src/ui/filament/ui_ams_edit_follow_up.cpp
 src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
+src/ui/filament/ui_ams_dryer_entry.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp

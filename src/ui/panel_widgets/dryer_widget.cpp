@@ -219,7 +219,8 @@ TextSet compose_single(const helix::DryerSummary& summary, helix::SizeRung rung,
             rung == SizeRung::Strip || rung == SizeRung::Cell || rung == SizeRung::Wide;
         t.rh = rh_text(summary.highest_rh_pct, long_form);
         if (rung == SizeRung::Cell || rung == SizeRung::Wide)
-            t.status = lv_tr("Not drying");
+            t.status =
+                helix::all_sources_offline(summary) ? lv_tr("Not connected") : lv_tr("Not drying");
         else if (rung == SizeRung::Column && !t.rh.empty())
             t.status = lv_tr("RH"); // the caption the value has no room for inline
         return t;
@@ -311,7 +312,10 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
     const int tight = std::max<int>(2, theme_manager_get_spacing("space_xxs") / 2);
     const std::string rh_short = "100%";
     const std::string rh_long = fmt::format("100% {}", lv_tr("RH"));
-    const std::string not_drying = lv_tr("Not drying");
+    // The idle line is the longer of its two readings, so it fits whichever shows.
+    const std::string not_drying = std::max<std::string>(
+        lv_tr("Not drying"), lv_tr("Not connected"),
+        [](const std::string& a, const std::string& b) { return a.size() < b.size(); });
     const int xs_h = line_px(f.xs);
 
     switch (rung) {

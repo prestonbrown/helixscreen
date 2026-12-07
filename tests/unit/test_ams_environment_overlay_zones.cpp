@@ -947,6 +947,8 @@ TEST_CASE_METHOD(XMLTestFixture, "An offline dryer disables the controls and say
     CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
     CHECK(subject_text("ams_env_overlay_notice_text") == "Check the USB cable.");
+    // Stale values are not shown as readings.
+    CHECK(subject_int("ams_env_overlay_temp_visible") == 0);
 
     reset_overlay_singleton();
 }
@@ -959,6 +961,9 @@ TEST_CASE_METHOD(XMLTestFixture, "A dryer whose owner went away stays on screen,
     drain_ui();
     auto& overlay = get_ams_environment_overlay();
     REQUIRE(AmsEnvironmentOverlayTestAccess::zones_size(overlay) == 2);
+    // Starting state: the dryer answers, so the controls are on and nothing is flagged.
+    REQUIRE(subject_int("ams_env_overlay_controls_enabled") == 1);
+    REQUIRE(subject_int("ams_env_overlay_notice_visible") == 0);
 
     standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(StandaloneRig::kOwner);
     drain_ui();
@@ -966,6 +971,10 @@ TEST_CASE_METHOD(XMLTestFixture, "A dryer whose owner went away stays on screen,
     CHECK(AmsEnvironmentOverlayTestAccess::zones_size(overlay) == 2);
     CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
+    // A plugin's dryer says its plugin stopped (the same key the overlay translates).
+    CHECK(subject_text("ams_env_overlay_notice_text") ==
+          lv_tr("The plugin that drives this dryer stopped. A cycle already running continues on "
+                "the dryer."));
 
     reset_overlay_singleton();
 }
@@ -1035,6 +1044,57 @@ TEST_CASE_METHOD(XMLTestFixture, "View all boxes is offered with no filament sys
     drain_ui();
 
     CHECK(subject_int("env_all_zones_visible") == 1);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A faulted dryer can still have keep-dry turned off, not on",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig(/*keep_dry=*/true, /*off_stops_cycle=*/false);
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.keep_dry = true;
+        reading.faults = std::vector<HeaterFault>{HeaterFault::SensorFault};
+        StandaloneRig::report("a", reading);
+    }
+    open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    // Start is blocked, but the keep-dry switch is not.
+    REQUIRE(subject_int("ams_env_overlay_controls_enabled") == 0);
+    lv_obj_t* toggle =
+        lv_obj_find_by_name(lv_obj_find_by_name(lv_screen_active(), "keep_dry_row"), "toggle");
+    REQUIRE(toggle != nullptr);
+    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_DISABLED));
+
+    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    drain_ui();
+    REQUIRE(rig.keep_dry_calls.size() == 1);
+    CHECK_FALSE(rig.keep_dry_calls[0].second);
+
+    // Turning it back on is refused: nothing is sent.
+    lv_obj_add_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    drain_ui();
+    CHECK(rig.keep_dry_calls.size() == 1);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "One chamber shown alone is named with its dryer",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+    const auto zones = standalone_dryer::StandaloneDryerRegistry::instance().environment_zones();
+    REQUIRE(zones.size() == 2);
+
+    get_ams_environment_overlay().show_zone(lv_screen_active(), {zones[1]}, 0, false,
+                                            zones[1].unit_index, ZoneHostKind::Standalone);
+    drain_ui();
+
+    CHECK(subject_text("ams_env_overlay_title_text") == "Test dryer " + zones[1].label);
 
     reset_overlay_singleton();
 }

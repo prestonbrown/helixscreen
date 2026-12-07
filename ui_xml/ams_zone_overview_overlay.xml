@@ -19,8 +19,8 @@
           <zone_row label_subject="zone_ov_label_${i}"
                     slots_subject="zone_ov_slots_${i}" reading_subject="zone_ov_reading_${i}"
                     status_subject="zone_ov_status_${i}" verdict_subject="zone_ov_verdict_${i}"
-                    group_hidden_subject="zone_ov_group_hidden_${i}" group_text_subject="zone_ov_group_text_${i}"
-                    row_index="${i}"/>
+                    slots_hidden_subject="zone_ov_slots_hidden_${i}" group_hidden_subject="zone_ov_group_hidden_${i}"
+                    group_text_subject="zone_ov_group_text_${i}" row_index="${i}"/>
         </repeat>
       </lv_obj>
 

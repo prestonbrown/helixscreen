@@ -148,6 +148,7 @@ void AmsEnvironmentOverlay::init_subjects() {
                                   "ams_env_overlay_drying_text", subjects_);
         UI_MANAGED_SUBJECT_INT(drying_progress_subject_, 0, "ams_env_overlay_drying_progress",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(temp_visible_subject_, 1, "ams_env_overlay_temp_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(keep_dry_visible_subject_, 0, "ams_env_overlay_keep_dry_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(keep_dry_on_subject_, 0, "ams_env_overlay_keep_dry_on", subjects_);
@@ -763,8 +764,12 @@ void AmsEnvironmentOverlay::update_from_backend() {
                 z = *it;
             } else if (z.host == helix::printer::ZoneHostKind::Standalone) {
                 z.dryer.offline = true;
-                z.setup_hint = lv_tr("The plugin that drives this dryer stopped. A cycle already "
-                                     "running continues on the dryer.");
+                // Zone ids read "sd/<owner>/...": only a plugin's dryers stop with the plugin.
+                z.setup_hint =
+                    z.id.rfind("sd/plugin:", 0) == 0
+                        ? lv_tr("The plugin that drives this dryer stopped. A cycle already "
+                                "running continues on the dryer.")
+                        : lv_tr("The dryer is no longer reported by the printer.");
             }
         }
     }
@@ -827,8 +832,14 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     const std::string label = zone_display_label(zone, lv_tr("Unit"), slot_noun, type_name);
     if (!filament_system) {
         // The tabs carry the zone labels; the title names the device.
-        snprintf(title_text_buf_, sizeof(title_text_buf_), "%s",
-                 (zone.device_label.empty() ? label : zone.device_label).c_str());
+        // One chamber shown alone (no tabs) of a dryer with several: name it too.
+        std::string title = zone.device_label.empty() ? label : zone.device_label;
+        IZoneHost* const zone_owner = zone_host_of(zone);
+        if (zones_.size() == 1 && !zone.device_label.empty() && zone_owner &&
+            zone_owner->environment_zones(zone.unit_index).size() > 1) {
+            title += " " + label;
+        }
+        snprintf(title_text_buf_, sizeof(title_text_buf_), "%s", title.c_str());
     } else if (zone.dryer.supported) {
         snprintf(title_text_buf_, sizeof(title_text_buf_), lv_tr("%s Dryer"), label.c_str());
     } else if (zone.env.has_humidity) {
@@ -869,8 +880,10 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
 
     const float temp_c = zone.env.temperature_c;
-    const float humidity_pct = zone.env.humidity_pct;
-    const bool has_humidity = zone.env.has_humidity;
+    // An offline dryer's readings are the last it sent: no number is better than a stale one.
+    const bool stale = zone.dryer.offline;
+    const float humidity_pct = stale ? 0.0f : zone.env.humidity_pct;
+    const bool has_humidity = zone.env.has_humidity && !stale;
     // Where gates dry one by one the cycle belongs to the unit: an idle lane on a unit
     // that is drying shows the running cycle, and Stop is what its button offers.
     DryerInfo dryer = zone.dryer;
@@ -914,6 +927,11 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     snprintf(temp_text_buf_, sizeof(temp_text_buf_), "%s",
              helix::units::format_display_temp(display_temp).c_str());
     lv_subject_set_string(&temp_text_subject_, temp_text_buf_);
+    // A standalone zone with nothing reported (or an offline one) shows no temperature
+    // rather than 0.
+    const bool show_temp =
+        filament_system || (!stale && (zone.env.has_temperature() || dryer.current_temp_c > 0.0f));
+    lv_subject_set_int(&temp_visible_subject_, show_temp ? 1 : 0);
 
     // Target temp (shown via XML visibility binding when drying_active=1)
     if (dryer.active && dryer.target_temp_c > 0) {
@@ -1362,6 +1380,14 @@ void AmsEnvironmentOverlay::handle_keep_dry(bool on) {
         return;
     }
     const DryerInfo dryer = host->dryer_info(unit);
+    // Turning it on starts cycles by itself, so a dryer that cannot be started refuses;
+    // turning it off is always allowed, so a faulted dryer can be made safe.
+    if (on && (dryer.start_blocked() || zones_[selected_zone_].dryer.start_blocked())) {
+        NOTIFY_WARNING("{}",
+                       lv_tr("Keep dry cannot turn on while the dryer is offline or faulted."));
+        put_toggle_back();
+        return;
+    }
     if (!on && dryer.active && dryer.keep_dry_off_stops_cycle) {
         ConfirmOptions opts;
         opts.owner_token = lifetime_.token();

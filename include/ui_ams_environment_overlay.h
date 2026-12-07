@@ -314,6 +314,9 @@ class AmsEnvironmentOverlay : public OverlayBase {
 
     helix::Subject drying_progress_subject_{};
 
+    /// 0 while the shown zone has no reading to show: an offline dryer's values are stale.
+    helix::Subject temp_visible_subject_{};
+
     /// Keep dry: the row shows only for a dryer that holds its box dry on its own.
     helix::Subject keep_dry_visible_subject_{};
     helix::Subject keep_dry_on_subject_{};

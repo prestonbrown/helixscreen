@@ -28,6 +28,7 @@ struct DryerSource {
     printer::ZoneHostKind host = printer::ZoneHostKind::FilamentSystem; ///< Box: who the tap asks
     std::string name; ///< Box: the backend's label (may be empty); other kinds are named by the UI
     bool drying = false;
+    bool offline = false;  ///< Box: the dryer does not answer (a standalone dryer can)
     int progress_pct = -1; ///< 0..100; -1 draws no ring and no bar
     int remaining_min = -1;
     int current_c = -1;
@@ -98,9 +99,10 @@ struct DryerSummary {
 
 inline bool operator==(const DryerSource& a, const DryerSource& b) {
     return a.kind == b.kind && a.unit_index == b.unit_index && a.host == b.host &&
-           a.name == b.name && a.drying == b.drying && a.progress_pct == b.progress_pct &&
-           a.remaining_min == b.remaining_min && a.current_c == b.current_c &&
-           a.target_c == b.target_c && a.humidity_pct == b.humidity_pct;
+           a.name == b.name && a.drying == b.drying && a.offline == b.offline &&
+           a.progress_pct == b.progress_pct && a.remaining_min == b.remaining_min &&
+           a.current_c == b.current_c && a.target_c == b.target_c &&
+           a.humidity_pct == b.humidity_pct;
 }
 
 inline bool operator==(const DryerSummary& a, const DryerSummary& b) {
@@ -152,6 +154,7 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
                 });
             s.name = zones_in_device > 1 ? zone.device_label + " " + zone.label : zone.device_label;
         }
+        s.offline = zone.dryer.offline;
         s.drying = zone.dryer.active || zone.state == printer::ZoneDryingState::Active;
         if (s.drying) {
             s.remaining_min = zone.dryer.known_remaining_min();
@@ -196,6 +199,13 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
                                                       [](const auto& s) { return s.drying; }));
     out.available = !out.sources.empty();
     return out;
+}
+
+/// Whether every source is a dryer that does not answer. Only then does an idle tile say
+/// the dryers are not connected rather than not drying.
+[[nodiscard]] inline bool all_sources_offline(const DryerSummary& summary) {
+    return !summary.sources.empty() && std::all_of(summary.sources.begin(), summary.sources.end(),
+                                                   [](const DryerSource& s) { return s.offline; });
 }
 
 /// The source whose cycle ends first: the one a single-number rung shows. Sources with
