@@ -70,6 +70,10 @@ namespace {
 constexpr char kNvsNamespace[] = "wifi";
 constexpr char kNvsKeySsid[] = "ssid";
 constexpr char kNvsKeyPsk[] = "psk";
+// Access points steering abandoned (helix::ApAvoidRecord). A namespace of its
+// own keeps "wifi" written only by the credential paths.
+constexpr char kNvsApNamespace[] = "wifi_ap";
+constexpr char kNvsKeyAvoid[] = "avoid";
 
 // R4: assoc-timeout — historical flake stalled association ~75s on some
 // boots. 15s comfortably bounds a stalled attempt (successful assoc is
@@ -349,6 +353,7 @@ class WifiBackendEsp : public WifiBackend {
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 
         load_or_seed_credentials();
+        load_avoided_aps();
         apply_wifi_config_locked();
 
         esp_err_t start_rc = esp_wifi_start();
@@ -400,6 +405,12 @@ class WifiBackendEsp : public WifiBackend {
         esp_wifi_disconnect();
         esp_wifi_stop();
         running_ = false;
+        {
+            // The next start chooses again from its own scan.
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            pinned_bssid_.reset();
+            pinned_channel_ = 0;
+        }
         {
             std::lock_guard<std::mutex> lock(status_mutex_);
             cached_status_ = ConnectionStatus{};
@@ -537,14 +548,17 @@ class WifiBackendEsp : public WifiBackend {
     // the NEW attempt that follows immediately after.
     std::atomic<bool> own_disconnect_pending_{false};
 
-    // Access point associations are held to after steering away from a
-    // stalling one; guarded by cfg_mutex_. After kPinnedJoinAttempts
+    // The access point associations are held to: the one the station start
+    // chose to pass over an avoided one, or the one steering moved to from a
+    // stalling one; cleared by stop();
+    // guarded by cfg_mutex_. After kPinnedJoinAttempts
     // unrequested disconnects in a row it is dropped and the station joins by
     // signal. That join cannot honour the avoid list: the driver can be held
     // to one BSSID but cannot exclude one, and finding another first would
     // need a scan before every rejoin. Landing back on an avoided access point
     // that still stalls starts the next run of stalled drops.
     std::optional<helix::WifiApSteering::Bssid> pinned_bssid_;
+    int pinned_channel_ = 0; // where a join to pinned_bssid_ looks first; 0 = unknown
     int pinned_join_failures_ = 0;
 
     // Steering runs on the esp_timer task: the websocket task and the system
@@ -555,6 +569,14 @@ class WifiBackendEsp : public WifiBackend {
     std::mutex steering_mutex_;
     helix::WifiApSteering steering_;
     std::optional<std::vector<helix::WifiApSteering::Candidate>> scanned_candidates_;
+
+    // Station start scans the SSID before joining, so the join can pass over an
+    // access point a previous run abandoned (from NVS, held in steering_) and
+    // the console shows every access point it chose among. Guarded by
+    // steering_mutex_ except the flag.
+    std::atomic<bool> join_scan_pending_{false};
+    std::optional<std::vector<helix::WifiApSteering::Candidate>> join_candidates_;
+    uint8_t join_scan_ssid_[33] = {};
 
     std::atomic<int> retry_count_{0};
     esp_timer_handle_t assoc_timeout_timer_ = nullptr;
@@ -640,6 +662,12 @@ class WifiBackendEsp : public WifiBackend {
         if (pinned_bssid_) {
             wifi_config.sta.bssid_set = true;
             std::memcpy(wifi_config.sta.bssid, pinned_bssid_->data(), pinned_bssid_->size());
+            // One BSSID can match: a scan that starts on its channel and stops
+            // there skips the all-channel sweep.
+            if (pinned_channel_ > 0) {
+                wifi_config.sta.channel = static_cast<uint8_t>(pinned_channel_);
+                wifi_config.sta.scan_method = WIFI_FAST_SCAN;
+            }
         }
         esp_err_t rc = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
         if (rc != ESP_OK) {
@@ -701,7 +729,9 @@ class WifiBackendEsp : public WifiBackend {
             if (self->has_ssid_configured()) {
                 self->retry_count_ = 0;
                 self->arm_assoc_timeout();
-                esp_wifi_connect();
+                if (!self->start_join_scan()) {
+                    esp_wifi_connect();
+                }
             }
         } else if (id == WIFI_EVENT_STA_CONNECTED) {
             // Associated (pre-DHCP) — cancel the assoc-timeout; GOT_IP (or a
@@ -734,6 +764,13 @@ class WifiBackendEsp : public WifiBackend {
     static void assoc_timeout_cb(void* arg) {
         auto* self = static_cast<WifiBackendEsp*>(arg);
         if (!self) {
+            return;
+        }
+        if (self->join_scan_pending_.exchange(false)) {
+            ESP_LOGW(TAG, "join scan did not finish; joining by signal");
+            esp_wifi_scan_stop();
+            self->arm_assoc_timeout();
+            esp_wifi_connect();
             return;
         }
         ESP_LOGW(TAG, "assoc timeout — aborting stalled attempt (retry via disconnect handler)");
@@ -778,7 +815,7 @@ class WifiBackendEsp : public WifiBackend {
             }
         }
         if (unpinned) {
-            spdlog::info("[WifiBackend] esp32: steered-to access point failed {} times; rejoining "
+            spdlog::info("[WifiBackend] esp32: the chosen access point failed {} times; rejoining "
                          "by signal",
                          kPinnedJoinAttempts);
             apply_wifi_config_locked();
@@ -859,9 +896,14 @@ class WifiBackendEsp : public WifiBackend {
             self->count_stalled_drop(silence_ms);
         }
         std::optional<std::vector<helix::WifiApSteering::Candidate>> candidates;
+        std::optional<std::vector<helix::WifiApSteering::Candidate>> join_candidates;
         {
             std::lock_guard<std::mutex> lock(self->steering_mutex_);
             candidates.swap(self->scanned_candidates_);
+            join_candidates.swap(self->join_candidates_);
+        }
+        if (join_candidates) {
+            self->join_best_of(*join_candidates);
         }
         if (candidates) {
             self->steer_to_best_of(*candidates);
@@ -921,6 +963,7 @@ class WifiBackendEsp : public WifiBackend {
             helix::WifiApSteering::Candidate c;
             std::memcpy(c.bssid.data(), rec.bssid, c.bssid.size());
             c.rssi = rec.rssi;
+            c.channel = rec.primary;
             candidates.push_back(c);
         }
         {
@@ -933,9 +976,11 @@ class WifiBackendEsp : public WifiBackend {
     void steer_to_best_of(const std::vector<helix::WifiApSteering::Candidate>& candidates) {
         std::optional<helix::WifiApSteering::Bssid> pick;
         std::string from;
+        helix::WifiApSteering::Bssid abandoned{};
         {
             std::lock_guard<std::mutex> lock(steering_mutex_);
-            from = helix::redact::mac(helix::format_bssid(steering_.current()));
+            abandoned = steering_.current();
+            from = helix::redact::mac(helix::format_bssid(abandoned));
             pick = steering_.pick_alternative(candidates, esp_timer_get_time() / 1000);
         }
         if (!pick) {
@@ -945,17 +990,21 @@ class WifiBackendEsp : public WifiBackend {
             return;
         }
         int rssi = 0;
+        int channel = 0;
         for (const auto& c : candidates) {
             if (c.bssid == *pick) {
                 rssi = c.rssi;
+                channel = c.channel;
             }
         }
         spdlog::info("[WifiBackend] esp32: steering from {} to {} ({} dBm), avoiding {} for {} min",
                      from, helix::redact::mac(helix::format_bssid(*pick)), rssi, from,
                      helix::WifiApSteering::kAvoidMs / 60'000);
+        persist_abandoned_ap(abandoned);
         {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
             pinned_bssid_ = *pick;
+            pinned_channel_ = channel;
             pinned_join_failures_ = 0;
         }
         wifi_ap_record_t ap_info = {};
@@ -969,6 +1018,162 @@ class WifiBackendEsp : public WifiBackend {
         esp_wifi_connect();
     }
 
+    // Avoid records are read and aged once per station start (the app_net
+    // thread), and written when steering abandons an access point (the
+    // esp_timer task). Both are rare: a flash write stalls the display's
+    // scan-out.
+    void load_avoided_aps() {
+        nvs_handle_t h;
+        if (nvs_open(kNvsApNamespace, NVS_READWRITE, &h) != ESP_OK) {
+            return;
+        }
+        std::string text;
+        std::vector<helix::ApAvoidRecord> records;
+        const bool stored = nvs_read_string(h, kNvsKeyAvoid, text) == ESP_OK;
+        if (stored) {
+            records = helix::parse_ap_avoid_records(text);
+            const std::vector<helix::ApAvoidRecord> aged = helix::age_ap_avoid_records(records);
+            esp_err_t rc = aged.empty() ? nvs_erase_key(h, kNvsKeyAvoid)
+                                        : nvs_set_str(h, kNvsKeyAvoid,
+                                                      helix::format_ap_avoid_records(aged).c_str());
+            if (rc == ESP_OK) {
+                rc = nvs_commit(h);
+            }
+            if (rc != ESP_OK) {
+                // The records still apply to this start; the next one reads them unaged.
+                ESP_LOGW(TAG, "could not store the aged avoid records: 0x%x",
+                         static_cast<unsigned>(rc));
+            }
+        }
+        nvs_close(h);
+
+        std::vector<helix::WifiApSteering::Bssid> avoided;
+        for (const helix::ApAvoidRecord& r : records) {
+            avoided.push_back(r.bssid);
+            // The serial console only, which prints the joined BSSID itself.
+            ESP_LOGI(TAG, "avoiding %s at this start (%d more)",
+                     helix::format_bssid(r.bssid).c_str(), r.starts - 1);
+        }
+        std::lock_guard<std::mutex> lock(steering_mutex_);
+        steering_.avoid_saved(avoided);
+    }
+
+    void persist_abandoned_ap(const helix::WifiApSteering::Bssid& bssid) {
+        nvs_handle_t h;
+        esp_err_t rc = nvs_open(kNvsApNamespace, NVS_READWRITE, &h);
+        if (rc != ESP_OK) {
+            ESP_LOGW(TAG, "nvs_open(wifi_ap) failed: 0x%x", static_cast<unsigned>(rc));
+            return;
+        }
+        std::string text;
+        std::vector<helix::ApAvoidRecord> records;
+        if (nvs_read_string(h, kNvsKeyAvoid, text) == ESP_OK) {
+            records = helix::parse_ap_avoid_records(text);
+        }
+        records = helix::remember_avoided_ap(std::move(records), bssid);
+        rc = nvs_set_str(h, kNvsKeyAvoid, helix::format_ap_avoid_records(records).c_str());
+        if (rc == ESP_OK) {
+            rc = nvs_commit(h);
+        }
+        nvs_close(h);
+        if (rc != ESP_OK) {
+            ESP_LOGW(TAG, "could not store %s as avoided: 0x%x", helix::format_bssid(bssid).c_str(),
+                     static_cast<unsigned>(rc));
+            return;
+        }
+        ESP_LOGI(TAG, "avoiding %s for the next %d station starts",
+                 helix::format_bssid(bssid).c_str(), helix::kApAvoidStarts);
+    }
+
+    // System event loop task, at station start. false: the scan did not start
+    // and the caller joins by signal.
+    bool start_join_scan() {
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            std::memset(join_scan_ssid_, 0, sizeof(join_scan_ssid_));
+            std::memcpy(join_scan_ssid_, current_ssid_.data(),
+                        std::min(current_ssid_.size(), sizeof(join_scan_ssid_) - 1));
+        }
+        wifi_scan_config_t scan_cfg = {};
+        scan_cfg.ssid = join_scan_ssid_;
+        scan_cfg.show_hidden = false;
+        join_scan_pending_.store(true);
+        const esp_err_t rc = esp_wifi_scan_start(&scan_cfg, false);
+        if (rc != ESP_OK) {
+            join_scan_pending_.store(false);
+            ESP_LOGW(TAG, "join scan not started: 0x%x; joining by signal",
+                     static_cast<unsigned>(rc));
+            return false;
+        }
+        return true;
+    }
+
+    // System event loop task: hands the join scan to steer_cb().
+    void collect_join_candidates(const std::vector<wifi_ap_record_t>& records) {
+        std::string ssid;
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            ssid = current_ssid_;
+        }
+        std::vector<helix::WifiApSteering::Candidate> candidates;
+        for (const wifi_ap_record_t& rec : records) {
+            if (ssid != reinterpret_cast<const char*>(rec.ssid)) {
+                continue;
+            }
+            helix::WifiApSteering::Candidate c;
+            std::memcpy(c.bssid.data(), rec.bssid, c.bssid.size());
+            c.rssi = rec.rssi;
+            c.channel = rec.primary;
+            candidates.push_back(c);
+        }
+        {
+            std::lock_guard<std::mutex> lock(steering_mutex_);
+            join_candidates_ = std::move(candidates);
+        }
+        esp_timer_start_once(steer_timer_, 1); // already armed: that run takes these
+    }
+
+    // esp_timer task: joins the access point pick_initial() names, or by
+    // signal when it names none.
+    void join_best_of(const std::vector<helix::WifiApSteering::Candidate>& candidates) {
+        const int64_t now_ms = esp_timer_get_time() / 1000;
+        std::optional<helix::WifiApSteering::Candidate> pick;
+        std::vector<bool> avoided;
+        {
+            std::lock_guard<std::mutex> lock(steering_mutex_);
+            pick = steering_.pick_initial(candidates, now_ms);
+            for (const auto& c : candidates) {
+                avoided.push_back(steering_.is_avoided(c.bssid, now_ms));
+            }
+        }
+        for (size_t i = 0; i < candidates.size(); ++i) {
+            const auto& c = candidates[i];
+            const bool is_avoided = avoided[i];
+            const bool chosen = pick && pick->bssid == c.bssid;
+            // The serial console only, which prints the joined BSSID itself.
+            ESP_LOGI(TAG, "join scan: %s ch %d %d dBm%s%s", helix::format_bssid(c.bssid).c_str(),
+                     c.channel, c.rssi, is_avoided ? " avoided" : "", chosen ? " <- joining" : "");
+        }
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            if (pick) {
+                pinned_bssid_ = pick->bssid;
+                pinned_channel_ = pick->channel;
+            } else {
+                pinned_bssid_.reset();
+                pinned_channel_ = 0;
+            }
+            pinned_join_failures_ = 0;
+        }
+        apply_wifi_config_locked();
+        if (!pick) {
+            ESP_LOGI(TAG, "join scan: none of %u access points chosen; joining by signal",
+                     static_cast<unsigned>(candidates.size()));
+        }
+        arm_assoc_timeout();
+        esp_wifi_connect();
+    }
+
     void on_scan_done() {
         uint16_t num = 0;
         esp_wifi_scan_get_ap_num(&num);
@@ -977,6 +1182,12 @@ class WifiBackendEsp : public WifiBackend {
         std::vector<wifi_ap_record_t> records(num);
         if (num > 0) {
             esp_wifi_scan_get_ap_records(&num, records.data());
+        }
+
+        if (join_scan_pending_.exchange(false)) {
+            // Filtered to the SSID: not a list for the network settings screen.
+            collect_join_candidates(records);
+            return;
         }
 
         bool steering_scan = false;
