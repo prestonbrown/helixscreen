@@ -253,7 +253,7 @@ bool PrintSelectPanel::take_archive_palette(PrintFileData& file) {
 void PrintSelectPanel::show_archive_tools_in_detail(const PrintFileData& file) {
     const three_mf::PlateSummary* plate = palette_plate(file);
     if (detail_view_ && plate) {
-        detail_view_->set_file_tools_used(three_mf::plate_tools(*plate));
+        detail_view_->set_archive_plate_tools(three_mf::plate_tools(*plate));
     }
 }
 

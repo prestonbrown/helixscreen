@@ -134,6 +134,8 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.available_slots = std::move(card.slots);
     ctx.filament_materials = facts.palette.materials;
     ctx.tools_used = file_tools_used(facts);
+    // These facts take their palette from the printer's metadata.
+    ctx.palette_numbers_tools = print_start::palette_numbers_tools(facts.filename, false);
     ctx.tool_grams = facts.tool_grams;
     ctx.outer_wall_speed_mm_s = facts.outer_wall_speed_mm_s;
     ctx.ripple_bands = calibration::ripple::RippleResultCache::instance().bands();
