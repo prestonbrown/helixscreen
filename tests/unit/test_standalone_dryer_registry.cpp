@@ -42,9 +42,8 @@ struct Calls {
 
 DryerControl recording_control(Calls& calls, bool with_keep_dry = true) {
     DryerControl c;
-    c.start = [&calls](const std::string& zone, float temp, int minutes) {
-        calls.starts.push_back(zone + ":" + std::to_string(static_cast<int>(temp)) + ":" +
-                               std::to_string(minutes));
+    c.start = [&calls](const std::string& zone, int temp, int minutes) {
+        calls.starts.push_back(zone + ":" + std::to_string(temp) + ":" + std::to_string(minutes));
         return AmsErrorHelper::success();
     };
     c.stop = [&calls](const std::string& zone) {
@@ -316,6 +315,28 @@ TEST_CASE_METHOD(RegistryFixture, "A limit below the declared minimum is dropped
     CHECK(reg().environment_zones(h)[0].env.temperature_c == Catch::Approx(47.0f));
 }
 
+TEST_CASE_METHOD(RegistryFixture, "A start is rounded to whole degrees, then checked as sent",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const int h = handles()[0];
+
+    CHECK_FALSE(reg().start_drying(std::nanf(""), 480, -1, h).success());
+    CHECK_FALSE(reg().start_drying(INFINITY, 480, -1, h).success());
+    CHECK_FALSE(reg().start_drying(44.0f, 480, -1, h).success());
+    CHECK(calls.starts.empty());
+
+    DryerReading narrow;
+    narrow.max_temp_c = 69.5f;
+    REQUIRE(reg().update_dryer("t1", "vds", narrow).empty());
+    CHECK_FALSE(reg().start_drying(69.5f, 480, -1, h).success()); // sent as 70
+    CHECK_FALSE(reg().start_drying(70.0f, 480, -1, h).success());
+    CHECK(calls.starts.empty());
+    CHECK(reg().start_drying(69.0f, 480, -1, h).success());
+    REQUIRE(calls.starts.size() == 1);
+    CHECK(calls.starts[0] == "a:69:480");
+}
+
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
                  "[standalone_dryer]") {
     Calls calls;
@@ -345,7 +366,7 @@ TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off 
 TEST_CASE_METHOD(RegistryFixture, "A callback may remove its own dryer", "[standalone_dryer]") {
     Calls calls;
     DryerControl control = recording_control(calls);
-    control.start = [](const std::string&, float, int) {
+    control.start = [](const std::string&, int, int) {
         StandaloneDryerRegistry::instance().remove_owner("t1");
         return AmsErrorHelper::success();
     };

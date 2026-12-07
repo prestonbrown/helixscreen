@@ -32,7 +32,7 @@ DryerSpec vds_spec() {
 
 DryerControl noop_control() {
     DryerControl c;
-    c.start = [](const std::string&, float, int) { return AmsErrorHelper::success(); };
+    c.start = [](const std::string&, int, int) { return AmsErrorHelper::success(); };
     c.stop = [](const std::string&) { return AmsErrorHelper::success(); };
     return c;
 }

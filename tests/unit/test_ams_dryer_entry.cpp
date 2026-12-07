@@ -65,7 +65,7 @@ struct EntryRig {
         spec.limits = {45.0f, 85.0f, 60, 2880};
         spec.zones = {{"a", "Chamber A"}};
         standalone_dryer::DryerControl control;
-        control.start = [](const std::string&, float, int) { return AmsErrorHelper::success(); };
+        control.start = [](const std::string&, int, int) { return AmsErrorHelper::success(); };
         control.stop = [](const std::string&) { return AmsErrorHelper::success(); };
         REQUIRE(standalone_dryer::StandaloneDryerRegistry::instance()
                     .add_dryer(kOwner, std::move(spec), std::move(control))

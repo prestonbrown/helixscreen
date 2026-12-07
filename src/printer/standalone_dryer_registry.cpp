@@ -749,7 +749,12 @@ AmsError StandaloneDryerRegistry::start_drying(float temp_c, int duration_min, i
     if (info.start_blocked()) {
         return AmsErrorHelper::invalid_parameter("dryer reports a fault that blocks heating");
     }
-    if (!std::isfinite(temp_c) || temp_c < info.min_temp_c || temp_c > info.max_temp_c) {
+    // The dryer is sent whole degrees, so the whole value is what is checked.
+    if (!std::isfinite(temp_c) || std::fabs(temp_c) > 1000.0f) {
+        return AmsErrorHelper::invalid_parameter("temperature is not a usable number");
+    }
+    const int temp = static_cast<int>(std::lround(temp_c));
+    if (static_cast<float>(temp) < info.min_temp_c || static_cast<float>(temp) > info.max_temp_c) {
         return AmsErrorHelper::invalid_parameter("temperature is outside the dryer's range");
     }
     if (duration_min < info.min_duration_min || duration_min > info.max_duration_min) {
@@ -761,12 +766,12 @@ AmsError StandaloneDryerRegistry::start_drying(float temp_c, int duration_min, i
     if (!start) {
         return AmsErrorHelper::not_supported("Drying");
     }
-    AmsError result = start(zone_id, temp_c, duration_min);
+    AmsError result = start(zone_id, temp, duration_min);
     if (result.success()) {
         for (auto& d : dryers_) {
             for (auto& z : d.zones) {
                 if (z.handle == unit) {
-                    z.sent_target_c = temp_c;
+                    z.sent_target_c = static_cast<float>(temp);
                     z.sent_duration_min = duration_min;
                     notify_changed();
                     return result;

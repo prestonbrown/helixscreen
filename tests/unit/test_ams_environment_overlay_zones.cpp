@@ -759,8 +759,8 @@ struct StandaloneRig {
         spec.keep_dry_off_stops_cycle = keep_dry && off_stops_cycle;
         spec.zones = {{"a", "Chamber A"}, {"b", "Chamber B"}};
         standalone_dryer::DryerControl control;
-        control.start = [this](const std::string& zone, float temp_c, int minutes) {
-            starts.push_back({zone, temp_c, minutes});
+        control.start = [this](const std::string& zone, int temp_c, int minutes) {
+            starts.push_back({zone, static_cast<float>(temp_c), minutes});
             return AmsErrorHelper::success();
         };
         control.stop = [](const std::string&) { return AmsErrorHelper::success(); };

@@ -393,7 +393,7 @@ struct StandaloneDryerScope {
         spec.limits = {45.0f, 85.0f, 60, 2880};
         spec.zones = {{"a", "Chamber A"}, {"b", "Chamber B"}};
         standalone_dryer::DryerControl control;
-        control.start = [](const std::string&, float, int) { return AmsErrorHelper::success(); };
+        control.start = [](const std::string&, int, int) { return AmsErrorHelper::success(); };
         control.stop = [](const std::string&) { return AmsErrorHelper::success(); };
         return standalone_dryer::StandaloneDryerRegistry::instance().add_dryer(
             kOwner, std::move(spec), std::move(control));

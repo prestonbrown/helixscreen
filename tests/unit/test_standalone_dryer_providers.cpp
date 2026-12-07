@@ -196,7 +196,7 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
     REQUIRE(c.stop);
     REQUIRE(c.set_keep_dry);
 
-    CHECK(c.start("b", 55.0f, 480).success());
+    CHECK(c.start("b", 55, 480).success());
     CHECK(c.stop("a").success());
     CHECK(c.set_keep_dry("a", false).success());
     REQUIRE(sent.size() == 3);
@@ -204,7 +204,12 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
     CHECK(sent[1] == "VDS_STOP CHAMBER=A");
     CHECK(sent[2] == "VDS_AUTO_DEHUMIDIFY CHAMBER=A ENABLE=0");
 
-    CHECK_FALSE(c.start("c", 55.0f, 480).success());
+    CHECK_FALSE(c.start("c", 55, 480).success());
+    // The row refuses on its own what no dryer takes.
+    CHECK_FALSE(c.start("a", 0, 480).success());
+    CHECK_FALSE(c.start("a", 121, 480).success());
+    CHECK_FALSE(c.start("a", 55, 0).success());
+    CHECK_FALSE(c.start("a", 55, 2881).success());
     CHECK(sent.size() == 3);
 }
 

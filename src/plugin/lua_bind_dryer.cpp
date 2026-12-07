@@ -400,10 +400,10 @@ AmsError run_callback(LuaRuntime* rt, const LifetimeToken& token, int ref,
 sd::DryerControl make_control(LuaRuntime* rt, const DryerEntry& e) {
     LifetimeToken token = rt->token();
     sd::DryerControl c;
-    c.start = [rt, token, ref = e.start_ref](const std::string& zone, float temp_c, int minutes) {
+    c.start = [rt, token, ref = e.start_ref](const std::string& zone, int temp_c, int minutes) {
         return run_callback(rt, token, ref, [zone, temp_c, minutes](lua_State* co) {
             lua_pushlstring(co, zone.data(), zone.size());
-            lua_pushinteger(co, std::lround(temp_c));
+            lua_pushinteger(co, temp_c);
             lua_pushinteger(co, minutes);
             return 3;
         });

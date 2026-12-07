@@ -221,7 +221,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the sink's control.start runs the Lua start w
     Rig r;
     REQUIRE(r.b.t.run(register_lua()));
     auto& control = r.sink.dryers["vds"].control;
-    CHECK(control.start("a", 54.6f, 480).success());
+    CHECK(control.start("a", 55, 480).success());
     CHECK(r.b.t.global("started") == "a/55/480");
     CHECK(control.stop("b").success());
     CHECK(r.b.t.global("stopped") == "b");
@@ -243,13 +243,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "a start callback that raises three times faul
         })
     )"));
     auto control = r.sink.dryers["bad"].control;
-    control.start("a", 50.0f, 60);
-    control.start("a", 50.0f, 60);
+    control.start("a", 50, 60);
+    control.start("a", 50, 60);
     CHECK_FALSE(r.b.t.rt->faulted());
-    control.start("a", 50.0f, 60);
+    control.start("a", 50, 60);
     CHECK(r.b.t.rt->faulted());
     // A faulted runtime refuses further entries; the held closure says so.
-    CHECK_FALSE(control.start("a", 50.0f, 60).success());
+    CHECK_FALSE(control.start("a", 50, 60).success());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime drops the owner and disarms held closures",
@@ -263,7 +263,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime drops the owner and disar
     REQUIRE(sink.removed_owners.size() == 1);
     CHECK(sink.removed_owners[0] == "plugin:test-plugin");
     // The runtime is gone: the closure refuses instead of entering it.
-    CHECK_FALSE(held.start("a", 55.0f, 480).success());
+    CHECK_FALSE(held.start("a", 55, 480).success());
     CHECK_FALSE(held.stop("a").success());
     CHECK_FALSE(held.set_keep_dry("a", false).success());
 }

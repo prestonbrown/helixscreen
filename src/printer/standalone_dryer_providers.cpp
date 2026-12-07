@@ -317,8 +317,14 @@ DryerControl native_control(const std::string& dryer_id,
         send(script);
         return AmsErrorHelper::success();
     };
-    control.start = [p, emit](const std::string& zone, float temp_c, int minutes) {
-        return emit(p->start_gcode(zone, static_cast<int>(std::lround(temp_c)), minutes));
+    control.start = [p, emit](const std::string& zone, int temp_c, int minutes) {
+        // Public entry: whatever the caller validated, a heater never gets a value outside
+        // what any dryer here takes.
+        if (temp_c <= 0 || temp_c > static_cast<int>(kHostMaxTempC) || minutes < 1 ||
+            minutes > kHostMaxMinutes) {
+            return AmsErrorHelper::invalid_parameter("start is outside what a dryer takes");
+        }
+        return emit(p->start_gcode(zone, temp_c, minutes));
     };
     control.stop = [p, emit](const std::string& zone) { return emit(p->stop_gcode(zone)); };
     if (p->keep_dry_gcode != nullptr) {

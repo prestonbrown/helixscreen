@@ -98,7 +98,7 @@ struct DryerReading {
 /// the dryer's next reading is what confirms it. set_keep_dry is empty unless the
 /// spec claims supports_keep_dry.
 struct DryerControl {
-    std::function<AmsError(const std::string& zone_id, float temp_c, int minutes)> start;
+    std::function<AmsError(const std::string& zone_id, int temp_c, int minutes)> start;
     std::function<AmsError(const std::string& zone_id)> stop;
     std::function<AmsError(const std::string& zone_id, bool on)> set_keep_dry;
 };
