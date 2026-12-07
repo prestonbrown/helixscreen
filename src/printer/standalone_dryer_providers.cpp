@@ -287,12 +287,9 @@ bool handles_object(std::string_view klipper_object) {
                        [&](const Provider& p) { return klipper_object == p.object; });
 }
 
-std::vector<std::string> command_tokens() {
-    std::vector<std::string> out;
-    for (const auto& p : providers()) {
-        out.insert(out.end(), p.command_tokens.begin(), p.command_tokens.end());
-    }
-    return out;
+std::vector<std::string> command_tokens(const std::string& dryer_id) {
+    const Provider* p = provider_by_id(dryer_id);
+    return p ? p->command_tokens : std::vector<std::string>{};
 }
 
 std::vector<DryerSpec> native_dryers(const PrinterDiscovery& hw) {

@@ -600,7 +600,7 @@ which, and a surface asks `zone_host_of(zone)` instead of the backend.
 - A dryer that reports only time left gets a progress ring only for a cycle the registry saw
   begin (`next_chamber_cycle()`), or from the duration a start sent through it recorded.
 - Native dryers' commands are allowed through the spool latch's G-code allowlist
-  (`standalone_dryer::command_tokens()`), since a dryer beside the printer is not on the bed.
+  (`StandaloneDryerRegistry::native_command_tokens()`, only for the rows this printer matched), since a dryer beside the printer is not on the bed.
 
 ## Boundaries
 

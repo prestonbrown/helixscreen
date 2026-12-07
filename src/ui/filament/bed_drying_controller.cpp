@@ -23,7 +23,7 @@
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"
-#include "standalone_dryer_providers.h"
+#include "standalone_dryer.h"
 #include "temperature_controller.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -254,14 +254,15 @@ BedDryingController::State BedDryingController::state() const {
 }
 
 void BedDryingController::set_latch(bool on) {
-    // A standalone dryer sits beside the printer, not on the bed, so its commands
-    // pass the latch along with the chamber appliance's.
+    // A standalone dryer sits beside the printer, not on the bed, so the commands of the
+    // ones this printer has pass the latch along with the chamber appliance's.
     std::vector<std::string> tokens;
     if (on) {
         if (tc_) {
             tokens = tc_->chamber_dryer_tokens();
         }
-        const auto standalone = standalone_dryer::command_tokens();
+        const auto standalone =
+            standalone_dryer::StandaloneDryerRegistry::instance().native_command_tokens();
         tokens.insert(tokens.end(), standalone.begin(), standalone.end());
     }
     state_.print_state().set_spool_latch(on, std::move(tokens));

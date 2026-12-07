@@ -302,6 +302,17 @@ bool StandaloneDryerRegistry::empty() const {
     return dryers_.empty();
 }
 
+std::vector<std::string> StandaloneDryerRegistry::native_command_tokens() const {
+    std::vector<std::string> out;
+    for (const auto& d : dryers_) {
+        if (d.owner == kNativeOwner) {
+            const auto tokens = command_tokens(d.spec.id);
+            out.insert(out.end(), tokens.begin(), tokens.end());
+        }
+    }
+    return out;
+}
+
 namespace {
 
 /// What changed in @p z when @p r was merged, and the cycle bookkeeping that follows.

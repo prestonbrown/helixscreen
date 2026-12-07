@@ -208,9 +208,25 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
 }
 
 TEST_CASE("The latch tokens name every command a row sends", "[standalone_dryer][providers]") {
-    const auto tokens = command_tokens();
+    const auto tokens = command_tokens("ff_vds");
     for (const char* t : {"VDS_DRY", "VDS_STOP", "VDS_AUTO_DEHUMIDIFY"}) {
         INFO(t);
         CHECK(std::find(tokens.begin(), tokens.end(), t) != tokens.end());
     }
+    CHECK(command_tokens("nothing").empty());
+}
+
+TEST_CASE("The registry offers latch tokens only for the native dryers this printer has",
+          "[standalone_dryer][providers]") {
+    auto& reg = StandaloneDryerRegistry::instance();
+    PrinterDiscovery plain;
+    plain.set_printer_objects({"toolhead"});
+    reg.on_discovery(plain);
+    CHECK(reg.native_command_tokens().empty());
+
+    reg.on_discovery(discovery_with_vds());
+    CHECK(reg.native_command_tokens().size() == 3);
+
+    reg.reset_printer_scope();
+    CHECK(reg.native_command_tokens().empty());
 }

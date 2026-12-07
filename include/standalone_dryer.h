@@ -164,6 +164,10 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
 
     [[nodiscard]] bool empty() const;
 
+    /// Command tokens of the native dryers registered now, for the spool latch's
+    /// allowlist; empty when this printer has none.
+    [[nodiscard]] std::vector<std::string> native_command_tokens() const;
+
     // IZoneHost
     [[nodiscard]] printer::ZoneHostKind kind() const override {
         return printer::ZoneHostKind::Standalone;

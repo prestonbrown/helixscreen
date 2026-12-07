@@ -26,8 +26,9 @@ namespace helix::standalone_dryer {
 /// Whether any row reads @p klipper_object, whatever printer is connected.
 [[nodiscard]] bool handles_object(std::string_view klipper_object);
 
-/// First tokens of every command a row sends, upper case, for send-layer allowlists.
-[[nodiscard]] std::vector<std::string> command_tokens();
+/// First tokens of every command native dryer @p dryer_id sends, upper case, for
+/// send-layer allowlists; empty for an id no row owns.
+[[nodiscard]] std::vector<std::string> command_tokens(const std::string& dryer_id);
 
 /// The dryers this printer's matched rows provide, ready to register.
 [[nodiscard]] std::vector<DryerSpec> native_dryers(const PrinterDiscovery& hw);
