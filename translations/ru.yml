@@ -4013,6 +4013,7 @@ translations:
   : "Плагин не отвечает после перезапуска.\nВозможно, ему нужно больше времени для загрузки."
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: Плагин удалён. Конфигурационный файл требует внимания - подробности смотрите в журнале HelixScreen.
   Plugin uninstalled successfully.: Плагин успешно удалён.
+  'Plugin: %s': 'Плагин: %s'
   Plugins: Плагины
   Point camera at QR code on spool: Наведите камеру на QR-код на катушке
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · звук двигателя V10 от Edvvc (CC BY-SA 3.0)'

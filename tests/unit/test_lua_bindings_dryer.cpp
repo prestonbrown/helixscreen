@@ -8,6 +8,7 @@
 #include "../test_helpers/plugin_test_support.h"
 #include "lua_bindings.h"
 #include "standalone_dryer.h"
+#include "utf8_validation.h"
 
 #include <cmath>
 #include <map>
@@ -118,6 +119,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.register hands the sink the owner
     CHECK(s.spec.supports_keep_dry);
     CHECK(s.spec.keep_dry_off_stops_cycle);
     CHECK(static_cast<bool>(s.control.set_keep_dry));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a long manifest name with a newline still registers",
+                 "[plugin][lua_bindings_dryer]") {
+    Rig r;
+    // 2-byte characters, so the cut has to land on a boundary, plus a control character.
+    std::string name = "Dry\n";
+    while (name.size() < 200)
+        name += "\xC3\xA9";
+    r.b.manifest.name = name;
+    REQUIRE(r.b.t.run(register_lua()));
+    REQUIRE(r.sink.dryers.count("vds") == 1);
+    const std::string& note = r.sink.dryers["vds"].spec.source_note;
+    CHECK(note.rfind("Plugin: Dry", 0) == 0);
+    CHECK(note.find('\n') == std::string::npos);
+    CHECK(note.size() <= sd::kMaxHintBytes);
+    CHECK(helix::text_io::is_valid_utf8(note));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.register ignores a source_note from the plugin",

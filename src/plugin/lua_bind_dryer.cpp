@@ -10,9 +10,13 @@
 
 #include "lua_bindings.h"
 #include "standalone_dryer.h"
+#include "utf8_validation.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
+#include <lvgl.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -87,7 +91,7 @@ void require_table(lua_State* L, int idx, const char* what) {
         luaL_error(L, "%s must be a table", what);
 }
 
-std::string read_string(lua_State* L, int idx, const char* what) {
+std::string lua_string_arg(lua_State* L, int idx, const char* what) {
     if (lua_type(L, idx) != LUA_TSTRING)
         luaL_error(L, "%s must be a string", what);
     size_t len = 0;
@@ -95,13 +99,13 @@ std::string read_string(lua_State* L, int idx, const char* what) {
     return std::string(s, len);
 }
 
-bool read_bool(lua_State* L, int idx, const char* what) {
+bool lua_bool_arg(lua_State* L, int idx, const char* what) {
     if (!lua_isboolean(L, idx))
         luaL_error(L, "%s must be a boolean", what);
     return lua_toboolean(L, idx) != 0;
 }
 
-double read_number(lua_State* L, int idx, const char* what) {
+double lua_number_arg(lua_State* L, int idx, const char* what) {
     if (lua_type(L, idx) != LUA_TNUMBER)
         luaL_error(L, "%s must be a number", what);
     const double v = lua_tonumber(L, idx);
@@ -112,11 +116,42 @@ double read_number(lua_State* L, int idx, const char* what) {
 
 /// Whole numbers only reach the registry; a fraction rounds, a value far outside any
 /// dryer's range is refused here so the cast cannot overflow.
-int read_int(lua_State* L, int idx, const char* what) {
-    const double v = read_number(L, idx, what);
+int lua_int_arg(lua_State* L, int idx, const char* what) {
+    const double v = lua_number_arg(L, idx, what);
     if (std::fabs(v) > kMaxIntegerInput)
         luaL_error(L, "%s is out of range", what);
     return static_cast<int>(std::lround(v));
+}
+
+/// "Plugin: <name>" for the box screen. The manifest name is plugin-controlled text, so it is
+/// stripped of control characters and cut at a UTF-8 boundary until the whole note fits what
+/// the registry accepts; a name that is not valid UTF-8 falls back to the plugin id.
+std::string plugin_source_note(const Manifest& manifest) {
+    const char* fmt = lv_tr("Plugin: %s");
+    const int overhead = std::snprintf(nullptr, 0, fmt, "");
+    const size_t budget = overhead >= 0 && static_cast<size_t>(overhead) < sd::kMaxHintBytes
+                              ? sd::kMaxHintBytes - static_cast<size_t>(overhead)
+                              : 0;
+    std::string name = text_io::is_valid_utf8(manifest.name) ? manifest.name : manifest.id;
+    name.erase(std::remove_if(name.begin(), name.end(),
+                              [](char c) {
+                                  const auto u = static_cast<unsigned char>(c);
+                                  return u < 0x20 || u == 0x7f;
+                              }),
+               name.end());
+    if (name.size() > budget) {
+        size_t cut = budget;
+        while (cut > 0 && (static_cast<unsigned char>(name[cut]) & 0xC0) == 0x80)
+            --cut;
+        name.resize(cut);
+    }
+    const int len = std::snprintf(nullptr, 0, fmt, name.c_str());
+    if (len < 0)
+        return {};
+    std::string note(static_cast<size_t>(len) + 1, '\0');
+    std::snprintf(note.data(), note.size(), fmt, name.c_str());
+    note.resize(static_cast<size_t>(len));
+    return note;
 }
 
 /// Length of the sequence at `idx`, raising when it is longer than `max`.
@@ -134,16 +169,16 @@ sd::Limits read_limits(lua_State* L, int idx) {
     bool seen[4] = {false, false, false, false};
     for_each_field(L, idx, "limits", [&](const std::string& key) {
         if (key == "min_temp") {
-            lim.min_temp_c = static_cast<float>(read_number(L, -1, "limits.min_temp"));
+            lim.min_temp_c = static_cast<float>(lua_number_arg(L, -1, "limits.min_temp"));
             seen[0] = true;
         } else if (key == "max_temp") {
-            lim.max_temp_c = static_cast<float>(read_number(L, -1, "limits.max_temp"));
+            lim.max_temp_c = static_cast<float>(lua_number_arg(L, -1, "limits.max_temp"));
             seen[1] = true;
         } else if (key == "min_minutes") {
-            lim.min_minutes = read_int(L, -1, "limits.min_minutes");
+            lim.min_minutes = lua_int_arg(L, -1, "limits.min_minutes");
             seen[2] = true;
         } else if (key == "max_minutes") {
-            lim.max_minutes = read_int(L, -1, "limits.max_minutes");
+            lim.max_minutes = lua_int_arg(L, -1, "limits.max_minutes");
             seen[3] = true;
         } else {
             unknown_key(L, "limits", key);
@@ -166,10 +201,10 @@ std::vector<sd::ZoneSpec> read_zone_specs(lua_State* L, int idx) {
         bool has_id = false;
         for_each_field(L, -1, "zones entry", [&](const std::string& key) {
             if (key == "id") {
-                z.id = read_string(L, -1, "zone id");
+                z.id = lua_string_arg(L, -1, "zone id");
                 has_id = true;
             } else if (key == "label") {
-                z.label = read_string(L, -1, "zone label");
+                z.label = lua_string_arg(L, -1, "zone label");
             } else {
                 unknown_key(L, "zones entry", key);
             }
@@ -194,13 +229,13 @@ std::vector<DryingPreset> read_presets(lua_State* L, int idx) {
         bool seen[3] = {false, false, false};
         for_each_field(L, -1, "presets entry", [&](const std::string& key) {
             if (key == "name") {
-                p.name = read_string(L, -1, "preset name");
+                p.name = lua_string_arg(L, -1, "preset name");
                 seen[0] = true;
             } else if (key == "temp") {
-                p.temp_c = static_cast<float>(read_number(L, -1, "preset temp"));
+                p.temp_c = static_cast<float>(lua_number_arg(L, -1, "preset temp"));
                 seen[1] = true;
             } else if (key == "minutes") {
-                p.duration_min = read_int(L, -1, "preset minutes");
+                p.duration_min = lua_int_arg(L, -1, "preset minutes");
                 seen[2] = true;
             } else {
                 unknown_key(L, "presets entry", key);
@@ -215,7 +250,7 @@ std::vector<DryingPreset> read_presets(lua_State* L, int idx) {
 }
 
 HeaterFault read_fault_name(lua_State* L, int idx) {
-    const std::string name = read_string(L, idx, "a fault name");
+    const std::string name = lua_string_arg(L, idx, "a fault name");
     if (name == "overtemp")
         return HeaterFault::Overtemp;
     if (name == "sensor")
@@ -235,7 +270,7 @@ std::optional<float> read_clearable_float(lua_State* L, int idx, const char* wha
             luaL_error(L, "%s must be a number or false", what);
         return std::numeric_limits<float>::quiet_NaN();
     }
-    return static_cast<float>(read_number(L, idx, what));
+    return static_cast<float>(lua_number_arg(L, idx, what));
 }
 
 /// A reading in whole minutes: `false` clears it to "not reported" (-1).
@@ -245,7 +280,7 @@ std::optional<int> read_clearable_minutes(lua_State* L, int idx, const char* wha
             luaL_error(L, "%s must be a number or false", what);
         return -1;
     }
-    return read_int(L, idx, what);
+    return lua_int_arg(L, idx, what);
 }
 
 void read_state(lua_State* L, int idx, sd::ZoneReading& z) {
@@ -256,7 +291,7 @@ void read_state(lua_State* L, int idx, sd::ZoneReading& z) {
         z.phase = DryingPhase::Unknown;
         return;
     }
-    const std::string s = read_string(L, idx, "zone state");
+    const std::string s = lua_string_arg(L, idx, "zone state");
     if (s == "idle") {
         z.active = false;
         z.phase = DryingPhase::Unknown;
@@ -291,7 +326,7 @@ sd::ZoneReading read_zone_reading(lua_State* L, int idx) {
         } else if (key == "state") {
             read_state(L, -1, z);
         } else if (key == "keep_dry") {
-            z.keep_dry = read_bool(L, -1, "keep_dry");
+            z.keep_dry = lua_bool_arg(L, -1, "keep_dry");
         } else if (key == "faults") {
             std::vector<HeaterFault> faults;
             if (!lua_isboolean(L, -1) || lua_toboolean(L, -1)) {
@@ -317,16 +352,16 @@ sd::DryerReading read_reading(lua_State* L, int idx) {
     sd::DryerReading r;
     for_each_field(L, idx, "update", [&](const std::string& key) {
         if (key == "offline") {
-            r.offline = read_bool(L, -1, "offline");
+            r.offline = lua_bool_arg(L, -1, "offline");
         } else if (key == "hint") {
             if (lua_isboolean(L, -1) && !lua_toboolean(L, -1))
                 r.setup_hint = std::string();
             else
-                r.setup_hint = read_string(L, -1, "hint");
+                r.setup_hint = lua_string_arg(L, -1, "hint");
         } else if (key == "max_temp") {
-            r.max_temp_c = static_cast<float>(read_number(L, -1, "max_temp"));
+            r.max_temp_c = static_cast<float>(lua_number_arg(L, -1, "max_temp"));
         } else if (key == "max_minutes") {
-            r.max_minutes = read_int(L, -1, "max_minutes");
+            r.max_minutes = lua_int_arg(L, -1, "max_minutes");
         } else if (key == "presets") {
             r.presets = read_presets(L, lua_gettop(L));
         } else if (key == "zones") {
@@ -410,7 +445,7 @@ void release_entry(LuaRuntime& rt, DryerEntry& e) {
 
 int dryer_native(lua_State* L) {
     sd::IStandaloneDryerSink& sink = sink_of(L);
-    const std::string object = read_string(L, 1, "helix.dryer.native: object");
+    const std::string object = lua_string_arg(L, 1, "helix.dryer.native: object");
     bool printable = !object.empty() && object.size() <= kMaxNativeObjectBytes;
     for (unsigned char c : object)
         printable = printable && c >= 0x20 && c < 0x7f;
@@ -430,7 +465,7 @@ int dryer_register(lua_State* L) {
 
     sd::DryerSpec spec;
     // The host names the owner; a plugin never supplies source_note.
-    spec.source_note = "Plugin: " + ctx.manifest.name;
+    spec.source_note = plugin_source_note(ctx.manifest);
     DryerEntry entry;
     bool has_limits = false, has_zones = false, has_keep_dry = false;
 
@@ -447,9 +482,9 @@ int dryer_register(lua_State* L) {
 
     for_each_field(L, 1, "helix.dryer.register", [&](const std::string& key) {
         if (key == "id") {
-            spec.id = read_string(L, -1, "id");
+            spec.id = lua_string_arg(L, -1, "id");
         } else if (key == "name") {
-            spec.name = read_string(L, -1, "name");
+            spec.name = lua_string_arg(L, -1, "name");
         } else if (key == "limits") {
             spec.limits = read_limits(L, -1);
             has_limits = true;
@@ -464,7 +499,7 @@ int dryer_register(lua_State* L) {
             has_keep_dry = true;
             for_each_field(L, -1, "keep_dry", [&](const std::string& k) {
                 if (k == "off_stops_cycle")
-                    spec.keep_dry_off_stops_cycle = read_bool(L, -1, "keep_dry.off_stops_cycle");
+                    spec.keep_dry_off_stops_cycle = lua_bool_arg(L, -1, "keep_dry.off_stops_cycle");
                 else
                     unknown_key(L, "keep_dry", k);
             });
