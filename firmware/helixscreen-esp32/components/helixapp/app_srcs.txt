@@ -298,6 +298,7 @@ src/printer/file_analysis.cpp
 src/printer/fit_check.cpp
 src/printer/helix_plugin_features.cpp
 src/printer/vendor_state_push.cpp
+src/printer/companion_status_publisher.cpp
 src/printer/printer_event_journal.cpp
 src/printer/printer_pending_restore.cpp
 src/printer/printer_print_state.cpp
