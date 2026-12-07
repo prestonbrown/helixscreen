@@ -103,7 +103,7 @@ TEST_CASE("a coach run on the mock steps the offset strip by strip and restores 
 
     REQUIRE(rig.mock.gcode_script("SET_GCODE_OFFSET Z=0.1") == 0);
     rig.reports.clear();
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 100));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 100));
     REQUIRE(rig.mock.impl().start_print_internal(upload_filename()));
     rig.session.on_print_started();
 

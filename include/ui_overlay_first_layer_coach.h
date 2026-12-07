@@ -224,6 +224,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     std::optional<helix::coach::Pass> next_pass_;
     /// The clamped pass the run prints, and the offset it is relative to.
     helix::coach::Pass run_pass_;
+    /// The run's strip height, which bounds how far its passes reach down.
+    float run_layer_mm_ = 0.2f;
     std::optional<helix::coach::Refinement> refinement_;
     int judged_ = 0;
     bool saw_printing_ = false;

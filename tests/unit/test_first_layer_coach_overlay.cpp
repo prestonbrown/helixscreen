@@ -106,7 +106,7 @@ TEST_CASE_METHOD(CoachFixture,
                  "a coach run steps the offset per strip, backs off at once, and is judged",
                  "[first_layer_coach][flc_overlay]") {
     report_offset(0.0);
-    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
     printing();
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RUNNING);
 
@@ -152,7 +152,7 @@ TEST_CASE_METHOD(CoachFixture,
 TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start height",
                  "[first_layer_coach][flc_overlay]") {
     report_offset(0.0);
-    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
     printing();
     strip(1);
     strip(2);
@@ -209,7 +209,7 @@ TEST_CASE_METHOD(ShownCoachFixture,
                  "[first_layer_coach][flc_overlay]") {
     REQUIRE(overlay.show(lv_screen_active()));
     settle();
-    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
     status(
         {{"print_stats", {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
     overlay.on_gcode_line_for_test("echo: helix_coach:strip=1/6");

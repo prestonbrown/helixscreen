@@ -914,8 +914,22 @@ ready and finish lines, the flow hold, the prime line, `is_tuner_print`) is
 `include/tuning_test_print.h`.
 
 **The pass.** The one question picks it, relative to the offset in effect, highest strip
-first so the riskiest prints last: About right +0.050 to -0.075 in 0.025 steps, Too high
-0 to -0.250, Too low +0.250 to 0 (0.05 steps), Not sure +0.200 to -0.200 (0.08).
+first so the riskiest prints last. The table: About right +0.050 to -0.075 in 0.025 steps,
+Too high 0 to -0.250, Too low +0.250 to 0 (0.05 steps), Not sure +0.200 to -0.200 (0.08).
+How far a pass may reach below the start follows the strip's layer height
+(`drop_limit_microns()`, the one rule): a strip lower than its own height under a good
+first layer drives the nozzle into the bed. About right and Not sure reach at most 0.75
+layer; Too high, where the user has said the nozzle is too high, up to 0.25 mm but no more
+than 1.25 layer; Too low never goes below the start. A pass that would reach further is
+scaled down whole, steps and all, so it keeps six strips:
+
+| Layer (nozzle) | About right | Not sure | Too high |
+|---|---|---|---|
+| 0.2 mm (0.4) | +0.050 to -0.075, 0.025 | +0.150 to -0.150, 0.06 | 0 to -0.250, 0.05 |
+| 0.1 mm (0.2) | +0.050 to -0.075, 0.025 | +0.075 to -0.075, 0.03 | 0 to -0.125, 0.025 |
+| 0.3 mm (0.6) | the table | the table | the table |
+
+A shift down after a pick at the bottom reaches no further than Too high's limit.
 `clamp_pass()` keeps every strip no more than 0.25 mm under the start and inside the Z
 axis (`offset_limits()`: the first layer stays above `position_min`, the travels under
 `position_max`); strips the clamp lands on one offset print once, so a pass can have fewer

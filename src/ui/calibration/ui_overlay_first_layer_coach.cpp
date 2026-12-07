@@ -390,10 +390,11 @@ void FirstLayerCoachOverlay::begin_upload() {
         return;
     }
     auto params = build_params();
+    run_layer_mm_ = helix::coach::layer_height_mm(params);
     const int start = helix::zoffset::displayed_z_offset_microns(get_printer_state());
     const auto limits = current_limits(params);
-    run_pass_ = helix::coach::clamp_pass(next_pass_.value_or(helix::coach::pass_for(answer_)),
-                                         start, limits);
+    run_pass_ = helix::coach::clamp_pass(
+        next_pass_.value_or(helix::coach::pass_for(answer_, run_layer_mm_)), start, limits);
     next_pass_.reset();
     if (run_pass_.relative_microns.empty()) {
         fail_start(lv_tr("This printer's Z limits leave no room for the test strips."));
@@ -800,7 +801,7 @@ void FirstLayerCoachOverlay::pick() {
     if (stage_ != JUDGE || !session_.pick_strip(judged_)) {
         return;
     }
-    refinement_ = helix::coach::refine(run_pass_, judged_);
+    refinement_ = helix::coach::refine(run_pass_, judged_, run_layer_mm_);
     show_result();
 }
 

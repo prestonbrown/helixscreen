@@ -77,18 +77,60 @@ StripLayout strips_layout(const PrintParams& p, double length, double strip_w) {
 
 } // namespace
 
-Pass pass_for(Answer answer) {
+int drop_limit_microns(Answer answer, float layer_height_mm) {
+    const double layer_microns = static_cast<double>(layer_height_mm) * 1000.0;
     switch (answer) {
     case Answer::TooHigh:
-        return make_pass(50, 0, kStripCount);
+        return std::min(kMaxDropMicrons, static_cast<int>(std::lround(1.25 * layer_microns)));
     case Answer::TooLow:
-        return make_pass(50, 250, kStripCount);
+        return 0;
+    case Answer::AboutRight:
     case Answer::NotSure:
-        return make_pass(80, 200, kStripCount);
+    default:
+        return static_cast<int>(std::lround(0.75 * layer_microns));
+    }
+}
+
+namespace {
+
+/// @p pass scaled down whole until its lowest strip is no more than
+/// @p limit_microns under the start.
+Pass fit_drop(Pass pass, int limit_microns) {
+    int lowest = 0;
+    for (int rel : pass.relative_microns) {
+        lowest = std::min(lowest, rel);
+    }
+    if (-lowest <= limit_microns || lowest == 0) {
+        return pass;
+    }
+    const double factor = static_cast<double>(std::max(0, limit_microns)) / -lowest;
+    for (int& rel : pass.relative_microns) {
+        rel = static_cast<int>(std::lround(rel * factor));
+    }
+    pass.step_microns = static_cast<int>(std::lround(pass.step_microns * factor));
+    return pass;
+}
+
+} // namespace
+
+Pass pass_for(Answer answer, float layer_height_mm) {
+    Pass table;
+    switch (answer) {
+    case Answer::TooHigh:
+        table = make_pass(50, 0, kStripCount);
+        break;
+    case Answer::TooLow:
+        table = make_pass(50, 250, kStripCount);
+        break;
+    case Answer::NotSure:
+        table = make_pass(80, 200, kStripCount);
+        break;
     case Answer::AboutRight:
     default:
-        return make_pass(kFineStepMicrons, 50, kStripCount);
+        table = make_pass(kFineStepMicrons, 50, kStripCount);
+        break;
     }
+    return fit_drop(table, drop_limit_microns(answer, layer_height_mm));
 }
 
 OffsetBounds offset_bounds(int start_microns, const OffsetLimits& limits) {
@@ -120,7 +162,7 @@ Pass clamp_pass(const Pass& pass, int start_microns, const OffsetLimits& limits)
     return out;
 }
 
-Refinement refine(const Pass& previous, int chosen_strip) {
+Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm) {
     const int n = static_cast<int>(previous.relative_microns.size());
     const int step = std::max(kFineStepMicrons, previous.step_microns);
     Refinement r;
@@ -134,12 +176,13 @@ Refinement refine(const Pass& previous, int chosen_strip) {
     }
     if (chosen_strip == n - 1) {
         r.kind = NextPass::ShiftDown;
-        r.pass = make_pass(step, step, n);
+        r.pass = fit_drop(make_pass(step, step, n),
+                          drop_limit_microns(Answer::TooHigh, layer_height_mm));
         return r;
     }
     if (previous.step_microns > kFineStepMicrons) {
         r.kind = NextPass::Fine;
-        r.pass = pass_for(Answer::AboutRight);
+        r.pass = pass_for(Answer::AboutRight, layer_height_mm);
     }
     return r;
 }

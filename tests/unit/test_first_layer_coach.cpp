@@ -37,21 +37,43 @@ struct Rig {
 
 } // namespace
 
-TEST_CASE("each starting answer prints its pass highest first", "[first_layer_coach]") {
-    CHECK(pass_for(Answer::AboutRight).relative_microns ==
+TEST_CASE("each starting answer prints its pass highest first, reaching down with the layer",
+          "[first_layer_coach]") {
+    // 0.2 mm layers, a 0.4 nozzle: Not sure reaches 0.75 layer below the start.
+    CHECK(pass_for(Answer::AboutRight, 0.2f).relative_microns ==
           std::vector<int>{50, 25, 0, -25, -50, -75});
-    CHECK(pass_for(Answer::TooHigh).relative_microns ==
+    CHECK(pass_for(Answer::TooHigh, 0.2f).relative_microns ==
           std::vector<int>{0, -50, -100, -150, -200, -250});
-    CHECK(pass_for(Answer::TooLow).relative_microns == std::vector<int>{250, 200, 150, 100, 50, 0});
-    CHECK(pass_for(Answer::NotSure).relative_microns ==
-          std::vector<int>{200, 120, 40, -40, -120, -200});
+    CHECK(pass_for(Answer::TooLow, 0.2f).relative_microns ==
+          std::vector<int>{250, 200, 150, 100, 50, 0});
+    CHECK(pass_for(Answer::NotSure, 0.2f).relative_microns ==
+          std::vector<int>{150, 90, 30, -30, -90, -150});
+    CHECK(pass_for(Answer::NotSure, 0.2f).step_microns == 60);
+
+    SECTION("0.1 mm layers, a 0.2 nozzle: every pass that goes down reaches less") {
+        CHECK(pass_for(Answer::AboutRight, 0.1f).relative_microns ==
+              std::vector<int>{50, 25, 0, -25, -50, -75});
+        CHECK(pass_for(Answer::NotSure, 0.1f).relative_microns ==
+              std::vector<int>{75, 45, 15, -15, -45, -75});
+        // Too high keeps its six strips, in smaller steps, to 1.25 layer.
+        CHECK(pass_for(Answer::TooHigh, 0.1f).relative_microns ==
+              std::vector<int>{0, -25, -50, -75, -100, -125});
+        CHECK(pass_for(Answer::TooHigh, 0.1f).step_microns == 25);
+        CHECK(pass_for(Answer::TooLow, 0.1f).relative_microns ==
+              std::vector<int>{250, 200, 150, 100, 50, 0});
+        // A shift down after a pick at the bottom stays within Too high's reach.
+        const Refinement down = refine(Pass{50, {0, -50, -100, -150, -200, -250}}, 5, 0.1f);
+        REQUIRE(down.kind == NextPass::ShiftDown);
+        CHECK(down.pass.relative_microns.back() == -125);
+    }
 }
 
 TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits",
           "[first_layer_coach]") {
     // The Z axis lets the offset go no lower than -0.10: the bottom strips
     // collapse onto that floor and print once.
-    const Pass low = clamp_pass(pass_for(Answer::TooHigh), 0, OffsetLimits{-100, std::nullopt});
+    const Pass low =
+        clamp_pass(pass_for(Answer::TooHigh, 0.2f), 0, OffsetLimits{-100, std::nullopt});
     CHECK(low.relative_microns == std::vector<int>{0, -50, -100});
 
     // A wider pass than the drop limit allows stops at start - 0.25.
@@ -59,29 +81,29 @@ TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits
     CHECK(clamp_pass(wide, 500, {}).relative_microns == std::vector<int>{100, 0, -100, -200, -250});
 
     // The ceiling caps the strips from above.
-    CHECK(
-        clamp_pass(pass_for(Answer::TooLow), 0, OffsetLimits{std::nullopt, 120}).relative_microns ==
-        std::vector<int>{120, 100, 50, 0});
+    CHECK(clamp_pass(pass_for(Answer::TooLow, 0.2f), 0, OffsetLimits{std::nullopt, 120})
+              .relative_microns == std::vector<int>{120, 100, 50, 0});
 
     // Limits that leave no room give no strips.
-    CHECK(clamp_pass(pass_for(Answer::TooLow), 0, OffsetLimits{300, 100}).relative_microns.empty());
+    CHECK(clamp_pass(pass_for(Answer::TooLow, 0.2f), 0, OffsetLimits{300, 100})
+              .relative_microns.empty());
 }
 
 TEST_CASE("refining offers a fine pass, a shift at either end, or nothing", "[first_layer_coach]") {
-    const Pass coarse = pass_for(Answer::TooHigh);
-    const Refinement fine = refine(coarse, 2);
+    const Pass coarse = pass_for(Answer::TooHigh, 0.2f);
+    const Refinement fine = refine(coarse, 2, 0.2f);
     CHECK(fine.kind == NextPass::Fine);
-    CHECK(fine.pass.relative_microns == pass_for(Answer::AboutRight).relative_microns);
+    CHECK(fine.pass.relative_microns == pass_for(Answer::AboutRight, 0.2f).relative_microns);
 
-    const Refinement down = refine(coarse, 5);
+    const Refinement down = refine(coarse, 5, 0.2f);
     CHECK(down.kind == NextPass::ShiftDown);
     CHECK(down.pass.relative_microns == std::vector<int>{50, 0, -50, -100, -150, -200});
 
-    const Refinement up = refine(pass_for(Answer::AboutRight), 0);
+    const Refinement up = refine(pass_for(Answer::AboutRight, 0.2f), 0, 0.2f);
     CHECK(up.kind == NextPass::ShiftUp);
     CHECK(up.pass.relative_microns == std::vector<int>{100, 75, 50, 25, 0, -25});
 
-    CHECK(refine(pass_for(Answer::AboutRight), 3).kind == NextPass::None);
+    CHECK(refine(pass_for(Answer::AboutRight, 0.2f), 3, 0.2f).kind == NextPass::None);
 }
 
 TEST_CASE("strip markers round-trip through the response stream", "[first_layer_coach]") {
@@ -104,7 +126,7 @@ TEST_CASE("strip markers round-trip through the response stream", "[first_layer_
 
 TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach]") {
     Rig rig;
-    CHECK_FALSE(rig.session.start(pass_for(Answer::TooHigh), std::nullopt));
+    CHECK_FALSE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), std::nullopt));
     CHECK(rig.session.state() == Session::State::Idle);
     CHECK(start_refusal(std::nullopt, true, true) == Refusal::OffsetUnknown);
     CHECK(start_refusal(-120, false, true) == Refusal::NoRespond);
@@ -115,7 +137,7 @@ TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach
 TEST_CASE("each strip marker sends the step to its offset as a relative delta",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::NotSure), -100));
+    REQUIRE(rig.session.start(Pass{80, {200, 120, 40, -40, -120, -200}}, -100));
     rig.session.on_print_started();
     CHECK(rig.sent.empty()); // nothing until the first strip
     for (int s = 1; s <= 3; ++s) {
@@ -134,7 +156,7 @@ TEST_CASE("each strip marker sends the step to its offset as a relative delta",
 
 TEST_CASE("a start macro's offset becomes the run's start", "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
     rig.session.on_print_started();
     rig.session.on_offset_reported(-150); // PRINT_START applied a material offset
     CHECK(rig.session.start_microns() == -150);
@@ -148,7 +170,7 @@ TEST_CASE("a start macro's offset becomes the run's start", "[first_layer_coach]
 TEST_CASE("backing up one step stops the descent at the previous strip's offset",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
     rig.session.on_print_started();
     for (int s = 1; s <= 4; ++s) {
         rig.strip_and_echo(s);
@@ -190,7 +212,7 @@ TEST_CASE("backing up one step stops the descent at the previous strip's offset"
 TEST_CASE("back to start height returns to the start and never lowers the nozzle",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
     rig.session.on_print_started();
     for (int s = 1; s <= 3; ++s) {
         rig.strip_and_echo(s);
@@ -201,7 +223,7 @@ TEST_CASE("back to start height returns to the start and never lowers the nozzle
 
     SECTION("a pass from above holds where it is instead of dropping to the start") {
         Rig above;
-        REQUIRE(above.session.start(pass_for(Answer::TooLow), 0));
+        REQUIRE(above.session.start(pass_for(Answer::TooLow, 0.2f), 0));
         above.session.on_print_started();
         above.strip_and_echo(1);
         above.strip_and_echo(2);
@@ -217,7 +239,7 @@ TEST_CASE("back to start height returns to the start and never lowers the nozzle
 TEST_CASE("abandoning restores the start offset; back-offs outside the print do nothing",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::AboutRight), 80));
+    REQUIRE(rig.session.start(pass_for(Answer::AboutRight, 0.2f), 80));
     CHECK_FALSE(rig.session.back_up_one_step());
     rig.session.on_print_started();
     rig.strip_and_echo(1);
@@ -293,7 +315,7 @@ TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_c
 TEST_CASE("the file's own restore after the done marker is the printer's offset, not a strip's",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
     rig.session.on_print_started();
     for (int s = 1; s <= 5; ++s) {
         rig.strip_and_echo(s);
@@ -316,7 +338,7 @@ TEST_CASE("the file's own restore after the done marker is the printer's offset,
 TEST_CASE("after the print the start offset goes back until a strip is picked",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
     rig.session.on_print_started();
     for (int s = 1; s <= 3; ++s) {
         rig.strip_and_echo(s);

@@ -782,9 +782,9 @@ Load the filament you print with most, and clear the bed.
    - **About right**: six strips in small 0.025 mm steps around your current offset.
    - **Too high: lines not sticking**: six strips stepping down 0.05 mm at a time, from your current offset to 0.25 mm lower.
    - **Too low: scraped, see-through**: six strips stepping down from 0.25 mm higher to your current offset.
-   - **Not sure**: six strips from 0.2 mm higher to 0.2 mm lower.
+   - **Not sure**: six strips from 0.15 mm higher to 0.15 mm lower.
 
-   No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
+   Those are the steps for a 0.4 mm nozzle. With a smaller nozzle the strips are thinner, so the passes that go lower than your current offset go less far, in smaller steps (with a 0.2 mm nozzle, **Too high** reaches 0.125 mm lower). No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
 3. Tap **Start** and confirm **Print the first-layer test?**. The printer heats, homes and runs your start macro on its own (a few minutes).
 4. While the strips print, the screen shows a map of the strips with the one printing lit, the Z offset in effect, and what the next strip does (**Next strip: 0.05 lower**). The first strip is the highest, so the lowest prints last, nearest you.
 

@@ -64,12 +64,23 @@ struct Pass {
     std::vector<int> relative_microns;
 };
 
-/// The pass the starting answer asks for:
+/// How far below the start offset a pass for @p answer may reach, for strips
+/// @p layer_height_mm tall. A strip lower than its own height under a good
+/// first layer drives the nozzle into the bed, so the reach follows the layer:
+/// About right and Not sure reach at most 0.75 layer; Too high, where the user
+/// has said the nozzle is too high, up to kMaxDropMicrons but no more than
+/// 1.25 layer; Too low never goes below the start.
+int drop_limit_microns(Answer answer, float layer_height_mm);
+
+/// The pass the starting answer asks for, at 0.2 mm layers (a 0.4 nozzle):
 ///   AboutRight +0.050 down to -0.075, 0.025 steps
 ///   TooHigh     0     down to -0.250, 0.05 steps
 ///   TooLow     +0.250 down to  0,     0.05 steps
-///   NotSure    +0.200 down to -0.200, 0.08 steps
-Pass pass_for(Answer answer);
+///   NotSure    +0.150 down to -0.150, 0.06 steps
+/// A pass whose lowest strip would reach past drop_limit_microns() is scaled
+/// down whole, steps and all, until it does not: at 0.1 mm layers Not sure is
+/// +0.075 to -0.075 in 0.03 steps and Too high 0 to -0.125 in 0.025 steps.
+Pass pass_for(Answer answer, float layer_height_mm);
 
 /// The printer's Z limits, expressed as the offsets a run may use. nullopt
 /// where the limit is unknown.
@@ -104,10 +115,11 @@ struct Refinement {
     Pass pass;
 };
 
-/// The pass to offer after @p chosen_strip (0-based) of @p previous was picked.
-/// A shifted pass keeps the chosen offset and one step on its far side, and
-/// spends the rest of its strips beyond it.
-Refinement refine(const Pass& previous, int chosen_strip);
+/// The pass to offer after @p chosen_strip (0-based) of @p previous was picked,
+/// for strips @p layer_height_mm tall. A shifted pass keeps the chosen offset
+/// and one step on its far side, and spends the rest of its strips beyond it;
+/// shifted down it reaches no further than drop_limit_microns() allows Too high.
+Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm);
 
 // ============================================================================
 // The test print
