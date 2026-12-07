@@ -801,7 +801,8 @@ void FirstLayerCoachOverlay::pick() {
     if (stage_ != JUDGE || !session_.pick_strip(judged_)) {
         return;
     }
-    refinement_ = helix::coach::refine(run_pass_, judged_, run_layer_mm_);
+    refinement_ =
+        helix::coach::refine(run_pass_, judged_, run_layer_mm_, session_.refine_floor_microns());
     show_result();
 }
 

@@ -119,7 +119,14 @@ struct Refinement {
 /// for strips @p layer_height_mm tall. A shifted pass keeps the chosen offset
 /// and one step on its far side, and spends the rest of its strips beyond it;
 /// shifted down it reaches no further than drop_limit_microns() allows Too high.
-Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm);
+///
+/// @p floor_relative_microns is the offset the user backed off on, relative to
+/// the chosen strip's (Session::refine_floor_microns()), or nullopt when the
+/// descent ran to its end. With one, the heights below the pick were seen and
+/// rejected: no shift down is offered, and no strip of the next pass is at or
+/// under it.
+Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm,
+                  std::optional<int> floor_relative_microns = std::nullopt);
 
 // ============================================================================
 // The test print
@@ -334,6 +341,10 @@ class Session {
         return asked_;
     }
     std::optional<int> result_microns() const;
+    /// The offset the user backed off on, relative to the picked one: the
+    /// floor refine() keeps the next pass above. nullopt without a back-off or
+    /// a pick.
+    std::optional<int> refine_floor_microns() const;
     /// 0-based strip the user backed off on.
     std::optional<int> backed_off_strip() const {
         return backed_off_strip_;

@@ -162,7 +162,10 @@ Pass clamp_pass(const Pass& pass, int start_microns, const OffsetLimits& limits)
     return out;
 }
 
-Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm) {
+namespace {
+
+Refinement next_pass(const Pass& previous, int chosen_strip, float layer_height_mm,
+                     bool backed_off) {
     const int n = static_cast<int>(previous.relative_microns.size());
     const int step = std::max(kFineStepMicrons, previous.step_microns);
     Refinement r;
@@ -174,7 +177,9 @@ Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm)
         r.pass = make_pass(step, (n - 2) * step, n);
         return r;
     }
-    if (chosen_strip == n - 1) {
+    // After a back-off the heights below the pick were seen and rejected:
+    // never offer them again as a shift down.
+    if (chosen_strip == n - 1 && !backed_off) {
         r.kind = NextPass::ShiftDown;
         r.pass = fit_drop(make_pass(step, step, n),
                           drop_limit_microns(Answer::TooHigh, layer_height_mm));
@@ -183,6 +188,25 @@ Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm)
     if (previous.step_microns > kFineStepMicrons) {
         r.kind = NextPass::Fine;
         r.pass = pass_for(Answer::AboutRight, layer_height_mm);
+    }
+    return r;
+}
+
+} // namespace
+
+Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm,
+                  std::optional<int> floor_relative_microns) {
+    Refinement r =
+        next_pass(previous, chosen_strip, layer_height_mm, floor_relative_microns.has_value());
+    if (floor_relative_microns && r.kind != NextPass::None) {
+        // Every strip stays above the one the user backed off on.
+        auto& rel = r.pass.relative_microns;
+        rel.erase(std::remove_if(rel.begin(), rel.end(),
+                                 [&](int v) { return v <= *floor_relative_microns; }),
+                  rel.end());
+        if (rel.empty()) {
+            r = Refinement{};
+        }
     }
     return r;
 }
@@ -629,6 +653,14 @@ std::optional<int> Session::result_microns() const {
         return std::nullopt;
     }
     return to_microns(*r);
+}
+
+std::optional<int> Session::refine_floor_microns() const {
+    const auto result = result_microns();
+    if (!backed_off_from_ || !result) {
+        return std::nullopt;
+    }
+    return *backed_off_from_ - *result;
 }
 
 void Session::abandon() {

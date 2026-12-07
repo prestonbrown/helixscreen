@@ -353,3 +353,30 @@ TEST_CASE("after the print the start offset goes back until a strip is picked",
     REQUIRE(rig.session.pick_strip(1));
     CHECK(rig.sent.back().delta_microns == -50);
 }
+
+TEST_CASE("after a back-off the next pass never goes back down through the rejected heights",
+          "[first_layer_coach]") {
+    Rig rig;
+    const Pass coarse = pass_for(Answer::TooHigh, 0.2f);
+    REQUIRE(rig.session.start(coarse, 0));
+    rig.session.on_print_started();
+    for (int s = 1; s <= 4; ++s) {
+        rig.strip_and_echo(s);
+    }
+    REQUIRE(rig.session.back_up_one_step()); // -150 was too low; -100 holds
+    rig.session.on_offset_reported(-100);
+    rig.strip_and_echo(5);
+    rig.strip_and_echo(6);
+    rig.session.on_print_ended();
+
+    // The last strip, held at -100: a pick at the end of the pass, but no shift down.
+    REQUIRE(rig.session.pick_strip(5));
+    REQUIRE(rig.session.refine_floor_microns());
+    CHECK(*rig.session.refine_floor_microns() == -50);
+    const Refinement next = refine(coarse, 5, 0.2f, rig.session.refine_floor_microns());
+    CHECK(next.kind == NextPass::Fine);
+    CHECK(next.pass.relative_microns == std::vector<int>{50, 25, 0, -25});
+
+    // Without the back-off the same pick would shift down.
+    CHECK(refine(coarse, 5, 0.2f).kind == NextPass::ShiftDown);
+}
