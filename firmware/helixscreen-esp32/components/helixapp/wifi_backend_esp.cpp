@@ -1033,12 +1033,17 @@ class WifiBackendEsp : public WifiBackend {
         if (stored) {
             records = helix::parse_ap_avoid_records(text);
             const std::vector<helix::ApAvoidRecord> aged = helix::age_ap_avoid_records(records);
-            if (aged.empty()) {
-                nvs_erase_key(h, kNvsKeyAvoid);
-            } else {
-                nvs_set_str(h, kNvsKeyAvoid, helix::format_ap_avoid_records(aged).c_str());
+            esp_err_t rc = aged.empty() ? nvs_erase_key(h, kNvsKeyAvoid)
+                                        : nvs_set_str(h, kNvsKeyAvoid,
+                                                      helix::format_ap_avoid_records(aged).c_str());
+            if (rc == ESP_OK) {
+                rc = nvs_commit(h);
             }
-            nvs_commit(h);
+            if (rc != ESP_OK) {
+                // The records still apply to this start; the next one reads them unaged.
+                ESP_LOGW(TAG, "could not store the aged avoid records: 0x%x",
+                         static_cast<unsigned>(rc));
+            }
         }
         nvs_close(h);
 
