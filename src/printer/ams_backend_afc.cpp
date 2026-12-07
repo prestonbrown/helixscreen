@@ -383,7 +383,8 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                   "spoolman",
                                                   "version"});
     // next_lane names the incoming lane of a toolchange and changes only inside one,
-    // so it must be listed to reach pending_target_slot after the first snapshot.
+    // so it must be listed to reach next_slot and the toolchange hold after the
+    // first snapshot.
     // "current_map" (AFC virtual tools) names which of a multi-tool lane's
     // T-commands is active. Older AFC does not publish it and Moonraker omits
     // what an object does not have, so asking for it is safe against every
