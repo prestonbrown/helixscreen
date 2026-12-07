@@ -386,6 +386,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
 
     // Homing lands, the noise measurement runs, and the calibrator releases.
     release_homing();
+    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(accel_check_complete_);
     REQUIRE_FALSE(error_received_);
@@ -413,6 +415,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "[calibrator][input_shaper][accel][edge_case]") {
     // Runs the whole measurement chain with nowhere to report it.
     REQUIRE_NOTHROW(calibrator_.check_accelerometer(nullptr, nullptr));
+    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
     REQUIRE(calibrator_.get_state() == InputShaperCalibrator::State::IDLE);
     // The measurement still landed in the results container.
     REQUIRE(calibrator_.get_results().noise_level > 0.0f);
@@ -423,6 +427,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
                  "[calibrator][input_shaper][accel]") {
     calibrator_.check_accelerometer([this](float noise) { on_accel_check(noise); },
                                     [this](const std::string& err) { on_error(err); });
+    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(accel_check_complete_);
     REQUIRE_FALSE(error_received_);
@@ -442,6 +448,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
 
     calibrator_.check_accelerometer([this](float noise) { on_accel_check(noise); },
                                     [this](const std::string& err) { on_error(err); });
+    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(error_received_);
     REQUIRE_FALSE(accel_check_complete_);
@@ -555,6 +563,26 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
     CHECK(results.is_complete());
     // Both axes present promotes the machine to READY (calibrator.cpp:216).
     CHECK(calibrator_.get_state() == InputShaperCalibrator::State::READY);
+}
+
+TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
+                 "a calibrator destroyed mid-run never delivers that run's result",
+                 "[calibrator][input_shaper][calibration][lifetime]") {
+    // The input shaper overlay rebuilds its calibrator when it is reopened, while
+    // the printer is still sweeping for the one it had before.
+    auto doomed = std::make_unique<InputShaperCalibrator>(api_.get());
+    doomed->run_calibration(
+        'X', [this](int pct, ShaperCalibrationPhase ph, float hz) { on_progress(pct, ph, hz); },
+        [this](const InputShaperResult& r) { on_result(r); },
+        [this](const std::string& err) { on_error(err); });
+    REQUIRE(pump_until([this] { return !progress_updates_.empty(); }));
+    REQUIRE_FALSE(result_received_);
+
+    doomed.reset();
+    pump_until([this] { return result_received_.load() || error_received_.load(); });
+
+    CHECK_FALSE(result_received_);
+    CHECK_FALSE(error_received_);
 }
 
 TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "cannot start calibration while already running",
@@ -865,6 +893,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture, "Full calibration workflow sc
     // driven end-to-end through the mock printer.
     calibrator_.check_accelerometer([this](float noise) { on_accel_check(noise); },
                                     [this](const std::string& err) { on_error(err); });
+    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
     REQUIRE(accel_check_complete_);
     REQUIRE_FALSE(error_received_);
     CHECK(captured_noise_level_ > 0.0f);
