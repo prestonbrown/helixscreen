@@ -269,4 +269,5 @@ TEST_CASE("A start the registry could not send records no target",
     CHECK_FALSE(reg.start_drying(55.0f, 480, -1, h).success());
     CHECK(reg.get_dryer_info(h).target_temp_c == Catch::Approx(0.0f));
     reg.reset_printer_scope();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
