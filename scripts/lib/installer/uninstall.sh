@@ -473,15 +473,17 @@ _is_previous_ui_target() {
     return 1
 }
 
-# Start one restored UI, or leave it for the next boot if a UI is already up.
-# reenable_disabled_services() has already re-enabled it; this is what saves the
-# user a reboot. Reads and sets found_ui in the caller's scope.
+# Start one restored UI, or leave it for the next boot once another UI has been
+# restored: started earlier in this run, or re-enabled for the next boot by
+# restore_previous_ui_platform. reenable_disabled_services() has already
+# re-enabled it; starting it is what saves the user a reboot. Reads and sets
+# found_ui in the caller's scope.
 # Args: $1 = label, $2.. = the command that starts it
 _start_restored_ui() {
     local label="$1"
     shift
     if [ "$found_ui" = true ]; then
-        log_note "Re-enabled: $label (not started, another UI already running)"
+        log_note "Re-enabled: $label (not started, another UI is already restored)"
         return 0
     fi
     if "$@" 2>/dev/null; then
@@ -514,9 +516,11 @@ _restore_recorded_previous_uis() {
     fi
 }
 
-# Fallback for an install with no .disabled_services record: find any screen UI
+# Fallback for an install with no .disabled_services record: find a screen UI
 # on the host and put it back. Cannot tell a UI we disabled from one the user
-# had already switched off, so it only runs when there is no record to consult.
+# had already switched off, so it only runs when there is no record to consult,
+# and puts back one UI at most: every further one it found stays off, or the
+# next boot brings up two screens fighting over the display.
 _scan_for_previous_uis() {
     local ui initscript
 
@@ -525,6 +529,10 @@ _scan_for_previous_uis() {
             [ "$initscript" = "$PREVIOUS_UI_SCRIPT" ] && continue
             if [ -f "$initscript" ] 2>/dev/null; then
                 log_info "Found previous UI: $initscript"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $initscript off: another UI is already restored"
+                    continue
+                fi
                 $SUDO chmod +x "$initscript" 2>/dev/null || true
                 _start_restored_ui "$initscript" "$initscript" start
             fi
@@ -533,6 +541,10 @@ _scan_for_previous_uis() {
         if [ "$INIT_SYSTEM" = "systemd" ]; then
             if systemctl list-unit-files "${ui}.service" >/dev/null 2>&1; then
                 log_info "Found previous UI (systemd): $ui"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $ui off: another UI is already restored"
+                    continue
+                fi
                 enable_unit_or_warn "$ui"
                 _start_restored_ui "$ui" $SUDO systemctl start "$ui"
             fi
