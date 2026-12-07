@@ -191,7 +191,10 @@ TEST_CASE("ff_vds status of the wrong type reads as absent", "[standalone_dryer]
 
 TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
     std::vector<std::string> sent;
-    DryerControl c = native_control("ff_vds", [&sent](const std::string& s) { sent.push_back(s); });
+    DryerControl c = native_control("ff_vds", [&sent](const std::string& s) {
+        sent.push_back(s);
+        return true;
+    });
     REQUIRE(c.start);
     REQUIRE(c.stop);
     REQUIRE(c.set_keep_dry);
@@ -237,4 +240,33 @@ TEST_CASE("The registry offers latch tokens only for the native dryers this prin
     CHECK(reg.native_command_tokens().empty());
     // Each discovery queued a version bump; leave none behind for the next case.
     helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+TEST_CASE("A native command with nowhere to go is refused", "[standalone_dryer][providers]") {
+    DryerControl none = native_control("ff_vds", nullptr);
+    CHECK_FALSE(none.start("a", 55, 480).success());
+
+    DryerControl refused = native_control("ff_vds", [](const std::string&) { return false; });
+    CHECK_FALSE(refused.stop("a").success());
+    CHECK_FALSE(refused.set_keep_dry("a", true).success());
+}
+
+TEST_CASE("A start the registry could not send records no target",
+          "[standalone_dryer][providers]") {
+    auto& reg = StandaloneDryerRegistry::instance();
+    reg.set_gcode_sender(nullptr);
+    reg.on_discovery(discovery_with_vds());
+    const auto zones = reg.environment_zones(-1);
+    REQUIRE(zones.size() == 2);
+    const int h = zones[0].unit_index;
+
+    DryerReading active;
+    ZoneReading z;
+    z.active = true;
+    active.zones.emplace_back("a", z);
+    REQUIRE(reg.update_dryer(kNativeOwner, "ff_vds", active).empty());
+
+    CHECK_FALSE(reg.start_drying(55.0f, 480, -1, h).success());
+    CHECK(reg.get_dryer_info(h).target_temp_c == Catch::Approx(0.0f));
+    reg.reset_printer_scope();
 }

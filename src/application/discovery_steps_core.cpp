@@ -125,6 +125,7 @@ void standalone_dryers_step(DiscoveryContext& ctx) {
                 });
             },
             0, false, nullptr, /*caller_surfaces_errors=*/false);
+        return true;
     });
     dryers.on_discovery(ctx.hw);
 }

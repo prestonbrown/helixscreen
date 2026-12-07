@@ -309,12 +309,14 @@ DryerControl native_control(const std::string& dryer_id,
     if (p == nullptr) {
         return control;
     }
-    // A zone this row does not own, or a send with nowhere to go, is an error and sends nothing.
+    // A zone this row does not own is an error, and so is a send with nowhere to go.
     const auto emit = [send](const std::string& script) -> AmsError {
-        if (script.empty() || !send) {
+        if (script.empty()) {
             return AmsErrorHelper::invalid_parameter("no command for this dryer zone");
         }
-        send(script);
+        if (!send || !send(script)) {
+            return AmsErrorHelper::not_connected("no printer connection to send the command to");
+        }
         return AmsErrorHelper::success();
     };
     control.start = [p, emit](const std::string& zone, int temp_c, int minutes) {

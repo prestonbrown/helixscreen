@@ -548,9 +548,7 @@ void StandaloneDryerRegistry::on_discovery(const PrinterDiscovery& hw) {
         const std::string id = spec.id;
         std::string why = add_dryer(kNativeOwner, std::move(spec),
                                     native_control(id, [](const std::string& script) {
-                                        if (s_gcode_sender) {
-                                            s_gcode_sender(script);
-                                        }
+                                        return s_gcode_sender && s_gcode_sender(script);
                                     }));
         if (!why.empty()) {
             spdlog::error("[StandaloneDryer] Native dryer '{}' refused: {}", id, why);

@@ -143,7 +143,8 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
   public:
     static StandaloneDryerRegistry& instance();
 
-    using GcodeSender = std::function<void(const std::string& script)>;
+    /// Returns whether the script was handed on; false when there is nowhere to send it.
+    using GcodeSender = std::function<bool(const std::string& script)>;
     /// How native rows' commands leave; the app sends through IMoonrakerAPI.
     void set_gcode_sender(GcodeSender send);
 
