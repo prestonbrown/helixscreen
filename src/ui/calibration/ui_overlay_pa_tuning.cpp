@@ -914,7 +914,7 @@ void PaTuningOverlay::refresh_towers() {
     PaTowerModel pick = m;
     pick.fill = PaTowerFill::Full;
     for (const auto& b : session_.bands(kMaxBands)) {
-        pick.bands.push_back({b.z_low, b.z_high, helix::pa::format_k(b.k), PaBandState::Printed});
+        pick.bands.push_back({b.low, b.high, helix::pa::format_k(b.value), PaBandState::Printed});
     }
     pick.selected = picked_ >= 0 && picked_ < kMaxBands ? picked_ : -1;
     set("pa_tune_pick_tower", pick);
@@ -1352,8 +1352,8 @@ void PaTuningOverlay::refresh_bands(bool newest_first) {
         if (i < n) {
             const auto& b = bands[static_cast<size_t>(i)];
             lv_subject_set_string(&band_range_[i],
-                                  fmt::format("{:.1f} - {:.1f} mm", b.z_low, b.z_high).c_str());
-            lv_subject_set_string(&band_k_[i], helix::pa::format_k(b.k).c_str());
+                                  fmt::format("{:.1f} - {:.1f} mm", b.low, b.high).c_str());
+            lv_subject_set_string(&band_k_[i], helix::pa::format_k(b.value).c_str());
         }
         lv_subject_set_int(&band_selected_[i], i == picked_ ? 1 : 0);
     }
@@ -1393,7 +1393,7 @@ void PaTuningOverlay::tower_tap(float height_mm) {
     }
     const auto bands = session_.bands(kMaxBands);
     for (size_t i = 0; i < bands.size(); ++i) {
-        if (height_mm >= bands[i].z_low && height_mm <= bands[i].z_high) {
+        if (height_mm >= bands[i].low && height_mm <= bands[i].high) {
             select_band(static_cast<int>(i));
             return;
         }
@@ -1412,11 +1412,11 @@ void PaTuningOverlay::refresh_pick_values() {
                               fmt::format(fmt::runtime(lv_tr("Band {}")), picked_ + 1).c_str());
         lv_subject_set_string(
             &pick_range_,
-            fmt::format(fmt::runtime(lv_tr("{:.1f} to {:.1f} mm")), b.z_low, b.z_high).c_str());
-        lv_subject_set_string(&pick_k_, helix::pa::format_k(b.k).c_str());
+            fmt::format(fmt::runtime(lv_tr("{:.1f} to {:.1f} mm")), b.low, b.high).c_str());
+        lv_subject_set_string(&pick_k_, helix::pa::format_k(b.value).c_str());
         lv_subject_set_string(
             &apply_text_,
-            fmt::format(fmt::runtime(lv_tr("Use {}")), helix::pa::format_k(b.k)).c_str());
+            fmt::format(fmt::runtime(lv_tr("Use {}")), helix::pa::format_k(b.value)).c_str());
     } else {
         const std::string k = helix::pa::format_k(session_.ending_k());
         lv_subject_set_string(&pick_band_, lv_tr("Band"));

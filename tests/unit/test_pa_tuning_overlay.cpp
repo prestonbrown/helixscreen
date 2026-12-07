@@ -128,7 +128,7 @@ TEST_CASE_METHOD(TunerFixture, "the tuner ramps K on its own print and takes a n
     REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
     const auto bands = overlay.session_for_test().bands();
     REQUIRE(bands.size() == 2);
-    CHECK(bands[1].k == Catch::Approx(0.015f));
+    CHECK(bands[1].value == Catch::Approx(0.015f));
     CHECK(shown("pa_tune_band_k_0") == "0.0000");
 
     overlay.select_band_for_test(0);
@@ -340,7 +340,7 @@ TEST_CASE_METHOD(TunerFixture,
             {"print_stats", {{"info", {{"current_layer", 157}, {"total_layer", 156}}}}}});
     status({{"print_stats", {{"state", "complete"}}}});
     REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
-    CHECK(overlay.session_for_test().bands().back().k == Catch::Approx(0.09f));
+    CHECK(overlay.session_for_test().bands().back().value == Catch::Approx(0.09f));
 }
 
 TEST_CASE_METHOD(TunerFixture, "after the tower is done the Tune row sends on its own",
@@ -610,16 +610,16 @@ TEST_CASE_METHOD(TunerFixture, "a tap on the pick screen's tower picks the band 
         return lv_subject_get_int(lv_xml_get_subject(nullptr, "pa_tune_band_picked"));
     };
     // Inside the second band.
-    overlay.tower_tap_for_test((bands[1].z_low + bands[1].z_high) / 2.0f);
+    overlay.tower_tap_for_test((bands[1].low + bands[1].high) / 2.0f);
     CHECK(overlay.picked_for_test() == 1);
     CHECK(band_picked() == 1);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_pick_k"))) ==
           "0.0100");
     // Inside the first.
-    overlay.tower_tap_for_test((bands[0].z_low + bands[0].z_high) / 2.0f);
+    overlay.tower_tap_for_test((bands[0].low + bands[0].high) / 2.0f);
     CHECK(overlay.picked_for_test() == 0);
     // Above the tower: nothing changes.
-    overlay.tower_tap_for_test(bands[1].z_high + 5.0f);
+    overlay.tower_tap_for_test(bands[1].high + 5.0f);
     CHECK(overlay.picked_for_test() == 0);
 }
 

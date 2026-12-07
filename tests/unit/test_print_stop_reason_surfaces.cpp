@@ -20,11 +20,11 @@
 #include "core/update_queue.h"
 #include "display_wake_request.h"
 #include "moonraker_manager.h"
-#include "pa_tuning.h"
 #include "print_completion.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "tuning_test_print.h"
 
 #include <algorithm>
 #include <lvgl.h>
@@ -339,11 +339,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE("is_tuner_print names only the PA tuners' towers", "[pa_tuner]") {
-    CHECK(helix::pa::is_tuner_print("PA tower"));
-    CHECK(helix::pa::is_tuner_print("helix_pa_tuning.gcode"));
-    CHECK(helix::pa::is_tuner_print(".helix_temp/modified_helix_pa_tuning.gcode"));
-    CHECK_FALSE(helix::pa::is_tuner_print("benchy.gcode"));
-    CHECK_FALSE(helix::pa::is_tuner_print("PA tower calibration.gcode"));
-    CHECK_FALSE(helix::pa::is_tuner_print(""));
+TEST_CASE("is_tuner_print names only the tuners' own prints", "[pa_tuner][first_layer_coach]") {
+    using helix::tuning::is_tuner_print;
+    CHECK(is_tuner_print("PA tower"));
+    CHECK(is_tuner_print("helix_pa_tuning.gcode"));
+    CHECK(is_tuner_print(".helix_temp/modified_helix_pa_tuning.gcode"));
+    CHECK(is_tuner_print("helix_first_layer_coach.gcode"));
+    CHECK_FALSE(is_tuner_print("benchy.gcode"));
+    CHECK_FALSE(is_tuner_print("PA tower calibration.gcode"));
+    CHECK_FALSE(is_tuner_print("first_layer.gcode"));
+    CHECK_FALSE(is_tuner_print(""));
 }

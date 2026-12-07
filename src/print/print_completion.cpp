@@ -12,7 +12,6 @@
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
 #include "notice.h"
-#include "pa_tuning.h"
 #include "print_completion_alert.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
@@ -20,6 +19,7 @@
 #include "screensaver.h"
 #include "sound_manager.h"
 #include "temperature_controller.h"
+#include "tuning_test_print.h"
 
 #include <spdlog/spdlog.h>
 
@@ -202,7 +202,7 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
         // screen is the result; an error still gets the modal and its reason.
         const bool on_print_status =
             (s_print_status_shown && s_print_status_shown()) ||
-            helix::pa::is_tuner_print(
+            helix::tuning::is_tuner_print(
                 get_printer_state().print_state().get_effective_print_filename());
 
         auto mode = AudioSettingsManager::instance().get_completion_alert_mode();
