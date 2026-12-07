@@ -25,6 +25,7 @@
 #include "moonraker_error.h"
 #include "print_control_buttons.h"
 #include "print_job_ref.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <functional>

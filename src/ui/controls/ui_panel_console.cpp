@@ -21,6 +21,7 @@
 #include "json_utils.h"
 #include "lvgl.h"
 #include "printer_detector.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "signal_macro_names.h"

@@ -20,6 +20,8 @@
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"

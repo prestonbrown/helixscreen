@@ -37,6 +37,7 @@
 #include "lvgl/lvgl.h"
 #include "moonraker_api.h"    // concrete MoonrakerAPI for upcast to its interface
 #include "moonraker_client.h" // concrete MoonrakerClient for upcast to its interface
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 

@@ -22,6 +22,8 @@
 #include "moonraker_manager.h"
 #include "pa_tuning.h"
 #include "print_completion.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

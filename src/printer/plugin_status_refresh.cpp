@@ -9,6 +9,7 @@
 #include "json_utils.h"
 #include "moonraker_error.h"
 #include "plr_plugin_rpc.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

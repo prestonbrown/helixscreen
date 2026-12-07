@@ -10,6 +10,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "print_history_parse.h"
+#include "printer_network_state.h"
 
 #include <spdlog/spdlog.h>
 

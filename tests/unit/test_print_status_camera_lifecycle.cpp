@@ -14,6 +14,7 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 
 #include <memory>

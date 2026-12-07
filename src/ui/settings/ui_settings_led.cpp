@@ -19,6 +19,7 @@
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "lvgl.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"

@@ -30,6 +30,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "printer_fan_state.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

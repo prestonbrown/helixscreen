@@ -5,6 +5,7 @@
 
 #include "helix_plugin_installer.h"
 #include "host_identity.h"
+#include "printer_print_state.h"
 
 #if HELIX_HAS_TIMELAPSE_VIEWER
 

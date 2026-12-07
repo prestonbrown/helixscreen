@@ -31,6 +31,7 @@
 #include "lvgl.h"
 #include "panel_widget_manager.h"
 #include "printer_excluded_objects_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/exclude_map_widget.h"
 #include "system_settings_manager.h"

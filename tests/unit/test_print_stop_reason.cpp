@@ -7,6 +7,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "print_stop_reason.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/printer_state_test_access.h"
 

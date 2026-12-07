@@ -24,6 +24,7 @@
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "platform_info.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system_power.h"
 

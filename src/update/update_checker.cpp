@@ -40,6 +40,8 @@
 #include "moonraker_config_manager.h"
 #include "notice.h"
 #include "print_lifecycle_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "replace_method_callback.h"
 #include "runtime_config.h"

@@ -5,6 +5,7 @@
 #include "app_globals.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 
 #include <utility>

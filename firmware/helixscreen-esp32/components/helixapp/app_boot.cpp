@@ -78,6 +78,7 @@
 #include "pending_startup_warnings.h"
 #include "performance_state.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"

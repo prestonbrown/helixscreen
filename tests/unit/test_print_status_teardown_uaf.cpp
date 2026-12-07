@@ -27,6 +27,7 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "remote_screen_settings_manager.h"
 #include "test_helpers/print_status_panel_test_access.h"

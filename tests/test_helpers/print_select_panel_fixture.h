@@ -28,6 +28,8 @@
 #include "moonraker_client_mock.h"
 #include "planted_gcode.h"
 #include "print_state_test_drivers.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_state_test_access.h"
 #include "thumbnail_processor.h"

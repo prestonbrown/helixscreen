@@ -43,7 +43,12 @@
 #include "moonraker_service.h"
 #include "power_device_state.h"
 #include "printer_discovery_list.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_retarget.h"
+#include "printer_temperature_state.h"
 #include "sensor_state.h"
 #include "unit_conversions.h"
 #ifdef HELIX_ENABLE_MOCKS

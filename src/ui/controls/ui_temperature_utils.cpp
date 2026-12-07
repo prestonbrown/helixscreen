@@ -7,6 +7,7 @@
 #include "config.h"
 #include "core/subject.h"
 #include "core/temperature_units.h"
+#include "display_numbering.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "lvgl/src/core/lv_observer_private.h" // observer cb, target, user_cb, auto-free flag

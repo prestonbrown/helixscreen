@@ -18,7 +18,10 @@
 #include "core/subject.h"
 #include "core/temp_unit_subject.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
 

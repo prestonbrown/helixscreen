@@ -8,6 +8,8 @@
 #include "../test_helpers/scoped_int_subject.h"
 #include "calibration_intro_text.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <lvgl.h>

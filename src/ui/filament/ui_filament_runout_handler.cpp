@@ -20,6 +20,7 @@
 #include "non_filament_pause.h"
 #include "print_control_buttons.h"
 #include "print_lifecycle_state.h" // For PrintState enum
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runout_other_head.h"
 #include "runtime_config.h"

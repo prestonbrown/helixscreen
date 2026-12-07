@@ -9,6 +9,7 @@
 #include "lvgl.h"
 #include "pa_tuning.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "spdlog/spdlog.h"
 #include "system/notify_tr.h"
 

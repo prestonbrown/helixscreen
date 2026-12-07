@@ -14,6 +14,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
 #include "lvgl.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
 

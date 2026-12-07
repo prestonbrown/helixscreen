@@ -16,8 +16,11 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "prerendered_images.h"
+#include "printer_capabilities_state.h"
 #include "printer_image_manager.h"
 #include "printer_images.h"
+#include "printer_profile_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
 #include "wizard_config_paths.h"
 

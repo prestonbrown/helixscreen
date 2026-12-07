@@ -14,7 +14,9 @@
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_types.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "temperature_history_manager.h"
 #include "temperature_sensor_manager.h"
 

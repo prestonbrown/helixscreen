@@ -18,6 +18,7 @@
 #include "../test_helpers/log_capture.h"
 #include "app_globals.h"
 #include "config.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "xml_registration.h"
 

@@ -17,6 +17,7 @@
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "connection_state.h"
 #include "moonraker_file_api.h"
+#include "printer_network_state.h"
 
 #include <atomic>
 #include <memory>

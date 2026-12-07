@@ -9,6 +9,7 @@
 #include "bed_plate_context.h"
 #include "display_numbering.h"
 #include "macro_executor.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "stepper_resonance_calibration.h"
 #include "tool_state.h"

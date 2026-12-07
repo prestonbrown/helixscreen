@@ -24,6 +24,7 @@
 #include "klipper_config_includes.h"
 #include "logging_init.h"
 #include "mock_scenarios.h"
+#include "printer_network_state.h"
 #ifdef HELIX_ENABLE_MOCKS
 #include "moonraker_client_mock.h"
 #endif

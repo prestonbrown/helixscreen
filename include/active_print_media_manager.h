@@ -7,6 +7,7 @@
 #include "core/observer_guard.h"
 #include "core/timer_guard.h"
 #include "i_moonraker_api.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "thumbnail_cache.h"
 

@@ -4,6 +4,7 @@
 #include "../lvgl_test_fixture.h"
 #include "lvgl/lvgl.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/heater_temp_widget.h"
 
 #include "../catch_amalgamated.hpp"

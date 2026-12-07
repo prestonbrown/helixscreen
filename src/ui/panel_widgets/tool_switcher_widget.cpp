@@ -21,6 +21,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "system/subject_registry.h"

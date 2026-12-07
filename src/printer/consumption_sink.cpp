@@ -11,6 +11,7 @@
 #include "lane_source_store.h"
 #include "load_cell_manager.h"
 #include "lvgl/lvgl.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

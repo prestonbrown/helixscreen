@@ -32,6 +32,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "hardware_validator.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

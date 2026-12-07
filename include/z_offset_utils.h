@@ -3,7 +3,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
-#include "printer_state.h" // ZOffsetCalibrationStrategy
+#include "printer_state.h"
 
 #include <cstddef>
 #include <functional>
@@ -23,6 +23,7 @@ class SaveConfigWatch;
 
 namespace helix {
 class PrinterState;
+enum class ZOffsetCalibrationStrategy; // printer_profile_state.h
 } // namespace helix
 
 namespace helix::zoffset {

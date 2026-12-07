@@ -18,7 +18,11 @@
 #include "motor_ripple_store.h"
 #include "nozzle_size.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "tool_state.h"
 #include "tools_used_cache.h"
 

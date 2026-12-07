@@ -10,6 +10,7 @@
 #include "i_moonraker_api.h"
 #include "moonraker_types.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "save_config_live.h"
 

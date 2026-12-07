@@ -37,6 +37,7 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "scope_exit.h"
 #include "src/ui/panel_widgets/print_status_widget.h"

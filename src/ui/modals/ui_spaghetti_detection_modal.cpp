@@ -12,6 +12,7 @@
 #include "core/static_subject_registry.h"
 #include "display_manager.h"
 #include "i_moonraker_api.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

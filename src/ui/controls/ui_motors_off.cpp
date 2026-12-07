@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 
 #include "app_globals.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 

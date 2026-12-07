@@ -20,6 +20,7 @@
 #include "../test_helpers/sample_checks.h"
 #include "core/update_queue.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

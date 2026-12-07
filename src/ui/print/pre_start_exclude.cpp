@@ -10,6 +10,8 @@
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "moonraker_error.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

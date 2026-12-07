@@ -13,6 +13,7 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "macro_param_modal.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 

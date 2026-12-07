@@ -10,6 +10,7 @@
 #include "json_utils.h"
 #include "material_z_offset_state.h"
 #include "platform_info.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "web_setup_settings.h"
 

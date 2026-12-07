@@ -12,6 +12,7 @@
 #include "moonraker_api.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temperature_controller.h"
 

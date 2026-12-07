@@ -38,6 +38,7 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "tool_state.h"

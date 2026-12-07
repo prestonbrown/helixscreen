@@ -22,6 +22,8 @@
 #include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/subject_registry.h"
 #include "temp_graph_controller.h"

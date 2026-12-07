@@ -24,6 +24,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_print_state.h"
 #include "safety_settings_manager.h"
 
 #include <string>
