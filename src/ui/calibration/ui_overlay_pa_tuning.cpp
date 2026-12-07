@@ -496,9 +496,9 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     }
     auto& state = get_printer_state();
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
-    p.macros = machine_macros();
+    p.macros = test_print_macros();
     p.skip_prime = start_macro_purges_;
-    if (const auto area = printable_area()) {
+    if (const auto area = test_print_area()) {
         p.bed_x_min = area->x_min;
         p.bed_x_max = area->x_max;
         p.bed_y_min = area->y_min;
@@ -531,52 +531,6 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
     helix::pa::hold_to_flow_limit(p);
     return p;
-}
-
-helix::pa::MachineMacros PaTuningOverlay::machine_macros() {
-    const auto& cache = MacroParamCache::instance();
-    const std::vector<std::string> starts(std::begin(PrintStartAnalyzer::kMacroNames),
-                                          std::end(PrintStartAnalyzer::kMacroNames));
-    const std::vector<std::string> ends(std::begin(PrintStartAnalyzer::kEndMacroNames),
-                                        std::end(PrintStartAnalyzer::kEndMacroNames));
-    return helix::pa::pick_machine_macros(
-        starts, ends, [&cache](const std::string& name) -> std::optional<std::vector<std::string>> {
-            if (!cache.has_macro(name)) {
-                return std::nullopt;
-            }
-            std::vector<std::string> params;
-            for (const auto& param : cache.get(name).params) {
-                params.push_back(param.name);
-            }
-            return params;
-        });
-}
-
-std::optional<helix::pa::PrintArea> PaTuningOverlay::printable_area() {
-    auto& state = get_printer_state();
-    const AxisBounds machine = state.motion_state().get_axis_bounds();
-    const AxisBounds gcode = state.motion_state().get_gcode_axis_bounds();
-    helix::pa::AreaSources src;
-    src.has_axes = gcode.has_x && gcode.has_y;
-    src.axis_x_min = gcode.x_min;
-    src.axis_x_max = gcode.x_max;
-    src.axis_y_min = gcode.y_min;
-    src.axis_y_max = gcode.y_max;
-    const auto& discovery = state.get_discovery();
-    src.round_bed = circular_bed_kinematics(discovery.kinematics());
-    const BuildVolume& volume = discovery.build_volume();
-    if (volume.plate_x_max > volume.plate_x_min && volume.plate_y_max > volume.plate_y_min) {
-        // The plate is declared in machine space; shift it by the same offset
-        // that turns the machine axes into gcode ones.
-        const float dx = gcode.x_min - machine.x_min;
-        const float dy = gcode.y_min - machine.y_min;
-        src.has_plate = true;
-        src.plate_x_min = volume.plate_x_min + dx;
-        src.plate_x_max = volume.plate_x_max + dx;
-        src.plate_y_min = volume.plate_y_min + dy;
-        src.plate_y_max = volume.plate_y_max + dy;
-    }
-    return helix::pa::printable_area(src);
 }
 
 void PaTuningOverlay::analyze_start_macro() {
@@ -1160,7 +1114,7 @@ void PaTuningOverlay::on_print_state(PrintJobState state) {
         // Print Status opens itself on every print start; the tuner is what
         // this print is for, so it goes back on top once that push has run.
         if (raise_on_start_) {
-            object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise(kRaiseAttempts); });
+            object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise_to_top(); });
         }
         return;
     }
@@ -1212,26 +1166,8 @@ void PaTuningOverlay::leave_print_status() {
         helix::nav::close_overlay(page);
     }
     if (raise_on_start_) {
-        object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise(kRaiseAttempts); });
+        object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise_to_top(); });
     }
-}
-
-void PaTuningOverlay::raise(int attempts_left) {
-    lv_obj_t* root = get_root();
-    if (root && helix::nav::is_on_top(root)) {
-        return;
-    }
-    if (root && helix::nav::is_in_stack(root)) {
-        // Buried under Print Status: drop it from the stack, then push it
-        // again once the navigation manager has let go of it.
-        close();
-        if (attempts_left > 0) {
-            object_lifetime_.defer("PaTuningOverlay::raise",
-                                   [this, attempts_left]() { raise(attempts_left - 1); });
-        }
-        return;
-    }
-    show(lv_screen_active());
 }
 
 void PaTuningOverlay::on_layer(int layer) {
