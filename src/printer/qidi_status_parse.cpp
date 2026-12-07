@@ -150,8 +150,8 @@ SaveVariables parse_save_variables(const json& variables, int known_slot_count) 
 
     for (int i = 0; i < slot_count; ++i) {
         const std::string suffix = std::to_string(i);
-        const auto slot_it = variables.find("slot" + suffix);
-        if (slot_it != variables.end()) {
+        const auto* slot_it = helix::json_util::find_member(variables, "slot" + suffix);
+        if (slot_it != nullptr) {
             out.has_slot_or_action_key = true;
             if (slot_it->is_number_integer()) {
                 out.slot_state[static_cast<size_t>(i)] = slot_it->get<int>();
@@ -160,8 +160,8 @@ SaveVariables parse_save_variables(const json& variables, int known_slot_count) 
 
         auto& ids = out.ids[static_cast<size_t>(i)];
         const auto read_id = [&](const std::string& key) -> std::optional<int> {
-            const auto it = variables.find(key);
-            if (it == variables.end()) {
+            const auto* it = helix::json_util::find_member(variables, key);
+            if (it == nullptr) {
                 return std::nullopt;
             }
             auto id = read_slot_id(*it);
@@ -170,14 +170,14 @@ SaveVariables parse_save_variables(const json& variables, int known_slot_count) 
             }
             return id;
         };
-        if (const auto it = variables.find("filament_slot" + suffix); it != variables.end()) {
+        if (const auto* it = helix::json_util::find_member(variables, "filament_slot" + suffix)) {
             if (auto code = read_filament_code(*it)) {
                 ids.filament_code = std::move(*code);
             } else {
                 ids.filament_id = read_id("filament_slot" + suffix);
             }
         }
-        if (const auto it = variables.find("color_slot" + suffix); it != variables.end()) {
+        if (const auto* it = helix::json_util::find_member(variables, "color_slot" + suffix)) {
             if (read_color_list(*it, ids.color_rgb)) {
                 ids.color_list = true;
             } else {
@@ -205,34 +205,32 @@ std::map<int, ControllerSlotDelta> parse_controller_status(const json& controlle
         return out;
     }
     constexpr std::string_view kInfo = "_filament_info_";
-    for (auto it = box_it->begin(); it != box_it->end(); ++it) {
+    helix::json_util::for_each_member(*box_it, [&](const std::string& key, const json& val) {
         // box<B>_filament_info_<I>_<field>: Box B+1, slot I within it.
-        const std::string& key = it.key();
         if (key.rfind("box", 0) != 0) {
-            continue;
+            return;
         }
         const size_t info_pos = key.find(kInfo);
         if (info_pos == std::string::npos) {
-            continue;
+            return;
         }
         const std::string_view box_digits(key.data() + 3, info_pos - 3);
         const size_t slot_pos = info_pos + kInfo.size();
         const size_t field_sep = key.find('_', slot_pos);
         if (field_sep == std::string::npos || !is_all_digits(box_digits)) {
-            continue;
+            return;
         }
         const std::string_view slot_digits(key.data() + slot_pos, field_sep - slot_pos);
         if (!is_all_digits(slot_digits)) {
-            continue;
+            return;
         }
         const int box = tio::parse_leading<int>(std::string(box_digits)).value_or(-1);
         const int slot_in_box = tio::parse_leading<int>(std::string(slot_digits)).value_or(-1);
         if (box < 0 || box >= kMaxBoxes || slot_in_box < 0 || slot_in_box >= kSlotsPerBox) {
-            continue;
+            return;
         }
         ControllerSlotDelta& d = out[box * kSlotsPerBox + slot_in_box];
         const std::string_view field(key.data() + field_sep + 1, key.size() - field_sep - 1);
-        const auto& val = it.value();
         if (field == "filament_id" && val.is_string()) {
             d.filament_id = read_filament_code(val).value_or(std::string{});
         } else if (field == "filament_type" && val.is_string()) {
@@ -244,7 +242,7 @@ std::map<int, ControllerSlotDelta> parse_controller_status(const json& controlle
         } else if (field == "max_temp" && val.is_number()) {
             d.max_temp = static_cast<int>(val.get<double>());
         }
-    }
+    });
     return out;
 }
 
@@ -267,47 +265,48 @@ parse_box_drying_state(const json& box_extras) {
         return std::nullopt;
     }
     std::vector<std::pair<int, std::int64_t>> out;
-    for (auto it = ds_it->begin(); it != ds_it->end(); ++it) {
-        if (!it->is_object()) {
-            continue;
+    helix::json_util::for_each_member(*ds_it, [&](const std::string& key, const json& entry) {
+        if (!entry.is_object()) {
+            return;
         }
-        const auto unit_index = parse_box_unit_index(it.key()); // "box1" -> 0
+        const auto unit_index = parse_box_unit_index(key); // "box1" -> 0
         if (!unit_index) {
-            continue;
+            return;
         }
         std::int64_t end = 0;
-        if (auto et = it->find("end_time"); et != it->end() && et->is_number()) {
+        if (const auto* et = helix::json_util::find_member(entry, "end_time");
+            et != nullptr && et->is_number()) {
             end = et->get<std::int64_t>();
         }
         out.emplace_back(*unit_index, end);
-    }
+    });
     return out;
 }
 
 ConfigSettings parse_config_settings(const json& settings) {
     ConfigSettings out;
-    for (auto it = settings.begin(); it != settings.end(); ++it) {
-        const std::string& key = it.key();
+    helix::json_util::for_each_member(settings, [&](const std::string& key, const json& section) {
         // Box-controller dialect marker: a "[multi_color_controller]" section
         // (bare or instanced, e.g. "multi_color_controller box0"). The Max 4 ships
         // it, and so does Q2 firmware 01.01.02.x; Q2 1.1.x and the Plus 4 do not. #1083
         if (key == "multi_color_controller" || key.rfind("multi_color_controller ", 0) == 0) {
             out.has_multi_color = true;
         }
-        if (!it->is_object()) {
-            continue;
+        if (!section.is_object()) {
+            return;
         }
         if (key.rfind("heater_generic heater_box", 0) == 0) {
-            if (const auto m = helix::json_util::read_field<float>(*it, "max_temp")) {
+            if (const auto m = helix::json_util::read_field<float>(section, "max_temp")) {
                 out.dryer_max_temp = *m;
             }
         } else if (key.rfind("box_config box", 0) == 0) {
-            if (auto m = it->find("target_max_temp_heater_generic");
-                m != it->end() && m->is_number()) {
+            if (const auto* m =
+                    helix::json_util::find_member(section, "target_max_temp_heater_generic");
+                m != nullptr && m->is_number()) {
                 out.dryer_max_temp = m->get<float>();
             }
         }
-    }
+    });
     if (auto* fm = helix::json_util::find_object(settings, "force_move")) {
         if (const auto en = helix::json_util::read_field<bool>(*fm, "enable_force_move")) {
             out.force_move = *en;
@@ -330,31 +329,30 @@ std::array<BoxReading, kMaxBoxes> parse_heater_status(const json& notification) 
             }
         }
     };
-    for (auto it = notification.begin(); it != notification.end(); ++it) {
-        if (!it->is_object()) {
-            continue;
+    helix::json_util::for_each_member(notification, [&](const std::string& key, const json& obj) {
+        if (!obj.is_object()) {
+            return;
         }
-        const std::string& key = it.key();
         const bool is_heater = key.rfind(kHeaterPrefix, 0) == 0;
         const bool is_aht = key.rfind(kAht20Prefix, 0) == 0;
         const bool is_box_temp_sensor =
             key.rfind(kBoxTempSensorPrefix, 0) == 0 && key.find("_box") != std::string::npos;
         if (!is_heater && !is_aht && !is_box_temp_sensor) {
-            continue;
+            return;
         }
         const auto unit_index = parse_box_unit_index(key);
         if (!unit_index) {
-            continue;
+            return;
         }
         auto& reading = readings[static_cast<size_t>(*unit_index)];
         if (is_heater || is_aht) {
-            raise(reading.temp, *it, "temperature");
+            raise(reading.temp, obj, "temperature");
         }
         if (is_heater) {
-            raise(reading.target, *it, "target");
+            raise(reading.target, obj, "target");
         }
-        raise(reading.humidity, *it, "humidity");
-    }
+        raise(reading.humidity, obj, "humidity");
+    });
     return readings;
 }
 
