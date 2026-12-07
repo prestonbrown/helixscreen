@@ -321,6 +321,8 @@ src/printer/snapmaker_nozzle_properties.cpp
 src/printer/snapmaker_print_preferences.cpp
 src/printer/snapmaker_resume.cpp
 src/printer/snapmaker_status_parse.cpp
+src/printer/standalone_dryer_providers.cpp
+src/printer/standalone_dryer_registry.cpp
 src/printer/status_coalescer.cpp
 src/printer/status_dispatch.cpp
 src/printer/storage_report.cpp
@@ -346,6 +348,7 @@ src/printer/plr_wizard.cpp
 src/printer/standard_macros.cpp
 src/printer/toolchanger_addon.cpp
 src/printer/zmod_color_status.cpp
+src/printer/zone_host.cpp
 src/printer/toolhead_homing.cpp
 src/printer/tool_offset_calibration.cpp
 src/printer/stepper_resonance_calibration.cpp

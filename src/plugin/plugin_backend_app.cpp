@@ -19,6 +19,7 @@
 #include "plugin_backend.h"
 #include "safe_resolve.h"
 #include "sound_manager.h"
+#include "standalone_dryer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -317,6 +318,8 @@ PluginBackend make_app_backend() {
     b.play_sound = [](const std::string& name, SoundPriority priority) {
         SoundManager::instance().play(name, priority);
     };
+
+    b.dryers = &standalone_dryer::StandaloneDryerRegistry::instance();
 
     return b;
 }
