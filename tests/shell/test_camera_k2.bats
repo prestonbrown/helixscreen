@@ -344,6 +344,9 @@ teardown() {
     skip_if_no_python
     start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
     printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    # The webcam is registered only once a stream URL is known; the proxy
+    # answering supplies one without asking the host for its LAN address.
+    _k2_webcam_proxy_serves() { return 0; }
 
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]

@@ -41,7 +41,7 @@ STUB
     unset INSTALL_DIR TMP_DIR KLIPPER_HOME R2_CHANNEL HELIX_SELF_UPDATE
     export TMPDIR="$BATS_TEST_TMPDIR/tmp"
     mkdir -p "$TMPDIR"
-    export HELIX_TTY_DEVICE=/nonexistent HELIX_INSTALL_TTY=0 SUDO=""
+    export HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty" HELIX_INSTALL_TTY=0 SUDO=""
 
     local bats_traps
     bats_traps="$(trap -p EXIT INT TERM HUP)"

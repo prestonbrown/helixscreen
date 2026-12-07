@@ -1197,6 +1197,14 @@ EOF2
     [ ! -s "$MOCK_DOCKER_LOG" ]
 }
 
+@test "exec refuses bats, by any path, before reaching the host" {
+    job_runner
+    run "$TEST_HOST_RUN" exec -- /work/tools/bats/bin/bats tests/shell/test_uninstall.bats
+    [ "$status" -eq 2 ]
+    contains "bats does not run in the test container" "$output"
+    [ ! -s "$MOCK_DOCKER_LOG" ]
+}
+
 no_job_left() {
     ! ls -d "$HELIX_TEST_LOCK_DIR"/*.job-*/ 2>/dev/null
 }
