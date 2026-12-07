@@ -9,6 +9,9 @@
 #include "i_moonraker_client.h"
 #include "moonraker_error.h"
 #include "print_start_phase.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "vendor_state_push.h"
 
