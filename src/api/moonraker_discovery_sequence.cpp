@@ -57,6 +57,7 @@
 #include "sensor_manager.h"
 #include "sensor_state.h"
 #include "signal_macro_names.h"
+#include "standalone_dryer_providers.h"
 #include "system/platform_tls.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -1749,6 +1750,10 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         subscription_objects, helix::enclosure_top::required_status_objects(hw));
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::chamber_air::required_status_objects(hw));
+
+    // Standalone dryers read natively (their field lists, not whole objects).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::standalone_dryer::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects

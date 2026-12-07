@@ -10,6 +10,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sensor_manager.h"
+#include "standalone_dryer.h"
 #include "tool_state.h"
 
 #include <algorithm>
@@ -24,6 +25,7 @@ void dispatch_status_frame(const StatusFrame& frame, std::optional<uint64_t> kli
                                            klippy_epoch, frame.whole_objects);
     ToolState::instance().update_from_status(status);
     material_zoffset::MaterialZOffsetState::instance().update_from_status(status);
+    standalone_dryer::StandaloneDryerRegistry::instance().update_from_status(status);
 
     // The fan chips follow the tool the nozzle reading follows, and the aux chip
     // leaves out every tool's own fans.

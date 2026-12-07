@@ -575,6 +575,33 @@ target rather than following a bad guess. No other `AmsState` wiring is needed.
 
 ---
 
+## Zone hosts and standalone dryers
+
+A zone has a host: whoever reports it and takes its dryer commands (`include/zone_host.h`).
+The filament system is one host, a stateless adapter over `AmsState::get_backend()` that holds
+no pointer. The other is the standalone-dryer registry
+(`include/standalone_dryer.h`, `src/printer/standalone_dryer_registry.cpp`), for dryers that
+stand beside the printer instead of inside its filament system. `EnvironmentZone::host` says
+which, and a surface asks `zone_host_of(zone)` instead of the backend.
+
+- `all_environment_zones()` lists the filament system's zones first, then native standalone
+  dryers, then plugin dryers in registration order. `same_device()` keys on `device_id` for a
+  standalone zone and on `unit_index` for a filament-system one.
+- A standalone zone's `unit_index` is a **handle**: assigned once per registered zone and never
+  reused in the process. A surface holding the handle of a zone that has gone gets an error,
+  never a different dryer. Surfaces re-match by `EnvironmentZone::id`
+  (`sd/<owner>/<dryer id>/<zone id>`), which is stable across a plugin reload.
+- Owners register through `IStandaloneDryerSink`: native provider rows
+  (`include/standalone_dryer_providers.h`, the only file that names a dryer's Klipper object or
+  commands) and the `helix.dryer` plugin API. Everything above the registry is vendor-blind.
+- The registry validates every spec and reading before storing it, refuses (never clamps) a
+  start outside the zone's limits or while `DryerInfo::start_blocked()`, and bumps one coalesced
+  version subject (`kNotifyCoalesceMs`) that surfaces observe.
+- A dryer that reports only time left gets a progress ring only for a cycle the registry saw
+  begin (`next_chamber_cycle()`), or from the duration a start sent through it recorded.
+- Native dryers' commands are allowed through the spool latch's G-code allowlist
+  (`standalone_dryer::command_tokens()`), since a dryer beside the printer is not on the bed.
+
 ## Boundaries
 
 - **Control is per unit unless the dryer reports `supports_gate_selection`.** `start_drying` /

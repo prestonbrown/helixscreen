@@ -9,6 +9,7 @@
 
 #include "ams_dryer.h"
 #include "ams_error.h"
+#include "core/observer_guard.h"
 #include "json_fwd.h"
 #include "zone_host.h"
 
@@ -89,6 +90,9 @@ struct DryerReading {
     std::optional<float> max_temp_c; ///< narrows Limits::max_temp_c, never widens past it
     std::optional<int> max_minutes;  ///< narrows Limits::max_minutes the same way
     std::optional<std::vector<DryingPreset>> presets;
+    /// Faults of the dryer as a whole (a lost link), reported on every zone beside the
+    /// zone's own. Disengaged keeps the last; engaged empty clears them.
+    std::optional<std::vector<HeaterFault>> dryer_faults;
     std::vector<std::pair<std::string, ZoneReading>> zones; ///< by ZoneSpec::id
 };
 
@@ -149,6 +153,9 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
     void deinit_subjects();
     /// Bumps (coalesced) on any change a surface shows.
     [[nodiscard]] lv_subject_t* version_subject();
+    /// Lifetime to hand observe<int>() for version_subject(): it ends when the subject is
+    /// deinitialized.
+    [[nodiscard]] SubjectLifetime subjects_lifetime() const;
 
     /// Replace the native dryers with the rows that match @p hw.
     void on_discovery(const PrinterDiscovery& hw);
@@ -186,11 +193,14 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
     void remove_dryer(const std::string& owner, const std::string& dryer_id) override;
     void remove_owner(const std::string& owner) override;
 
+    /// Storage types, defined in the registry's .cpp; public so its file-local helpers
+    /// can take them.
+    struct Zone;
+    struct Dryer;
+
   private:
     StandaloneDryerRegistry();
     ~StandaloneDryerRegistry();
-    struct Zone;
-    struct Dryer;
     std::vector<Dryer> dryers_;
     int next_handle_ = 1;
 };
