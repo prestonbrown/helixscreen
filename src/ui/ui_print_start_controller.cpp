@@ -1260,7 +1260,8 @@ helix::PrintStartParams PrintStartController::print_start_params() const {
 }
 
 bool PrintStartController::apply_filament_remaps() {
-    const auto mappings = gather_print_start_context().mappings;
+    const auto ctx = gather_print_start_context();
+    const auto& mappings = ctx.mappings;
     if (mappings.empty()) {
         return false;
     }
@@ -1273,7 +1274,13 @@ bool PrintStartController::apply_filament_remaps() {
     // print's end like any other restore.
     // Copied: the record is replaced below while the send loop still asks it.
     PendingToolMapRestore pending = ams.pending_tool_map_restore();
-    const auto lane_for = [&pending](const helix::ToolMapping& m) {
+    // A palette that does not number the file's tools names no lane for any of
+    // them; a pending restore still goes on below.
+    const bool rows_name_tools = ctx.palette_numbers_tools;
+    const auto lane_for = [&pending, rows_name_tools](const helix::ToolMapping& m) {
+        if (!rows_name_tools) {
+            return -1;
+        }
         if (sends_remap(m)) {
             return m.mapped_slot;
         }
