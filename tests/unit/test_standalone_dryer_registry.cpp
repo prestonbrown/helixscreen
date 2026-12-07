@@ -69,6 +69,7 @@ class RegistryFixture : public LVGLTestFixture {
         reg().remove_owner("t1");
         reg().remove_owner("t2");
         reg().deinit_subjects();
+        process_lvgl(1); // the queued version bump must not outlive the test
     }
     static StandaloneDryerRegistry& reg() {
         return StandaloneDryerRegistry::instance();
@@ -361,11 +362,13 @@ TEST_CASE_METHOD(RegistryFixture, "Many changes inside one tick bump the version
     CHECK(lv_subject_get_int(version) == before + 1);
 }
 
-TEST_CASE("Removing an owner needs no live subjects", "[standalone_dryer]") {
+TEST_CASE_METHOD(LVGLTestFixture, "Removing an owner needs no live subjects",
+                 "[standalone_dryer]") {
     auto& reg = StandaloneDryerRegistry::instance();
     reg.deinit_subjects();
     reg.remove_owner("nobody");
     DryerReading r;
     CHECK_FALSE(reg.update_dryer("nobody", "none", r).empty());
+    process_lvgl(1);
     SUCCEED();
 }

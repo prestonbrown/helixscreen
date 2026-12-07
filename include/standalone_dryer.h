@@ -40,8 +40,6 @@ inline constexpr size_t kMaxFaultsPerZone = 8;
 inline constexpr size_t kMaxIdBytes = 48;    ///< `[a-z0-9_-]`, 1..48
 inline constexpr size_t kMaxLabelBytes = 48; ///< dryer, zone and preset names
 inline constexpr size_t kMaxHintBytes = 160; ///< setup_hint
-/// Surfaces hear about registry changes at most this often.
-inline constexpr unsigned kNotifyCoalesceMs = 250;
 
 /// What a dryer accepts. Validated into [0, kHostMaxTempC] and [1, kHostMaxMinutes]
 /// with min <= max before anything is stored.
@@ -151,7 +149,7 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
 
     void init_subjects();
     void deinit_subjects();
-    /// Bumps (coalesced) on any change a surface shows.
+    /// Bumps once per update-queue drain when anything a surface shows changed.
     [[nodiscard]] lv_subject_t* version_subject();
     /// Lifetime to hand observe<int>() for version_subject(): it ends when the subject is
     /// deinitialized.

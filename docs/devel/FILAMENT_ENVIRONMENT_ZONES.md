@@ -596,7 +596,7 @@ which, and a surface asks `zone_host_of(zone)` instead of the backend.
   commands) and the `helix.dryer` plugin API. Everything above the registry is vendor-blind.
 - The registry validates every spec and reading before storing it, refuses (never clamps) a
   start outside the zone's limits or while `DryerInfo::start_blocked()`, and bumps one coalesced
-  version subject (`kNotifyCoalesceMs`) that surfaces observe.
+  version subject, one bump per update-queue drain, that surfaces observe.
 - A dryer that reports only time left gets a progress ring only for a cycle the registry saw
   begin (`next_chamber_cycle()`), or from the duration a start sent through it recorded.
 - Native dryers' commands are allowed through the spool latch's G-code allowlist

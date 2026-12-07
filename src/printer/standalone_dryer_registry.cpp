@@ -27,25 +27,15 @@ helix::WidgetSubjects s_subjects{"StandaloneDryerSubjects"};
 
 /// A version bump is queued and waiting to run.
 bool s_notify_pending = false;
-/// Tick of the last bump, 0 before the first.
-uint32_t s_last_bump_tick = 0;
-bool s_bumped_once = false;
-lv_timer_t* s_notify_timer = nullptr;
 
 constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
 
 void cancel_notify() {
-    if (s_notify_timer != nullptr) {
-        lv_timer_delete(s_notify_timer);
-        s_notify_timer = nullptr;
-    }
     s_notify_pending = false;
 }
 
 void bump_version() {
     s_notify_pending = false;
-    s_bumped_once = true;
-    s_last_bump_tick = lv_tick_get();
     if (s_version_subject.is_live()) {
         lv_subject_set_int(&s_version_subject, lv_subject_get_int(&s_version_subject) + 1);
     }
@@ -295,32 +285,16 @@ SubjectLifetime StandaloneDryerRegistry::subjects_lifetime() const {
 
 namespace {
 
-/// Marks a change surfaces show: one queued bump, at most one per kNotifyCoalesceMs.
+/// Marks a change surfaces show: one queued bump per update-queue drain, however many
+/// changes land before it runs.
 void notify_changed() {
     if (!s_version_subject.is_live() || s_notify_pending) {
         return;
     }
     s_notify_pending = true;
     ui::queue_update("standalone_dryer_version", [] {
-        if (!s_notify_pending || !s_version_subject.is_live()) {
-            return;
-        }
-        const uint32_t since =
-            s_last_bump_tick == 0 ? kNotifyCoalesceMs : lv_tick_elaps(s_last_bump_tick);
-        if (!s_bumped_once || since >= kNotifyCoalesceMs) {
+        if (s_version_subject.is_live()) {
             bump_version();
-            return;
-        }
-        if (s_notify_timer == nullptr) {
-            s_notify_timer = lv_timer_create(
-                [](lv_timer_t*) {
-                    s_notify_timer = nullptr;
-                    if (s_notify_pending) {
-                        bump_version();
-                    }
-                },
-                kNotifyCoalesceMs - since, nullptr);
-            lv_timer_set_repeat_count(s_notify_timer, 1);
         }
     });
 }

@@ -1092,7 +1092,7 @@ approval* instead of loading; enabling it again approves only the new lines.
 | Menu items | at most 4 per menu per plugin, 16 per manifest; a label is one line of at most 48 bytes | `include/plugin_manifest.h#kMaxMenuItemsPerMenu` |
 | Plugin rows per menu | across every plugin, per opening: print details 8, filament slot 5, spool 6, a tile 4; rows past it are left out in load order | `src/plugin/plugin_menu.cpp#row_cap` |
 | Dryers | 4 per plugin, 4 zones per dryer, 8 presets, 8 faults per zone; ids 1-48 bytes of `[a-z0-9_-]`, names and labels 1-48 bytes, hint 160 bytes; limits inside 120 C and 48 h | `include/standalone_dryer.h#kMaxDryersPerOwner` |
-| Dryer updates | not rate-limited: each is validated inside the entry budget, and the screens refresh at most four times a second | `include/standalone_dryer.h#kNotifyCoalesceMs` |
+| Dryer updates | not rate-limited: each is validated inside the entry budget, and the screens refresh once per main-loop drain however many updates landed | `src/printer/standalone_dryer_registry.cpp#notify_changed` |
 | Menu checks | 10 ms of CPU or 100 ms in all, separate from the entry budget; an overrun is an error (it counts toward the error limit), never a fault by itself | `include/lua_runtime.h#LuaRuntime/CheckLimits` |
 
 A fault (time budget, memory, error count, or `main.lua` failing to load) unloads the

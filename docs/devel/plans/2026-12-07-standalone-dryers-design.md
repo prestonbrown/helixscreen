@@ -235,7 +235,6 @@ inline constexpr size_t kMaxIdBytes = 48;    ///< `[a-z0-9_-]`, 1..48
 inline constexpr size_t kMaxLabelBytes = 48; ///< dryer, zone and preset names
 inline constexpr size_t kMaxHintBytes = 160; ///< setup_hint
 /// Surfaces hear about registry changes at most this often.
-inline constexpr unsigned kNotifyCoalesceMs = 250;
 
 /// What a dryer accepts. Validated into [0, kHostMaxTempC] and [1, kHostMaxMinutes]
 /// with min <= max before anything is stored.
@@ -424,8 +423,8 @@ Rules the implementation keeps:
   `duration_min` until the dryer reports otherwise.
 - **Presets** (`drying_presets(unit)`): the dryer's own when it has any (spec or the latest
   reading), else `get_default_drying_presets()`. Surfaces clamp them as they do today.
-- **Notifications**: any change sets a dirty flag; one `ui::queue_update` (and at most one
-  per `kNotifyCoalesceMs`) bumps the version subject. Surfaces observe that one subject.
+- **Notifications**: any change sets a dirty flag; one `ui::queue_update` per update-queue
+  drain bumps the version subject, however many changes landed before it ran. Surfaces observe that one subject.
 - **Removal of a running dryer**: when `remove_owner`/`remove_dryer` drops a dryer with an
   active zone, the registry shows one warning toast:
   `"%s stopped. Drying continues on the dryer itself."` with the dryer's name. It sends
@@ -718,8 +717,8 @@ destroys the runtime; the binding's `rt.on_close` closer calls
 **Rates.** No hard rate limit on `d:update`. Each update is validated and merged in
 O(zones x fields) inside the plugin's own entry, so its CPU cost is bounded by the
 plugin's 50 ms entry budget; the version bump that wakes surfaces is coalesced to one per
-`kNotifyCoalesceMs` (250 ms), so a plugin updating in a loop costs at most four surface
-refreshes a second. The registry shows a toast only on removal of an active dryer, never
+update-queue drain, so a plugin updating in a loop costs one surface refresh per main-loop
+pass, and its updates run inside its own budgeted entries. The registry shows a toast only on removal of an active dryer, never
 on a reading, so a plugin cannot use readings to flood toasts.
 
 **Size and count.** 4 dryers per plugin, 4 zones per dryer, 8 presets, 8 faults per zone;

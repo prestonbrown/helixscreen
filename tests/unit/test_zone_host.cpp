@@ -56,6 +56,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A standalone dryer is listed with no filament
     CHECK(zone_dryer_info(zones[1]).supported);
 
     reg.remove_owner("t1");
+    process_lvgl(1);
     CHECK_FALSE(zone_dryer_info(zones[1]).supported);
 }
 
@@ -94,5 +95,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(same_device(collide, ams));
 
     reg.remove_owner("t1");
+    process_lvgl(1);
     AmsState::instance().set_backend(nullptr);
 }
