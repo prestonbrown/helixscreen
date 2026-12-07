@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "print_start_params.h"
 
+#include "ui_filename_utils.h"
+
 #include "filament_mapper.h"
 #include "json_utils.h"
 #include "printer_discovery.h"
@@ -84,6 +86,10 @@ int mapped_backend(const std::vector<ToolMapping>& mappings) {
         }
     }
     return 0;
+}
+
+bool palette_numbers_tools(const std::string& filename, bool from_archive) {
+    return from_archive || !gcode::is_3mf(filename);
 }
 
 std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings, int backend_idx) {

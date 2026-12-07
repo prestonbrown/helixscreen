@@ -45,6 +45,7 @@
 #include "plugin_menu_context.h"
 #include "pre_start_exclude.h"
 #include "print_detail_layout.h"
+#include "print_start_params.h"
 #include "print_status_preview_decision.h"
 #include "queued_job_start.h"
 #include "runtime_config.h"
@@ -535,6 +536,7 @@ void PrintSelectDetailView::set_file_palette(const std::vector<std::string>& fil
                                              const std::vector<std::string>& filament_materials) {
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     palette_settled_ = !current_filament_colors_.empty();
     filament_mapping_card_.update(filament_colors, filament_materials);
     publish_card_visibility();
@@ -609,6 +611,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     current_filament_type_ = filament_type;
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     current_file_version_ = {static_cast<uint64_t>(file_size_bytes), modified_timestamp};
     current_gcode_end_byte_ = gcode_end_byte;
 
@@ -1843,10 +1846,15 @@ std::set<int> PrintSelectDetailView::get_tools_used() const {
     return tools_used_effective();
 }
 
-void PrintSelectDetailView::set_file_tools_used(std::set<int> tools) {
+void PrintSelectDetailView::set_archive_plate_tools(std::set<int> tools) {
+    palette_from_archive_ = true;
     if (!tools.empty()) {
         apply_scan_result(std::move(tools));
     }
+}
+
+bool PrintSelectDetailView::palette_numbers_tools() const {
+    return helix::print_start::palette_numbers_tools(current_filename_, palette_from_archive_);
 }
 
 std::map<int, int> PrintSelectDetailView::get_effective_remap() const {

@@ -1044,6 +1044,7 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         ctx.available_slots = detail_view_->get_available_slots();
         ctx.filament_materials = detail_view_->get_filament_materials();
         ctx.tools_used = detail_view_->get_tools_used();
+        ctx.palette_numbers_tools = detail_view_->palette_numbers_tools();
         ctx.effective_remap = detail_view_->get_effective_remap();
         ctx.tool_grams = detail_view_->get_tool_grams();
         ctx.fit_file = detail_view_->get_fit_file();
@@ -1240,6 +1241,11 @@ helix::PrintStartParams PrintStartController::print_start_params() const {
     const int backend_idx = helix::print_start::mapped_backend(ctx.mappings);
     auto* backend = AmsState::instance().get_backend(backend_idx);
     if (!backend) {
+        return {};
+    }
+    if (!ctx.palette_numbers_tools) {
+        spdlog::info("[PrintStartController] The palette does not number this file's tools; "
+                     "the printer maps them itself");
         return {};
     }
     const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings, backend_idx);

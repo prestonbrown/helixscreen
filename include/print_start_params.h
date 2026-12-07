@@ -67,6 +67,14 @@ namespace print_start {
 /// row is the primary, 0), else 0.
 [[nodiscard]] int mapped_backend(const std::vector<ToolMapping>& mappings);
 
+/// Whether a palette read for @p filename numbers the file's tools by index.
+/// A .3mf's palette does only when it came from the archive's slice summary
+/// (@p from_archive): a printer's metadata may list a plate's filaments in
+/// order with their ids dropped (Z-Mod's Moonraker does), where the plate's
+/// G-code numbers its tools by id. A start whose palette does not number the
+/// tools sends no tool map, and the printer maps the file itself.
+[[nodiscard]] bool palette_numbers_tools(const std::string& filename, bool from_archive);
+
 /// A print's full tool map on @p backend_idx, G-code tool -> 0-based slot:
 /// every row the card holds for that backend, picked or seeded, since a map
 /// taken at the start decides the whole print. An Auto row, and a tool with no

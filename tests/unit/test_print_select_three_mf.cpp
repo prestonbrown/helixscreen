@@ -397,6 +397,7 @@ TEST_CASE_METHOD(ArchivePanel,
         meta.estimated_time = 600;
         meta.filament_weight_total = 5.0;
         meta.filament_type = "PETG";
+        meta.filament_colors = {"#123456"};
         PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(), meta);
         drain();
         const PrintFileData* row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
@@ -405,6 +406,9 @@ TEST_CASE_METHOD(ArchivePanel,
         CHECK(row->print_time_minutes == 10);
         CHECK(row->filament_grams == Catch::Approx(5.0f));
         CHECK(row->filament_type == "PETG");
+        // A printer that starts the archive itself keeps its own palette.
+        CHECK(row->filament_colors == std::vector<std::string>{"#123456"});
+        CHECK(row->filament_types == std::vector<std::string>{"PETG"});
         CHECK_FALSE(row->archive_extract);
     }
     SECTION("no time either") {
@@ -633,18 +637,67 @@ TEST_CASE_METHOD(ArchivePanel,
     CHECK(detail->get_tools_used() == std::set<int>{1, 2, 3});
 }
 
+namespace {
+
+/// An AD5X whose Moonraker takes the print's map as `tools`: index the G-code
+/// tool, value the 1-based IFS port.
+struct ZmodAd5x {
+    ZmodAd5x() {
+        AmsState::instance().init_subjects(true);
+        PrinterDiscovery hw;
+        hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs"}));
+        hw.set_server_takes_print_start_tools(true);
+        (*backend).set_discovery(hw);
+    }
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend{nullptr, nullptr};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ArchivePanel,
+                 "an open .3mf on a Z-Mod AD5X starts with no map until its archive lands",
+                 "[print_select][three_mf][native_3mf][print_start_params]") {
+    ZmodAd5x ad5x;
+    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
+    PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
+    panel_->refresh_files(true);
+    drain();
+    REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name()));
+    PrintFileData unread = *PrintSelectPanelTestAccess::find_file(*panel_, file.name());
+    unread.archive.reset();
+    unread.archive_requested = false;
+    PrintSelectPanelTestAccess::set_files(*panel_, {unread});
+
+    // Print tapped while the archive is still being read: the palette is the
+    // printer's, which does not number the plate's tools, so the printer maps
+    // them itself.
+    PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(),
+                                               card_plate_zmod_metadata(file.name()));
+    PrintSelectPanelTestAccess::open_file(*panel_, file.name());
+    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+    REQUIRE(controller);
+    REQUIRE(PrintSelectPanelTestAccess::selected_colors(*panel_) ==
+            std::vector<std::string>{"#FF0000", "#00FF00", "#0000FF"});
+    CHECK(PrintStartControllerTestAccess::print_start_params(*controller).count("tools") == 0);
+
+    // The archive lands on the open view: its palette and tools take over.
+    drain();
+    CHECK(PrintSelectPanelTestAccess::selected_colors(*panel_) ==
+          std::vector<std::string>{"", "#FF0000", "#00FF00", "#0000FF"});
+    auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+    REQUIRE(detail);
+    CHECK(detail->get_tools_used() == std::set<int>{1, 2, 3});
+    const helix::PrintStartParams params =
+        PrintStartControllerTestAccess::print_start_params(*controller);
+    const auto tools = params.find("tools");
+    REQUIRE(tools != params.end());
+    CHECK(tools->second == ",2,3,4");
+}
+
 TEST_CASE_METHOD(ArchivePanel,
                  "a Z-Mod AD5X starts a plate using filaments 2-4 with its map for T1-T3",
                  "[print_select][three_mf][native_3mf][print_start_params]") {
-    // An AD5X whose Moonraker takes the print's map as `tools`: index the
-    // G-code tool, value the 1-based IFS port.
-    AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend(nullptr, nullptr);
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs"}));
-    hw.set_server_takes_print_start_tools(true);
-    (*backend).set_discovery(hw);
-
+    ZmodAd5x ad5x;
     ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
     PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
     panel_->refresh_files(true);

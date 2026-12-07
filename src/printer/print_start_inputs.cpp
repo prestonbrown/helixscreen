@@ -129,6 +129,8 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.available_slots = std::move(card.slots);
     ctx.filament_materials = facts.palette.materials;
     ctx.tools_used = file_tools_used(facts);
+    // These facts take their palette from the printer's metadata.
+    ctx.palette_numbers_tools = print_start::palette_numbers_tools(facts.filename, false);
     ctx.tool_grams = facts.tool_grams;
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
                                          ctx.tools_used, facts.tools_sent);
