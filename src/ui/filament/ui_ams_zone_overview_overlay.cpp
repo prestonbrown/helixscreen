@@ -186,6 +186,7 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
     reading_pool_.ensure_size(n);
     status_pool_.ensure_size(n);
     verdict_pool_.ensure_size(n);
+    slots_hidden_pool_.ensure_size(n);
     group_hidden_pool_.ensure_size(n);
     group_text_pool_.ensure_size(n);
 
@@ -193,7 +194,9 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
         const auto& z = zones_[i];
 
         label_pool_.set_string(i, zone_display_label(z, lv_tr("Unit"), slot_noun, type_name));
-        slots_pool_.set_string(i, zone_slot_text(z, slot_noun));
+        const std::string slots = zone_slot_text(z, slot_noun);
+        slots_pool_.set_string(i, slots);
+        slots_hidden_pool_.set_int(i, slots.empty() ? 1 : 0);
 
         char reading[32] = {};
         if (z.env.has_humidity) {
@@ -264,6 +267,7 @@ void AmsZoneOverviewOverlay::on_ui_destroyed() {
     reading_pool_.reclaim();
     status_pool_.reclaim();
     verdict_pool_.reclaim();
+    slots_hidden_pool_.reclaim();
     group_hidden_pool_.reclaim();
     group_text_pool_.reclaim();
 }

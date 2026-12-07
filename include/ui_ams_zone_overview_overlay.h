@@ -90,6 +90,8 @@ class AmsZoneOverviewOverlay : public OverlayBase {
                                                 helix::xml::IndexedSubjectPool::Type::String};
     helix::xml::IndexedSubjectPool verdict_pool_{"zone_ov_verdict",
                                                  helix::xml::IndexedSubjectPool::Type::Int};
+    helix::xml::IndexedSubjectPool slots_hidden_pool_{"zone_ov_slots_hidden",
+                                                      helix::xml::IndexedSubjectPool::Type::Int};
     helix::xml::IndexedSubjectPool group_hidden_pool_{"zone_ov_group_hidden",
                                                       helix::xml::IndexedSubjectPool::Type::Int};
     helix::xml::IndexedSubjectPool group_text_pool_{"zone_ov_group_text",
