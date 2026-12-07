@@ -406,6 +406,12 @@ class WifiBackendEsp : public WifiBackend {
         esp_wifi_stop();
         running_ = false;
         {
+            // The next start chooses again from its own scan.
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            pinned_bssid_.reset();
+            pinned_channel_ = 0;
+        }
+        {
             std::lock_guard<std::mutex> lock(status_mutex_);
             cached_status_ = ConnectionStatus{};
         }
@@ -544,7 +550,7 @@ class WifiBackendEsp : public WifiBackend {
 
     // The access point associations are held to: the one the station start
     // chose to pass over an avoided one, or the one steering moved to from a
-    // stalling one;
+    // stalling one; cleared by stop();
     // guarded by cfg_mutex_. After kPinnedJoinAttempts
     // unrequested disconnects in a row it is dropped and the station joins by
     // signal. That join cannot honour the avoid list: the driver can be held
@@ -1143,15 +1149,19 @@ class WifiBackendEsp : public WifiBackend {
             ESP_LOGI(TAG, "join scan: %s ch %d %d dBm%s%s", helix::format_bssid(c.bssid).c_str(),
                      c.channel, c.rssi, is_avoided ? " avoided" : "", chosen ? " <- joining" : "");
         }
-        if (pick) {
-            {
-                std::lock_guard<std::mutex> lock(cfg_mutex_);
+        {
+            std::lock_guard<std::mutex> lock(cfg_mutex_);
+            if (pick) {
                 pinned_bssid_ = pick->bssid;
                 pinned_channel_ = pick->channel;
-                pinned_join_failures_ = 0;
+            } else {
+                pinned_bssid_.reset();
+                pinned_channel_ = 0;
             }
-            apply_wifi_config_locked();
-        } else {
+            pinned_join_failures_ = 0;
+        }
+        apply_wifi_config_locked();
+        if (!pick) {
             ESP_LOGI(TAG, "join scan: none of %u access points chosen; joining by signal",
                      static_cast<unsigned>(candidates.size()));
         }
