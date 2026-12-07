@@ -11,10 +11,10 @@ namespace helix::dryer_model {
 
 /// Registers `home_dryer_available` and `home_dryer_version` and starts watching the
 /// three drying sources: the box dryers (per-unit environment subjects and
-/// `ams_units_dryer_version`), the chamber heater's cycle and drying on the heated bed.
-/// Called from the dryer widget's subject hook, so the gate exists before the panel
-/// widget manager resolves gates; calling it again re-attaches to sources that came up
-/// since.
+/// `ams_units_dryer_version`, and the standalone-dryer registry's version), the chamber heater's
+/// cycle and drying on the heated bed. Called from the dryer widget's subject hook, so the gate
+/// exists before the panel widget manager resolves gates; calling it again re-attaches to sources
+/// that came up since.
 void init_subjects();
 
 /// Re-reads every source and republishes when the summary changed.

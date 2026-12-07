@@ -422,7 +422,7 @@ void open_source(const helix::DryerTap& tap) {
     }
     switch (tap.target) {
     case helix::DryerTapTarget::Environment:
-        helix::ui::open_environment_for_unit(tap.unit_index);
+        helix::ui::open_environment_for_unit(tap.unit_index, tap.host);
         break;
     case helix::DryerTapTarget::ChamberModal:
         helix::ui::ChamberDryerModal::show_owned();
