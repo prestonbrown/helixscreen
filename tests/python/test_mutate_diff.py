@@ -2772,12 +2772,15 @@ def test_auto_filter_adds_the_cases_elsewhere_of_a_tag_its_files_own():
 
 
 def test_printer_print_state_reaches_every_remap_restart_case():
-    # The session-wiring and retarget cases reach printer_print_state.cpp only
-    # through the PrinterState facade every test includes.
+    # The session-wiring case reaches printer_print_state.cpp only through the
+    # PrinterState facade. Whatever filter judges the file's mutants runs it:
+    # the whole --tests when too many test files name the file for a filter of
+    # its own, else a filter carrying its [remap-restart] tag.
     path = "src/printer/printer_print_state.cpp"
-    filt = md.auto_tests_filter(path, md._test_sources(REPO_ROOT),
-                                source_text=(REPO_ROOT / path).read_text())
-    assert "[remap-restart]~[.]~[slow]" in filt, filt
+    whole = "~[.]~[slow]"
+    filt, why = md.filter_for(path, [], True, md._test_sources(REPO_ROOT), whole,
+                              source_text=(REPO_ROOT / path).read_text())
+    assert (filt, why) == (whole, "--tests") or "[remap-restart]~[.]~[slow]" in filt, filt
 
 
 # ---------------------------------------------------------------------------
