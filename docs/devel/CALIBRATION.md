@@ -998,11 +998,16 @@ with what the run asked for longer than 3 s (`kUnconfirmedMs`, checked by a time
 overlay cancels in `cleanup()` and its destructor), a warning says the printer has not
 confirmed the change and points at the emergency stop.
 
-**Known limits.** A print canceled, or Klipper failing, before the done marker while
-HelixScreen is not there to restore the offset leaves the last strip's offset live until
-the next restart or offset change: the file's own restore only runs after the last strip.
-The file's restore puts back the offset read before the print, not one a start macro set
-during it; the screen, when it is there, puts the run's start back after the print.
+**Known limit.** A print canceled from another client, or one that stops before the done
+marker while HelixScreen is down, never reaches the file's restore line, so the last strip's
+offset stays live until the next restart or offset change.
+
+**The file's restore and a rebased start.** The file writes back the offset read before the
+print. When a start macro changed it, the session's start follows the macro, so the restore
+is not the run's start; the screen, when it is there, puts the run's start back after the
+print. Its report can arrive before the done marker's echo: once the last strip has started,
+a report of that value the run did not ask for ends the test instead of counting against the
+last strip.
 
 **Saving.** The pick is applied at once. Save asks `zoffset::current_save_route()` and
 `zoffset::save_timing()`: a machine-wide save runs Z_OFFSET_APPLY_* and SAVE_CONFIG, which

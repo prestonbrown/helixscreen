@@ -423,3 +423,22 @@ TEST_CASE("a back-off between a strip's marker and its start counts against the 
     REQUIRE(rig.session.on_gcode_response(rig.marker("print", 3)));
     CHECK(rig.session.printing_strip() == 3);
 }
+
+TEST_CASE("the file's restore reported ahead of the done marker is not the last strip's offset",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
+    rig.session.on_print_started();
+    rig.session.on_offset_reported(-150); // the start macro's material offset
+    REQUIRE(rig.session.start_microns() == -150);
+    for (int s = 1; s <= 6; ++s) {
+        rig.strip_and_echo(s);
+    }
+    REQUIRE(rig.session.asked_microns() == -400);
+    // SET_GCODE_OFFSET Z=0 (the pre-print offset) reported before the done echo.
+    rig.session.on_offset_reported(0);
+    rig.session.on_gcode_response("echo: helix_coach:done");
+    rig.session.on_print_ended();
+    REQUIRE(rig.session.state() == Session::State::Picking);
+    CHECK(*rig.session.strips()[5].printed_microns == -400);
+}

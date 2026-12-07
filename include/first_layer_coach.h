@@ -288,7 +288,11 @@ class Session {
     /// Before the run has sent anything, a different value is a start macro
     /// setting the offset: the run starts from it instead. After the done
     /// marker it is the file putting the start back: what the printer holds
-    /// from then on, recorded against no strip.
+    /// from then on, recorded against no strip. Once the last strip has
+    /// started, a report of the file's restore value (the offset passed to
+    /// start(), which the overlay writes as PrintParams::restore_offset_microns)
+    /// that the run did not ask for ends the test the same way, whichever of
+    /// the two the printer's messages bring first.
     void on_offset_reported(int microns);
     /// The print ended, by any route.
     void on_print_ended();
@@ -387,6 +391,9 @@ class Session {
     std::optional<int> backed_off_strip_;
     std::optional<int> backed_off_from_;
     int printing_strip_ = 0;
+    /// The offset the file writes back after its last strip: the one the run
+    /// started from before any start macro rebased it.
+    int file_restore_ = 0;
 };
 
 } // namespace helix::coach

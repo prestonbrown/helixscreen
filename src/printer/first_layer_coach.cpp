@@ -485,6 +485,7 @@ bool Session::start(const Pass& pass, std::optional<int> current_offset_microns,
     pass_ = pass;
     limits_ = limits;
     start_ = *current_offset_microns;
+    file_restore_ = start_;
     asked_ = start_;
     pending_ = false;
     backed_off_strip_.reset();
@@ -555,6 +556,13 @@ void Session::on_done() {
 void Session::on_offset_reported(int microns) {
     if (core_.state() == State::Idle) {
         return;
+    }
+    const int strips = static_cast<int>(pass_.relative_microns.size());
+    if (!core_.plan_done() && printing_strip_ >= strips && microns == file_restore_ &&
+        microns != asked_) {
+        // The file's restore after the last strip, reported ahead of the done
+        // marker's echo: the test is over, and the last strip did not print at it.
+        core_.on_position(strips + 1);
     }
     if (core_.plan_done()) {
         // The file's own restore after its last strip, or anything later: it
