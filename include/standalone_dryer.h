@@ -208,9 +208,15 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
   private:
     StandaloneDryerRegistry();
     ~StandaloneDryerRegistry();
-    /// Notes a removed dryer that was drying, and queues the one toast pass.
-    void note_removed_active(const std::string& owner, const std::string& dryer_id,
-                             const std::string& name);
+    /// A dryer that left while it was drying.
+    struct RemovedDryer {
+        std::string owner;
+        std::string id;
+        std::string name;
+    };
+    /// Queues a toast for each of @p removed that is not registered again by the time the
+    /// queue runs. The list rides with the callback, so a dropped callback leaves nothing behind.
+    void announce_removed(std::vector<RemovedDryer> removed);
     std::vector<Dryer> dryers_;
     int next_handle_ = 1;
 };

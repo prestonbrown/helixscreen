@@ -499,34 +499,13 @@ bool any_active(const std::vector<StandaloneDryerRegistry::Zone>& zones) {
 
 } // namespace
 
-namespace {
-
-struct RemovedDryer {
-    std::string owner;
-    std::string id;
-    std::string name;
-};
-
-/// Active dryers removed since the last toast pass.
-std::vector<RemovedDryer> s_removed_active;
-bool s_removal_toast_queued = false;
-
-} // namespace
-
-void StandaloneDryerRegistry::note_removed_active(const std::string& owner,
-                                                  const std::string& dryer_id,
-                                                  const std::string& name) {
-    s_removed_active.push_back({owner, dryer_id, name});
-    if (s_removal_toast_queued) {
+void StandaloneDryerRegistry::announce_removed(std::vector<RemovedDryer> removed) {
+    if (removed.empty()) {
         return;
     }
-    s_removal_toast_queued = true;
-    // One pass after the caller is done: a plugin reload removes its dryers and registers
-    // them again in the same stack, and only a dryer that did not come back is news.
-    ui::queue_update("standalone_dryer_removed", [] {
-        s_removal_toast_queued = false;
-        auto removed = std::move(s_removed_active);
-        s_removed_active.clear();
+    // After the caller is done: a plugin reload removes its dryers and registers them
+    // again in the same stack, and only a dryer that did not come back is news.
+    ui::queue_update("standalone_dryer_removed", [removed = std::move(removed)] {
         const auto& registry = StandaloneDryerRegistry::instance();
         for (const auto& r : removed) {
             const bool back =
@@ -555,7 +534,7 @@ void StandaloneDryerRegistry::remove_dryer(const std::string& owner, const std::
     dryers_.erase(it);
     notify_changed();
     if (was_active) {
-        note_removed_active(owner, dryer_id, name);
+        announce_removed({{owner, dryer_id, name}});
     }
 }
 
@@ -572,9 +551,7 @@ void StandaloneDryerRegistry::remove_owner(const std::string& owner) {
         }
     }
     notify_changed();
-    for (const auto& r : running) {
-        note_removed_active(r.owner, r.id, r.name);
-    }
+    announce_removed(std::move(running));
 }
 
 bool StandaloneDryerRegistry::handled_natively(std::string_view klipper_object) const {

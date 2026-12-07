@@ -8,7 +8,9 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/notice_capture.h"
+#include "../test_helpers/update_queue_test_access.h"
 #include "ams_error.h"
+#include "core/update_queue.h"
 #include "standalone_dryer.h"
 
 #include <algorithm>
@@ -416,6 +418,19 @@ TEST_CASE_METHOD(RegistryFixture,
         make_active();
         reg().remove_owner("t1");
         CHECK(notices.count(message) == 0);
+        process_lvgl(20);
+        CHECK(notices.count(message) == 1);
+    }
+
+    SECTION("a dropped announcement does not silence the next one") {
+        make_active();
+        reg().remove_owner("t1");
+        // A printer switch discards what is queued.
+        helix::ui::UpdateQueueTestAccess::discard_pending(helix::ui::UpdateQueue::instance());
+        CHECK(notices.count(message) == 0);
+
+        make_active();
+        reg().remove_owner("t1");
         process_lvgl(20);
         CHECK(notices.count(message) == 1);
     }
