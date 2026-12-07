@@ -230,12 +230,20 @@ bool MoonrakerDiscoverySequence::restart_if_stalled(std::chrono::steady_clock::t
     }
     const char* step = step_.load();
     if (consecutive_restarts_ >= kMaxStallRestarts) {
+        // Ended and its callback taken under the lock, so a start() that runs as soon as
+        // it is released keeps its own marker and callbacks.
+        end_pass();
+        helix::SharedCallback<void(const std::string&)> on_error = std::move(on_error_discovery_);
+        on_error_discovery_ = nullptr;
+        on_complete_discovery_ = nullptr;
         lock.unlock();
         const std::string reason = fmt::format("Discovery made no progress waiting on {}", step);
         spdlog::error("[Moonraker Client] {} after {} restarts; giving up", reason,
                       kMaxStallRestarts);
         client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
-        report_discovery_error(reason);
+        if (on_error) {
+            on_error(reason);
+        }
         return false;
     }
     ++consecutive_restarts_;
@@ -306,7 +314,7 @@ void MoonrakerDiscoverySequence::on_identified(uint64_t seq, const json& identif
     } else if (const json* error = helix::json_util::find_member(identify_response, "error")) {
         const MoonrakerError err =
             MoonrakerError::from_json_rpc(*error, "server.connection.identify");
-        if (stop_for_refused_login(err)) {
+        if (stop_for_refused_login(seq, err)) {
             return;
         }
         // Log but continue - older Moonraker versions may not support this
@@ -321,7 +329,7 @@ void MoonrakerDiscoverySequence::on_identify_failed(uint64_t seq, const Moonrake
     if (is_stale() || !is_current_sequence(seq))
         return;
 
-    if (stop_for_refused_login(err)) {
+    if (stop_for_refused_login(seq, err)) {
         return;
     }
     // Log but continue - identify is not strictly required
@@ -329,11 +337,14 @@ void MoonrakerDiscoverySequence::on_identify_failed(uint64_t seq, const Moonrake
     continue_discovery(seq);
 }
 
-void MoonrakerDiscoverySequence::report_discovery_error(const std::string& reason) {
-    end_pass();
+void MoonrakerDiscoverySequence::report_discovery_error(uint64_t seq, const std::string& reason) {
     helix::SharedCallback<void(const std::string&)> cb;
     {
         std::lock_guard<std::mutex> lock(pass_mutex_);
+        if (!is_current_sequence(seq)) {
+            return;
+        }
+        end_pass();
         cb = std::move(on_error_discovery_);
         on_error_discovery_ = nullptr;
         on_complete_discovery_ = nullptr;
@@ -343,7 +354,7 @@ void MoonrakerDiscoverySequence::report_discovery_error(const std::string& reaso
     }
 }
 
-bool MoonrakerDiscoverySequence::stop_for_refused_login(const MoonrakerError& err) {
+bool MoonrakerDiscoverySequence::stop_for_refused_login(uint64_t seq, const MoonrakerError& err) {
     if (!helix::moonraker_auth::is_unauthorized_error(err.code, err.message)) {
         return false;
     }
@@ -351,7 +362,7 @@ bool MoonrakerDiscoverySequence::stop_for_refused_login(const MoonrakerError& er
     if (helix::moonraker_auth::mark_unauthorized()) {
         client_.emit_event(helix::moonraker_event::login_refused());
     }
-    report_discovery_error(err.message);
+    report_discovery_error(seq, err.message);
     return true;
 }
 
@@ -782,7 +793,7 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
 
         // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
         client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
-        report_discovery_error(reason);
+        report_discovery_error(seq, reason);
         return;
     }
 
@@ -796,7 +807,7 @@ void MoonrakerDiscoverySequence::on_klippy_gate_failed(uint64_t seq, const Moonr
     // server.info failed — cannot determine Klippy state, abort discovery
     spdlog::error("[Moonraker Client] server.info request failed: {}", err.message);
     client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, err.message, true);
-    report_discovery_error(err.message);
+    report_discovery_error(seq, err.message);
 }
 
 /// Replies of one MCU query fan-out. Every reply lands on the WebSocket thread, and the
@@ -823,9 +834,10 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
     );
 }
 
-void MoonrakerDiscoverySequence::report_objects_list_failure(const std::string& reason) {
+void MoonrakerDiscoverySequence::report_objects_list_failure(uint64_t seq,
+                                                             const std::string& reason) {
     client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
-    report_discovery_error(reason);
+    report_discovery_error(seq, reason);
 }
 
 void MoonrakerDiscoverySequence::on_objects_list_failed(uint64_t seq, const MoonrakerError& err) {
@@ -833,7 +845,7 @@ void MoonrakerDiscoverySequence::on_objects_list_failed(uint64_t seq, const Moon
         return;
 
     spdlog::error("[Moonraker Client] printer.objects.list request failed: {}", err.message);
-    report_objects_list_failure(err.message);
+    report_objects_list_failure(seq, err.message);
 }
 
 void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& response) {
@@ -860,7 +872,7 @@ void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& res
             }
         }
 
-        report_objects_list_failure(error_reason);
+        report_objects_list_failure(seq, error_reason);
         return;
     }
 
