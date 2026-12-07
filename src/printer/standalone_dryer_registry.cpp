@@ -160,6 +160,9 @@ std::string validate_reading(const DryerSpec& spec, const DryerReading& reading)
                                 *reading.max_minutes > kHostMaxMinutes)) {
         return "max_minutes is out of range";
     }
+    if (reading.dryer_faults && reading.dryer_faults->size() > kMaxFaultsPerZone) {
+        return "too many faults";
+    }
     if (reading.presets) {
         if (std::string why = validate_presets(*reading.presets); !why.empty()) {
             return why;
@@ -238,6 +241,7 @@ struct StandaloneDryerRegistry::Dryer {
     std::optional<float> reported_max_temp_c;
     std::optional<int> reported_max_minutes;
     std::optional<std::vector<DryingPreset>> reported_presets;
+    std::vector<HeaterFault> dryer_faults;
     std::vector<Zone> zones;
 
     [[nodiscard]] float max_temp_c() const {
@@ -470,6 +474,10 @@ std::string StandaloneDryerRegistry::update_dryer(const std::string& owner,
         d.reported_presets = reading.presets->empty() ? std::nullopt : reading.presets;
         changed = true;
     }
+    if (reading.dryer_faults && *reading.dryer_faults != d.dryer_faults) {
+        d.dryer_faults = *reading.dryer_faults;
+        changed = true;
+    }
     for (const auto& entry : reading.zones) {
         for (auto& z : d.zones) {
             if (z.spec.id == entry.first) {
@@ -625,6 +633,11 @@ DryerInfo build_info(const StandaloneDryerRegistry::Dryer& d,
     info.keep_dry_off_stops_cycle = d.spec.keep_dry_off_stops_cycle;
     info.offline = d.offline;
     info.faults = z.faults;
+    for (const HeaterFault f : d.dryer_faults) {
+        if (std::find(info.faults.begin(), info.faults.end(), f) == info.faults.end()) {
+            info.faults.push_back(f);
+        }
+    }
     return info;
 }
 

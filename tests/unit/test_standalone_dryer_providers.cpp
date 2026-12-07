@@ -114,15 +114,19 @@ TEST_CASE("ff_vds status maps to readings", "[standalone_dryer][providers]") {
         CHECK(f[2] == HeaterFault::Overtemp);
     }
 
-    SECTION("a comm fault reaches every zone") {
+    SECTION("a comm fault is the dryer's, not a zone's") {
         const auto r = read(json::parse(R"({"ff_vds":{"comm_fault":true}})"));
-        for (const char* id : {"a", "b"}) {
-            const ZoneReading* z = zone(r, id);
-            REQUIRE(z != nullptr);
-            REQUIRE(z->faults.has_value());
-            CHECK(std::find(z->faults->begin(), z->faults->end(), HeaterFault::CommsLoss) !=
-                  z->faults->end());
-        }
+        REQUIRE(r.dryer_faults.has_value());
+        REQUIRE(r.dryer_faults->size() == 1);
+        CHECK((*r.dryer_faults)[0] == HeaterFault::CommsLoss);
+        CHECK(r.zones.empty());
+
+        const auto cleared = read(json::parse(R"({"ff_vds":{"comm_fault":false}})"));
+        REQUIRE(cleared.dryer_faults.has_value());
+        CHECK(cleared.dryer_faults->empty());
+
+        const auto silent = read(json::parse(R"({"ff_vds":{"connected":true}})"));
+        CHECK_FALSE(silent.dryer_faults.has_value());
     }
 
     SECTION("not connected and the bootloader are offline with a hint") {

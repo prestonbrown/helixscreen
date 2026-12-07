@@ -10,6 +10,7 @@
 #include "ams_error.h"
 #include "standalone_dryer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -213,6 +214,40 @@ TEST_CASE_METHOD(RegistryFixture, "Readings merge field by field", "[standalone_
     zone = reg().environment_zones(h)[0];
     CHECK_FALSE(zone.env.has_temperature());
     CHECK(zone.env.has_humidity);
+}
+
+TEST_CASE_METHOD(RegistryFixture, "Dryer faults join each zone's own without replacing them",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const int h = handles()[0];
+    const auto has = [&](HeaterFault f) {
+        const auto faults = reg().get_dryer_info(h).faults;
+        return std::find(faults.begin(), faults.end(), f) != faults.end();
+    };
+
+    DryerReading comm;
+    comm.dryer_faults = std::vector<HeaterFault>{HeaterFault::CommsLoss};
+    REQUIRE(reg().update_dryer("t1", "vds", comm).empty());
+
+    DryerReading zone_fault;
+    ZoneReading z;
+    z.faults = std::vector<HeaterFault>{HeaterFault::SensorFault};
+    zone_fault.zones.emplace_back("a", z);
+    REQUIRE(reg().update_dryer("t1", "vds", zone_fault).empty());
+    CHECK(has(HeaterFault::CommsLoss));
+    CHECK(has(HeaterFault::SensorFault));
+    CHECK(reg().get_dryer_info(h).start_blocked());
+
+    // The dryer's fault reaches the other zone too.
+    CHECK(reg().get_dryer_info(handles()[1]).faults ==
+          std::vector<HeaterFault>{HeaterFault::CommsLoss});
+
+    DryerReading clear;
+    clear.dryer_faults = std::vector<HeaterFault>{};
+    REQUIRE(reg().update_dryer("t1", "vds", clear).empty());
+    CHECK_FALSE(has(HeaterFault::CommsLoss));
+    CHECK(has(HeaterFault::SensorFault));
 }
 
 TEST_CASE_METHOD(RegistryFixture, "A reading refused merges nothing", "[standalone_dryer]") {

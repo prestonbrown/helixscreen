@@ -90,6 +90,9 @@ struct DryerReading {
     std::optional<float> max_temp_c; ///< narrows Limits::max_temp_c, never widens past it
     std::optional<int> max_minutes;  ///< narrows Limits::max_minutes the same way
     std::optional<std::vector<DryingPreset>> presets;
+    /// Faults of the dryer as a whole (a lost link), reported on every zone beside the
+    /// zone's own. Disengaged keeps the last; engaged empty clears them.
+    std::optional<std::vector<HeaterFault>> dryer_faults;
     std::vector<std::pair<std::string, ZoneReading>> zones; ///< by ZoneSpec::id
 };
 

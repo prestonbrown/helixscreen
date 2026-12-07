@@ -43,15 +43,6 @@ bool has_object(const PrinterDiscovery& hw, const char* name) {
 
 constexpr const char* kFfVdsSetupUrl = "github.com/DIEHARDave/ff-vds";
 
-/// Delta frames carry only the fields that changed, but a zone's fault list is the
-/// union of its own faults and the dryer-wide comm fault, so the last of each is kept.
-/// Reset whenever the rows are re-read for a printer.
-struct FfVdsState {
-    bool comm_fault = false;
-    std::vector<HeaterFault> zone_faults[2];
-};
-FfVdsState s_ff_vds;
-
 bool ff_vds_detect(const PrinterDiscovery& hw) {
     return has_object(hw, "ff_vds");
 }
@@ -99,13 +90,6 @@ std::vector<HeaterFault> ff_vds_zone_faults(const nlohmann::json& list) {
     return out;
 }
 
-std::vector<HeaterFault> with_comm_fault(std::vector<HeaterFault> faults, bool comm_fault) {
-    if (comm_fault) {
-        add_fault(faults, HeaterFault::CommsLoss);
-    }
-    return faults;
-}
-
 /// A JSON number inside [lo, hi], else nullopt.
 std::optional<float> number_in(const nlohmann::json* v, float lo, float hi) {
     if (v == nullptr || !v->is_number()) {
@@ -118,7 +102,7 @@ std::optional<float> number_in(const nlohmann::json* v, float lo, float hi) {
     return f;
 }
 
-ZoneReading ff_vds_read_zone(const nlohmann::json& chamber, int index) {
+ZoneReading ff_vds_read_zone(const nlohmann::json& chamber) {
     ZoneReading z;
     z.temperature_c = number_in(json_util::find_member(chamber, "temperature"), -50.0f, 300.0f);
     z.humidity_pct = number_in(json_util::find_member(chamber, "humidity"), 0.0f, 100.0f);
@@ -146,7 +130,7 @@ ZoneReading ff_vds_read_zone(const nlohmann::json& chamber, int index) {
         z.keep_dry = mode->get<bool>();
     }
     if (const auto* faults = json_util::find_member(chamber, "faults"); faults) {
-        s_ff_vds.zone_faults[index] = ff_vds_zone_faults(*faults);
+        z.faults = ff_vds_zone_faults(*faults);
     }
     return z;
 }
@@ -184,14 +168,10 @@ DryerReading ff_vds_read(const nlohmann::json& obj) {
         }
     }
 
-    const bool comm_fault_in_frame = [&] {
-        const auto* cf = json_util::find_member(obj, "comm_fault");
-        if (cf && cf->is_boolean()) {
-            s_ff_vds.comm_fault = cf->get<bool>();
-            return true;
-        }
-        return false;
-    }();
+    if (const auto* cf = json_util::find_member(obj, "comm_fault"); cf && cf->is_boolean()) {
+        r.dryer_faults = cf->get<bool>() ? std::vector<HeaterFault>{HeaterFault::CommsLoss}
+                                         : std::vector<HeaterFault>{};
+    }
 
     r.max_temp_c = number_in(json_util::find_member(obj, "max_temp"), 0.0f, kHostMaxTempC);
     if (const auto m = number_in(json_util::find_member(obj, "max_minutes"), 1.0f,
@@ -220,15 +200,9 @@ DryerReading ff_vds_read(const nlohmann::json& obj) {
     static const char* const kZoneIds[] = {"a", "b"};
     for (int i = 0; i < 2; ++i) {
         const auto* chamber = json_util::find_member(obj, kChambers[i]);
-        const bool is_object = chamber && chamber->is_object();
-        if (!is_object && !comm_fault_in_frame) {
-            continue; // null, absent or malformed: no zone reading
+        if (chamber && chamber->is_object()) { // null, absent or malformed: no zone reading
+            r.zones.emplace_back(kZoneIds[i], ff_vds_read_zone(*chamber));
         }
-        ZoneReading z = is_object ? ff_vds_read_zone(*chamber, i) : ZoneReading{};
-        if (comm_fault_in_frame || (is_object && json_util::has_member(*chamber, "faults"))) {
-            z.faults = with_comm_fault(s_ff_vds.zone_faults[i], s_ff_vds.comm_fault);
-        }
-        r.zones.emplace_back(kZoneIds[i], std::move(z));
     }
     return r;
 }
@@ -317,7 +291,6 @@ std::vector<std::string> command_tokens() {
 }
 
 std::vector<DryerSpec> native_dryers(const PrinterDiscovery& hw) {
-    s_ff_vds = FfVdsState{};
     std::vector<DryerSpec> out;
     for (const auto& p : providers()) {
         if (p.detect(hw)) {
