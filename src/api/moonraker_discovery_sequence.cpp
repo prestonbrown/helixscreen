@@ -201,6 +201,33 @@ bool MoonrakerDiscoverySequence::is_current_sequence(uint64_t seq) const {
     return seq == discovery_sequence_;
 }
 
+void MoonrakerDiscoverySequence::mark_step(const char* request) {
+    step_.store(request);
+    step_sent_at_.store(std::chrono::steady_clock::now().time_since_epoch().count());
+}
+
+void MoonrakerDiscoverySequence::end_pass() {
+    step_sent_at_.store(0);
+}
+
+bool MoonrakerDiscoverySequence::restart_if_stalled(std::chrono::steady_clock::time_point now,
+                                                    std::chrono::milliseconds limit) {
+    const auto sent_at = step_sent_at_.load();
+    if (sent_at == 0) {
+        return false;
+    }
+    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::duration{now.time_since_epoch().count() - sent_at});
+    if (waited <= limit) {
+        return false;
+    }
+    spdlog::warn("[Moonraker Client] Discovery has waited {}ms on {} with no result; starting it "
+                 "again",
+                 waited.count(), step_.load());
+    start(on_complete_discovery_, on_error_discovery_);
+    return true;
+}
+
 void MoonrakerDiscoverySequence::start(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) {
@@ -226,6 +253,7 @@ void MoonrakerDiscoverySequence::start(
                             {"type", "display"},
                             {"url", "https://github.com/helixscreen/helixscreen"}};
 
+    mark_step("server.connection.identify");
     client_.send_jsonrpc(
         "server.connection.identify", identify_params,
         [this, seq](const json& identify_response) {
@@ -273,6 +301,7 @@ bool MoonrakerDiscoverySequence::stop_for_refused_login(const MoonrakerError& er
     if (helix::moonraker_auth::mark_unauthorized()) {
         client_.emit_event(helix::moonraker_event::login_refused());
     }
+    end_pass();
     if (on_error_discovery_) {
         auto cb = std::move(on_error_discovery_);
         on_complete_discovery_ = nullptr;
@@ -609,6 +638,7 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
     // Step 1: Check Klippy readiness via server.info before querying printer objects.
     // When Klippy is in STARTUP state, printer.objects.list returns JSON-RPC error
     // -32601 "Method not found", causing confusing error toasts. Gate here instead.
+    mark_step("server.info (Klippy gate)");
     client_.send_jsonrpc(
         "server.info", json(),
         [this, seq](const json& server_info_response) {
@@ -652,6 +682,7 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
 
                 // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
                 client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
+                end_pass();
                 if (on_error_discovery_) {
                     auto cb = std::move(on_error_discovery_);
                     on_complete_discovery_ = nullptr;
@@ -669,6 +700,7 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
             // server.info failed — cannot determine Klippy state, abort discovery
             spdlog::error("[Moonraker Client] server.info request failed: {}", err.message);
             client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, err.message, true);
+            end_pass();
             if (on_error_discovery_) {
                 auto cb = std::move(on_error_discovery_);
                 on_complete_discovery_ = nullptr;
@@ -680,6 +712,7 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
 void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
     // Step 2: Query available printer objects (no params required)
     // Silent=true to suppress error toast if Klippy goes away between gate and this call
+    mark_step("printer.objects.list");
     client_.send_jsonrpc(
         "printer.objects.list", json(),
         [this, seq](const json& response) {
@@ -713,6 +746,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                 spdlog::debug(
                     "[Moonraker Client] Invoking discovery on_error callback, on_error={}",
                     on_error_discovery_ ? "valid" : "null");
+                end_pass();
                 if (on_error_discovery_) {
                     auto cb = std::move(on_error_discovery_);
                     on_complete_discovery_ = nullptr;
@@ -776,6 +810,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
             }
 
             // Step 2: Get server information
+            mark_step("server.info");
             client_.send_jsonrpc("server.info", {}, [this, seq](const json& info_response) {
                 if (is_stale() || !is_current_sequence(seq))
                     return;
@@ -962,6 +997,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                 discover_sensors();
 
                 // Step 3: Get printer information
+                mark_step("printer.info");
                 client_.send_jsonrpc("printer.info", {}, [this, seq](const json& printer_response) {
                     if (is_stale() || !is_current_sequence(seq))
                         return;
@@ -1269,6 +1305,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                     // Query all MCU objects in parallel using a shared counter
                     auto pending_mcu_queries =
                         std::make_shared<std::atomic<size_t>>(mcu_objects.size());
+                    mark_step("the MCU queries");
                     auto mcu_results =
                         std::make_shared<std::vector<std::pair<std::string, std::string>>>();
                     auto mcu_version_results =
@@ -1400,6 +1437,7 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
             client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, err.message, true);
             spdlog::debug("[Moonraker Client] Invoking discovery on_error callback, on_error={}",
                           on_error_discovery_ ? "valid" : "null");
+            end_pass();
             if (on_error_discovery_) {
                 auto cb = std::move(on_error_discovery_);
                 on_complete_discovery_ = nullptr;
@@ -1742,6 +1780,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
     const rpc_error_policy::CallerIntent intent{/*silent=*/carried_extras,
                                                 /*surfaces_errors=*/!carried_extras};
 
+    mark_step("printer.objects.subscribe");
     client_.send_jsonrpc(
         "printer.objects.subscribe", subscribe_params,
         [this, seq, num_subscribed, hw, objects](const json& sub_response) {
@@ -1781,6 +1820,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
 void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDiscovery& hw,
                                                                size_t num_subscribed,
                                                                const json& sub_response) {
+    end_pass();
     uint64_t status_generation = 0;
     if (sub_response.contains("result")) {
         spdlog::info("[Moonraker Client] Subscription complete: {} objects subscribed",

@@ -10,6 +10,7 @@
 #include "webcam_selection.h"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -109,6 +110,28 @@ class MoonrakerDiscoverySequence {
     [[nodiscard]] bool is_completed() const {
         return discovery_completed_.load();
     }
+
+    /**
+     * @brief Start a pass again when it has stopped moving without a result.
+     *
+     * Every step of a pass either sends the next request or ends the pass (complete,
+     * deferred, failed, socket closed), and every request is answered or timed out
+     * within the request timeout. A pass that has sent nothing for longer than
+     * @p limit is therefore waiting on a reply that was dropped or a step that never
+     * continued, and without a subscription the screen shows nothing live
+     * (prestonbrown/helixscreen#2273). It is started again with the callbacks it was
+     * started with, and the step it was waiting on is logged.
+     *
+     * WebSocket thread (the health tick).
+     *
+     * @return true when it started a pass again
+     */
+    bool restart_if_stalled(std::chrono::steady_clock::time_point now,
+                            std::chrono::milliseconds limit);
+
+    /// The pass has its result, or its socket closed: nothing is waited on. A close
+    /// ends the pass, and the next connection runs discovery from its open.
+    void end_pass();
 
     /** @brief Clear all cached discovery data (vectors + hardware) */
     void clear_cache();
@@ -354,6 +377,15 @@ class MoonrakerDiscoverySequence {
     helix::SharedCallback<void(const std::string&)> on_error_discovery_;
     uint64_t discovery_generation_{0};
     uint64_t discovery_sequence_{0}; // Monotonic counter to invalidate prior discoveries
+
+    /// The current pass's progress: the request it is waiting on, and when that was
+    /// sent as a steady_clock tick count (0 = no pass in flight). Written by the steps,
+    /// read by restart_if_stalled().
+    std::atomic<std::chrono::steady_clock::rep> step_sent_at_{0};
+    std::atomic<const char*> step_{""};
+
+    /// The pass has sent @p request and waits on its reply.
+    void mark_step(const char* request);
     /// Bumped by each webcam detection and by clear_cache(): an HTTP worker's probe
     /// result publishes only while it still matches the value it started under.
     /// Shared so the worker can outlive this object.

@@ -126,17 +126,19 @@ void MoonrakerClient::start_health_timer() {
             return;
         }
 
-        on_health_tick();
+        on_health_tick(std::chrono::steady_clock::now());
     });
     spdlog::debug("[Moonraker Client] Health check timer started ({}ms interval)",
                   kHealthCheckIntervalMs);
 }
 
-void MoonrakerClient::on_health_tick() {
+void MoonrakerClient::on_health_tick(std::chrono::steady_clock::time_point now) {
     // Check pending request timeouts
     process_timeouts();
 
     poll_klippy_state();
+
+    discovery_.restart_if_stalled(now, discovery_stall_limit());
 
     // Check for stalled reconnection
     ConnectionState state = connection_state_.load();
@@ -884,6 +886,7 @@ void MoonrakerClient::on_ws_close() {
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.
         snapshot_freshness_.stop();
+        discovery_.end_pass();
 
         if (was_connected_) {
             spdlog::warn("[Moonraker Client] WebSocket connection closed");
