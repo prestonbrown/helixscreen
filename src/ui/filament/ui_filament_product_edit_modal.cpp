@@ -16,6 +16,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,22 @@ std::string field_to_temp(const std::string& text) {
         return {};
     return std::to_string(
         helix::units::display_temp_to_celsius(std::atoi(std::string(trimmed).c_str())));
+}
+
+// The chamber field: a product's own 0 is "no chamber heat" and shows as 0 so the
+// next save keeps it; a material's default of 0 stays blank (the material decides).
+std::string chamber_to_field(const helix::printer::EffectiveFilament& ef) {
+    if (ef.chamber_set || ef.chamber_temp_c > 0)
+        return std::to_string(helix::units::to_display_temp_whole(ef.chamber_temp_c));
+    return {};
+}
+
+// The chamber field's text as Celsius; a value below 0 C (0 typed in F) means off.
+std::string field_to_chamber(const std::string& text) {
+    const std::string celsius = field_to_temp(text);
+    if (celsius.empty())
+        return celsius;
+    return std::to_string(std::max(0, std::atoi(celsius.c_str())));
 }
 
 std::string density_to_field(float v) {
@@ -202,7 +219,7 @@ void FilamentProductEditModal::populate_fields() {
     set_input_text(dialog_, "field_nozzle_max", temp_to_field(ef->nozzle_max));
     set_input_text(dialog_, "field_nozzle", temp_to_field(ef->nozzle_recommended));
     set_input_text(dialog_, "field_bed", temp_to_field(ef->bed_temp));
-    set_input_text(dialog_, "field_chamber", temp_to_field(ef->chamber_temp_c));
+    set_input_text(dialog_, "field_chamber", chamber_to_field(*ef));
     set_input_text(dialog_, "field_density", density_to_field(ef->density_g_cm3));
     populate_type_dropdown(ef->type);
 }
@@ -239,7 +256,7 @@ FilamentFormValues FilamentProductEditModal::read_form() const {
     v.nozzle_max = field_to_temp(get_input_text(dialog_, "field_nozzle_max"));
     v.nozzle = field_to_temp(get_input_text(dialog_, "field_nozzle"));
     v.bed = field_to_temp(get_input_text(dialog_, "field_bed"));
-    v.chamber = field_to_temp(get_input_text(dialog_, "field_chamber"));
+    v.chamber = field_to_chamber(get_input_text(dialog_, "field_chamber"));
     v.density = get_input_text(dialog_, "field_density");
     return v;
 }

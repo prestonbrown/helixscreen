@@ -895,3 +895,35 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK(plain->chamber_temp_c == asa->chamber_temp_c);
     CHECK_FALSE(plain->chamber_set);
 }
+
+TEST_CASE_METHOD(HelixTestFixture, "a product's chamber range is the Material Temperatures range",
+                 "[filament_catalog][user_save]") {
+    FilamentFormValues v;
+    v.id = "r";
+    v.type = "ASA";
+    std::string err;
+
+    v.chamber = "0";
+    CHECK(validate_product_form(v, err));
+    v.chamber = "120";
+    CHECK(validate_product_form(v, err));
+    v.chamber = "121";
+    CHECK_FALSE(validate_product_form(v, err));
+    CHECK_FALSE(err.empty());
+    v.chamber = "-5";
+    CHECK_FALSE(validate_product_form(v, err));
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "a whole-number float chamber counts as set",
+                 "[filament_catalog][user_save]") {
+    helix::test::ScopedTempDir save_dir("helix_user_chamber_float");
+    const std::string tmp = save_dir.file("overlay.json");
+    std::vector<nlohmann::json> products = {
+        {{"id", "float-asa"}, {"type", "ASA"}, {"chamber", 45.0}, {"source", "user"}}};
+    REQUIRE(FilamentCatalog::save_user_products_to(products, tmp));
+    auto cat = FilamentCatalog::load_with_overlay(FIX, tmp);
+    const auto* p = cat.resolve_id("float-asa");
+    REQUIRE(p != nullptr);
+    CHECK(p->chamber_temp_c == 45);
+    CHECK(p->chamber_set);
+}
