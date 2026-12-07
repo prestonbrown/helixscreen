@@ -194,7 +194,10 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
         const auto& z = zones_[i];
 
         label_pool_.set_string(i, zone_display_label(z, lv_tr("Unit"), slot_noun, type_name));
-        const std::string slots = zone_slot_text(z, slot_noun);
+        // A standalone dryer has no slots; its second line says who drives it.
+        const std::string slots = z.host == helix::printer::ZoneHostKind::Standalone
+                                      ? z.source_note
+                                      : zone_slot_text(z, slot_noun);
         slots_pool_.set_string(i, slots);
         slots_hidden_pool_.set_int(i, slots.empty() ? 1 : 0);
 

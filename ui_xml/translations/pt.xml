@@ -6810,6 +6810,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." pt="{} está instalado mas sua configuração de carretel infinito está desligada, então nada trocará ao acabar o filamento."/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." pt="{} está instalado, mas não foi possível ler sua configuração de carretel infinito - não conte com o carretel infinito."/>
   <translation tag="{} is looser" pt="{} está mais frouxa"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." pt="{} não está mais conectado. Um ciclo em andamento continua no secador."/>
   <translation tag="{} is not available on this device. Printing original file." pt="{} não está disponível neste dispositivo. O arquivo original será impresso."/>
   <translation tag="{} is not heating" pt="{} não está aquecendo"/>
   <translation tag="{} is not set up on this printer" pt="{} não está configurado nesta impressora"/>

@@ -6810,6 +6810,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." zh="{} 已安装，但其无限料盘设置已关闭，因此耗材用尽时不会切换。"/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." zh="{} 已安装，但无法读取其无限料盘设置 - 请勿指望无限料盘。"/>
   <translation tag="{} is looser" zh="{} 更松"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." zh="{} 已断开连接。正在运行的周期会在干燥器上继续。"/>
   <translation tag="{} is not available on this device. Printing original file." zh="此设备不支持{}。将打印原始文件。"/>
   <translation tag="{} is not heating" zh="{} 未加热"/>
   <translation tag="{} is not set up on this printer" zh="{} 未在此打印机上设置"/>

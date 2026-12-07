@@ -1098,3 +1098,33 @@ TEST_CASE_METHOD(XMLTestFixture, "One chamber shown alone is named with its drye
 
     reset_overlay_singleton();
 }
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "A plugin dryer's row names its driver, a native one has no second line",
+                 "[ams][zones][overview][standalone]") {
+    reset_overlay_singleton();
+    auto standalone_zone = [](const char* id, const char* note) {
+        EnvironmentZone z;
+        z.id = id;
+        z.label = "Chamber";
+        z.host = ZoneHostKind::Standalone;
+        z.device_id = id;
+        z.device_label = id;
+        z.unit_index = 40;
+        z.source_note = note;
+        z.dryer.supported = true;
+        return z;
+    };
+
+    get_ams_zone_overview_overlay().show(
+        lv_screen_active(),
+        {standalone_zone("sd/native/a", ""), standalone_zone("sd/plugin:x/b", "Plugin: Demo")});
+    drain_ui();
+
+    REQUIRE(subject_int("zone_ov_count") == 2);
+    CHECK(subject_int("zone_ov_slots_hidden_0") == 1);
+    CHECK(subject_int("zone_ov_slots_hidden_1") == 0);
+    CHECK(subject_text("zone_ov_slots_1") == "Plugin: Demo");
+
+    reset_overlay_singleton();
+}

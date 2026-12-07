@@ -6810,6 +6810,7 @@
   <translation tag="{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout." es="{} está instalado pero su ajuste de bobina infinita está desactivado, así que no se cambiará nada al agotarse."/>
   <translation tag="{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool." es="{} está instalado, pero no se pudo leer su ajuste de bobina infinita - no cuentes con la bobina infinita."/>
   <translation tag="{} is looser" es="{} está más floja"/>
+  <translation tag="{} is no longer connected. A cycle already running continues on the dryer." es="{} ya no está conectado. Un ciclo en curso continúa en el secador."/>
   <translation tag="{} is not available on this device. Printing original file." es="{} no está disponible en este dispositivo. Se imprimirá el archivo original."/>
   <translation tag="{} is not heating" es="{} no se calienta"/>
   <translation tag="{} is not set up on this printer" es="{} no está configurado en esta impresora"/>
