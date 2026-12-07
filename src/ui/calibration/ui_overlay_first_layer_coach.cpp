@@ -528,10 +528,8 @@ void FirstLayerCoachOverlay::on_print_state(PrintJobState state) {
         // Print Status opens itself on every print start; the coach is what
         // this print is for, so it goes back on top once that push has run.
         if (raise_on_start_) {
-            object_lifetime_.defer("FirstLayerCoachOverlay::raise", [this]() {
-                raising_ = true;
-                raise_to_top();
-            });
+            object_lifetime_.defer("FirstLayerCoachOverlay::raise",
+                                   [this]() { raise_over_print_status(); });
         }
         return;
     }
@@ -636,11 +634,18 @@ void FirstLayerCoachOverlay::leave_print_status() {
         }
     }
     if (raise_on_start_) {
-        object_lifetime_.defer("FirstLayerCoachOverlay::raise", [this]() {
-            raising_ = true;
-            raise_to_top();
-        });
+        object_lifetime_.defer("FirstLayerCoachOverlay::raise",
+                               [this]() { raise_over_print_status(); });
     }
+}
+
+void FirstLayerCoachOverlay::raise_over_print_status() {
+    // Set across the call: taking the coach off the stack to push it again
+    // deactivates it, which is not the user leaving. It stays set only while a
+    // push is coming, whose on_activate() clears it; a raise that finds the
+    // coach already on top clears it here, so a later Back still counts.
+    raising_ = true;
+    raising_ = raise_to_top();
 }
 
 void FirstLayerCoachOverlay::on_left() {

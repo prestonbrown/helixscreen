@@ -1,9 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_nav.h"
+#include "ui_nav_manager.h"
 #include "ui_overlay_first_layer_coach.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
@@ -13,6 +16,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 
+#include <array>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -159,4 +163,62 @@ TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start heig
     const std::string held = client.last_send_script();
     strip(4);
     CHECK(client.last_send_script() == held);
+}
+
+namespace {
+
+/// The coach on a real navigation stack, raising itself as the app does.
+struct ShownCoachFixture : LVGLUITestFixture {
+    MoonrakerClientMock client;
+    MoonrakerAPI api;
+    FirstLayerCoachOverlay overlay;
+    std::array<lv_obj_t*, kUiPanelCount> panels_{};
+
+    ShownCoachFixture() : api(client, get_printer_state()) {
+        for (auto& p : panels_) {
+            p = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(panels_.data());
+        auto& state = get_printer_state();
+        state.init_subjects(false);
+        state.set_klippy_state_sync(KlippyState::READY);
+        overlay.init_subjects();
+        overlay.set_api(&api);
+    }
+    ~ShownCoachFixture() override {
+        overlay.cleanup();
+        status({{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
+        settle();
+    }
+    void status(const json& s) {
+        get_printer_state().update_from_status(s);
+        settle();
+    }
+    void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ShownCoachFixture,
+                 "Back from the judging discards when the coach was already on top",
+                 "[first_layer_coach][flc_overlay]") {
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    status(
+        {{"print_stats", {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
+    overlay.on_gcode_line_for_test("echo: helix_coach:strip=1/6");
+    status({{"print_stats", {{"state", "complete"}}}});
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+    // No Print Status ever buried the coach: each raise found it on top.
+    REQUIRE(helix::nav::is_on_top(overlay.get_root()));
+
+    NavigationManager::instance().go_back();
+    settle();
+    CHECK(overlay.stage() == FirstLayerCoachOverlay::SETUP);
 }

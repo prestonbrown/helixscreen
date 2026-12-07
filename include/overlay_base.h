@@ -208,8 +208,12 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * on every print start, over a tuner whose test print it is). A buried
      * overlay is dropped first and pushed again once the navigation manager
      * has let go of it, retrying up to @p attempts_left ticks.
+     *
+     * @return true when the overlay is on its way back on top (shown, or taken
+     *         off the stack to be pushed again), so an on_activate() follows;
+     *         false when it already was on top, or the retries ran out
      */
-    void raise_to_top(int attempts_left = kRaiseAttempts);
+    bool raise_to_top(int attempts_left = kRaiseAttempts);
     static constexpr int kRaiseAttempts = 60;
 
     /**

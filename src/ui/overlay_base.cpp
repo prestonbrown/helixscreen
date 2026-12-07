@@ -255,20 +255,22 @@ void OverlayBase::close() {
     }
 }
 
-void OverlayBase::raise_to_top(int attempts_left) {
+bool OverlayBase::raise_to_top(int attempts_left) {
     lv_obj_t* root = get_root();
     if (root && helix::nav::is_on_top(root)) {
-        return;
+        return false;
     }
     if (root && helix::nav::is_in_stack(root)) {
-        close();
-        if (attempts_left > 0) {
-            object_lifetime_.defer("OverlayBase::raise_to_top",
-                                   [this, attempts_left]() { raise_to_top(attempts_left - 1); });
+        if (attempts_left <= 0) {
+            return false;
         }
-        return;
+        close();
+        object_lifetime_.defer("OverlayBase::raise_to_top",
+                               [this, attempts_left]() { raise_to_top(attempts_left - 1); });
+        return true;
     }
     show(lv_screen_active());
+    return true;
 }
 
 void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
