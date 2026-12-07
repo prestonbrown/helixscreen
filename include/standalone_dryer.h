@@ -208,6 +208,9 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
   private:
     StandaloneDryerRegistry();
     ~StandaloneDryerRegistry();
+    /// Notes a removed dryer that was drying, and queues the one toast pass.
+    void note_removed_active(const std::string& owner, const std::string& dryer_id,
+                             const std::string& name);
     std::vector<Dryer> dryers_;
     int next_handle_ = 1;
 };

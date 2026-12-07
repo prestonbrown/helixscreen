@@ -499,6 +499,49 @@ bool any_active(const std::vector<StandaloneDryerRegistry::Zone>& zones) {
 
 } // namespace
 
+namespace {
+
+struct RemovedDryer {
+    std::string owner;
+    std::string id;
+    std::string name;
+};
+
+/// Active dryers removed since the last toast pass.
+std::vector<RemovedDryer> s_removed_active;
+bool s_removal_toast_queued = false;
+
+} // namespace
+
+void StandaloneDryerRegistry::note_removed_active(const std::string& owner,
+                                                  const std::string& dryer_id,
+                                                  const std::string& name) {
+    s_removed_active.push_back({owner, dryer_id, name});
+    if (s_removal_toast_queued) {
+        return;
+    }
+    s_removal_toast_queued = true;
+    // One pass after the caller is done: a plugin reload removes its dryers and registers
+    // them again in the same stack, and only a dryer that did not come back is news.
+    ui::queue_update("standalone_dryer_removed", [] {
+        s_removal_toast_queued = false;
+        auto removed = std::move(s_removed_active);
+        s_removed_active.clear();
+        const auto& registry = StandaloneDryerRegistry::instance();
+        for (const auto& r : removed) {
+            const bool back =
+                std::any_of(registry.dryers_.begin(), registry.dryers_.end(), [&r](const Dryer& d) {
+                    return d.owner == r.owner && d.spec.id == r.id;
+                });
+            if (!back && s_subjects.initialized()) {
+                NOTIFY_WARNING(lv_tr("{} is no longer connected. A cycle already running "
+                                     "continues on the dryer."),
+                               r.name);
+            }
+        }
+    });
+}
+
 void StandaloneDryerRegistry::remove_dryer(const std::string& owner, const std::string& dryer_id) {
     const auto it = std::find_if(dryers_.begin(), dryers_.end(), [&](const Dryer& d) {
         return d.owner == owner && d.spec.id == dryer_id;
@@ -511,17 +554,17 @@ void StandaloneDryerRegistry::remove_dryer(const std::string& owner, const std::
     // The closures go with the entry; a callback running now holds its own copy.
     dryers_.erase(it);
     notify_changed();
-    if (was_active && s_subjects.initialized()) {
-        NOTIFY_WARNING(lv_tr("{} stopped. Drying continues on the dryer itself."), name);
+    if (was_active) {
+        note_removed_active(owner, dryer_id, name);
     }
 }
 
 void StandaloneDryerRegistry::remove_owner(const std::string& owner) {
-    std::vector<std::string> running;
+    std::vector<RemovedDryer> running;
     for (auto it = dryers_.begin(); it != dryers_.end();) {
         if (it->owner == owner) {
             if (any_active(it->zones)) {
-                running.push_back(it->spec.name);
+                running.push_back({owner, it->spec.id, it->spec.name});
             }
             it = dryers_.erase(it);
         } else {
@@ -529,10 +572,8 @@ void StandaloneDryerRegistry::remove_owner(const std::string& owner) {
         }
     }
     notify_changed();
-    if (s_subjects.initialized()) {
-        for (const auto& name : running) {
-            NOTIFY_WARNING(lv_tr("{} stopped. Drying continues on the dryer itself."), name);
-        }
+    for (const auto& r : running) {
+        note_removed_active(r.owner, r.id, r.name);
     }
 }
 

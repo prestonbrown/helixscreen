@@ -7,6 +7,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/notice_capture.h"
 #include "ams_error.h"
 #include "standalone_dryer.h"
 
@@ -384,6 +385,47 @@ TEST_CASE_METHOD(RegistryFixture, "Readings are bounded exactly as the plugin do
     CHECK(accepts([](ZoneReading& z) { z.remaining_min = -1; })); // clears
     CHECK_FALSE(accepts([](ZoneReading& z) { z.remaining_min = 2881; }));
     CHECK_FALSE(accepts([](ZoneReading& z) { z.duration_min = -2; }));
+}
+
+TEST_CASE_METHOD(RegistryFixture,
+                 "A removed dryer that was drying is announced unless it comes back",
+                 "[standalone_dryer]") {
+    helix::test::ScopedNoticeCapture notices;
+    const std::string message =
+        "VDS is no longer connected. A cycle already running continues on the dryer.";
+    Calls calls;
+
+    const auto make_active = [&] {
+        REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+        DryerReading r;
+        ZoneReading z;
+        z.active = true;
+        r.zones.emplace_back("a", z);
+        REQUIRE(reg().update_dryer("t1", "vds", r).empty());
+    };
+
+    SECTION("removed and registered again before the queue drains: no toast") {
+        make_active();
+        reg().remove_owner("t1");
+        REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+        process_lvgl(20);
+        CHECK(notices.count(message) == 0);
+    }
+
+    SECTION("removed and gone: one toast after the drain") {
+        make_active();
+        reg().remove_owner("t1");
+        CHECK(notices.count(message) == 0);
+        process_lvgl(20);
+        CHECK(notices.count(message) == 1);
+    }
+
+    SECTION("an idle dryer leaves quietly") {
+        REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+        reg().remove_dryer("t1", "vds");
+        process_lvgl(20);
+        CHECK(notices.count(message) == 0);
+    }
 }
 
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
