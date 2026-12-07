@@ -2790,6 +2790,7 @@ translations:
   Keep current: ''
   Keep current ({}): ''
   Keep dry: ''
+  Keep dry cannot turn on while the dryer is offline or faulted.: ''
   Keep dry change failed: ''
   Keep for Now: ''
   Keep hands clear: ''
@@ -5471,6 +5472,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : ''
   The dryer did not take the command.: ''
+  The dryer is no longer reported by the printer.: ''
   'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: ''
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.

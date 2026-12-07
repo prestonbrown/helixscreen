@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" it="Mantieni attuale"/>
   <translation tag="Keep current ({})" it="Mantieni attuale ({})"/>
   <translation tag="Keep dry" it="Mantieni asciutto"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." it="Mantieni asciutto non si può attivare mentre l&apos;essiccatore è offline o in errore."/>
   <translation tag="Keep dry change failed" it="Impossibile cambiare Mantieni asciutto"/>
   <translation tag="Keep for Now" it="Mantieni per ora"/>
   <translation tag="Keep hands clear" it="Tieni lontane le mani"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." it="Il driver di {1} ha rilevato un cortocircuito nel cablaggio del motore: un cavo, un connettore o un motore danneggiato, oppure un driver guasto."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." it="Il driver di {1} ha visto l&apos;alimentazione del motore calare o azzerarsi mentre la scheda restava in funzione: l&apos;alimentatore dei motori è spento, un relè di arresto di emergenza è aperto oppure un connettore di alimentazione è allentato."/>
   <translation tag="The dryer did not take the command." it="L&apos;essiccatore non ha accettato il comando."/>
+  <translation tag="The dryer is no longer reported by the printer." it="L&apos;essiccatore non è più segnalato dalla stampante."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." it="L&apos;arresto di emergenza è stato premuto su uno schermo o in un&apos;interfaccia web, e la stampante si è spenta."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." it="Il punto di arresto esatto non è stato trovato. La stampa riprende dall&apos;inizio dello strato successivo e salta il resto di questo."/>

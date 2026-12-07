@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" en="Keep current"/>
   <translation tag="Keep current ({})" en="Keep current ({})"/>
   <translation tag="Keep dry" en="Keep dry"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." en="Keep dry cannot turn on while the dryer is offline or faulted."/>
   <translation tag="Keep dry change failed" en="Keep dry change failed"/>
   <translation tag="Keep for Now" en="Keep for Now"/>
   <translation tag="Keep hands clear" en="Keep hands clear"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." en="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." en="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose."/>
   <translation tag="The dryer did not take the command." en="The dryer did not take the command."/>
+  <translation tag="The dryer is no longer reported by the printer." en="The dryer is no longer reported by the printer."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}" en="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." en="The emergency stop was pressed on a screen or in a web interface, and the printer shut down."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." en="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one."/>

@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" es="Mantener actual"/>
   <translation tag="Keep current ({})" es="Mantener actual ({})"/>
   <translation tag="Keep dry" es="Mantener seco"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." es="Mantener seco no se puede activar mientras el secador está desconectado o con fallo."/>
   <translation tag="Keep dry change failed" es="No se pudo cambiar Mantener seco"/>
   <translation tag="Keep for Now" es="Mantener por ahora"/>
   <translation tag="Keep hands clear" es="Mantén las manos alejadas"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." es="El driver de {1} detectó un cortocircuito en el cableado del motor: un cable, conector o motor dañado, o un driver averiado."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." es="El driver de {1} vio caer o reiniciarse la alimentación de su motor mientras la placa seguía funcionando: la fuente de los motores está apagada, un relé de parada de emergencia está abierto o un conector de alimentación está suelto."/>
   <translation tag="The dryer did not take the command." es="El secador no aceptó el comando."/>
+  <translation tag="The dryer is no longer reported by the printer." es="La impresora ya no informa de este secador."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." es="Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." es="No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta."/>

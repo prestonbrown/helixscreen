@@ -2684,6 +2684,7 @@
   <translation tag="Keep current" fr="Garder l&apos;actuel"/>
   <translation tag="Keep current ({})" fr="Garder l&apos;actuel ({})"/>
   <translation tag="Keep dry" fr="Garder au sec"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." fr="Garder au sec ne peut pas être activé tant que le sécheur est hors ligne ou en défaut."/>
   <translation tag="Keep dry change failed" fr="Échec du changement de Garder au sec"/>
   <translation tag="Keep for Now" fr="Conserver pour l&apos;instant"/>
   <translation tag="Keep hands clear" fr="Gardez les mains à distance"/>
@@ -5324,6 +5325,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." fr="Le pilote de {1} a détecté un court-circuit dans le câblage du moteur : un câble, un connecteur ou un moteur endommagé, ou un pilote défaillant."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." fr="Le pilote de {1} a vu l&apos;alimentation de son moteur chuter ou se réinitialiser alors que la carte continuait de fonctionner : l&apos;alimentation des moteurs est coupée, un relais d&apos;arrêt d&apos;urgence est ouvert, ou un connecteur d&apos;alimentation est desserré."/>
   <translation tag="The dryer did not take the command." fr="Le sécheur n&apos;a pas pris la commande en compte."/>
+  <translation tag="The dryer is no longer reported by the printer." fr="Le sécheur n&apos;est plus signalé par l&apos;imprimante."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." fr="L&apos;arrêt d&apos;urgence a été activé sur un écran ou dans une interface web, et l&apos;imprimante s&apos;est arrêtée."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." fr="Le point d&apos;arrêt exact est introuvable. L&apos;impression reprend au début de la couche suivante et saute le reste de celle-ci."/>

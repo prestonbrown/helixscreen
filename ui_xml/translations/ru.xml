@@ -2726,6 +2726,7 @@
   <translation tag="Keep current" ru="Оставить текущую"/>
   <translation tag="Keep current ({})" ru="Оставить текущее ({})"/>
   <translation tag="Keep dry" ru="Поддерживать сухость"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." ru="«Поддерживать сухость» нельзя включить, пока сушилка не в сети или неисправна."/>
   <translation tag="Keep dry change failed" ru="Не удалось изменить «Поддерживать сухость»"/>
   <translation tag="Keep for Now" ru="Пока оставить"/>
   <translation tag="Keep hands clear" ru="Держите руки подальше"/>
@@ -5384,6 +5385,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." ru="Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ru="Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания."/>
   <translation tag="The dryer did not take the command." ru="Сушилка не приняла команду."/>
+  <translation tag="The dryer is no longer reported by the printer." ru="Принтер больше не сообщает об этой сушилке."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>

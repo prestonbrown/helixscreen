@@ -2800,6 +2800,7 @@ translations:
   Keep current: Aktuelle behalten
   Keep current ({}): Aktuellen behalten ({})
   Keep dry: 'Trocken halten'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'Trocken halten lässt sich bei Offline-Trockner oder Fehler nicht einschalten.'
   Keep dry change failed: 'Ändern von „Trocken halten“ fehlgeschlagen'
   Keep for Now: "Vorerst behalten"
   Keep hands clear: 'Hände fernhalten'
@@ -5501,6 +5502,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Der Treiber für {1} hat einen Abfall oder Reset der Motorstromversorgung erkannt, während die Platine weiterlief: Das Motornetzteil ist aus, ein Notaus-Relais ist offen oder ein Stromstecker ist locker.'
   The dryer did not take the command.: 'Der Trockner hat den Befehl nicht angenommen.'
+  The dryer is no longer reported by the printer.: 'Der Trockner wird vom Drucker nicht mehr gemeldet.'
   'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.

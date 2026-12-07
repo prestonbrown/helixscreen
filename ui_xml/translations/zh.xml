@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" zh="保留当前"/>
   <translation tag="Keep current ({})" zh="保持当前值 ({})"/>
   <translation tag="Keep dry" zh="保持干燥"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." zh="干燥器离线或有故障时无法开启“保持干燥”。"/>
   <translation tag="Keep dry change failed" zh="更改“保持干燥”失败"/>
   <translation tag="Keep for Now" zh="暂时保留"/>
   <translation tag="Keep hands clear" zh="请勿将手靠近"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." zh="{1} 的驱动检测到电机线路短路：电机线缆、接头或电机损坏，或驱动故障。"/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." zh="{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。"/>
   <translation tag="The dryer did not take the command." zh="干燥器未接受该命令。"/>
+  <translation tag="The dryer is no longer reported by the printer." zh="打印机不再报告此干燥器。"/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." zh="在屏幕或网页界面中按下了紧急停止，打印机已关机。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." zh="未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。"/>

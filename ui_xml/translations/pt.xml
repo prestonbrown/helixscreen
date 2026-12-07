@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" pt="Manter atual"/>
   <translation tag="Keep current ({})" pt="Manter atual ({})"/>
   <translation tag="Keep dry" pt="Manter seco"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." pt="Manter seco não pode ser ativado enquanto o secador está offline ou com falha."/>
   <translation tag="Keep dry change failed" pt="Falha ao alterar Manter seco"/>
   <translation tag="Keep for Now" pt="Manter por enquanto"/>
   <translation tag="Keep hands clear" pt="Mantenha as mãos afastadas"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." pt="O driver de {1} detectou um curto na fiação do motor: um cabo, conector ou motor danificado, ou um driver com defeito."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." pt="O driver de {1} viu a alimentação do motor cair ou reiniciar enquanto a placa continuava funcionando: a fonte dos motores está desligada, um relé de parada de emergência está aberto ou um conector de alimentação está solto."/>
   <translation tag="The dryer did not take the command." pt="O secador não aceitou o comando."/>
+  <translation tag="The dryer is no longer reported by the printer." pt="O secador não é mais informado pela impressora."/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." pt="A parada de emergência foi acionada em uma tela ou em uma interface web, e a impressora desligou."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." pt="O ponto exato de parada não foi encontrado. A impressão é retomada no início da próxima camada e pula o restante desta."/>

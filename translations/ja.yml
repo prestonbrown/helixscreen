@@ -2800,6 +2800,7 @@ translations:
   Keep current: 現状維持
   Keep current ({}): 現在の値を維持 ({})
   Keep dry: '乾燥を維持'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'ドライヤーがオフラインまたは異常の間は乾燥維持をオンにできません。'
   Keep dry change failed: '乾燥維持の変更に失敗しました'
   Keep for Now: "今は保持"
   Keep hands clear: '手を近づけないでください'
@@ -5501,6 +5502,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。'
   The dryer did not take the command.: 'ドライヤーがコマンドを受け付けませんでした。'
+  The dryer is no longer reported by the printer.: 'このドライヤーはプリンターから報告されなくなりました。'
   'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.

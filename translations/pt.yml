@@ -2800,6 +2800,7 @@ translations:
   Keep current: Manter atual
   Keep current ({}): Manter atual ({})
   Keep dry: 'Manter seco'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'Manter seco não pode ser ativado enquanto o secador está offline ou com falha.'
   Keep dry change failed: 'Falha ao alterar Manter seco'
   Keep for Now: "Manter por enquanto"
   Keep hands clear: 'Mantenha as mãos afastadas'
@@ -5501,6 +5502,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'O driver de {1} viu a alimentação do motor cair ou reiniciar enquanto a placa continuava funcionando: a fonte dos motores está desligada, um relé de parada de emergência está aberto ou um conector de alimentação está solto.'
   The dryer did not take the command.: 'O secador não aceitou o comando.'
+  The dryer is no longer reported by the printer.: 'O secador não é mais informado pela impressora.'
   'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: A parada de emergência foi acionada em uma tela ou em uma interface web, e a impressora desligou.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.

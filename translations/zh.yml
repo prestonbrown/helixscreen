@@ -2800,6 +2800,7 @@ translations:
   Keep current: 保留当前
   Keep current ({}): 保持当前值 ({})
   Keep dry: '保持干燥'
+  Keep dry cannot turn on while the dryer is offline or faulted.: '干燥器离线或有故障时无法开启“保持干燥”。'
   Keep dry change failed: '更改“保持干燥”失败'
   Keep for Now: "暂时保留"
   Keep hands clear: '请勿将手靠近'
@@ -5501,6 +5502,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : '{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。'
   The dryer did not take the command.: '干燥器未接受该命令。'
+  The dryer is no longer reported by the printer.: '打印机不再报告此干燥器。'
   'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.

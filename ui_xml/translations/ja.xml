@@ -2678,6 +2678,7 @@
   <translation tag="Keep current" ja="現状維持"/>
   <translation tag="Keep current ({})" ja="現在の値を維持 ({})"/>
   <translation tag="Keep dry" ja="乾燥を維持"/>
+  <translation tag="Keep dry cannot turn on while the dryer is offline or faulted." ja="ドライヤーがオフラインまたは異常の間は乾燥維持をオンにできません。"/>
   <translation tag="Keep dry change failed" ja="乾燥維持の変更に失敗しました"/>
   <translation tag="Keep for Now" ja="今は保持"/>
   <translation tag="Keep hands clear" ja="手を近づけないでください"/>
@@ -5318,6 +5319,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." ja="{1} のドライバーがモーター配線のショートを検出しました: モーターケーブル、コネクター、モーターの損傷、またはドライバーの故障です。"/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ja="ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。"/>
   <translation tag="The dryer did not take the command." ja="ドライヤーがコマンドを受け付けませんでした。"/>
+  <translation tag="The dryer is no longer reported by the printer." ja="このドライヤーはプリンターから報告されなくなりました。"/>
   <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ja="画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ja="正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。"/>
