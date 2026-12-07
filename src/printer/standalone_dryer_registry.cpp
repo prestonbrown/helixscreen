@@ -175,14 +175,14 @@ std::string validate_reading(const DryerSpec& spec, const DryerReading& reading)
         const auto ok_or_clear = [](const std::optional<float>& v, float lo, float hi) {
             return !v || std::isnan(*v) || finite_in(*v, lo, hi);
         };
-        if (!ok_or_clear(z.temperature_c, -50.0f, 300.0f)) {
-            return "temperature is out of range";
+        if (!ok_or_clear(z.temperature_c, -40.0f, 150.0f)) {
+            return "temperature must be -40 to 150";
         }
         if (!ok_or_clear(z.humidity_pct, 0.0f, 100.0f)) {
             return "humidity must be 0 to 100";
         }
-        if (!ok_or_clear(z.target_temp_c, 0.0f, kHostMaxTempC)) {
-            return "target is out of range";
+        if (!ok_or_clear(z.target_temp_c, spec.limits.min_temp_c, spec.limits.max_temp_c)) {
+            return "target is outside the dryer's limits";
         }
         if (z.remaining_min && (*z.remaining_min < -1 || *z.remaining_min > kHostMaxMinutes)) {
             return "remaining is out of range";

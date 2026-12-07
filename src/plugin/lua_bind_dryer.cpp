@@ -280,7 +280,11 @@ std::optional<int> read_clearable_minutes(lua_State* L, int idx, const char* wha
             luaL_error(L, "%s must be a number or false", what);
         return -1;
     }
-    return lua_int_arg(L, idx, what);
+    const int minutes = lua_int_arg(L, idx, what);
+    if (minutes < 0 || minutes > sd::kHostMaxMinutes) {
+        luaL_error(L, "%s must be 0 to %d minutes", what, sd::kHostMaxMinutes);
+    }
+    return minutes;
 }
 
 void read_state(lua_State* L, int idx, sd::ZoneReading& z) {

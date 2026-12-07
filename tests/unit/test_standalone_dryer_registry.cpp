@@ -354,6 +354,38 @@ TEST_CASE_METHOD(RegistryFixture, "Stop reaches the owner even while the dryer i
     CHECK(calls.starts.empty());
 }
 
+TEST_CASE_METHOD(RegistryFixture, "Readings are bounded exactly as the plugin docs say",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const auto accepts = [&](auto fill) {
+        DryerReading r;
+        ZoneReading z;
+        fill(z);
+        r.zones.emplace_back("a", z);
+        return reg().update_dryer("t1", "vds", r).empty();
+    };
+    CHECK(accepts([](ZoneReading& z) { z.temperature_c = -40.0f; }));
+    CHECK(accepts([](ZoneReading& z) { z.temperature_c = 150.0f; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.temperature_c = -41.0f; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.temperature_c = 151.0f; }));
+
+    CHECK(accepts([](ZoneReading& z) { z.humidity_pct = 0.0f; }));
+    CHECK(accepts([](ZoneReading& z) { z.humidity_pct = 100.0f; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.humidity_pct = 100.5f; }));
+
+    CHECK(accepts([](ZoneReading& z) { z.target_temp_c = 45.0f; }));
+    CHECK(accepts([](ZoneReading& z) { z.target_temp_c = 85.0f; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.target_temp_c = 44.0f; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.target_temp_c = 86.0f; }));
+
+    CHECK(accepts([](ZoneReading& z) { z.remaining_min = 0; }));
+    CHECK(accepts([](ZoneReading& z) { z.remaining_min = 2880; }));
+    CHECK(accepts([](ZoneReading& z) { z.remaining_min = -1; })); // clears
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.remaining_min = 2881; }));
+    CHECK_FALSE(accepts([](ZoneReading& z) { z.duration_min = -2; }));
+}
+
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
                  "[standalone_dryer]") {
     Calls calls;

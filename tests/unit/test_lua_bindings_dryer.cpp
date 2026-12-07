@@ -211,6 +211,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(r.b.t.global("ok") == "false");
     CHECK(r.sink.readings.size() == 1);
 
+    for (const char* bad : {"remaining = -1", "remaining = 2881", "duration = -5"}) {
+        INFO(bad);
+        REQUIRE(r.b.t.run(std::string("ok, err = pcall(function() d:update({ zones = { a = { ") +
+                          bad + " } } }) end)"));
+        CHECK(r.b.t.global("ok") == "false");
+    }
+    CHECK(r.sink.readings.size() == 1);
+
     REQUIRE(r.b.t.run(R"(ok, err = pcall(function() d:update({ colour = 1 }) end))"));
     CHECK(r.b.t.global("ok") == "false");
     CHECK(r.sink.readings.size() == 1);

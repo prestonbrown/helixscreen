@@ -104,7 +104,7 @@ std::optional<float> number_in(const nlohmann::json* v, float lo, float hi) {
 
 ZoneReading ff_vds_read_zone(const nlohmann::json& chamber) {
     ZoneReading z;
-    z.temperature_c = number_in(json_util::find_member(chamber, "temperature"), -50.0f, 300.0f);
+    z.temperature_c = number_in(json_util::find_member(chamber, "temperature"), -40.0f, 150.0f);
     z.humidity_pct = number_in(json_util::find_member(chamber, "humidity"), 0.0f, 100.0f);
     const auto remaining = number_in(json_util::find_member(chamber, "remaining_minutes"), 0.0f,
                                      static_cast<float>(kHostMaxMinutes));
