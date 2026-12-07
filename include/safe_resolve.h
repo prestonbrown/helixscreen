@@ -69,21 +69,24 @@ inline int safe_resolve(const std::string& host, int port, struct sockaddr_in& a
 #endif
 }
 
-/// Every address @p host resolves to, in numeric form; empty when it does not resolve.
-/// A numeric host is returned as written. On the platforms safe_resolve() guards that
-/// is at most one IPv4 address, from the same resolver a libhv connect uses.
+/// Every address @p host resolves to, in canonical numeric form; empty when it does not
+/// resolve. An IPv6 literal comes back in inet_ntop's form, so every spelling of one
+/// address compares equal. On the platforms safe_resolve() guards a name gives at most
+/// one IPv4 address, from the same resolver a libhv connect uses.
 inline std::vector<std::string> safe_resolve_ips(const std::string& host) {
     std::vector<std::string> ips;
     if (host.empty()) {
         return ips;
     }
     char buf[INET6_ADDRSTRLEN] = {};
-#if defined(__GLIBC__) && (defined(__arm__) || defined(__mips__))
     struct in6_addr v6;
     if (inet_pton(AF_INET6, host.c_str(), &v6) == 1) {
-        ips.push_back(host);
+        if (inet_ntop(AF_INET6, &v6, buf, sizeof(buf))) {
+            ips.emplace_back(buf);
+        }
         return ips;
     }
+#if defined(__GLIBC__) && (defined(__arm__) || defined(__mips__))
     struct sockaddr_in addr;
     if (safe_resolve(host, 0, addr) == 0 && inet_ntop(AF_INET, &addr.sin_addr, buf, sizeof(buf))) {
         ips.emplace_back(buf);
