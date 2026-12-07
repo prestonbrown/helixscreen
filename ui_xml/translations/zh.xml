@@ -4963,6 +4963,7 @@
   <translation tag="Station" zh="工位"/>
   <translation tag="Station Clock" zh="车站时钟"/>
   <translation tag="Status" zh="状态"/>
+  <translation tag="Status for companion displays" zh="配套显示屏的状态"/>
   <translation tag="Status icons" zh="状态图标"/>
   <translation tag="Stay at the printer." zh="请留在打印机旁。"/>
   <translation tag="Stays on MPC" zh="保持 MPC"/>
