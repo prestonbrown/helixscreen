@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <iterator>
 #include <map>
 #include <string>
 #include <thread>
@@ -37,6 +38,60 @@ nlohmann::json mock_server_components(bool with_spoolman) {
 // The companion_status relay's timing, as helix_companion.py has it.
 constexpr double kCompanionRebroadcastS = 10.0;
 constexpr double kCompanionMaxAgeS = 60.0;
+
+// Why `status` is not a v1 message the plugin accepts, or "" when it is:
+// validate_status() in helix_companion.py, which answers the first with a 400.
+std::string companion_status_problem(const json& status) {
+    constexpr size_t kMaxStatusBytes = 2048;
+    if (!status.is_object()) {
+        return "status must be an object";
+    }
+    const json* version = helix::json_util::find_member(status, "version");
+    if (version == nullptr || !version->is_number_integer() || *version != 1) {
+        return "unsupported status version";
+    }
+    struct Field {
+        const char* key;
+        bool nullable;
+        enum { Int, Percent, String } kind;
+    };
+    static constexpr Field kFields[] = {
+        {"phase", true, Field::String},
+        {"phase_progress", false, Field::Percent},
+        {"phase_message", false, Field::String},
+        {"preprint_remaining_s", true, Field::Int},
+        {"progress", false, Field::Percent},
+        {"eta_s", true, Field::Int},
+        {"layer", true, Field::Int},
+        {"layers", true, Field::Int},
+    };
+    if (status.size() != std::size(kFields) + 1) {
+        return "status keys must be exactly the v1 keys";
+    }
+    for (const Field& f : kFields) {
+        const json* value = helix::json_util::find_member(status, f.key);
+        if (value == nullptr) {
+            return "status keys must be exactly the v1 keys";
+        }
+        if (value->is_null()) {
+            if (!f.nullable) {
+                return std::string(f.key) + " must not be null";
+            }
+            continue;
+        }
+        const bool ok = f.kind == Field::String
+                            ? value->is_string()
+                            : value->is_number_integer() &&
+                                  (f.kind == Field::Int || (*value >= 0 && *value <= 100));
+        if (!ok) {
+            return std::string(f.key) + " has the wrong type or range";
+        }
+    }
+    if (helix::json_util::safe_dump(status).size() > kMaxStatusBytes) {
+        return "status too large";
+    }
+    return "";
+}
 
 double steady_seconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
@@ -801,6 +856,14 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const double now = relay.clock ? relay.clock() : steady_seconds();
         const json* posted = helix::json_util::find_member(params, "status");
         if (posted != nullptr && !posted->is_null()) {
+            const std::string problem = companion_status_problem(*posted);
+            if (!problem.empty()) {
+                if (error_cb) {
+                    error_cb(
+                        MoonrakerError::validation_error("server.helix.companion_status", problem));
+                }
+                return true;
+            }
             const bool equal = *posted == relay.status;
             relay.status = *posted;
             relay.received_s = now;

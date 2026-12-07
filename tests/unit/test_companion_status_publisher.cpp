@@ -146,6 +146,19 @@ TEST_CASE_METHOD(PublisherFixture, "companion status: a connected Ready feature 
     CHECK(sent.back() == companion_status_message(inputs));
 }
 
+TEST_CASE_METHOD(PublisherFixture,
+                 "companion status: a phase message cut inside a UTF-8 character is still sent",
+                 "[companion_status]") {
+    // The print state keeps the message in a 64-byte buffer, so a long one ends
+    // in the first byte of a two-byte character.
+    inputs.phase_message = std::string(62, 'a') + "\xC3";
+    auto p = make();
+    connect(p);
+    REQUIRE_NOTHROW(p.evaluate(1000));
+    REQUIRE(sent.size() == 1);
+    CHECK(sent.back()["phase_message"] == inputs.phase_message);
+}
+
 TEST_CASE_METHOD(PublisherFixture, "companion status: a feature that is not Ready gets nothing",
                  "[companion_status]") {
     auto p = make();
@@ -418,4 +431,47 @@ TEST_CASE("companion status: the mock plugin rebroadcasts after 10 s and reads n
     CHECK(read() == json{{"status", status}});
     now += 0.5;
     CHECK(read() == json{{"status", nullptr}});
+}
+
+TEST_CASE("companion status: the mock plugin refuses a status the plugin refuses",
+          "[companion_status]") {
+    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    int broadcasts = 0;
+    client.register_method_callback("notify_helix_companion_status", "test",
+                                    [&](const json&) { ++broadcasts; });
+    const auto refused = [&](const json& status) {
+        bool failed = false;
+        client.send_jsonrpc(
+            kCompanionStatusMethod, json{{"status", status}}, [](const json&) {},
+            [&](const MoonrakerError&) { failed = true; });
+        return failed;
+    };
+    const json good = companion_status_message(printing_inputs());
+    REQUIRE_FALSE(refused(good));
+
+    json other_version = good;
+    other_version["version"] = 2;
+    json extra_key = good;
+    extra_key["extra"] = 1;
+    json missing_key = good;
+    missing_key.erase("layers");
+    json out_of_range = good;
+    out_of_range["progress"] = 101;
+    json null_not_allowed = good;
+    null_not_allowed["phase_message"] = nullptr;
+    json wrong_type = good;
+    wrong_type["eta_s"] = 1.5;
+    json too_large = good;
+    too_large["phase_message"] = std::string(3000, 'a');
+
+    CHECK(refused(json::array()));
+    CHECK(refused(other_version));
+    CHECK(refused(extra_key));
+    CHECK(refused(missing_key));
+    CHECK(refused(out_of_range));
+    CHECK(refused(null_not_allowed));
+    CHECK(refused(wrong_type));
+    CHECK(refused(too_large));
+    CHECK(broadcasts == 1);
 }
