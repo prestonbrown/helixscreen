@@ -11,6 +11,7 @@
 #include "moonraker_history_api.h"
 #include "print_activity.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <ctime>

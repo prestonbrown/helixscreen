@@ -11,6 +11,7 @@
 #include "i_moonraker_api.h"
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h" // not in the lvgl.h umbrella
 #include "print_photos.h"
+#include "printer_capabilities_state.h"
 
 #include <spdlog/spdlog.h>
 

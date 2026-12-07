@@ -14,6 +14,8 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"
 

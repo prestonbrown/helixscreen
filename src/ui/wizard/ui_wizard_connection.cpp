@@ -29,6 +29,7 @@
 #include "platform_info.h"
 #include "printer_discovery.h"
 #include "printer_discovery_list.h"
+#include "printer_network_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "runtime_config.h"

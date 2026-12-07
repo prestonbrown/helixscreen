@@ -5,7 +5,7 @@
 #include "core/observer_guard.h"
 #include "core/timer_guard.h"
 #include "detection_source.h"
-#include "printer_state.h"
+#include "print_job_state.h"
 
 #include <functional>
 #include <optional>

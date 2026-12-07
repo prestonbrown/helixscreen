@@ -10,6 +10,7 @@
 #include "fan_tachometers.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"

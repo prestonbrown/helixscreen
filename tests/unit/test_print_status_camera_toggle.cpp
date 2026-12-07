@@ -20,6 +20,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 
 #if HELIX_HAS_CAMERA

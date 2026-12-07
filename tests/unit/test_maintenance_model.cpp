@@ -32,6 +32,8 @@
 #include "panel_widget_manager.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/maintenance_model.h"

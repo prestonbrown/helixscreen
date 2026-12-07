@@ -36,6 +36,7 @@
 #include "../../include/printer_state.h"
 #include "../../include/ui_print_exclude_object_manager.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "printer_excluded_objects_state.h"
 
 #include <memory>
 #include <string>

@@ -8,6 +8,7 @@
 #include "core/observer_factory.h"
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "temperature_history_manager.h"

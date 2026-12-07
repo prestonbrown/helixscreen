@@ -6,6 +6,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/update_checker.h"
 

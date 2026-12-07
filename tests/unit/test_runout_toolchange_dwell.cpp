@@ -46,6 +46,7 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 

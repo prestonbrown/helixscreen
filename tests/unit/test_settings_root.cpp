@@ -21,6 +21,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "platform_info.h"
 #include "plugins_overlay.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "settings_root_status.h"

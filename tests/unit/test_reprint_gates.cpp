@@ -30,6 +30,7 @@
 #include "helix_plugin_features.h"
 #include "moonraker_client_mock.h"
 #include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 
 #include <array>
 #include <string>

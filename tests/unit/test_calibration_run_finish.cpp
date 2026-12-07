@@ -19,6 +19,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 #include "printer_calibration_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

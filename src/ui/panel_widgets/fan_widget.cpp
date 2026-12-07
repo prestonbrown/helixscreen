@@ -15,6 +15,7 @@
 #include "json_utils.h"
 #include "lvgl.h"
 #include "panel_widget_registry.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 

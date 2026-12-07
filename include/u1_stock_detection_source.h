@@ -4,9 +4,12 @@
 #include "core/observer_guard.h"
 #include "detection_source.h"
 #include "json_fwd.h"
-#include "printer_state.h" // PrintJobState
 
 #include <functional>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix::detection {
 

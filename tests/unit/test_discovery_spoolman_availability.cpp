@@ -29,6 +29,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

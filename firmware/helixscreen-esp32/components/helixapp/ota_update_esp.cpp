@@ -14,6 +14,7 @@
 #include "internal_stack_thread.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"

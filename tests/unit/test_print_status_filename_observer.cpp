@@ -27,6 +27,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "core/update_queue.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>

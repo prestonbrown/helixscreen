@@ -19,6 +19,7 @@
 #include "i_moonraker_api.h"
 #include "material_settings_manager.h"
 #include "max_flow.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "sort_small.h"
 #include "temperature_controller.h"

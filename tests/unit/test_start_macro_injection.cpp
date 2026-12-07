@@ -7,6 +7,7 @@
 #include "print_start_collector.h"
 #include "print_start_profile.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "start_macro_injection.h"
 

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "i_moonraker_sub_apis.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_types.h"

@@ -19,6 +19,7 @@
 #include "motor_ripple_view.h"
 #include "platform_capabilities.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "stepper_resonance_calibration.h"

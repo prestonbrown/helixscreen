@@ -25,7 +25,11 @@
 #include "notice.h"
 #include "power_device_state.h"
 #include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
+#include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 

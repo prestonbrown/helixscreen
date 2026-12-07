@@ -11,6 +11,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "tool_state.h"
 

@@ -6,7 +6,9 @@
 #include "app_globals.h"
 #include "led/led_controller.h"
 #include "material_z_offset_state.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "sensor_manager.h"
 #include "tool_state.h"
 

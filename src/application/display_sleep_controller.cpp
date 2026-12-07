@@ -14,6 +14,7 @@
 #include "display_settings_manager.h"
 #include "lock_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "screen_hide_hold.h"
 

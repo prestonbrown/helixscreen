@@ -17,6 +17,7 @@
 #include "material_z_offset.h"
 #include "material_z_offset_state.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>

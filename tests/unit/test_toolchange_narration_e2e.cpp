@@ -30,7 +30,9 @@
 #include "connection_state.h"
 #include "core/update_queue.h"
 #include "gcode_narration_router.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <algorithm>
 #include <mutex>

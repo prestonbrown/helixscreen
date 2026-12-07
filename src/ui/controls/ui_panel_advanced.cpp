@@ -5,6 +5,10 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_modal.h"
+
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_pa_tuning.h"
 #endif

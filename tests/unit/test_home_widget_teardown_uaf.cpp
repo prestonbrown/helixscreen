@@ -30,6 +30,8 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "panel_widget_manager.h"
+#include "printer_print_state.h"
+#include "printer_temperature_state.h"
 #if HELIX_HAS_CAMERA
 #include "../test_helpers/camera_widget_test_access.h"
 #include "src/ui/panel_widgets/camera_widget.h"

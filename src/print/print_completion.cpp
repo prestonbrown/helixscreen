@@ -14,6 +14,8 @@
 #include "notice.h"
 #include "pa_tuning.h"
 #include "print_completion_alert.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "screensaver.h"
 #include "sound_manager.h"

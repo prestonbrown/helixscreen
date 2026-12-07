@@ -28,6 +28,8 @@
 #include "home_edit_mode_test_helpers.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/speed_flow_widget.h"
 #include "tune_controller.h"

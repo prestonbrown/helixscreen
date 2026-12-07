@@ -10,6 +10,8 @@
 #include "../test_helpers/scoped_env.h"
 #include "core/update_queue.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_profile_state.h"
 #include "save_config_restart.h"
 #include "tool_state.h"
 

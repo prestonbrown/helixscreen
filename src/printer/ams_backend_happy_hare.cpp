@@ -24,6 +24,7 @@
 #include "notice.h"
 #include "print_lifecycle_state.h" // job_holds_machine
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h" // PrinterState: mid-print clear guard
 #include "settings_manager.h"
 #include "translation_loader.h" // TR_NOOP

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "print_job_state.h"
 #include "print_lifecycle_state.h" // for PrintState
-#include "printer_state.h"         // for helix::PrintJobState enum
 
 namespace helix::ui {
 

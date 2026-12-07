@@ -21,6 +21,7 @@
 #include "filament_sensor_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <string>

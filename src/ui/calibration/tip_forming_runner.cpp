@@ -14,7 +14,10 @@
 #include "filament_op_heater.h"
 #include "i_moonraker_api.h"
 #include "panel_widget_manager.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "temperature_controller.h"
 
 #include <spdlog/fmt/fmt.h>

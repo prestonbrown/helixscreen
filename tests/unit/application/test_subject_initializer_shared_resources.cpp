@@ -19,6 +19,7 @@
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "panel_widget_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/dryer_model.h"

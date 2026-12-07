@@ -11,6 +11,7 @@
 #include "filament_sensor_manager.h"
 #include "input_sensor_manager.h"
 #include "json_utils.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "web_setup_settings.h"
 

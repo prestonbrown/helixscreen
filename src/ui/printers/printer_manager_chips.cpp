@@ -29,6 +29,7 @@
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
 #include "printer_fan_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"

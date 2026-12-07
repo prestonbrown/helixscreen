@@ -20,6 +20,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_print_state.h"
 
 #include <algorithm>
 #include <optional>

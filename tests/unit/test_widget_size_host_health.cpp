@@ -25,6 +25,7 @@
 #include "core/update_queue.h"
 #include "panel_widget_manager.h"
 #include "performance_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/host_health_widget.h"
 

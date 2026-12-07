@@ -32,7 +32,21 @@
 #include "plr_backend.h"
 #include "pre_print_preferences.h"
 #include "printer_cache_registry.h"
+#include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
+#include "printer_composite_visibility_state.h"
+#include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_excluded_objects_state.h"
+#include "printer_fan_state.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
+#include "printer_temperature_state.h"
+#include "printer_versions_state.h"
 #include "probe_sensor_manager.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
@@ -106,11 +120,82 @@ using namespace helix;
 // PrinterState Implementation
 // ============================================================================
 
-PrinterState::PrinterState() {
+PrinterState::PrinterState()
+    : temperature_state_storage_(std::make_unique<helix::PrinterTemperatureState>()),
+      temperature_state_(*temperature_state_storage_),
+      motion_state_storage_(std::make_unique<helix::PrinterMotionState>()),
+      motion_state_(*motion_state_storage_),
+      fan_state_storage_(std::make_unique<helix::PrinterFanState>()),
+      fan_state_(*fan_state_storage_),
+      print_domain_storage_(std::make_unique<helix::PrinterPrintState>()),
+      print_domain_(*print_domain_storage_),
+      capabilities_state_storage_(std::make_unique<helix::PrinterCapabilitiesState>()),
+      capabilities_state_(*capabilities_state_storage_),
+      plugin_status_state_storage_(std::make_unique<helix::PrinterPluginStatusState>()),
+      plugin_status_state_(*plugin_status_state_storage_),
+      calibration_state_storage_(std::make_unique<helix::PrinterCalibrationState>()),
+      calibration_state_(*calibration_state_storage_),
+      hardware_validation_state_storage_(std::make_unique<helix::PrinterHardwareValidationState>()),
+      hardware_validation_state_(*hardware_validation_state_storage_),
+      composite_visibility_state_storage_(
+          std::make_unique<helix::PrinterCompositeVisibilityState>()),
+      composite_visibility_state_(*composite_visibility_state_storage_),
+      network_state_storage_(std::make_unique<helix::PrinterNetworkState>()),
+      network_state_(*network_state_storage_),
+      moonraker_locality_{static_cast<int>(helix::MoonrakerLocality::Unknown)},
+      versions_state_storage_(std::make_unique<helix::PrinterVersionsState>()),
+      versions_state_(*versions_state_storage_),
+      excluded_objects_state_storage_(std::make_unique<helix::PrinterExcludedObjectsState>()),
+      excluded_objects_state_(*excluded_objects_state_storage_),
+      profile_state_storage_(std::make_unique<helix::PrinterProfileState>()),
+      profile_state_(*profile_state_storage_),
+      discovery_storage_(std::make_unique<helix::PrinterDiscovery>()),
+      discovery_(*discovery_storage_) {
     capability_overrides_.load_from_config();
     capability_overrides_.bind_hardware(discovery_);
     plugin_status_state_.set_locality_source(
         [this] { return moonraker_locality() == helix::MoonrakerLocality::Local; });
+}
+
+lv_subject_t* PrinterState::get_heater_power_subject(helix::HeaterType type) {
+    switch (type) {
+    case helix::HeaterType::Bed:
+        return temperature_state_.get_bed_power_subject();
+    case helix::HeaterType::Chamber:
+        return temperature_state_.get_chamber_power_subject();
+    case helix::HeaterType::Nozzle:
+    default:
+        return temperature_state_.get_extruder_power_subject();
+    }
+}
+
+void PrinterState::refresh_translated_texts() {
+    temperature_state_.refresh_display_names();
+    fan_state_.refresh_display_names();
+    hardware_validation_state_.refresh_texts();
+}
+
+std::optional<int> PrinterState::get_persisted_z_offset_microns() {
+    if (lv_subject_get_int(motion_state_.get_persisted_z_offset_valid_subject()) == 0) {
+        return std::nullopt;
+    }
+    return lv_subject_get_int(motion_state_.get_persisted_z_offset_subject());
+}
+
+bool PrinterState::is_spoolman_available() const {
+    return lv_subject_get_int(capabilities_state_.subject(Capability::HasSpoolman)) == 1;
+}
+
+bool PrinterState::is_job_queue_available() const {
+    return lv_subject_get_int(capabilities_state_.subject(Capability::HasJobQueue)) == 1;
+}
+
+bool PrinterState::is_update_manager_available() const {
+    return lv_subject_get_int(capabilities_state_.subject(Capability::HasUpdateManager)) == 1;
+}
+
+bool PrinterState::has_webcam() const {
+    return lv_subject_get_int(capabilities_state_.subject(Capability::HasWebcam)) == 1;
 }
 
 PrinterState::~PrinterState() {

@@ -23,6 +23,7 @@
 #include "core/update_queue.h"
 #include "grid_layout.h"
 #include "panel_widget_registry.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

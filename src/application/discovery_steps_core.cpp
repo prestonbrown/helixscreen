@@ -23,6 +23,7 @@
 #include "printer_detector.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"

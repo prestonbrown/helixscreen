@@ -19,6 +19,7 @@
 #include "led/led_controller.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "web_setup_leds.h"
 #include "web_setup_settings.h"

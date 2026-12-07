@@ -31,6 +31,8 @@
 #include "post_op_cooldown_manager.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "snapmaker_channel_state.h"
 #include "snapmaker_exceptions.h"

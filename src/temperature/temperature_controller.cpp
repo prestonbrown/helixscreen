@@ -13,6 +13,7 @@
 #include "lvgl.h"
 #include "moonraker_validation.h"
 #include "preset_materials.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spdlog/spdlog.h"
 #include "spool_latch_gate.h"

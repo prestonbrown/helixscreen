@@ -5,6 +5,7 @@
 
 #include "app_globals.h"
 #include "lvgl/lvgl.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "subject_managed_panel.h"
 

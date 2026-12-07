@@ -8,7 +8,9 @@
 #include "core/update_queue.h"
 #include "led/led_controller.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "status_dispatch.h"
 #include "temperature_sensor_manager.h"
 

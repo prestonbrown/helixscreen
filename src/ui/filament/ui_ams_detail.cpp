@@ -37,6 +37,7 @@
 #include "filament_tube_stroker.h"
 #include "notice.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h" // PrinterState, complete for get_print_lifecycle()
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "theme_manager.h"

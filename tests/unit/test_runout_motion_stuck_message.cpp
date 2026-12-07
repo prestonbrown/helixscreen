@@ -13,6 +13,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "core/static_subject_registry.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <lvgl/lvgl.h>

@@ -4,6 +4,8 @@
 
 #include "ui_panel_print_status.h"
 
+#include "printer_print_state.h"
+
 #include <set>
 #include <string>
 
