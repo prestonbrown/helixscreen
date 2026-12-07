@@ -48,6 +48,11 @@ void set_credential(Credential credential) {
     refused().store(false);
 }
 
+Credential recorded_credential() {
+    std::lock_guard<std::mutex> lock(credential_mutex());
+    return stored_credential();
+}
+
 bool is_plausible_api_key(std::string_view key) {
     if (key.size() != 32) {
         return false;

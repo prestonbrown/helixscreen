@@ -298,10 +298,17 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
                 // so all discovery paths (startup + post-wizard) share one call.
             });
         },
-        [alive]() {
+        [this, client, alive]() {
             if (!alive->load())
                 return;
-            // Disconnected - state changes are handled via notification queue
+            // Disconnected - state changes are handled via notification queue.
+            // A refused connect to this machine's Moonraker over loopback may mean it
+            // listens only on the LAN address; the main thread checks and falls back.
+            if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
+                lifetime_.defer("MoonrakerManager::loopback_refused", [] {
+                    helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect);
+                });
+            }
         });
 }
 
@@ -713,6 +720,10 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
 
     case helix::MoonrakerEventRoute::LoginRefusedPrompt:
     case helix::MoonrakerEventRoute::LoginRefusedToast: {
+        // Refused over loopback: the saved address may be the one Moonraker trusts.
+        if (helix::leave_loopback_if_refused(helix::LoopbackRefusal::Login)) {
+            return;
+        }
         const char* title = lv_tr(decision.title_tag);
         const char* message = lv_tr(
             helix::login_refused_message(!helix::active_printer_credential().api_key.empty()));
