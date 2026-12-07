@@ -3,6 +3,7 @@
 
 #include "ui_ams_environment_overlay.h"
 #include "ui_ams_zone_overview_overlay.h"
+#include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
 #include "ui_zone_presentation.h"
@@ -14,7 +15,9 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "standalone_dryer.h"
 #include "theme_manager.h"
+#include "zone_host.h"
 
 #include <algorithm>
 #include <memory>
@@ -724,4 +727,314 @@ TEST_CASE_METHOD(XMLTestFixture, "The zone detail names positions in the backend
 
     reset_overlay_singleton();
     AmsState::instance().set_backend(nullptr);
+}
+
+// ---------------------------------------------------------------------------
+// Standalone dryers on the box screen and the box list
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/// One two-chamber standalone dryer ("a" and "b") registered for the scope of a test,
+/// with every command it receives recorded.
+struct StandaloneRig {
+    static constexpr const char* kOwner = "plugin:overlay-test";
+    struct Start {
+        std::string zone;
+        float temp_c;
+        int minutes;
+    };
+
+    std::vector<Start> starts;
+    std::vector<std::pair<std::string, bool>> keep_dry_calls;
+
+    explicit StandaloneRig(bool keep_dry = true, bool off_stops_cycle = true) {
+        auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+        registry.init_subjects();
+        standalone_dryer::DryerSpec spec;
+        spec.id = "vds";
+        spec.name = "Test dryer";
+        spec.limits = {45.0f, 85.0f, 60, 2880};
+        spec.supports_keep_dry = keep_dry;
+        spec.keep_dry_off_stops_cycle = keep_dry && off_stops_cycle;
+        spec.zones = {{"a", "Chamber A"}, {"b", "Chamber B"}};
+        standalone_dryer::DryerControl control;
+        control.start = [this](const std::string& zone, float temp_c, int minutes) {
+            starts.push_back({zone, temp_c, minutes});
+            return AmsErrorHelper::success();
+        };
+        control.stop = [](const std::string&) { return AmsErrorHelper::success(); };
+        if (keep_dry) {
+            control.set_keep_dry = [this](const std::string& zone, bool on) {
+                keep_dry_calls.emplace_back(zone, on);
+                return AmsErrorHelper::success();
+            };
+        }
+        REQUIRE(registry.add_dryer(kOwner, std::move(spec), std::move(control)).empty());
+    }
+    ~StandaloneRig() {
+        auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+        registry.remove_owner(kOwner);
+        registry.deinit_subjects();
+    }
+
+    /// The registry handle of zone @p zone_id ("a" or "b").
+    static int handle(const std::string& zone_id) {
+        const std::string suffix = "/" + zone_id;
+        for (const auto& z :
+             standalone_dryer::StandaloneDryerRegistry::instance().environment_zones()) {
+            if (z.id.size() >= suffix.size() &&
+                z.id.compare(z.id.size() - suffix.size(), suffix.size(), suffix) == 0) {
+                return z.unit_index;
+            }
+        }
+        return -1;
+    }
+
+    /// Merge @p reading into zone @p zone_id, as the dryer's owner would.
+    static void report(const std::string& zone_id, standalone_dryer::ZoneReading reading) {
+        standalone_dryer::DryerReading dryer;
+        dryer.zones.emplace_back(zone_id, std::move(reading));
+        REQUIRE(standalone_dryer::StandaloneDryerRegistry::instance()
+                    .update_dryer(kOwner, "vds", dryer)
+                    .empty());
+    }
+};
+
+int subject_int(const char* name) {
+    lv_subject_t* subj = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subj != nullptr);
+    return lv_subject_get_int(subj);
+}
+
+void drain_ui() {
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "A standalone dryer opens on the zone its handle names",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+
+    open_environment_for_unit(StandaloneRig::handle("b"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    auto& overlay = get_ams_environment_overlay();
+    CHECK(overlay.zone_count() == 2);
+    CHECK(overlay.selected_zone_index() == 1);
+    // The title names the device; the tabs carry the chamber names.
+    CHECK(subject_text("ams_env_overlay_title_text") == "Test dryer");
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "Start on a standalone zone sends its clamped values to the dryer",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+
+    open_environment_for_unit(StandaloneRig::handle("b"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    lv_textarea_set_text(lv_obj_find_by_name(lv_screen_active(), "temp_input"), "90");
+    lv_textarea_set_text(lv_obj_find_by_name(lv_screen_active(), "duration_input"), "2");
+    lv_obj_t* start = lv_obj_find_by_name(lv_screen_active(), "btn_start");
+    REQUIRE(start != nullptr);
+    lv_obj_send_event(start, LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+
+    REQUIRE(rig.starts.size() == 1);
+    CHECK(rig.starts[0].zone == "b");
+    // 90 is over the dryer's 85 ceiling; the screen clamps before it sends.
+    CHECK(rig.starts[0].temp_c == 85.0f);
+    CHECK(rig.starts[0].minutes == 120);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "The keep-dry row shows only for a dryer that has the mode",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    {
+        StandaloneRig without(/*keep_dry=*/false);
+        open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+        drain_ui();
+        CHECK(subject_int("ams_env_overlay_keep_dry_visible") == 0);
+        reset_overlay_singleton();
+    }
+    {
+        StandaloneRig with(/*keep_dry=*/true);
+        open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+        drain_ui();
+        CHECK(subject_int("ams_env_overlay_keep_dry_visible") == 1);
+        reset_overlay_singleton();
+    }
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "Turning keep-dry off during a cycle asks first",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    helix::ui::modal_init_subjects();
+    REQUIRE(register_component("modal_dialog"));
+    StandaloneRig rig(/*keep_dry=*/true, /*off_stops_cycle=*/true);
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.active = true;
+        reading.keep_dry = true;
+        reading.remaining_min = 300;
+        reading.target_temp_c = 55.0f;
+        StandaloneRig::report("b", reading);
+    }
+
+    open_environment_for_unit(StandaloneRig::handle("b"), ZoneHostKind::Standalone);
+    drain_ui();
+    REQUIRE(subject_int("ams_env_overlay_keep_dry_on") == 1);
+
+    lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "keep_dry_row");
+    REQUIRE(row != nullptr);
+    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
+    REQUIRE(toggle != nullptr);
+    REQUIRE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+
+    // Turn it off and cancel: nothing was sent, and the switch is back on.
+    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    drain_ui();
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    CHECK(rig.keep_dry_calls.empty());
+    lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_secondary"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+    drain_ui();
+    CHECK(rig.keep_dry_calls.empty());
+    CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+
+    // Turn it off and confirm: the dryer is told once.
+    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    drain_ui();
+    dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+    drain_ui();
+    REQUIRE(rig.keep_dry_calls.size() == 1);
+    CHECK(rig.keep_dry_calls[0].first == "b");
+    CHECK_FALSE(rig.keep_dry_calls[0].second);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "An offline dryer disables the controls and says why",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+    open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+    drain_ui();
+    REQUIRE(subject_int("ams_env_overlay_controls_enabled") == 1);
+    REQUIRE(subject_int("ams_env_overlay_notice_visible") == 0);
+
+    standalone_dryer::DryerReading dryer;
+    dryer.offline = true;
+    dryer.setup_hint = "Check the USB cable.";
+    REQUIRE(standalone_dryer::StandaloneDryerRegistry::instance()
+                .update_dryer(StandaloneRig::kOwner, "vds", dryer)
+                .empty());
+    drain_ui();
+
+    CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
+    CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
+    CHECK(subject_text("ams_env_overlay_notice_text") == "Check the USB cable.");
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A dryer whose owner went away stays on screen, disabled",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+    open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+    drain_ui();
+    auto& overlay = get_ams_environment_overlay();
+    REQUIRE(AmsEnvironmentOverlayTestAccess::zones_size(overlay) == 2);
+
+    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(StandaloneRig::kOwner);
+    drain_ui();
+
+    CHECK(AmsEnvironmentOverlayTestAccess::zones_size(overlay) == 2);
+    CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
+    CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A standalone zone never moves the AMS dryer mirror",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    AmsState::instance().deinit_subjects();
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
+    backend->set_environment_mode("capped");
+    REQUIRE(backend->start().success());
+    AmsState::instance().set_backend(std::move(backend));
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().sync_from_backend();
+
+    // Unit 0 is the capped rig's mid-cycle unit (55C); a handle equal to any unit number
+    // must not pull the mirror off it.
+    AmsState::instance().set_dryer_mirror_unit(-1);
+    AmsState::instance().set_dryer_mirror_unit(0);
+    const int mirrored = lv_subject_get_int(AmsState::instance().get_dryer_current_temp_subject());
+    REQUIRE(mirrored == 55);
+
+    StandaloneRig rig;
+    open_environment_for_unit(StandaloneRig::handle("b"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    CHECK(lv_subject_get_int(AmsState::instance().get_dryer_current_temp_subject()) == mirrored);
+
+    reset_overlay_singleton();
+    AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "The box list groups standalone dryers after the filament system",
+                 "[ams][zones][overview][standalone]") {
+    reset_overlay_singleton();
+    auto backend = helix::test::heated_box_beside_emu();
+    AmsState::instance().set_backend(std::move(backend));
+    StandaloneRig rig;
+
+    get_ams_zone_overview_overlay().show(lv_screen_active(), all_environment_zones());
+    drain_ui();
+
+    // Box on unit 0, two EMU lanes on unit 1, then the dryer's two chambers.
+    REQUIRE(subject_int("zone_ov_count") == 5);
+    CHECK(subject_int("zone_ov_group_hidden_0") == 0);
+    CHECK(subject_int("zone_ov_group_hidden_1") == 0);
+    CHECK(subject_int("zone_ov_group_hidden_2") == 1);
+    CHECK(subject_int("zone_ov_group_hidden_3") == 0);
+    CHECK(subject_int("zone_ov_group_hidden_4") == 1);
+    CHECK(subject_text("zone_ov_group_text_3") == "Test dryer");
+
+    reset_overlay_singleton();
+    AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "View all boxes is offered with no filament system",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+
+    // One chamber shown, the dryer's other chamber is "more boxes".
+    auto zones = standalone_dryer::StandaloneDryerRegistry::instance().environment_zones();
+    REQUIRE(zones.size() == 2);
+    get_ams_environment_overlay().show_zone(lv_screen_active(), {zones[0]}, 0, false,
+                                            zones[0].unit_index, ZoneHostKind::Standalone);
+    drain_ui();
+
+    CHECK(subject_int("env_all_zones_visible") == 1);
+
+    reset_overlay_singleton();
 }
