@@ -227,6 +227,21 @@ describe('builds of versions that were never released', () => {
   })
 })
 
+describe('update failures without a target version', () => {
+  const RELEASED = new Set(['1.1.1'])
+  const grp = (from: string, to: string, reason: string): UpdateFailureGroup => ({ platform: 'pi', reason, from, to, failures: 3, devices: 3 })
+
+  it.each(['', 'unknown'])('judges a failure with target %j by the running version alone', (to) => {
+    const ours = findingsFromHealth(health(), [grp('1.1.1', to, 'no_cached_update')], WEEK, RELEASED)
+    expect(ours).toHaveLength(1)
+    expect(ours[0].fingerprint).toBe('update_failure:pi|no_cached_update')
+    expect(ours[0].actions).toEqual(['issue', 'report'])
+    const fork = findingsFromHealth(health(), [grp('1.2.0-beta.1', to, 'service_dest_unwritable')], WEEK, RELEASED)
+    expect(fork[0].actions).toEqual(['report'])
+    expect(fork[0].summary.release).toBe('untagged: 1.2.0-beta.1')
+  })
+})
+
 describe('release regression', () => {
   const rel = (devices: number, cur: number | null, prev: number | null) => ({
     version: '1.0.4',

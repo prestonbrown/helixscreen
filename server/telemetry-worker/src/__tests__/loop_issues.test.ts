@@ -216,6 +216,17 @@ describe('syncIssues', () => {
     for (const o of held) expect(state.issueComments[o.fingerprint]).toBeUndefined()
   })
 
+  it('counts the labels the tracker created against the write cap', async () => {
+    const t = new FakeTracker()
+    t.labelsToCreate = 3
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN }, (_, i) => finding(i))
+    for (const f of fs.slice(1)) t.seed(markerFor(f.fingerprint))
+    const out = await syncIssues(fs, t, fresh(), W1, URL, false)
+    const writes = t.callsOf('comment').length + t.callsOf('create').length + t.labelWrites()
+    expect(writes).toBe(ISSUE_WRITES_PER_RUN)
+    expect(out.filter((o) => o.action === 'held')).toHaveLength(3)
+  })
+
   it('a dry run holds what the write cap would hold', async () => {
     const t = new FakeTracker()
     const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 1 }, (_, i) => finding(i))

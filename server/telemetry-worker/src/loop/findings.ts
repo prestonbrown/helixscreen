@@ -34,7 +34,7 @@ export interface UpdateFailureGroup {
   reason: string
   /** The version the device was running. */
   from: string
-  /** The version it tried to move to. */
+  /** The version it tried to move to; "" or "unknown" when the failure came before one was chosen. */
   to: string
   failures: number
   devices: number
@@ -48,6 +48,9 @@ export interface UpdateFailureGroup {
 export type ReleasedVersions = ReadonlySet<string> | null
 
 const isReleased = (released: ReleasedVersions, version: string): boolean => released === null || released.has(version)
+
+/** A version field that names no version: the client sends "" (or "unknown") when it has none to report. */
+const namesNoVersion = (version: string): boolean => version === '' || version === 'unknown'
 
 const NOT_A_RELEASE = ' (not a release)'
 const noTag = (version: string): string => `no v${version} tag`
@@ -145,7 +148,8 @@ function errorFindings(health: HealthPayload): Ranked[] {
 
 /**
  * One finding per (platform, reason) over the failures between released versions, and one
- * report-only finding per (platform, reason) over those from or to any other version. A
+ * report-only finding per (platform, reason) over those from or to any other version; a
+ * failure with no version on one side is judged by the other. A
  * device counts once per version pair it failed between, so one that failed from two
  * versions in the window counts twice.
  */
@@ -159,7 +163,7 @@ function updateFindings(groups: UpdateFailureGroup[], released: ReleasedVersions
   }
   const sums = new Map<string, Sum>()
   for (const g of groups) {
-    const untagged = [g.from, g.to].filter((v) => !isReleased(released, v))
+    const untagged = [g.from, g.to].filter((v) => !namesNoVersion(v) && !isReleased(released, v))
     const key = `${g.platform}\u0000${g.reason}\u0000${untagged.length > 0}`
     const sum = sums.get(key) ?? { platform: g.platform, reason: g.reason, failures: 0, devices: 0, untagged: new Set<string>() }
     sum.failures += g.failures

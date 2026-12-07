@@ -535,12 +535,12 @@ The loop turns the Health data into three outputs: an email (a weekly report and
 | When (UTC) | What | Where |
 |------------|------|-------|
 | Daily 13:00 | Alert check: email the findings that carry an alert and were not alerted in the last `ALERT_REPEAT_DAYS` | Worker cron (`wrangler.toml` `[triggers]`, dispatched in `scheduled()` in `server/telemetry-worker/src/index.ts`) |
-| Mondays 13:30 | Weekly run: snapshot the ISO week that just closed, sync its issues, email the summary | Its own cron, `30 13 * * 1` |
+| Mondays 13:30 | Weekly run: snapshot the ISO week that just closed, sync its issues, email the summary | Its own cron, `30 13 * * MON` (Workers cron numbers weekdays from 1 = Sunday, so a weekday is written by name) |
 | Mondays 14:00 | Printer-database candidate issues | `.github/workflows/telemetry-printers.yml` |
 
 The 02:10 cron is the unrelated CDN snapshot. Each loop run is isolated: a failure is logged as `[loop] ...` and never fails the cron.
 
-The daily and weekly runs are separate crons because a Worker invocation may send only 50 subrequests on the Workers Free plan (`SUBREQUESTS_PER_INVOCATION`). Analytics Engine SQL, GitHub and Resend calls each count; R2 binding calls do not. Past the cap every further `fetch` throws `Too many subrequests by single Worker invocation`, which the issue sync reports as a held finding. The Health payload alone is about 25 queries, so one invocation running both loops cannot also reach GitHub. The weekly run's GitHub writes (creates, comments, a reopen counting two) are capped at `ISSUE_WRITES_PER_RUN`, and the rest are held for the next week. `server/telemetry-worker/src/__tests__/loop_budget.test.ts` runs every loop cron of a busy Monday and fails when one goes over the cap; a new Health query or GitHub call that breaks it needs a cron or a cap of its own, not a higher budget.
+The daily and weekly runs are separate crons because a Worker invocation may send only 50 subrequests on the Workers Free plan (`SUBREQUESTS_PER_INVOCATION`). Analytics Engine SQL, GitHub and Resend calls each count; R2 binding calls do not. Past the cap every further `fetch` throws `Too many subrequests by single Worker invocation`, which the issue sync reports as a held finding. The Health payload alone is about 25 queries, so one invocation running both loops cannot also reach GitHub. The weekly run's GitHub writes (creates, comments, a reopen counting two, and each label it has to create) are capped at `ISSUE_WRITES_PER_RUN`, and the rest are held for the next week. `server/telemetry-worker/src/__tests__/loop_budget.test.ts` runs every loop cron of a busy Monday, on a repo missing every telemetry label, and fails when one goes over the cap; a new Health query or GitHub call that breaks it needs a cron or a cap of its own, not a higher budget.
 
 ### Findings and thresholds
 
@@ -660,6 +660,24 @@ Always pass `GIT_SHA`: a deploy without it reports `"git_sha": "unknown"`, and t
 nothing says which code is serving ingest. Deploys are manual and confirmed with the
 maintainer first. A schema-table change deploys before any client that writes the new
 fields, and a worker query change needs no client release.
+
+`scheduled()` runs only the crons it names (`CDN_CRON`, `LOOP_CRON`, `WEEKLY_LOOP_CRON` in
+`server/telemetry-worker/src/index.ts`) and logs `[cron] unknown cron` for any other.
+
+### Rolling the Worker back
+
+Note the serving version first (`wrangler deployments list`). Cron triggers belong to the
+Worker, not to a version, so `wrangler rollback <version-id>` restores the code but keeps
+whatever `[triggers]` the last deploy installed. When the change being undone touched
+`crons`, put the triggers back too, from a checkout of the commit being returned to:
+
+```bash
+cd server/telemetry-worker
+wrangler rollback <version-id>
+wrangler triggers deploy        # installs that checkout's wrangler.toml [triggers]
+```
+
+or revert the commit and deploy as above, which ships the code and the triggers together.
 
 ### Dashboard
 

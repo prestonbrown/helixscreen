@@ -57,10 +57,9 @@ function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
   if (path.includes('/git/matching-refs/tags/')) {
     return jsonResponse(VERSIONS.map((v) => ({ ref: `refs/tags/v${v}` })))
   }
-  if (path.endsWith('/labels') && method === 'GET') {
-    return jsonResponse(['telemetry', 'crash', 'error-code', 'update-failure', 'printer-db'].map((name) => ({ name })))
-  }
-  if (path.endsWith('/labels')) return jsonResponse({}, { status: 422, statusText: 'already_exists' })
+  // A first run: the repo has none of the telemetry labels, so each is created.
+  if (path.endsWith('/labels') && method === 'GET') return jsonResponse([{ name: 'bug' }])
+  if (path.endsWith('/labels')) return jsonResponse({}, { status: 201 })
   if (path.endsWith(`/repos/${REPO}/issues`) && method === 'GET') {
     return jsonResponse(
       FILED.map((ver, i) => ({

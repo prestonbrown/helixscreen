@@ -2708,12 +2708,32 @@ describe("feedback loop wiring", () => {
   });
 
   describe("scheduled", () => {
-    it("is scheduled by wrangler.toml for its three crons, and nothing else", () => {
+    const tomlCrons = (): string[] => {
       const toml = readFileSync(resolve(__dirname, "../../wrangler.toml"), "utf8");
       const line = toml.match(/^\s*crons\s*=\s*\[(.*)\]/m);
       expect(line).not.toBeNull();
-      const crons = [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-      expect(crons.sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON].sort());
+      return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    };
+
+    it("is scheduled by wrangler.toml for exactly the crons scheduled() dispatches", () => {
+      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON].sort());
+    });
+
+    // Workers cron numbers weekdays from 1 = Sunday, so a weekday is named, never numbered.
+    it("names the weekly loop's weekday as MON rather than numbering it", () => {
+      const fields = WEEKLY_LOOP_CRON.split(/\s+/);
+      expect(fields).toHaveLength(5);
+      expect(fields[4]).toBe("MON");
+      for (const cron of tomlCrons()) expect(cron.split(/\s+/)[4]).toMatch(/^(\*|[A-Z]{3}(-[A-Z]{3})?(,[A-Z]{3})*)$/);
+    });
+
+    it("runs nothing on a cron it does not know, and logs it as an error", async () => {
+      const env = createEnv();
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      const settled = await runScheduled("15 4 * * *", TUESDAY, env);
+      expect(settled).toEqual([]);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+      expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain('unknown cron "15 4 * * *"');
     });
 
     it("runs the daily loop only, on a weekday 13:00 cron", async () => {

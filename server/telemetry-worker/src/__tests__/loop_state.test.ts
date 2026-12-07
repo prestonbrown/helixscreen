@@ -250,6 +250,16 @@ describe('githubIssueTracker request shape', () => {
   })
 })
 
+describe('githubIssueTracker write count', () => {
+  it('counts each label it creates as a write, and the listing as none', async () => {
+    const { impl } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
+    const t = githubIssueTracker(env, { fetch: impl, getToken })
+    expect(t.labelWrites()).toBe(0)
+    await t.create('T', 'B', ['telemetry'])
+    expect(t.labelWrites()).toBe(2)
+  })
+})
+
 describe('githubReleasedVersions', () => {
   it('lists every v tag in one request and returns the exact versions', async () => {
     const { impl, seen } = fakeFetch([

@@ -132,9 +132,9 @@ export async function syncIssues(
   const outcomes: IssueOutcome[] = []
   let created = 0
   let writes = 0
-  /** Reserves `cost` writes, or says the run has no room left for them. */
+  /** Reserves `cost` writes, or says the run has no room left for them. Labels the tracker created count too. */
   const spend = (cost: number): boolean => {
-    if (writes + cost > ISSUE_WRITES_PER_RUN) return false
+    if (writes + tracker.labelWrites() + cost > ISSUE_WRITES_PER_RUN) return false
     writes += cost
     return true
   }
