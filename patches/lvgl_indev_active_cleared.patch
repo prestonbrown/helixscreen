@@ -5,9 +5,9 @@ diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
      }
  #endif
  
-+    /*HelixScreen: deleting the active device (from inside its own read)
-+     *leaves lv_indev_active() and lv_indev_get_active_obj() empty rather than
-+     *naming freed memory.*/
++    /*HelixScreen: keeps lv_indev_active() and lv_indev_get_active_obj() from
++     *naming a freed device. Deleting a device from inside its own read stays
++     *unsupported: the read goes on using the device after this returns.*/
 +    if(indev_act == indev) {
 +        indev_act = NULL;
 +        indev_obj_act = NULL;
