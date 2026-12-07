@@ -35,7 +35,9 @@
         <bind_style_if_eq name="strip_held" subject="flc_strip_state_${i}" ref_value="5"/>
         <bind_flag_if cond="flc_strip_count le ${i}" flag="hidden"/>
         <!-- No color of its own: it takes the row state's. -->
-        <lv_label name="flc_strip_offset_${i}" bind_text="flc_strip_offset_${i}" style_text_font="#font_small"/>
+        <lv_label name="flc_strip_offset_${i}"
+                  width="100%" bind_text="flc_strip_offset_${i}" style_text_font="#font_small" style_text_align="right"
+                  long_mode="dots"/>
       </lv_obj>
     </repeat>
   </view>

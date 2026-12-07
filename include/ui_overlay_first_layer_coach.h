@@ -248,7 +248,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject strip_count_{};
     helix::Subject strip_state_[kMaxStrips]{};
     helix::Subject strip_offset_[kMaxStrips]{};
-    char strip_offset_buf_[kMaxStrips][16] = {};
+    char strip_offset_buf_[kMaxStrips][48] = {};
     helix::Subject now_offset_{};
     char now_offset_buf_[24] = {};
     helix::Subject strip_text_{};
