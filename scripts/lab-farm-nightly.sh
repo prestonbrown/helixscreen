@@ -164,6 +164,11 @@ ln_stop() { # <reason>
     { "$GIT" -C "$REPO" fetch origin && "$GIT" -C "$REPO" checkout -f -q --detach origin/main &&
       "$GIT" -C "$REPO" submodule update --init --recursive --force; } 9>&- ||
         ln_stop "the fetch or checkout of origin/main failed"
+    # The forced submodule update puts every patched file back to upstream, but the
+    # record of the last apply survives it, so the drift check would read each
+    # restored file as changed since the apply and refuse every build. reset-patches
+    # also removes the files patches create and clears that record.
+    "$MAKE" -C "$REPO" reset-patches 9>&- || ln_stop "resetting the submodule patches failed"
     sha=$("$GIT" -C "$REPO" rev-parse HEAD)
     short=${sha:0:12}
     ln_log "commit $sha"
