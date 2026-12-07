@@ -1083,6 +1083,10 @@ void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     for (const auto& obj : additional_objects_) {
         objects.push_back(obj);
     }
+    // The ff-vds module is not part of any discovery list, so a rebuild keeps it here.
+    if (ff_vds_enabled()) {
+        objects.push_back("ff_vds");
+    }
 
     // Chamber-backend surfaces (bare diagnostics object, filter-fan pin) are
     // not derivable from the discovery lists — parse_objects() classifies
