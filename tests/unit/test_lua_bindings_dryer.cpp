@@ -275,15 +275,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "re-registering an id replaces the old handle"
 
 TEST_CASE_METHOD(LVGLTestFixture, "register, update and remove raise inside a menu check",
                  "[plugin][lua_bindings_dryer]") {
-    Rig r;
-    REQUIRE(r.b.t.run(register_lua()));
-    REQUIRE(r.b.t.run(R"(
-        function reg() helix.dryer.register({}) end
-        function upd() d:update({ offline = true }) end
-        function rem() d:remove() end
-    )"));
+    // A fresh runtime per call: three errors on one runtime reach its fault limit.
     for (const char* fn : {"reg", "upd", "rem"}) {
         INFO(fn);
+        Rig r;
+        REQUIRE(r.b.t.run(register_lua()));
+        REQUIRE(r.b.t.run(R"(
+            function reg() helix.dryer.register({}) end
+            function upd() d:update({ offline = true }) end
+            function rem() d:remove() end
+        )"));
         helix::LogCapture logs;
         lua_State* L = r.b.t.rt->state();
         lua_getglobal(L, fn);
@@ -292,9 +293,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "register, update and remove raise inside a me
         CHECK_FALSE(r.b.t.rt->call_sync(ref, {}, {}));
         CHECK(logs.has_line_with({"not allowed in a menu check"}));
         CHECK_FALSE(r.b.t.rt->faulted());
+        CHECK(r.sink.readings.empty());
+        CHECK(r.sink.removed_dryers.empty());
     }
-    CHECK(r.sink.readings.empty());
-    CHECK(r.sink.removed_dryers.empty());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.native returns the sink's answer",
