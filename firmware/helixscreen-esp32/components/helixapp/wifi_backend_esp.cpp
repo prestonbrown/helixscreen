@@ -231,6 +231,17 @@ bool wifi_backend_esp_station_config(wifi_config_t& config, const std::string& s
     return fits;
 }
 
+void wifi_backend_esp_keep_driver_config_in_ram() {
+    // With flash storage the driver rewrites its config and a ~700-byte last-AP record on
+    // every join, filling an NVS page every couple of boots. Reclaiming a page erases a flash
+    // sector, and each erase stops the flash cache while the RGB panel scans out.
+    const esp_err_t rc = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+    if (rc != ESP_OK) {
+        ESP_LOGW("wifi_backend_esp", "esp_wifi_set_storage(RAM) failed: 0x%x",
+                 static_cast<unsigned>(rc));
+    }
+}
+
 bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk) {
     nvs_handle_t h;
     if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK) {
@@ -315,6 +326,7 @@ class WifiBackendEsp : public WifiBackend {
                              std::string("esp_wifi_init: ") + esp_err_to_name(init_rc),
                              "WiFi hardware init failed");
         }
+        helix::wifi_backend_esp_keep_driver_config_in_ram();
 
         if (!handlers_registered_) {
             ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID,

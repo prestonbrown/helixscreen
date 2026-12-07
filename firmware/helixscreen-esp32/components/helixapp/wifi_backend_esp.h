@@ -52,4 +52,9 @@ bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& ps
 bool wifi_backend_esp_station_config(wifi_config_t& config, const std::string& ssid,
                                      const std::string& psk);
 
+// Keeps the driver's station config and last-AP record in RAM, never in its NVS namespace.
+// Every join sets the config from our own stored credentials, so nothing reads the driver's
+// copy back. Call right after esp_wifi_init().
+void wifi_backend_esp_keep_driver_config_in_ram();
+
 } // namespace helix
