@@ -257,7 +257,7 @@ request or ends the pass (subscribed, deferred by the Klippy gate, failed, socke
 pass records which request it is waiting on. A pass that has waited on one request past the request
 timeout plus two health ticks lost a reply or a step that never continued, and without its subscribe
 the screen shows nothing live, so the health tick logs the request it waited on and starts the pass
-again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#MoonrakerDiscoverySequence::restart_if_stalled`,
+again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#restart_if_stalled`,
 prestonbrown/helixscreen#2273).
 
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
