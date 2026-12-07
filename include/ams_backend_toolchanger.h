@@ -990,6 +990,23 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// last_operation_word_ can be trusted to end. Z-Mod's markers name only
     /// the direction and never say idle. Guarded by mutex_.
     bool operation_idle_reported_ = false;
+    /// Klipper's idle_timeout.state as the latest frame naming it read it: true
+    /// for "Printing". nullopt until a frame names it, and again from a lost
+    /// connection. Guarded by mutex_.
+    std::optional<bool> klipper_printing_;
+    /// A swap a Z-Mod marker opened with no dispatch of ours behind it: an
+    /// _T_IN from the console, or the pick a print's start sequence makes.
+    /// Z-Mod never says idle and no ack of ours resolves it, so Klipper
+    /// leaving "Printing" is what ends it (end_marker_swap_on_idle_locked()).
+    /// Guarded by mutex_.
+    bool marker_swap_open_ = false;
+    /// Klipper has read "Printing" since that swap opened, or no frame had
+    /// named its state when it did. Guarded by mutex_.
+    bool marker_swap_saw_printing_ = false;
+    /// Fold a frame's idle_timeout.state in, ending an open marker swap once
+    /// Klipper stops executing. True when the action changed. Caller holds
+    /// mutex_.
+    bool end_marker_swap_on_idle_locked(const nlohmann::json& params);
     /// The controller's current or last operation is a park, not a swap: it
     /// opened on `dropping` with no `changing` before it (MHC_DROP), or it is
     /// a park this backend dispatched. Its target_tool is then the tool being
