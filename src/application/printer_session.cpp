@@ -72,6 +72,7 @@
 #include "sound_manager.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_catalog_search.h"
+#include "standalone_dryer.h"
 #include "subject_initializer.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
@@ -759,6 +760,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // A save or file search still waiting on the old printer must never reach
     // the next one, nor the api about to be destroyed.
     helix::material_zoffset::MaterialZOffsetState::instance().reset_printer_scope();
+    helix::standalone_dryer::StandaloneDryerRegistry::instance().reset_printer_scope();
     if (m_moonraker && m_moonraker->api()) {
         helix::PowerDeviceState::instance().unsubscribe(*m_moonraker->api());
         helix::SensorState::instance().unsubscribe(*m_moonraker->api());
