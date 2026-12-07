@@ -314,6 +314,9 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
 
     line("M400");
     line(done_marker_gcode());
+    if (p.restore_offset_microns) {
+        line(fmt::format("SET_GCODE_OFFSET Z={:.3f}", *p.restore_offset_microns / 1000.0));
+    }
     line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
     for (const auto& l : tuning::machine_finish_lines(p)) {
         line(l);
@@ -459,7 +462,12 @@ void Session::on_offset_reported(int microns) {
     if (core_.state() == State::Idle) {
         return;
     }
-    if (!core_.last_sent()) {
+    if (core_.plan_done()) {
+        // The file's own restore after its last strip, or anything later: it
+        // is what the printer holds, and no strip printed at it.
+        asked_ = microns;
+        pending_ = false;
+    } else if (!core_.last_sent()) {
         // Nothing asked yet: the start macro, a material offset or the firmware
         // set what the printer holds, and the run starts from that.
         if (microns != start_) {

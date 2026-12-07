@@ -400,6 +400,7 @@ void FirstLayerCoachOverlay::begin_upload() {
         return;
     }
     params.strips = static_cast<int>(run_pass_.relative_microns.size());
+    params.restore_offset_microns = start;
     const auto layout = helix::coach::fit_strips(params);
     if (!layout || !session_.start(run_pass_, start, limits)) {
         fail_start(refusal_text(Refusal::NoRoom));

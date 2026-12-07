@@ -136,6 +136,10 @@ struct PrintParams : tuning::MachineSetup {
     /// The start macro already purged: no prime line of our own.
     bool skip_prime = false;
     int budget_seconds = kBudgetSeconds;
+    /// The offset the run starts from, which the file puts back itself once its
+    /// last strip is done, so a HelixScreen that restarts or loses the printer
+    /// mid-run never leaves a strip's offset live. nullopt restores nothing.
+    std::optional<int> restore_offset_microns;
 };
 
 /// Both layers' height: half the nozzle, the usual first layer.
@@ -178,8 +182,9 @@ OffsetLimits offset_limits(const PrintParams& p, std::optional<float> axis_z_min
 std::string upload_filename();
 
 /// The test print: readies the machine through the shared machine lines,
-/// primes, prints each strip after its marker, marks the end, and finishes
-/// through the shared machine lines. Sets no Z offset.
+/// primes, prints each strip after its marker, marks the end, puts the start
+/// offset back (p.restore_offset_microns), and finishes through the shared
+/// machine lines. No strip's offset is in the file: HelixScreen sends those.
 std::string generate_gcode(const PrintParams& p, const StripLayout& layout);
 
 // ============================================================================
@@ -254,7 +259,9 @@ class Session {
     void on_done();
     /// The printer reported its gcode Z offset (gcode_move.homing_origin[2]).
     /// Before the run has sent anything, a different value is a start macro
-    /// setting the offset: the run starts from it instead.
+    /// setting the offset: the run starts from it instead. After the done
+    /// marker it is the file putting the start back: what the printer holds
+    /// from then on, recorded against no strip.
     void on_offset_reported(int microns);
     /// The print ended, by any route.
     void on_print_ended();

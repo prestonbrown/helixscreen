@@ -250,14 +250,21 @@ TEST_CASE("the strips fit the time budget inside the printable area", "[first_la
     }
 }
 
-TEST_CASE("the coach print marks every strip and sets no offset", "[first_layer_coach]") {
+TEST_CASE("the coach print marks every strip and sets no strip's offset", "[first_layer_coach]") {
     PrintParams p;
     p.macros.start = "PRINT_START";
     p.macros.end = "PRINT_END";
+    p.restore_offset_microns = -120;
     const auto layout = fit_strips(p);
     REQUIRE(layout);
     const std::string g = generate_gcode(p, *layout);
-    CHECK(g.find("SET_GCODE_OFFSET") == std::string::npos);
+    // The only offset in the file is the start put back after the last strip.
+    const size_t restore = g.find("SET_GCODE_OFFSET");
+    REQUIRE(restore != std::string::npos);
+    CHECK(g.compare(restore, 26, "SET_GCODE_OFFSET Z=-0.120\n") == 0);
+    CHECK(restore > g.find(done_marker_gcode()));
+    CHECK(restore < g.find("PRINT_END"));
+    CHECK(g.find("SET_GCODE_OFFSET", restore + 1) == std::string::npos);
     CHECK(g.find("PRINT_START") < g.find(strip_marker_gcode(1, 6)));
     size_t at = 0;
     for (int s = 1; s <= 6; ++s) {
@@ -281,6 +288,29 @@ TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_c
     CHECK(save_timing(SaveRoute::Refused, false) == SaveTiming::AfterPrint);
     CHECK(save_timing(SaveRoute::PerMaterial, true) == SaveTiming::Now);
     CHECK(save_timing(SaveRoute::None, false) == SaveTiming::Nothing);
+}
+
+TEST_CASE("the file's own restore after the done marker is the printer's offset, not a strip's",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    rig.session.on_print_started();
+    for (int s = 1; s <= 5; ++s) {
+        rig.strip_and_echo(s);
+    }
+    rig.session.on_gcode_response("echo: helix_coach:strip=6/6"); // its report still on the way
+    REQUIRE(rig.sent.back().target_microns == -250);
+    rig.session.on_gcode_response("echo: helix_coach:done");
+    rig.session.on_offset_reported(0); // SET_GCODE_OFFSET Z=0 in the file
+    CHECK(rig.session.asked_microns() == 0);
+    rig.session.on_print_ended();
+    REQUIRE(rig.session.state() == Session::State::Picking);
+    CHECK(*rig.session.strips()[4].printed_microns == -200);
+    const size_t n = rig.sent.size();
+    rig.session.restore_start(); // already there
+    CHECK(rig.sent.size() == n);
+    REQUIRE(rig.session.pick_strip(1));
+    CHECK(rig.sent.back().delta_microns == -50);
 }
 
 TEST_CASE("after the print the start offset goes back until a strip is picked",
