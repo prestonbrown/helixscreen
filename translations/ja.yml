@@ -3949,6 +3949,7 @@ translations:
   : "再起動後にプラグインが応答しません。\n読み込みに時間がかかる場合があります。"
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: プラグインを削除しました。設定ファイルに対応が必要です。詳細は HelixScreen のログを確認してください。
   Plugin uninstalled successfully.: プラグインが正常にアンインストールされました。
+  'Plugin: %s': 'プラグイン: %s'
   Plugins: プラグイン
   Point camera at QR code on spool: スプールの QR コードにカメラを向けてください
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'

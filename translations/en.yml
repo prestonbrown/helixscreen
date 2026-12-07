@@ -3923,6 +3923,7 @@ translations:
   : "Plugin not responding after restart.\nIt may need more time to load."
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: Plugin removed. A config file needs attention - check the HelixScreen log for details.
   Plugin uninstalled successfully.: Plugin uninstalled successfully.
+  'Plugin: %s': 'Plugin: %s'
   Plugins: Plugins
   Point camera at QR code on spool: Point camera at QR code on spool
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)

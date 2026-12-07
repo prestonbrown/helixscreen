@@ -3926,6 +3926,7 @@ translations:
   : ""
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: ''
   Plugin uninstalled successfully.: ''
+  'Plugin: %s': 'Plugin: %s'
   Plugins: ''
   Point camera at QR code on spool: ''
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): ''
