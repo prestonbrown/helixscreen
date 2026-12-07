@@ -30,6 +30,9 @@ struct Credential {
 /// credential has not been refused yet, so this also clears unauthorized().
 void set_credential(Credential credential);
 
+/// The credential set_credential() last recorded.
+[[nodiscard]] Credential recorded_credential();
+
 /// A key as Moonraker issues one: exactly 32 hexadecimal digits. Moonraker
 /// refuses a wrong key outright, so anything else is never worth sending.
 [[nodiscard]] bool is_plausible_api_key(std::string_view key);
