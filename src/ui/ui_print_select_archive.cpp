@@ -24,10 +24,15 @@ using namespace helix;
 
 namespace {
 
+/// Whether @p file's palette is its archive's (PrintSelectPanel::take_archive_palette()).
+bool archive_owns_palette(const PrintFileData& file) {
+    return file.archive && (file.archive_extract || file.archive_native);
+}
+
 /// @p file's shown plate when the archive owns its palette and has the plate's
-/// slice summary (PrintSelectPanel::take_archive_palette()), else null.
+/// slice summary, else null.
 const three_mf::PlateSummary* palette_plate(const PrintFileData& file) {
-    if (!file.archive || !(file.archive_extract || file.archive_native)) {
+    if (!archive_owns_palette(file)) {
         return nullptr;
     }
     const auto* plate = three_mf::find_plate(*file.archive, file.archive_plate);
@@ -87,6 +92,7 @@ void PrintSelectPanel::load_archive(size_t i, const std::string& filename, bool 
                         fetch_archive_thumbnail(i);
                     }
                     if (take_archive_palette(f) && filename == selected_filename_buffer_) {
+                        selected_filament_type_ = f.filament_type;
                         selected_filament_colors_ = f.filament_colors;
                         selected_filament_materials_ = f.filament_types;
                         if (detail_view_) {
@@ -219,7 +225,8 @@ void PrintSelectPanel::show_archive_plate(size_t i, int plate_index) {
     // The plate's own filaments, for the mapping card and the start's palette.
     // The card keeps the whole file's time and weight; the detail view shows
     // the plate's (apply_plate_stats_to_detail()).
-    if (!take_archive_palette(file)) {
+    // A plate with no slice summary has no palette of its own to show.
+    if (!take_archive_palette(file) && archive_owns_palette(file)) {
         file.filament_types.clear();
         file.filament_colors.clear();
         file.filament_type.clear();
@@ -243,6 +250,7 @@ bool PrintSelectPanel::take_archive_palette(PrintFileData& file) {
     const FileMetadata plate_meta = three_mf::plate_file_metadata(*plate);
     file.filament_types = split_filament_types(plate_meta.filament_type);
     file.filament_colors = plate_meta.filament_colors;
+    // filament_names stay the printer's: nothing reads them per tool.
     // A plate that starts past filament 1 leaves the first entries empty.
     const auto named = std::find_if(file.filament_types.begin(), file.filament_types.end(),
                                     [](const std::string& t) { return !t.empty(); });
