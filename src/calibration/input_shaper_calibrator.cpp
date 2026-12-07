@@ -116,32 +116,37 @@ void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
     ensure_homed_then(
         api_, *lifetime_,
         [this, on_complete, on_error]() {
+            // Answered on the WebSocket thread: both outcomes run on the main thread,
+            // and not at all once this calibrator is gone.
             api_->advanced().measure_axes_noise(
-                [this, on_complete](float noise_level) {
-                    results_.noise_level = noise_level;
-                    state_ = State::IDLE;
+                lifetime_->bg_cb("InputShaperCalibrator::noise_done",
+                                 [this, on_complete](float noise_level) {
+                                     results_.noise_level = noise_level;
+                                     state_ = State::IDLE;
 
-                    spdlog::info(
-                        "[InputShaperCalibrator] Accelerometer check complete, noise={:.4f}",
-                        noise_level);
+                                     spdlog::info("[InputShaperCalibrator] Accelerometer check "
+                                                  "complete, noise={:.4f}",
+                                                  noise_level);
 
-                    if (on_complete) {
-                        on_complete(noise_level);
-                    }
-                },
-                [this, on_error](const MoonrakerError& err) {
-                    state_ = State::IDLE;
+                                     if (on_complete) {
+                                         on_complete(noise_level);
+                                     }
+                                 }),
+                lifetime_->bg_cb(
+                    "InputShaperCalibrator::noise_failed",
+                    [this, on_error](const MoonrakerError& err) {
+                        state_ = State::IDLE;
 
-                    spdlog::error("[InputShaperCalibrator] Accelerometer check failed: {}",
-                                  err.message);
+                        spdlog::error("[InputShaperCalibrator] Accelerometer check failed: {}",
+                                      err.message);
 
-                    if (on_error) {
-                        std::string halt = firmware_halt_message(err);
-                        on_error(!halt.empty()
-                                     ? halt
-                                     : MoonrakerError::extract_friendly_message(err.message));
-                    }
-                });
+                        if (on_error) {
+                            std::string halt = firmware_halt_message(err);
+                            on_error(!halt.empty()
+                                         ? halt
+                                         : MoonrakerError::extract_friendly_message(err.message));
+                        }
+                    }));
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
@@ -205,39 +210,48 @@ void InputShaperCalibrator::run_calibration(char axis, ProgressCallback on_progr
                 }
             };
 
+            // The collector answers on the WebSocket thread, and the owner can rebuild
+            // this calibrator while the printer is still sweeping: both outcomes run on
+            // the main thread, and not at all once this calibrator is gone.
             api_->advanced().start_resonance_test(
                 normalized_axis, api_progress,
-                [this, normalized_axis, on_complete](const InputShaperResult& result) {
-                    if (normalized_axis == 'X') {
-                        results_.x_result = result;
-                    } else {
-                        results_.y_result = result;
-                    }
+                lifetime_->bg_cb(
+                    "InputShaperCalibrator::resonance_done",
+                    [this, normalized_axis, on_complete](const InputShaperResult& result) {
+                        if (normalized_axis == 'X') {
+                            results_.x_result = result;
+                        } else {
+                            results_.y_result = result;
+                        }
 
-                    if (results_.is_complete()) {
-                        state_ = State::READY;
-                        spdlog::info("[InputShaperCalibrator] Both axes calibrated, state=READY");
-                    } else {
-                        state_ = State::IDLE;
-                        spdlog::info(
-                            "[InputShaperCalibrator] Axis {} complete, awaiting other axis",
-                            normalized_axis);
-                    }
+                        if (results_.is_complete()) {
+                            state_ = State::READY;
+                            spdlog::info(
+                                "[InputShaperCalibrator] Both axes calibrated, state=READY");
+                        } else {
+                            state_ = State::IDLE;
+                            spdlog::info(
+                                "[InputShaperCalibrator] Axis {} complete, awaiting other axis",
+                                normalized_axis);
+                        }
 
-                    if (on_complete) {
-                        on_complete(result);
-                    }
-                },
-                [this, on_error](const MoonrakerError& err) {
-                    state_ = State::IDLE;
-                    spdlog::error("[InputShaperCalibrator] Calibration failed: {}", err.message);
-                    if (on_error) {
-                        std::string halt = firmware_halt_message(err);
-                        on_error(!halt.empty()
-                                     ? halt
-                                     : MoonrakerError::extract_friendly_message(err.message));
-                    }
-                });
+                        if (on_complete) {
+                            on_complete(result);
+                        }
+                    }),
+                lifetime_->bg_cb("InputShaperCalibrator::resonance_failed",
+                                 [this, on_error](const MoonrakerError& err) {
+                                     state_ = State::IDLE;
+                                     spdlog::error("[InputShaperCalibrator] Calibration failed: {}",
+                                                   err.message);
+                                     if (on_error) {
+                                         std::string halt = firmware_halt_message(err);
+                                         on_error(!halt.empty()
+                                                      ? halt
+                                                      : MoonrakerError::extract_friendly_message(
+                                                            err.message));
+                                     }
+                                 }));
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
