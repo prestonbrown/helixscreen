@@ -20,9 +20,11 @@
 //   RESPOND MSG=helix_coach:done                 the last strip is finished
 //
 // arriving as "echo: helix_coach:strip=2/6" and "echo: helix_coach:done".
-// Each strip marker is followed by a retract, a lift, the travel to the strip,
-// a kSettleMs dwell and an M400, so the offset HelixScreen sends on seeing the
-// marker is in effect before the strip's first extrusion.
+// Klipper reads the file about 2 s ahead of the nozzle, so each marker follows
+// an M400: its echo means the strip before it has finished printing. After the
+// marker come a lift, the travel to the strip, a kSettleMs dwell and another
+// M400, so the offset HelixScreen sends on seeing the marker is in effect
+// before the strip's first extrusion.
 //
 // Everything here is pure: no LVGL, no network. The caller feeds it events
 // and sends the adjustments it asks for.

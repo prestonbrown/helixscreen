@@ -263,6 +263,8 @@ TEST_CASE("the coach print marks every strip and sets no offset", "[first_layer_
     for (int s = 1; s <= 6; ++s) {
         const size_t marker = g.find(strip_marker_gcode(s, 6), at);
         REQUIRE(marker != std::string::npos);
+        // The echo comes once the strip before has finished, not read ahead of it.
+        CHECK(g.compare(marker - 5, 5, "M400\n") == 0);
         // The settle window sits between the marker and the strip's first extrusion.
         const size_t settle = g.find("M400", marker);
         CHECK(settle < g.find(" E", g.find("G1 Z0.200", marker)));

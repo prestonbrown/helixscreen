@@ -275,6 +275,10 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
     for (int i = 0; i < count; ++i) {
         const StripRect& r = layout.strips[static_cast<size_t>(i)];
         const int lines = lines_per_strip(p, r);
+        // Klipper reads the file ahead of the nozzle: without this wait the
+        // marker would be echoed while the strip before it still prints, and a
+        // back-off then would count against the wrong strip.
+        line("M400");
         line(strip_marker_gcode(i + 1, count));
         line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
         line(fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", r.x_min, line_y(p, r, 0), travel_f));
@@ -308,6 +312,7 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
         retracted = true;
     }
 
+    line("M400");
     line(done_marker_gcode());
     line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
     for (const auto& l : tuning::machine_finish_lines(p)) {

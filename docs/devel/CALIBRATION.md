@@ -932,10 +932,12 @@ completion alert stays out.
 **The marker protocol.** Each strip starts with `RESPOND MSG=helix_coach:strip=<n>/<count>`,
 and the last ends with `RESPOND MSG=helix_coach:done`; Klipper echoes them as
 `echo: helix_coach:...` and `coach::parse_marker()` reads them off `notify_gcode_response`.
-After each strip marker come a retract, a lift to Z 2, the travel, `G4 P1000` and `M400`:
-Klipper reads the file up to about 2 s ahead of the nozzle, and the M400 holds the reader
-until the toolhead is idle, so the adjustment sent on seeing the marker is in effect before
-the strip's first extrusion.
+Klipper reads the file up to about 2 s ahead of the nozzle, and an `M400` holds the reader
+until the toolhead is idle, so each marker sits between two of them. The one before it
+makes the echo mean the previous strip has finished printing, so a back-off tapped while a
+strip prints counts against that strip. After the marker come a lift to Z 2, the travel,
+`G4 P1000` and the second `M400`, so the adjustment sent on seeing the marker is in effect
+before the strip's first extrusion.
 
 **`[respond]` is required.** Without it Klipper answers "Unknown command" to each marker and
 keeps printing, so every strip would print at the start height. Discovery records
