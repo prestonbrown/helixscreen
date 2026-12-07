@@ -5583,6 +5583,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания.'
+  The dryer did not take the command.: 'Сушилка не приняла команду.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.

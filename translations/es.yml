@@ -5495,6 +5495,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'El driver de {1} detectó un cortocircuito en el cableado del motor: un cable, conector o motor dañado, o un driver averiado.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'El driver de {1} vio caer o reiniciarse la alimentación de su motor mientras la placa seguía funcionando: la fuente de los motores está apagada, un relé de parada de emergencia está abierto o un conector de alimentación está suelto.'
+  The dryer did not take the command.: 'El secador no aceptó el comando.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta.

@@ -5495,6 +5495,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': '{1} 的驱动检测到电机线路短路：电机线缆、接头或电机损坏，或驱动故障。'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : '{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。'
+  The dryer did not take the command.: '干燥器未接受该命令。'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。

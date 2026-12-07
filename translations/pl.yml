@@ -5668,6 +5668,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Sterownik {1} wykrył zwarcie w okablowaniu silnika: uszkodzony kabel, złącze lub silnik albo uszkodzony sterownik.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Sterownik {1} wykrył spadek lub reset zasilania silnika przy działającej płycie: zasilacz silników jest wyłączony, przekaźnik zatrzymania awaryjnego otwarty albo złącze zasilania luźne.'
+  The dryer did not take the command.: 'Suszarka nie przyjęła polecenia.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Naciśnięto zatrzymanie awaryjne na ekranie lub w interfejsie WWW i drukarka się wyłączyła.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Nie udało się ustalić dokładnego miejsca zatrzymania. Wydruk wznowi się od początku następnej warstwy, pomijając resztę bieżącej.

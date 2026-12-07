@@ -5507,6 +5507,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Le pilote de {1} a détecté un court-circuit dans le câblage du moteur : un câble, un connecteur ou un moteur endommagé, ou un pilote défaillant.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : "Le pilote de {1} a vu l'alimentation de son moteur chuter ou se réinitialiser alors que la carte continuait de fonctionner : l'alimentation des moteurs est coupée, un relais d'arrêt d'urgence est ouvert, ou un connecteur d'alimentation est desserré."
+  The dryer did not take the command.: 'Le sécheur n''a pas pris la commande en compte.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arrêt d'urgence a été activé sur un écran ou dans une interface web, et l'imprimante s'est arrêtée.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 'Le point d''arrêt exact est introuvable. L''impression reprend au début de la couche suivante et saute le reste de celle-ci.'

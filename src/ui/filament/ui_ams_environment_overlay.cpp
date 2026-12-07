@@ -91,6 +91,14 @@ std::string fault_words(const std::vector<HeaterFault>& faults) {
     return out;
 }
 
+// A dryer whose owner is gone refuses with no message of its own; the user still gets a line.
+void notify_dryer_error(AmsError err, const char* context) {
+    if (err.user_msg.empty()) {
+        err.user_msg = lv_tr("The dryer did not take the command.");
+    }
+    helix::ui::notify_ams_error(err, context);
+}
+
 } // namespace
 
 // DESTRUCTOR
@@ -1310,7 +1318,7 @@ void AmsEnvironmentOverlay::handle_start_stop() {
                     NOTIFY_INFO("{}", stopped_lanes_text(gates, backend ? backend->lane_noun()
                                                                         : active_lane_noun()));
                 } else {
-                    helix::ui::notify_ams_error(result, lv_tr("Stop failed"));
+                    notify_dryer_error(result, lv_tr("Stop failed"));
                 }
             }
         } else if (unit < 0) {
@@ -1332,7 +1340,7 @@ void AmsEnvironmentOverlay::handle_start_stop() {
             if (result.success()) {
                 NOTIFY_INFO("{}", lv_tr("Drying started"));
             } else {
-                helix::ui::notify_ams_error(result, lv_tr("Start failed"));
+                notify_dryer_error(result, lv_tr("Start failed"));
             }
         }
 
@@ -1373,7 +1381,7 @@ void AmsEnvironmentOverlay::apply_keep_dry(int unit, bool on) {
     const AmsError result =
         drier ? drier->set_keep_dry(unit, on) : AmsErrorHelper::not_supported("Keep dry");
     if (!result.success()) {
-        helix::ui::notify_ams_error(result, lv_tr("Keep dry change failed"));
+        notify_dryer_error(result, lv_tr("Keep dry change failed"));
         lv_subject_notify(&keep_dry_on_subject_);
     }
     refresh();
@@ -1531,7 +1539,7 @@ void AmsEnvironmentOverlay::handle_apply() {
             return;
         }
         if (result.result != AmsResult::NOT_SUPPORTED) {
-            helix::ui::notify_ams_error(result, lv_tr("Update failed"));
+            notify_dryer_error(result, lv_tr("Update failed"));
             return;
         }
     }
@@ -1568,7 +1576,7 @@ void AmsEnvironmentOverlay::restart_cycle(const DryingRequest& request) {
     if (result.success()) {
         NOTIFY_INFO("{}", lv_tr("Drying restarted"));
     } else {
-        helix::ui::notify_ams_error(result, lv_tr("Restart failed"));
+        notify_dryer_error(result, lv_tr("Restart failed"));
     }
     dryer_inputs_edited_ = false;
     cycle_was_active_ = false;
