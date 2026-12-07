@@ -10,6 +10,7 @@
 #include "moonraker_db_item.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
+#include "timezone_env.h"
 
 #include <spdlog/spdlog.h>
 
@@ -27,8 +28,8 @@ std::string record_color(lv_color_t color) {
 
 } // namespace
 
-nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark) {
-    return nlohmann::json{
+nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark, const std::string& tz) {
+    nlohmann::json record{
         {"version", kThemeRecordVersion},
         {"mode", dark ? "dark" : "light"},
         {"primary", record_color(palette.primary)},
@@ -40,6 +41,10 @@ nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark) {
         {"screen_bg", record_color(palette.screen_bg)},
         {"text", record_color(palette.text)},
     };
+    if (!tz.empty()) {
+        record["tz"] = tz;
+    }
+    return record;
 }
 
 nlohmann::json applied_theme_palette_record() {
@@ -47,7 +52,8 @@ nlohmann::json applied_theme_palette_record() {
         return nullptr;
     }
     const auto& tm = ThemeManager::instance();
-    return theme_palette_record(tm.current_palette(), tm.is_dark_mode());
+    return theme_palette_record(tm.current_palette(), tm.is_dark_mode(),
+                                timezone_env::host_posix_tz().value_or(""));
 }
 
 ThemePalettePublisher::ThemePalettePublisher(IMoonrakerAPI* api, RecordSource source)

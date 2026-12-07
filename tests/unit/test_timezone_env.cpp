@@ -316,3 +316,87 @@ TEST_CASE("timezone_env: the Android device zone counts as a known system zone",
     CHECK(host_zone_known("EST5EDT", false, nullptr));
     CHECK(host_zone_known(nullptr, true, nullptr));
 }
+
+// ---------------------------------------------------------------------------
+// The host's POSIX TZ string, read from a TZif file's footer
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::string read_tzif_fixture(const char* name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/tzif/"
+                                   : "tests/fixtures/tzif/";
+    std::ifstream f(dir + name, std::ios::binary);
+    REQUIRE(f.is_open());
+    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+}
+
+} // namespace
+
+TEST_CASE("tzif footer: a TZif v2+ file gives its POSIX rule", "[timezone_env][tzif]") {
+    using helix::timezone_env::tzif_posix_footer;
+    CHECK(tzif_posix_footer(read_tzif_fixture("new_york.tzif")) == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(tzif_posix_footer(read_tzif_fixture("utc.tzif")) == "UTC0");
+}
+
+TEST_CASE("tzif footer: anything that is not a v2+ TZif file with a plausible footer gives none",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::tzif_posix_footer;
+    std::string ny = read_tzif_fixture("new_york.tzif");
+
+    std::string v1 = ny;
+    v1[4] = '\0';
+    CHECK_FALSE(tzif_posix_footer(v1));
+
+    std::string bad_magic = ny;
+    bad_magic[0] = 'X';
+    CHECK_FALSE(tzif_posix_footer(bad_magic));
+
+    CHECK_FALSE(tzif_posix_footer(""));
+    CHECK_FALSE(tzif_posix_footer("TZif2"));
+
+    // No trailing newline: the footer is unterminated.
+    CHECK_FALSE(tzif_posix_footer(ny.substr(0, ny.size() - 1)));
+
+    // A zone with no rule has an empty footer.
+    std::string empty_footer = ny.substr(0, ny.size() - 24) + "\n\n";
+    CHECK_FALSE(tzif_posix_footer(empty_footer));
+
+    std::string spaced = ny.substr(0, ny.size() - 24) + "\nEST 5\n";
+    CHECK_FALSE(tzif_posix_footer(spaced));
+}
+
+TEST_CASE("tzif footer: plausible means 1-63 printable characters with no space ; \" or backslash",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::plausible_posix_tz;
+    CHECK(plausible_posix_tz("UTC0"));
+    CHECK(plausible_posix_tz("<+0330>-3:30"));
+    CHECK(plausible_posix_tz(std::string(63, 'A')));
+    CHECK_FALSE(plausible_posix_tz(""));
+    CHECK_FALSE(plausible_posix_tz(std::string(64, 'A')));
+    CHECK_FALSE(plausible_posix_tz("EST 5"));
+    CHECK_FALSE(plausible_posix_tz("EST5;"));
+    CHECK_FALSE(plausible_posix_tz("EST\"5"));
+    CHECK_FALSE(plausible_posix_tz("EST\\5"));
+    CHECK_FALSE(plausible_posix_tz(std::string("EST\x01") + "5"));
+    CHECK_FALSE(plausible_posix_tz("EST\xC3\xA9"
+                                   "5"));
+}
+
+TEST_CASE("tzif footer: the host zone is read from a path, none when it is missing",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::host_posix_tz;
+    const fs::path dir = helix::test::unique_temp_dir("helix_tzif_test");
+    fs::create_directories(dir);
+    const fs::path file = dir / "localtime";
+    {
+        std::ofstream out(file, std::ios::binary);
+        const std::string ny = read_tzif_fixture("new_york.tzif");
+        out.write(ny.data(), static_cast<std::streamsize>(ny.size()));
+    }
+    CHECK(host_posix_tz(file.c_str()) == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK_FALSE(host_posix_tz((dir / "missing").c_str()));
+    fs::remove_all(dir);
+}

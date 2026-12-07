@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace helix::timezone_env {
 
@@ -55,6 +57,20 @@ void apply_system();
 // returns false for anything else.
 [[nodiscard]] bool posix_offsets(const char* posix_tz, int& jan_minutes_east,
                                  int& jul_minutes_east);
+
+// Whether @p tz can be carried in a JSON string and handed to a device as a
+// POSIX TZ value: 1-63 printable ASCII characters, none of them a space, ';',
+// '"' or '\\'.
+[[nodiscard]] bool plausible_posix_tz(std::string_view tz);
+
+// The POSIX TZ string in the footer of a TZif v2+ file's bytes (the text
+// between the last two newlines, e.g. "EST5EDT,M3.2.0,M11.1.0"). Nothing for a
+// file that is not TZif v2 or newer, or whose footer is not plausible_posix_tz().
+[[nodiscard]] std::optional<std::string> tzif_posix_footer(std::string_view tzif_bytes);
+
+// tzif_posix_footer() of the file at @p path, the host's zone by default.
+// Nothing when it cannot be read.
+[[nodiscard]] std::optional<std::string> host_posix_tz(const char* path = "/etc/localtime");
 
 // Test hook: exposes the TZDIR configuration step with injectable probe paths.
 // system_probe: filesystem path that, if missing, triggers the bundled fallback

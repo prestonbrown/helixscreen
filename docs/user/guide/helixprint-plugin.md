@@ -429,6 +429,19 @@ work for the printer's own computer (on an AD5X, that matters most while printin
 screen, such as a tablet or the K-Touch, it also means less traffic over Wi-Fi, and changes show
 up without waiting for the next check.
 
+### Status for companion displays
+
+A small display on the same printer, such as helix-knomi, can show what HelixScreen shows:
+which part of PRINT_START the printer is in, and the progress and time left of the print. With
+the plugin installed, HelixScreen passes that to the plugin, and the plugin hands it to every
+display that is connected to Moonraker.
+
+**Setting:** none. It works on its own whenever the plugin is installed, and the overview lists
+it as **Status for companion displays**.
+
+**Without the plugin**, HelixScreen sends nothing and such a display shows what Klipper itself
+reports.
+
 ### Power-loss recovery
 
 On printers HelixScreen supports for it (today, the QIDI Q2), the plugin saves the print's

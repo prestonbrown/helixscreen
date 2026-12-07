@@ -197,6 +197,8 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
      kAceAbsentReasons},
     {"signal_macro_migration", TR_NOOP("Signal macro renaming"), "eye_off",
      PluginFeatureHome::None},
+    {"companion_status", TR_NOOP("Status for companion displays"), "television_classic",
+     PluginFeatureHome::None},
     {"print_start_tools", TR_NOOP("Filament Mapping at print start"), "swap_horizontal",
      PluginFeatureHome::None, kStartToolsAbsentReasons},
 };

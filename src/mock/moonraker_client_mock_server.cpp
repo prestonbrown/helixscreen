@@ -674,7 +674,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                 {"enabled", fit_opt_in.is_boolean() && fit_opt_in.get<bool>()},
                 {"reason", nullptr}};
             // The rest of what the plugin ships, each on and running.
-            for (const char* name : {"file_analysis", "storage", "signal_macro_migration"}) {
+            for (const char* name :
+                 {"file_analysis", "storage", "signal_macro_migration", "companion_status"}) {
                 response["result"]["features"][name] = {
                     {"version", 1}, {"available", true}, {"enabled", true}, {"reason", nullptr}};
             }
@@ -766,6 +767,30 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                              {"at", static_cast<double>(std::time(nullptr))}};
         if (success_cb) {
             success_cb(json{{"jsonrpc", "2.0"}, {"result", report}});
+        }
+        return true;
+    };
+
+    // server.helix.companion_status - the plugin's relay of this screen's print
+    // status to companion displays, present with the plugin: answers the status
+    // it was given.
+    registry["server.helix.companion_status"] =
+        [](MoonrakerClientMock* /*self*/, const json& params,
+           helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
+        const char* mode = std::getenv("HELIX_MOCK_HELIX_PLUGIN");
+        if ((mode && std::string(mode) == "disabled") ||
+            !helix::env_flag("HELIX_MOCK_HELIX_PLUGIN")) {
+            if (error_cb) {
+                error_cb(
+                    MoonrakerError::unknown("Method not found", "server.helix.companion_status"));
+            }
+            return true;
+        }
+        const json* status = helix::json_util::find_member(params, "status");
+        if (success_cb) {
+            success_cb(json{{"jsonrpc", "2.0"},
+                            {"result", {{"status", status != nullptr ? *status : json(nullptr)}}}});
         }
         return true;
     };

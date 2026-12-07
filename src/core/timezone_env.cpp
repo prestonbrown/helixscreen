@@ -10,6 +10,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -193,6 +195,46 @@ bool posix_offsets(const char* posix_tz, int& jan_minutes_east, int& jul_minutes
     jan_minutes_east = northern ? std_offset : dst_offset;
     jul_minutes_east = northern ? dst_offset : std_offset;
     return true;
+}
+
+bool plausible_posix_tz(std::string_view tz) {
+    if (tz.empty() || tz.size() > 63) {
+        return false;
+    }
+    for (const char c : tz) {
+        const auto u = static_cast<unsigned char>(c);
+        if (u <= 0x20 || u >= 0x7F || c == ';' || c == '"' || c == '\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::optional<std::string> tzif_posix_footer(std::string_view bytes) {
+    // "TZif", a version byte of '2' or later, and the v2+ footer after the last newline.
+    if (bytes.size() < 6 || bytes.substr(0, 4) != "TZif" || bytes[4] < '2' || bytes[4] > '9' ||
+        bytes.back() != '\n') {
+        return std::nullopt;
+    }
+    const size_t end = bytes.size() - 1;
+    const size_t start = bytes.rfind('\n', end - 1);
+    if (start == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const std::string_view footer = bytes.substr(start + 1, end - start - 1);
+    if (!plausible_posix_tz(footer)) {
+        return std::nullopt;
+    }
+    return std::string(footer);
+}
+
+std::optional<std::string> host_posix_tz(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        return std::nullopt;
+    }
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return tzif_posix_footer(bytes);
 }
 
 std::string tz_value(const char* iana_id, const std::string& bundled_tzdir,

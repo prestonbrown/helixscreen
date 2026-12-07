@@ -63,6 +63,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "tip_forming_runner.h"
 #endif
+#include "companion_status_publisher.h"
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
 #include "filament_catalog.h"
@@ -546,6 +547,11 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // The theme palette in Moonraker, for a companion display matching this screen.
     m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);
     m_theme_palette_publisher->start();
+
+    // This screen's print phase, progress and ETA, rebroadcast by the plugin for
+    // companion displays.
+    m_companion_status_publisher = std::make_unique<helix::CompanionStatusPublisher>(api);
+    m_companion_status_publisher->start();
 
     // Filament accounting: the spool map the plugin switches the active spool
     // from, and this screen's switch at a tool change when the plugin cannot.

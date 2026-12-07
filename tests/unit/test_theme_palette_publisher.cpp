@@ -135,6 +135,17 @@ TEST_CASE("the theme record carries the contract's keys and uppercase colors",
     CHECK(light["mode"] == "light");
 }
 
+TEST_CASE("the theme record carries the host's time zone only when it has one",
+          "[theme][theme_publisher]") {
+    const json none = helix::theme_palette_record(sample_palette(), true);
+    CHECK_FALSE(none.contains("tz"));
+
+    const json with_tz =
+        helix::theme_palette_record(sample_palette(), true, "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(with_tz["tz"] == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(with_tz["version"] == 1);
+}
+
 TEST_CASE_METHOD(PublisherFixture,
                  "the theme record is written once per connection while unchanged",
                  "[theme][theme_publisher]") {

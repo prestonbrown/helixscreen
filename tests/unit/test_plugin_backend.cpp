@@ -286,6 +286,12 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses PLR abort and discard",
     check_helix_method_refused(*this, "server.helix.plr.discard");
 }
 
+TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses server.helix.companion_status",
+                 "[plugin][backend][plugin_rpc]") {
+    // Only the app's own publisher posts it, over its client rather than this call.
+    check_helix_method_refused(*this, "server.helix.companion_status");
+}
+
 TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses an unknown server.helix method",
                  "[plugin][backend][plugin_rpc]") {
     check_helix_method_refused(*this, "server.helix.foo");
