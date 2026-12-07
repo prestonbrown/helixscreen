@@ -2516,9 +2516,9 @@ void AmsBackendHappyHare::query_config_from_printer() {
     // One query feeds every connect-time config reader. The live mmu_machine object comes
     // along because v4 keeps selector_type, filament_heater and environment_sensor there,
     // per unit, and leaves configfile carrying only the version.
-    nlohmann::json params = {
-        {"objects", nlohmann::json::object(
-                        {{"configfile", {"settings"}}, {"mmu_machine", nlohmann::json(nullptr)}})}};
+    nlohmann::json objects = json_util::null_object({"mmu_machine"});
+    objects["configfile"] = json_util::string_array({"settings"});
+    nlohmann::json params = json_util::objects_params(std::move(objects));
 
     auto token = lifetime_.token();
     client_->send_jsonrpc(
@@ -2616,10 +2616,11 @@ void AmsBackendHappyHare::adopt_hh_tuning(nlohmann::json doc, bool writable) {
         changed = true;
     }
     // A change made before the read lands on what the read found.
-    for (const auto& [key, entry] : hh_tuning_unsaved_.items()) {
-        doc[key] = entry;
-        changed = true;
-    }
+    json_util::for_each_member(hh_tuning_unsaved_,
+                               [&](const std::string& key, const nlohmann::json& entry) {
+                                   doc[key] = entry;
+                                   changed = true;
+                               });
     if (writable) {
         hh_tuning_read_ = true;
         hh_tuning_unsaved_ = nlohmann::json::object();
@@ -2634,7 +2635,7 @@ void AmsBackendHappyHare::adopt_hh_tuning(nlohmann::json doc, bool writable) {
         using T = decltype(current_default);
         std::string name = key;
         // Records saved under the action id selector_speed load too.
-        if (!doc.contains(name) && key == "selector_move_speed") {
+        if (!json_util::has_member(doc, name) && key == "selector_move_speed") {
             name = "selector_speed";
         }
         auto* entry = helix::json_util::find_object(doc, name);
