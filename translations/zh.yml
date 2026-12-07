@@ -5688,6 +5688,7 @@ translations:
   The printer finishes this measurement on its own.: '打印机会自行完成这次测量。'
   The printer halted this print and cannot resume it. Restart from the beginning?: 打印机已停止此打印且无法恢复。从头重新开始？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: '打印机尚未响应取消。启动流程完成后会停止。'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: 打印机尚未确认此更改。如果喷嘴太低，请使用紧急停止。
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: 打印机尚未报告其 Z 偏移，教练无法确定起点。请在连接后重试。
   The printer has not reported its axis limits yet.: '打印机尚未报告其轴限位。'
   The printer has not reported its maximum velocity yet.: '打印机尚未报告其最大速度。'

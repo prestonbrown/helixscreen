@@ -5557,6 +5557,7 @@
   <translation tag="The printer finishes this measurement on its own." pl="Drukarka sama dokończy ten pomiar."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" pl="Drukarka przerwała ten wydruk i nie może go wznowić. Zacząć od początku?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." pl="Drukarka jeszcze nie odpowiedziała na anulowanie. Zatrzyma się po zakończeniu sekwencji startowej."/>
+  <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." pl="Drukarka nie potwierdziła zmiany. Użyj wyłącznika awaryjnego, jeśli dysza jest za nisko."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." pl="Drukarka nie zgłosiła jeszcze swojego Offsetu Z, więc trener nie wie, od czego zacząć. Spróbuj ponownie po połączeniu."/>
   <translation tag="The printer has not reported its axis limits yet." pl="Drukarka nie podała jeszcze limitów osi."/>
   <translation tag="The printer has not reported its maximum velocity yet." pl="Drukarka nie podała jeszcze maksymalnej prędkości."/>

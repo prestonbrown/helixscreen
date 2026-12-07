@@ -5776,6 +5776,7 @@ translations:
   The printer finishes this measurement on its own.: 'Принтер завершит это измерение сам.'
   The printer halted this print and cannot resume it. Restart from the beginning?: Принтер остановил эту печать и не может её возобновить. Начать с начала?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность.'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: Принтер не подтвердил изменение. Используйте аварийную остановку, если сопло слишком низко.
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: Принтер ещё не сообщил своё Смещение Z, поэтому помощник не знает, с чего начать. Попробуйте снова после подключения.
   The printer has not reported its axis limits yet.: 'Принтер ещё не сообщил пределы осей.'
   The printer has not reported its maximum velocity yet.: 'Принтер ещё не сообщил максимальную скорость.'

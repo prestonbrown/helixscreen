@@ -5557,6 +5557,7 @@
   <translation tag="The printer finishes this measurement on its own." ru="Принтер завершит это измерение сам."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ru="Принтер остановил эту печать и не может её возобновить. Начать с начала?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ru="Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность."/>
+  <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." ru="Принтер не подтвердил изменение. Используйте аварийную остановку, если сопло слишком низко."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." ru="Принтер ещё не сообщил своё Смещение Z, поэтому помощник не знает, с чего начать. Попробуйте снова после подключения."/>
   <translation tag="The printer has not reported its axis limits yet." ru="Принтер ещё не сообщил пределы осей."/>
   <translation tag="The printer has not reported its maximum velocity yet." ru="Принтер ещё не сообщил максимальную скорость."/>

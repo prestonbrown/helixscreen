@@ -5688,6 +5688,7 @@ translations:
   The printer finishes this measurement on its own.: 'La stampante completa questa misurazione da sola.'
   The printer halted this print and cannot resume it. Restart from the beginning?: La stampante ha interrotto questa stampa e non può riprenderla. Riavviare dall'inizio?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'La stampante non ha ancora risposto all''annullamento. Si ferma appena termina la sequenza di avvio.'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: La stampante non ha confermato la modifica. Usa l'arresto di emergenza se l'ugello è troppo basso.
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: La stampante non ha ancora comunicato il suo Offset Z, quindi il coach non sa da dove partire. Riprova quando è connessa.
   The printer has not reported its axis limits yet.: 'La stampante non ha ancora comunicato i limiti degli assi.'
   The printer has not reported its maximum velocity yet.: 'La stampante non ha ancora comunicato la velocità massima.'

@@ -19,6 +19,7 @@
 #include "calibration_catalog.h"
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
+#include "core/timer_guard.h"
 #include "gcode_response_lines.h"
 #include "klipper_extruder_naming.h"
 #include "max_flow.h"
@@ -98,6 +99,7 @@ FirstLayerCoachOverlay::FirstLayerCoachOverlay()
     : session_([this](const Session::Adjustment& a) { send_adjustment(a); }) {}
 
 FirstLayerCoachOverlay::~FirstLayerCoachOverlay() {
+    cancel_confirm_timer();
     print_state_observer_.reset();
     offset_observer_.reset();
     save_wait_observer_.reset();
@@ -132,6 +134,7 @@ void FirstLayerCoachOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(next_text_, next_text_buf_, "", "flc_next_text", subjects_);
         UI_MANAGED_SUBJECT_INT(coarse_, 0, "flc_coarse", subjects_);
         UI_MANAGED_SUBJECT_INT(held_, 0, "flc_held", subjects_);
+        UI_MANAGED_SUBJECT_INT(unconfirmed_, 0, "flc_unconfirmed", subjects_);
 
         UI_MANAGED_SUBJECT_STRING(judge_title_, judge_title_buf_, "", "flc_judge_title", subjects_);
         UI_MANAGED_SUBJECT_STRING(judge_offset_, judge_offset_buf_, "", "flc_judge_offset",
@@ -210,6 +213,7 @@ void FirstLayerCoachOverlay::on_deactivating(DeactivateReason reason) {
 }
 
 void FirstLayerCoachOverlay::cleanup() {
+    cancel_confirm_timer();
     decision_awake_.reset();
     stop_observing();
     save_wait_observer_.reset();
@@ -507,6 +511,12 @@ void FirstLayerCoachOverlay::begin_observing() {
 }
 
 void FirstLayerCoachOverlay::stop_observing() {
+    cancel_confirm_timer();
+    reported_microns_.reset();
+    mismatch_since_ms_.reset();
+    if (subjects_initialized_) {
+        lv_subject_set_int(&unconfirmed_, 0);
+    }
     print_state_observer_.reset();
     offset_observer_.reset();
     if (api_ && !gcode_handler_.empty()) {
@@ -525,6 +535,7 @@ void FirstLayerCoachOverlay::on_print_state(PrintJobState state) {
         }
         saw_printing_ = true;
         session_.on_print_started();
+        start_confirm_timer();
         set_stage(RUNNING);
         refresh_running();
         refresh_map();
@@ -571,8 +582,41 @@ void FirstLayerCoachOverlay::on_offset_reported(int microns) {
     if (stage_ != STARTING && stage_ != RUNNING) {
         return;
     }
+    reported_microns_ = microns;
     session_.on_offset_reported(microns);
     refresh_running();
+}
+
+void FirstLayerCoachOverlay::check_confirmation(uint32_t now_ms) {
+    if (!subjects_initialized_) {
+        return;
+    }
+    if (stage_ != RUNNING || !reported_microns_ || *reported_microns_ == session_.asked_microns()) {
+        mismatch_since_ms_.reset();
+        lv_subject_set_int(&unconfirmed_, 0);
+        return;
+    }
+    if (!mismatch_since_ms_) {
+        mismatch_since_ms_ = now_ms;
+    }
+    lv_subject_set_int(&unconfirmed_, now_ms - *mismatch_since_ms_ >= kUnconfirmedMs ? 1 : 0);
+}
+
+void FirstLayerCoachOverlay::start_confirm_timer() {
+    if (confirm_timer_) {
+        return;
+    }
+    confirm_timer_ = lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<FirstLayerCoachOverlay*>(lv_timer_get_user_data(t));
+            self->check_confirmation(lv_tick_get());
+        },
+        kConfirmCheckMs, this);
+}
+
+void FirstLayerCoachOverlay::cancel_confirm_timer() {
+    helix::ui::lv_timer_cancel_safe(confirm_timer_);
+    confirm_timer_ = nullptr;
 }
 
 void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
@@ -666,7 +710,10 @@ void FirstLayerCoachOverlay::refresh_running() {
     if (!subjects_initialized_) {
         return;
     }
-    lv_subject_set_string(&now_offset_, offset_text(session_.asked_microns()).c_str());
+    // What the printer reports is what is printing; the run's own value only
+    // until the first report.
+    lv_subject_set_string(
+        &now_offset_, offset_text(reported_microns_.value_or(session_.asked_microns())).c_str());
     const int n = static_cast<int>(run_pass_.relative_microns.size());
     // The strip extruding, which a back-off counts against; the next strip's
     // offset goes out a few seconds before that strip starts.

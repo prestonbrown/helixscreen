@@ -991,6 +991,19 @@ Discard leaves it there. Klipper has already queued 1 to 2 s of moves, so any ch
 after that, as babystepping does anywhere; the strips print at 25 and 40 mm/s to keep that
 short.
 
+**What the screen shows.** The big number is the offset the printer last reported
+(`PrinterMotionState::get_reported_z_offset_subject()`), since that is what is printing;
+the run's asked value shows only until the first report. When the report has disagreed
+with what the run asked for longer than 3 s (`kUnconfirmedMs`, checked by a timer the
+overlay cancels in `cleanup()` and its destructor), a warning says the printer has not
+confirmed the change and points at the emergency stop.
+
+**Known limits.** A print canceled, or Klipper failing, before the done marker while
+HelixScreen is not there to restore the offset leaves the last strip's offset live until
+the next restart or offset change: the file's own restore only runs after the last strip.
+The file's restore puts back the offset read before the print, not one a start macro set
+during it; the screen, when it is there, puts the run's start back after the print.
+
 **Saving.** The pick is applied at once. Save asks `zoffset::current_save_route()` and
 `zoffset::save_timing()`: a machine-wide save runs Z_OFFSET_APPLY_* and SAVE_CONFIG, which
 restarts the firmware, so it never runs while a print holds the machine; it waits on

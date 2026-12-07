@@ -298,3 +298,28 @@ TEST_CASE_METHOD(ShownCoachFixture,
     CHECK_FALSE(overlay.raise_in_progress());
     settle();
 }
+
+TEST_CASE_METHOD(
+    CoachFixture,
+    "the running screen shows the printer's offset and warns when a change goes unconfirmed",
+    "[first_layer_coach][flc_overlay]") {
+    report_offset(0.0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
+    printing();
+    strip(1);
+    strip(2);
+    marker(3); // asks for -0.100; the printer still reports -0.050
+    CHECK(shown("flc_now_offset") == "-0.050mm");
+
+    overlay.check_confirmation_for_test(10000);
+    CHECK(shown_int("flc_unconfirmed") == 0);
+    overlay.check_confirmation_for_test(12900);
+    CHECK(shown_int("flc_unconfirmed") == 0);
+    overlay.check_confirmation_for_test(13000);
+    CHECK(shown_int("flc_unconfirmed") == 1);
+
+    report_offset(-0.100);
+    CHECK(shown("flc_now_offset") == "-0.100mm");
+    overlay.check_confirmation_for_test(13500);
+    CHECK(shown_int("flc_unconfirmed") == 0);
+}

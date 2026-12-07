@@ -46,7 +46,7 @@
  * - flc_strip_count (int); flc_strip_state_N (int, StripLook), flc_strip_offset_N
  *   (string) for N below kMaxStrips: the strip map
  * - flc_now_offset / flc_strip_text / flc_next_text (string), flc_coarse (int),
- *   flc_held (int): the printing screen
+ *   flc_held (int), flc_unconfirmed (int): the printing screen
  * - flc_judge_title / flc_judge_offset / flc_judge_note (string), flc_judge_candidate,
  *   flc_judge_first, flc_judge_last (int): the judging walk
  * - flc_result_offset / flc_before_offset / flc_result_note / flc_refine_text /
@@ -166,6 +166,10 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void refresh_setup_for_test() {
         refresh_setup();
     }
+    /// The confirmation check the running screen's timer makes, at @p now_ms.
+    void check_confirmation_for_test(uint32_t now_ms) {
+        check_confirmation(now_ms);
+    }
     [[nodiscard]] std::string error_for_test() {
         return lv_subject_get_string(&error_);
     }
@@ -197,6 +201,13 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The coach left the stack by the user's hand, not to be raised again.
     void on_left();
     void send_adjustment(const helix::coach::Session::Adjustment& a);
+    /// Warn once the printer has reported an offset other than the one the run
+    /// asked for for longer than kUnconfirmedMs.
+    void check_confirmation(uint32_t now_ms);
+    void start_confirm_timer();
+    void cancel_confirm_timer();
+    static constexpr uint32_t kUnconfirmedMs = 3000;
+    static constexpr uint32_t kConfirmCheckMs = 500;
     void refresh_running();
     void refresh_map();
 
@@ -225,6 +236,11 @@ class FirstLayerCoachOverlay : public OverlayBase {
     float run_layer_mm_ = 0.2f;
     std::optional<helix::coach::Refinement> refinement_;
     int judged_ = 0;
+    /// What the printer last reported, which the running screen shows.
+    std::optional<int> reported_microns_;
+    /// Since when the report has disagreed with what the run asked.
+    std::optional<uint32_t> mismatch_since_ms_;
+    lv_timer_t* confirm_timer_ = nullptr;
     bool saw_printing_ = false;
     bool raise_on_start_ = true;
     std::string gcode_handler_;
@@ -257,6 +273,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     char next_text_buf_[96] = {};
     helix::Subject coarse_{};
     helix::Subject held_{};
+    helix::Subject unconfirmed_{};
 
     helix::Subject judge_title_{};
     char judge_title_buf_[48] = {};

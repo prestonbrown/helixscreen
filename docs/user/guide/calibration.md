@@ -793,7 +793,9 @@ Load the filament you print with most, and clear the bed.
    - **Back up one step**: back to the previous strip's height, and the descent stops there.
    - **Back to start height**: back to where you started, and the descent stops there.
 
-   Either acts at once and the print keeps going: the rest of the strips print at that height, and the map marks them **Held at** it. Klipper has already queued a second or two of moves, so the change lands just after that. Your printer's emergency stop is still there for a real emergency.
+   The big number is the offset the printer reports. If the printer hasn't confirmed a change after a few seconds, a red warning says so: use your printer's emergency stop if the nozzle is too low.
+
+   Either button acts at once and the print keeps going: the rest of the strips print at that height, and the map marks them **Held at** it. Klipper has already queued a second or two of moves, so the change lands just after that. Your printer's emergency stop is still there for a real emergency.
 6. When the print ends, the coach walks you through the strips one at a time. Run a fingernail across each and look closely, then compare it with the drawings:
    - **Too high**: round lines with gaps between them; it peels off.
    - **Right**: flat, the lines fused together, smooth.

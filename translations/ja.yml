@@ -5688,6 +5688,7 @@ translations:
   The printer finishes this measurement on its own.: 'この測定はプリンターが最後まで行います。'
   The printer halted this print and cannot resume it. Restart from the beginning?: プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: プリンターが変更を確認していません。ノズルが低すぎる場合は非常停止を使ってください。
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: プリンターがまだZオフセットを報告していないため、コーチは開始位置を決められません。接続後にもう一度お試しください。
   The printer has not reported its axis limits yet.: 'プリンターがまだ軸の範囲を報告していません。'
   The printer has not reported its maximum velocity yet.: 'プリンターがまだ最大速度を報告していません。'
