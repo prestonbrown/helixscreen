@@ -1106,6 +1106,56 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
     CHECK(lv_subject_get_int(ams.get_slot_fill_subject(0)) == 70);
 }
 
+TEST_CASE_METHOD(SpoolmanLaneFixture,
+                 "SpoolmanManager: only failures that reached Moonraker count toward the breaker",
+                 "[spoolman]") {
+    helix::test::RegisteredBackend<AmsBackendMock> backend(2);
+    link(*backend, 0, 1);
+    link(*backend, 1, 0);
+    lv_xml_register_subject(
+        nullptr, "printer_has_spoolman",
+        get_printer_state().capabilities_state().subject(helix::Capability::HasSpoolman));
+    auto& mgr = SpoolmanManager::instance();
+    TA::set_consecutive_failures(mgr, 2); // one short of the breaker
+
+    SECTION("a lost connection leaves the breaker alone") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::connection_lost("server.spoolman.proxy"));
+        fetch();
+        drain();
+        CHECK(TA::consecutive_failures(mgr) == 2);
+        CHECK_FALSE(TA::cb_open(mgr));
+    }
+
+    SECTION("a full transport queue leaves the breaker alone") {
+        MoonrakerError err;
+        err.type = MoonrakerErrorType::QUEUE_FULL;
+        err.method = "server.spoolman.proxy";
+        err.message = "queue full";
+        client.fail_next("server.spoolman.proxy", err);
+        fetch();
+        drain();
+        CHECK(TA::consecutive_failures(mgr) == 2);
+        CHECK_FALSE(TA::cb_open(mgr));
+    }
+
+    SECTION("an error Moonraker answered counts") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::json_rpc_error("server.spoolman.proxy", "Spoolman down"));
+        fetch();
+        drain();
+        CHECK(TA::cb_open(mgr));
+    }
+
+    SECTION("a timeout counts") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::timeout("server.spoolman.proxy", 30000));
+        fetch();
+        drain();
+        CHECK(TA::cb_open(mgr));
+    }
+}
+
 // A Spoolman fetch that times out is an ordinary network failure: the error
 // callback reports it and nothing more. In particular no exception may reach
 // the UpdateQueue drain — a throw there means some queued callback blew up,

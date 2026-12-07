@@ -400,7 +400,13 @@
       "lanes",
       "hubs",
       "extruders",
-      "buffers"
+      "buffers",
+      "maps",
+      "next_lane",
+      "multiple_tool_mapping",
+      "position_saved",
+      "spoolman",
+      "version"
     ],
     "AFC_lane E0": null,
     "AFC_lane E1": null,

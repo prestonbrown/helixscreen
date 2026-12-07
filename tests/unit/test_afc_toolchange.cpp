@@ -674,3 +674,32 @@ TEST_CASE("AFC toolchange hold never invents an operation", "[afc][toolchange][t
     afc.feed_afc_state({{"current_state", "Idle"}});
     CHECK(afc.info().action == AmsAction::IDLE);
 }
+
+TEST_CASE("AFC names the incoming lane from a later frame once next_lane is subscribed",
+          "[afc][toolchange][subscription]") {
+    AfcToolchangeTestHelper afc;
+    afc.initialize_test_lanes(4);
+
+    // Moonraker forwards only the keys the subscription names.
+    const nlohmann::json subscribed = AmsBackendAfc::required_status_objects({"AFC"})["AFC"];
+    const auto as_moonraker_sends = [&subscribed](const nlohmann::json& full) {
+        nlohmann::json out = nlohmann::json::object();
+        for (const auto& key : subscribed) {
+            if (full.contains(key.get<std::string>())) {
+                out[key.get<std::string>()] = full[key.get<std::string>()];
+            }
+        }
+        return out;
+    };
+
+    afc.feed_afc_state(as_moonraker_sends(
+        {{"current_state", "Idle"}, {"current_load", "lane1"}, {"next_lane", nullptr}}));
+    REQUIRE(afc.info().next_slot == -1);
+
+    // The unload that opens a toolchange is one step of a swap to the incoming lane.
+    afc.feed_afc_state(as_moonraker_sends(
+        {{"current_state", "Unloading"}, {"current_load", "lane1"}, {"next_lane", "lane3"}}));
+    REQUIRE(afc.info().action == AmsAction::UNLOADING);
+    CHECK(afc.info().next_slot == 2);
+    CHECK(afc.firmware_step_operation() == StepOperationType::LOAD_SWAP);
+}

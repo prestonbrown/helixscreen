@@ -587,6 +587,10 @@ class PrinterDiscovery {
      * whose tool_names are in tool-number order. Tools it does not list (no
      * tool_number) follow in name order. A status with no tool_names leaves the
      * list as discovered.
+     *
+     * The same status's tool_numbers, paired with its tool_names, become
+     * tool_numbers(): Klipper's number for each tool, which can skip (T0 and T2
+     * only), so it is not always the tool's position.
      */
     void order_tools_by_number(const nlohmann::json& toolchanger_status);
 
@@ -597,6 +601,13 @@ class PrinterDiscovery {
     void parse_configured_tool_numbers(const nlohmann::json& settings);
     [[nodiscard]] const std::unordered_map<std::string, int>& configured_tool_numbers() const {
         return configured_tool_numbers_;
+    }
+
+    /// @brief klipper-toolchanger's tool number for each entry of tool_names(),
+    /// -1 for a tool it does not number. Empty until order_tools_by_number() has
+    /// seen tool_numbers, or once tool_names() changes after it.
+    [[nodiscard]] std::vector<int> tool_numbers() const {
+        return tool_numbers_.size() == tool_names_.size() ? tool_numbers_ : std::vector<int>{};
     }
 
     /// @brief Alias for tool_names() - compatibility with PrinterCapabilities API
@@ -1204,6 +1215,7 @@ class PrinterDiscovery {
     std::vector<std::string> afc_buffer_names_;   // Buffer suffixes: "TN", "TN1", etc.
     std::vector<std::string> afc_extruder_names_; // [AFC_extruder <name>]: "extruder", ...
     std::vector<std::string> tool_names_;
+    std::vector<int> tool_numbers_; // Parallel to tool_names_ (order_tools_by_number)
     std::vector<std::string> filament_sensor_names_;
     std::vector<std::string> width_sensor_objects_;
     std::vector<std::string> mmu_encoder_names_;

@@ -38,6 +38,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <climits>
@@ -374,7 +375,15 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                   "lanes",
                                                   "hubs",
                                                   "extruders",
-                                                  "buffers"});
+                                                  "buffers",
+                                                  "maps",
+                                                  "next_lane",
+                                                  "multiple_tool_mapping",
+                                                  "position_saved",
+                                                  "spoolman",
+                                                  "version"});
+    // next_lane names the incoming lane of a toolchange and changes only inside one,
+    // so it must be listed to reach pending_target_slot after the first snapshot.
     // "current_map" (AFC virtual tools) names which of a multi-tool lane's
     // T-commands is active. Older AFC does not publish it and Moonraker omits
     // what an object does not have, so asking for it is safe against every
@@ -415,8 +424,13 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
                                                     "vendor_name",
                                                     "weight"});
     static const json hub_fields = json::array({"cut", "state", "afc_bowden_length"});
-    static const json buffer_fields = json::array(
-        {"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled", "lanes"});
+    // Every key parse_buffer() reads except fps_value: the buffer meter draws smoothed_fps
+    // against set_point, and the raw fps_value that feeds it changes as often with nothing
+    // showing it. The rest change only on a buffer switch or a fault-timer edge.
+    static const json buffer_fields =
+        json::array({"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled",
+                     "lanes", "active_lane", "fault_timer", "multiplier", "multiplier_high",
+                     "multiplier_low", "rotation_distance", "set_point", "smoothed_fps"});
     // Every key parse_afc_extruder() reads. on_shuttle is the only signal for
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields =
@@ -5338,6 +5352,30 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     discovered_lane_names_.clear();
 }
 
+void AmsBackendAfc::reorder_slots_by_name_unlocked(
+    const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes) {
+    // Every slot index system_info_ holds names a lane, and the reorder moves
+    // lanes to new indices. Each one is carried across by its lane's name; a
+    // negative index (none, bypass) is not a lane and stays as it is.
+    std::array<int*, 4> indices = {&system_info_.current_slot, &system_info_.next_slot,
+                                   &system_info_.pending_target_slot,
+                                   &system_info_.operation_working_slot};
+    std::array<std::string, indices.size()> names;
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            names[i] = slots_.name_of(*indices[i]);
+        }
+    }
+
+    slots_.reorganize(unit_lanes);
+
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            *indices[i] = names[i].empty() ? -1 : slots_.index_of(names[i]);
+        }
+    }
+}
+
 /**
  * @brief Reorganize flat slot list into multi-unit structure using unit_lane_map_.
  *
@@ -5385,7 +5423,7 @@ void AmsBackendAfc::reorganize_slots() {
             return min_a < min_b;
         return a.first < b.first;
     });
-    slots_.reorganize(sorted_units);
+    reorder_slots_by_name_unlocked(sorted_units);
 
     // Rebuild system_info_.units for the unit-level metadata the registry doesn't
     // track. This DESTROYS every AmsUnit: anything not re-derived below is gone.

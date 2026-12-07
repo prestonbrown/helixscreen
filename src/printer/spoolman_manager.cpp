@@ -45,6 +45,14 @@ std::atomic<bool> SpoolmanManager::s_shutdown_flag{false};
 
 namespace {
 
+/// Whether a failed Spoolman request says anything about Spoolman. A request that
+/// never reached Moonraker (connection lost, transport queue full) is silent on it;
+/// a Spoolman outage answers with a JSON-RPC error or a timeout.
+bool counts_against_spoolman(const MoonrakerError& err) {
+    return err.type != MoonrakerErrorType::CONNECTION_LOST &&
+           err.type != MoonrakerErrorType::QUEUE_FULL;
+}
+
 /**
  * @brief Project a Spoolman spool record onto the identity the label needs.
  *
@@ -396,6 +404,12 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
             });
         },
         [spoolman_id](const MoonrakerError& err) {
+            if (!counts_against_spoolman(err)) {
+                spdlog::warn("[SpoolmanManager] Failed to fetch Spoolman spool {}: {} "
+                             "(transport error, not counted for the circuit breaker)",
+                             spoolman_id, err.message);
+                return;
+            }
             spdlog::warn("[SpoolmanManager] Failed to fetch Spoolman spool {}: {}", spoolman_id,
                          err.message);
 
