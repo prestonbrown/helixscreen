@@ -483,8 +483,10 @@ bool PrinterSession::connect_moonraker() {
 
     std::string moonraker_url;
     std::string http_base_url;
+    moonraker_auth::Credential credential;
 
     if (has_cli_url) {
+        credential = helix::active_printer_credential();
         moonraker_url = m_host.args.moonraker_url;
         std::string host_port = moonraker_url.substr(5);
         auto ws_pos = host_port.find("/websocket");
@@ -497,8 +499,9 @@ bool PrinterSession::connect_moonraker() {
         // local Moonraker.
         const std::string default_host =
             get_runtime_config()->should_mock_moonraker() ? "" : "localhost";
-        moonraker_url = helix::active_printer_ws_url(default_host);
-        http_base_url = helix::active_printer_http_url(default_host);
+        credential = helix::active_printer_credential(default_host);
+        moonraker_url = helix::ws_url_for(credential);
+        http_base_url = helix::http_url_for(credential);
     }
 
     // Discovery callbacks are already registered (setup_discovery_callbacks in init_moonraker).
@@ -508,7 +511,7 @@ bool PrinterSession::connect_moonraker() {
 
     // The manager's connect sets the API's HTTP base URL; discovery starts on its own once
     // the socket is up.
-    if (!helix::connect_printer(*m_moonraker, moonraker_url, http_base_url)) {
+    if (!helix::connect_printer(*m_moonraker, credential, moonraker_url, http_base_url)) {
         return false;
     }
 
