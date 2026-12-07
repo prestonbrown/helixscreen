@@ -47,7 +47,16 @@ nested_bats() {
     TMPDIR=rel-tmp nested_bats
     [ "$status" -ne 0 ] || fail "a relative-TMPDIR run was not refused: $output"
     contains "not ok 1 setup_suite" "$output"
-    contains "TMPDIR is a relative path (rel-tmp)" "$output"
+    contains "under a relative path (rel-tmp/bats-run-" "$output"
+    ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
+}
+
+@test "a run whose --tempdir is relative is refused, naming that directory" {
+    cd "$BATS_TEST_TMPDIR" || return 1
+    nested_bats --tempdir rel-run
+    [ "$status" -ne 0 ] || fail "a relative --tempdir run was not refused: $output"
+    contains "not ok 1 setup_suite" "$output"
+    contains "under a relative path (rel-run)" "$output"
     ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
 }
 
