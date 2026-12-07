@@ -12,6 +12,7 @@
 #include "lane_status_parse.h"       // lane_status::kObject
 #include "macro_patterns.h"
 #include "openams_api.h" // OpenAMS claims only a manager speaking its API
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "start_macro_injection.h"
 #include "toolchanger_addon.h" // zmod_c5_present

@@ -14,6 +14,7 @@
  */
 
 #include "ams_type.h"
+#include "build_volume.h"
 #include "calibration_config_results.h"
 #include "core/text_io.h" // helix::text_io::to_upper
 #include "fan_heaters.h"
@@ -26,7 +27,6 @@
 #include "motor_ripple_types.h"
 #include "pa_tower_plan.h"
 #include "preprint_skip_wrappers.h"
-#include "printer_detector.h" // For BuildVolume struct
 #include "signal_macro_names.h"
 
 #include <algorithm>

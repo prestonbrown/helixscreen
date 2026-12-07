@@ -37,6 +37,7 @@
 #include "platform_capabilities.h"
 #include "platform_table.h"
 #include "print_stop_reason.h"
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
 #include "printer_network_state.h"
