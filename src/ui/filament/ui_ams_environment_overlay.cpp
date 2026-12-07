@@ -977,7 +977,8 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_string(&notice_text_subject_, notice_text_buf_);
     lv_subject_set_int(&notice_visible_subject_, dryer.supported && !notice.empty() ? 1 : 0);
     lv_subject_set_int(&controls_enabled_subject_, dryer.start_blocked() ? 0 : 1);
-    lv_subject_set_int(&stop_enabled_subject_, dryer.offline ? 0 : 1);
+    // An offline dryer can still be told to stop; only one whose host has gone cannot.
+    lv_subject_set_int(&stop_enabled_subject_, zone_dryer_info(zone).supported ? 1 : 0);
 
     // Drying active state
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);

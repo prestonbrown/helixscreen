@@ -945,6 +945,8 @@ TEST_CASE_METHOD(XMLTestFixture, "An offline dryer disables the controls and say
     drain_ui();
 
     CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
+    // A cycle the dryer still runs can be stopped.
+    CHECK(subject_int("ams_env_overlay_stop_enabled") == 1);
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
     CHECK(subject_text("ams_env_overlay_notice_text") == "Check the USB cable.");
     // Stale values are not shown as readings.
@@ -970,6 +972,8 @@ TEST_CASE_METHOD(XMLTestFixture, "A dryer whose owner went away stays on screen,
 
     CHECK(AmsEnvironmentOverlayTestAccess::zones_size(overlay) == 2);
     CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
+    // Nothing is left to send a stop to.
+    CHECK(subject_int("ams_env_overlay_stop_enabled") == 0);
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
     // A plugin's dryer says its plugin stopped (the same key the overlay translates).
     CHECK(subject_text("ams_env_overlay_notice_text") ==

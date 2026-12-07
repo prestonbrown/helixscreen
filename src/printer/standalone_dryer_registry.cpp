@@ -787,9 +787,8 @@ AmsError StandaloneDryerRegistry::stop_drying(int unit) {
     if (!f.dryer) {
         return AmsErrorHelper::not_connected("dryer is gone");
     }
-    if (f.dryer->offline) {
-        return AmsErrorHelper::unit_offline("dryer '" + f.dryer->spec.id + "' is offline");
-    }
+    // Stop always goes to the owner, offline or not: a cycle the dryer still runs must
+    // be stoppable, and the owner answers or does not.
     const auto stop = f.dryer->control.stop;
     const std::string zone_id = f.zone->spec.id;
     if (!stop) {
@@ -806,11 +805,11 @@ AmsError StandaloneDryerRegistry::set_keep_dry(int unit, bool on) {
     if (!f.dryer->spec.supports_keep_dry || !f.dryer->control.set_keep_dry) {
         return AmsErrorHelper::not_supported("Keep dry");
     }
-    if (f.dryer->offline) {
+    // Turning it on starts heating by itself, so it is refused where a start would be;
+    // turning it off follows stop's rule and goes to the owner whatever the dryer's state.
+    if (on && f.dryer->offline) {
         return AmsErrorHelper::unit_offline("dryer '" + f.dryer->spec.id + "' is offline");
     }
-    // Turning it on starts heating by itself, so it is refused where a start would be;
-    // turning it off is always allowed while the dryer answers.
     if (on && build_info(*f.dryer, *f.zone).start_blocked()) {
         return AmsErrorHelper::invalid_parameter("dryer reports a fault that blocks heating");
     }

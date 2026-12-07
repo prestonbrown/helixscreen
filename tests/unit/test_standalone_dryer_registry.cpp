@@ -337,6 +337,23 @@ TEST_CASE_METHOD(RegistryFixture, "A start is rounded to whole degrees, then che
     CHECK(calls.starts[0] == "a:69:480");
 }
 
+TEST_CASE_METHOD(RegistryFixture, "Stop reaches the owner even while the dryer is offline",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const int h = handles()[0];
+
+    DryerReading offline;
+    offline.offline = true;
+    REQUIRE(reg().update_dryer("t1", "vds", offline).empty());
+
+    CHECK(reg().stop_drying(h).success());
+    REQUIRE(calls.stops.size() == 1);
+    CHECK(calls.stops[0] == "a");
+    CHECK_FALSE(reg().start_drying(55.0f, 480, -1, h).success());
+    CHECK(calls.starts.empty());
+}
+
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
                  "[standalone_dryer]") {
     Calls calls;
@@ -359,8 +376,9 @@ TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off 
     offline.offline = true;
     REQUIRE(reg().update_dryer("t1", "vds", offline).empty());
     CHECK_FALSE(reg().set_keep_dry(h, true).success());
-    CHECK_FALSE(reg().set_keep_dry(h, false).success());
     CHECK(calls.keep_dry.size() == 1);
+    CHECK(reg().set_keep_dry(h, false).success());
+    CHECK(calls.keep_dry.size() == 2);
 }
 
 TEST_CASE_METHOD(RegistryFixture, "A callback may remove its own dryer", "[standalone_dryer]") {
