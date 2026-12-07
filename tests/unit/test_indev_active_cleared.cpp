@@ -50,6 +50,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a read of a disabled input device leaves no d
 TEST_CASE_METHOD(LVGLTestFixture, "deleting the active input device leaves none active",
                  "[indev][lifetime][2177]") {
     lv_indev_t* indev = make_pointer();
+    lv_indev_t* bystander = make_pointer();
     lv_obj_t* target = lv_obj_create(test_screen());
 
     // Only a read in progress names a device, and a device deleted from
@@ -57,6 +58,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "deleting the active input device leaves none 
     // globals are set to what that read would hold.
     LV_GLOBAL_DEFAULT()->indev_active = indev;
     LV_GLOBAL_DEFAULT()->indev_obj_active = target;
+
+    // Another device's delete leaves the active one named.
+    lv_indev_delete(bystander);
+    CHECK(lv_indev_active() == indev);
+    CHECK(lv_indev_get_active_obj() == target);
 
     lv_indev_delete(indev);
 
