@@ -608,6 +608,31 @@ void tap_at(int32_t x, int32_t y) {
     UITest::advance_ms(40);
 }
 
+/// Makes the tool with extruder index @p index the active one for a case, and puts the
+/// single-head state back on the way out.
+struct ScopedActiveTool {
+    explicit ScopedActiveTool(int index) {
+        auto& tools = helix::ToolState::instance();
+        tools.deinit_subjects();
+        tools.init_subjects(/*register_xml=*/false);
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(
+            nlohmann::json::array({"extruder", "extruder1", "extruder2", "extruder3"}));
+        tools.init_tools(hw);
+        tools.set_backend_active_tool(index);
+        REQUIRE(tools.active_tool() != nullptr);
+        REQUIRE(tools.active_tool()->extruder_name.value_or("") ==
+                (index == 0 ? std::string("extruder") : "extruder" + std::to_string(index)));
+    }
+    ~ScopedActiveTool() {
+        auto& tools = helix::ToolState::instance();
+        tools.clear_backend_active_tool();
+        tools.deinit_subjects();
+        tools.init_subjects(/*register_xml=*/false);
+        tools.init_tools(helix::PrinterDiscovery{});
+    }
+};
+
 struct HeadTaps {
     std::vector<int> toolheads;
 };
@@ -723,6 +748,24 @@ TEST_CASE_METHOD(ToolheadFixture,
         CHECK_FALSE(page_up());
         CHECK(path.taps.toolheads == std::vector<int>{2});
     }
+    SECTION("a lane's head opens the extruder it is mapped to, not its lane number") {
+        ui_filament_path_canvas_set_head_extruders(
+            path.canvas, {"extruder2", "extruder1", "extruder", "extruder3"});
+        const lv_point_t p = path.head(0);
+        hold_at(p.x, p.y);
+        settle();
+        CHECK(colors_row_in_view("head_2"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
+    }
+    SECTION("a head whose extruder is unknown opens nothing and the hold ends in its tap") {
+        ui_filament_path_canvas_set_head_extruders(path.canvas,
+                                                   {"extruder", "", "extruder2", "extruder3"});
+        const lv_point_t p = path.head(1);
+        hold_at(p.x, p.y);
+        settle();
+        CHECK_FALSE(page_up());
+        CHECK(path.taps.toolheads == std::vector<int>{1});
+    }
     SECTION("a short tap keeps its action") {
         const lv_point_t p = path.head(2);
         tap_at(p.x, p.y);
@@ -735,7 +778,7 @@ TEST_CASE_METHOD(ToolheadFixture,
 TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on a single head opens the active head's",
                  "[toolhead_settings][toolhead-art][hit_test]") {
     HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    configure({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
+    configure(kFourHeads, kFourSizes);
     UITest::init(lv_screen_active());
     lv_obj_t* canvas = ui_filament_path_canvas_create(lv_screen_active());
     lv_obj_set_pos(canvas, 0, 0);
@@ -756,7 +799,15 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on a single head opens th
     }
     SECTION("off the head") {
         hold_at(head.x1 - 60, head.y1 - 60);
+        settle();
         CHECK_FALSE(page_up());
+    }
+    SECTION("the head drawn is the active tool's") {
+        ScopedActiveTool active(3);
+        hold_at((head.x1 + head.x2) / 2, (head.y1 + head.y2) / 2);
+        settle();
+        CHECK(colors_row_in_view("head_3"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
     }
     lv_obj_delete(canvas);
     UITest::cleanup();
@@ -804,6 +855,7 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on the overview's tool ro
     }
     SECTION("past every head") {
         hold_at(L.x_off + 2, L.entry_y);
+        settle();
         CHECK_FALSE(page_up());
     }
     lv_obj_delete(canvas);
@@ -838,8 +890,130 @@ TEST_CASE_METHOD(ToolheadFixture,
     }
     SECTION("on the column above it") {
         hold_at(L.column_x, box.y1 + 4);
+        settle();
         CHECK_FALSE(page_up());
+    }
+    SECTION("the head drawn is the active tool's") {
+        ScopedActiveTool active(3);
+        hold_at((head.left + head.right) / 2, (head.top + head.bottom) / 2);
+        settle();
+        CHECK(colors_row_in_view("head_3"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
     }
     lv_obj_delete(glyph);
     UITest::cleanup();
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "head colors: a hold on the overview's single nozzle opens the active head's",
+                 "[toolhead_settings][toolhead-art][hit_test]") {
+    using namespace helix::ui::syspath;
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    configure(kFourHeads, kFourSizes);
+    ScopedActiveTool active(3);
+    UITest::init(lv_screen_active());
+    lv_obj_t* canvas = ui_system_path_canvas_create(lv_screen_active());
+    lv_obj_set_pos(canvas, 0, 0);
+    lv_obj_set_size(canvas, 600, 400);
+    ui_system_path_canvas_set_unit_count(canvas, 1);
+    ui_system_path_canvas_set_unit_x(canvas, 0, 300);
+    ui_system_path_canvas_set_unit_topology(canvas, 0, 1);
+    ui_system_path_canvas_set_unit_tools(canvas, 0, 1, 0);
+    ui_system_path_canvas_set_total_tools(canvas, 1);
+    lv_obj_update_layout(lv_screen_active());
+    process_lvgl(60);
+
+    const SystemPathData* data = system_path_data(canvas);
+    REQUIRE(data != nullptr);
+    lv_area_t coords;
+    lv_obj_get_coords(canvas, &coords);
+    const SysLayout L = compute_sys_layout(*data, coords);
+    REQUIRE_FALSE(L.multi_tool);
+    const int32_t x =
+        L.center_x + helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
+    const helix::ui::GlyphBounds b =
+        helix::ui::toolhead_bounds(data->toolhead_style, x, L.nozzle_y, L.head_scale);
+
+    SECTION("on the nozzle") {
+        hold_at((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+        settle();
+        CHECK(colors_row_in_view("head_3"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
+    }
+    SECTION("off the nozzle") {
+        hold_at(L.x_off + 2, L.entry_y);
+        settle();
+        CHECK_FALSE(page_up());
+    }
+    lv_obj_delete(canvas);
+    UITest::cleanup();
+}
+
+TEST_CASE_METHOD(ToolheadFixture,
+                 "head colors: a hold on a mixed path's heads opens each lane's extruder, the "
+                 "shared one the active tool's",
+                 "[toolhead_settings][toolhead-art][hit_test]") {
+    using namespace helix::ui::fpath;
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    configure(kFourHeads, kFourSizes);
+    UITest::init(lv_screen_active());
+    lv_obj_t* canvas = ui_filament_path_canvas_create(lv_screen_active());
+    lv_obj_set_pos(canvas, 0, 0);
+    lv_obj_set_size(canvas, 400, 400);
+    ui_filament_path_canvas_set_slot_count(canvas, 4);
+    ui_filament_path_canvas_set_slot_width(canvas, 100);
+    ui_filament_path_canvas_set_slot_overlap(canvas, 0);
+    ui_filament_path_canvas_set_topology(canvas, static_cast<int>(helix::PathTopology::MIXED));
+    ui_filament_path_canvas_set_slot_hub_routed(canvas, 2, true);
+    ui_filament_path_canvas_set_slot_hub_routed(canvas, 3, true);
+    ui_filament_path_canvas_set_head_extruders(canvas,
+                                               {"extruder2", "extruder1", "extruder", "extruder3"});
+    lv_obj_update_layout(lv_screen_active());
+    process_lvgl(60);
+
+    const FilamentPathData* d = get_data(canvas);
+    const BaseGeometry g = compute_base_geometry(canvas, d);
+    const MixedFrame f = compute_mixed_frame(*d, g);
+    REQUIRE(f.hub_count == 2);
+    const auto head_point = [&](int32_t head_x) {
+        const helix::ui::GlyphBounds b =
+            helix::ui::toolhead_bounds(SettingsManager::instance().get_effective_toolhead_style(),
+                                       head_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
+                                       f.toolhead_y, f.tool_scale);
+        return lv_point_t{(b.left + b.right) / 2, (b.top + b.bottom) / 2};
+    };
+
+    SECTION("a direct lane's head is its mapped extruder's") {
+        const lv_point_t p = head_point(f.head_x[0]);
+        hold_at(p.x, p.y);
+        settle();
+        CHECK(colors_row_in_view("head_2"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
+    }
+    SECTION("the shared head is the active tool's") {
+        ScopedActiveTool active(3);
+        const lv_point_t p = head_point(f.shared_head_x);
+        hold_at(p.x, p.y);
+        settle();
+        CHECK(colors_row_in_view("head_3"));
+        CHECK_FALSE(colors_row_in_view("head_0"));
+    }
+    lv_obj_delete(canvas);
+    UITest::cleanup();
+}
+
+TEST_CASE_METHOD(ToolheadFixture, "head colors: a dropped open leaves no scroll for the next one",
+                 "[toolhead_settings][toolhead-art]") {
+    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
+    configure(kFourHeads, kFourSizes);
+    auto& overlay = helix::settings::get_toolhead_settings_overlay();
+    REQUIRE(overlay.show_head_colors(lv_screen_active(), "extruder3"));
+    // The page's tree is deleted before its queued open runs.
+    REQUIRE(overlay.get_root() != nullptr);
+    lv_obj_delete(overlay.get_root());
+    helix::ui::UpdateQueue::instance().drain();
+    UITest::advance_ms(300);
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    CHECK_FALSE(colors_row_in_view("head_3"));
 }

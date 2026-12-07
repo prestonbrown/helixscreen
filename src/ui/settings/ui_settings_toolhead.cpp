@@ -221,6 +221,7 @@ void ToolheadSettingsOverlay::on_deactivating(DeactivateReason reason) {
     nozzle_size::set_size_command_listener({});
     // Custom lasts while the page is open: the next printer's heads open on their own colors.
     custom_colors_.clear();
+    colors_focus_ = -1;
     OverlayBase::on_deactivating(reason);
 }
 
