@@ -1433,6 +1433,7 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
             self->file_list_[d->index].filament_types = std::move(d->filament_types);
             self->file_list_[d->index].filament_names = std::move(d->filament_names);
             self->file_list_[d->index].filament_colors = std::move(d->filament_colors);
+            take_archive_palette(self->file_list_[d->index]);
 
             spdlog::trace(
                 "[{}] Updated metadata for {}: {}min, {}g, {} layers, {} types, {} colors",
@@ -2300,6 +2301,12 @@ void PrintSelectPanel::show_detail_view() {
                            selected_gcode_end_byte_, selected_local_path_);
         // Update history status display in detail view
         detail_view_->update_history_status(selected_history_status_, selected_success_count_);
+        const auto shown = std::find_if(file_list_.begin(), file_list_.end(), [&](const auto& f) {
+            return !f.is_dir && f.filename == filename;
+        });
+        if (shown != file_list_.end()) {
+            show_archive_tools_in_detail(*shown);
+        }
     }
 }
 

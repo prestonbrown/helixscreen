@@ -592,6 +592,11 @@ class PrintSelectDetailView : public OverlayBase {
      */
     [[nodiscard]] std::set<int> get_tools_used() const;
 
+    /// The tools the shown file uses, known without reading its G-code (a
+    /// sliced .3mf plate's slice summary names them). Settles the question as
+    /// a scan of the file would. An empty set changes nothing.
+    void set_file_tools_used(std::set<int> tools);
+
     /// Per-tool grams the slicer itself recorded, or empty when unknown.
     /// The only per-tool quantity in the pipeline with an unambiguous unit -
     /// the slicer labels the line `[g]`.

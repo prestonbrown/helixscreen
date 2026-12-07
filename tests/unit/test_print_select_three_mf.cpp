@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -559,4 +560,56 @@ TEST_CASE_METHOD(ArchivePanel, "the plate stepper offers only the plates the pri
     const print_3mf::Route route = prep->archive_route(file.name(), print_3mf::Rewrite::None);
     CHECK(route.kind == print_3mf::RouteKind::NativePlate);
     CHECK(route.plate == 5);
+}
+
+TEST_CASE_METHOD(ArchivePanel,
+                 "a .3mf the printer starts by plate numbers its tools by the slicer's filament id",
+                 "[print_select][three_mf][native_3mf]") {
+    // The plate uses filaments 2-4, so its G-code sends T1-T3. Z-Mod's metadata
+    // lists the three in order with their ids dropped, which reads as T0-T2.
+    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
+    const std::string info = R"(<config><plate><metadata key="index" value="1"/>
+<filament id="2" type="PLA" color="#FF0000" used_m="1" used_g="3"/>
+<filament id="3" type="PETG" color="#00FF00" used_m="1" used_g="3"/>
+<filament id="4" type="ABS" color="#0000FF" used_m="1" used_g="3"/>
+</plate></config>)";
+    PlantedGcode file("Card.gcode.3mf", "",
+                      helix::test::stored_zip({{"Metadata/plate_1.gcode", "T1\nT2\nT3\n"},
+                                               {"Metadata/slice_info.config", info}}));
+    panel_->refresh_files(true);
+    drain();
+    FileMetadata meta;
+    meta.filename = file.name();
+    meta.estimated_time = 600;
+    meta.sliced_plates = std::vector<int>{1};
+    meta.plate_index = 1;
+    meta.filament_colors = {"#FF0000", "#00FF00", "#0000FF"};
+    meta.filament_type = "PLA;PETG;ABS";
+    SECTION("the archive is read once the metadata names the plates") {
+        REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name()));
+        PrintFileData unread = *PrintSelectPanelTestAccess::find_file(*panel_, file.name());
+        unread.archive.reset();
+        unread.archive_requested = false;
+        PrintSelectPanelTestAccess::set_files(*panel_, {unread});
+    }
+    SECTION("the metadata lands on an archive already read") {
+        REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name()));
+        REQUIRE(PrintSelectPanelTestAccess::find_file(*panel_, file.name())->archive);
+    }
+    PrintSelectPanelTestAccess::apply_metadata(*panel_, file.name(), meta);
+    drain();
+
+    const PrintFileData* row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
+    REQUIRE(row);
+    REQUIRE(row->archive_native);
+    CHECK(row->filament_colors == std::vector<std::string>{"", "#FF0000", "#00FF00", "#0000FF"});
+    CHECK(row->filament_types == std::vector<std::string>{"", "PLA", "PETG", "ABS"});
+
+    // T0 is no tool of this plate: the plate's filaments name every tool it uses.
+    PrintSelectPanelTestAccess::select_file(*panel_, file.name());
+    PrintSelectPanelTestAccess::show_detail_view(*panel_);
+    drain();
+    auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+    REQUIRE(detail);
+    CHECK(detail->get_tools_used() == std::set<int>{1, 2, 3});
 }
