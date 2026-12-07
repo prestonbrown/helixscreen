@@ -372,6 +372,22 @@ class DisplaySettingsManager {
      * system */
     std::string get_timezone() const;
 
+    /**
+     * @brief POSIX TZ rule of the zone this screen runs in now: the picked
+     * zone's table rule, or the host's (the /etc/localtime footer) while it
+     * follows System. "" when neither is known.
+     */
+    std::string active_posix_tz() const;
+
+    /** @brief The rule behind active_posix_tz(): @p iana_id's table rule, or
+     * @p system_tz for "" (System); "" for an id the table does not offer. */
+    static std::string posix_tz_for(const std::string& iana_id, const std::string& system_tz);
+
+    /** @brief Whether init_subjects() has run (and deinit_subjects() has not) */
+    bool are_subjects_initialized() const {
+        return subjects_initialized_;
+    }
+
     /** @brief Set timezone by IANA ID, applies via setenv/tzset, persists. "" selects System */
     void set_timezone(const std::string& iana_id);
 

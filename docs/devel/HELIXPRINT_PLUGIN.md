@@ -1335,6 +1335,51 @@ moonraker-plugin/tests/test_helix_signal_migration.py`.
 
 ---
 
+## Companion Status (`companion_status` v1)
+
+A relay for companion displays on the same printer (helix-knomi). They want HelixScreen's own
+view of the print: the PRINT_START phase and the progress and ETA the app shows, none of which
+Moonraker holds. Moonraker sends no notification for a database write, so the app posts the
+status to the plugin and the plugin broadcasts it.
+
+**Plugin** (`helix_companion.py`, `HelixCompanion`). `POST /server/helix/companion_status`
+(JSON-RPC `server.helix.companion_status`) with `{"status": {...}}` validates the status (an
+object, `version` 1, at most 2048 bytes as canonical JSON), keeps it as the last copy in memory (a read returns null once it is older than 60 s)
+and broadcasts `notify_helix_companion_status` with params `[status]` when it differs from
+the last one broadcast (canonical JSON, as `helix_vendor_push.py` does), or when an equal one
+arrives 10 s after the last broadcast (the app's keepalive; a display drops what it shows when
+nothing arrives for a while). A POST with no `status`
+answers `{"status": <last copy, null when none or older than 60 s>}`. The endpoint is POST-only because Moonraker names the
+JSON-RPC methods of an endpoint that takes several request types `get_<name>` and `post_<name>`.
+The feature has no switch (`always_on`) and `acts` is false.
+
+**Message v1** (keys exactly):
+
+| Key | Value |
+|-----|-------|
+| `version` | `1` |
+| `phase` | the PRINT_START phase name (`print_start_phase_name()`: `HEATING_BED`, `QGL`, ...), `null` while IDLE |
+| `phase_progress` | 0-100 |
+| `phase_message` | the phase's status line, `""` when none |
+| `preprint_remaining_s` | predicted PRINT_START time left, `null` when unknown |
+| `progress` | 0-100, the percent the app displays (`get_print_progress_display_subject`) |
+| `eta_s` | the ETA the app shows (`get_print_time_left_subject`), `null` when unknown |
+| `layer`, `layers` | the app's layer and layer count, `null` when the file reports no layers |
+
+**App** (`include/companion_status_publisher.h`). `CompanionStatusPublisher` observes the print
+state, plugin status and connection subjects and calls `server.helix.companion_status` only when
+`companion_status_may_send(feature, connected)` holds, `feature` being `current_plugin_feature("companion_status", 1)`
+(`include/vendor_state_push.h`): `Ready`, and from a probe of the current connection, as
+`VendorStateTracker` judges it, with the publisher's own count of connected transitions as the connection (the client's `connection_generation()` does not move on libhv's automatic reconnect). It sends on change, at most once per second (`CompanionStatusPacer`), and
+again every 15 s while a print or PRINT_START is in progress, so a plugin that restarted holds
+the status again; the plugin broadcasts an unchanged repeat only when 10 s have passed since its last broadcast, which keeps a display's copy from expiring. A new connection, a new probe, or the feature
+becoming `Ready` sends at once. The call is not on the Lua allowlist (`reject_plugin_rpc` refuses it): only
+this publisher posts it, over the client.
+
+**Testing.** `pytest moonraker-plugin/tests/test_helix_companion.py`; `make t F='[companion_status]'`.
+
+---
+
 ## Adding a Feature
 
 1. **Module.** `moonraker-plugin/helix_<feature>.py`, with its feature name and contract version

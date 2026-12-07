@@ -24,11 +24,14 @@ inline constexpr const char* kThemeRecordKey = "theme";
 inline constexpr int kThemeRecordVersion = 1;
 
 /// The record a companion display reads: version, mode ("dark" or "light")
-/// and eight colors from @p palette as uppercase "#RRGGBB".
-nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark);
+/// and eight colors from @p palette as uppercase "#RRGGBB", and "tz", the
+/// host's POSIX TZ string, when @p tz is not empty.
+nlohmann::json theme_palette_record(const ThemePalette& palette, bool dark,
+                                    const std::string& tz = {});
 
-/// The record for the applied palette and mode on screen now; null while the
-/// screen shows a theme preview, which a companion display does not follow.
+/// The record for the applied palette and mode on screen now, with the host's
+/// time zone when /etc/localtime gives one; null while the screen shows a
+/// theme preview, which a companion display does not follow.
 nlohmann::json applied_theme_palette_record();
 
 /// Writes the theme record once per Moonraker connection and again whenever
@@ -67,6 +70,7 @@ class ThemePalettePublisher {
     /// The last record sent on this connection, serialized; empty when none.
     std::string written_;
     ObserverGuard theme_observer_;
+    ObserverGuard timezone_observer_;
     ObserverGuard connection_observer_;
     AsyncLifetimeGuard lifetime_;
 };

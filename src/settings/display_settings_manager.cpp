@@ -1023,6 +1023,22 @@ std::string DisplaySettingsManager::get_timezone() const {
     return kTimezoneEntries[row - kTimezoneRowOffset].iana_id;
 }
 
+std::string DisplaySettingsManager::posix_tz_for(const std::string& iana_id,
+                                                 const std::string& system_tz) {
+    if (iana_id.empty()) {
+        return system_tz;
+    }
+    const int entry = find_timezone_entry(iana_id);
+    return entry < 0 ? std::string() : std::string(kTimezoneEntries[entry].posix_tz);
+}
+
+std::string DisplaySettingsManager::active_posix_tz() const {
+    const auto inherited = helix::timezone_env::inherited_tz();
+    return posix_tz_for(get_timezone(), helix::timezone_env::system_posix_tz(
+                                            inherited ? inherited->c_str() : nullptr)
+                                            .value_or(""));
+}
+
 void DisplaySettingsManager::set_timezone(const std::string& iana_id) {
     if (iana_id.empty() && kSystemTimezoneAvailable) {
         set_timezone_by_index(0);

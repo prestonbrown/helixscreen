@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace helix::timezone_env {
 
@@ -55,6 +57,35 @@ void apply_system();
 // returns false for anything else.
 [[nodiscard]] bool posix_offsets(const char* posix_tz, int& jan_minutes_east,
                                  int& jul_minutes_east);
+
+// Whether @p tz can be carried in a JSON string and handed to a device as a
+// POSIX TZ value: 1-63 printable ASCII characters, none of them a space, ';',
+// '"' or '\\'.
+[[nodiscard]] bool plausible_posix_tz(std::string_view tz);
+
+// The POSIX TZ string in the footer of a TZif v2+ file's bytes (the text
+// between the last two newlines, e.g. "EST5EDT,M3.2.0,M11.1.0"). Nothing for a
+// file that is not TZif v2 or newer, or whose footer is not plausible_posix_tz().
+[[nodiscard]] std::optional<std::string> tzif_posix_footer(std::string_view tzif_bytes);
+
+// tzif_posix_footer() of the file at @p path, the host's zone by default.
+// Nothing when it cannot be read.
+[[nodiscard]] std::optional<std::string> host_posix_tz(const char* path = "/etc/localtime");
+
+// The TZ the process inherited, before apply() or apply_system() changed it;
+// nothing when it had none.
+[[nodiscard]] std::optional<std::string> inherited_tz();
+
+// The POSIX TZ rule the system zone gives, as apply_system() would apply it,
+// by the TZ the process inherited (@p inherited_tz, nullptr when none):
+//  - a rule ("EST5EDT,M3.2.0,M11.1.0"): itself;
+//  - a zone file, as ":/abs/path", "/abs/path", ":Europe/Berlin" or "Europe/Berlin"
+//    (a name is looked up under @p zoneinfo_dir, else $TZDIR, else
+//    /usr/share/zoneinfo): that file's footer. A name with ".." is refused;
+//  - nothing usable: the footer of the host's TZif file at @p localtime_path.
+[[nodiscard]] std::optional<std::string>
+system_posix_tz(const char* inherited_tz, const char* localtime_path = "/etc/localtime",
+                const char* zoneinfo_dir = nullptr);
 
 // Test hook: exposes the TZDIR configuration step with injectable probe paths.
 // system_probe: filesystem path that, if missing, triggers the bundled fallback

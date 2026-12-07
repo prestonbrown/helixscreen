@@ -34,6 +34,15 @@ nlohmann::json mock_server_components(bool with_spoolman) {
     return comps;
 }
 
+// The companion_status relay's timing, as helix_companion.py has it.
+constexpr double kCompanionRebroadcastS = 10.0;
+constexpr double kCompanionMaxAgeS = 60.0;
+
+double steady_seconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 } // namespace
 
 namespace mock_internal {
@@ -674,7 +683,8 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                 {"enabled", fit_opt_in.is_boolean() && fit_opt_in.get<bool>()},
                 {"reason", nullptr}};
             // The rest of what the plugin ships, each on and running.
-            for (const char* name : {"file_analysis", "storage", "signal_macro_migration"}) {
+            for (const char* name :
+                 {"file_analysis", "storage", "signal_macro_migration", "companion_status"}) {
                 response["result"]["features"][name] = {
                     {"version", 1}, {"available", true}, {"enabled", true}, {"reason", nullptr}};
             }
@@ -766,6 +776,50 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                              {"at", static_cast<double>(std::time(nullptr))}};
         if (success_cb) {
             success_cb(json{{"jsonrpc", "2.0"}, {"result", report}});
+        }
+        return true;
+    };
+
+    // server.helix.companion_status - the plugin's relay of this screen's print
+    // status to companion displays, present with the plugin: answers the status
+    // it was given, a request with none answers the last one, and a changed status
+    // is broadcast as notify_helix_companion_status.
+    registry["server.helix.companion_status"] =
+        [](MoonrakerClientMock* self, const json& params,
+           helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
+        const char* mode = std::getenv("HELIX_MOCK_HELIX_PLUGIN");
+        if ((mode && std::string(mode) == "disabled") ||
+            !helix::env_flag("HELIX_MOCK_HELIX_PLUGIN")) {
+            if (error_cb) {
+                error_cb(
+                    MoonrakerError::unknown("Method not found", "server.helix.companion_status"));
+            }
+            return true;
+        }
+        auto& relay = self->companion_relay();
+        const double now = relay.clock ? relay.clock() : steady_seconds();
+        const json* posted = helix::json_util::find_member(params, "status");
+        if (posted != nullptr && !posted->is_null()) {
+            const bool equal = *posted == relay.status;
+            relay.status = *posted;
+            relay.received_s = now;
+            // An equal status goes out again once kCompanionRebroadcastS has passed.
+            if (!equal || !relay.broadcast_any ||
+                now - relay.broadcast_s >= kCompanionRebroadcastS) {
+                relay.broadcast_any = true;
+                relay.broadcast_s = now;
+                self->dispatch_method_callback("notify_helix_companion_status",
+                                               json{{"jsonrpc", "2.0"},
+                                                    {"method", "notify_helix_companion_status"},
+                                                    {"params", {relay.status}}});
+            }
+        }
+        // A read returns null once the copy is older than kCompanionMaxAgeS.
+        const bool stale = relay.status.is_null() || now - relay.received_s > kCompanionMaxAgeS;
+        if (success_cb) {
+            success_cb(json{{"jsonrpc", "2.0"},
+                            {"result", {{"status", stale ? json(nullptr) : relay.status}}}});
         }
         return true;
     };
