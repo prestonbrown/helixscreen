@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "filament_catalog.h"
+#include "filament_database.h"
 #include "filament_product_form.h"
 #include "helix_test_fixture.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -859,4 +860,38 @@ TEST_CASE_METHOD(HelixTestFixture,
     // The index was built against the scratch overlay, which the guard just
     // took away: a save anywhere retires it.
     REQUIRE(FilamentCatalog::save_user_products_to({}, (dir.path / "retire.json").string()));
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "a product's chamber value is saved under `chamber` and resolves",
+                 "[filament_catalog][user_save]") {
+    FilamentFormValues v;
+    v.id = "acme-hot-asa";
+    v.type = "ASA";
+    v.chamber = "55";
+    auto j = build_product_json(v);
+    CHECK(j.value("chamber", 0) == 55);
+
+    FilamentFormValues blank;
+    blank.id = "acme-plain-asa";
+    blank.type = "ASA";
+    CHECK_FALSE(build_product_json(blank).contains("chamber"));
+
+    helix::test::ScopedTempDir save_dir("helix_user_chamber_test");
+    const std::string save_tmp = save_dir.file("overlay.json");
+    REQUIRE(FilamentCatalog::save_user_products_to({j, build_product_json(blank)}, save_tmp));
+    auto cat = FilamentCatalog::load_with_overlay(FIX, save_tmp);
+
+    const auto* hot = cat.resolve_id("acme-hot-asa");
+    REQUIRE(hot != nullptr);
+    CHECK(hot->chamber_temp_c == 55);
+    CHECK(hot->chamber_set);
+
+    // No chamber key: the material type's value stands and is not a product value.
+    const auto asa = filament::find_material("ASA");
+    REQUIRE(asa.has_value());
+    const auto* plain = cat.resolve_id("acme-plain-asa");
+    REQUIRE(plain != nullptr);
+    CHECK(plain->chamber_temp_c == asa->chamber_temp_c);
+    CHECK_FALSE(plain->chamber_set);
 }

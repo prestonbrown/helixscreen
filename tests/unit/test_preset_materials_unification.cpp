@@ -413,3 +413,36 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     sm.set_material_presets_heat_bed_and_chamber(saved);
 }
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "A branded slot heats the chamber to its product's value, else its material's",
+                 "[presets][branded]") {
+    PresetSlotGuard guard;
+    const auto asa = filament::find_material("ASA");
+    REQUIRE(asa.has_value());
+    helix::printer::EffectiveFilament ef;
+    ef.id = "test:asa-product";
+    ef.brand = "Test Brand";
+    ef.name = "ASA Product";
+    ef.type = "ASA";
+    ef.nozzle_recommended = 250;
+    ef.bed_temp = 100;
+
+    SECTION("a product naming a chamber temperature") {
+        ef.chamber_temp_c = asa->chamber_temp_c + 7;
+        ef.chamber_set = true;
+        MaterialSettingsManager::instance().set_preset_filament(0, ef);
+        const auto temps = presets::slot_temps(0);
+        REQUIRE(temps.has_value());
+        CHECK(temps->chamber == asa->chamber_temp_c + 7);
+    }
+    SECTION("a product naming none follows the material") {
+        ef.chamber_temp_c = 99; // resolved material default; not the product's own
+        ef.chamber_set = false;
+        MaterialSettingsManager::instance().set_preset_filament(0, ef);
+        const auto temps = presets::slot_temps(0);
+        REQUIRE(temps.has_value());
+        CHECK(temps->chamber == asa->chamber_temp_c);
+    }
+    MaterialSettingsManager::instance().clear_preset_filament(0);
+}
