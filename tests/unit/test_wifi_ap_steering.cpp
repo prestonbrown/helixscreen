@@ -3,6 +3,8 @@
 
 #include "wifi_ap_steering.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::WifiApSteering;
@@ -160,4 +162,118 @@ TEST_CASE("AP steering: only a scan started for steering, and still recent, answ
 
 TEST_CASE("AP steering: formats a BSSID for the log", "[wifi][steering]") {
     CHECK(helix::format_bssid(kApA) == "76:83:c2:9c:ac:2a");
+}
+
+TEST_CASE("AP steering: the first join skips an avoided AP for the strongest other one",
+          "[wifi][steering]") {
+    auto pick =
+        WifiApSteering::pick_initial({{kApA, -60, 1}, {kApB, -68, 11}, {kApC, -66, 6}}, {kApA});
+    REQUIRE(pick.has_value());
+    CHECK(pick->bssid == kApC);
+    CHECK(pick->channel == 6);
+}
+
+TEST_CASE("AP steering: with nothing avoided the first join takes the strongest AP",
+          "[wifi][steering]") {
+    auto pick = WifiApSteering::pick_initial({{kApB, -74, 11}, {kApA, -60, 1}, {kApC, -70, 6}}, {});
+    REQUIRE(pick.has_value());
+    CHECK(pick->bssid == kApA);
+}
+
+TEST_CASE("AP steering: the first join never strands the panel when only avoided APs answer",
+          "[wifi][steering]") {
+    // No pick means joining by signal, avoided or not.
+    CHECK_FALSE(WifiApSteering::pick_initial({{kApA, -60, 1}}, {kApA}).has_value());
+    CHECK_FALSE(
+        WifiApSteering::pick_initial({{kApA, -60, 1}, {kApB, -62, 6}}, {kApA, kApB}).has_value());
+    CHECK_FALSE(WifiApSteering::pick_initial({}, {kApA}).has_value());
+}
+
+TEST_CASE("AP steering: the first join holds an alternative to the steering limits",
+          "[wifi][steering]") {
+    const int margin = WifiApSteering::kMaxRssiLossDb;
+    // Much weaker than the avoided AP the scan saw: join by signal instead.
+    CHECK_FALSE(WifiApSteering::pick_initial({{kApA, -50, 1}, {kApB, -50 - margin - 1, 6}}, {kApA})
+                    .has_value());
+    auto pick = WifiApSteering::pick_initial({{kApA, -50, 1}, {kApB, -50 - margin, 6}}, {kApA});
+    REQUIRE(pick.has_value());
+    CHECK(pick->bssid == kApB);
+
+    // Too weak to use at all, avoided AP in range or not.
+    CHECK_FALSE(WifiApSteering::pick_initial({{kApB, WifiApSteering::kMinRssi - 1, 6}}, {kApA})
+                    .has_value());
+    CHECK(WifiApSteering::pick_initial({{kApB, WifiApSteering::kMinRssi, 6}}, {kApA}).has_value());
+}
+
+TEST_CASE("AP memory: an abandoned AP is avoided for kApAvoidStarts starts, then joined again",
+          "[wifi][steering]") {
+    auto records = helix::remember_avoided_ap({}, kApA);
+    int starts_avoided = 0;
+    for (int start = 0; start < helix::kApAvoidStarts + 3; ++start) {
+        // A start avoids what it reads back, then stores the aged records.
+        auto stored = helix::parse_ap_avoid_records(helix::format_ap_avoid_records(records));
+        if (!stored.empty() && stored.front().bssid == kApA) {
+            ++starts_avoided;
+        }
+        records = helix::age_ap_avoid_records(stored);
+    }
+    CHECK(starts_avoided == helix::kApAvoidStarts);
+    CHECK(records.empty());
+
+    // A spent record is dropped by the aging itself, not left for the reader to skip.
+    auto direct = helix::remember_avoided_ap({}, kApA);
+    for (int start = 1; start < helix::kApAvoidStarts; ++start) {
+        direct = helix::age_ap_avoid_records(direct);
+    }
+    REQUIRE(direct.size() == 1);
+    CHECK(direct.front().starts == 1);
+    CHECK(helix::age_ap_avoid_records(direct).empty());
+}
+
+TEST_CASE("AP memory: abandoning an AP again restarts its count and keeps the newest few",
+          "[wifi][steering]") {
+    auto records = helix::remember_avoided_ap({}, kApA);
+    records = helix::age_ap_avoid_records(helix::age_ap_avoid_records(records));
+    REQUIRE(records.size() == 1);
+    REQUIRE(records.front().starts == helix::kApAvoidStarts - 2);
+
+    records = helix::remember_avoided_ap(records, kApB);
+    records = helix::remember_avoided_ap(records, kApA);
+    REQUIRE(records.size() == 2);
+    CHECK(records[0] == helix::ApAvoidRecord{kApA, helix::kApAvoidStarts});
+    CHECK(records[1] == helix::ApAvoidRecord{kApB, helix::kApAvoidStarts});
+
+    const Bssid kApD{0x02, 0, 0, 0, 0, 4};
+    const Bssid kApE{0x02, 0, 0, 0, 0, 5};
+    records = helix::remember_avoided_ap(records, kApC);
+    records = helix::remember_avoided_ap(records, kApD);
+    records = helix::remember_avoided_ap(records, kApE);
+    REQUIRE(records.size() == helix::kMaxApAvoidRecords);
+    CHECK(records.front().bssid == kApE);
+    // The oldest, B, is the one forgotten.
+    for (const auto& r : records) {
+        CHECK(r.bssid != kApB);
+    }
+}
+
+TEST_CASE("AP memory: reads the stored record and skips what it cannot read", "[wifi][steering]") {
+    auto records = helix::parse_ap_avoid_records("76:83:c2:9c:ac:2a=2,7E:45:58:F7:A2:7C=1");
+    REQUIRE(records.size() == 2);
+    CHECK(records[0] == helix::ApAvoidRecord{kApA, 2});
+    CHECK(records[1] == helix::ApAvoidRecord{kApC, 1});
+    CHECK(helix::format_ap_avoid_records(records) == "76:83:c2:9c:ac:2a=2,7e:45:58:f7:a2:7c=1");
+
+    CHECK(helix::parse_ap_avoid_records("").empty());
+    const std::string over_limit = "76:83:c2:9c:ac:2a=" + std::to_string(helix::kApAvoidStarts + 1);
+    for (const std::string bad :
+         {"76:83:c2:9c:ac:2a", "76:83:c2:9c:ac:2a=", "76:83:c2:9c:ac:2a=0", over_limit.c_str(),
+          "76:83:c2:9c:ac:2a=-1", "76:83:c2:9c:ac=3", "76-83-c2-9c-ac-2a=3", "76:83:c2:9c:ac:zz=3",
+          "76:83:c2:9c:ac:2a=3x"}) {
+        INFO(bad);
+        CHECK(helix::parse_ap_avoid_records(bad).empty());
+    }
+    // A bad entry does not cost the good ones around it.
+    auto mixed = helix::parse_ap_avoid_records("junk,76:83:c2:9c:ac:2a=2,,7e:45:58:f7:a2:7c=x");
+    REQUIRE(mixed.size() == 1);
+    CHECK(mixed[0] == helix::ApAvoidRecord{kApA, 2});
 }
