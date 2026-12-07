@@ -264,6 +264,19 @@ def first_boot(binary: str, work: Path, cfg: Path, cwd: Path) -> Path:
     return found[0]
 
 
+def early_exit_report(scenario: str, code: int, log_path: Path, lines: int = 12) -> str:
+    """Why a scenario could not be measured, ending with the app's last log lines: on a CI
+    runner the log is gone with the run, so the message is all that explains it."""
+    try:
+        tail = log_path.read_text(errors="replace").splitlines()[-lines:]
+    except OSError:
+        tail = []
+    msg = f"{scenario}: the app exited {code} before the window"
+    if tail:
+        msg += f"; {log_path.name} ends:\n" + "\n".join(f"  {line}" for line in tail)
+    return msg
+
+
 def proc_cpu_ticks(pid: int) -> int:
     with open(f"/proc/{pid}/stat") as fh:
         fields = fh.read().rsplit(")", 1)[1].split()
@@ -301,7 +314,7 @@ def measure_once(binary: str, scenario: str, counter: str, settle: float, window
     try:
         time.sleep(settle)
         if proc.poll() is not None:
-            raise RuntimeError(f"{scenario}: the app exited {proc.returncode} before the window")
+            raise RuntimeError(early_exit_report(scenario, proc.returncode, work / "app.log"))
         current = ctl_json(binary, sock, "current")
         if not on_expected_screen(current, spec):
             raise RuntimeError(f"{scenario}: not on the expected screen: {current}")
