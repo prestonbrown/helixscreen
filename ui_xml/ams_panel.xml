@@ -130,6 +130,17 @@
             </lv_obj>
           </lv_obj>
         </ui_card>
+        <!-- Entry to the dryers that stand beside the filament system, for a system that
+             has no box of its own to open. Same pill as the unit's environment readout. -->
+        <lv_obj name="standalone_dryers_row"
+                width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="end"
+                scrollable="false" hidden="true">
+          <bind_flag_if_eq subject="ams_dryer_entry_visible" flag="hidden" ref_value="0"/>
+          <ams_env_pill name="standalone_dryers_entry"
+                        callback="on_ams_dryer_entry_clicked" temp_text="ams_dryer_entry_text"
+                        visible="ams_dryer_entry_visible" drying_active="ams_dryer_entry_off"
+                        humidity_visible="ams_dryer_entry_off"/>
+        </lv_obj>
         <!-- Path Canvas - shows routing from slots to nozzle (no card border)
              Uses flex_grow="1" to fill remaining vertical space in left column -->
         <lv_obj name="path_container"

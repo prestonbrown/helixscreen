@@ -912,6 +912,8 @@
   <translation tag="Center QR code in frame" zh="将 QR 码对准画面中央"/>
   <translation tag="Chamb:" zh="腔:"/>
   <translation tag="Chamber" zh="腔体"/>
+  <translation tag="Chamber A"/>
+  <translation tag="Chamber B"/>
   <translation tag="Chamber Cooling Fan" zh="腔体冷却风扇"/>
   <translation tag="Chamber Dryer" zh="腔体烘干"/>
   <translation tag="Chamber Fan" zh="腔体风扇"/>
@@ -1590,8 +1592,10 @@
   <translation tag="Dry Filament on the Bed" zh="在热床上烘干耗材"/>
   <translation tag="Dry spools on the heated bed" zh="在热床上烘干料盘"/>
   <translation tag="Dryer already running" zh="烘干机已在运行"/>
+  <translation tag="Dryer command failed"/>
   <translation tag="Dryer fault" zh="干燥器故障"/>
   <translation tag="Dryer is not running" zh="烘干机未在运行"/>
+  <translation tag="Dryers" zh="干燥器"/>
   <translation tag="Drying" zh="烘干中"/>
   <translation tag="Drying is already running" zh="烘干已在进行中"/>
   <translation tag="Drying on the bed" zh="正在热床上烘干"/>
@@ -2140,6 +2144,7 @@
   <translation tag="FlashForge Creator 5" zh="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" zh="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" zh="FlashForge IFS"/>
+  <translation tag="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" zh="平整、线条融合、光滑"/>
   <translation tag="Flip" zh="翻转"/>
   <translation tag="Flip Clock" zh="翻页时钟"/>
@@ -5313,6 +5318,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." zh="{1} 的驱动检测到电机线路短路：电机线缆、接头或电机损坏，或驱动故障。"/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." zh="{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。"/>
   <translation tag="The dryer did not take the command." zh="干燥器未接受该命令。"/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." zh="在屏幕或网页界面中按下了紧急停止，打印机已关机。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." zh="未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" zh="挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折"/>
@@ -6872,6 +6878,7 @@
   <translation tag="{} steps · about {} min" zh="{} 个步骤 · 约 {} 分钟"/>
   <translation tag="{} steps · {} min" zh="{} 个步骤 · {} 分钟"/>
   <translation tag="{} stopped" zh="{}已停止"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself."/>
   <translation tag="{} target set to {}°C" zh="{} 目标已设为 {}°C"/>
   <translation tag="{} temperature reading failed" zh="{} 温度读取失败"/>
   <translation tag="{} things left to confirm" zh="还有 {} 项待确认"/>

@@ -1009,6 +1009,8 @@ translations:
   Center QR code in frame: Umieść kod QR na środku kadru
   'Chamb:': 'Kom.:'
   Chamber: Komora
+  Chamber A: ''
+  Chamber B: ''
   Chamber Cooling Fan: Wentylator chłodzący komory
   Chamber Dryer: Suszarka komory
   Chamber Fan: Wentylator komory
@@ -1754,8 +1756,10 @@ translations:
   Dry Filament on the Bed: Suszenie filamentu na stole
   Dry spools on the heated bed: Susz szpule na podgrzewanym stole
   Dryer already running: Suszarka już działa
+  Dryer command failed: ''
   Dryer fault: 'Usterka suszarki'
   Dryer is not running: Suszarka nie działa
+  Dryers: Suszarki
   Drying: Suszenie
   Drying is already running: Suszenie już trwa
   Drying on the bed: Suszenie na stole
@@ -2322,6 +2326,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: ''
   Flat, lines fused, smooth: Płaska, linie zlane, gładka
   Flip: Odwróć
   Flip Clock: Zegar klapkowy
@@ -5669,6 +5674,7 @@ translations:
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Sterownik {1} wykrył spadek lub reset zasilania silnika przy działającej płycie: zasilacz silników jest wyłączony, przekaźnik zatrzymania awaryjnego otwarty albo złącze zasilania luźne.'
   The dryer did not take the command.: 'Suszarka nie przyjęła polecenia.'
+  'The dryer is not answering. Set up ff-vds: {}': ''
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Naciśnięto zatrzymanie awaryjne na ekranie lub w interfejsie WWW i drukarka się wyłączyła.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Nie udało się ustalić dokładnego miejsca zatrzymania. Wydruk wznowi się od początku następnej warstwy, pomijając resztę bieżącej.
@@ -7346,6 +7352,7 @@ translations:
   '{} steps · about {} min': 'Kroki: {} · około {} min'
   '{} steps · {} min': 'Kroki: {} · {} min'
   '{} stopped': "{} zatrzymano"
+  '{} stopped. Drying continues on the dryer itself.': ''
   '{} target set to {}°C': Temperatura docelowa {} ustawiona na {}°C
   '{} temperature reading failed': Odczyt temperatury {} nieudany
   '{} things left to confirm': 'Do potwierdzenia: {}'

@@ -912,6 +912,8 @@
   <translation tag="Center QR code in frame" it="Centra il codice QR nell&apos;inquadratura"/>
   <translation tag="Chamb:" it="Camera:"/>
   <translation tag="Chamber" it="Camera"/>
+  <translation tag="Chamber A"/>
+  <translation tag="Chamber B"/>
   <translation tag="Chamber Cooling Fan" it="Ventola raffreddamento camera"/>
   <translation tag="Chamber Dryer" it="Essiccatore camera"/>
   <translation tag="Chamber Fan" it="Ventola camera"/>
@@ -1590,8 +1592,10 @@
   <translation tag="Dry Filament on the Bed" it="Essicca il filamento sul piano"/>
   <translation tag="Dry spools on the heated bed" it="Essicca le bobine sul piano riscaldato"/>
   <translation tag="Dryer already running" it="L&apos;essiccatore è già in funzione"/>
+  <translation tag="Dryer command failed"/>
   <translation tag="Dryer fault" it="Guasto dell&apos;essiccatore"/>
   <translation tag="Dryer is not running" it="L&apos;essiccatore non è in funzione"/>
+  <translation tag="Dryers" it="Essiccatori"/>
   <translation tag="Drying" it="Essiccazione"/>
   <translation tag="Drying is already running" it="Un&apos;essiccazione è già in corso"/>
   <translation tag="Drying on the bed" it="Essiccazione sul piano"/>
@@ -2140,6 +2144,7 @@
   <translation tag="FlashForge Creator 5" it="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" it="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" it="FlashForge IFS"/>
+  <translation tag="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" it="Piatto, linee fuse, liscio"/>
   <translation tag="Flip" it="Capovolgi"/>
   <translation tag="Flip Clock" it="Orologio a palette"/>
@@ -5313,6 +5318,7 @@
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." it="Il driver di {1} ha rilevato un cortocircuito nel cablaggio del motore: un cavo, un connettore o un motore danneggiato, oppure un driver guasto."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." it="Il driver di {1} ha visto l&apos;alimentazione del motore calare o azzerarsi mentre la scheda restava in funzione: l&apos;alimentatore dei motori è spento, un relè di arresto di emergenza è aperto oppure un connettore di alimentazione è allentato."/>
   <translation tag="The dryer did not take the command." it="L&apos;essiccatore non ha accettato il comando."/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." it="L&apos;arresto di emergenza è stato premuto su uno schermo o in un&apos;interfaccia web, e la stampante si è spenta."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." it="Il punto di arresto esatto non è stato trovato. La stampa riprende dall&apos;inizio dello strato successivo e salta il resto di questo."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" it="L&apos;estrusore non riesce a tirare in modo uniforme. Controllare la bobina per aggrovigliamenti o nodi e il tubo PTFE per curve troppo strette"/>
@@ -6872,6 +6878,7 @@
   <translation tag="{} steps · about {} min" it="{} passaggi · circa {} min"/>
   <translation tag="{} steps · {} min" it="{} passi · {} min"/>
   <translation tag="{} stopped" it="{} interrotta"/>
+  <translation tag="{} stopped. Drying continues on the dryer itself."/>
   <translation tag="{} target set to {}°C" it="Obiettivo {} impostato a {}°C"/>
   <translation tag="{} temperature reading failed" it="{} lettura temperatura non riuscita"/>
   <translation tag="{} things left to confirm" it="{} cose da confermare"/>
