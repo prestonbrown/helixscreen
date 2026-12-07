@@ -7,6 +7,7 @@
 #include "core/observer_factory.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
 #include "print_start_phase.h"
 #include "printer_network_state.h"
@@ -193,7 +194,8 @@ void CompanionStatusPublisher::evaluate(uint32_t now_ms) {
     }
     const CompanionStatusInputs inputs = inputs_();
     const json status = companion_status_message(inputs);
-    std::string serialized = status.dump();
+    // The phase message comes from a fixed buffer that can end mid-character.
+    std::string serialized = json_util::safe_dump(status);
     if (!pacer_.due(now_ms, serialized != last_sent_, inputs.active)) {
         return;
     }

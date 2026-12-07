@@ -1370,7 +1370,7 @@ The feature has no switch (`always_on`) and `acts` is false.
 state, plugin status and connection subjects and calls `server.helix.companion_status` only when
 `companion_status_may_send(feature, connected)` holds, `feature` being `current_plugin_feature("companion_status", 1)`
 (`include/vendor_state_push.h`): `Ready`, and from a probe of the current connection, as
-`VendorStateTracker` judges it, with the publisher's own count of connected transitions as the connection (the client's `connection_generation()` does not move on libhv's automatic reconnect). It sends on change, at most once per second (`CompanionStatusPacer`), and
+`VendorStateTracker` judges it, with the publisher's own count of disconnects as the connection (the client's `connection_generation()` does not move on libhv's automatic reconnect). It sends on change, at most once per second (`CompanionStatusPacer`), and
 again every 15 s while a print or PRINT_START is in progress, so a plugin that restarted holds
 the status again; the plugin broadcasts an unchanged repeat only when 10 s have passed since its last broadcast, which keeps a display's copy from expiring. A new connection, a new probe, or the feature
 becoming `Ready` sends at once. The call is not on the Lua allowlist (`reject_plugin_rpc` refuses it): only
