@@ -178,6 +178,7 @@ void FilamentProductEditModal::populate_fields() {
         set_input_text(dialog_, "field_nozzle_max", "");
         set_input_text(dialog_, "field_nozzle", "");
         set_input_text(dialog_, "field_bed", "");
+        set_input_text(dialog_, "field_chamber", "");
         set_input_text(dialog_, "field_density", "");
         populate_type_dropdown(""); // defaults to first material
         return;
@@ -201,6 +202,7 @@ void FilamentProductEditModal::populate_fields() {
     set_input_text(dialog_, "field_nozzle_max", temp_to_field(ef->nozzle_max));
     set_input_text(dialog_, "field_nozzle", temp_to_field(ef->nozzle_recommended));
     set_input_text(dialog_, "field_bed", temp_to_field(ef->bed_temp));
+    set_input_text(dialog_, "field_chamber", temp_to_field(ef->chamber_temp_c));
     set_input_text(dialog_, "field_density", density_to_field(ef->density_g_cm3));
     populate_type_dropdown(ef->type);
 }
@@ -209,8 +211,8 @@ void FilamentProductEditModal::register_keyboards() {
     if (!dialog_)
         return;
     static constexpr const char* fields[] = {
-        "field_id",     "field_brand",      "field_name", "field_nozzle_min",
-        "field_nozzle", "field_nozzle_max", "field_bed",  "field_density",
+        "field_id",         "field_brand", "field_name",    "field_nozzle_min", "field_nozzle",
+        "field_nozzle_max", "field_bed",   "field_chamber", "field_density",
     };
     for (const char* name : fields) {
         lv_obj_t* w = lv_obj_find_by_name(dialog_, name);
@@ -237,6 +239,7 @@ FilamentFormValues FilamentProductEditModal::read_form() const {
     v.nozzle_max = field_to_temp(get_input_text(dialog_, "field_nozzle_max"));
     v.nozzle = field_to_temp(get_input_text(dialog_, "field_nozzle"));
     v.bed = field_to_temp(get_input_text(dialog_, "field_bed"));
+    v.chamber = field_to_temp(get_input_text(dialog_, "field_chamber"));
     v.density = get_input_text(dialog_, "field_density");
     return v;
 }
