@@ -312,9 +312,13 @@ async function captureCdnFleetDay(env: Env, date: string): Promise<FleetDaySnaps
   return snap;
 }
 
-/** The schedules in wrangler.toml [triggers]: scheduled() runs the loop on LOOP_CRON and the CDN snapshot otherwise. */
+/**
+ * The schedules in wrangler.toml [triggers]: scheduled() runs the daily loop on LOOP_CRON,
+ * the weekly loop on WEEKLY_LOOP_CRON, and the CDN snapshot otherwise.
+ */
 export const CDN_CRON = "10 2 * * *";
 export const LOOP_CRON = "0 13 * * *";
+export const WEEKLY_LOOP_CRON = "30 13 * * 1";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -1731,8 +1735,9 @@ export default {
    * opposite: it logs its own failures and never rejects.
    */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (event.cron === LOOP_CRON) {
-      ctx.waitUntil(runScheduledLoop(env, new Date(event.scheduledTime)));
+    if (event.cron === LOOP_CRON || event.cron === WEEKLY_LOOP_CRON) {
+      const mode = event.cron === LOOP_CRON ? "daily" : "weekly";
+      ctx.waitUntil(runScheduledLoop(env, new Date(event.scheduledTime), mode));
       return;
     }
     // Housekeeping must never fail the snapshot, so it is a separate task that logs and swallows.

@@ -8,7 +8,6 @@ import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
 import { githubIssueTracker, r2Store, resendMailer, type LoopEnv } from "./ports";
 import { runLoop, type LoopDeps } from "./run";
-import { isMonday } from "./week";
 
 export interface LoopWorkerEnv extends LoopEnv {
   TELEMETRY_BUCKET: R2Bucket;
@@ -43,24 +42,22 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
 }
 
 /**
- * The 13:00 UTC cron: the daily run, plus the weekly run on Mondays. Each run is
- * isolated, so a failure is logged and neither stops the other nor rejects.
+ * One scheduled loop run: the daily one at 13:00 UTC, the weekly one at 13:30 UTC on
+ * Mondays. Each runs in its own invocation because the two together send more
+ * subrequests than one invocation may. A failure is logged and never rejects.
  */
-export async function runScheduledLoop(env: LoopWorkerEnv, now: Date): Promise<void> {
+export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: "daily" | "weekly"): Promise<void> {
   const config = queryConfigOf(env);
   if (!config) {
     console.error(`[loop] ${now.toISOString()} skipped: Analytics Engine not configured`);
     return;
   }
-  const modes: Array<"daily" | "weekly"> = isMonday(now) ? ["daily", "weekly"] : ["daily"];
-  for (const mode of modes) {
-    try {
-      const result = await runLoop(mode, loopDeps(env, config, now), false);
-      const line = `[loop] ${new Date().toISOString()} ${mode} run: alertsSent=${JSON.stringify(result.alertsSent)} skipped=${JSON.stringify(result.skipped)}`;
-      if (result.skipped.length) console.error(line);
-      else console.log(line);
-    } catch (err) {
-      console.error(`[loop] ${new Date().toISOString()} ${mode} run failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  try {
+    const result = await runLoop(mode, loopDeps(env, config, now), false);
+    const line = `[loop] ${new Date().toISOString()} ${mode} run: alertsSent=${JSON.stringify(result.alertsSent)} skipped=${JSON.stringify(result.skipped)}`;
+    if (result.skipped.length) console.error(line);
+    else console.log(line);
+  } catch (err) {
+    console.error(`[loop] ${new Date().toISOString()} ${mode} run failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }

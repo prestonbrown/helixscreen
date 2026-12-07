@@ -106,9 +106,12 @@ const issue = (number: number, state: string, body: string, extra: Record<string
 const nextLink = (page: number) => ({
   Link: `<https://api.github.com/repos/acme/widgets/issues?labels=telemetry&state=all&per_page=100&page=${page}>; rel="next", <https://api.github.com/repos/acme/widgets/issues?page=9>; rel="last"`,
 })
-/** Five label POSTs answered as already existing, so a create can follow. */
-const labelsExist = (): FakeResponse[] =>
-  ALL_ISSUE_LABELS.map(() => ({ status: 422, json: { errors: [{ code: 'already_exists' }] } }))
+/** The repo's label listing, holding every label but `missing`. */
+const labelListing = (...missing: string[]): FakeResponse => ({
+  json: ['bug', ...ALL_ISSUE_LABELS].filter((name) => !missing.includes(name)).map((name) => ({ name })),
+})
+/** A label listing holding every telemetry label, so a create can follow. */
+const labelsExist = (): FakeResponse[] => [labelListing()]
 
 describe('githubIssueTracker request shape', () => {
   it('lists telemetry issues in all states and returns the exact marker match', async () => {
@@ -170,7 +173,7 @@ describe('githubIssueTracker request shape', () => {
     expect(seen).toHaveLength(calls)
   })
 
-  it('creates an issue with title, body and labels, after ensuring every label once', async () => {
+  it('creates an issue with title, body and labels, after one label listing per run', async () => {
     const { impl, seen } = fakeFetch([
       ...labelsExist(),
       { json: issue(12, 'open', 'B', { labels: [{ name: 'telemetry' }, { name: 'crash' }] }) },
@@ -179,27 +182,46 @@ describe('githubIssueTracker request shape', () => {
     const t = githubIssueTracker(env, { fetch: impl, getToken })
     const ref = await t.create('T', 'B', ['telemetry', 'crash'])
     expect(ref).toMatchObject({ number: 12, state: 'open', url: 'u12', labels: ['telemetry', 'crash'] })
-    const labelPosts = seen.slice(0, ALL_ISSUE_LABELS.length)
-    expect(labelPosts.every((s) => s.url === 'https://api.github.com/repos/acme/widgets/labels' && s.init.method === 'POST')).toBe(true)
-    expect(labelPosts.map((s) => JSON.parse(String(s.init.body)).name)).toEqual([...ALL_ISSUE_LABELS])
-    const create = seen[ALL_ISSUE_LABELS.length]
+    expect(seen[0].url).toBe('https://api.github.com/repos/acme/widgets/labels?per_page=100')
+    expect(seen[0].init.method ?? 'GET').toBe('GET')
+    const create = seen[1]
     expect(create.url).toBe('https://api.github.com/repos/acme/widgets/issues')
     expect(create.init.method).toBe('POST')
     expect(JSON.parse(String(create.init.body))).toEqual({ title: 'T', body: 'B', labels: ['telemetry', 'crash'] })
     await t.create('T2', 'C', ['telemetry'])
-    expect(seen).toHaveLength(ALL_ISSUE_LABELS.length + 2)
+    expect(seen).toHaveLength(3)
+  })
+
+  it('reads every page of the label listing before deciding a label is missing', async () => {
+    const { impl, seen } = fakeFetch([
+      { json: [{ name: 'telemetry' }, { name: 'crash' }], headers: { Link: '<https://api.github.com/repos/acme/widgets/labels?per_page=100&page=2>; rel="next"' } },
+      { json: ALL_ISSUE_LABELS.filter((n) => n !== 'telemetry' && n !== 'crash').map((name) => ({ name })) },
+      { json: issue(1, 'open', 'B') },
+    ])
+    await githubIssueTracker(env, { fetch: impl, getToken }).create('T', 'B', ['telemetry'])
+    expect(seen.map((s) => s.init.method ?? 'GET')).toEqual(['GET', 'GET', 'POST'])
+    expect(new URL(seen[1].url).searchParams.get('page')).toBe('2')
   })
 
   it('creates the labels that are missing and stops on any other label error', async () => {
-    const created = fakeFetch([{ status: 201, json: {} }, ...labelsExist().slice(1), { json: issue(1, 'open', 'B') }])
+    const created = fakeFetch([labelListing('telemetry'), { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
     await githubIssueTracker(env, { fetch: created.impl, getToken }).create('T', 'B', ['telemetry'])
-    expect(created.seen).toHaveLength(ALL_ISSUE_LABELS.length + 1)
+    expect(created.seen).toHaveLength(3)
+    expect(created.seen[1].url).toBe('https://api.github.com/repos/acme/widgets/labels')
+    expect(JSON.parse(String(created.seen[1].init.body))).toEqual({ name: 'telemetry' })
 
-    const denied = fakeFetch([{ status: 403, text: 'no permission' }])
+    const raced = fakeFetch([labelListing('crash'), { status: 422, json: { errors: [{ code: 'already_exists' }] } }, { json: issue(1, 'open', 'B') }])
+    await githubIssueTracker(env, { fetch: raced.impl, getToken }).create('T', 'B', ['telemetry'])
+    expect(raced.seen).toHaveLength(3)
+
+    const denied = fakeFetch([labelListing('crash'), { status: 403, text: 'no permission' }])
     await expect(githubIssueTracker(env, { fetch: denied.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/403.*no permission/)
-    expect(denied.seen).toHaveLength(1)
+    expect(denied.seen).toHaveLength(2)
 
-    const invalid = fakeFetch([{ status: 422, json: { errors: [{ code: 'invalid' }] } }])
+    const unlisted = fakeFetch([{ status: 403, text: 'no listing' }])
+    await expect(githubIssueTracker(env, { fetch: unlisted.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/403.*no listing/)
+
+    const invalid = fakeFetch([labelListing('crash'), { status: 422, json: { errors: [{ code: 'invalid' }] } }])
     await expect(githubIssueTracker(env, { fetch: invalid.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/422/)
   })
 

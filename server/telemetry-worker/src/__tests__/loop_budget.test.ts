@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Every scheduled invocation of the feedback loop stays within the subrequests one Worker
+// invocation may send, with the Health reads, issue sync and email of a busy week.
+
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fingerprint, markerFor } from '../loop/fingerprint'
+import { SUBREQUESTS_PER_INVOCATION } from '../loop/thresholds'
+
+vi.mock('../queries', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>
+  return { ...actual, executeQuery: vi.fn() }
+})
+
+import { executeQuery } from '../queries'
+import worker from '../index'
+
+const mockExecuteQuery = vi.mocked(executeQuery)
+
+const REPO = 'acme/widgets'
+/** A Monday, when every loop cron fires. */
+const MONDAY = new Date('2026-12-07T13:00:00Z')
+const VERSIONS = Array.from({ length: 15 }, (_, i) => `1.1.${i}`)
+/** The clusters that already have an open issue, so the run comments on them. */
+const FILED = VERSIONS.slice(0, 8)
+
+const clusterFp = (ver: string): string => fingerprint('crash_cluster', ['SIGSEGV', 'SEGV_MAPERR', ver])
+
+/** Analytics Engine: a crash cluster per version this week and none last week, and a few hangs. */
+function aeResponse(sql: string): unknown {
+  const currentWeek = !sql.includes('timestamp < NOW()')
+  if (sql.includes(' as sig') && currentWeek) {
+    return {
+      data: VERSIONS.map((ver) => ({ sig: 'SIGSEGV', fault: 'SEGV_MAPERR', ver, board: 'pi', count: 9, devices: 4 })),
+    }
+  }
+  if (sql.includes(' as wchan')) {
+    return {
+      data: [1, 2, 3].map((i) => ({ device: `dev${i}`, at: 1_765_000_000 + i, uptime: 600, mem: 0, weight: 1 })),
+    }
+  }
+  return { data: [] }
+}
+
+const jsonResponse = (body: unknown, init: ResponseInit = {}): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' }, ...init })
+
+/** GitHub and Resend, enough of each for a full run to succeed. */
+function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  const method = init?.method ?? 'GET'
+  if (url.hostname === 'api.resend.com') return jsonResponse({ id: 'email-1' })
+  const path = url.pathname
+  if (path.endsWith('/installation')) return jsonResponse({ id: 7 })
+  if (path.endsWith('/access_tokens')) return jsonResponse({ token: 'installation-token' })
+  if (path.includes('/git/matching-refs/tags/')) {
+    return jsonResponse(VERSIONS.map((v) => ({ ref: `refs/tags/v${v}` })))
+  }
+  if (path.endsWith('/labels') && method === 'GET') {
+    return jsonResponse(['telemetry', 'crash', 'error-code', 'update-failure', 'printer-db'].map((name) => ({ name })))
+  }
+  if (path.endsWith('/labels')) return jsonResponse({}, { status: 422, statusText: 'already_exists' })
+  if (path.endsWith(`/repos/${REPO}/issues`) && method === 'GET') {
+    return jsonResponse(
+      FILED.map((ver, i) => ({
+        number: 100 + i,
+        state: 'open',
+        html_url: `https://github.test/${REPO}/issues/${100 + i}`,
+        body: markerFor(clusterFp(ver)),
+        labels: [{ name: 'telemetry' }],
+      })),
+    )
+  }
+  if (path.endsWith(`/repos/${REPO}/issues`)) {
+    return jsonResponse({ number: 900, state: 'open', html_url: 'https://github.test/900', body: '', labels: [{ name: 'telemetry' }] })
+  }
+  return jsonResponse({})
+}
+
+let pem = ''
+
+beforeAll(async () => {
+  const key = (await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign'],
+  )) as CryptoKeyPair
+  const der = Buffer.from((await crypto.subtle.exportKey('pkcs8', key.privateKey)) as ArrayBuffer).toString('base64')
+  pem = `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----`
+})
+
+function env() {
+  const storage = new Map<string, string>()
+  return {
+    TELEMETRY_BUCKET: {
+      async get(key: string) {
+        const body = storage.get(key)
+        return body === undefined ? null : { text: async () => body }
+      },
+      async put(key: string, value: string) {
+        storage.set(key, value)
+      },
+      async list() {
+        return { objects: [], truncated: false }
+      },
+      async delete() {},
+    },
+    TELEMETRY_ANALYTICS: { writeDataPoint() {} },
+    CLOUDFLARE_ACCOUNT_ID: 'acct',
+    HELIX_ANALYTICS_READ_TOKEN: 'ae-token',
+    GITHUB_REPO: REPO,
+    GITHUB_APP_ID: '1',
+    GITHUB_APP_PRIVATE_KEY: pem,
+    RESEND_API_KEY: 'resend-key',
+    NOTIFICATION_EMAIL: 'ops@example.test',
+    EMAIL_FROM: 'loop@example.test',
+    DASHBOARD_URL: 'https://dash.example.test',
+  }
+}
+
+function wranglerCrons(): string[] {
+  const toml = readFileSync(resolve(__dirname, '../../wrangler.toml'), 'utf8')
+  const line = toml.match(/^\s*crons\s*=\s*\[(.*)\]/m)
+  return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+}
+
+/** Runs one cron's invocation to completion and returns the subrequests it sent. */
+async function subrequestsOf(cron: string): Promise<number> {
+  mockExecuteQuery.mockClear()
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => outsideWorld(input, init))
+  const waits: Promise<unknown>[] = []
+  const ctx = { waitUntil: (p: Promise<unknown>) => void waits.push(p), passThroughOnException() {} }
+  await worker.scheduled({ cron, scheduledTime: MONDAY.getTime(), noRetry() {} } as never, env() as never, ctx as never)
+  await Promise.allSettled(waits)
+  const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
+  fetchSpy.mockRestore()
+  return sent
+}
+
+describe('loop subrequest budget', () => {
+  beforeEach(() => {
+    mockExecuteQuery.mockReset()
+    mockExecuteQuery.mockImplementation(async (_config, sql) => aeResponse(sql))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps every loop cron of a busy Monday within one invocation\'s subrequests', async () => {
+    const loopCrons = wranglerCrons().filter((c) => !c.startsWith('10 2 '))
+    expect(loopCrons.length).toBeGreaterThan(0)
+    for (const cron of loopCrons) {
+      const sent = await subrequestsOf(cron)
+      expect(sent, `cron "${cron}" sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
+    }
+  })
+})

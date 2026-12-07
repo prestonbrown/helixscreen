@@ -4,7 +4,7 @@ import { issueBody, issueLabels, syncIssues } from '../loop/issues'
 import { findingsFromHealth, type Finding } from '../loop/findings'
 import type { HealthPayload } from '../health'
 import { fingerprintInBody, markerFor } from '../loop/fingerprint'
-import { NEW_ISSUES_PER_RUN } from '../loop/thresholds'
+import { ISSUE_WRITES_PER_RUN, NEW_ISSUES_PER_RUN } from '../loop/thresholds'
 import type { LoopState } from '../loop/state'
 import { FakeTracker } from './loop_fakes'
 
@@ -197,6 +197,31 @@ describe('syncIssues', () => {
     t.seed(markerFor(fs[0].fingerprint))
     const out = await syncIssues(fs, t, fresh(), W1, URL, false)
     expect(out.filter((o) => o.action === 'held')).toHaveLength(0)
+  })
+
+  it('makes at most ISSUE_WRITES_PER_RUN GitHub writes, a reopen counting two, and holds the rest', async () => {
+    const t = new FakeTracker()
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 2 }, (_, i) => finding(i))
+    t.seed(markerFor(fs[0].fingerprint), 'closed')
+    for (const f of fs.slice(1)) t.seed(markerFor(f.fingerprint))
+    const state = fresh()
+    const out = await syncIssues(fs, t, state, W1, URL, false)
+    const writes = t.callsOf('comment').length + t.callsOf('reopen').length + t.callsOf('create').length
+    expect(writes).toBe(ISSUE_WRITES_PER_RUN)
+    expect(out[0].action).toBe('reopened')
+    const held = out.filter((o) => o.action === 'held')
+    expect(held.map((o) => o.fingerprint)).toEqual(fs.slice(ISSUE_WRITES_PER_RUN - 1).map((f) => f.fingerprint))
+    expect(held.every((o) => o.error === undefined && o.issue !== undefined)).toBe(true)
+    // A held comment is not recorded, so the next run comments.
+    for (const o of held) expect(state.issueComments[o.fingerprint]).toBeUndefined()
+  })
+
+  it('a dry run holds what the write cap would hold', async () => {
+    const t = new FakeTracker()
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 1 }, (_, i) => finding(i))
+    for (const f of fs) t.seed(markerFor(f.fingerprint))
+    const out = await syncIssues(fs, t, fresh(), W1, URL, true)
+    expect(out.filter((o) => o.action === 'held')).toHaveLength(1)
   })
 
   it('a dry run makes no write calls and leaves state alone but reports the same actions', async () => {

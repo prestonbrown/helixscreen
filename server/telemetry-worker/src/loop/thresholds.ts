@@ -17,6 +17,18 @@ export const RELEASE_REGRESSION_CRASH_FREE_DROP = 0.02
 export const PRINTER_ISSUE_DEVICES = 5
 /** New issues a single run may file; the rest wait for the next run. */
 export const NEW_ISSUES_PER_RUN = 5
+/**
+ * GitHub writes (creates, comments, reopens) a single run may make; the rest are held
+ * for the next run. With the Health reads this keeps the weekly invocation inside
+ * SUBREQUESTS_PER_INVOCATION.
+ */
+export const ISSUE_WRITES_PER_RUN = 10
+/**
+ * Outbound requests one Worker invocation may send on the Workers Free plan (Analytics
+ * Engine SQL, GitHub and Resend each count; R2 bindings do not). Past it every fetch
+ * throws "Too many subrequests".
+ */
+export const SUBREQUESTS_PER_INVOCATION = 50
 /** Days before the same alert may be emailed again. */
 export const ALERT_REPEAT_DAYS = 30
 /** A main_loop_hang with less host memory than this (MB available) is the host running out, not the app blocking. */

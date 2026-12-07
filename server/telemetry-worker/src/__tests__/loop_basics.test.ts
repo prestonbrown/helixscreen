@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import * as T from '../loop/thresholds'
 import { fingerprint, markerFor, fingerprintInBody } from '../loop/fingerprint'
-import { isoWeek, previousIsoWeek, isMonday } from '../loop/week'
+import { isoWeek, previousIsoWeek } from '../loop/week'
 import { codeSpan, issueTitle } from '../loop/issues'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -44,12 +44,6 @@ describe('isoWeek', () => {
     expect(previousIsoWeek(d('2026-10-19'))).toBe('2026-W42')
     expect(previousIsoWeek(d('2026-10-21'))).toBe('2026-W42')
     expect(previousIsoWeek(d('2026-01-01'))).toBe('2025-W52')
-  })
-  it('isMonday is UTC', () => {
-    expect(isMonday(d('2026-10-19'))).toBe(true)
-    expect(isMonday(d('2026-10-20'))).toBe(false)
-    expect(isMonday(new Date('2026-10-19T00:00:00Z'))).toBe(true)
-    expect(isMonday(new Date('2026-10-18T23:59:59Z'))).toBe(false)
   })
 })
 

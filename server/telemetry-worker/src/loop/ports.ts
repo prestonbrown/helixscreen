@@ -117,15 +117,23 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
   })
 
   // A label missing from the repo can make GitHub reject the create or drop the label.
+  // One listing finds the missing ones, so a repo that has them all costs one request.
   const ensureLabels = once(async () => {
+    const present = new Set<string>()
+    let path: string | null = `/repos/${repo}/labels?per_page=${LIST_PAGE}`
+    while (path) {
+      const res = await call(path)
+      for (const label of (await res.json()) as Array<{ name?: string }>) if (label.name) present.add(label.name)
+      path = nextPage(res.headers.get('Link'))
+    }
     for (const name of ALL_ISSUE_LABELS) {
-      const path = `/repos/${repo}/labels`
-      const options = jsonInit('POST', { name })
-      const res = await send(path, options)
+      if (present.has(name)) continue
+      const labelsPath = `/repos/${repo}/labels`
+      const res = await send(labelsPath, jsonInit('POST', { name }))
       if (res.ok) continue
       const text = await res.text()
       if (res.status === 422 && text.includes('already_exists')) continue
-      throw new Error(`GitHub POST ${path} ${res.status}: ${text}`)
+      throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
     }
   })
 

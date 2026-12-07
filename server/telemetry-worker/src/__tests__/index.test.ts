@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ERROR_EVENTS_PER_DEVICE_PER_DAY } from "../flood_cap";
-import worker, { CDN_CRON, LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import worker, { CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { col, POINT_KINDS } from "../schema";
@@ -2708,12 +2708,12 @@ describe("feedback loop wiring", () => {
   });
 
   describe("scheduled", () => {
-    it("is scheduled by wrangler.toml for both crons, and nothing else", () => {
+    it("is scheduled by wrangler.toml for its three crons, and nothing else", () => {
       const toml = readFileSync(resolve(__dirname, "../../wrangler.toml"), "utf8");
       const line = toml.match(/^\s*crons\s*=\s*\[(.*)\]/m);
       expect(line).not.toBeNull();
       const crons = [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-      expect(crons.sort()).toEqual([CDN_CRON, LOOP_CRON].sort());
+      expect(crons.sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON].sort());
     });
 
     it("runs the daily loop only, on a weekday 13:00 cron", async () => {
@@ -2726,19 +2726,22 @@ describe("feedback loop wiring", () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("runs the weekly loop as well on a Monday", async () => {
+    it("runs only the daily loop on the 13:00 cron, Monday included", async () => {
       const env = createEnv();
       await runScheduled(LOOP_CRON, MONDAY, env);
-      expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
+      expect(mockExecuteQuery).toHaveBeenCalled();
+      expect(reportKeys(env)).toEqual([]);
     });
 
-    it("still runs the weekly loop when the daily one fails", async () => {
+    it("runs the weekly loop, and not the daily one, on the Monday 13:30 cron", async () => {
       const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
-      mockExecuteQuery.mockRejectedValueOnce(new Error("daily boom"));
-      await runScheduled(LOOP_CRON, MONDAY, env);
-      expect(err.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("daily run failed"))).toHaveLength(1);
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T13:30:00Z"), env);
       expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
+      const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("weekly run"))).toHaveLength(1);
+      expect(lines.filter((l) => l.includes("daily run"))).toHaveLength(0);
     });
 
     it("logs the run's alertsSent and skipped, as an error when something was skipped", async () => {
@@ -2747,14 +2750,14 @@ describe("feedback loop wiring", () => {
       await runScheduled(LOOP_CRON, TUESDAY, createEnv());
       expect(log.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("alertsSent=[]");
       expect(err).not.toHaveBeenCalled();
-      // Monday's weekly run has no mailer configured, so it skips the email.
-      await runScheduled(LOOP_CRON, MONDAY, createEnv());
+      // The weekly run has no mailer configured, so it skips the email.
+      await runScheduled(WEEKLY_LOOP_CRON, MONDAY, createEnv());
       expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("email: not configured");
     });
 
     it("skips issue sync once, with one line, when the GitHub App is not configured", async () => {
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
-      await runScheduled(LOOP_CRON, MONDAY, createEnv());
+      await runScheduled(WEEKLY_LOOP_CRON, MONDAY, createEnv());
       const weekly = err.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("weekly run"));
       expect(weekly).toHaveLength(1);
       expect(weekly[0].match(/github: not configured/g)).toHaveLength(1);
