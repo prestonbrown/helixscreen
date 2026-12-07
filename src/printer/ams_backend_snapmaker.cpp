@@ -238,9 +238,7 @@ using snapmaker::classify_channel_state;
 
 } // namespace
 
-// ============================================================================
 // Construction
-// ============================================================================
 
 nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::PrinterDiscovery& hw) {
     nlohmann::json objects = nlohmann::json::object();
@@ -335,9 +333,7 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
     spdlog::debug("[AMS Snapmaker] Backend created with {} tools", kNumTools);
 }
 
-// ============================================================================
 // Lifecycle
-// ============================================================================
 
 void AmsBackendSnapmaker::set_discovery(const helix::PrinterDiscovery& discovery) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -432,9 +428,7 @@ void AmsBackendSnapmaker::on_lane_records_read_locked() {
     helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
 }
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 namespace {
 /// What each U1 step projects to, by the phase index classify_channel_state()
@@ -552,9 +546,7 @@ lv_subject_t* AmsBackendSnapmaker::get_operation_step_index_subject(StepOperatio
     return AmsState::instance().get_ams_operation_phase_subject();
 }
 
-// ============================================================================
 // Path Visualization
-// ============================================================================
 
 PathSegment AmsBackendSnapmaker::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -618,9 +610,7 @@ PathSegment AmsBackendSnapmaker::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// ============================================================================
 // Filament Operations
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     auto err = validate_slot_index(slot_index);
@@ -1065,9 +1055,7 @@ AmsError AmsBackendSnapmaker::do_park_active_tool() {
     return execute_gcode("PARK_EXTRUDER");
 }
 
-// ============================================================================
 // Recovery (not supported)
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::recover() {
     return AmsErrorHelper::not_supported("Recover not supported on Snapmaker");
@@ -1091,9 +1079,7 @@ AmsError AmsBackendSnapmaker::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel not supported on Snapmaker");
 }
 
-// ============================================================================
 // Resume Preparation
-// ============================================================================
 
 // NOTE: This method has no caller in tree. No auto-recover-on-pause path
 // consumes it: field testing showed the
@@ -1623,9 +1609,7 @@ void AmsBackendSnapmaker::warn_unloaded_used_heads(const std::string& filename, 
         nullptr, nullptr, FileRead::Footer);
 }
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& info) {
     auto err = validate_slot_index(slot_index);
@@ -1693,9 +1677,7 @@ AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*sl
     return AmsErrorHelper::not_supported("Tool mapping not supported on Snapmaker");
 }
 
-// ============================================================================
 // Bypass (not applicable)
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::enable_bypass() {
     return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
@@ -1705,7 +1687,6 @@ AmsError AmsBackendSnapmaker::disable_bypass() {
     return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
 }
 
-// ============================================================================
 namespace {
 
 /// The tracker fingerprint for one RFID reading, built from exactly the fields
@@ -1764,7 +1745,6 @@ std::optional<helix::ams::SpoolEvidence> evidence_from_fingerprint(const std::st
 } // namespace
 
 // Status Update Handling
-// ============================================================================
 
 void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& delta,
                                                  FrameEffects& fx) {
@@ -3058,9 +3038,7 @@ void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
     }
 }
 
-// ============================================================================
 // Override layering
-// ============================================================================
 
 void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                                                      const helix::ams::SpoolEvidence& observed) {
@@ -3137,9 +3115,7 @@ void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo
     slot.spool_name = tag_product_line(lane_id(slot_index));
 }
 
-// ============================================================================
 // Internal Helpers
-// ============================================================================
 
 std::vector<int> AmsBackendSnapmaker::task_routing(const std::vector<bool>& extruders_used,
                                                    const std::vector<int>& extruder_map) {
@@ -4245,9 +4221,7 @@ AmsBackendSnapmaker::get_endless_spool_capabilities() const {
             .switchable = true};
 }
 
-// ============================================================================
 // Running filament records, persisted per printer
-// ============================================================================
 
 namespace {
 

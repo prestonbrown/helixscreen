@@ -41,9 +41,7 @@
 #include <utility>
 #include <vector>
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 namespace helix {
 
@@ -162,9 +160,7 @@ void AmsBackendToolChanger::set_configured_tool_numbers(
     configured_tool_numbers_ = std::move(numbers);
 }
 
-// ============================================================================
 // Lifecycle Management
-// ============================================================================
 
 AmsError AmsBackendToolChanger::additional_start_checks() {
     if (tool_names_.empty()) {
@@ -368,15 +364,11 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
 
 // stop(), release_subscriptions(), is_running() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // Event System
-// ============================================================================
 
 // set_event_callback() and emit_event() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendToolChanger::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -499,9 +491,7 @@ std::string AmsBackendToolChanger::unload_blocked_reason(int slot_index) const {
     return {};
 }
 
-// ============================================================================
 // Operation Step Bar
-// ============================================================================
 
 namespace {
 
@@ -762,9 +752,7 @@ AmsBackendToolChanger::resolve_step_locked(const std::string& operation, bool mi
     return {};
 }
 
-// ============================================================================
 // Path Visualization
-// ============================================================================
 
 PathTopology AmsBackendToolChanger::get_topology() const {
     return PathTopology::PARALLEL; // Each tool has its own independent path
@@ -862,9 +850,7 @@ PathSegment AmsBackendToolChanger::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// ============================================================================
 // Moonraker Status Update Handling
-// ============================================================================
 
 namespace {
 
@@ -1853,18 +1839,14 @@ int AmsBackendToolChanger::find_slot_for_tool(const std::string& tool_name) cons
     return -1;
 }
 
-// ============================================================================
 // Operations
-// ============================================================================
 
 // NOTE: Must be called while holding mutex_ (accesses system_info_ without lock)
 // check_preconditions() provided by AmsSubscriptionBackend
 
 // execute_gcode() provided by AmsSubscriptionBackend
 
-// ============================================================================
 // Optimistic dispatch + macro-ack resolution (#1183)
-// ============================================================================
 
 uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
     // A newer dispatch supersedes any older one whose ack is still in flight:
@@ -2015,11 +1997,7 @@ AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction 
     return result;
 }
 
-// ============================================================================
-
-// ============================================================================
 // Mount-to-feed
-// ============================================================================
 
 bool AmsBackendToolChanger::needs_mount_to_feed(int /*head*/) const {
     return mounts_to_feed_;
@@ -2995,9 +2973,7 @@ std::string AmsBackendToolChanger::park_gcode() const {
     return tool_commands_.present ? tool_commands_.unselect : std::string("UNSELECT_TOOL");
 }
 
-// ============================================================================
 // Recovery Operations
-// ============================================================================
 
 bool AmsBackendToolChanger::reset_available() const {
     // INITIALIZE_TOOLCHANGER is klipper-toolchanger's; a changer driving its
@@ -3106,9 +3082,7 @@ bool AmsBackendToolChanger::can_cancel_operation() const {
     return feed_run_ && !feed_run_->aborted() && !feed_cancel_after_swap_;
 }
 
-// ============================================================================
 // Configuration Operations
-// ============================================================================
 
 AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& info) {
     std::string physical_tool_name;
@@ -3398,9 +3372,7 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
     return last_error;
 }
 
-// ============================================================================
 // Bypass Mode (Not Applicable)
-// ============================================================================
 
 AmsError AmsBackendToolChanger::enable_bypass() {
     return AmsErrorHelper::not_supported("Bypass mode");
@@ -3414,9 +3386,7 @@ bool AmsBackendToolChanger::is_bypass_active() const {
     return false; // Tool changers never have bypass
 }
 
-// ============================================================================
 // Device Actions
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendToolChanger::get_device_sections() const {
     // A toolhead changer carries its own extruder: only a frame-side feeder, or

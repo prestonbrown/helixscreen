@@ -321,9 +321,7 @@ class AmsBackendMock : public AmsBackend,
     AmsError execute_device_action(const std::string& action_id,
                                    const std::any& value = {}) override;
 
-    // ========================================================================
     // Mock-specific methods (for testing)
-    // ========================================================================
 
     void simulate_error(AmsResult error);
 
