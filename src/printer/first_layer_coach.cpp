@@ -516,6 +516,7 @@ std::vector<Session::StripResult> Session::strips() const {
         } else if (const auto v = core_.value_at(i + 1)) {
             r.printed_microns = to_microns(*v);
             r.candidate = true;
+            r.held = backed_off_strip_ && i > *backed_off_strip_;
         }
         out.push_back(r);
     }

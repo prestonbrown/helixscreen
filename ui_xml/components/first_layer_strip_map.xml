@@ -5,7 +5,8 @@
      (highest offset) at the top, which is the back of the bed. One row per
      strip up to flc_strip_count, each showing its Z offset (flc_strip_offset_N)
      and looking as flc_strip_state_N says: 0 planned, 1 printing (lit), 2 printed,
-     3 backed off (the too-low witness), 4 the strip the judging is on. -->
+     3 backed off (the too-low witness), 4 the strip the judging is on, 5 held:
+     printed after a back-off, at the height the descent stopped at. -->
 <component>
   <styles>
     <style name="strip_planned" bg_opa="0" border_width="1" border_color="#border" text_color="#text_muted"/>
@@ -14,6 +15,7 @@
            bg_color="#card_bg" bg_opa="255" border_width="1" border_color="#border" text_color="#text"/>
     <style name="strip_backed_off"
            bg_color="#warning" bg_opa="60" border_width="1" border_color="#warning" text_color="#warning"/>
+    <style name="strip_held" bg_opa="0" border_width="1" border_color="#warning" text_color="#text_muted"/>
     <style name="strip_judged"
            bg_color="#card_bg" bg_opa="255" border_width="2" border_color="#primary" text_color="#text"/>
   </styles>
@@ -30,6 +32,7 @@
         <bind_style_if_eq name="strip_printed" subject="flc_strip_state_${i}" ref_value="2"/>
         <bind_style_if_eq name="strip_backed_off" subject="flc_strip_state_${i}" ref_value="3"/>
         <bind_style_if_eq name="strip_judged" subject="flc_strip_state_${i}" ref_value="4"/>
+        <bind_style_if_eq name="strip_held" subject="flc_strip_state_${i}" ref_value="5"/>
         <bind_flag_if cond="flc_strip_count le ${i}" flag="hidden"/>
         <!-- No color of its own: it takes the row state's. -->
         <lv_label name="flc_strip_offset_${i}" bind_text="flc_strip_offset_${i}" style_text_font="#font_small"/>

@@ -2165,6 +2165,7 @@
   <translation tag="Firmware restart failed: {}" ru="Ошибка перезапуска прошивки: {}"/>
   <translation tag="Firmware restarting..." ru="Перезапуск прошивки..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" ru="Прошивка сохранила для X значение Y; результат измерения X был отброшен"/>
+  <translation tag="First it heats and homes, about {}" ru="Сначала нагрев и парковка, около {}"/>
   <translation tag="First pull" ru="Первый отвод"/>
   <translation tag="First-Layer Coach" ru="Помощник первого слоя"/>
   <translation tag="First-layer coach" ru="Помощник первого слоя"/>
@@ -2404,6 +2405,7 @@
   <translation tag="Heats the nozzle to {}, above this printer&apos;s {} limit." ru="Нагревает сопло до {}, выше предела этого принтера {}."/>
   <translation tag="Heatsink height" ru="Высота радиатора"/>
   <translation tag="Heightmap and flatness of the active bed mesh" ru="Карта высот и ровность активной сетки стола"/>
+  <translation tag="Held at {}" ru="Удержано на {}"/>
   <translation tag="HelixPrint Plugin" ru="Плагин HelixPrint"/>
   <translation tag="HelixPrint plugin updated." ru="Плагин HelixPrint обновлён."/>
   <translation tag="HelixScreen" ru="HelixScreen"/>
@@ -2511,7 +2513,6 @@
   <translation tag="Hours" ru="Часы"/>
   <translation tag="Hours left" ru="Осталось часов"/>
   <translation tag="How Z-axis movement is displayed" ru="Как отображается движение по оси Z"/>
-  <translation tag="How does your first layer look?" ru="Как выглядит ваш первый слой?"/>
   <translation tag="How far and how fast a lane ejects" ru="Насколько далеко и быстро извлекает канал"/>
   <translation tag="How far filament is pushed back into the box on eject" ru="Насколько далеко филамент задвигается обратно в бокс при извлечении"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
@@ -5932,7 +5933,7 @@
   <translation tag="Toggle toolhead LED for an extruder" ru="Переключить LED печатающей головки для экструдера"/>
   <translation tag="Toggle:" ru="Переключить:"/>
   <translation tag="Too high" ru="Слишком высоко"/>
-  <translation tag="Too high: round lines, not sticking" ru="Слишком высоко: круглые линии, не липнут"/>
+  <translation tag="Too high: lines not sticking" ru="Слишком высоко: не липнет"/>
   <translation tag="Too humid" ru="Слишком влажно"/>
   <translation tag="Too little" ru="Слишком мало"/>
   <translation tag="Too low" ru="Слишком низко"/>
@@ -6455,6 +6456,7 @@
   <translation tag="Your filament system" ru="Ваша система филамента"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ru="В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" ru="Ваши файлы"/>
+  <translation tag="Your first layer today" ru="Ваш первый слой сегодня"/>
   <translation tag="Your icons" ru="Ваши иконки"/>
   <translation tag="Your print keeps running." ru="Печать продолжается."/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ru="Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга."/>

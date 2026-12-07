@@ -2231,6 +2231,7 @@ translations:
   'Firmware restart failed: {}': 'ファームウェア再起動に失敗しました: {}'
   Firmware restarting...: ファームウェア再起動中...
   Firmware saved X = Y's value; the measured X result was discarded: ファームウェアは X の値として Y の値を保存しました。測定された X の結果は破棄されました。
+  First it heats and homes, about {}: まず加熱とホーミング、約 {}
   First pull: '最初の引き抜き'
   First-Layer Coach: 1層目コーチ
   First-layer coach: 1層目コーチ
@@ -2472,6 +2473,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: ノズルを{}に加熱します。このプリンターの上限は{}です。
   Heatsink height: 'ヒートシンクの高さ'
   Heightmap and flatness of the active bed mesh: '有効なベッドメッシュの高さマップと平面度'
+  Held at {}: '{} で保持'
   HelixPrint Plugin: 'HelixPrintプラグイン'
   HelixPrint plugin updated.: 'HelixPrintプラグインを更新しました。'
   HelixScreen: HelixScreen
@@ -2580,7 +2582,6 @@ translations:
   Hours: 時間
   Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
-  How does your first layer look?: 1層目の状態はどうですか？
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
@@ -6111,7 +6112,7 @@ translations:
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
   Too high: 高すぎ
-  'Too high: round lines, not sticking': '高すぎ: 丸い線、定着しない'
+  'Too high: lines not sticking': '高すぎ: 線が定着しない'
   Too humid: 湿度が高すぎます
   Too little: "少なすぎ"
   Too low: 低すぎ
@@ -6620,6 +6621,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。'
   Your files: 'あなたのファイル'
+  Your first layer today: 今日の1層目
   Your icons: 'あなたのアイコン'
   Your print keeps running.: '印刷は続行されます。'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: '印刷開始または終了マクロもLEDを設定しています。マクロと自動LED制御が互いに上書きする可能性があります。'

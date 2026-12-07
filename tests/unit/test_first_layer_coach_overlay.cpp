@@ -127,6 +127,7 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.050", 0) == 0);
     CHECK(overlay.judged_for_test() == 0);
     CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::BackedOff);
+    CHECK(shown_int("flc_strip_state_3") == FirstLayerCoachOverlay::Held);
 
     overlay.judge_step_for_test(1);
     overlay.judge_step_for_test(1);

@@ -332,11 +332,13 @@ void FirstLayerCoachOverlay::refresh_setup() {
     const auto layout = helix::coach::fit_strips(p);
     const auto t = helix::calibration::first_layer_coach_estimate(
         layout ? helix::coach::estimate_print_seconds(p, *layout) : 0);
-    lv_subject_set_string(&time_line_, helix::calibration::time_you_line(
-                                           t.hands_minutes, lv_tr("watch each strip, then judge"))
-                                           .c_str());
-    lv_subject_set_string(&time_sub_, helix::calibration::time_away_line(
-                                          helix::calibration::AwayKind::Runs, t.walk_away_minutes)
+    // In the order they happen: the heat-up and the start macro need nobody, the strips do.
+    lv_subject_set_string(&time_line_,
+                          fmt::format(fmt::runtime(lv_tr("First it heats and homes, about {}")),
+                                      helix::calibration::time_duration_text(t.walk_away_minutes))
+                              .c_str());
+    lv_subject_set_string(&time_sub_, helix::calibration::time_you_line(
+                                          t.hands_minutes, lv_tr("watch each strip, then judge"))
                                           .c_str());
     const Refusal refusal = current_refusal();
     lv_subject_set_int(&can_start_, refusal == Refusal::None ? 1 : 0);
@@ -713,6 +715,8 @@ void FirstLayerCoachOverlay::refresh_map() {
             look = BackedOff;
         } else if (stage_ == RUNNING && i == session_.strip() - 1) {
             look = Printing;
+        } else if (s.held) {
+            look = Held;
         } else if (s.printed_microns) {
             look = Printed;
         }
@@ -721,7 +725,12 @@ void FirstLayerCoachOverlay::refresh_map() {
         // printer's report of it may still be on its way.
         const int shown = look == Printing ? session_.asked_microns()
                                            : s.printed_microns.value_or(s.planned_microns);
-        lv_subject_set_string(&strip_offset_[i], offset_text(shown).c_str());
+        // A held strip says so: two strips at one offset read as the descent
+        // stopping, not as a repeat.
+        lv_subject_set_string(
+            &strip_offset_[i],
+            s.held ? fmt::format(fmt::runtime(lv_tr("Held at {}")), offset_text(shown)).c_str()
+                   : offset_text(shown).c_str());
     }
 }
 

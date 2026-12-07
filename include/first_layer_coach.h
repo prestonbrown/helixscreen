@@ -284,6 +284,8 @@ class Session {
         bool backed_off = false;
         /// It may be picked: it printed, at one offset.
         bool candidate = false;
+        /// It printed after a back-off, at the height the descent stopped at.
+        bool held = false;
     };
     std::vector<StripResult> strips() const;
     /// The lowest-offset strip that may be picked (0-based): with a stopped

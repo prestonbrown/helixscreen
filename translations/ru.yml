@@ -2291,6 +2291,7 @@ translations:
   'Firmware restart failed: {}': 'Ошибка перезапуска прошивки: {}'
   Firmware restarting...: Перезапуск прошивки...
   Firmware saved X = Y's value; the measured X result was discarded: Прошивка сохранила для X значение Y; результат измерения X был отброшен
+  First it heats and homes, about {}: Сначала нагрев и парковка, около {}
   First pull: 'Первый отвод'
   First-Layer Coach: Помощник первого слоя
   First-layer coach: Помощник первого слоя
@@ -2536,6 +2537,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: Нагревает сопло до {}, выше предела этого принтера {}.
   Heatsink height: 'Высота радиатора'
   Heightmap and flatness of the active bed mesh: 'Карта высот и ровность активной сетки стола'
+  Held at {}: Удержано на {}
   HelixPrint Plugin: 'Плагин HelixPrint'
   HelixPrint plugin updated.: 'Плагин HelixPrint обновлён.'
   HelixScreen: HelixScreen
@@ -2644,7 +2646,6 @@ translations:
   Hours: Часы
   Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
-  How does your first layer look?: Как выглядит ваш первый слой?
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
@@ -6199,7 +6200,7 @@ translations:
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
   Too high: Слишком высоко
-  'Too high: round lines, not sticking': 'Слишком высоко: круглые линии, не липнут'
+  'Too high: lines not sticking': 'Слишком высоко: не липнет'
   Too humid: Слишком влажно
   Too little: "Слишком мало"
   Too low: Слишком низко
@@ -6708,6 +6709,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: 'Ваши файлы'
+  Your first layer today: Ваш первый слой сегодня
   Your icons: 'Ваши иконки'
   Your print keeps running.: 'Печать продолжается.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга.'

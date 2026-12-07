@@ -77,6 +77,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
         Printed = 2,
         BackedOff = 3,
         Judged = 4, ///< the strip the judging walk is on
+        Held = 5,   ///< printed after a back-off, at the height the descent stopped at
     };
 
     FirstLayerCoachOverlay();

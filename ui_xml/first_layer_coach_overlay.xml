@@ -32,9 +32,9 @@
       <!-- SETUP                                                        -->
       <!-- ============================================================ -->
       <calibration_intro name="flc_setup"
-                         left_label="Z offset now" right_label="How does your first layer look?"
-                         status_subject="flc_time_line" status_sub_subject="flc_time_sub" primary_name="flc_btn_start"
-                         primary_text="Start" primary_callback="on_flc_start" primary_disabled_cond="flc_can_start eq 0"
+                         left_label="Z offset now" right_label="Your first layer today" status_subject="flc_time_line"
+                         status_sub_subject="flc_time_sub" primary_name="flc_btn_start" primary_text="Start"
+                         primary_callback="on_flc_start" primary_disabled_cond="flc_can_start eq 0"
                          primary_moves_machine="true">
         <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="0"/>
         <lv_obj flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
@@ -58,7 +58,7 @@
             </choice_button>
             <choice_button name="flc_answer_1"
                            subject="flc_answer" value="1" callback="on_flc_answer" user_data="1" look="raised"
-                           variant="outline" text="Too high: round lines, not sticking" long_mode="dots">
+                           variant="outline" text="Too high: lines not sticking" long_mode="dots">
               <style name="answer"/>
             </choice_button>
             <choice_button name="flc_answer_2"

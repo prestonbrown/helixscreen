@@ -2231,6 +2231,7 @@ translations:
   'Firmware restart failed: {}': 'Riavvio firmware fallito: {}'
   Firmware restarting...: Riavvio firmware...
   Firmware saved X = Y's value; the measured X result was discarded: Il firmware ha salvato il valore di Y per X; il risultato misurato di X è stato scartato
+  First it heats and homes, about {}: Prima riscalda ed esegue l'homing, circa {}
   First pull: 'Primo ritiro'
   First-Layer Coach: Coach del primo strato
   First-layer coach: Coach del primo strato
@@ -2472,6 +2473,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: Scalda l'ugello a {}, oltre il limite di {} di questa stampante.
   Heatsink height: 'Altezza del dissipatore'
   Heightmap and flatness of the active bed mesh: 'Mappa delle altezze e planarità della mesh del piano attiva'
+  Held at {}: Mantenuta a {}
   HelixPrint Plugin: 'Plugin HelixPrint'
   HelixPrint plugin updated.: 'Plugin HelixPrint aggiornato.'
   HelixScreen: HelixScreen
@@ -2580,7 +2582,6 @@ translations:
   Hours: Ore
   Hours left: 'Ore rimanenti'
   How Z-axis movement is displayed: Come viene visualizzato il movimento dell'asse Z
-  How does your first layer look?: Com'è il tuo primo strato?
   How far and how fast a lane ejects: "Quanto e quanto velocemente espelle una corsia"
   How far filament is pushed back into the box on eject: "Quanto il filamento viene spinto nella scatola all'espulsione"
   How far filament is pushed back into the box on eject (mm): Quanto il filamento viene spinto indietro nella scatola durante l'espulsione (mm)
@@ -6111,7 +6112,7 @@ translations:
   Toggle toolhead LED for an extruder: 'Alterna il LED della testina per un estrusore'
   'Toggle:': 'Commuta:'
   Too high: Troppo alto
-  'Too high: round lines, not sticking': 'Troppo alto: linee rotonde, non aderiscono'
+  'Too high: lines not sticking': 'Troppo alto: non aderisce'
   Too humid: Troppo umido
   Too little: "Troppo poco"
   Too low: Troppo basso
@@ -6620,6 +6621,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Il file richiede pareti esterne a {0:.0f} mm/s. Nell''ultima Verifica artefatti verticali questa stampante ha vibrato di più a {1:.0f}-{2:.0f} mm/s, il che può lasciare sottili linee verticali sulle pareti lungo X o Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: 'I tuoi file'
+  Your first layer today: Il tuo primo strato oggi
   Your icons: 'Le tue icone'
   Your print keeps running.: 'La stampa continua.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'La macro di inizio o fine stampa imposta anche i LED. Essa e il controllo automatico dei LED potrebbero sovrascriversi a vicenda.'

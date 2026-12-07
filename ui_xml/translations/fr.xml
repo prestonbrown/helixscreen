@@ -2126,6 +2126,7 @@
   <translation tag="Firmware restart failed: {}" fr="Échec du redémarrage firmware : {}"/>
   <translation tag="Firmware restarting..." fr="Redémarrage du firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" fr="Le firmware a enregistré la valeur de Y pour X ; le résultat mesuré de X a été écarté"/>
+  <translation tag="First it heats and homes, about {}" fr="D&apos;abord chauffe et prise d&apos;origine, environ {}"/>
   <translation tag="First pull" fr="Premier retrait"/>
   <translation tag="First-Layer Coach" fr="Coach de première couche"/>
   <translation tag="First-layer coach" fr="Coach de première couche"/>
@@ -2362,6 +2363,7 @@
   <translation tag="Heats the nozzle to {}, above this printer&apos;s {} limit." fr="Chauffe la buse à {}, au-delà de la limite de {} de cette imprimante."/>
   <translation tag="Heatsink height" fr="Hauteur du dissipateur"/>
   <translation tag="Heightmap and flatness of the active bed mesh" fr="Carte des hauteurs et planéité du maillage du plateau actif"/>
+  <translation tag="Held at {}" fr="Maintenue à {}"/>
   <translation tag="HelixPrint Plugin" fr="Plugin HelixPrint"/>
   <translation tag="HelixPrint plugin updated." fr="Plugin HelixPrint mis à jour."/>
   <translation tag="HelixScreen" fr="HelixScreen"/>
@@ -2469,7 +2471,6 @@
   <translation tag="Hours" fr="Heures"/>
   <translation tag="Hours left" fr="Heures restantes"/>
   <translation tag="How Z-axis movement is displayed" fr="Mode d&apos;affichage du mouvement de l&apos;axe Z"/>
-  <translation tag="How does your first layer look?" fr="À quoi ressemble votre première couche ?"/>
   <translation tag="How far and how fast a lane ejects" fr="Distance et vitesse d&apos;éjection d&apos;une voie"/>
   <translation tag="How far filament is pushed back into the box on eject" fr="Distance de recul du filament dans la boîte à l&apos;éjection"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" fr="À quelle distance le filament est repoussé dans la boîte lors de l&apos;éjection (mm)"/>
@@ -5872,7 +5873,7 @@
   <translation tag="Toggle toolhead LED for an extruder" fr="Basculer la LED de la tête d&apos;outil pour un extrudeur"/>
   <translation tag="Toggle:" fr="Basculer :"/>
   <translation tag="Too high" fr="Trop haut"/>
-  <translation tag="Too high: round lines, not sticking" fr="Trop haut : lignes rondes, n&apos;accrochent pas"/>
+  <translation tag="Too high: lines not sticking" fr="Trop haut : n&apos;accroche pas"/>
   <translation tag="Too humid" fr="Trop humide"/>
   <translation tag="Too little" fr="Trop peu"/>
   <translation tag="Too low" fr="Trop bas"/>
@@ -6395,6 +6396,7 @@
   <translation tag="Your filament system" fr="Votre système de filament"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." fr="Votre fichier demande des parois externes à {0:.0f} mm/s. Lors de sa dernière Vérification des artefacts verticaux, cette imprimante a le plus vibré à {1:.0f}-{2:.0f} mm/s, ce qui peut imprimer de fines lignes verticales sur les parois le long de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" fr="Vos fichiers"/>
+  <translation tag="Your first layer today" fr="Votre première couche aujourd&apos;hui"/>
   <translation tag="Your icons" fr="Vos icônes"/>
   <translation tag="Your print keeps running." fr="Votre impression continue."/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." fr="Votre macro de début ou de fin d&apos;impression contrôle aussi les LED. Elle et le contrôle automatique des LED peuvent s&apos;annuler mutuellement."/>

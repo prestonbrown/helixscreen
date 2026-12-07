@@ -174,6 +174,10 @@ TEST_CASE("backing up one step stops the descent at the previous strip's offset"
     CHECK_FALSE(strips[3].candidate);
     CHECK(*strips[3].printed_microns == -150);
     CHECK(*strips[4].printed_microns == -100);
+    // The strips after the back-off printed where the descent stopped.
+    CHECK(strips[4].held);
+    CHECK(strips[5].held);
+    CHECK_FALSE(strips[2].held);
     REQUIRE(rig.session.lowest_candidate());
     CHECK(*rig.session.lowest_candidate() == 2);
 

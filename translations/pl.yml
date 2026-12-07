@@ -2302,6 +2302,7 @@ translations:
   'Firmware restart failed: {}': 'Restart firmware nieudany: {}'
   Firmware restarting...: Restart firmware...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware zapisał dla X wartość Y; zmierzony wynik X odrzucono
+  First it heats and homes, about {}: Najpierw grzanie i bazowanie, około {}
   First pull: 'Pierwsze wycofanie'
   First-Layer Coach: Trener pierwszej warstwy
   First-layer coach: Trener pierwszej warstwy
@@ -2553,6 +2554,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: Grzeje dyszę do {}, powyżej limitu tej drukarki {}.
   Heatsink height: 'Wysokość radiatora'
   Heightmap and flatness of the active bed mesh: Mapa wysokości i płaskość aktywnej siatki stołu
+  Held at {}: Utrzymane na {}
   HelixPrint Plugin: Wtyczka HelixPrint
   HelixPrint plugin updated.: Zaktualizowano wtyczkę HelixPrint.
   HelixScreen: HelixScreen
@@ -2661,7 +2663,6 @@ translations:
   Hours: Godziny
   Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
-  How does your first layer look?: Jak wygląda twoja pierwsza warstwa?
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
@@ -6298,7 +6299,7 @@ translations:
   Toggle toolhead LED for an extruder: Przełącz LED głowicy dla ekstrudera
   'Toggle:': 'Przełącz:'
   Too high: Za wysoko
-  'Too high: round lines, not sticking': 'Za wysoko: okrągłe linie, nie trzymają się'
+  'Too high: lines not sticking': 'Za wysoko: linie nie trzymają'
   Too humid: Za wilgotno
   Too little: Za mało
   Too low: Za nisko
@@ -6821,6 +6822,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Plik ustawia ściany zewnętrzne na {0:.0f} mm/s. W ostatnim teście pionowych artefaktów ta drukarka drgała najmocniej przy {1:.0f}-{2:.0f} mm/s, co może dawać drobne pionowe linie na ścianach wzdłuż X lub Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: Twoje pliki
+  Your first layer today: Twoja pierwsza warstwa dziś
   Your icons: 'Twoje ikony'
   Your print keeps running.: 'Wydruk trwa dalej.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać.

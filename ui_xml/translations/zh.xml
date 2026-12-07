@@ -2120,6 +2120,7 @@
   <translation tag="Firmware restart failed: {}" zh="固件重启失败: {}"/>
   <translation tag="Firmware restarting..." zh="固件重启中..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" zh="固件将 X 轴保存为 Y 轴的值；实测的 X 轴结果已被丢弃"/>
+  <translation tag="First it heats and homes, about {}" zh="先加热并归零，约 {}"/>
   <translation tag="First pull" zh="首次回抽"/>
   <translation tag="First-Layer Coach" zh="首层教练"/>
   <translation tag="First-layer coach" zh="首层教练"/>
@@ -2356,6 +2357,7 @@
   <translation tag="Heats the nozzle to {}, above this printer&apos;s {} limit." zh="将喷嘴加热到 {}，超过此打印机 {} 的上限。"/>
   <translation tag="Heatsink height" zh="散热器高度"/>
   <translation tag="Heightmap and flatness of the active bed mesh" zh="当前热床网格的高度图和平整度"/>
+  <translation tag="Held at {}" zh="保持在 {}"/>
   <translation tag="HelixPrint Plugin" zh="HelixPrint 插件"/>
   <translation tag="HelixPrint plugin updated." zh="HelixPrint 插件已更新。"/>
   <translation tag="HelixScreen" zh="HelixScreen"/>
@@ -2463,7 +2465,6 @@
   <translation tag="Hours" zh="小时"/>
   <translation tag="Hours left" zh="剩余小时"/>
   <translation tag="How Z-axis movement is displayed" zh="Z 轴移动的显示方式"/>
-  <translation tag="How does your first layer look?" zh="你的首层看起来怎么样？"/>
   <translation tag="How far and how fast a lane ejects" zh="料道弹出的距离和速度"/>
   <translation tag="How far filament is pushed back into the box on eject" zh="弹出时耗材被推回料盒的距离"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="弹出时耗材被推回料盒的距离（mm）"/>
@@ -5866,7 +5867,7 @@
   <translation tag="Toggle toolhead LED for an extruder" zh="切换某个挤出机的工具头 LED"/>
   <translation tag="Toggle:" zh="切换:"/>
   <translation tag="Too high" zh="太高"/>
-  <translation tag="Too high: round lines, not sticking" zh="太高：线条圆、不粘"/>
+  <translation tag="Too high: lines not sticking" zh="太高：线条不粘"/>
   <translation tag="Too humid" zh="湿度过高"/>
   <translation tag="Too little" zh="太少"/>
   <translation tag="Too low" zh="太低"/>
@@ -6389,6 +6390,7 @@
   <translation tag="Your filament system" zh="您的耗材系统"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." zh="您的文件要求外墙速度为 {0:.0f} mm/s。此打印机在上次垂直纹路检查中于 {1:.0f}-{2:.0f} mm/s 抖动最强，这可能会在沿 X 或 Y 的墙面上印出细小的竖线。{3}（Orca: Outer wall speed; PrusaSlicer: External perimeters）。"/>
   <translation tag="Your files" zh="您的文件"/>
+  <translation tag="Your first layer today" zh="今天的首层"/>
   <translation tag="Your icons" zh="您的图标"/>
   <translation tag="Your print keeps running." zh="打印将继续进行。"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." zh="您的打印开始或结束宏也会设置 LED。它与自动 LED 控制可能会互相覆盖。"/>

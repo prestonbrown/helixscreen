@@ -2222,6 +2222,7 @@ translations:
   'Firmware restart failed: {}': 'Firmware restart failed: {}'
   Firmware restarting...: Firmware restarting...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware saved X = Y's value; the measured X result was discarded
+  First it heats and homes, about {}: First it heats and homes, about {}
   First pull: First pull
   First-Layer Coach: First-Layer Coach
   First-layer coach: First-layer coach
@@ -2461,6 +2462,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: Heats the nozzle to {}, above this printer's {} limit.
   Heatsink height: Heatsink height
   Heightmap and flatness of the active bed mesh: Heightmap and flatness of the active bed mesh
+  Held at {}: Held at {}
   HelixPrint Plugin: HelixPrint Plugin
   HelixPrint plugin updated.: 'HelixPrint plugin updated.'
   HelixScreen: HelixScreen
@@ -2569,7 +2571,6 @@ translations:
   Hours: Hours
   Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
-  How does your first layer look?: How does your first layer look?
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
   How far filament is pushed back into the box on eject (mm): How far filament is pushed back into the box on eject (mm)
@@ -6072,7 +6073,7 @@ translations:
   Toggle toolhead LED for an extruder: Toggle toolhead LED for an extruder
   'Toggle:': 'Toggle:'
   Too high: Too high
-  'Too high: round lines, not sticking': 'Too high: round lines, not sticking'
+  'Too high: lines not sticking': 'Too high: lines not sticking'
   Too humid: Too humid
   Too little: Too little
   Too low: Too low
@@ -6587,6 +6588,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: Your files
+  Your first layer today: Your first layer today
   Your icons: Your icons
   Your print keeps running.: Your print keeps running.
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.

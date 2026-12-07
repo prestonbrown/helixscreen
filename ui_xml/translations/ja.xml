@@ -2120,6 +2120,7 @@
   <translation tag="Firmware restart failed: {}" ja="ファームウェア再起動に失敗しました: {}"/>
   <translation tag="Firmware restarting..." ja="ファームウェア再起動中..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" ja="ファームウェアは X の値として Y の値を保存しました。測定された X の結果は破棄されました。"/>
+  <translation tag="First it heats and homes, about {}" ja="まず加熱とホーミング、約 {}"/>
   <translation tag="First pull" ja="最初の引き抜き"/>
   <translation tag="First-Layer Coach" ja="1層目コーチ"/>
   <translation tag="First-layer coach" ja="1層目コーチ"/>
@@ -2356,6 +2357,7 @@
   <translation tag="Heats the nozzle to {}, above this printer&apos;s {} limit." ja="ノズルを{}に加熱します。このプリンターの上限は{}です。"/>
   <translation tag="Heatsink height" ja="ヒートシンクの高さ"/>
   <translation tag="Heightmap and flatness of the active bed mesh" ja="有効なベッドメッシュの高さマップと平面度"/>
+  <translation tag="Held at {}" ja="{} で保持"/>
   <translation tag="HelixPrint Plugin" ja="HelixPrintプラグイン"/>
   <translation tag="HelixPrint plugin updated." ja="HelixPrintプラグインを更新しました。"/>
   <translation tag="HelixScreen" ja="HelixScreen"/>
@@ -2463,7 +2465,6 @@
   <translation tag="Hours" ja="時間"/>
   <translation tag="Hours left" ja="残り時間"/>
   <translation tag="How Z-axis movement is displayed" ja="Z軸の移動表示方法"/>
-  <translation tag="How does your first layer look?" ja="1層目の状態はどうですか？"/>
   <translation tag="How far and how fast a lane ejects" ja="レーンの取り出し距離と速度"/>
   <translation tag="How far filament is pushed back into the box on eject" ja="取り出し時にフィラメントをボックスへ押し戻す距離"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
@@ -5866,7 +5867,7 @@
   <translation tag="Toggle toolhead LED for an extruder" ja="エクストルーダーのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle:" ja="切り替え:"/>
   <translation tag="Too high" ja="高すぎ"/>
-  <translation tag="Too high: round lines, not sticking" ja="高すぎ: 丸い線、定着しない"/>
+  <translation tag="Too high: lines not sticking" ja="高すぎ: 線が定着しない"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
   <translation tag="Too little" ja="少なすぎ"/>
   <translation tag="Too low" ja="低すぎ"/>
@@ -6389,6 +6390,7 @@
   <translation tag="Your filament system" ja="フィラメントシステム"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ja="このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。"/>
   <translation tag="Your files" ja="あなたのファイル"/>
+  <translation tag="Your first layer today" ja="今日の1層目"/>
   <translation tag="Your icons" ja="あなたのアイコン"/>
   <translation tag="Your print keeps running." ja="印刷は続行されます。"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ja="印刷開始または終了マクロもLEDを設定しています。マクロと自動LED制御が互いに上書きする可能性があります。"/>
