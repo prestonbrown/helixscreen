@@ -1,0 +1,278 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "first_layer_coach.h"
+#include "z_offset_utils.h"
+
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix::coach;
+using helix::zoffset::save_timing;
+using helix::zoffset::SaveRoute;
+using helix::zoffset::SaveTiming;
+
+namespace {
+
+struct Rig {
+    std::vector<Session::Adjustment> sent;
+    Session session{[this](const Session::Adjustment& a) { sent.push_back(a); }};
+
+    /// A strip marker arrives and the printer reports what was asked.
+    void strip_and_echo(int strip) {
+        REQUIRE(session.on_gcode_response("echo: helix_coach:strip=" + std::to_string(strip) + "/" +
+                                          std::to_string(session.pass().relative_microns.size())));
+        session.on_offset_reported(session.asked_microns());
+    }
+    std::vector<int> deltas() const {
+        std::vector<int> out;
+        for (const auto& a : sent) {
+            out.push_back(a.delta_microns);
+        }
+        return out;
+    }
+};
+
+} // namespace
+
+TEST_CASE("each starting answer prints its pass highest first", "[first_layer_coach]") {
+    CHECK(pass_for(Answer::AboutRight).relative_microns ==
+          std::vector<int>{50, 25, 0, -25, -50, -75});
+    CHECK(pass_for(Answer::TooHigh).relative_microns ==
+          std::vector<int>{0, -50, -100, -150, -200, -250});
+    CHECK(pass_for(Answer::TooLow).relative_microns == std::vector<int>{250, 200, 150, 100, 50, 0});
+    CHECK(pass_for(Answer::NotSure).relative_microns ==
+          std::vector<int>{200, 120, 40, -40, -120, -200});
+}
+
+TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits",
+          "[first_layer_coach]") {
+    // The Z axis lets the offset go no lower than -0.10: the bottom strips
+    // collapse onto that floor and print once.
+    const Pass low = clamp_pass(pass_for(Answer::TooHigh), 0, OffsetLimits{-100, std::nullopt});
+    CHECK(low.relative_microns == std::vector<int>{0, -50, -100});
+
+    // A wider pass than the drop limit allows stops at start - 0.25.
+    Pass wide{100, {100, 0, -100, -200, -300, -400}};
+    CHECK(clamp_pass(wide, 500, {}).relative_microns == std::vector<int>{100, 0, -100, -200, -250});
+
+    // The ceiling caps the strips from above.
+    CHECK(
+        clamp_pass(pass_for(Answer::TooLow), 0, OffsetLimits{std::nullopt, 120}).relative_microns ==
+        std::vector<int>{120, 100, 50, 0});
+
+    // Limits that leave no room give no strips.
+    CHECK(clamp_pass(pass_for(Answer::TooLow), 0, OffsetLimits{300, 100}).relative_microns.empty());
+}
+
+TEST_CASE("refining offers a fine pass, a shift at either end, or nothing", "[first_layer_coach]") {
+    const Pass coarse = pass_for(Answer::TooHigh);
+    const Refinement fine = refine(coarse, 2);
+    CHECK(fine.kind == NextPass::Fine);
+    CHECK(fine.pass.relative_microns == pass_for(Answer::AboutRight).relative_microns);
+
+    const Refinement down = refine(coarse, 5);
+    CHECK(down.kind == NextPass::ShiftDown);
+    CHECK(down.pass.relative_microns == std::vector<int>{50, 0, -50, -100, -150, -200});
+
+    const Refinement up = refine(pass_for(Answer::AboutRight), 0);
+    CHECK(up.kind == NextPass::ShiftUp);
+    CHECK(up.pass.relative_microns == std::vector<int>{100, 75, 50, 25, 0, -25});
+
+    CHECK(refine(pass_for(Answer::AboutRight), 3).kind == NextPass::None);
+}
+
+TEST_CASE("strip markers round-trip through the response stream", "[first_layer_coach]") {
+    CHECK(strip_marker_gcode(2, 6) == "RESPOND MSG=helix_coach:strip=2/6");
+    const auto strip = parse_marker("echo: helix_coach:strip=2/6");
+    REQUIRE(strip);
+    CHECK(strip->kind == Marker::Kind::Strip);
+    CHECK(strip->strip == 2);
+    CHECK(strip->count == 6);
+    const auto done = parse_marker("echo: helix_coach:done");
+    REQUIRE(done);
+    CHECK(done->kind == Marker::Kind::Done);
+    CHECK(parse_marker("// helix_coach:strip=1/6"));
+
+    CHECK_FALSE(parse_marker("echo: helix_coach:strip=7/6"));
+    CHECK_FALSE(parse_marker("echo: helix_coach:strip=2"));
+    CHECK_FALSE(parse_marker("echo: other:strip=2/6"));
+    CHECK_FALSE(parse_marker("// Layer 2/6"));
+}
+
+TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach]") {
+    Rig rig;
+    CHECK_FALSE(rig.session.start(pass_for(Answer::TooHigh), std::nullopt));
+    CHECK(rig.session.state() == Session::State::Idle);
+    CHECK(start_refusal(std::nullopt, true, true) == Refusal::OffsetUnknown);
+    CHECK(start_refusal(-120, false, true) == Refusal::NoRespond);
+    CHECK(start_refusal(-120, true, false) == Refusal::NoRoom);
+    CHECK(start_refusal(-120, true, true) == Refusal::None);
+}
+
+TEST_CASE("each strip marker sends the step to its offset as a relative delta",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::NotSure), -100));
+    rig.session.on_print_started();
+    CHECK(rig.sent.empty()); // nothing until the first strip
+    for (int s = 1; s <= 3; ++s) {
+        rig.strip_and_echo(s);
+    }
+    CHECK(rig.deltas() == std::vector<int>{200, -80, -80});
+    CHECK(rig.sent.back().target_microns == -60);
+    CHECK(*rig.session.next_change_microns() == -80);
+
+    // Taps faster than the reports still add up from what was asked.
+    REQUIRE(rig.session.on_gcode_response("echo: helix_coach:strip=4/6"));
+    REQUIRE(rig.session.on_gcode_response("echo: helix_coach:strip=5/6"));
+    CHECK(rig.sent.back().target_microns == -220);
+    CHECK(rig.sent.back().delta_microns == -80);
+}
+
+TEST_CASE("a start macro's offset becomes the run's start", "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    rig.session.on_print_started();
+    rig.session.on_offset_reported(-150); // PRINT_START applied a material offset
+    CHECK(rig.session.start_microns() == -150);
+    rig.strip_and_echo(1);
+    rig.strip_and_echo(2);
+    CHECK(rig.sent.back().target_microns == -200);
+    rig.session.abandon();
+    CHECK(rig.sent.back().target_microns == -150);
+}
+
+TEST_CASE("backing up one step stops the descent at the previous strip's offset",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    rig.session.on_print_started();
+    for (int s = 1; s <= 4; ++s) {
+        rig.strip_and_echo(s);
+    }
+    REQUIRE(rig.session.asked_microns() == -150);
+    REQUIRE(rig.session.back_up_one_step());
+    CHECK(rig.sent.back().delta_microns == 50);
+    CHECK(rig.session.mode() == Session::Mode::Manual);
+    rig.session.on_offset_reported(-100);
+
+    // The rest of the strips print at that height.
+    const size_t n = rig.sent.size();
+    rig.strip_and_echo(5);
+    rig.strip_and_echo(6);
+    CHECK(rig.sent.size() == n);
+    CHECK_FALSE(rig.session.next_change_microns());
+
+    rig.session.on_gcode_response("echo: helix_coach:done");
+    rig.session.on_print_ended();
+    REQUIRE(rig.session.state() == Session::State::Picking);
+    const auto strips = rig.session.strips();
+    CHECK(strips[3].backed_off);
+    CHECK_FALSE(strips[3].candidate);
+    CHECK(*strips[3].printed_microns == -150);
+    CHECK(*strips[4].printed_microns == -100);
+    REQUIRE(rig.session.lowest_candidate());
+    CHECK(*rig.session.lowest_candidate() == 2);
+
+    CHECK_FALSE(rig.session.pick_strip(3));
+    REQUIRE(rig.session.pick_strip(1));
+    CHECK(*rig.session.result_microns() == -50);
+    CHECK(rig.sent.back().target_microns == -50);
+}
+
+TEST_CASE("back to start height returns to the start and never lowers the nozzle",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    rig.session.on_print_started();
+    for (int s = 1; s <= 3; ++s) {
+        rig.strip_and_echo(s);
+    }
+    REQUIRE(rig.session.back_to_start());
+    CHECK(rig.sent.back().target_microns == 0);
+    CHECK(rig.sent.back().delta_microns == 100);
+
+    SECTION("a pass from above holds where it is instead of dropping to the start") {
+        Rig above;
+        REQUIRE(above.session.start(pass_for(Answer::TooLow), 0));
+        above.session.on_print_started();
+        above.strip_and_echo(1);
+        above.strip_and_echo(2);
+        const size_t n = above.sent.size();
+        REQUIRE(above.session.back_to_start());
+        CHECK(above.sent.size() == n);
+        CHECK(above.session.asked_microns() == 200);
+        above.strip_and_echo(3);
+        CHECK(above.sent.size() == n);
+    }
+}
+
+TEST_CASE("abandoning restores the start offset; back-offs outside the print do nothing",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::AboutRight), 80));
+    CHECK_FALSE(rig.session.back_up_one_step());
+    rig.session.on_print_started();
+    rig.strip_and_echo(1);
+    rig.strip_and_echo(2);
+    rig.session.abandon();
+    CHECK(rig.session.state() == Session::State::Idle);
+    CHECK(rig.sent.back().target_microns == 80);
+    CHECK(rig.sent.back().delta_microns == -25);
+    CHECK_FALSE(rig.session.back_to_start());
+}
+
+TEST_CASE("the strips fit the time budget inside the printable area", "[first_layer_coach]") {
+    PrintParams p;
+    p.area = {0.0f, 350.0f, 0.0f, 350.0f};
+    const auto layout = fit_strips(p);
+    REQUIRE(layout);
+    REQUIRE(layout->strips.size() == 6);
+    const int est = estimate_print_seconds(p, *layout);
+    CHECK(est <= kBudgetSeconds);
+    CHECK(est >= 10 * 60);
+    // Strip 0 at the back, the last nearest the user; centred on the bed.
+    CHECK(layout->strips[0].y_min > layout->strips[5].y_max);
+    CHECK((layout->strips[0].x_min + layout->strips[0].x_max) / 2.0f == Catch::Approx(175.0f));
+    CHECK(layout->strips[5].y_min > 175.0f - 350.0f / 3.0f);
+
+    SECTION("a bed too small for strips worth judging refuses") {
+        PrintParams tiny;
+        tiny.area = {0.0f, 60.0f, 0.0f, 60.0f};
+        CHECK_FALSE(fit_strips(tiny));
+    }
+}
+
+TEST_CASE("the coach print marks every strip and sets no offset", "[first_layer_coach]") {
+    PrintParams p;
+    p.macros.start = "PRINT_START";
+    p.macros.end = "PRINT_END";
+    const auto layout = fit_strips(p);
+    REQUIRE(layout);
+    const std::string g = generate_gcode(p, *layout);
+    CHECK(g.find("SET_GCODE_OFFSET") == std::string::npos);
+    CHECK(g.find("PRINT_START") < g.find(strip_marker_gcode(1, 6)));
+    size_t at = 0;
+    for (int s = 1; s <= 6; ++s) {
+        const size_t marker = g.find(strip_marker_gcode(s, 6), at);
+        REQUIRE(marker != std::string::npos);
+        // The settle window sits between the marker and the strip's first extrusion.
+        const size_t settle = g.find("M400", marker);
+        CHECK(settle < g.find(" E", g.find("G1 Z0.200", marker)));
+        at = marker;
+    }
+    CHECK(g.find(done_marker_gcode()) > at);
+    CHECK(g.find("PRINT_END") > g.find(done_marker_gcode()));
+    CHECK(helix::tuning::is_tuner_print(upload_filename()));
+}
+
+TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_coach]") {
+    CHECK(save_timing(SaveRoute::MachineWide, true) == SaveTiming::AfterPrint);
+    CHECK(save_timing(SaveRoute::MachineWide, false) == SaveTiming::Now);
+    CHECK(save_timing(SaveRoute::Refused, false) == SaveTiming::AfterPrint);
+    CHECK(save_timing(SaveRoute::PerMaterial, true) == SaveTiming::Now);
+    CHECK(save_timing(SaveRoute::None, false) == SaveTiming::Nothing);
+}
