@@ -384,9 +384,9 @@ src/ui/calibration/ui_calibration_result.cpp  # its result pages are on screens 
 src/ui/calibration/ui_calibration_time.cpp  # its time lines are on screens outside the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pa.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_overlay_pa_tuning.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_overlay_first_layer_coach.cpp  # not in the v1 Core+AMS cut
 src/printer/pa_nonlinear_tuning.cpp  # only the PA tuning overlay uses it
 src/printer/pa_tower_plan.cpp  # only the PA tuning overlays use it
-src/printer/first_layer_coach.cpp  # only the First-Layer Coach uses it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_overlay_pa_nonlinear.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_pa_tower.cpp  # only the PA tuning overlays draw it; not in the v1 Core+AMS cut
 src/ui/calibration/pa_tower_start.cpp  # only the PA tuners use it

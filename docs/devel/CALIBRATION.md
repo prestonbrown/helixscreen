@@ -84,7 +84,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
     {StepKind::Heaters, "heaters", TR_NOOP("Heaters"), Tier::Recommended, 10,
      true, false, false, false, kPrereqBuildPlate},
     // ... bed_mesh, input_shaper, pressure_advance, belt_compare, bed_screws,
-    // tool_offsets, vertical_artifact, pa_tuning, vibration_check, tip_forming
+    // tool_offsets, vertical_artifact, pa_tuning, first_layer_coach, vibration_check,
+    // tip_forming
 }};
 ```
 
@@ -105,6 +106,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `tool_offsets` | Tool offsets | Recommended | `HasToolOffsetCal` |
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |
 | `pa_tuning` | Pressure advance tuning | OnRequest | always |
+| `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]` |
 | `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` |
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 

@@ -351,6 +351,7 @@ translations:
   Aborting AFC operation...: Cancelando operación AFC...
   Aborting...: Cancelando...
   About: Acerca de
+  About right: Más o menos bien
   About {} min. You are needed for the first {} min.: 'Unos {} min. Te necesitamos los primeros {} min.'
   Above target: Por encima del objetivo
   Accel to Decel: Acel a Desacel
@@ -516,6 +517,7 @@ translations:
   : 'Aplicado a {}. Klipper lo olvida al reiniciar: introduce {} como Pressure Advance en el perfil de filamento de tu laminador o guárdalo en la bobina.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Aplicado a {}. Klipper olvida el valor al reiniciar: guarda {} en la configuración, introdúcelo como Pressure advance en el perfil de filamento de tu slicer o guárdalo en la bobina."
+  'Applied: the next print uses it. Save it to keep it after a restart.': 'Aplicado: la próxima impresión lo usa. Guárdalo para conservarlo tras un reinicio.'
   Applies after the next Klipper restart: "Se aplica tras el próximo reinicio de Klipper"
   Applies to: Se aplica a
   Apply: Aplicar
@@ -607,6 +609,8 @@ translations:
   BLUETOOTH PRINTERS: IMPRESORAS BLUETOOTH
   BLUETOOTH SCANNERS: ESCÁNERES BLUETOOTH
   Back: Volver
+  Back to start height: Volver a la altura inicial
+  Back up one step: Subir un paso
   'Backtrace: {} frames': 'Traza inversa: {} marcos'
   Backup Feeder: Alimentador de reserva
   Backup Gate: Gate de reserva
@@ -697,6 +701,7 @@ translations:
   Big steps first, then 0.01.: "Primero pasos grandes, luego 0.01."
   Big steps first, then 0.01. Never force the nozzle into the bed.: "Primero pasos grandes, luego 0.01. Nunca fuerces la boquilla contra la cama."
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Pasos grandes hasta que el papel roce por primera vez, luego 0.01. Nunca fuerces la boquilla contra la cama."
+  'Big steps: keep a finger on Back up one step.': 'Pasos grandes: ten un dedo en «Subir un paso».'
   Black: Negro
   Blade change and parking: 'Cambio de cuchilla y aparcamiento'
   Blob: 'Gota'
@@ -1160,6 +1165,7 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Despeja la cama y la boquilla, y reinicia el firmware.
   Clear the bed and the nozzle, then try again.: Despeja la cama y la boquilla, e inténtalo de nuevo.
   "Clear the bed first.": "Despeja la cama primero."
+  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Despeja la cama. Quédate junto a la impresora y observa cada tira mientras se imprime: puedes retroceder en cualquier momento.'
   Clear the clog in head T{1} (a cold pull works), then resume.: Elimina la obstrucción del cabezal T{1} (una extracción en frío funciona) y reanuda.
   Clear the extruder?: '¿Vaciar el extrusor?'
   Clear the nozzle and the part, then restart the firmware.: Despeja la boquilla y la pieza, y reinicia el firmware.
@@ -2210,6 +2216,7 @@ translations:
   Fine Inner: Fino interior
   Fine Outer: Fino exterior
   Fine-tune: "Ajuste fino"
+  Fine-tune it: Afinarlo
   Finish: Finalizar
   Finish or cancel the print before loading, unloading, or changing filament: Termine o cancele la impresión antes de cargar, descargar o cambiar el filamento
   Finish or cancel the print first: Termine o cancele la impresión primero
@@ -2225,6 +2232,8 @@ translations:
   Firmware restarting...: Reiniciando firmware...
   Firmware saved X = Y's value; the measured X result was discarded: El firmware guardó el valor de Y para X; el resultado medido de X se descartó
   First pull: 'Primer tirón'
+  First-Layer Coach: Asistente de primera capa
+  First-layer coach: Asistente de primera capa
   Fit how the part fan cools the nozzle: Ajustar cómo el ventilador de pieza enfría la boquilla
   Fit the heater model with the part fan off: Ajustar el modelo del calentador con el ventilador de pieza apagado
   Fit the induction heater's safety model: Ajustar el modelo de seguridad del calentador de inducción
@@ -2239,6 +2248,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flat, lines fused, smooth: Plana, líneas fusionadas, lisa
   Flip: Voltear
   Flip Clock: Reloj de paletas
   Flip the spools: Dar la vuelta a las bobinas
@@ -2499,6 +2509,7 @@ translations:
   Hold to stop: Mantén pulsado para detener
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Sujete {} completamente en el cabezal. El cierre se bloquea y pasa a ser la herramienta montada.
   Holding nozzle at {} to purge previous filament.: Manteniendo la boquilla a {} para purgar el filamento anterior.
+  'Holding {}: the rest print at this height': 'Manteniendo {}: el resto se imprime a esta altura'
   Holds temperature better when the fan changes · +3 min: Mantiene mejor la temperatura cuando cambia el ventilador · +3 min
   Home: Inicio
   Home & Continue: Referenciar y continuar
@@ -2569,6 +2580,7 @@ translations:
   Hours: Horas
   Hours left: 'Horas restantes'
   How Z-axis movement is displayed: Cómo se muestra el movimiento del eje Z
+  How does your first layer look?: ¿Cómo se ve tu primera capa?
   How far and how fast a lane ejects: "Cuánto y qué tan rápido expulsa un carril"
   How far filament is pushed back into the box on eject: "Cuánto se empuja el filamento de vuelta a la caja al expulsar"
   How far filament is pushed back into the box on eject (mm): Cuánto se empuja el filamento de vuelta a la caja al expulsar (mm)
@@ -2894,6 +2906,7 @@ translations:
   Last print canceled: Última impresión cancelada
   Last print failed: Última impresión fallida
   Last run {}: "Última ejecución {}"
+  Last strip: Última tira
   Last tuned {}: 'Último ajuste: {}'
   Later: Más Tarde
   Layer: Capa
@@ -3395,6 +3408,8 @@ translations:
   Next Zone: "Siguiente zona"
   Next Zone (~{} min): "Sig. zona (~{} min)"
   Next Layer: 'Siguiente capa'
+  'Next strip: {} higher': 'Siguiente tira: {} más alta'
+  'Next strip: {} lower': 'Siguiente tira: {} más baja'
   Next {} in {:.1f} mm: "Siguiente {} en {:.1f} mm"
   Next, review the results and save them once: Después, revisa los resultados y guárdalos una vez
   Next, see what finished and why the rest did not: "Ahora, mira qué terminó y por qué el resto no"
@@ -3585,6 +3600,7 @@ translations:
   Not in your spools? Set it up: ¿No está en tus bobinas? Configúralo
   Not loaded by its feeder: 'No cargado por su alimentador'
   Not now: Ahora no
+  Not sure: No estoy seguro
   Not turned: 'Sin girar'
   Not run: 'No ejecutado'
   'Not saved: {}. Try again.': "No guardado: {}. Inténtalo de nuevo."
@@ -4077,6 +4093,7 @@ translations:
   Print setup failed: Falló la preparación de la impresión
   'Print setup failed: internal error': 'Falló la preparación de la impresión: error interno'
   Print status: Estado de impresión
+  Print the first-layer test?: ¿Imprimir la prueba de primera capa?
   Print the test tower?: ¿Imprimir la torre de prueba?
   Print timed out waiting for completion: La impresión agotó el tiempo de espera de finalización
   'Printed %d time': 'Impreso %d vez'
@@ -4556,6 +4573,7 @@ translations:
   Review your configuration below, then click Finish to save: Revisa tu configuración abajo, luego toca Finalizar para guardar
   Rewinding: Rebobinando
   Ribs mean the cooling strokes run too low, or too much was rammed.: 'Las estrías indican que las carreras de enfriamiento van demasiado bajas o que se compactó demasiado.'
+  Ridges, rough, see-through: Crestas, rugosa, transparente
   Right: 'Derecha'
   Right belt: "Correa derecha"
   'Role:': 'Rol:'
@@ -4563,6 +4581,7 @@ translations:
   Rotating tips for using your printer: Consejos rotativos para tu impresora
   Rotation: Rotación
   'Rotation: %d° - %ds remaining (or wait to retry)': 'Rotación: %d° - %ds restantes (o espere para reintentar)'
+  Round lines with gaps; peels off: Líneas redondas con huecos; se despega
   Round {}: "Ronda {}"
   Rounded: Redondeado
   Run: Ejecutar
@@ -4577,6 +4596,7 @@ translations:
   Run a Klipper macro when preheating this material: Ejecutar un macro de Klipper al precalentar este material
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Haz una calibración de malla de cama y guárdala, o corrige el nombre del perfil en el G-code de inicio.
   Run a cold pull or replace the nozzle: Realice una extracción en frío o sustituya la boquilla
+  Run a fingernail across the strip and look at it closely, then compare.: Pasa una uña por la tira, mírala de cerca y compara.
   Run a macro you choose, in one tap: Ejecutar una macro elegida en un toque
   Run brush cleaning sequence: 'Ejecutar la secuencia de limpieza con cepillo'
   Run everything again · about {} min: 'Ejecutar todo de nuevo · unos {} min'
@@ -4714,6 +4734,7 @@ translations:
   Saving calibration...: Guardando calibración...
   Saving config... Klipper will restart.: Guardando config... Klipper se reiniciará.
   Saving offsets...: Guardando offsets...
+  Saving restarts Klipper, so it runs once the printer is idle.: Guardar reinicia Klipper, así que se hará cuando la impresora esté libre.
   Saving the configuration: "Guardando la configuración"
   Saving the configuration failed.: "No se pudo guardar la configuración."
   Saving the configuration...: "Guardando la configuración..."
@@ -5190,6 +5211,7 @@ translations:
   Stow: Guardar
   Straighten the PTFE tube for that slot and read the tag again.: Endereza el tubo PTFE de esa ranura y vuelve a leer la etiqueta.
   'Stretched thin: pull a little colder. Snapped: pull a little warmer. The pull temperature is on the setup step.': "Se estira fino: tire un poco más frío. Se rompe: tire un poco más caliente. La temperatura de tirado está en el paso de configuración."
+  Strip {} of {}: Tira {} de {}
   Subnet mask: 'Máscara de subred'
   Subtle: Sutil
   Success: Éxito
@@ -5408,6 +5430,7 @@ translations:
   The bed is too far out of level for automatic compensation.: 'La cama está demasiado desnivelada para la compensación automática.'
   The bed is too small for settling laps.: 'La cama es demasiado pequeña para las vueltas de asentamiento.'
   The bed heater. Set its temperature and watch its graph on the bed temperature screen.: 'El calentador de la cama. Ajusta su temperatura y mira su gráfica en la pantalla de temperatura de la cama.'
+  The bed is too small for the test strips, or its size is unknown.: La cama es demasiado pequeña para las tiras de prueba, o se desconoce su tamaño.
   The bed is too small for the test tower, or its size is unknown.: La cama es demasiado pequeña para la torre de prueba o se desconoce su tamaño.
   The bed mesh profile '{1}' was never saved on this printer.: El perfil de malla de cama '{1}' nunca se guardó en esta impresora.
   The bed no longer matches the saved mesh: La cama ya no coincide con la malla guardada
@@ -5440,6 +5463,8 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : El cambio surte efecto cuando Klipper se reinicie. Se reiniciará el firmware de Klipper. Las operaciones activas se interrumpirán.
   'The change was not applied: the current settings could not be saved for a revert.': 'El cambio no se aplicó: no se pudo guardar la configuración actual para revertirla.'
+  ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
+  : 'El asistente espera un mensaje que la impresora envía al empezar cada tira, y la configuración de esta impresora no carga el módulo que lo envía. Añade esta línea a printer.cfg, reinicia Klipper y vuelve a intentarlo: [respond]'
   The colors this head was printed in: 'Los colores en que se imprimió este cabezal'
   The colors this unit was printed in: 'Los colores en que se imprimió esta unidad'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
@@ -5567,6 +5592,7 @@ translations:
   The loaded slot is not known yet: "La ranura cargada aún no se conoce"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : La bobina cargada es {}, pero este archivo se laminó para {}. El filamento con relleno funciona con un caudal menor y necesita una boquilla endurecida.
+  'The lowest strip you can pick: the one before you backed off.': 'La tira más baja que puedes elegir: la anterior a cuando retrocediste.'
   ? The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.
   : La macro falló durante su ejecución. Una macro suele fallar así cuando usa un parámetro que el laminador no pasó o un objeto que la impresora no tiene.
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
@@ -5619,7 +5645,9 @@ translations:
   The print already moved to another toolhead: 'La impresión ya pasó a otro cabezal'
   The print can no longer resume from here: 'La impresión ya no puede reanudarse desde aquí'
   The print ended before any layer was printed. Nothing was changed.: La impresión terminó antes de imprimir ninguna capa. No se cambió nada.
+  The print ended before the first strip. Nothing was changed.: La impresión terminó antes de la primera tira. No se cambió nada.
   The print file is damaged: El archivo de impresión está dañado
+  The print is canceled and you judge the strips printed so far.: La impresión se cancela y juzgas las tiras impresas hasta ahora.
   The print is canceled and you judge what has printed so far.: "La impresión se cancela y tú evalúas lo impreso hasta ahora."
   The print is canceled and you pick the best band from what has printed so far.: La impresión se cancela y eliges la mejor franja de lo impreso hasta ahora.
   The print is no longer paused: 'La impresión ya no está en pausa'
@@ -5659,6 +5687,7 @@ translations:
   The printer finishes this measurement on its own.: 'La impresora termina esta medición por su cuenta.'
   The printer halted this print and cannot resume it. Restart from the beginning?: La impresora detuvo esta impresión y no puede reanudarla. ¿Reiniciar desde el principio?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'La impresora aún no ha respondido a la cancelación. Se detendrá en cuanto termine su secuencia de inicio.'
+  The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: La impresora aún no ha informado su Offset Z, así que el asistente no sabe dónde empezar. Inténtalo de nuevo cuando esté conectada.
   The printer has not reported its axis limits yet.: 'La impresora aún no ha informado los límites de sus ejes.'
   The printer has not reported its maximum velocity yet.: 'La impresora aún no ha informado su velocidad máxima.'
   The printer has not reported whether Auto-Replenish is on: 'La impresora no ha indicado si el rellenado automático está activado'
@@ -5737,6 +5766,7 @@ translations:
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "Los pasos restantes no se ejecutarán. La impresora termina primero el comando en curso y sus calentadores siguen encendidos hasta entonces."
   The requested position is outside the printer's bounds: 'La posición solicitada está fuera de los límites de la impresora'
+  The rest of the strips print at the start height.: El resto de las tiras se imprime a la altura inicial.
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "El resultado se perdió: Klipper se reinició antes de guardarlo. Vuelve a ejecutar la calibración."
   The results say why.: "Los resultados dicen por qué."
   The right RFID reader in this CFS unit may need service: Puede que el lector RFID derecho de esta unidad CFS necesite servicio
@@ -5920,6 +5950,8 @@ translations:
   This may take up to 30 seconds: Esto puede tardar hasta 30 segundos
   Needs file analysis, which isn't running.: "Necesita el análisis de archivos, que no está en marcha."
   This nozzle size can't be changed here: "Aquí no se puede cambiar el tamaño de esta boquilla"
+  This one is best: Esta es la mejor
+  'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Esto requiere tu atención. Quédate junto a la impresora y observa cada tira mientras se imprime: si una queda demasiado baja, retrocede enseguida.'
   This pass will: 'Esta pasada va a'
   This plugin asks for no special permissions.: 'Este plugin no pide permisos especiales.'
   This plugin lets HelixScreen control print start options like bed mesh and QGL.: 'Este plugin permite que HelixScreen controle opciones de inicio de impresión como malla de cama y QGL.'
@@ -5942,6 +5974,7 @@ translations:
   This printer has no such toolhead: "Esta impresora no tiene ese cabezal"
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Esta impresora no tiene zona horaria, así que su reloj marca UTC. Elige la tuya."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Esta impresora no tiene el comando {}, así que no se puede guardar el Z-offset.'
+  'This printer keeps the Z offset on its own: nothing to save.': 'Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos.
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
@@ -5949,6 +5982,7 @@ translations:
   "This printer's INDX macros are missing: {}": "A las macros de INDX de esta impresora les falta: {}"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'El Moonraker de esta impresora rechazó su clave API. Revisa la clave en Ajustes > Conexión.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'El Moonraker de esta impresora requiere inicio de sesión. Añade su clave API en Ajustes > Conexión.'
+  This printer's Z limits leave no room for the test strips.: Los límites Z de esta impresora no dejan espacio para las tiras de prueba.
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: 'El acelerómetro de esta impresora mide hasta {0:.0f} Hz, así que no se muestran ondulaciones más rápidas.'
   This printer's firmware has its own power-loss recovery.: "El firmware de esta impresora tiene su propia recuperación tras corte de energía."
   This printer's firmware offers updates by itself when one is available.: 'El firmware de esta impresora ofrece actualizaciones por sí mismo cuando hay una disponible.'
@@ -5979,6 +6013,7 @@ translations:
   This slot feeds no tool: 'Esta ranura no alimenta ninguna herramienta'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar.'
+  This strip did not print.: Esta tira no se imprimió.
   This system does not support bypass mode: 'Este sistema no es compatible con el modo bypass'
   This theme: Este tema
   'This tool has no number with a T command: assign it one first': 'Esta herramienta no tiene un número con comando T: asígnale uno primero'
@@ -6075,8 +6110,12 @@ translations:
   Toggle this tool's toolhead LED: "Alternar el LED del cabezal de esta herramienta"
   Toggle toolhead LED for an extruder: 'Alternar el LED del cabezal para un extrusor'
   'Toggle:': 'Conmutar:'
+  Too high: Demasiado alta
+  'Too high: round lines, not sticking': 'Demasiado alta: líneas redondas, no se adhieren'
   Too humid: Demasiado húmedo
   Too little: "Muy poco"
+  Too low: Demasiado baja
+  'Too low: scraped, see-through': 'Demasiado baja: raspada, transparente'
   ? "Too many wrong PINs.\nTry again in {}"
   : "Demasiados PIN incorrectos.\nInténtalo de nuevo en {}"
   Too much: "Demasiado"
@@ -6157,6 +6196,8 @@ translations:
   Try again: 'Intentar de nuevo'
   Try again in a moment.: 'Inténtalo de nuevo en un momento.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Inténtalo de nuevo. Si sigue ocurriendo, vuelve a conectar el cable del acelerómetro.
+  Try higher: Probar más alto
+  Try lower: Probar más bajo
   Try the operation again. If it persists, check for mechanical issues.: Intente la operación de nuevo. Si persiste, compruebe si hay problemas mecánicos.
   Try the setting again, and restart the printer if it keeps failing.: 'Vuelve a probar el ajuste y reinicia la impresora si sigue fallando.'
   Try {0} mm/s: 'Prueba {0} mm/s'
@@ -6566,6 +6607,7 @@ translations:
   'Yes': Sí
   You are needed for the first {} min: Te necesita los primeros {} min
   You are needed for the first {} min, then it runs on its own: Te necesita los primeros {} min y luego funciona solo
+  'You backed off while this strip printed: it is the too-low one. Pick from the strips before it.': 'Retrocediste mientras se imprimía esta tira: es la demasiado baja. Elige entre las tiras anteriores.'
   You can skip this and calibrate later in Settings.: Puede omitir esto y calibrar más tarde en Ajustes.
   You have unsaved changes. Discard them?: Tiene cambios sin guardar. ¿Descartarlos?
   You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: 'Usted pulsa cada correa delantera y el acelerómetro oye su tono. Las correas bien igualadas suenan con el mismo tono.'
@@ -6619,6 +6661,7 @@ translations:
   Z offset by material: "Z-Offset por material"
   "Z offset found": "Offset Z encontrado"
   Z offset not set: 'Desfase Z sin ajustar'
+  Z offset now: Offset Z ahora
   Z probes for bed leveling and mesh generation: Sondas Z para nivelación de cama y generación de malla
   Z tilt: Inclinación Z
   Z {:.2f} mm: Z {:.2f} mm
@@ -6868,6 +6911,7 @@ translations:
   waiting for the printer: "esperando a la impresora"
   was {:.0f}%: 'era {:.0f}%'
   was {}: "antes {}"
+  watch each strip, then judge: observa cada tira y luego juzga
   what you turned: "lo que giraste"
   within one bin: "dentro de un bin"
   wpa_supplicant is not running. WiFi features unavailable.: wpa_supplicant no se está ejecutando. Las funciones WiFi no están disponibles.

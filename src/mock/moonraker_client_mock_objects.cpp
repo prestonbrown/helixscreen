@@ -543,6 +543,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         {"screw4_name", "rear_left"},
                         {"speed", 50.0},
                         {"horizontal_move_z", 10.0}}},
+                      // [respond]: the mock answers RESPOND as Klipper's module does.
+                      {"respond", {{"default_type", "echo"}, {"default_prefix", "echo:"}}},
                       {"heater_bed",
                        {{"min_temp", 0.0},
                         {"max_temp", 120.0},

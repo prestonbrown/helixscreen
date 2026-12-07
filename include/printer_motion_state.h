@@ -163,6 +163,12 @@ class PrinterMotionState {
         return &live_velocity_;
     }
 
+    /// Whether the printer has reported gcode_move.homing_origin since connecting:
+    /// until it has, get_gcode_z_offset_subject() holds a default, not a reading.
+    bool z_offset_reported() const {
+        return z_offset_reported_;
+    }
+
     // Z-offset accessors (microns)
     lv_subject_t* get_gcode_z_offset_subject() {
         return &gcode_z_offset_;
@@ -261,6 +267,7 @@ class PrinterMotionState {
     double homing_origin_x_ = 0.0;
     double homing_origin_y_ = 0.0;
     double homing_origin_z_ = 0.0;
+    bool z_offset_reported_ = false;
 };
 
 } // namespace helix

@@ -10,6 +10,7 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_overlay_first_layer_coach.h"
 #include "ui_overlay_pa_tuning.h"
 #endif
 #include "ui_overlay_timelapse_install.h"
@@ -107,6 +108,8 @@ void AdvancedPanel::init_subjects() {
         {"on_pid_tuning_clicked", on_pid_tuning_clicked},
         {"on_pa_tuning_clicked",
          [](lv_event_t*) { get_global_advanced_panel().handle_pa_tuning_clicked(); }},
+        {"on_first_layer_coach_clicked",
+         [](lv_event_t*) { get_global_advanced_panel().handle_first_layer_coach_clicked(); }},
         {"on_timelapse_videos_clicked", on_timelapse_videos_clicked},
         {"on_timelapse_setup_clicked", on_timelapse_setup_clicked},
         {"on_advanced_shutdown_clicked", on_advanced_shutdown_clicked},
@@ -222,6 +225,17 @@ void AdvancedPanel::handle_pid_tuning_clicked() {
     auto& overlay = get_global_pid_cal_panel();
     overlay.set_api(api_);
     overlay.show(parent_screen_);
+}
+
+void AdvancedPanel::handle_first_layer_coach_clicked() {
+#if defined(HELIX_PLATFORM_ESP32)
+    // The coach is not in the v1 Core+AMS cut, and a reference here would link it.
+    helix::ui::show_feature_unavailable_toast();
+#else
+    auto& overlay = helix::ui::get_global_first_layer_coach_overlay();
+    overlay.set_api(api_);
+    overlay.show(parent_screen_);
+#endif
 }
 
 void AdvancedPanel::handle_pa_tuning_clicked() {

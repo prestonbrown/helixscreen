@@ -797,6 +797,15 @@ class PrinterDiscovery {
      */
     void parse_pa_test_size(const nlohmann::json& settings);
 
+    /// Record whether the config loads [respond], which echoes RESPOND lines
+    /// into the G-code response stream (the First-Layer Coach's strip markers).
+    void parse_respond(const nlohmann::json& settings);
+
+    /// Whether [respond] is loaded; nullopt until configfile.settings arrived.
+    [[nodiscard]] std::optional<bool> has_respond() const {
+        return has_respond_;
+    }
+
     /// [pa_test] size_x / size_y when the config sets both, else nullopt.
     [[nodiscard]] std::optional<std::pair<float, float>> pa_test_size_mm() const {
         return pa_test_size_mm_;
@@ -1361,6 +1370,7 @@ class PrinterDiscovery {
                                              ///< target, not the heater's.
     float filament_diameter_mm_ = filament::kDefaultDiameterMm; ///< [extruder] filament_diameter
     std::optional<std::pair<float, float>> pa_test_size_mm_;    ///< [pa_test] size_x, size_y
+    std::optional<bool> has_respond_;                           ///< [respond] loaded
     std::optional<helix::pa::PaTestConfig> pa_test_config_;     ///< [pa_test] knobs
     std::optional<calibration::ripple::MotorGeometry> stepper_x_geometry_;
     std::optional<calibration::ripple::MotorGeometry> stepper_y_geometry_;

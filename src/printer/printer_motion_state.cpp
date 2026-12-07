@@ -78,6 +78,7 @@ void PrinterMotionState::deinit_subjects() {
     axis_bounds_ = AxisBounds{};
     motion_y_max_.reset();
     homing_origin_x_ = homing_origin_y_ = homing_origin_z_ = 0.0;
+    z_offset_reported_ = false;
 }
 
 void PrinterMotionState::update_from_status(const nlohmann::json& status) {
@@ -186,6 +187,7 @@ void PrinterMotionState::update_from_status(const nlohmann::json& status) {
                 homing_origin_z_ = origin[2].get<double>();
             }
             if (origin.size() >= 3 && origin[2].is_number()) {
+                z_offset_reported_ = true;
                 // Round (not truncate) so Klipper's float accumulation of relative
                 // Z_ADJUST deltas (0.04 - 0.01 -> 0.0299999) snaps back to a clean
                 // micron value; truncation left the display stuck at 0.029 and made

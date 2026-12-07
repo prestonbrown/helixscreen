@@ -106,6 +106,9 @@
                               callback="on_stepper_resonance_cal_clicked"/>
         <calibration_hub_tile name="cal_tile_pa_tuning"
                               step="pa_tuning" glyph="K" label="Pressure advance tuning" callback="on_pa_tuning_clicked"/>
+        <calibration_hub_tile name="cal_tile_first_layer_coach"
+                              step="first_layer_coach" glyph="Z" label="First-layer coach"
+                              callback="on_first_layer_coach_clicked"/>
         <calibration_hub_tile name="cal_tile_vibration_check"
                               step="vibration_check" glyph="V" label="Vertical artifact check"
                               callback="on_motor_ripple_row_clicked"/>

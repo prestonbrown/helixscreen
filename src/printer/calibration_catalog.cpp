@@ -3,6 +3,7 @@
 
 #include "bed_mesh_probe_time.h"
 #include "calibration_routines.h"
+#include "first_layer_coach.h"
 #include "pa_tuning.h"
 #include "printer_profile_state.h"
 #include "translation_loader.h"
@@ -57,6 +58,9 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
     {StepKind::PressureAdvanceTuning, "pa_tuning", TR_NOOP("Pressure advance tuning"),
      Tier::OnRequest, 15, true, false, true, true,
      kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
+    {StepKind::FirstLayerCoach, "first_layer_coach", TR_NOOP("First-layer coach"),
+     Tier::OnRequest, 20, true, false, true, true,
+     kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
     {StepKind::VibrationCheck, "vibration_check", TR_NOOP("Vertical artifact check"),
      Tier::OnRequest, 10, false, true, true, false, kPrereqBedClear | kPrereqAccelerometer},
     {StepKind::TipForming, "tip_forming", TR_NOOP("Tip forming"), Tier::OnRequest, 10,
@@ -92,6 +96,7 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
                !(in.has_tool_offset_cal && in.hide_manual_z_calibration);
     case StepKind::Heaters:
     case StepKind::PressureAdvanceTuning:
+    case StepKind::FirstLayerCoach:
         return true;
     case StepKind::BedMesh:
         return in.has_bed_mesh;
@@ -210,6 +215,15 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
             // The printer prints the tower on its own; the owner judges it.
             const TimeEstimate t =
                 linear_pa_tower_estimate(pa::estimate_print_seconds(pa::TestPrintParams{}));
+            s.minutes = t.total_minutes();
+            s.hands_minutes = t.hands_minutes;
+        }
+        if (row.kind == StepKind::FirstLayerCoach) {
+            // The user watches the whole print, ready to back off.
+            const coach::PrintParams p;
+            const auto layout = coach::fit_strips(p);
+            const TimeEstimate t =
+                first_layer_coach_estimate(layout ? coach::estimate_print_seconds(p, *layout) : 0);
             s.minutes = t.total_minutes();
             s.hands_minutes = t.hands_minutes;
         }
@@ -343,6 +357,11 @@ TimeEstimate nonlinear_pa_run_estimate(int towers, int print_seconds) {
     const int n = std::max(0, towers);
     const TimeEstimate one = firmware_pa_tower_estimate(print_seconds);
     return {one.walk_away_minutes * n, one.hands_minutes * n};
+}
+
+TimeEstimate first_layer_coach_estimate(int print_seconds) {
+    const int print_minutes = (std::max(0, print_seconds) + 59) / 60;
+    return {kPaTowerHeatHomeMinutes, print_minutes + kCoachJudgeMinutes};
 }
 
 TimeEstimate linear_pa_tower_estimate(int print_seconds) {

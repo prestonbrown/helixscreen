@@ -1,0 +1,161 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_overlay_first_layer_coach.h"
+
+#include "../lvgl_test_fixture.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
+
+#include <string>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix;
+using helix::ui::FirstLayerCoachOverlay;
+using nlohmann::json;
+
+namespace {
+
+struct CoachFixture : LVGLTestFixture {
+    MoonrakerClientMock client;
+    MoonrakerAPI api;
+    FirstLayerCoachOverlay overlay;
+    KlippyState klippy_before_ = KlippyState::SHUTDOWN;
+
+    CoachFixture() : api(client, get_printer_state()) {
+        auto& state = get_printer_state();
+        state.init_subjects(false);
+        klippy_before_ = static_cast<KlippyState>(
+            lv_subject_get_int(state.network_state().get_klippy_state_subject()));
+        state.set_klippy_state_sync(KlippyState::READY);
+        state.temperature_state().init_extruders({"extruder"});
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        overlay.init_subjects();
+        overlay.set_api(&api);
+        overlay.set_raise_on_start_for_test(false);
+    }
+    ~CoachFixture() override {
+        overlay.cleanup();
+        status({{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
+        client.stop_temperature_simulation();
+        client.disconnect();
+        get_printer_state().set_klippy_state_sync(klippy_before_);
+    }
+
+    void status(const json& s) {
+        get_printer_state().update_from_status(s);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    void report_offset(double mm) {
+        status({{"gcode_move", {{"homing_origin", {0.0, 0.0, mm, 0.0}}}}});
+    }
+    void printing() {
+        status({{"print_stats",
+                 {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
+    }
+    /// A strip marker arrives; the printer's report of what it was sent follows.
+    void strip(int n) {
+        overlay.on_gcode_line_for_test("echo: helix_coach:strip=" + std::to_string(n) + "/6");
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    static std::string shown(const char* name) {
+        return lv_subject_get_string(lv_xml_get_subject(nullptr, name));
+    }
+    static int shown_int(const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CoachFixture, "the coach refuses to start until the printer reports its Z offset",
+                 "[first_layer_coach][flc_overlay]") {
+    REQUIRE_FALSE(get_printer_state().motion_state().z_offset_reported());
+    overlay.refresh_setup_for_test();
+    CHECK(shown_int("flc_can_start") == 0);
+    CHECK(shown("flc_error") ==
+          FirstLayerCoachOverlay::refusal_text(helix::coach::Refusal::OffsetUnknown));
+
+    report_offset(-0.12);
+    status({{"toolhead",
+             {{"axis_minimum", {0.0, 0.0, -2.0, 0.0}},
+              {"axis_maximum", {220.0, 220.0, 250.0, 0.0}}}}});
+    overlay.refresh_setup_for_test();
+    CHECK(shown_int("flc_can_start") == 1);
+    CHECK(shown("flc_error").empty());
+    CHECK(shown("flc_offset_text") == "-0.120mm");
+    // The missing-module refusal names the line to add.
+    CHECK(
+        FirstLayerCoachOverlay::refusal_text(helix::coach::Refusal::NoRespond).find("[respond]") !=
+        std::string::npos);
+}
+
+TEST_CASE_METHOD(CoachFixture,
+                 "a coach run steps the offset per strip, backs off at once, and is judged",
+                 "[first_layer_coach][flc_overlay]") {
+    report_offset(0.0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    printing();
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RUNNING);
+
+    strip(1); // the first strip prints at the start: nothing to send
+    strip(2);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    CHECK(shown("flc_next_text").find("0.05 lower") != std::string::npos);
+    strip(3);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Printing);
+
+    overlay.back_off_for_test(false);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.050", 0) == 0);
+    CHECK(shown_int("flc_held") == 1);
+    const std::string after_back_off = client.last_send_script();
+    strip(4);
+    CHECK(client.last_send_script() == after_back_off);
+
+    // The print ends: the start goes back on, and the walk opens on strip 1.
+    status({{"print_stats", {{"state", "complete"}}}});
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.050", 0) == 0);
+    CHECK(overlay.judged_for_test() == 0);
+    CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::BackedOff);
+
+    overlay.judge_step_for_test(1);
+    overlay.judge_step_for_test(1);
+    CHECK(shown_int("flc_judge_candidate") == 0); // the backed-off strip
+    overlay.pick_for_test();
+    CHECK(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+
+    overlay.judge_step_for_test(-1);
+    CHECK(shown_int("flc_judge_candidate") == 1);
+    overlay.pick_for_test();
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    CHECK(shown("flc_result_offset") == "-0.050mm");
+    // A coarse pass with an inner strip picked offers the fine pass.
+    CHECK(shown_int("flc_can_refine") == 1);
+}
+
+TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start height",
+                 "[first_layer_coach][flc_overlay]") {
+    report_offset(0.0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh), 0);
+    printing();
+    strip(1);
+    strip(2);
+    strip(3);
+    REQUIRE(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    overlay.left_for_test();
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.100", 0) == 0);
+    const std::string held = client.last_send_script();
+    strip(4);
+    CHECK(client.last_send_script() == held);
+}

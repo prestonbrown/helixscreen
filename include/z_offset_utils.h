@@ -469,6 +469,9 @@ lv_subject_t* get_save_motion_blocked_subject();
 /// ObserverGuard::reset()) after LVGL was gone (#705).
 void save_dirty_offsets_shared();
 
+/// save_route() asked of live state: the route save_dirty_offsets_shared() takes.
+[[nodiscard]] SaveRoute current_save_route();
+
 /// True while a save started by save_dirty_offsets_shared() is running, for at
 /// most a bounded window: SAVE_CONFIG's restart drops the rpc, so a bare flag
 /// would stay latched when no callback fires.

@@ -265,6 +265,11 @@ class Session {
     /// above), it holds the offset in effect.
     bool back_to_start();
 
+    /// After the print, put the starting offset back while the strips are
+    /// judged: the printer keeps the last strip's offset otherwise, and the
+    /// next print would start at it. A pick then sends the chosen offset from
+    /// there. Nothing outside Picking.
+    void restore_start();
     /// Pick 0-based @p strip as the best. False unless it is a candidate.
     bool pick_strip(int strip);
     /// Abandon the run: the starting offset goes back when the run changed it

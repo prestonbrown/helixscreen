@@ -356,6 +356,7 @@ src/calibration/flashforge_pa_sweep_run.cpp
 src/printer/pa_tuning.cpp
 src/printer/banded_tuning.cpp
 src/printer/tuning_test_print.cpp
+src/printer/first_layer_coach.cpp
 src/printer/pa_model.cpp
 src/printer/tool_offsets.cpp
 src/printer/tool_state.cpp

@@ -60,7 +60,7 @@ double line_y(const PrintParams& p, const StripRect& r, int k) {
     return r.y_min + line_width(p) * (k + 0.5);
 }
 
-StripLayout layout_for(const PrintParams& p, double length, double strip_w) {
+StripLayout strips_layout(const PrintParams& p, double length, double strip_w) {
     const int n = std::max(1, p.strips);
     const double cx = (p.area.x_min + p.area.x_max) / 2.0;
     const double cy = (p.area.y_min + p.area.y_max) / 2.0;
@@ -186,21 +186,21 @@ std::optional<StripLayout> fit_strips(const PrintParams& p) {
     if (strip_w < kMinStripWidthMm || side < kMinStripLengthMm) {
         return std::nullopt;
     }
-    const StripLayout full = layout_for(p, side, strip_w);
+    const StripLayout full = strips_layout(p, side, strip_w);
     const double t_full = estimate_print_seconds(p, full);
     if (t_full <= p.budget_seconds) {
         return full;
     }
     // Time grows linearly with strip length: two estimates give the line.
     const double half = side / 2.0;
-    const double t_half = estimate_print_seconds(p, layout_for(p, half, strip_w));
+    const double t_half = estimate_print_seconds(p, strips_layout(p, half, strip_w));
     const double per_mm = (t_full - t_half) / (side - half);
     double length = side;
     if (per_mm > 0.0) {
         length = std::floor((p.budget_seconds - (t_full - per_mm * side)) / per_mm);
     }
     length = std::clamp(length, kMinStripLengthMm, side);
-    return layout_for(p, length, strip_w);
+    return strips_layout(p, length, strip_w);
 }
 
 OffsetLimits offset_limits(const PrintParams& p, std::optional<float> axis_z_min_mm,
@@ -543,6 +543,18 @@ std::optional<int> Session::next_change_microns() const {
         return std::nullopt;
     }
     return planned_microns(strip) - asked_;
+}
+
+void Session::restore_start() {
+    if (core_.state() != State::Picking || asked_ == start_) {
+        return;
+    }
+    const int delta = start_ - asked_;
+    asked_ = start_;
+    pending_ = true;
+    if (send_) {
+        send_(Adjustment{delta, start_});
+    }
 }
 
 bool Session::pick_strip(int strip) {

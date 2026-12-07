@@ -1,0 +1,245 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- First-Layer Coach: the Z offset tuned by eye and touch on a test print. -->
+<!-- -->
+<!-- Stages selected by flc_stage: SETUP (a calibration intro: the offset now, -->
+<!-- that the run is interactive, and the one question), STARTING (homing and -->
+<!-- heating), RUNNING (the strip map with the printing strip lit, the offset in -->
+<!-- effect, the next step, and the two back-off controls), JUDGE (one strip at a -->
+<!-- time beside the three drawings) and RESULT (the offset applied, a refining -->
+<!-- pass and Save). -->
+<component>
+  <styles>
+    <style name="stage" width="100%" height="0" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="map_column" width="38%" height="100%" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="side_column" width="0" height="100%" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="answer" width="100%" height="#button_height_sm"/>
+  </styles>
+  <view name="first_layer_coach_overlay" extends="overlay_panel" title="First-Layer Coach">
+    <overlay_panel-actions>
+      <header_action name="flc_btn_end" icon="stop" text="End Test" role="danger" callback="on_flc_end">
+        <bind_flag_if cond="flc_stage ne 1 and flc_stage ne 2" flag="hidden"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_lg"
+                                   style_pad_right="#space_lg" style_pad_bottom="0" style_pad_top="0" flex_flow="column"
+                                   style_pad_gap="#space_sm" scrollable="false">
+      <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+
+      <!-- ============================================================ -->
+      <!-- SETUP                                                        -->
+      <!-- ============================================================ -->
+      <calibration_intro name="flc_setup"
+                         left_label="Z offset now" right_label="How does your first layer look?"
+                         status_subject="flc_time_line" status_sub_subject="flc_time_sub" primary_name="flc_btn_start"
+                         primary_text="Start" primary_callback="on_flc_start" primary_disabled_cond="flc_can_start eq 0"
+                         primary_moves_machine="true">
+        <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="0"/>
+        <lv_obj flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <style name="plain_row"/>
+          <lv_label name="flc_offset_now"
+                    bind_text="flc_offset_text" style_text_font="#font_display" style_text_color="#text"/>
+          <text_small name="flc_material"
+                      width="100%" bind_text="flc_material_text" style_text_color="#text_muted" long_mode="dots"/>
+          <text_small width="100%"
+                      long_mode="wrap"
+                      text="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once."/>
+          <text_small name="flc_error" width="100%" bind_text="flc_error" long_mode="wrap" style_text_color="#danger"/>
+        </lv_obj>
+        <calibration_intro-settings>
+          <lv_obj flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+            <style name="plain_row"/>
+            <choice_button name="flc_answer_0"
+                           subject="flc_answer" value="0" callback="on_flc_answer" user_data="0" look="raised"
+                           variant="outline" text="About right" long_mode="dots">
+              <style name="answer"/>
+            </choice_button>
+            <choice_button name="flc_answer_1"
+                           subject="flc_answer" value="1" callback="on_flc_answer" user_data="1" look="raised"
+                           variant="outline" text="Too high: round lines, not sticking" long_mode="dots">
+              <style name="answer"/>
+            </choice_button>
+            <choice_button name="flc_answer_2"
+                           subject="flc_answer" value="2" callback="on_flc_answer" user_data="2" look="raised"
+                           variant="outline" text="Too low: scraped, see-through" long_mode="dots">
+              <style name="answer"/>
+            </choice_button>
+            <choice_button name="flc_answer_3"
+                           subject="flc_answer" value="3" callback="on_flc_answer" user_data="3" look="raised"
+                           variant="outline" text="Not sure" long_mode="dots">
+              <style name="answer"/>
+            </choice_button>
+          </lv_obj>
+        </calibration_intro-settings>
+      </calibration_intro>
+
+      <!-- ============================================================ -->
+      <!-- STARTING (homing, heating) and RUNNING                       -->
+      <!-- ============================================================ -->
+      <lv_obj name="flc_running"
+              flex_flow="row" style_pad_gap="#space_md" style_pad_bottom="#space_sm" scrollable="false" hidden="true">
+        <style name="stage"/>
+        <bind_flag_if cond="flc_stage ne 1 and flc_stage ne 2" flag="hidden"/>
+        <lv_obj scrollable="false">
+          <style name="map_column"/>
+          <first_layer_strip_map name="flc_run_map"/>
+        </lv_obj>
+        <lv_obj flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <style name="side_column"/>
+          <lv_obj flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
+            <style name="plain_row"/>
+            <status_pill name="flc_strip_text" bind_text="flc_strip_text" variant="info"/>
+          </lv_obj>
+          <!-- STARTING: the temperatures while the start macro homes and heats. -->
+          <lv_obj name="flc_starting" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+            <style name="plain_row"/>
+            <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="1"/>
+            <print_start_preparing_info hide_title="true"/>
+            <lv_obj width="100%"
+                    height="content" style_pad_hor="#space_md" style_pad_ver="#space_sm" style_bg_color="#card_bg"
+                    style_bg_opa="255" style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                    scrollable="false">
+              <heater_rows/>
+            </lv_obj>
+          </lv_obj>
+          <!-- RUNNING: the offset in effect, what the next strip does, the progress. -->
+          <lv_obj name="flc_live" flex_flow="column" style_pad_gap="#space_xs" scrollable="false" hidden="true">
+            <style name="plain_row"/>
+            <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="2"/>
+            <text_small text="Z offset" style_text_color="#text_muted">
+              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            </text_small>
+            <lv_label name="flc_now_offset"
+                      bind_text="flc_now_offset" style_text_font="#font_display" style_text_color="#text">
+              <bind_style_if_eq name="styles.text_tone_warning" subject="flc_held" ref_value="1"/>
+            </lv_label>
+            <text_small name="flc_next_text"
+                        width="100%" bind_text="flc_next_text" long_mode="dots" style_text_color="#text_muted"/>
+            <progress_bar name="flc_progress" bind_value="print_progress_display"/>
+            <text_small name="flc_coarse_hint"
+                        width="100%" long_mode="wrap" style_text_color="#warning"
+                        text="Big steps: keep a finger on Back up one step.">
+              <bind_flag_if_eq subject="flc_coarse" flag="hidden" ref_value="0"/>
+            </text_small>
+          </lv_obj>
+          <lv_obj width="100%" height="0" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+          <!-- The back-off controls: on screen for the whole print, acting at once. -->
+          <ui_button name="flc_btn_back_up" width="100%" height="#button_height" icon="arrow_up" text="Back up one step">
+            <bind_state_if_not_eq subject="flc_stage" state="disabled" ref_value="2"/>
+            <event_cb trigger="clicked" callback="on_flc_back_up"/>
+          </ui_button>
+          <ui_button name="flc_btn_back_start"
+                     width="100%" height="#button_height" variant="outline" icon="undo" text="Back to start height">
+            <bind_state_if_not_eq subject="flc_stage" state="disabled" ref_value="2"/>
+            <event_cb trigger="clicked" callback="on_flc_back_to_start"/>
+          </ui_button>
+        </lv_obj>
+      </lv_obj>
+
+      <!-- ============================================================ -->
+      <!-- JUDGE                                                        -->
+      <!-- ============================================================ -->
+      <lv_obj name="flc_judge" flex_flow="column" style_pad_gap="0" scrollable="false" hidden="true">
+        <style name="stage"/>
+        <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="3"/>
+        <lv_obj width="100%"
+                height="0" flex_grow="1" style_pad_all="0" style_pad_bottom="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
+          <lv_obj scrollable="false">
+            <style name="map_column"/>
+            <first_layer_strip_map name="flc_judge_map"/>
+          </lv_obj>
+          <lv_obj flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+            <style name="side_column"/>
+            <lv_obj flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
+              <style name="plain_row"/>
+              <ui_button name="flc_btn_prev"
+                         width="#touch_target_min" height="#touch_target_min" variant="outline" icon="chevron_up">
+                <bind_state_if_eq subject="flc_judge_first" state="disabled" ref_value="1"/>
+                <event_cb trigger="clicked" callback="on_flc_judge" user_data="-1"/>
+              </ui_button>
+              <lv_obj width="0"
+                      height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                      flex_flow="column" style_pad_gap="0" scrollable="false">
+                <text_body name="flc_judge_title" bind_text="flc_judge_title" style_text_font="#font_body_bold"/>
+                <text_small name="flc_judge_offset" bind_text="flc_judge_offset" style_text_color="#text_muted"/>
+              </lv_obj>
+              <ui_button name="flc_btn_next"
+                         width="#touch_target_min" height="#touch_target_min" variant="outline" icon="chevron_down">
+                <bind_state_if_eq subject="flc_judge_last" state="disabled" ref_value="1"/>
+                <event_cb trigger="clicked" callback="on_flc_judge" user_data="1"/>
+              </ui_button>
+            </lv_obj>
+            <text_small width="100%"
+                        long_mode="wrap" style_text_color="#text_muted"
+                        text="Run a fingernail across the strip and look at it closely, then compare.">
+              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            </text_small>
+            <lv_obj width="100%"
+                    height="0" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                    scrollable="false">
+              <first_layer_samples name="flc_samples"/>
+            </lv_obj>
+            <text_small name="flc_judge_note"
+                        width="100%" bind_text="flc_judge_note" long_mode="wrap" style_text_color="#warning"/>
+          </lv_obj>
+        </lv_obj>
+        <wizard_frame_footer name="flc_judge_footer"
+                             back_callback="on_flc_discard" back_name="flc_btn_judge_discard" back_text="Discard"
+                             primary_name="flc_btn_pick" primary_text="This one is best" primary_callback="on_flc_pick"
+                             primary_icon="check" primary_disabled_cond="flc_judge_candidate eq 0"/>
+      </lv_obj>
+
+      <!-- ============================================================ -->
+      <!-- RESULT                                                       -->
+      <!-- ============================================================ -->
+      <lv_obj name="flc_result" flex_flow="column" style_pad_gap="0" scrollable="false" hidden="true">
+        <style name="stage"/>
+        <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="4"/>
+        <lv_obj width="100%"
+                height="0" flex_grow="1" style_pad_all="0" style_pad_bottom="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
+          <lv_obj scrollable="false">
+            <style name="map_column"/>
+            <first_layer_strip_map name="flc_result_map"/>
+          </lv_obj>
+          <lv_obj name="flc_result_card"
+                  width="0" height="100%" flex_grow="1" style_flex_main_place="space_evenly" style_bg_color="#screen_bg"
+                  style_bg_opa="255" style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                  style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_xxs"
+                  style_flex_cross_place="center" scrollable="false">
+            <text_small text="Z offset" style_text_color="#text_muted"/>
+            <lv_label name="flc_result_offset"
+                      bind_text="flc_result_offset" style_text_font="#font_display" style_text_color="#text"/>
+            <text_small name="flc_result_note"
+                        width="100%" bind_text="flc_result_note" long_mode="wrap" style_text_align="center"
+                        style_text_color="#success"/>
+            <pa_value_row label="Before" bind_value="flc_before_offset"/>
+            <text_small name="flc_save_note"
+                        width="100%" bind_text="flc_save_note" long_mode="wrap" style_text_align="center"
+                        style_text_color="#text_muted"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj name="flc_result_footer"
+                width="100%" height="#cal_footer_h" style_pad_all="0" style_bg_opa="0" style_border_width="1"
+                style_border_side="top" style_border_color="#border" flex_flow="row" style_flex_cross_place="center"
+                style_pad_gap="#space_sm" scrollable="false">
+          <ui_button name="flc_btn_done" height="#cal_button_h" variant="secondary" text="Done">
+            <event_cb trigger="clicked" callback="on_flc_done"/>
+          </ui_button>
+          <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+          <ui_button name="flc_btn_refine" height="#cal_button_h" variant="outline" bind_text="flc_refine_text">
+            <bind_flag_if_eq subject="flc_can_refine" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="on_flc_refine"/>
+          </ui_button>
+          <ui_button name="flc_btn_save" height="#cal_button_h" icon="check" text="Save">
+            <bind_state_if_eq subject="flc_can_save" state="disabled" ref_value="0"/>
+            <event_cb trigger="clicked" callback="on_flc_save"/>
+          </ui_button>
+        </lv_obj>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

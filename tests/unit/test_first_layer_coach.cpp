@@ -276,3 +276,22 @@ TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_c
     CHECK(save_timing(SaveRoute::PerMaterial, true) == SaveTiming::Now);
     CHECK(save_timing(SaveRoute::None, false) == SaveTiming::Nothing);
 }
+
+TEST_CASE("after the print the start offset goes back until a strip is picked",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh), 0));
+    rig.session.on_print_started();
+    for (int s = 1; s <= 3; ++s) {
+        rig.strip_and_echo(s);
+    }
+    rig.session.restore_start(); // still printing: nothing
+    CHECK(rig.sent.back().target_microns == -100);
+    rig.session.on_print_ended();
+    REQUIRE(rig.session.state() == Session::State::Picking);
+    rig.session.restore_start();
+    CHECK(rig.sent.back().target_microns == 0);
+    CHECK(rig.sent.back().delta_microns == 100);
+    REQUIRE(rig.session.pick_strip(1));
+    CHECK(rig.sent.back().delta_microns == -50);
+}
