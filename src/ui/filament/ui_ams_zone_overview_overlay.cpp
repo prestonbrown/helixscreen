@@ -21,13 +21,13 @@
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
+#include "zone_host.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <set>
 
 namespace helix::ui {
 
@@ -62,6 +62,9 @@ std::string zone_status_text(const ZoneStatus& status) {
 // header names the box the zones are grouped by, not the zone the user picked.
 std::string unit_group_text(const helix::printer::EnvironmentZone& zone,
                             const std::string& type_name) {
+    if (zone.host == helix::printer::ZoneHostKind::Standalone) {
+        return zone.device_label;
+    }
     const int unit_number = display_ordinal(zone.unit_index);
     if (unit_number < 0) {
         // Unresolved unit (see ui_zone_presentation.cpp#zone_display_label): no
@@ -73,11 +76,14 @@ std::string unit_group_text(const helix::printer::EnvironmentZone& zone,
 }
 
 std::string overview_subtitle(const std::vector<helix::printer::EnvironmentZone>& zones) {
-    std::set<int> units;
+    // A device is one filament-system unit or one standalone dryer (same_device).
+    std::vector<const helix::printer::EnvironmentZone*> devices;
     int dryers = 0;
     for (const auto& z : zones) {
-        if (z.unit_index >= 0) {
-            units.insert(z.unit_index);
+        const bool known = z.host == helix::printer::ZoneHostKind::Standalone || z.unit_index >= 0;
+        if (known && std::none_of(devices.begin(), devices.end(),
+                                  [&z](const auto* d) { return helix::same_device(*d, z); })) {
+            devices.push_back(&z);
         }
         if (z.dryer.supported) {
             ++dryers;
@@ -87,7 +93,7 @@ std::string overview_subtitle(const std::vector<helix::printer::EnvironmentZone>
     // A labeled form rather than "%d units - %d zones", which would need a plural
     // branch per count and multiply across every translated language.
     snprintf(buf, sizeof(buf), lv_tr("Units: %d   Boxes: %d   Dryers: %d"),
-             static_cast<int>(units.size()), static_cast<int>(zones.size()), dryers);
+             static_cast<int>(devices.size()), static_cast<int>(zones.size()), dryers);
     return buf;
 }
 
@@ -124,7 +130,7 @@ void AmsZoneOverviewOverlay::register_callbacks() {
              const auto index = static_cast<size_t>(atoi(ud));
              if (index < self.zones_.size()) {
                  get_ams_environment_overlay().show_zone(lv_screen_active(), {self.zones_[index]},
-                                                         0, false);
+                                                         0, false, -1, self.zones_[index].host);
              }
          }},
     });
@@ -183,7 +189,6 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
     group_hidden_pool_.ensure_size(n);
     group_text_pool_.ensure_size(n);
 
-    int last_unit = -1;
     for (size_t i = 0; i < n; ++i) {
         const auto& z = zones_[i];
 
@@ -206,10 +211,9 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
 
         // The header shows on the first row of each unit, and never when the set sits
         // inside one unit.
-        const bool starts_group = grouped && z.unit_index != last_unit;
+        const bool starts_group = grouped && (i == 0 || !helix::same_device(zones_[i - 1], z));
         group_hidden_pool_.set_int(i, starts_group ? 0 : 1);
         group_text_pool_.set_string(i, starts_group ? unit_group_text(z, type_name) : "");
-        last_unit = z.unit_index;
     }
 
     snprintf(subtitle_buf_, sizeof(subtitle_buf_), "%s", overview_subtitle(zones_).c_str());
@@ -228,8 +232,8 @@ void AmsZoneOverviewOverlay::on_activate() {
     // stack. Re-fetching everything and matching by id, the way
     // AmsEnvironmentOverlay::update_from_backend() does, keeps whichever set (one
     // unit's or every zone's) this overlay was shown with rather than narrowing it.
-    if (AmsBackend* backend = AmsState::instance().get_backend(); backend && !zones_.empty()) {
-        const auto fresh = backend->get_environment_zones(-1);
+    if (!zones_.empty()) {
+        const auto fresh = all_environment_zones();
         for (auto& z : zones_) {
             const auto it = std::find_if(
                 fresh.begin(), fresh.end(),
