@@ -190,7 +190,8 @@
 # case reaches would read SURVIVED with the test that pins it one flag away. A
 # mutant green under its filter is therefore asked once more of the [slow] cases
 # that filter leaves out (slow_companion); only a survivor pays for them, once
-# per filter for the baseline and once per mutant for the run.
+# per filter for the baseline and once per mutant for the run. A companion that
+# selects no case (the filter's files hold no [slow] case) asks nothing, quietly.
 #
 # BOUNDS
 #
@@ -757,6 +758,8 @@ def establish_slow_companion(root, args, needed, log):
     slow = Suites(root, slow_args, log)
     try:
         establish_baseline(slow, {'catch2'})
+    except NoCasesMatch:
+        return None              # the filter's files hold no [slow] case: nothing to ask
     except BaselineRefused as e:
         print(f'  [slow] cases not judged: {e}', flush=True)
         return None
@@ -1773,6 +1776,11 @@ class BaselineRefused(RuntimeError):
 
 class BaselineUnaffordable(BaselineRefused):
     """A baseline took longer on an earlier run here than this run has left."""
+
+
+class NoCasesMatch(BaselineRefused):
+    """The filter selects no case. A typo in a filter someone asked for; for a
+    [slow] companion, only that the filter's files hold no [slow] case."""
 
 
 BASELINE_RECORD = 'build/mutate-baseline-secs.json'
@@ -2857,7 +2865,7 @@ def establish_baseline(suites, needed):
                 suites.catch2 = Catch2Plan(
                     fit_shards(args.shards * SHARDS_PER_SLOT, matched), args.shards)
             except ValueError as e:
-                raise BaselineRefused(
+                raise NoCasesMatch(
                     f'--tests {args.tests!r} {e}. Check the tag spelling '
                     f'with: build/bin/helix-tests {args.tests!r} --list-tests') from e
             print(f'  catch2: {matched} case(s) match {args.tests!r}, '
@@ -2940,6 +2948,12 @@ class FilterBaselines:
             establish_baseline(suites, self.needed_of[key])
         except BaselineUnaffordable as e:
             print(f'  not started for {describe_key(key)}: {e}', flush=True)
+            return e
+        except NoCasesMatch as e:
+            # A [slow] companion selecting nothing means the files hold no [slow]
+            # case, which is no failure; a filter someone asked for is a typo.
+            if key not in self.slow_key_of.values():
+                print(f'  FAIL for {describe_key(key)}: {e}', flush=True)
             return e
         except BaselineRefused as e:
             print(f'  FAIL for {describe_key(key)}: {e}', flush=True)
