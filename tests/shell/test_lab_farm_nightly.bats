@@ -371,6 +371,15 @@ EOF
     refute_grep "^make \|^lab-farm" "$CALLS"
 }
 
+@test "a failed patch reset stops the run before any build and reports it once" {
+    FAKE_MAKE_FAIL=reset-patches run "$NIGHTLY"
+    [ "$status" -eq 4 ]
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "resetting the submodule patches failed" "$(cat "$T/report.0")"
+    [ "$(grep '^make ' "$CALLS")" = 'make reset-patches' ]
+    refute_grep "^lab-farm" "$CALLS"
+}
+
 @test "a second run while one holds the lock exits 3 and touches nothing" {
     mkdir -p "$T/state"
     exec 8>"$T/state/lock"
