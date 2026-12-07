@@ -101,7 +101,7 @@ MaterialEditCheck check_material_edit(const MaterialEdit& e) {
     if (e.bed < 0 || e.bed > kMaterialBedMaxC) {
         return MaterialEditCheck::BedRange;
     }
-    if (e.chamber < 0 || e.chamber > kMaterialChamberMaxC) {
+    if (!chamber_temp_in_range(e.chamber)) {
         return MaterialEditCheck::ChamberRange;
     }
     if (e.nozzle_min > e.nozzle_max) {

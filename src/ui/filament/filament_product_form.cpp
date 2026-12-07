@@ -3,6 +3,8 @@
 
 #include "filament_product_form.h"
 
+#include "ui_settings_material_temps.h"
+
 #include "core/text_io.h"
 
 #include <cctype>
@@ -68,6 +70,14 @@ bool validate_product_form(const FilamentFormValues& v, std::string& error_out) 
         const int hi = std::atoi(std::string(helix::text_io::trim(v.nozzle_max)).c_str());
         if (lo > hi) {
             error_out = "Min nozzle temp is higher than max";
+            return false;
+        }
+    }
+    if (has_value(v.chamber)) {
+        const int chamber = std::atoi(std::string(helix::text_io::trim(v.chamber)).c_str());
+        if (!helix::settings::chamber_temp_in_range(chamber)) {
+            error_out = helix::settings::material_edit_refusal(
+                helix::settings::MaterialEditCheck::ChamberRange);
             return false;
         }
     }

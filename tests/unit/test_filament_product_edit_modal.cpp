@@ -100,3 +100,67 @@ TEST_CASE_METHOD(
     helix::printer::FilamentCatalog::remove_product(products, "test_chamber_product");
     helix::printer::FilamentCatalog::save_user_products(products);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A chamber temperature of 0 survives reopening and saving unchanged",
+                 "[filament_catalog][modal]") {
+    nlohmann::json product = {{"id", "test_chamber_zero"},
+                              {"brand", "Acme"},
+                              {"name", "Cold ASA"},
+                              {"type", "ASA"},
+                              {"chamber", 0},
+                              {"source", "user"}};
+    auto products = helix::printer::FilamentCatalog::load_user_products();
+    helix::printer::FilamentCatalog::upsert_product(products, product);
+    REQUIRE(helix::printer::FilamentCatalog::save_user_products(products));
+
+    FilamentProductEditModal modal;
+    REQUIRE(modal.show_for_edit(test_screen(), "test_chamber_zero"));
+    process_lvgl(20);
+    lv_obj_t* field = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "field_chamber");
+    REQUIRE(field != nullptr);
+    CHECK(std::string(lv_textarea_get_text(field)) != "");
+
+    lv_obj_t* save = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "btn_primary");
+    REQUIRE(save != nullptr);
+    lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(20);
+
+    bool found = false;
+    for (const auto& p : helix::printer::FilamentCatalog::load_user_products()) {
+        if (p.value("id", "") == "test_chamber_zero") {
+            found = true;
+            REQUIRE(p.contains("chamber"));
+            CHECK(p["chamber"].get<int>() == 0);
+        }
+    }
+    CHECK(found);
+
+    products = helix::printer::FilamentCatalog::load_user_products();
+    helix::printer::FilamentCatalog::remove_product(products, "test_chamber_zero");
+    helix::printer::FilamentCatalog::save_user_products(products);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A chamber entry below 0 C saves as 0, never a negative value",
+                 "[filament_catalog][modal]") {
+    FilamentProductEditModal modal;
+    REQUIRE(modal.show_for_add(test_screen()));
+    process_lvgl(20);
+    lv_obj_t* dlg = ModalStack::instance().top_dialog();
+    lv_textarea_set_text(lv_obj_find_by_name(dlg, "field_id"), "test_chamber_neg");
+    lv_textarea_set_text(lv_obj_find_by_name(dlg, "field_chamber"), "-18");
+    lv_obj_send_event(lv_obj_find_by_name(dlg, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(20);
+
+    auto products = helix::printer::FilamentCatalog::load_user_products();
+    bool found = false;
+    for (const auto& p : products) {
+        if (p.value("id", "") == "test_chamber_neg") {
+            found = true;
+            CHECK(p.value("chamber", -1) == 0);
+        }
+    }
+    CHECK(found);
+    helix::printer::FilamentCatalog::remove_product(products, "test_chamber_neg");
+    helix::printer::FilamentCatalog::save_user_products(products);
+}
