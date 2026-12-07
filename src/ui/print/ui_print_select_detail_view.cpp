@@ -2086,9 +2086,11 @@ helix::FitFile PrintSelectDetailView::get_fit_file() const {
     if (gcode_viewer_ && viewer_file_ == current_filename_) {
         preview = helix::ui::gcode_viewer_get_model_bounds(gcode_viewer_);
     }
-    return helix::fit_file_from_sources(fit_record_, scan ? &scan->fit_head : nullptr,
-                                        cached_file_metadata_, preview, tools_used_effective(),
-                                        tools_sent_);
+    helix::FitFile file = helix::fit_file_from_sources(
+        fit_record_, scan ? &scan->fit_head : nullptr, cached_file_metadata_, preview,
+        tools_used_effective(), tools_sent_);
+    file.sent_unreadable = helix::gcode::is_3mf(current_filename_);
+    return file;
 }
 
 void PrintSelectDetailView::read_tools_sent_if_wanted() {

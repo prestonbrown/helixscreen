@@ -139,6 +139,7 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.ripple_bands = calibration::ripple::RippleResultCache::instance().bands();
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
                                          ctx.tools_used, facts.tools_sent);
+    ctx.fit_file.sent_unreadable = gcode::is_3mf(facts.filename);
 }
 
 namespace {
