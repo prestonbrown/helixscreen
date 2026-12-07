@@ -8,6 +8,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace helix::coach {
@@ -405,14 +406,15 @@ std::string done_marker_gcode() {
 
 std::optional<Marker> parse_marker(std::string_view response_line) {
     std::string_view s = text_io::trim(response_line);
-    // Klipper's RESPOND prefixes: "echo:" by default, "//" for TYPE=command.
-    if (!text_io::consume_literal(s, "echo:")) {
-        text_io::consume_literal(s, "//");
-    }
-    text_io::skip_ws(s);
-    if (!text_io::consume_literal(s, kMarkerTag) || !text_io::consume_literal(s, ":")) {
+    // Whatever prefix [respond] puts first ("echo:" by default, "//" for
+    // TYPE=command, or the printer's own default_prefix), the tag starts a word.
+    const std::string tag = std::string(kMarkerTag) + ":";
+    const size_t at = s.find(tag);
+    if (at == std::string_view::npos ||
+        (at > 0 && !std::isspace(static_cast<unsigned char>(s[at - 1])))) {
         return std::nullopt;
     }
+    s.remove_prefix(at + tag.size());
     if (text_io::trim(s) == "done") {
         return Marker{Marker::Kind::Done, 0, 0};
     }

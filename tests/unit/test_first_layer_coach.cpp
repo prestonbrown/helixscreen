@@ -117,6 +117,11 @@ TEST_CASE("strip markers round-trip through the response stream", "[first_layer_
     REQUIRE(done);
     CHECK(done->kind == Marker::Kind::Done);
     CHECK(parse_marker("// helix_coach:strip=1/6"));
+    // A printer whose [respond] has its own default_prefix.
+    const auto custom = parse_marker("printer: helix_coach:strip=3/6");
+    REQUIRE(custom);
+    CHECK(custom->strip == 3);
+    CHECK_FALSE(parse_marker("echo: xhelix_coach:strip=3/6"));
 
     CHECK_FALSE(parse_marker("echo: helix_coach:strip=7/6"));
     CHECK_FALSE(parse_marker("echo: helix_coach:strip=2"));
