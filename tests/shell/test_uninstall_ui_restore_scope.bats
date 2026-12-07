@@ -278,6 +278,32 @@ EOF
     grep -q "^S80featherscreen start$" "$START_LOG"
 }
 
+@test "fallback: with no state file only one systemd UI comes back" {
+    # A guess puts back one screen: enabling a second unit hands the next boot
+    # two UIs fighting over the display.
+    rm -f "$STATE_FILE"
+    mock_host_units FeatherScreen KlipperScreen
+
+    run run_restore
+    [ "$status" -eq 0 ]
+
+    grep -q "^start FeatherScreen$" "$SYSTEMCTL_LOG"
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+}
+
+@test "fallback: with no state file only one UI init script comes back" {
+    rm -f "$STATE_FILE"
+    write_init_script S50guppyscreen >/dev/null
+    write_init_script S80featherscreen >/dev/null
+    mock_host_units
+
+    run run_restore
+    [ "$status" -eq 0 ]
+
+    [ -x "$MOCK_ROOT/etc/init.d/S50guppyscreen" ]
+    [ ! -x "$MOCK_ROOT/etc/init.d/S80featherscreen" ]
+}
+
 @test "fallback: an empty record is a record, not a missing one" {
     # The install disabled nothing, so there is nothing to put back. Falling
     # through to the scan here is what would resurrect the user's own choice.
