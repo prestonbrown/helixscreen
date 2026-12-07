@@ -69,6 +69,10 @@ inline int safe_resolve(const std::string& host, int port, struct sockaddr_in& a
 #endif
 }
 
+#ifndef ESP_PLATFORM
+// The firmware's lwIP has no NI_NUMERICHOST, nor INET6_ADDRSTRLEN without LWIP_IPV6,
+// and the one caller, the plugin backend, is not in the firmware.
+
 /// Every address @p host resolves to, in canonical numeric form; empty when it does not
 /// resolve. An IPv6 literal comes back in inet_ntop's form, so every spelling of one
 /// address compares equal. On the platforms safe_resolve() guards a name gives at most
@@ -109,5 +113,6 @@ inline std::vector<std::string> safe_resolve_ips(const std::string& host) {
 #endif
     return ips;
 }
+#endif // ESP_PLATFORM
 
 } // namespace helix
