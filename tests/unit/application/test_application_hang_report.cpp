@@ -70,20 +70,24 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     helix::LogCapture capture;
 
     // The main thread blocks in join() below, on a futex, as a UI thread waiting
-    // for another thread's lock does. The reporter reports once the kernel says
-    // the main thread is asleep, giving up after about a second.
+    // for another thread's lock does. The reporter reports once the main thread is
+    // off the CPU, giving up after about a second. Its stat line reads S from the
+    // moment it sets its sleeping state, while it is still on the run queue, and
+    // the kernel names a wait channel only once it has left that queue: so the
+    // reporter waits for both. A kernel without symbol names, or a sandbox, never
+    // names a channel, and there the reporter settles for S when it gives up.
     bool main_waiting = false;
     bool kernel_names_wait_channels = false;
     std::thread reporter([&] {
-        for (int i = 0; i < 500 && !main_waiting; ++i) {
+        for (int i = 0; i < 500 && !kernel_names_wait_channels; ++i) {
             const auto main = helix::read_proc_stat();
             main_waiting = main && main->state == "S";
-            if (!main_waiting) {
+            kernel_names_wait_channels =
+                main_waiting && helix::read_main_thread_wchan().has_value();
+            if (!kernel_names_wait_channels) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
         }
-        // A kernel without symbol names, or a sandbox, names no channel even for a sleeping thread.
-        kernel_names_wait_channels = helix::read_main_thread_wchan().has_value();
         ApplicationTestAccess::report_main_loop_stall(60000);
     });
     reporter.join();
