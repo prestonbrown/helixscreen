@@ -228,55 +228,55 @@ class PrinterState {
     // main thread.
     //
     helix::PrinterTemperatureState& temperature_state() {
-        return temperature_state_;
+        return *temperature_state_;
     }
     const helix::PrinterTemperatureState& temperature_state() const {
-        return temperature_state_;
+        return *temperature_state_;
     }
     helix::PrinterMotionState& motion_state() {
-        return motion_state_;
+        return *motion_state_;
     }
     const helix::PrinterMotionState& motion_state() const {
-        return motion_state_;
+        return *motion_state_;
     }
     helix::PrinterFanState& fan_state() {
-        return fan_state_;
+        return *fan_state_;
     }
     const helix::PrinterFanState& fan_state() const {
-        return fan_state_;
+        return *fan_state_;
     }
     helix::PrinterPrintState& print_state() {
-        return print_domain_;
+        return *print_domain_;
     }
     const helix::PrinterPrintState& print_state() const {
-        return print_domain_;
+        return *print_domain_;
     }
     helix::PrinterCapabilitiesState& capabilities_state() {
-        return capabilities_state_;
+        return *capabilities_state_;
     }
     const helix::PrinterCapabilitiesState& capabilities_state() const {
-        return capabilities_state_;
+        return *capabilities_state_;
     }
     helix::PrinterPluginStatusState& plugin_status_state() {
-        return plugin_status_state_;
+        return *plugin_status_state_;
     }
     const helix::PrinterPluginStatusState& plugin_status_state() const {
-        return plugin_status_state_;
+        return *plugin_status_state_;
     }
     helix::PrinterCalibrationState& calibration_state() {
-        return calibration_state_;
+        return *calibration_state_;
     }
     const helix::PrinterCalibrationState& calibration_state() const {
-        return calibration_state_;
+        return *calibration_state_;
     }
     helix::PrinterHardwareValidationState& hardware_validation_state() {
-        return hardware_validation_state_;
+        return *hardware_validation_state_;
     }
     const helix::PrinterHardwareValidationState& hardware_validation_state() const {
-        return hardware_validation_state_;
+        return *hardware_validation_state_;
     }
     helix::PrinterCompositeVisibilityState& composite_visibility_state() {
-        return composite_visibility_state_;
+        return *composite_visibility_state_;
     }
     /// Live chamber air readings and subjects (include/chamber_air_state.h).
     helix::ChamberAirState& chamber_air() {
@@ -286,31 +286,31 @@ class PrinterState {
         return chamber_air_state_;
     }
     const helix::PrinterCompositeVisibilityState& composite_visibility_state() const {
-        return composite_visibility_state_;
+        return *composite_visibility_state_;
     }
     helix::PrinterNetworkState& network_state() {
-        return network_state_;
+        return *network_state_;
     }
     const helix::PrinterNetworkState& network_state() const {
-        return network_state_;
+        return *network_state_;
     }
     helix::PrinterVersionsState& versions_state() {
-        return versions_state_;
+        return *versions_state_;
     }
     const helix::PrinterVersionsState& versions_state() const {
-        return versions_state_;
+        return *versions_state_;
     }
     helix::PrinterExcludedObjectsState& excluded_objects_state() {
-        return excluded_objects_state_;
+        return *excluded_objects_state_;
     }
     const helix::PrinterExcludedObjectsState& excluded_objects_state() const {
-        return excluded_objects_state_;
+        return *excluded_objects_state_;
     }
     helix::PrinterProfileState& profile_state() {
-        return profile_state_;
+        return *profile_state_;
     }
     const helix::PrinterProfileState& profile_state() const {
-        return profile_state_;
+        return *profile_state_;
     }
 
     /// Duty for one heater, so every surface renders the same number rather
@@ -521,7 +521,7 @@ class PrinterState {
      * @return Reference to the live PrinterDiscovery
      */
     [[nodiscard]] const helix::PrinterDiscovery& get_discovery() const {
-        return discovery_;
+        return *discovery_;
     }
 
     /**
@@ -836,40 +836,41 @@ class PrinterState {
   private:
     void unregister_registry_callbacks();
 
+    /// The live discovery, through the const overload in a const method.
+    helix::PrinterDiscovery& discovery() {
+        return *discovery_;
+    }
+    const helix::PrinterDiscovery& discovery() const {
+        return *discovery_;
+    }
+
     /// RAII manager for automatic subject cleanup - deinits all subjects on destruction
     SubjectManager subjects_;
 
-    // Each domain component is heap-owned by its *_storage_ pointer so this
-    // header needs only a forward declaration; the reference beside it is the
-    // name every member function uses. Both are set in the constructor.
+    // Each domain component is heap-owned so this header needs only a forward
+    // declaration. Member functions reach a domain through its accessor, whose
+    // const overload keeps a const method's view of the domain const.
 
     /// Temperature state component (extruder and bed temperatures)
-    std::unique_ptr<helix::PrinterTemperatureState> temperature_state_storage_;
-    helix::PrinterTemperatureState& temperature_state_;
+    std::unique_ptr<helix::PrinterTemperatureState> temperature_state_;
 
     /// Motion state component (position, speed/flow, z-offset)
-    std::unique_ptr<helix::PrinterMotionState> motion_state_storage_;
-    helix::PrinterMotionState& motion_state_;
+    std::unique_ptr<helix::PrinterMotionState> motion_state_;
 
     /// Fan state component (fan speed, multi-fan tracking)
-    std::unique_ptr<helix::PrinterFanState> fan_state_storage_;
-    helix::PrinterFanState& fan_state_;
+    std::unique_ptr<helix::PrinterFanState> fan_state_;
 
     /// Print state component (progress, state, timing, layers, print start)
-    std::unique_ptr<helix::PrinterPrintState> print_domain_storage_;
-    helix::PrinterPrintState& print_domain_;
+    std::unique_ptr<helix::PrinterPrintState> print_domain_;
 
     /// Capabilities state component (hardware capabilities, feature availability)
-    std::unique_ptr<helix::PrinterCapabilitiesState> capabilities_state_storage_;
-    helix::PrinterCapabilitiesState& capabilities_state_;
+    std::unique_ptr<helix::PrinterCapabilitiesState> capabilities_state_;
 
     /// Plugin status component (helix_plugin_installed, helix_macros_status)
-    std::unique_ptr<helix::PrinterPluginStatusState> plugin_status_state_storage_;
-    helix::PrinterPluginStatusState& plugin_status_state_;
+    std::unique_ptr<helix::PrinterPluginStatusState> plugin_status_state_;
 
     /// Calibration state component (firmware retraction, manual probe, motor state)
-    std::unique_ptr<helix::PrinterCalibrationState> calibration_state_storage_;
-    helix::PrinterCalibrationState& calibration_state_;
+    std::unique_ptr<helix::PrinterCalibrationState> calibration_state_;
 
     /// App-initiated motion (jog) activity tracker for busy-guard attribution
     helix::AppMotionActivity app_motion_activity_;
@@ -882,30 +883,24 @@ class PrinterState {
     helix::BusyEpisodeOwner app_command_episode_;
 
     /// Hardware validation state component (issue counts, severity, status text)
-    std::unique_ptr<helix::PrinterHardwareValidationState> hardware_validation_state_storage_;
-    helix::PrinterHardwareValidationState& hardware_validation_state_;
+    std::unique_ptr<helix::PrinterHardwareValidationState> hardware_validation_state_;
 
     /// Composite visibility state component (has_any_preprint_options aggregate)
-    std::unique_ptr<helix::PrinterCompositeVisibilityState> composite_visibility_state_storage_;
-    helix::PrinterCompositeVisibilityState& composite_visibility_state_;
+    std::unique_ptr<helix::PrinterCompositeVisibilityState> composite_visibility_state_;
     helix::ChamberAirState chamber_air_state_;
 
     /// Network state component (connection, klippy, nav buttons)
-    std::unique_ptr<helix::PrinterNetworkState> network_state_storage_;
-    helix::PrinterNetworkState& network_state_;
+    std::unique_ptr<helix::PrinterNetworkState> network_state_;
     std::atomic<int> moonraker_locality_;
 
     /// Versions state component (klipper and moonraker version strings)
-    std::unique_ptr<helix::PrinterVersionsState> versions_state_storage_;
-    helix::PrinterVersionsState& versions_state_;
+    std::unique_ptr<helix::PrinterVersionsState> versions_state_;
 
     /// Excluded objects state component (excluded_objects_version, excluded_objects set)
-    std::unique_ptr<helix::PrinterExcludedObjectsState> excluded_objects_state_storage_;
-    helix::PrinterExcludedObjectsState& excluded_objects_state_;
+    std::unique_ptr<helix::PrinterExcludedObjectsState> excluded_objects_state_;
 
     /// Printer type, its pre-print option set and z-offset calibration strategy
-    std::unique_ptr<helix::PrinterProfileState> profile_state_storage_;
-    helix::PrinterProfileState& profile_state_;
+    std::unique_ptr<helix::PrinterProfileState> profile_state_;
 
     // Multi-printer subjects (owned directly by PrinterState)
     helix::Subject active_printer_name_{};
@@ -933,9 +928,8 @@ class PrinterState {
     CapabilityOverrides capability_overrides_;
 
     // Cached hardware discovery result (for UI access to heater/sensor lists),
-    // heap-owned like the domain components above.
-    std::unique_ptr<helix::PrinterDiscovery> discovery_storage_;
-    helix::PrinterDiscovery& discovery_;
+    // heap-owned like the domain components above and reached through discovery().
+    std::unique_ptr<helix::PrinterDiscovery> discovery_;
 
     /// Last kinematics string (to skip redundant recomputation)
     std::string last_kinematics_;
