@@ -37,4 +37,9 @@ void wifi_backend_esp_allow_hardware_bringup();
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
 
+// Keeps the driver's station config and last-AP record in RAM, never in its NVS namespace.
+// Every join sets the config from our own stored credentials, so nothing reads the driver's
+// copy back. Call right after esp_wifi_init().
+void wifi_backend_esp_keep_driver_config_in_ram();
+
 } // namespace helix
