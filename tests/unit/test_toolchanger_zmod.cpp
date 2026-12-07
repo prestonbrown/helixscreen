@@ -13,6 +13,7 @@
 #include "standard_macros.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/toolchanger_test_access.h"
+#include "test_helpers/zmod_c5_wiring.h"
 #include "toolchanger_addon.h"
 
 #include "../catch_amalgamated.hpp"
@@ -21,27 +22,10 @@
 using json = nlohmann::json;
 using namespace helix;
 using helix::test::ToolChangerHelper;
+using helix::test::wire_zmod;
+using helix::test::zmod_c5_discovery;
 
 namespace {
-
-/// Objects a Creator 5 Pro on Z-Mod reports (ghzserg/z_c5pro 1.7: c5pro_generic.cfg,
-/// zmod_color.py lookups, stock heaters).
-PrinterDiscovery zmod_c5_discovery() {
-    json objects = json::array({"zmod", "zmod_color", "save_variables", "extruder", "extruder1",
-                                "extruder2", "extruder3", "heater_bed", "toolhead", "gcode_move",
-                                "configfile", "gcode_macro OPEN_DOOR"});
-    for (int i = 1; i <= 4; ++i) {
-        objects.push_back("gcode_button extruder_pos" + std::to_string(i));
-        objects.push_back("gcode_button extruder_grab" + std::to_string(i));
-    }
-    for (int i = 0; i < 4; ++i) {
-        objects.push_back("filament_switch_sensor fd_ex" + std::to_string(i));
-        objects.push_back("filament_motion_sensor fm_ex" + std::to_string(i));
-    }
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    return hw;
-}
 
 /// The C5 with Z-Mod 1.7.4's afclite shim: the AFC objects it registers, with a
 /// lane per head. `lanes` names the AFC_lane objects it publishes.
@@ -84,13 +68,6 @@ PrinterDiscovery zmod_ad5x_discovery() {
     hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs", "save_variables", "extruder",
                                   "heater_bed", "toolhead", "gcode_move", "configfile"}));
     return hw;
-}
-
-/// The backend holds a mutex, so the helper is built in place and wired here.
-void wire_zmod(ToolChangerHelper& tc) {
-    auto hw = zmod_c5_discovery();
-    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(hw));
 }
 
 /// wire_zmod() plus the feed this discovery offers.
@@ -521,51 +498,6 @@ TEST_CASE("Z-Mod's markers light the swap step bar", "[toolchanger][zmod][steps]
     // The markers are a phase source, not a tool sensor: the carriage reading
     // is still zmod_color's alone.
     CHECK(tc.get_current_tool() == 1);
-}
-
-TEST_CASE("A Z-Mod swap the screen did not start runs until Klipper goes idle",
-          "[toolchanger][zmod][steps][2278]") {
-    // An _T_IN typed into Mainsail, or the pick a print's start sequence makes,
-    // is a genuine swap the screen did not start; the marker reports it the
-    // same way. Z-Mod never narrates its end, and no gcode ack of ours
-    // resolves it, so Klipper going idle is what says it is over.
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
-
-    struct RestoreStepOperation {
-        ~RestoreStepOperation() {
-            AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
-        }
-    } restore_step_operation;
-    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
-
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T0: 1 of 5...");
-    CHECK(tc.get_system_info().action == AmsAction::SELECTING);
-    // Fresh mount: picking is the only step.
-    CHECK(tc.get_system_info().operation_phase == 0);
-
-    // Running: Klipper executes the macro, and the carriage seats the tool.
-    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 0}}}});
-    CHECK(tc.get_system_info().is_busy());
-
-    tc.feed(json{{"idle_timeout", {{"state", "Ready"}}}});
-    CHECK(tc.get_system_info().action == AmsAction::IDLE);
-    CHECK_FALSE(tc.get_system_info().is_busy());
-    CHECK(tc.get_system_info().operation_phase < 0);
-
-    // A change that opens while Klipper already reads Printing (a print start
-    // sequence) ends on the same idle, and not between its two halves.
-    tc.feed(json{{"idle_timeout", {{"state", "Printing"}}}});
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Unload attempt for T0: 1 of 5...");
-    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T2: 1 of 5...");
-    tc.feed(json{{"zmod_color", {{"active_tool_id", 2}}}});
-    REQUIRE(tc.get_system_info().action == AmsAction::SELECTING);
-    tc.feed(json{{"idle_timeout", {{"state", "Idle"}}}});
-    CHECK_FALSE(tc.get_system_info().is_busy());
 }
 
 TEST_CASE("Z-Mod's endless spool is firmware-managed and always on", "[toolchanger][zmod]") {

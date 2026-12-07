@@ -270,6 +270,7 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 !feed_active_) {
                 marker_swap_open_ = true;
                 marker_swap_saw_printing_ = klipper_printing_.value_or(true);
+                marker_swap_opened_at_ = feed_clock_();
             }
         }
         emit_event(EVENT_STATE_CHANGED);
@@ -1022,36 +1023,38 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
 }
 
 bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json& params) {
-    const auto* idle = helix::json_util::find_object(params, "idle_timeout");
-    if (idle == nullptr) {
-        return false;
+    std::optional<std::string> state;
+    if (const auto* idle = helix::json_util::find_object(params, "idle_timeout")) {
+        state = helix::json_util::read_field<std::string>(*idle, "state");
     }
-    const auto state = helix::json_util::read_field<std::string>(*idle, "state");
-    if (!state) {
-        return false;
+    if (state) {
+        klipper_printing_ = *state == "Printing";
+        if (marker_swap_open_ && *klipper_printing_) {
+            marker_swap_saw_printing_ = true;
+        }
     }
-    const bool printing = *state == "Printing";
-    klipper_printing_ = printing;
     if (!marker_swap_open_) {
-        return false;
-    }
-    if (printing) {
-        marker_swap_saw_printing_ = true;
-        return false;
-    }
-    if (!marker_swap_saw_printing_) {
         return false;
     }
     // The swap macro is one G-code command, so Klipper no longer executing
     // anything means it has finished, however it ended.
+    const bool went_idle = state && !*klipper_printing_ && marker_swap_saw_printing_;
+    // No Printing frame may ever come: a macro that makes no motion never
+    // turns idle_timeout, and a Printing that starts and ends inside one status
+    // batch is never sent.
+    const bool stayed_quiet = klipper_printing_ != true &&
+                              feed_clock_() - marker_swap_opened_at_ >= kMarkerSwapQuietGrace;
+    if (!went_idle && !stayed_quiet) {
+        return false;
+    }
     marker_swap_open_ = false;
     if (pending_dispatch_action_.has_value() || feed_active_ ||
         (system_info_.action != AmsAction::SELECTING &&
          system_info_.action != AmsAction::UNLOADING)) {
         return false;
     }
-    spdlog::info("{} Swap the screen did not start has ended: Klipper reads {}", backend_log_tag(),
-                 *state);
+    spdlog::info("{} Swap the screen did not start has ended: {}", backend_log_tag(),
+                 went_idle ? "Klipper went idle" : "Klipper never reported it running");
     system_info_.action = AmsAction::IDLE;
     system_info_.operation_detail.clear();
     system_info_.operation_phase = -1;
@@ -2984,6 +2987,12 @@ void AmsBackendToolChanger::on_connection_lost() {
         std::lock_guard<std::mutex> lock(mutex_);
         last_operation_word_.clear();
         klipper_printing_.reset();
+        // A swap still showing may still be running: the frames after the
+        // reconnect decide, and the grace starts again from the drop.
+        marker_swap_open_ = marker_swap_open_ && (system_info_.action == AmsAction::SELECTING ||
+                                                  system_info_.action == AmsAction::UNLOADING);
+        marker_swap_saw_printing_ = false;
+        marker_swap_opened_at_ = feed_clock_();
         clear_tool_listing_locked();
     }
     frame_print_state_current_ = false;

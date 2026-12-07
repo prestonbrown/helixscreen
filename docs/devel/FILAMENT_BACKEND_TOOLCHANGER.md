@@ -259,8 +259,11 @@ No marker says a swap has ended. A swap the screen dispatched ends on its gcode 
 it did not (an `_T_IN` from the console, the pick a print's start sequence makes) ends
 when Klipper's `idle_timeout.state` leaves `Printing` after the marker opened it, since
 the swap macro is one G-code command
-(`src/printer/ams_backend_toolchanger.cpp#end_marker_swap_on_idle_locked`). Mid-print
-that is the end of the print, which the tool-change gate refuses anyway
+(`src/printer/ams_backend_toolchanger.cpp#end_marker_swap_on_idle_locked`). A swap
+Klipper never reports running (a macro that makes no motion, or a Printing that starts
+and ends inside one status batch) ends after `kMarkerSwapQuietGrace` with Klipper not
+reading `Printing`; a dropped connection restarts that grace rather than ending the swap.
+Mid-print the end is the end of the print, which the tool-change gate refuses anyway
 (prestonbrown/helixscreen#2278).
 
 ### The afclite shim's status, and what is acted on
