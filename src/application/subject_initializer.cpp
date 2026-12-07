@@ -207,6 +207,10 @@ void SubjectInitializer::init_core_and_state() {
     {
         auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
         dryers.init_subjects();
+        // The spool latch lets the native dryers' commands through, as the printer has them.
+        dryers.set_native_tokens_sink([](std::vector<std::string> tokens) {
+            get_printer_state().print_state().set_spool_latch_standalone_tokens(std::move(tokens));
+        });
         dryers.set_gcode_sender([](const std::string& script) {
             auto* api = get_moonraker_api();
             if (api == nullptr) {

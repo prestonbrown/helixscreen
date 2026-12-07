@@ -302,6 +302,16 @@ bool StandaloneDryerRegistry::empty() const {
     return dryers_.empty();
 }
 
+namespace {
+
+StandaloneDryerRegistry::TokensSink s_tokens_sink;
+
+} // namespace
+
+void StandaloneDryerRegistry::set_native_tokens_sink(TokensSink sink) {
+    s_tokens_sink = std::move(sink);
+}
+
 std::vector<std::string> StandaloneDryerRegistry::native_command_tokens() const {
     std::vector<std::string> out;
     for (const auto& d : dryers_) {
@@ -548,6 +558,9 @@ void StandaloneDryerRegistry::on_discovery(const PrinterDiscovery& hw) {
             spdlog::info("[StandaloneDryer] Native dryer '{}' registered", id);
         }
     }
+    if (s_tokens_sink) {
+        s_tokens_sink(native_command_tokens());
+    }
     notify_changed();
 }
 
@@ -578,6 +591,9 @@ void StandaloneDryerRegistry::reset_printer_scope() {
                                  [](const Dryer& d) { return d.owner == kNativeOwner; }),
                   dryers_.end());
     if (dryers_.size() != before) {
+        if (s_tokens_sink) {
+            s_tokens_sink(native_command_tokens());
+        }
         notify_changed();
     }
 }
