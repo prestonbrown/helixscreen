@@ -236,17 +236,27 @@ std::optional<std::string> inherited_tz() {
     return startup_tz_;
 }
 
-std::optional<std::string> system_posix_tz(const char* inherited, const char* localtime_path) {
-    if (inherited != nullptr) {
-        const std::string_view tz = inherited;
-        // A rule has a UTC offset, so a digit, before any transition rule (those may
-        // hold '/'); a zone name has a '/' and a ":path" a leading ':'.
-        const std::string_view zone = tz.substr(0, tz.find(','));
-        const bool rule = plausible_posix_tz(tz) && tz.front() != ':' &&
-                          zone.find('/') == std::string_view::npos &&
-                          zone.find_first_of("0123456789") != std::string_view::npos;
-        if (rule) {
-            return std::string(tz);
+std::optional<std::string> system_posix_tz(const char* inherited, const char* localtime_path,
+                                           const char* zoneinfo_dir) {
+    if (inherited != nullptr && inherited[0] != '\0') {
+        const std::string tz = inherited;
+        int jan = 0;
+        int jul = 0;
+        if (tz[0] != ':' && plausible_posix_tz(tz) && posix_offsets(tz.c_str(), jan, jul)) {
+            return tz;
+        }
+        // Otherwise glibc reads a zone file: an absolute path, or a name under TZDIR.
+        const std::string file = tz[0] == ':' ? tz.substr(1) : tz;
+        if (!file.empty() && file.find("..") == std::string::npos) {
+            std::string path = file;
+            if (file[0] != '/') {
+                const char* dir = zoneinfo_dir != nullptr ? zoneinfo_dir : ::getenv("TZDIR");
+                path = std::string(dir != nullptr && dir[0] != '\0' ? dir : "/usr/share/zoneinfo") +
+                       "/" + file;
+            }
+            if (auto footer = host_posix_tz(path.c_str())) {
+                return footer;
+            }
         }
     }
     return host_posix_tz(localtime_path);

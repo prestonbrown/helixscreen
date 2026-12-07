@@ -121,8 +121,8 @@ class CompanionStatusPublisher {
     bool connected_ = false;
     /// Ready counts only from a probe of the current connection.
     VendorStateTracker feature_tracker_;
-    /// Counts the connected transitions seen; a probe counts as current only when first
-    /// seen at the current count.
+    /// Counts the disconnects seen; a probe counts as current only when first seen at
+    /// the current count.
     uint64_t connection_epoch_ = 0;
     CompanionStatusPacer pacer_;
     /// The last status sent on this connection, serialized; empty when none.

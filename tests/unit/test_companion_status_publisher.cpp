@@ -287,11 +287,16 @@ struct StartedPublisherFixture : LVGLUITestFixture {
         lv_timer_handler();
     }
     CompanionStatusInputs inputs = printing_inputs();
-    int probe_seq = 0; // discovery probes only after the connection is up
+    int probe_seq = 0;
     std::vector<json> sent;
     CompanionStatusPublisher publisher{
         nullptr, [this] { return inputs; },
-        [this] { return CompanionFeatureProbe{{PluginFeatureState::Ready, probe_seq}}; },
+        // Before the first probe the plugin's features are unknown.
+        [this] {
+            return CompanionFeatureProbe{
+                {probe_seq > 0 ? PluginFeatureState::Ready : PluginFeatureState::Absent,
+                 probe_seq}};
+        },
         [this](const json& status, std::function<void()>) { sent.push_back(status); }};
 };
 
@@ -317,6 +322,19 @@ TEST_CASE_METHOD(
     lv_tick_inc(40000);
     lv_timer_handler();
     CHECK(sent.size() == 2);
+}
+
+TEST_CASE_METHOD(StartedPublisherFixture,
+                 "companion status: a probe delivered before CONNECTED still counts",
+                 "[companion_status]") {
+    // Discovery's answer reaches the UI before the connection state does.
+    probe_seq = 1;
+    lv_tick_inc(1000);
+    lv_timer_handler();
+    CHECK(sent.empty());
+
+    connect();
+    REQUIRE(sent.size() == 1);
 }
 
 TEST_CASE_METHOD(StartedPublisherFixture,

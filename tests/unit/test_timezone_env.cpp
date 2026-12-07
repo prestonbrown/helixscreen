@@ -385,28 +385,46 @@ TEST_CASE("tzif footer: plausible means 1-63 printable characters with no space 
                                    "5"));
 }
 
-TEST_CASE("system zone rule: an inherited TZ that is a rule wins over /etc/localtime",
+TEST_CASE("system zone rule: the inherited TZ decides, a zone name through its zone file",
           "[timezone_env][tzif]") {
     using helix::timezone_env::system_posix_tz;
     const fs::path dir = helix::test::unique_temp_dir("helix_tzif_sys");
-    fs::create_directories(dir);
-    const fs::path file = dir / "localtime";
-    {
-        std::ofstream out(file, std::ios::binary);
-        const std::string ny = read_tzif_fixture("new_york.tzif");
-        out.write(ny.data(), static_cast<std::streamsize>(ny.size()));
-    }
+    fs::create_directories(dir / "zoneinfo" / "America");
+    const auto stage = [&](const char* fixture, const fs::path& to) {
+        std::ofstream out(to, std::ios::binary);
+        const std::string bytes = read_tzif_fixture(fixture);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    };
+    // The host's own zone is New York; the zoneinfo tree holds UTC and New York.
+    const fs::path localtime = dir / "localtime";
+    stage("new_york.tzif", localtime);
+    stage("utc.tzif", dir / "zoneinfo" / "UTC");
+    stage("new_york.tzif", dir / "zoneinfo" / "America" / "New_York");
+    stage("utc.tzif", dir / "elsewhere.tzif");
+    const std::string zones = (dir / "zoneinfo").string();
+    const auto rule = [&](const char* tz) {
+        return system_posix_tz(tz, localtime.c_str(), zones.c_str());
+    };
     const char* host = "EST5EDT,M3.2.0,M11.1.0";
-    CHECK(system_posix_tz("CET-1CEST,M3.5.0,M10.5.0/3", file.c_str()) ==
-          "CET-1CEST,M3.5.0,M10.5.0/3");
-    CHECK(system_posix_tz("<+0330>-3:30", file.c_str()) == "<+0330>-3:30");
-    // Not rules: the host file decides.
-    CHECK(system_posix_tz(nullptr, file.c_str()) == host);
-    CHECK(system_posix_tz("", file.c_str()) == host);
-    CHECK(system_posix_tz(":/usr/share/zoneinfo/Europe/Berlin", file.c_str()) == host);
-    CHECK(system_posix_tz("Europe/Berlin", file.c_str()) == host);
-    CHECK(system_posix_tz("has space5", file.c_str()) == host);
-    CHECK_FALSE(system_posix_tz(nullptr, (dir / "missing").c_str()));
+
+    // A rule is itself.
+    CHECK(rule("CET-1CEST,M3.5.0,M10.5.0/3") == "CET-1CEST,M3.5.0,M10.5.0/3");
+    CHECK(rule("<+0330>-3:30") == "<+0330>-3:30");
+    // A zone name, with or without ':', reads its zone file, not the host's.
+    CHECK(rule("UTC") == "UTC0");
+    CHECK(rule(":UTC") == "UTC0");
+    CHECK(rule("America/New_York") == host);
+    CHECK(rule((":" + (dir / "elsewhere.tzif").string()).c_str()) == "UTC0");
+    CHECK(rule((dir / "elsewhere.tzif").c_str()) == "UTC0");
+    // Nothing usable: the host file decides.
+    CHECK(rule(nullptr) == host);
+    CHECK(rule("") == host);
+    CHECK(rule("2") == host);
+    CHECK(rule("has space5") == host);
+    CHECK(rule("Nowhere/Zone") == host);
+    CHECK(rule("../elsewhere.tzif") == host);
+    CHECK(rule(":../elsewhere.tzif") == host);
+    CHECK_FALSE(system_posix_tz(nullptr, (dir / "missing").c_str(), zones.c_str()));
     fs::remove_all(dir);
 }
 

@@ -161,13 +161,13 @@ void CompanionStatusPublisher::on_connection_state(ConnectionState state) {
     if (connected == connected_) {
         return;
     }
-    connected_ = connected;
-    if (connected_) {
-        // A Ready from before this connection stands until discovery probes again. The
-        // client's own connection counter misses an automatic reconnect, so this one
-        // counts every connected transition seen here.
+    if (!connected) {
+        // A probe seen so far belongs to the connection that just ended. The client's
+        // own connection counter misses an automatic reconnect, so this one counts every
+        // disconnect seen here; a probe may arrive before or after CONNECTED is delivered.
         ++connection_epoch_;
     }
+    connected_ = connected;
     // The plugin on a new connection holds no copy of this one's status.
     last_sent_.clear();
     pacer_.reset();
