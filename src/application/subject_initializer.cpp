@@ -45,9 +45,6 @@
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
 
-#include "core/error_reporting.h"
-#include "i_moonraker_api.h"
-#include "moonraker_error.h"
 #include "printer_network_state.h"
 #include "standalone_dryer.h"
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -202,31 +199,14 @@ void SubjectInitializer::init_core_and_state() {
     helix::zoffset::init_save_available_subject();
     helix::zoffset::init_step_index_subject();
 
-    // Standalone dryers: the registry's version subject, and how a native row's commands
-    // leave. The send resolves the api at call time, so a printer switch needs no rewire.
+    // Standalone dryers: the registry's version subject. Their commands leave through the
+    // api the discovery step hands the registry.
     {
         auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
         dryers.init_subjects();
         // The spool latch lets the native dryers' commands through, as the printer has them.
         dryers.set_native_tokens_sink([](std::vector<std::string> tokens) {
             get_printer_state().print_state().set_spool_latch_standalone_tokens(std::move(tokens));
-        });
-        dryers.set_gcode_sender([](const std::string& script) {
-            auto* api = get_moonraker_api();
-            if (api == nullptr) {
-                spdlog::warn("[StandaloneDryer] No Moonraker API; dropped '{}'", script);
-                return;
-            }
-            api->execute_gcode(
-                script, nullptr,
-                [script](const MoonrakerError& err) {
-                    const std::string message = err.message;
-                    helix::ui::queue_update("standalone_dryer_error", [script, message]() {
-                        spdlog::warn("[StandaloneDryer] '{}' failed: {}", script, message);
-                        NOTIFY_ERROR("{}: {}", lv_tr("Dryer command failed"), message);
-                    });
-                },
-                0, false, nullptr, /*caller_surfaces_errors=*/false);
         });
     }
 

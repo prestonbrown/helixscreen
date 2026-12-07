@@ -13,6 +13,7 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/error_reporting.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "hardware_role_registry.h"
@@ -109,7 +110,23 @@ void material_zoffset_step(DiscoveryContext& ctx) {
 // Re-read which standalone dryers this printer has; the status replay that follows
 // fills their readings.
 void standalone_dryers_step(DiscoveryContext& ctx) {
-    standalone_dryer::StandaloneDryerRegistry::instance().on_discovery(ctx.hw);
+    auto& dryers = standalone_dryer::StandaloneDryerRegistry::instance();
+    // The api outlives this printer's session: the registry drops the sender in
+    // reset_printer_scope() before the api is destroyed.
+    IMoonrakerAPI* api = &ctx.api;
+    dryers.set_gcode_sender([api](const std::string& script) {
+        api->execute_gcode(
+            script, nullptr,
+            [script](const MoonrakerError& err) {
+                const std::string message = err.message;
+                ui::queue_update("standalone_dryer_error", [script, message]() {
+                    spdlog::warn("[StandaloneDryer] '{}' failed: {}", script, message);
+                    NOTIFY_ERROR("{}: {}", lv_tr("Dryer command failed"), message);
+                });
+            },
+            0, false, nullptr, /*caller_surfaces_errors=*/false);
+    });
+    dryers.on_discovery(ctx.hw);
 }
 
 // Undo what an interrupted pressure-advance run left on the printer. A run this
