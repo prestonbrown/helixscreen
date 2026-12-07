@@ -58,8 +58,11 @@
 # A whole-suite C++ verdict comes from sweep, which shards the way CI and the
 # local gate do. test with no tag runs the suite in one process, where
 # cross-test contamination fails cases no branch touched, so it is not a gate.
-# bats is not run here: the container is root with no shellcheck, so the shell
-# suite fails on its environment; run `make test-shell` locally instead.
+# bats is not run here, and exec refuses it: the container is root (a
+# read-only directory is writable), its mirror has no .git, and it has no GNU
+# parallel or shellcheck, so the shell suite fails on its environment. Run
+# `make test-shell` locally, or on helix-dev (docker/Dockerfile.dev), which is
+# built for it.
 #
 # Why these two in particular:
 #
@@ -1196,6 +1199,13 @@ case "$WHAT" in
                 esac
             done
             [ $# -gt 0 ] || { echo "✗ exec needs a command after --" >&2; exit 2; }
+            case "${1##*/}" in
+                bats)
+                    echo "✗ bats does not run in the test container: it runs as root, its mirror has no .git," >&2
+                    echo "  and it has neither GNU parallel nor shellcheck, so the shell suite fails there on" >&2
+                    echo "  its environment. Run make test-shell locally, or on helix-dev (docker/Dockerfile.dev)." >&2
+                    exit 2 ;;
+            esac
             CMD=$(printf '%q ' "$@")
             [ "$_build" = 0 ] || CMD='make test $HELIX_JFLAG && '"$CMD" ;;
     # Trailing args become make overrides, e.g. SHARD_CONCURRENCY=24.
