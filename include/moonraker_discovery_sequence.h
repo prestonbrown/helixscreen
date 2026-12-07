@@ -259,10 +259,12 @@ class MoonrakerDiscoverySequence {
     /// The identify failed because Moonraker refused the login: every later request would
     /// fail the same way, so discovery stops and the refusal is reported once. False for
     /// any other error, which discovery carries on past.
-    bool stop_for_refused_login(const MoonrakerError& err);
+    bool stop_for_refused_login(uint64_t seq, const MoonrakerError& err);
 
-    /// Hand @p reason to the stored on_error callback, once, and drop on_complete with it.
-    void report_discovery_error(const std::string& reason);
+    /// End pass @p seq and hand @p reason to its on_error, once, dropping on_complete with
+    /// it. A pass started since owns the callbacks and the step marker, so a stale @p seq
+    /// does nothing.
+    void report_discovery_error(uint64_t seq, const std::string& reason);
 
     // The identify reply: a refused login stops discovery, anything else carries on to the
     // Klippy gate.
@@ -378,7 +380,7 @@ class MoonrakerDiscoverySequence {
     // a reply from a superseded pass or a recycled connection before touching anything.
     void on_objects_listed(uint64_t seq, const json& response);
     void on_objects_list_failed(uint64_t seq, const MoonrakerError& err);
-    void report_objects_list_failure(const std::string& reason);
+    void report_objects_list_failure(uint64_t seq, const std::string& reason);
     void query_status_claims(uint64_t seq, const json& claim_query);
     void on_status_claims(uint64_t seq, const json& status);
     void on_server_info(uint64_t seq, const json& info_response);
