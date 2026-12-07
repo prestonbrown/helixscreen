@@ -54,10 +54,6 @@ CompanionStatusInputs read_inputs() {
     return in;
 }
 
-PluginFeatureState read_feature() {
-    return current_plugin_feature(kCompanionStatusFeature, kCompanionStatusMinVersion).state;
-}
-
 } // namespace
 
 json companion_status_message(const CompanionStatusInputs& in) {
@@ -103,7 +99,11 @@ void CompanionStatusPacer::reset() {
 CompanionStatusPublisher::CompanionStatusPublisher(IMoonrakerAPI* api, InputsSource inputs,
                                                    FeatureSource feature, Sender sender)
     : api_(api), inputs_(inputs ? std::move(inputs) : InputsSource(read_inputs)),
-      feature_(feature ? std::move(feature) : FeatureSource(read_feature)),
+      feature_(feature ? std::move(feature) : FeatureSource([this] {
+          return CompanionFeatureProbe{
+              current_plugin_feature(kCompanionStatusFeature, kCompanionStatusMinVersion),
+              api_ != nullptr ? api_->get_client().connection_generation() : 0};
+      })),
       sender_(std::move(sender)) {
     if (!sender_) {
         sender_ = [this](const json& status, std::function<void()> on_failure) {
@@ -173,14 +173,16 @@ void CompanionStatusPublisher::on_subject_changed() {
 }
 
 void CompanionStatusPublisher::evaluate(uint32_t now_ms) {
-    const bool ready = companion_status_may_send(feature_(), connected_);
-    if (!ready) {
-        was_ready_ = false;
+    const CompanionFeatureProbe feature = feature_();
+    // True on becoming usable and on each later probe: the plugin may have
+    // restarted and holds nothing of ours.
+    const bool resend =
+        feature_tracker_.update(feature.probe.state, feature.probe.seq, feature.connection);
+    if (!companion_status_may_send(feature.probe.state, connected_) ||
+        !feature_tracker_.pushing()) {
         return;
     }
-    if (!was_ready_) {
-        // The feature just became usable: it holds nothing of ours yet.
-        was_ready_ = true;
+    if (resend) {
         last_sent_.clear();
         pacer_.reset();
     }

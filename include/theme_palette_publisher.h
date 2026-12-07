@@ -70,6 +70,7 @@ class ThemePalettePublisher {
     /// The last record sent on this connection, serialized; empty when none.
     std::string written_;
     ObserverGuard theme_observer_;
+    ObserverGuard timezone_observer_;
     ObserverGuard connection_observer_;
     AsyncLifetimeGuard lifetime_;
 };

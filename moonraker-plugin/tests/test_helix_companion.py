@@ -31,7 +31,7 @@ from test_helix_print import (  # noqa: F401  (fixtures are used by name)
 )
 
 STATUS = {
-    "version": 1, "phase": "heating_bed", "phase_progress": 40,
+    "version": 1, "phase": "HEATING_BED", "phase_progress": 40,
     "phase_message": "Heating bed", "preprint_remaining_s": 90,
     "progress": 12, "eta_s": 3600, "layer": None, "layers": None,
 }
@@ -76,9 +76,29 @@ class TestValidate:
 
     @pytest.mark.parametrize("bad", [
         None, [], "x", 1, {}, {"version": 2}, {"version": "1"}, {"version": True},
+        {"version": 1.0},
     ])
     def test_rejects_anything_else(self, bad):
         assert validate_status(bad) is not None
+
+    @pytest.mark.parametrize("change", [
+        {"progress": "12"}, {"progress": 101}, {"progress": None}, {"phase_progress": -1},
+        {"phase_progress": True}, {"phase": 3}, {"phase_message": None}, {"eta_s": "1"},
+        {"eta_s": 1.5}, {"layer": [1]}, {"extra": 1},
+    ])
+    def test_rejects_a_wrong_type_or_an_extra_key(self, change):
+        assert validate_status(dict(STATUS, **change)) is not None
+
+    @pytest.mark.parametrize("key", [k for k in STATUS if k != "version"])
+    def test_rejects_a_missing_key(self, key):
+        status = dict(STATUS)
+        del status[key]
+        assert validate_status(status) is not None
+
+    def test_accepts_null_where_the_contract_allows_it(self):
+        idle = dict(STATUS, phase=None, preprint_remaining_s=None, eta_s=None,
+                    layer=None, layers=None)
+        assert validate_status(idle) is None
 
     def test_rejects_an_oversized_object(self):
         big = dict(STATUS, phase_message="x" * MAX_STATUS_BYTES)
@@ -147,7 +167,8 @@ class TestEndpoint:
     @pytest.mark.asyncio
     async def test_the_broadcast_is_registered_once(self, companion, mock_server):
         start, server = companion
-        await start()
+        obj = await start()
+        obj.start()
         assert server.registered.count(COMPANION_EVENT) == 1
 
 

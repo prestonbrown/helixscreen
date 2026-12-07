@@ -52,13 +52,39 @@ REBROADCAST_S = 10.0
 _REGISTERED_ATTR = "_helix_companion_registered"
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+# key -> (accepts null, check of a non-null value)
+_FIELDS = {
+    "phase": (True, lambda v: isinstance(v, str)),
+    "phase_progress": (False, lambda v: _is_int(v) and 0 <= v <= 100),
+    "phase_message": (False, lambda v: isinstance(v, str)),
+    "preprint_remaining_s": (True, _is_int),
+    "progress": (False, lambda v: _is_int(v) and 0 <= v <= 100),
+    "eta_s": (True, _is_int),
+    "layer": (True, _is_int),
+    "layers": (True, _is_int),
+}
+
+
 def validate_status(status: Any) -> Optional[str]:
-    """Why `status` is not an acceptable v1 message, or None when it is."""
+    """Why `status` is not an acceptable v1 message, or None when it is: an
+    object with exactly the v1 keys, each of its type."""
     if not isinstance(status, dict):
         return "status must be an object"
-    version = status.get("version")
-    if isinstance(version, bool) or version != STATUS_VERSION:
+    if not _is_int(status.get("version")) or status["version"] != STATUS_VERSION:
         return "unsupported status version"
+    if set(status) != set(_FIELDS) | {"version"}:
+        return "status keys must be exactly the v1 keys"
+    for key, (nullable, check) in _FIELDS.items():
+        value = status[key]
+        if value is None:
+            if not nullable:
+                return "%s must not be null" % key
+        elif not check(value):
+            return "%s has the wrong type or range" % key
     if len(helix_vendor_push.payload_key(status)) > MAX_STATUS_BYTES:
         return "status too large"
     return None

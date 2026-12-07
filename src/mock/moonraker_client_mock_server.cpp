@@ -773,9 +773,10 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
 
     // server.helix.companion_status - the plugin's relay of this screen's print
     // status to companion displays, present with the plugin: answers the status
-    // it was given.
+    // it was given, a request with none answers the last one, and a changed status
+    // is broadcast as notify_helix_companion_status.
     registry["server.helix.companion_status"] =
-        [](MoonrakerClientMock* /*self*/, const json& params,
+        [](MoonrakerClientMock* self, const json& params,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
         const char* mode = std::getenv("HELIX_MOCK_HELIX_PLUGIN");
@@ -787,10 +788,18 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             return true;
         }
-        const json* status = helix::json_util::find_member(params, "status");
+        const json* posted = helix::json_util::find_member(params, "status");
+        json status = self->impl().mock_db_get("helix_print", "companion_status");
+        if (posted != nullptr && !posted->is_null() && *posted != status) {
+            status = *posted;
+            self->impl().mock_db_set("helix_print", "companion_status", status);
+            self->dispatch_method_callback("notify_helix_companion_status",
+                                           json{{"jsonrpc", "2.0"},
+                                                {"method", "notify_helix_companion_status"},
+                                                {"params", {status}}});
+        }
         if (success_cb) {
-            success_cb(json{{"jsonrpc", "2.0"},
-                            {"result", {{"status", status != nullptr ? *status : json(nullptr)}}}});
+            success_cb(json{{"jsonrpc", "2.0"}, {"result", {{"status", status}}}});
         }
         return true;
     };

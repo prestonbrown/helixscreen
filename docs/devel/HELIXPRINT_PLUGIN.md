@@ -1368,11 +1368,12 @@ The feature has no switch (`always_on`) and `acts` is false.
 
 **App** (`include/companion_status_publisher.h`). `CompanionStatusPublisher` observes the print
 state, plugin status and connection subjects and calls `server.helix.companion_status` only when
-`companion_status_may_send(plugin_feature("companion_status", 1), connected)` holds, i.e. the
-feature is `Ready`. It sends on change, at most once per second (`CompanionStatusPacer`), and
+`companion_status_may_send(feature, connected)` holds, `feature` being `current_plugin_feature("companion_status", 1)`
+(`include/vendor_state_push.h`): `Ready`, and from a probe of the current connection, as
+`VendorStateTracker` judges it. It sends on change, at most once per second (`CompanionStatusPacer`), and
 again every 15 s while a print or PRINT_START is in progress, so a plugin that restarted holds
-the status again; the plugin broadcasts an unchanged repeat only when 10 s have passed since its last broadcast, which keeps a display's copy from expiring. A new connection, or the feature becoming
-`Ready`, sends at once. The call is not on the Lua allowlist (`reject_plugin_rpc` refuses it): only
+the status again; the plugin broadcasts an unchanged repeat only when 10 s have passed since its last broadcast, which keeps a display's copy from expiring. A new connection, a new probe, or the feature
+becoming `Ready` sends at once. The call is not on the Lua allowlist (`reject_plugin_rpc` refuses it): only
 this publisher posts it, over the client.
 
 **Testing.** `pytest moonraker-plugin/tests/test_helix_companion.py`; `make t F='[companion_status]'`.

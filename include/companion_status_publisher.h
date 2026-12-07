@@ -12,6 +12,7 @@
 #include "core/timer_guard.h"
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
+#include "vendor_state_push.h"
 
 #include <cstdint>
 #include <functional>
@@ -34,6 +35,12 @@ inline constexpr uint32_t kCompanionMinIntervalMs = 1000;
 /// While a print or PRINT_START is in progress the status is sent again this
 /// often even when unchanged, so a plugin that restarted holds it again.
 inline constexpr uint32_t kCompanionKeepaliveMs = 15000;
+
+/// The plugin's answer for companion_status, and the connection it was read on.
+struct CompanionFeatureProbe {
+    PluginFeatureProbe probe;
+    uint64_t connection = 0;
+};
 
 /// What the screen shows, as the subjects hold it.
 struct CompanionStatusInputs {
@@ -80,7 +87,7 @@ class CompanionStatusPacer {
 class CompanionStatusPublisher {
   public:
     using InputsSource = std::function<CompanionStatusInputs()>;
-    using FeatureSource = std::function<PluginFeatureState()>;
+    using FeatureSource = std::function<CompanionFeatureProbe()>;
     /// Sends @p status; calls @p on_failure when it did not arrive.
     using Sender =
         std::function<void(const nlohmann::json& status, std::function<void()> on_failure)>;
@@ -113,7 +120,8 @@ class CompanionStatusPublisher {
     FeatureSource feature_;
     Sender sender_;
     bool connected_ = false;
-    bool was_ready_ = false;
+    /// Ready counts only from a probe of the current connection.
+    VendorStateTracker feature_tracker_;
     CompanionStatusPacer pacer_;
     /// The last status sent on this connection, serialized; empty when none.
     std::string last_sent_;
