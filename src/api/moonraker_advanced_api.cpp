@@ -45,6 +45,29 @@
 
 using namespace helix;
 
+namespace {
+
+/// Appends each array row of @p matrix that holds at least one number to @p out,
+/// keeping only the numeric cells. Rows that are not arrays are skipped.
+void append_float_rows(const json& matrix, std::vector<std::vector<float>>& out) {
+    json_util::for_each_element(matrix, [&](const json& row) {
+        if (!row.is_array()) {
+            return;
+        }
+        std::vector<float> row_vec;
+        json_util::for_each_element(row, [&](const json& val) {
+            if (val.is_number()) {
+                row_vec.push_back(val.template get<float>());
+            }
+        });
+        if (!row_vec.empty()) {
+            out.push_back(std::move(row_vec));
+        }
+    });
+}
+
+} // namespace
+
 // ============================================================================
 // MoonrakerAdvancedAPI Implementation
 // ============================================================================
@@ -78,19 +101,7 @@ void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
     // Parse probed_matrix (2D array of Z heights)
     if (const json* probed_matrix = json_util::find_array(bed_mesh, "probed_matrix")) {
         active_bed_mesh_.probed_matrix.clear();
-        for (const auto& row : *probed_matrix) {
-            if (row.is_array()) {
-                std::vector<float> row_vec;
-                for (const auto& val : row) {
-                    if (val.is_number()) {
-                        row_vec.push_back(val.template get<float>());
-                    }
-                }
-                if (!row_vec.empty()) {
-                    active_bed_mesh_.probed_matrix.push_back(row_vec);
-                }
-            }
-        }
+        append_float_rows(*probed_matrix, active_bed_mesh_.probed_matrix);
 
         // Update dimensions
         active_bed_mesh_.y_count = static_cast<int>(active_bed_mesh_.probed_matrix.size());
@@ -119,52 +130,41 @@ void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
 
         spdlog::debug("[MoonrakerAPI] Parsing {} bed mesh profiles", profiles->size());
 
-        for (const auto& [profile_name, profile_data] : profiles->items()) {
-            bed_mesh_profiles_.push_back(profile_name);
+        json_util::for_each_member(
+            *profiles, [&](const std::string& profile_name, const json& profile_data) {
+                bed_mesh_profiles_.push_back(profile_name);
 
-            // Parse and store mesh data for this profile (if available)
-            if (profile_data.is_object()) {
-                BedMeshProfile profile;
-                profile.name = profile_name;
+                // Parse and store mesh data for this profile (if available)
+                if (profile_data.is_object()) {
+                    BedMeshProfile profile;
+                    profile.name = profile_name;
 
-                // Parse points array (Moonraker calls it "points", not "probed_matrix")
-                if (const json* points = json_util::find_array(profile_data, "points")) {
-                    for (const auto& row : *points) {
-                        if (row.is_array()) {
-                            std::vector<float> row_vec;
-                            for (const auto& val : row) {
-                                if (val.is_number()) {
-                                    row_vec.push_back(val.template get<float>());
-                                }
-                            }
-                            if (!row_vec.empty()) {
-                                profile.probed_matrix.push_back(row_vec);
-                            }
-                        }
+                    // Parse points array (Moonraker calls it "points", not "probed_matrix")
+                    if (const json* points = json_util::find_array(profile_data, "points")) {
+                        append_float_rows(*points, profile.probed_matrix);
+                    }
+
+                    // Parse mesh bounds
+                    if (const json* params = json_util::find_object(profile_data, "mesh_params")) {
+                        if (const json* v = json_util::find_member(*params, "min_x"))
+                            profile.mesh_min[0] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "min_y"))
+                            profile.mesh_min[1] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "max_x"))
+                            profile.mesh_max[0] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "max_y"))
+                            profile.mesh_max[1] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "x_count"))
+                            profile.x_count = v->get<int>();
+                        if (const json* v = json_util::find_member(*params, "y_count"))
+                            profile.y_count = v->get<int>();
+                    }
+
+                    if (!profile.probed_matrix.empty()) {
+                        stored_bed_mesh_profiles_[profile_name] = std::move(profile);
                     }
                 }
-
-                // Parse mesh bounds
-                if (const json* params = json_util::find_object(profile_data, "mesh_params")) {
-                    if (const json* v = json_util::find_member(*params, "min_x"))
-                        profile.mesh_min[0] = v->get<float>();
-                    if (const json* v = json_util::find_member(*params, "min_y"))
-                        profile.mesh_min[1] = v->get<float>();
-                    if (const json* v = json_util::find_member(*params, "max_x"))
-                        profile.mesh_max[0] = v->get<float>();
-                    if (const json* v = json_util::find_member(*params, "max_y"))
-                        profile.mesh_max[1] = v->get<float>();
-                    if (const json* v = json_util::find_member(*params, "x_count"))
-                        profile.x_count = v->get<int>();
-                    if (const json* v = json_util::find_member(*params, "y_count"))
-                        profile.y_count = v->get<int>();
-                }
-
-                if (!profile.probed_matrix.empty()) {
-                    stored_bed_mesh_profiles_[profile_name] = std::move(profile);
-                }
-            }
-        }
+            });
     }
 
     // Parse algorithm from mesh_params (if available)
@@ -235,11 +235,11 @@ void MoonrakerAdvancedAPI::get_excluded_objects(
                     json_util::find_path(response, "result", "status", "exclude_object")) {
                 // excluded_objects is an array of object names
                 if (const json* names = json_util::find_array(*exclude_obj, "excluded_objects")) {
-                    for (const auto& obj : *names) {
+                    json_util::for_each_element(*names, [&](const json& obj) {
                         if (obj.is_string()) {
                             excluded.insert(obj.get<std::string>());
                         }
-                    }
+                    });
                 }
             }
 
@@ -266,11 +266,11 @@ void MoonrakerAdvancedAPI::get_available_objects(
                     json_util::find_path(response, "result", "status", "exclude_object")) {
                 // objects is an array of {name, center, polygon} objects
                 if (const json* entries = json_util::find_array(*exclude_obj, "objects")) {
-                    for (const auto& obj : *entries) {
+                    json_util::for_each_element(*entries, [&](const json& obj) {
                         if (auto name = json_util::read_field<std::string>(obj, "name")) {
                             objects.push_back(std::move(*name));
                         }
-                    }
+                    });
                 }
             }
 
