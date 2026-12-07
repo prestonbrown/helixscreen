@@ -3,7 +3,9 @@
 
 #include "wifi_ap_steering.h"
 
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -164,45 +166,68 @@ TEST_CASE("AP steering: formats a BSSID for the log", "[wifi][steering]") {
     CHECK(helix::format_bssid(kApA) == "76:83:c2:9c:ac:2a");
 }
 
+namespace {
+
+// The first join of a run that saved @p saved from an earlier one.
+std::optional<WifiApSteering::Candidate>
+first_join(const std::vector<Bssid>& saved, const std::vector<WifiApSteering::Candidate>& seen) {
+    WifiApSteering s;
+    s.avoid_saved(saved);
+    return s.pick_initial(seen, 0);
+}
+
+} // namespace
+
 TEST_CASE("AP steering: the first join skips an avoided AP for the strongest other one",
           "[wifi][steering]") {
-    auto pick =
-        WifiApSteering::pick_initial({{kApA, -60, 1}, {kApB, -68, 11}, {kApC, -66, 6}}, {kApA});
+    auto pick = first_join({kApA}, {{kApA, -60, 1}, {kApB, -68, 11}, {kApC, -66, 6}});
     REQUIRE(pick.has_value());
     CHECK(pick->bssid == kApC);
     CHECK(pick->channel == 6);
 }
 
-TEST_CASE("AP steering: with nothing avoided the first join takes the strongest AP",
-          "[wifi][steering]") {
-    auto pick = WifiApSteering::pick_initial({{kApB, -74, 11}, {kApA, -60, 1}, {kApC, -70, 6}}, {});
-    REQUIRE(pick.has_value());
-    CHECK(pick->bssid == kApA);
+TEST_CASE("AP steering: with nothing avoided the first join is by signal", "[wifi][steering]") {
+    CHECK_FALSE(first_join({}, {{kApB, -74, 11}, {kApA, -60, 1}, {kApC, -70, 6}}).has_value());
 }
 
 TEST_CASE("AP steering: the first join never strands the panel when only avoided APs answer",
           "[wifi][steering]") {
     // No pick means joining by signal, avoided or not.
-    CHECK_FALSE(WifiApSteering::pick_initial({{kApA, -60, 1}}, {kApA}).has_value());
-    CHECK_FALSE(
-        WifiApSteering::pick_initial({{kApA, -60, 1}, {kApB, -62, 6}}, {kApA, kApB}).has_value());
-    CHECK_FALSE(WifiApSteering::pick_initial({}, {kApA}).has_value());
+    CHECK_FALSE(first_join({kApA}, {{kApA, -60, 1}}).has_value());
+    CHECK_FALSE(first_join({kApA, kApB}, {{kApA, -60, 1}, {kApB, -62, 6}}).has_value());
+    CHECK_FALSE(first_join({kApA}, {}).has_value());
 }
 
 TEST_CASE("AP steering: the first join holds an alternative to the steering limits",
           "[wifi][steering]") {
     const int margin = WifiApSteering::kMaxRssiLossDb;
     // Much weaker than the avoided AP the scan saw: join by signal instead.
-    CHECK_FALSE(WifiApSteering::pick_initial({{kApA, -50, 1}, {kApB, -50 - margin - 1, 6}}, {kApA})
-                    .has_value());
-    auto pick = WifiApSteering::pick_initial({{kApA, -50, 1}, {kApB, -50 - margin, 6}}, {kApA});
+    CHECK_FALSE(first_join({kApA}, {{kApA, -50, 1}, {kApB, -50 - margin - 1, 6}}).has_value());
+    auto pick = first_join({kApA}, {{kApA, -50, 1}, {kApB, -50 - margin, 6}});
     REQUIRE(pick.has_value());
     CHECK(pick->bssid == kApB);
 
     // Too weak to use at all, avoided AP in range or not.
-    CHECK_FALSE(WifiApSteering::pick_initial({{kApB, WifiApSteering::kMinRssi - 1, 6}}, {kApA})
-                    .has_value());
-    CHECK(WifiApSteering::pick_initial({{kApB, WifiApSteering::kMinRssi, 6}}, {kApA}).has_value());
+    CHECK_FALSE(first_join({kApA}, {{kApB, WifiApSteering::kMinRssi - 1, 6}}).has_value());
+    CHECK(first_join({kApA}, {{kApB, WifiApSteering::kMinRssi, 6}}).has_value());
+}
+
+TEST_CASE("AP steering: an AP a previous run abandoned is never the alternative",
+          "[wifi][steering]") {
+    WifiApSteering s;
+    s.avoid_saved({kApA});
+    s.on_associated(kApC);
+    stall_out(s, 0);
+    const std::vector<WifiApSteering::Candidate> seen{
+        {kApA, -50, 1}, {kApB, -60, 6}, {kApC, -58, 6}};
+    REQUIRE(s.pick_alternative(seen, 100'000) == kApB);
+
+    // Long after steering's own avoid window, still skipped this run.
+    s.on_associated(kApB);
+    stall_out(s, 200'000 + WifiApSteering::kAvoidMs);
+    auto pick = s.pick_alternative(seen, 300'000 + WifiApSteering::kAvoidMs);
+    REQUIRE(pick.has_value());
+    CHECK(*pick == kApC);
 }
 
 TEST_CASE("AP memory: an abandoned AP is avoided for kApAvoidStarts starts, then joined again",

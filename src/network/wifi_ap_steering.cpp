@@ -4,10 +4,25 @@
 #include "wifi_ap_steering.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
 namespace helix {
+
+void WifiApSteering::avoid_saved(const std::vector<Bssid>& saved) {
+    avoided_.erase(std::remove_if(avoided_.begin(), avoided_.end(),
+                                  [](const Avoided& a) { return a.until_ms == INT64_MAX; }),
+                   avoided_.end());
+    for (const Bssid& b : saved) {
+        avoided_.push_back({b, INT64_MAX});
+    }
+}
+
+bool WifiApSteering::is_avoided(const Bssid& bssid, int64_t now_ms) const {
+    return std::any_of(avoided_.begin(), avoided_.end(),
+                       [&](const Avoided& a) { return a.bssid == bssid && a.until_ms > now_ms; });
+}
 
 void WifiApSteering::on_associated(const Bssid& bssid) {
     if (!associated_ || bssid != current_) {
@@ -55,9 +70,7 @@ WifiApSteering::pick_alternative(const std::vector<Candidate>& seen, int64_t now
 
     std::optional<Candidate> best;
     for (const Candidate& c : seen) {
-        const bool avoided = std::any_of(avoided_.begin(), avoided_.end(),
-                                         [&](const Avoided& a) { return a.bssid == c.bssid; });
-        if (avoided || c.rssi < floor) {
+        if (is_avoided(c.bssid, now_ms) || c.rssi < floor) {
             continue;
         }
         if (!best || c.rssi > best->rssi) {
@@ -71,20 +84,21 @@ WifiApSteering::pick_alternative(const std::vector<Candidate>& seen, int64_t now
 }
 
 std::optional<WifiApSteering::Candidate>
-WifiApSteering::pick_initial(const std::vector<Candidate>& seen,
-                             const std::vector<Bssid>& avoided) {
-    auto is_avoided = [&](const Candidate& c) {
-        return std::find(avoided.begin(), avoided.end(), c.bssid) != avoided.end();
-    };
+WifiApSteering::pick_initial(const std::vector<Candidate>& seen, int64_t now_ms) const {
+    const bool any_avoided = std::any_of(avoided_.begin(), avoided_.end(),
+                                         [&](const Avoided& a) { return a.until_ms > now_ms; });
+    if (!any_avoided) {
+        return std::nullopt;
+    }
     int floor = kMinRssi;
     for (const Candidate& c : seen) {
-        if (is_avoided(c)) {
+        if (is_avoided(c.bssid, now_ms)) {
             floor = std::max(floor, c.rssi - kMaxRssiLossDb);
         }
     }
     std::optional<Candidate> best;
     for (const Candidate& c : seen) {
-        if (is_avoided(c) || c.rssi < floor) {
+        if (is_avoided(c.bssid, now_ms) || c.rssi < floor) {
             continue;
         }
         if (!best || c.rssi > best->rssi) {

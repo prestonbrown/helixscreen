@@ -20,7 +20,9 @@ namespace helix {
  * point, the caller scans and pick_alternative() names the strongest other
  * access point for the SSID. The abandoned one is skipped for kAvoidMs only, so
  * an access point that recovers is used again. With no alternative the station
- * stays where it is and keeps reconnecting.
+ * stays where it is and keeps reconnecting. Access points a previous run
+ * abandoned (avoid_saved()) are skipped by both the first join and steering
+ * for the whole run.
  *
  * Pure: the WiFi backend feeds it events and applies its answers.
  */
@@ -51,6 +53,13 @@ class WifiApSteering {
     /// A steering scan that has not completed within this long is abandoned.
     static constexpr int64_t kScanRequestTtlMs = 30'000;
 
+    /// Skips @p saved for the rest of this run, at the first join and when
+    /// steering picks an alternative. Replaces the previous saved set.
+    void avoid_saved(const std::vector<Bssid>& saved);
+
+    /// @return true when @p bssid is skipped at @p now_ms.
+    bool is_avoided(const Bssid& bssid, int64_t now_ms) const;
+
     void on_associated(const Bssid& bssid);
 
     /// @return true when the current access point should be abandoned: scan and
@@ -70,13 +79,13 @@ class WifiApSteering {
     /// nullopt means stay.
     std::optional<Bssid> pick_alternative(const std::vector<Candidate>& seen, int64_t now_ms);
 
-    /// The access point to join at station start, from a scan of the SSID: the
-    /// strongest candidate not in @p avoided, held to the same kMinRssi and
-    /// kMaxRssiLossDb limits against the strongest avoided one the scan saw.
-    /// nullopt means join by signal, which may land on an avoided access point:
-    /// that is still better than no network.
-    static std::optional<Candidate> pick_initial(const std::vector<Candidate>& seen,
-                                                 const std::vector<Bssid>& avoided);
+    /// The access point to join at station start, from a scan of the SSID: with
+    /// an access point avoided, the strongest candidate not avoided, held to the
+    /// same kMinRssi and kMaxRssiLossDb limits against the strongest avoided one
+    /// the scan saw. nullopt means join by signal: always with nothing avoided,
+    /// and otherwise even when that lands on an avoided access point, which is
+    /// still better than no network.
+    std::optional<Candidate> pick_initial(const std::vector<Candidate>& seen, int64_t now_ms) const;
 
     int stalled_drops() const {
         return stalled_drops_;
