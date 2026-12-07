@@ -5,13 +5,13 @@
 
 #include "spdlog/spdlog.h"
 
+#include <algorithm>
 #include <cctype>
 #include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <fstream>
-#include <iterator>
+#include <fcntl.h>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -258,16 +258,44 @@ std::optional<std::string> system_posix_tz(const char* inherited, const char* lo
                 return footer;
             }
         }
+        // A rule posix_offsets() does not read (J-form days, no transition rule) goes
+        // to the device unchanged: a zone name, an offset digit and no '/' before any
+        // transition rule.
+        const std::string_view zone = std::string_view(tz).substr(0, tz.find(','));
+        if (tz[0] != ':' && plausible_posix_tz(tz) && !zone.empty() &&
+            (std::isalpha(static_cast<unsigned char>(zone[0])) || zone[0] == '<') &&
+            zone.find('/') == std::string_view::npos &&
+            zone.find_first_of("0123456789") != std::string_view::npos) {
+            return tz;
+        }
     }
     return host_posix_tz(localtime_path);
 }
 
 std::optional<std::string> host_posix_tz(const char* path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    // A TZ can name any path: only a regular file is opened (a FIFO or device would
+    // block or never end), and no more than kMaxTzifBytes is read.
+    constexpr size_t kMaxTzifBytes = 1024 * 1024;
+    const int fd = ::open(path, O_RDONLY | O_NONBLOCK);
+    if (fd < 0) {
         return std::nullopt;
     }
-    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    struct stat st {};
+    std::string bytes;
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+        char buf[4096];
+        while (bytes.size() < kMaxTzifBytes) {
+            const ssize_t n = ::read(fd, buf, std::min(sizeof buf, kMaxTzifBytes - bytes.size()));
+            if (n <= 0) {
+                break;
+            }
+            bytes.append(buf, static_cast<size_t>(n));
+            if (bytes.size() >= 4 && bytes.compare(0, 4, "TZif") != 0) {
+                break;
+            }
+        }
+    }
+    ::close(fd);
     return tzif_posix_footer(bytes);
 }
 
