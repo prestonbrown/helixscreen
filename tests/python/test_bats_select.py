@@ -37,6 +37,9 @@ def _repo(tmp_path, table=None):
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "t@example.com")
     _git(root, "config", "user.name", "T")
+    # Background gc/maintenance writes lock files into .git that race the rmtree below.
+    _git(root, "config", "gc.auto", "0")
+    _git(root, "config", "maintenance.auto", "false")
     for f in (PRODUCT, TOOL_A, TOOL_B, "tests/shell/helpers.bash",
               "scripts/gate_a.py", "scripts/qc/b.sh", "scripts/lib/installer/main.sh",
               "src/app.cpp"):
