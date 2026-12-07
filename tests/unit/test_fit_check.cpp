@@ -884,8 +884,11 @@ TEST_CASE_METHOD(FitDetailFixture,
     PrintSelectPanelTestAccess::fetch_metadata(*panel_, swap.name());
     drain();
     REQUIRE(panel_->select_file_by_name(swap.name()));
-    drain();
-    REQUIRE(detail->get_tools_used() == std::set<int>{0, 1});
+    // The archive's plate summary is read on a worker thread.
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->get_tools_used() == std::set<int>{0, 1};
+    }));
 
     CHECK(severity() == 2);
     auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
