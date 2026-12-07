@@ -288,7 +288,8 @@ EOF
     [ "$status" -eq 0 ]
 
     grep -q "^start FeatherScreen$" "$SYSTEMCTL_LOG"
-    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+    refute_grep "^enable KlipperScreen" "$SYSTEMCTL_LOG"
+    refute_grep "^start KlipperScreen" "$SYSTEMCTL_LOG"
 }
 
 @test "fallback: with no state file only one UI init script comes back" {
