@@ -645,8 +645,10 @@ DryerInfo build_info(const StandaloneDryerRegistry::Dryer& d,
         info.remaining_min = std::max(z.remaining_min, 0);
         info.phase = z.phase;
     }
-    info.min_temp_c = d.spec.limits.min_temp_c;
-    info.max_temp_c = d.max_temp_c();
+    // The dryer is sent whole degrees, so the range offered is the whole degrees inside it:
+    // what the clamp shows, the keypad allows and the start checks all agree.
+    info.min_temp_c = std::ceil(d.spec.limits.min_temp_c);
+    info.max_temp_c = std::floor(d.max_temp_c());
     info.max_duration_min = d.max_minutes();
     info.min_duration_min = d.spec.limits.min_minutes;
     info.duration_step_min = 1;

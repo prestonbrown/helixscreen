@@ -443,6 +443,27 @@ TEST_CASE_METHOD(RegistryFixture,
     }
 }
 
+TEST_CASE_METHOD(RegistryFixture, "Fractional limits are offered as the whole degrees inside them",
+                 "[standalone_dryer]") {
+    Calls calls;
+    DryerSpec spec = vds_spec();
+    spec.limits.min_temp_c = 35.4f;
+    REQUIRE(reg().add_dryer("t1", spec, recording_control(calls)).empty());
+    const int h = handles()[0];
+    CHECK(reg().get_dryer_info(h).min_temp_c == Catch::Approx(36.0f));
+
+    DryerReading narrow;
+    narrow.max_temp_c = 69.5f;
+    REQUIRE(reg().update_dryer("t1", "vds", narrow).empty());
+    const DryerInfo info = reg().get_dryer_info(h);
+    CHECK(info.max_temp_c == Catch::Approx(69.0f));
+    const float clamped = info.clamp_temp(69.5f);
+    CHECK(clamped == Catch::Approx(69.0f));
+    CHECK(reg().start_drying(clamped, 480, -1, h).success());
+    REQUIRE(calls.starts.size() == 1);
+    CHECK(calls.starts[0] == "a:69:480");
+}
+
 TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
                  "[standalone_dryer]") {
     Calls calls;
