@@ -361,11 +361,14 @@ EOF
 # install.sh --uninstall's uninstall(), with the steps around the restore
 # stubbed or pointed into the sandbox. The ledger replay, the restore and the
 # closing summary are the real code. Extra shell text in $1 runs before it.
+# install.sh puts the system bin directories ahead of PATH, where they would
+# outrank the mock systemctl, so the copy under test drops that prefix.
 run_module_uninstall() {
     local installer="$BATS_TEST_TMPDIR/install_under_test.sh"
     sed -e "s|/etc/init\.d|$MOCK_ROOT/etc/init.d|g" \
         -e "s|/usr/bin/update-cosmos|$MOCK_ROOT/usr/bin/update-cosmos|g" \
         -e "s|/mnt/UDISK|$MOCK_ROOT/mnt/UDISK|g" \
+        -e "s|/usr/sbin:/usr/bin:/sbin:/bin:||" \
         "$INSTALL_BUNDLE" \
         | sed -e '/^case "\${0##\*\/}" in$/,+2d' -e '/^main "\$@"$/d' > "$installer"
     export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
