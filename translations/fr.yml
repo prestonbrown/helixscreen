@@ -7136,7 +7136,6 @@ translations:
   '{} steps · about {} min': '{} étapes · environ {} min'
   '{} steps · {} min': '{} étapes · {} min'
   '{} stopped': "{} arrêtée"
-  '{} stopped. Drying continues on the dryer itself.': '{} s''est arrêté. Le séchage continue sur le sécheur lui-même.'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} n''est plus connecté. Un cycle déjà en cours continue sur le sécheur.'
   '{} target set to {}°C': Cible {} réglée à {}°C
   '{} temperature reading failed': '{} : échec de la mesure de température'

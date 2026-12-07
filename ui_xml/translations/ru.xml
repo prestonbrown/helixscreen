@@ -6975,7 +6975,6 @@
   <translation tag="{} steps · about {} min" ru="Шагов: {} · около {} мин"/>
   <translation tag="{} steps · {} min" ru="Шагов: {} · {} мин"/>
   <translation tag="{} stopped" ru="{}: остановлено"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself." ru="{} остановлен. Сушка продолжается на самой сушилке."/>
   <translation tag="{} target set to {}°C" ru="Целевая температура {} — {}°C"/>
   <translation tag="{} temperature reading failed" ru="{}: ошибка датчика температуры"/>
   <translation tag="{} things left to confirm" ru="Осталось подтвердить пунктов: {}"/>

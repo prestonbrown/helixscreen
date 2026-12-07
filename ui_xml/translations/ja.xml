@@ -6882,7 +6882,6 @@
   <translation tag="{} steps · about {} min" ja="{}ステップ · 約{}分"/>
   <translation tag="{} steps · {} min" ja="{}ステップ · {}分"/>
   <translation tag="{} stopped" ja="{}を停止しました"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself." ja="{} が停止しました。乾燥はドライヤー本体で続行されます。"/>
   <translation tag="{} target set to {}°C" ja="{} 目標温度を {}°C に設定しました"/>
   <translation tag="{} temperature reading failed" ja="{} の温度を読み取れません"/>
   <translation tag="{} things left to confirm" ja="確認があと{}件"/>

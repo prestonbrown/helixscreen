@@ -7085,7 +7085,6 @@ translations:
   '{} steps · about {} min': '{} steps · about {} min'
   '{} steps · {} min': '{} steps · {} min'
   '{} stopped': '{} stopped'
-  '{} stopped. Drying continues on the dryer itself.': '{} stopped. Drying continues on the dryer itself.'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} is no longer connected. A cycle already running continues on the dryer.'
   '{} target set to {}°C': '{} target set to {}°C'
   '{} temperature reading failed': '{} temperature reading failed'

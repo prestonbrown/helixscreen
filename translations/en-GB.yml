@@ -7088,7 +7088,6 @@ translations:
   '{} steps · about {} min': ''
   '{} steps · {} min': ''
   '{} stopped': ''
-  '{} stopped. Drying continues on the dryer itself.': ''
   '{} is no longer connected. A cycle already running continues on the dryer.': ''
   '{} target set to {}°C': ''
   '{} temperature reading failed': ''

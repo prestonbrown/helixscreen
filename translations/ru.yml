@@ -7248,7 +7248,6 @@ translations:
   '{} steps · about {} min': 'Шагов: {} · около {} мин'
   '{} steps · {} min': 'Шагов: {} · {} мин'
   '{} stopped': "{}: остановлено"
-  '{} stopped. Drying continues on the dryer itself.': '{} остановлен. Сушка продолжается на самой сушилке.'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} больше не подключен. Уже идущий цикл продолжается на сушилке.'
   '{} target set to {}°C': Целевая температура {} — {}°C
   '{} temperature reading failed': '{}: ошибка датчика температуры'

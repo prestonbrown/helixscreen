@@ -6882,7 +6882,6 @@
   <translation tag="{} steps · about {} min" en="{} steps · about {} min"/>
   <translation tag="{} steps · {} min" en="{} steps · {} min"/>
   <translation tag="{} stopped" en="{} stopped"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself." en="{} stopped. Drying continues on the dryer itself."/>
   <translation tag="{} target set to {}°C" en="{} target set to {}°C"/>
   <translation tag="{} temperature reading failed" en="{} temperature reading failed"/>
   <translation tag="{} things left to confirm" en="{} things left to confirm"/>

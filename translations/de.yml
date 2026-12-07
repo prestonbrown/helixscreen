@@ -7124,7 +7124,6 @@ translations:
   '{} steps · about {} min': '{} Schritte · etwa {} Min.'
   '{} steps · {} min': '{} Schritte · {} Min.'
   '{} stopped': "{} gestoppt"
-  '{} stopped. Drying continues on the dryer itself.': '{} wurde beendet. Das Trocknen läuft am Trockner selbst weiter.'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} ist nicht mehr verbunden. Ein bereits laufender Zyklus läuft am Trockner weiter.'
   '{} target set to {}°C': '{}-Zieltemperatur auf {}°C gesetzt'
   '{} temperature reading failed': '{}: Temperaturmessung fehlgeschlagen'

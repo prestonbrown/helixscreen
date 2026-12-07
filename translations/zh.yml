@@ -7124,7 +7124,6 @@ translations:
   '{} steps · about {} min': '{} 个步骤 · 约 {} 分钟'
   '{} steps · {} min': '{} 个步骤 · {} 分钟'
   '{} stopped': "{}已停止"
-  '{} stopped. Drying continues on the dryer itself.': '{} 已停止。干燥仍在干燥器上继续。'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} 已断开连接。正在运行的周期会在干燥器上继续。'
   '{} target set to {}°C': '{} 目标已设为 {}°C'
   '{} temperature reading failed': '{} 温度读取失败'

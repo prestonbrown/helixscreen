@@ -6975,7 +6975,6 @@
   <translation tag="{} steps · about {} min" pl="Kroki: {} · około {} min"/>
   <translation tag="{} steps · {} min" pl="Kroki: {} · {} min"/>
   <translation tag="{} stopped" pl="{} zatrzymano"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself." pl="{} zatrzymano. Suszenie trwa dalej na samej suszarce."/>
   <translation tag="{} target set to {}°C" pl="Temperatura docelowa {} ustawiona na {}°C"/>
   <translation tag="{} temperature reading failed" pl="Odczyt temperatury {} nieudany"/>
   <translation tag="{} things left to confirm" pl="Do potwierdzenia: {}"/>

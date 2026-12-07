@@ -176,7 +176,8 @@
 
             <!-- The dryer's own keep-dry mode: it starts a cycle by itself whenever the box
                  gets humid. Shown only for a dryer that has one. Stays usable while the dryer is
-                 faulted, so keep-dry can still be turned off; disables only when it is offline. -->
+                 faulted or offline, so keep-dry can still be turned off; disables only once the dryer's
+                 owner has gone and nothing is left to tell. -->
             <setting_toggle_row name="keep_dry_row"
                                 label="Keep dry" description="Starts drying on its own when the box gets humid"
                                 subject="ams_env_overlay_keep_dry_on" callback="on_ams_env_keep_dry_toggled"

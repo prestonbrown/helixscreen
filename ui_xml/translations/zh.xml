@@ -6882,7 +6882,6 @@
   <translation tag="{} steps · about {} min" zh="{} 个步骤 · 约 {} 分钟"/>
   <translation tag="{} steps · {} min" zh="{} 个步骤 · {} 分钟"/>
   <translation tag="{} stopped" zh="{}已停止"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself." zh="{} 已停止。干燥仍在干燥器上继续。"/>
   <translation tag="{} target set to {}°C" zh="{} 目标已设为 {}°C"/>
   <translation tag="{} temperature reading failed" zh="{} 温度读取失败"/>
   <translation tag="{} things left to confirm" zh="还有 {} 项待确认"/>
