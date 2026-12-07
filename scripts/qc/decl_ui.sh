@@ -196,7 +196,7 @@ fi
 echo ""
 
 SECTION_START=$(date +%s)
-echo -n "🧭 Checking source rules (print-state casts and reads, JSON dumps, XML create-then-hide, touch rotation, grid metrics)..."
+echo -n "🧭 Checking source rules (print-state casts and reads, JSON dumps, XML create-then-hide, NSS lookups, touch rotation, grid metrics)..."
 
 # Shapes the compiler accepts and no unit test reaches; each rule's reason,
 # scope and opt-out marker sit beside it in scripts/check_source_rules.py.
@@ -204,7 +204,7 @@ echo -n "🧭 Checking source rules (print-state casts and reads, JSON dumps, XM
 # qc_xml_create_registered.sh run the rest.
 if python3 scripts/check_source_rules.py --rule print-state-cast --rule json-dump-utf8 \
     --rule raw-print-state --rule touch-rotation-source --rule grid-metrics-single-source \
-    --rule xml-create-then-hide >/tmp/source_rules.out 2>&1; then
+    --rule xml-create-then-hide --rule nss-lookup >/tmp/source_rules.out 2>&1; then
   :
 else
   EXIT_CODE=1
