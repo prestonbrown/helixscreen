@@ -1313,6 +1313,7 @@ translations:
   Connection failed. Check credentials.: 接続に失敗しました。認証情報を確認してください。
   Connection failed. Check password.: 接続に失敗しました。パスワードを確認してください。
   'Connection failed: %s': '接続に失敗しました: %s'
+  Connection lost: '接続が切れました'
   Connection lost — probe accuracy result unavailable: '接続が切断されました — プローブ精度テストの結果が利用できません'
   Connection must be tested successfully to continue: 続行するには接続テストに成功する必要があります
   Connection restored: 接続が回復しました
@@ -1693,6 +1694,7 @@ translations:
   Dry spools on the heated bed: 加熱ベッドでスプールを乾燥
 
   Dryer already running: '乾燥機はすでに動作中です'
+  Dryer fault: 'ドライヤーの異常'
   Dryer is not running: '乾燥機は動作していません'
   Drying: 乾燥中
   Drying is already running: 乾燥はすでに実行中です
@@ -2792,6 +2794,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: ツールヘッドが動いている間はプリンターから離れてください
   Keep current: 現状維持
   Keep current ({}): 現在の値を維持 ({})
+  Keep dry: '乾燥を維持'
+  Keep dry change failed: '乾燥維持の変更に失敗しました'
   Keep for Now: "今は保持"
   Keep hands clear: '手を近づけないでください'
   Keep hands clear except when asked. The printer moves on its own.: 指示があるとき以外は手を近づけないでください。プリンターは自動で動きます。
@@ -3784,6 +3788,7 @@ translations:
   Output Pin: 出力ピン
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。'
   'Over {}: prints at {}.': "{}超過: {}で印刷します。"
+  Over-temperature: '過昇温'
   Overheating: 過熱
   'Overlay Visits: ': 'オーバーレイ表示回数: '
   Overlays Opened: 開いたオーバーレイ数
@@ -4856,6 +4861,7 @@ translations:
   Sensor Response: センサー応答
   Sensor Source: センサーソース
   Sensor Temperature: センサー温度
+  Sensor fault: 'センサー異常'
   Sensor mismatch — check extruder and CFS sensors: センサーの不一致です。エクストルーダーと CFS のセンサーを確認してください
   Sensor to Nozzle: 'センサーからノズルまで'
   Sensors: センサー
@@ -5142,6 +5148,7 @@ translations:
   Starting...: 開始中...
   Starts after the current print: 現在の印刷が終わったら開始します
   Starts automatically: '自動で開始'
+  Starts drying on its own when the box gets humid: 'ボックスが湿ると自動で乾燥を開始します'
   Startup Brightness: 起動時の明るさ
   Startup, auto-control, and macro devices: 起動、自動制御、マクロデバイス
   State: 状態
@@ -5488,6 +5495,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': '{1} のドライバーがモーター配線のショートを検出しました: モーターケーブル、コネクター、モーターの損傷、またはドライバーの故障です。'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。'
+  The dryer did not take the command.: 'ドライヤーがコマンドを受け付けませんでした。'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。
@@ -5884,6 +5892,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'プリンターの状態がまだわかりません。印刷中の可能性があります。'
   The probe was used before the printer was homed.: プリンターのホーミング前にプローブが使用されました。
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'キューはこの .3mf のデフォルトのプレートを印刷します。このプレートはここから印刷してください。'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'このドライヤーを制御するプラグインが停止しました。実行中のサイクルはドライヤー側で続行されます。'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'オフにした印刷前の手順はこの .3mf に適用できません。印刷するにはオンに戻してください。'
   Filament Mapping at print start: '印刷開始時のフィラメントマッピング'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'フィラメントのマッピングはこの .3mf を書き換えられません。マッピングせずに印刷してください。'
@@ -5893,6 +5902,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'この CFS ファームウェアには外部スプール用スロットがありません'
   This Happy Hare system does not support bypass mode: 'この Happy Hare システムはバイパスモードに対応していません'
   Needs a newer Moonraker to hold uploads.: "アップロードを保留するには新しいMoonrakerが必要です。"
+  This also stops the running cycle.: '実行中のサイクルも停止します。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"
   This button controls: このボタンの制御対象
   This calibration cannot run on this printer.: "このキャリブレーションはこのプリンターでは実行できません。"
@@ -6228,6 +6238,8 @@ translations:
   Turn On Toolhead LED: "ツールヘッドLEDを点灯"
   Turn it off in the slicer: "スライサーでオフにする"
   Turn it on: 'オンにする'
+  Turn off: 'オフにする'
+  'Turn off Keep dry?': '乾燥維持をオフにしますか？'
   Turn off arc fitting in the slicer and slice the file again.: スライサーで円弧フィッティングをオフにして、ファイルをスライスし直してください。
   Turn off arc fitting in the slicer, then slice the file again.: 'スライサーでアークフィッティングをオフにしてから、ファイルを再スライスしてください。'
   Turn off bed check: 'ベッドチェックをオフにする'

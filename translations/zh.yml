@@ -1313,6 +1313,7 @@ translations:
   Connection failed. Check credentials.: 连接失败，请检查凭据。
   Connection failed. Check password.: 连接失败。请检查密码。
   'Connection failed: %s': 连接失败：%s
+  Connection lost: '连接已断开'
   Connection lost — probe accuracy result unavailable: '连接已丢失 — 探针精度测试结果不可用'
   Connection must be tested successfully to continue: 必须成功测试连接才能继续
   Connection restored: 连接已恢复
@@ -1693,6 +1694,7 @@ translations:
   Dry spools on the heated bed: 在热床上烘干料盘
 
   Dryer already running: '烘干机已在运行'
+  Dryer fault: '干燥器故障'
   Dryer is not running: '烘干机未在运行'
   Drying: 烘干中
   Drying is already running: 烘干已在进行中
@@ -2792,6 +2794,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: 工具头移动时请远离打印机
   Keep current: 保留当前
   Keep current ({}): 保持当前值 ({})
+  Keep dry: '保持干燥'
+  Keep dry change failed: '更改“保持干燥”失败'
   Keep for Now: "暂时保留"
   Keep hands clear: '请勿将手靠近'
   Keep hands clear except when asked. The printer moves on its own.: 除提示时外请让手远离打印机。打印机会自行移动。
@@ -3784,6 +3788,7 @@ translations:
   Output Pin: 输出引脚
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。'
   'Over {}: prints at {}.': "超过 {}:以 {} 打印。"
+  Over-temperature: '过温'
   Overheating: 过热
   'Overlay Visits: ': '浮层访问次数: '
   Overlays Opened: 已打开浮层数
@@ -4856,6 +4861,7 @@ translations:
   Sensor Response: 传感器响应
   Sensor Source: 传感器来源
   Sensor Temperature: 传感器温度
+  Sensor fault: '传感器故障'
   Sensor mismatch — check extruder and CFS sensors: 传感器不一致。请检查挤出机与 CFS 传感器
   Sensor to Nozzle: '传感器至喷嘴'
   Sensors: 传感器
@@ -5142,6 +5148,7 @@ translations:
   Starting...: 正在启动...
   Starts after the current print: 当前打印完成后开始
   Starts automatically: '自动开始'
+  Starts drying on its own when the box gets humid: '料盒湿度升高时自动开始干燥'
   Startup Brightness: 启动亮度
   Startup, auto-control, and macro devices: 启动、自动控制和宏设备
   State: 状态
@@ -5488,6 +5495,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': '{1} 的驱动检测到电机线路短路：电机线缆、接头或电机损坏，或驱动故障。'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : '{1} 的驱动在主板仍在运行时检测到电机电源下降或复位：电机电源关闭、急停继电器断开，或电源接头松动。'
+  The dryer did not take the command.: '干燥器未接受该命令。'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。
@@ -5884,6 +5892,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: '打印机状态尚未确定，可能正在打印。'
   The probe was used before the printer was homed.: 在打印机归位前使用了探针。
   The queue prints this .3mf's default plate. Print this plate from here instead.: '队列会打印此 .3mf 的默认板。请直接从这里打印此板。'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: '驱动此干燥器的插件已停止。正在运行的周期会在干燥器上继续。'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: '你关闭的打印前步骤无法应用到此 .3mf。请重新打开它们后再打印。'
   Filament Mapping at print start: '打印开始时的耗材映射'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: '耗材映射无法改写此 .3mf。请不重新映射直接打印。'
@@ -5893,6 +5902,7 @@ translations:
   This CFS firmware exposes no external spool slot: '此 CFS 固件没有外部料盘槽位'
   This Happy Hare system does not support bypass mode: '此 Happy Hare 系统不支持旁通模式'
   Needs a newer Moonraker to hold uploads.: "需要更新的 Moonraker 才能暂缓上传。"
+  This also stops the running cycle.: '这也会停止正在运行的周期。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "立即生效。Klipper 的挤出限制将在下次重启时更新。"
   This button controls: 此按钮控制
   This calibration cannot run on this printer.: "此校准无法在这台打印机上运行。"
@@ -6228,6 +6238,8 @@ translations:
   Turn On Toolhead LED: "打开工具头 LED"
   Turn it off in the slicer: "在切片软件中关闭"
   Turn it on: '开启'
+  Turn off: '关闭'
+  'Turn off Keep dry?': '关闭“保持干燥”？'
   Turn off arc fitting in the slicer and slice the file again.: 请在切片软件中关闭圆弧拟合，然后重新切片。
   Turn off arc fitting in the slicer, then slice the file again.: '请在切片软件中关闭 Arc fitting（圆周拟合），然后重新切片。'
   Turn off bed check: '关闭热床检查'

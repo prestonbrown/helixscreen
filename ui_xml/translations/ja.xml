@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." ja="接続に失敗しました。認証情報を確認してください。"/>
   <translation tag="Connection failed. Check password." ja="接続に失敗しました。パスワードを確認してください。"/>
   <translation tag="Connection failed: %s" ja="接続に失敗しました: %s"/>
+  <translation tag="Connection lost" ja="接続が切れました"/>
   <translation tag="Connection lost — probe accuracy result unavailable" ja="接続が切断されました — プローブ精度テストの結果が利用できません"/>
   <translation tag="Connection must be tested successfully to continue" ja="続行するには接続テストに成功する必要があります"/>
   <translation tag="Connection restored" ja="接続が回復しました"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" ja="ベッドでフィラメントを乾燥"/>
   <translation tag="Dry spools on the heated bed" ja="加熱ベッドでスプールを乾燥"/>
   <translation tag="Dryer already running" ja="乾燥機はすでに動作中です"/>
+  <translation tag="Dryer fault" ja="ドライヤーの異常"/>
   <translation tag="Dryer is not running" ja="乾燥機は動作していません"/>
   <translation tag="Drying" ja="乾燥中"/>
   <translation tag="Drying is already running" ja="乾燥はすでに実行中です"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" ja="ツールヘッドが動いている間はプリンターから離れてください"/>
   <translation tag="Keep current" ja="現状維持"/>
   <translation tag="Keep current ({})" ja="現在の値を維持 ({})"/>
+  <translation tag="Keep dry" ja="乾燥を維持"/>
+  <translation tag="Keep dry change failed" ja="乾燥維持の変更に失敗しました"/>
   <translation tag="Keep for Now" ja="今は保持"/>
   <translation tag="Keep hands clear" ja="手を近づけないでください"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." ja="指示があるとき以外は手を近づけないでください。プリンターは自動で動きます。"/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" ja="出力ピン"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ja="通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。"/>
   <translation tag="Over {}: prints at {}." ja="{}超過: {}で印刷します。"/>
+  <translation tag="Over-temperature" ja="過昇温"/>
   <translation tag="Overheating" ja="過熱"/>
   <translation tag="Overlay Visits: " ja="オーバーレイ表示回数: "/>
   <translation tag="Overlays Opened" ja="開いたオーバーレイ数"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" ja="センサー応答"/>
   <translation tag="Sensor Source" ja="センサーソース"/>
   <translation tag="Sensor Temperature" ja="センサー温度"/>
+  <translation tag="Sensor fault" ja="センサー異常"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" ja="センサーの不一致です。エクストルーダーと CFS のセンサーを確認してください"/>
   <translation tag="Sensor to Nozzle" ja="センサーからノズルまで"/>
   <translation tag="Sensors" ja="センサー"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." ja="開始中..."/>
   <translation tag="Starts after the current print" ja="現在の印刷が終わったら開始します"/>
   <translation tag="Starts automatically" ja="自動で開始"/>
+  <translation tag="Starts drying on its own when the box gets humid" ja="ボックスが湿ると自動で乾燥を開始します"/>
   <translation tag="Startup Brightness" ja="起動時の明るさ"/>
   <translation tag="Startup, auto-control, and macro devices" ja="起動、自動制御、マクロデバイス"/>
   <translation tag="State" ja="状態"/>
@@ -5305,6 +5312,7 @@
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." ja="{1} のドライバーがエラーを報告したため、ファームウェアがプリンターを停止しました。"/>
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." ja="{1} のドライバーがモーター配線のショートを検出しました: モーターケーブル、コネクター、モーターの損傷、またはドライバーの故障です。"/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ja="ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。"/>
+  <translation tag="The dryer did not take the command." ja="ドライヤーがコマンドを受け付けませんでした。"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ja="画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ja="正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ja="エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください"/>
@@ -5441,6 +5449,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." ja="プラグインが復帰データを保存できません。"/>
   <translation tag="The plugin didn&apos;t say why." ja="プラグインは理由を示していません。"/>
   <translation tag="The plugin is turned off in moonraker.conf." ja="プラグインはmoonraker.confでオフになっています。"/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." ja="このドライヤーを制御するプラグインが停止しました。実行中のサイクルはドライヤー側で続行されます。"/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." ja="オフにした印刷前の手順はこの .3mf に適用できません。印刷するにはオンに戻してください。"/>
   <translation tag="The previous IPv4 settings come back when the print ends." ja="以前のIPv4設定は印刷の終了後に戻ります。"/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" ja="以前のIPv4設定を確認できませんでした: {} を読み取れませんでした"/>
@@ -5673,6 +5682,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" ja="この CFS ファームウェアには外部スプール用スロットがありません"/>
   <translation tag="This Happy Hare system does not support bypass mode" ja="この Happy Hare システムはバイパスモードに対応していません"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." ja="このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。"/>
+  <translation tag="This also stops the running cycle." ja="実行中のサイクルも停止します。"/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." ja="すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"/>
   <translation tag="This button controls" ja="このボタンの制御対象"/>
   <translation tag="This calibration cannot run on this printer." ja="このキャリブレーションはこのプリンターでは実行できません。"/>
@@ -5982,6 +5992,8 @@
   <translation tag="Turn On Toolhead LED" ja="ツールヘッドLEDを点灯"/>
   <translation tag="Turn it off in the slicer" ja="スライサーでオフにする"/>
   <translation tag="Turn it on" ja="オンにする"/>
+  <translation tag="Turn off" ja="オフにする"/>
+  <translation tag="Turn off Keep dry?" ja="乾燥維持をオフにしますか？"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." ja="スライサーで円弧フィッティングをオフにして、ファイルをスライスし直してください。"/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." ja="スライサーでアークフィッティングをオフにしてから、ファイルを再スライスしてください。"/>
   <translation tag="Turn off bed check" ja="ベッドチェックをオフにする"/>

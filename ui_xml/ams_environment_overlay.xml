@@ -205,6 +205,7 @@
                            width="100%" height="#input_height" bind_options="ams_env_overlay_preset_options"
                            bind_value="ams_env_overlay_preset_selected">
                 <event_cb trigger="value_changed" callback="on_ams_env_preset_changed"/>
+                <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                 <!-- Two fifths of the screen tall at most, so the open list ends inside the card
                      rather than running to the screen's edge; the rest scrolls. -->
                 <lv_dropdown-list style_max_height="40%"/>
@@ -223,6 +224,7 @@
                   </text_small>
                   <text_input name="temp_input"
                               width="100%" height="#input_height" text="55" one_line="true" max_length="3">
+                    <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                     <event_cb trigger="clicked" callback="on_ams_env_temp_clicked"/>
                   </text_input>
                 </lv_obj>
@@ -234,6 +236,7 @@
                   </text_small>
                   <text_input name="duration_input"
                               width="100%" height="#input_height" text="4" one_line="true" max_length="6">
+                    <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                     <event_cb trigger="clicked" callback="on_ams_env_duration_clicked"/>
                   </text_input>
                 </lv_obj>
@@ -250,6 +253,7 @@
                   <text_input name="humidity_target_input"
                               width="100%" height="#input_height" text="" placeholder_text="auto" placeholder_tag="auto"
                               one_line="true" max_length="2">
+                    <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                     <event_cb trigger="clicked" callback="on_ams_env_humidity_target_clicked"/>
                   </text_input>
                 </lv_obj>
@@ -265,21 +269,42 @@
                            style_pad_ver="0" text="Apply" variant="primary" hidden="true">
                   <bind_flag_if cond="ams_env_overlay_drying_active eq 0 or ams_env_overlay_cycle_edited eq 0"
                                 flag="hidden"/>
+                  <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_apply_clicked"/>
                 </ui_button>
                 <ui_button name="btn_start"
                            width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
                            style_pad_ver="0" text="Start Drying" variant="primary">
                   <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="1"/>
+                  <bind_state_if_eq subject="ams_env_overlay_controls_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
                 </ui_button>
                 <ui_button name="btn_stop"
                            width="1" height="#input_height" flex_grow="1" style_min_height="#touch_target_min"
                            style_pad_ver="0" text="Stop Drying" variant="outline" hidden="true">
                   <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                  <bind_state_if_eq subject="ams_env_overlay_stop_enabled" state="disabled" ref_value="0"/>
                   <event_cb trigger="clicked" callback="on_ams_env_start_stop_clicked"/>
                 </ui_button>
               </lv_obj>
+
+              <!-- The dryer's own keep-dry mode: it starts a cycle by itself whenever the box
+                   gets humid. Shown only for a dryer that has one. Disables with the other
+                   controls while the dryer is offline or faulted. -->
+              <setting_toggle_row name="keep_dry_row"
+                                  label="Keep dry" description="Starts drying on its own when the box gets humid"
+                                  subject="ams_env_overlay_keep_dry_on" callback="on_ams_env_keep_dry_toggled"
+                                  disabled="ams_env_overlay_controls_enabled" disabled_ref_value="0" hidden="true">
+                <bind_flag_if_eq subject="ams_env_overlay_keep_dry_visible" flag="hidden" ref_value="0"/>
+              </setting_toggle_row>
+
+              <!-- Why the controls are off: the offline setup hint, or the faults the dryer
+                   reports. -->
+              <text_small name="dryer_notice_label"
+                          width="100%" bind_text="ams_env_overlay_notice_text" long_mode="wrap"
+                          style_text_color="#warning" hidden="true">
+                <bind_flag_if_eq subject="ams_env_overlay_notice_visible" flag="hidden" ref_value="0"/>
+              </text_small>
             </lv_obj>
 
             <lv_obj name="no_dryer_section"

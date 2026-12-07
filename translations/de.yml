@@ -1313,6 +1313,7 @@ translations:
   Connection failed. Check credentials.: Verbindung fehlgeschlagen. Zugangsdaten prüfen.
   Connection failed. Check password.: Verbindung fehlgeschlagen. Passwort prüfen.
   'Connection failed: %s': 'Verbindung fehlgeschlagen: %s'
+  Connection lost: 'Verbindung verloren'
   Connection lost — probe accuracy result unavailable: 'Verbindung verloren — Ergebnis des Taster-Genauigkeitstests nicht verfügbar'
   Connection must be tested successfully to continue: Verbindung muss erfolgreich getestet werden, um fortzufahren
   Connection restored: Verbindung wiederhergestellt
@@ -1693,6 +1694,7 @@ translations:
   Dry spools on the heated bed: Spulen auf dem Heizbett trocknen
 
   Dryer already running: 'Trockner läuft bereits'
+  Dryer fault: 'Trocknerfehler'
   Dryer is not running: 'Trockner läuft nicht'
   Drying: Trocknen
   Drying is already running: Trocknung läuft bereits
@@ -2792,6 +2794,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: Abstand zum Drucker halten, während sich der Werkzeugkopf bewegt
   Keep current: Aktuelle behalten
   Keep current ({}): Aktuellen behalten ({})
+  Keep dry: 'Trocken halten'
+  Keep dry change failed: 'Ändern von „Trocken halten“ fehlgeschlagen'
   Keep for Now: "Vorerst behalten"
   Keep hands clear: 'Hände fernhalten'
   Keep hands clear except when asked. The printer moves on its own.: Halte die Hände fern, außer wenn du dazu aufgefordert wirst. Der Drucker bewegt sich selbstständig.
@@ -3784,6 +3788,7 @@ translations:
   Output Pin: Ausgangspin
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Außerhalb des Üblichen ({:.2f}-{:.2f}) für einen {}-Extruder. Vor dem Vertrauen erneut messen.'
   'Over {}: prints at {}.': "Über {}: druckt mit {}."
+  Over-temperature: 'Übertemperatur'
   Overheating: Überhitzung
   'Overlay Visits: ': 'Overlay-Aufrufe: '
   Overlays Opened: Geöffnete Overlays
@@ -4856,6 +4861,7 @@ translations:
   Sensor Response: Sensor-Reaktion
   Sensor Source: Sensorquelle
   Sensor Temperature: Sensortemperatur
+  Sensor fault: 'Sensorfehler'
   Sensor mismatch — check extruder and CFS sensors: Sensoren stimmen nicht überein. Extruder- und CFS-Sensoren prüfen
   Sensor to Nozzle: 'Sensor zur Düse'
   Sensors: Sensoren
@@ -5142,6 +5148,7 @@ translations:
   Starting...: Starten...
   Starts after the current print: Startet nach dem aktuellen Druck
   Starts automatically: 'Startet automatisch'
+  Starts drying on its own when the box gets humid: 'Startet das Trocknen selbstständig, wenn die Box feucht wird'
   Startup Brightness: Starthelligkeit
   Startup, auto-control, and macro devices: Start, Auto-Steuerung und Makro-Geräte
   State: Status
@@ -5488,6 +5495,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Der Treiber für {1} hat einen Kurzschluss in der Motorverkabelung erkannt: ein beschädigtes Motorkabel, ein beschädigter Stecker oder Motor, oder ein defekter Treiber.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Der Treiber für {1} hat einen Abfall oder Reset der Motorstromversorgung erkannt, während die Platine weiterlief: Das Motornetzteil ist aus, ein Notaus-Relais ist offen oder ein Stromstecker ist locker.'
+  The dryer did not take the command.: 'Der Trockner hat den Befehl nicht angenommen.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Die genaue Stoppstelle wurde nicht gefunden. Der Druck wird am Anfang der nächsten Schicht fortgesetzt und überspringt den Rest dieser Schicht.
@@ -5884,6 +5892,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'Der Druckerstatus ist noch nicht bekannt, daher könnte ein Druck laufen.'
   The probe was used before the printer was homed.: Der Taster wurde verwendet, bevor der Drucker referenziert war.
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'Die Warteschlange druckt die Standardplatte dieser .3mf-Datei. Drucke diese Platte stattdessen von hier.'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'Das Plugin, das diesen Trockner steuert, wurde beendet. Ein laufender Zyklus läuft am Trockner weiter.'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'Die abgeschalteten Vorbereitungsschritte können auf diese .3mf-Datei nicht angewendet werden. Schalte sie wieder ein, um zu drucken.'
   Filament Mapping at print start: 'Filament-Zuordnung beim Druckstart'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'Die Filamentzuordnung kann diese .3mf-Datei nicht umschreiben. Drucke sie ohne Neuzuordnung.'
@@ -5893,6 +5902,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'Diese CFS-Firmware bietet keinen externen Spulen-Slot'
   This Happy Hare system does not support bypass mode: 'Dieses Happy-Hare-System unterstützt den Bypass-Modus nicht'
   Needs a newer Moonraker to hold uploads.: "Benötigt ein neueres Moonraker, um Uploads anzuhalten."
+  This also stops the running cycle.: 'Dadurch wird auch der laufende Zyklus gestoppt.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Das gilt sofort. Das Extrusionslimit von Klipper folgt beim nächsten Neustart."
   This button controls: Diese Taste steuert
   This calibration cannot run on this printer.: "Diese Kalibrierung kann auf diesem Drucker nicht laufen."
@@ -6228,6 +6238,8 @@ translations:
   Turn On Toolhead LED: "Werkzeugkopf-LED einschalten"
   Turn it off in the slicer: "Im Slicer ausschalten"
   Turn it on: 'Einschalten'
+  Turn off: 'Ausschalten'
+  'Turn off Keep dry?': '„Trocken halten“ ausschalten?'
   Turn off arc fitting in the slicer and slice the file again.: Bogenanpassung (Arc Fitting) im Slicer ausschalten und die Datei neu slicen.
   Turn off arc fitting in the slicer, then slice the file again.: 'Bogenanpassung (Arc Fitting) im Slicer ausschalten, dann die Datei neu slicen.'
   Turn off bed check: 'Bettprüfung ausschalten'

@@ -1374,6 +1374,7 @@ translations:
   Connection failed. Check credentials.: Połączenie nieudane. Sprawdź dane logowania.
   Connection failed. Check password.: Połączenie nieudane. Sprawdź hasło.
   'Connection failed: %s': 'Połączenie nieudane: %s'
+  Connection lost: 'Utracono połączenie'
   Connection lost — probe accuracy result unavailable: Utracono połączenie — wynik dokładności sondy niedostępny
   Connection must be tested successfully to continue: Aby kontynuować, test połączenia musi się udać
   Connection restored: Przywrócono połączenie
@@ -1753,6 +1754,7 @@ translations:
   Dry Filament on the Bed: Suszenie filamentu na stole
   Dry spools on the heated bed: Susz szpule na podgrzewanym stole
   Dryer already running: Suszarka już działa
+  Dryer fault: 'Usterka suszarki'
   Dryer is not running: Suszarka nie działa
   Drying: Suszenie
   Drying is already running: Suszenie już trwa
@@ -2875,6 +2877,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: Trzymaj się z dala od drukarki, gdy głowica się porusza
   Keep current: Zachowaj bieżące
   Keep current ({}): Zachowaj bieżące ({})
+  Keep dry: 'Utrzymuj suchość'
+  Keep dry change failed: 'Nie udało się zmienić ustawienia Utrzymuj suchość'
   Keep for Now: Na razie zachowaj
   Keep hands clear: Trzymaj ręce z dala
   Keep hands clear except when asked. The printer moves on its own.: Trzymaj ręce z dala, chyba że pojawi się prośba. Drukarka porusza się sama.
@@ -3927,6 +3931,7 @@ translations:
   Output Pin: Pin wyjściowy
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: Poza typowym zakresem {:.2f}-{:.2f} dla ekstrudera {}. Warto zmierzyć ponownie, zanim mu zaufasz.
   'Over {}: prints at {}.': "Ponad {}: drukuje z {}."
+  Over-temperature: 'Przekroczenie temperatury'
   Overheating: Przegrzewanie
   'Overlay Visits: ': 'Odwiedziny nakładek: '
   Overlays Opened: Otwarte nakładki
@@ -5023,6 +5028,7 @@ translations:
   Sensor Response: Reakcja czujnika
   Sensor Source: Źródło czujnika
   Sensor Temperature: Temperatura czujnika
+  Sensor fault: 'Usterka czujnika'
   Sensor mismatch — check extruder and CFS sensors: Niezgodność czujników — sprawdź czujniki ekstrudera i CFS
   Sensor to Nozzle: Od czujnika do dyszy
   Sensors: Czujniki
@@ -5313,6 +5319,7 @@ translations:
   Starting...: Uruchamianie...
   Starts after the current print: Rozpocznie się po bieżącym wydruku
   Starts automatically: Uruchamia się automatycznie
+  Starts drying on its own when the box gets humid: 'Samodzielnie włącza suszenie, gdy pudełko robi się wilgotne'
   Startup Brightness: Jasność przy starcie
   Startup, auto-control, and macro devices: Urządzenia startowe, automatyczne i sterowane makrami
   State: Stan
@@ -5661,6 +5668,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Sterownik {1} wykrył zwarcie w okablowaniu silnika: uszkodzony kabel, złącze lub silnik albo uszkodzony sterownik.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Sterownik {1} wykrył spadek lub reset zasilania silnika przy działającej płycie: zasilacz silników jest wyłączony, przekaźnik zatrzymania awaryjnego otwarty albo złącze zasilania luźne.'
+  The dryer did not take the command.: 'Suszarka nie przyjęła polecenia.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Naciśnięto zatrzymanie awaryjne na ekranie lub w interfejsie WWW i drukarka się wyłączyła.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Nie udało się ustalić dokładnego miejsca zatrzymania. Wydruk wznowi się od początku następnej warstwy, pomijając resztę bieżącej.
@@ -6054,6 +6062,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: Stan drukarki nie jest jeszcze znany, więc może trwać wydruk.
   The probe was used before the printer was homed.: Sondy użyto przed zbazowaniem drukarki.
   The queue prints this .3mf's default plate. Print this plate from here instead.: Kolejka drukuje domyślną płytę tego pliku .3mf. Tę płytę wydrukuj stąd.
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'Wtyczka sterująca tą suszarką została zatrzymana. Trwający cykl jest kontynuowany na suszarce.'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: Kroków przed drukiem, które wyłączono, nie można zastosować do tego pliku .3mf. Włącz je z powrotem, aby go wydrukować.
   Filament Mapping at print start: Mapowanie filamentu przy starcie druku
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: Mapowanie filamentu nie może przepisać tego pliku .3mf. Wydrukuj go bez zmiany mapowania.
@@ -6063,6 +6072,7 @@ translations:
   This CFS firmware exposes no external spool slot: To firmware CFS nie udostępnia slotu szpuli zewnętrznej
   This Happy Hare system does not support bypass mode: Ten system Happy Hare nie obsługuje trybu obejścia
   Needs a newer Moonraker to hold uploads.: Wymaga nowszego Moonrakera do przechowywania przesłanych plików.
+  This also stops the running cycle.: 'To także zatrzyma trwający cykl.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Zmiana działa od razu. Limit ekstruzji Klippera zmieni się przy następnym restarcie."
   This button controls: Ten przycisk steruje
   This calibration cannot run on this printer.: "Tej kalibracji nie można uruchomić na tej drukarce."
@@ -6415,6 +6425,8 @@ translations:
   Turn On Toolhead LED: Włącz LED głowicy
   Turn it off in the slicer: Wyłącz to w slicerze
   Turn it on: 'Włącz'
+  Turn off: 'Wyłącz'
+  'Turn off Keep dry?': 'Wyłączyć Utrzymuj suchość?'
   Turn off arc fitting in the slicer and slice the file again.: Wyłącz dopasowanie łuków (arc fitting) w slicerze i pokrój plik ponownie.
   Turn off arc fitting in the slicer, then slice the file again.: Wyłącz dopasowanie łuków (arc fitting) w slicerze, potem pokrój plik ponownie.
   Turn off bed check: Wyłącz sprawdzanie stołu

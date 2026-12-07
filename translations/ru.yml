@@ -1373,6 +1373,7 @@ translations:
   Connection failed. Check credentials.: Ошибка подключения. Проверьте учётные данные.
   Connection failed. Check password.: Ошибка подключения. Проверьте пароль.
   'Connection failed: %s': 'Ошибка подключения: %s'
+  Connection lost: 'Соединение потеряно'
   Connection lost — probe accuracy result unavailable: 'Соединение потеряно — результат теста точности датчика недоступен'
   Connection must be tested successfully to continue: Для продолжения соединение должно быть успешно проверено
   Connection restored: Соединение восстановлено
@@ -1753,6 +1754,7 @@ translations:
   Dry spools on the heated bed: Сушка катушек на нагреваемом столе
 
   Dryer already running: 'Сушилка уже работает'
+  Dryer fault: 'Неисправность сушилки'
   Dryer is not running: 'Сушилка не работает'
   Drying: Сушка
   Drying is already running: Сушка уже идёт
@@ -2856,6 +2858,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: Не приближайтесь к принтеру, пока перемещается печатающая головка
   Keep current: Оставить текущую
   Keep current ({}): Оставить текущее ({})
+  Keep dry: 'Поддерживать сухость'
+  Keep dry change failed: 'Не удалось изменить «Поддерживать сухость»'
   Keep for Now: "Пока оставить"
   Keep hands clear: 'Держите руки подальше'
   Keep hands clear except when asked. The printer moves on its own.: Держите руки подальше, если не появится запрос. Принтер двигается сам.
@@ -3848,6 +3852,7 @@ translations:
   Output Pin: Выходной пин
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять.'
   'Over {}: prints at {}.': "Больше {}: печать на {}."
+  Over-temperature: 'Перегрев'
   Overheating: Перегрев
   'Overlay Visits: ': 'Посещений оверлея: '
   Overlays Opened: Открыто оверлеев
@@ -4936,6 +4941,7 @@ translations:
   Sensor Response: Отклик датчика
   Sensor Source: Источник датчика
   Sensor Temperature: Температура датчика
+  Sensor fault: 'Неисправность датчика'
   Sensor mismatch — check extruder and CFS sensors: Расхождение датчиков. Проверьте датчики экструдера и CFS
   Sensor to Nozzle: 'Датчик до сопла'
   Sensors: Датчики
@@ -5230,6 +5236,7 @@ translations:
   Starting...: Запуск...
   Starts after the current print: Начнётся после текущей печати
   Starts automatically: 'Запустится автоматически'
+  Starts drying on its own when the box gets humid: 'Сам запускает сушку, когда в коробке становится влажно'
   Startup Brightness: Яркость при запуске
   Startup, auto-control, and macro devices: Запуск, автоуправление и макро-устройства
   State: Состояние
@@ -5576,6 +5583,7 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания.'
+  The dryer did not take the command.: 'Сушилка не приняла команду.'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.
@@ -5972,6 +5980,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'Состояние принтера ещё неизвестно, возможно, идёт печать.'
   The probe was used before the printer was homed.: Зонд использован до парковки принтера.
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'Очередь печатает стандартную пластину этого .3mf. Напечатайте эту пластину отсюда.'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'Плагин, управляющий этой сушилкой, остановлен. Уже идущий цикл продолжается на сушилке.'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'Отключённые шаги подготовки нельзя применить к этому .3mf. Включите их снова, чтобы напечатать.'
   Filament Mapping at print start: 'Сопоставление филамента при запуске печати'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'Сопоставление филамента не может переписать этот .3mf. Напечатайте его без переназначения.'
@@ -5981,6 +5990,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'Эта прошивка CFS не предоставляет слот для внешней катушки'
   This Happy Hare system does not support bypass mode: 'Эта система Happy Hare не поддерживает режим обхода'
   Needs a newer Moonraker to hold uploads.: "Нужен более новый Moonraker, чтобы задерживать загрузки."
+  This also stops the running cycle.: 'Это также остановит идущий цикл.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Применяется сразу. Предел экструзии Klipper изменится при следующем перезапуске."
   This button controls: Эта кнопка управляет
   This calibration cannot run on this printer.: "Эту калибровку нельзя запустить на этом принтере."
@@ -6316,6 +6326,8 @@ translations:
   Turn On Toolhead LED: "Включить LED печатающей головки"
   Turn it off in the slicer: "Отключите в слайсере"
   Turn it on: 'Включить'
+  Turn off: 'Выключить'
+  'Turn off Keep dry?': 'Выключить «Поддерживать сухость»?'
   Turn off arc fitting in the slicer and slice the file again.: Отключите аппроксимацию дугами в слайсере и заново нарежьте файл.
   Turn off arc fitting in the slicer, then slice the file again.: 'Выключите аппроксимацию дугами в слайсере, затем нарежьте файл заново.'
   Turn off bed check: 'Отключить проверку стола'

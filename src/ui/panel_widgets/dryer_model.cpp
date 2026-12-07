@@ -14,7 +14,9 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "standalone_dryer.h"
 #include "widget_subjects.h"
+#include "zone_host.h"
 
 #include <spdlog/spdlog.h>
 
@@ -141,6 +143,10 @@ void attach_sources() {
         }
     }
 
+    // Standalone dryers report through the registry, which bumps one coalesced version.
+    auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+    watch(registry.version_subject(), registry.subjects_lifetime());
+
     s_bed_watched = false;
     if (auto* bed = get_bed_drying_controller()) {
         s_bed_watched = true;
@@ -171,8 +177,8 @@ DryerSummaryInput read_sources() {
     DryerSummaryInput in;
     auto& ps = get_printer_state();
 
-    if (AmsBackend* backend = AmsState::instance().get_backend())
-        in.zones = backend->get_environment_zones(-1);
+    // Every host's zones: the filament system's boxes, then the standalone dryers.
+    in.zones = all_environment_zones();
 
     auto& temps = ps.temperature_state();
     in.chamber.available =

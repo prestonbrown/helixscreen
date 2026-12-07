@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." pt="Conexão falhou. Verifique as credenciais."/>
   <translation tag="Connection failed. Check password." pt="Conexão falhou. Verifique a senha."/>
   <translation tag="Connection failed: %s" pt="Conexão falhou: %s"/>
+  <translation tag="Connection lost" pt="Conexão perdida"/>
   <translation tag="Connection lost — probe accuracy result unavailable" pt="Conexão perdida — resultado do teste de precisão da sonda indisponível"/>
   <translation tag="Connection must be tested successfully to continue" pt="A conexão deve ser testada com sucesso para continuar"/>
   <translation tag="Connection restored" pt="Conexão restabelecida"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" pt="Secar filamento na mesa"/>
   <translation tag="Dry spools on the heated bed" pt="Secar carretéis na mesa aquecida"/>
   <translation tag="Dryer already running" pt="O secador já está em funcionamento"/>
+  <translation tag="Dryer fault" pt="Falha do secador"/>
   <translation tag="Dryer is not running" pt="O secador não está em funcionamento"/>
   <translation tag="Drying" pt="Secando"/>
   <translation tag="Drying is already running" pt="A secagem já está em andamento"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" pt="Afaste-se da impressora enquanto o cabeçote se move"/>
   <translation tag="Keep current" pt="Manter atual"/>
   <translation tag="Keep current ({})" pt="Manter atual ({})"/>
+  <translation tag="Keep dry" pt="Manter seco"/>
+  <translation tag="Keep dry change failed" pt="Falha ao alterar Manter seco"/>
   <translation tag="Keep for Now" pt="Manter por enquanto"/>
   <translation tag="Keep hands clear" pt="Mantenha as mãos afastadas"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." pt="Mantenha as mãos afastadas, exceto quando solicitado. A impressora se move sozinha."/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" pt="Pino de Saída"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." pt="Fora do habitual ({:.2f}-{:.2f}) para um extrusor {}. Convém medir novamente antes de confiar."/>
   <translation tag="Over {}: prints at {}." pt="Acima de {}: imprime a {}."/>
+  <translation tag="Over-temperature" pt="Sobretemperatura"/>
   <translation tag="Overheating" pt="Superaquecimento"/>
   <translation tag="Overlay Visits: " pt="Visitas de Sobreposição: "/>
   <translation tag="Overlays Opened" pt="Sobreposições Abertas"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" pt="Resposta do Sensor"/>
   <translation tag="Sensor Source" pt="Fonte do Sensor"/>
   <translation tag="Sensor Temperature" pt="Temperatura do Sensor"/>
+  <translation tag="Sensor fault" pt="Falha do sensor"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" pt="Divergência entre sensores. Verifique os sensores do extrusor e do CFS"/>
   <translation tag="Sensor to Nozzle" pt="Sensor ao bico"/>
   <translation tag="Sensors" pt="Sensores"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." pt="Iniciando..."/>
   <translation tag="Starts after the current print" pt="Começa depois da impressão atual"/>
   <translation tag="Starts automatically" pt="Inicia automaticamente"/>
+  <translation tag="Starts drying on its own when the box gets humid" pt="Inicia a secagem sozinho quando a caixa fica úmida"/>
   <translation tag="Startup Brightness" pt="Brilho na inicialização"/>
   <translation tag="Startup, auto-control, and macro devices" pt="Inicialização, controle automático e dispositivos de macro"/>
   <translation tag="State" pt="Estado"/>
@@ -5305,6 +5312,7 @@
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." pt="O driver de {1} relatou um erro, e o firmware parou a impressora."/>
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." pt="O driver de {1} detectou um curto na fiação do motor: um cabo, conector ou motor danificado, ou um driver com defeito."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." pt="O driver de {1} viu a alimentação do motor cair ou reiniciar enquanto a placa continuava funcionando: a fonte dos motores está desligada, um relé de parada de emergência está aberto ou um conector de alimentação está solto."/>
+  <translation tag="The dryer did not take the command." pt="O secador não aceitou o comando."/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." pt="A parada de emergência foi acionada em uma tela ou em uma interface web, e a impressora desligou."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." pt="O ponto exato de parada não foi encontrado. A impressão é retomada no início da próxima camada e pula o restante desta."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" pt="O extrusor não consegue puxar com suavidade. Verifique se o carretel está embaraçado ou com nós, e se o tubo PTFE tem uma curva acentuada"/>
@@ -5441,6 +5449,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." pt="O plugin não consegue salvar seus dados de recuperação."/>
   <translation tag="The plugin didn&apos;t say why." pt="O plugin não informou o motivo."/>
   <translation tag="The plugin is turned off in moonraker.conf." pt="O plugin está desligado no moonraker.conf."/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." pt="O plugin que controla este secador parou. Um ciclo em andamento continua no secador."/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." pt="As etapas de preparação desativadas não podem ser aplicadas a este .3mf. Ative-as de novo para imprimir."/>
   <translation tag="The previous IPv4 settings come back when the print ends." pt="As configurações IPv4 anteriores voltam quando a impressão terminar."/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" pt="Não foi possível verificar as configurações IPv4 anteriores: não foi possível ler {}"/>
@@ -5673,6 +5682,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" pt="Este firmware do CFS não expõe um slot para carretel externo"/>
   <translation tag="This Happy Hare system does not support bypass mode" pt="Este sistema Happy Hare não oferece suporte ao modo bypass"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." pt="A impressora não pode usar este endereço. Digite um endereço IP ou um nome de host."/>
+  <translation tag="This also stops the running cycle." pt="Isso também interrompe o ciclo em andamento."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." pt="Aplica-se agora. O limite de extrusão do Klipper muda no próximo reinício."/>
   <translation tag="This button controls" pt="Este botão controla"/>
   <translation tag="This calibration cannot run on this printer." pt="Esta calibração não pode ser executada nesta impressora."/>
@@ -5982,6 +5992,8 @@
   <translation tag="Turn On Toolhead LED" pt="Ligar o LED do cabeçote"/>
   <translation tag="Turn it off in the slicer" pt="Desative no fatiador"/>
   <translation tag="Turn it on" pt="Ligar"/>
+  <translation tag="Turn off" pt="Desativar"/>
+  <translation tag="Turn off Keep dry?" pt="Desativar Manter seco?"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." pt="Desligue o arc fitting no fatiador e fatie o arquivo novamente."/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." pt="Desligue o ajuste de arcos no fatiador e fatie o arquivo novamente."/>
   <translation tag="Turn off bed check" pt="Desligar verificação da mesa"/>

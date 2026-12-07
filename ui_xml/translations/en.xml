@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." en="Connection failed. Check credentials."/>
   <translation tag="Connection failed. Check password." en="Connection failed. Check password."/>
   <translation tag="Connection failed: %s" en="Connection failed: %s"/>
+  <translation tag="Connection lost" en="Connection lost"/>
   <translation tag="Connection lost — probe accuracy result unavailable" en="Connection lost — probe accuracy result unavailable"/>
   <translation tag="Connection must be tested successfully to continue" en="Connection must be tested successfully to continue"/>
   <translation tag="Connection restored" en="Connection restored"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" en="Dry Filament on the Bed"/>
   <translation tag="Dry spools on the heated bed" en="Dry spools on the heated bed"/>
   <translation tag="Dryer already running" en="Dryer already running"/>
+  <translation tag="Dryer fault" en="Dryer fault"/>
   <translation tag="Dryer is not running" en="Dryer is not running"/>
   <translation tag="Drying" en="Drying"/>
   <translation tag="Drying is already running" en="Drying is already running"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" en="Keep clear of the printer while the toolhead is moving"/>
   <translation tag="Keep current" en="Keep current"/>
   <translation tag="Keep current ({})" en="Keep current ({})"/>
+  <translation tag="Keep dry" en="Keep dry"/>
+  <translation tag="Keep dry change failed" en="Keep dry change failed"/>
   <translation tag="Keep for Now" en="Keep for Now"/>
   <translation tag="Keep hands clear" en="Keep hands clear"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." en="Keep hands clear except when asked. The printer moves on its own."/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" en="Output Pin"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." en="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it."/>
   <translation tag="Over {}: prints at {}." en="Over {}: prints at {}."/>
+  <translation tag="Over-temperature" en="Over-temperature"/>
   <translation tag="Overheating" en="Overheating"/>
   <translation tag="Overlay Visits: " en="Overlay Visits: "/>
   <translation tag="Overlays Opened" en="Overlays Opened"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" en="Sensor Response"/>
   <translation tag="Sensor Source" en="Sensor Source"/>
   <translation tag="Sensor Temperature" en="Sensor Temperature"/>
+  <translation tag="Sensor fault" en="Sensor fault"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" en="Sensor mismatch — check extruder and CFS sensors"/>
   <translation tag="Sensor to Nozzle" en="Sensor to Nozzle"/>
   <translation tag="Sensors" en="Sensors"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." en="Starting..."/>
   <translation tag="Starts after the current print" en="Starts after the current print"/>
   <translation tag="Starts automatically" en="Starts automatically"/>
+  <translation tag="Starts drying on its own when the box gets humid" en="Starts drying on its own when the box gets humid"/>
   <translation tag="Startup Brightness" en="Startup Brightness"/>
   <translation tag="Startup, auto-control, and macro devices" en="Startup, auto-control, and macro devices"/>
   <translation tag="State" en="State"/>
@@ -5305,6 +5312,7 @@
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." en="The driver for {1} reported an error, and the firmware stopped the printer."/>
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." en="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." en="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose."/>
+  <translation tag="The dryer did not take the command." en="The dryer did not take the command."/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." en="The emergency stop was pressed on a screen or in a web interface, and the printer shut down."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." en="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" en="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend"/>
@@ -5441,6 +5449,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." en="The plugin can&apos;t save its recovery data to disk."/>
   <translation tag="The plugin didn&apos;t say why." en="The plugin didn&apos;t say why."/>
   <translation tag="The plugin is turned off in moonraker.conf." en="The plugin is turned off in moonraker.conf."/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." en="The plugin that drives this dryer stopped. A cycle already running continues on the dryer."/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." en="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it."/>
   <translation tag="The previous IPv4 settings come back when the print ends." en="The previous IPv4 settings come back when the print ends."/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" en="The previous IPv4 settings could not be checked: {} could not be read"/>
@@ -5673,6 +5682,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" en="This CFS firmware exposes no external spool slot"/>
   <translation tag="This Happy Hare system does not support bypass mode" en="This Happy Hare system does not support bypass mode"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." en="This address is not one the printer can use. Enter an IP address or a host name."/>
+  <translation tag="This also stops the running cycle." en="This also stops the running cycle."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." en="This applies now. Klipper&apos;s extrusion limit follows at its next restart."/>
   <translation tag="This button controls" en="This button controls"/>
   <translation tag="This calibration cannot run on this printer." en="This calibration cannot run on this printer."/>
@@ -5982,6 +5992,8 @@
   <translation tag="Turn On Toolhead LED" en="Turn On Toolhead LED"/>
   <translation tag="Turn it off in the slicer" en="Turn it off in the slicer"/>
   <translation tag="Turn it on" en="Turn it on"/>
+  <translation tag="Turn off" en="Turn off"/>
+  <translation tag="Turn off Keep dry?" en="Turn off Keep dry?"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." en="Turn off arc fitting in the slicer and slice the file again."/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." en="Turn off arc fitting in the slicer, then slice the file again."/>
   <translation tag="Turn off bed check" en="Turn off bed check"/>

@@ -33,6 +33,7 @@
 
 namespace helix {
 class AmsBackend;
+class IZoneHost;
 struct DryingPreset;
 struct DryingRequest;
 } // namespace helix
@@ -98,9 +99,12 @@ class AmsEnvironmentOverlay : public OverlayBase {
      *                      into from the overview, where Back is the way between zones.
      * @param scope_unit    The unit @p zones were drawn from, or -1 for every unit. Refreshes
      *                      stay within it, so a unit with no zones keeps its empty state.
+     * @param scope_host    The host @p scope_unit belongs to; an empty refresh asks it.
      */
-    void show_zone(lv_obj_t* parent_screen, std::vector<helix::printer::EnvironmentZone> zones,
-                   size_t selected, bool with_selector, int scope_unit = -1);
+    void show_zone(
+        lv_obj_t* parent_screen, std::vector<helix::printer::EnvironmentZone> zones,
+        size_t selected, bool with_selector, int scope_unit = -1,
+        helix::printer::ZoneHostKind scope_host = helix::printer::ZoneHostKind::FilamentSystem);
 
     /// Switch the shown zone without rebuilding the detail widgets.
     void select_zone(size_t index);
@@ -152,6 +156,19 @@ class AmsEnvironmentOverlay : public OverlayBase {
 
     /// Start or stop drying on the shown zone's unit.
     void handle_start_stop();
+
+    /// Turn the shown dryer's keep-dry mode on or off. Off while a cycle runs and the dryer
+    /// stops it too asks first.
+    void handle_keep_dry(bool on);
+    /// Send keep-dry to the shown dryer; a refusal puts the switch back.
+    void apply_keep_dry(int unit, bool on);
+
+    /// The host that reported the shown zone, nullptr when none is shown or it is gone.
+    [[nodiscard]] helix::IZoneHost* shown_host() const;
+    /// Whether the shown zone belongs to the filament system. The per-unit AMS subjects,
+    /// unit art, slot materials and gate chips exist for that host only; a standalone
+    /// zone's unit_index is a registry handle and must never index them.
+    [[nodiscard]] bool shown_zone_is_filament_system() const;
 
     /// Apply the edited fields to the running cycle: in place where the dryer can change
     /// what was edited while it runs, otherwise after a confirmation, by stopping the
@@ -240,6 +257,8 @@ class AmsEnvironmentOverlay : public OverlayBase {
     bool with_selector_ = false;
     /// The unit zones_ was drawn from, or -1 for every unit.
     int scope_unit_ = -1;
+    /// The host scope_unit_ belongs to.
+    helix::printer::ZoneHostKind scope_host_ = helix::printer::ZoneHostKind::FilamentSystem;
 
     /// Live-update observers. Environment temperature/humidity and dryer state do
     /// NOT bump AmsState's slots_version (that tracks slot data only), so the
@@ -250,6 +269,8 @@ class AmsEnvironmentOverlay : public OverlayBase {
     ObserverGuard env_humidity_observer_;
     ObserverGuard dryer_active_observer_;
     ObserverGuard dryer_temp_observer_;
+    /// The standalone-dryer registry's version subject: any change a surface shows.
+    ObserverGuard registry_observer_;
 
     /// Widget pointers (found after create)
     lv_obj_t* temp_input_ = nullptr;
@@ -292,6 +313,19 @@ class AmsEnvironmentOverlay : public OverlayBase {
     char drying_text_buf_[64] = {};
 
     helix::Subject drying_progress_subject_{};
+
+    /// Keep dry: the row shows only for a dryer that holds its box dry on its own.
+    helix::Subject keep_dry_visible_subject_{};
+    helix::Subject keep_dry_on_subject_{};
+    /// The line under the controls: the offline setup hint, or the faults the dryer reports.
+    helix::Subject notice_text_subject_{};
+    char notice_text_buf_[192] = {};
+    helix::Subject notice_visible_subject_{};
+    /// 0 while the dryer cannot be started (offline, or a fault that makes heating unsafe):
+    /// Start, the preset list and the fields disable.
+    helix::Subject controls_enabled_subject_{};
+    /// 0 while the dryer is offline: Stop disables.
+    helix::Subject stop_enabled_subject_{};
 
     /// The shown unit's picture: its logo art, whether it is full colour (drawn as
     /// is) or a mono mark (tinted), and whether there is one at all.
@@ -382,8 +416,12 @@ inline AmsEnvironmentOverlay& get_ams_environment_overlay() {
  * The branch lives here rather than inside either overlay, so neither has to decide
  * which one should have been opened. A unit with one zone goes straight to detail; a
  * few interchangeable zones get the tab strip; anything else gets the list.
+ *
+ * @param host Whose unit numbering @p unit_index uses: a filament-system unit, or a
+ *        standalone dryer's zone handle (the dryer's zones open, on that handle's zone).
  */
-void open_environment_for_unit(int unit_index);
+void open_environment_for_unit(int unit_index, helix::printer::ZoneHostKind host =
+                                                   helix::printer::ZoneHostKind::FilamentSystem);
 
 /**
  * @brief Register the AMS environment-indicator badge (component + click callback) once.

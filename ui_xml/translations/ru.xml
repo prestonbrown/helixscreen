@@ -1302,6 +1302,7 @@
   <translation tag="Connection failed. Check credentials." ru="Ошибка подключения. Проверьте учётные данные."/>
   <translation tag="Connection failed. Check password." ru="Ошибка подключения. Проверьте пароль."/>
   <translation tag="Connection failed: %s" ru="Ошибка подключения: %s"/>
+  <translation tag="Connection lost" ru="Соединение потеряно"/>
   <translation tag="Connection lost — probe accuracy result unavailable" ru="Соединение потеряно — результат теста точности датчика недоступен"/>
   <translation tag="Connection must be tested successfully to continue" ru="Для продолжения соединение должно быть успешно проверено"/>
   <translation tag="Connection restored" ru="Соединение восстановлено"/>
@@ -1634,6 +1635,7 @@
   <translation tag="Dry Filament on the Bed" ru="Сушка филамента на столе"/>
   <translation tag="Dry spools on the heated bed" ru="Сушка катушек на нагреваемом столе"/>
   <translation tag="Dryer already running" ru="Сушилка уже работает"/>
+  <translation tag="Dryer fault" ru="Неисправность сушилки"/>
   <translation tag="Dryer is not running" ru="Сушилка не работает"/>
   <translation tag="Drying" ru="Сушка"/>
   <translation tag="Drying is already running" ru="Сушка уже идёт"/>
@@ -2718,6 +2720,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" ru="Не приближайтесь к принтеру, пока перемещается печатающая головка"/>
   <translation tag="Keep current" ru="Оставить текущую"/>
   <translation tag="Keep current ({})" ru="Оставить текущее ({})"/>
+  <translation tag="Keep dry" ru="Поддерживать сухость"/>
+  <translation tag="Keep dry change failed" ru="Не удалось изменить «Поддерживать сухость»"/>
   <translation tag="Keep for Now" ru="Пока оставить"/>
   <translation tag="Keep hands clear" ru="Держите руки подальше"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." ru="Держите руки подальше, если не появится запрос. Принтер двигается сам."/>
@@ -3687,6 +3691,7 @@
   <translation tag="Output Pin" ru="Выходной пин"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ru="Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять."/>
   <translation tag="Over {}: prints at {}." ru="Больше {}: печать на {}."/>
+  <translation tag="Over-temperature" ru="Перегрев"/>
   <translation tag="Overheating" ru="Перегрев"/>
   <translation tag="Overlay Visits: " ru="Посещений оверлея: "/>
   <translation tag="Overlays Opened" ru="Открыто оверлеев"/>
@@ -4758,6 +4763,7 @@
   <translation tag="Sensor Response" ru="Отклик датчика"/>
   <translation tag="Sensor Source" ru="Источник датчика"/>
   <translation tag="Sensor Temperature" ru="Температура датчика"/>
+  <translation tag="Sensor fault" ru="Неисправность датчика"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" ru="Расхождение датчиков. Проверьте датчики экструдера и CFS"/>
   <translation tag="Sensor to Nozzle" ru="Датчик до сопла"/>
   <translation tag="Sensors" ru="Датчики"/>
@@ -5044,6 +5050,7 @@
   <translation tag="Starting..." ru="Запуск..."/>
   <translation tag="Starts after the current print" ru="Начнётся после текущей печати"/>
   <translation tag="Starts automatically" ru="Запустится автоматически"/>
+  <translation tag="Starts drying on its own when the box gets humid" ru="Сам запускает сушку, когда в коробке становится влажно"/>
   <translation tag="Startup Brightness" ru="Яркость при запуске"/>
   <translation tag="Startup, auto-control, and macro devices" ru="Запуск, автоуправление и макро-устройства"/>
   <translation tag="State" ru="Состояние"/>
@@ -5371,6 +5378,7 @@
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." ru="Драйвер {1} сообщил об ошибке, и прошивка остановила принтер."/>
   <translation tag="The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver." ru="Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер."/>
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ru="Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания."/>
+  <translation tag="The dryer did not take the command." ru="Сушилка не приняла команду."/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>
@@ -5507,6 +5515,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." ru="Плагин не может сохранить данные для восстановления."/>
   <translation tag="The plugin didn&apos;t say why." ru="Плагин не указал причину."/>
   <translation tag="The plugin is turned off in moonraker.conf." ru="Плагин выключен в moonraker.conf."/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." ru="Плагин, управляющий этой сушилкой, остановлен. Уже идущий цикл продолжается на сушилке."/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." ru="Отключённые шаги подготовки нельзя применить к этому .3mf. Включите их снова, чтобы напечатать."/>
   <translation tag="The previous IPv4 settings come back when the print ends." ru="Прежние настройки IPv4 вернутся после окончания печати."/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" ru="Не удалось проверить прежние настройки IPv4: не удалось прочитать {}"/>
@@ -5739,6 +5748,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" ru="Эта прошивка CFS не предоставляет слот для внешней катушки"/>
   <translation tag="This Happy Hare system does not support bypass mode" ru="Эта система Happy Hare не поддерживает режим обхода"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." ru="Принтер не может использовать этот адрес. Введите IP-адрес или имя хоста."/>
+  <translation tag="This also stops the running cycle." ru="Это также остановит идущий цикл."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." ru="Применяется сразу. Предел экструзии Klipper изменится при следующем перезапуске."/>
   <translation tag="This button controls" ru="Эта кнопка управляет"/>
   <translation tag="This calibration cannot run on this printer." ru="Эту калибровку нельзя запустить на этом принтере."/>
@@ -6048,6 +6058,8 @@
   <translation tag="Turn On Toolhead LED" ru="Включить LED печатающей головки"/>
   <translation tag="Turn it off in the slicer" ru="Отключите в слайсере"/>
   <translation tag="Turn it on" ru="Включить"/>
+  <translation tag="Turn off" ru="Выключить"/>
+  <translation tag="Turn off Keep dry?" ru="Выключить «Поддерживать сухость»?"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." ru="Отключите аппроксимацию дугами в слайсере и заново нарежьте файл."/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." ru="Выключите аппроксимацию дугами в слайсере, затем нарежьте файл заново."/>
   <translation tag="Turn off bed check" ru="Отключить проверку стола"/>
