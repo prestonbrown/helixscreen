@@ -1985,7 +1985,17 @@ class MoonrakerClientMock::Impl {
 
     // G-code offset tracking
     std::atomic<double> gcode_offset_z_{0.0}; // Z offset from SET_GCODE_OFFSET
-    std::atomic<double> gcode_offset_x_{0.0}; // X offset (MHC_TOOL_OFFSET applies X/Y/Z)
+
+    /// A RESPOND line of the printing file, at its byte position as a fraction
+    /// of the file.
+    struct RespondMarker {
+        double fraction = 0.0;
+        std::string line;
+    };
+    std::mutex respond_markers_mutex_;           // Protects the two below
+    std::vector<RespondMarker> respond_markers_; // in file order
+    size_t respond_marker_next_ = 0;             // first marker not yet echoed
+    std::atomic<double> gcode_offset_x_{0.0};    // X offset (MHC_TOOL_OFFSET applies X/Y/Z)
     std::atomic<double> gcode_offset_y_{0.0};
     /// Per-tool offsets, indexed by tool number then axis, driven by
     /// SET_TOOL_PARAMETER. Seeded DISTINCT rather than all-zero, per tool and
@@ -2699,6 +2709,12 @@ class MoonrakerClientMock::Impl {
     void service_pa_tower();
     /// Stops the tower and disarms its sweep. Called when the print leaves PRINTING.
     void end_pa_tower();
+    /// Reads the RESPOND lines a print file carries and how far into the file
+    /// each sits, so the simulated print echoes them as its progress passes them
+    /// (the First-Layer Coach's strip markers).
+    void load_respond_markers(const std::string& path);
+    /// Echoes every RESPOND line the print's progress has passed. Sim thread.
+    void service_respond_markers();
     void complete_print_internal();
     GcodeResult gcode_probe_calibrate(const std::string& gcode);
     /// MOTOR_CALIBRATE as the Kalico K2 port's motor_control.py answers it.

@@ -1760,6 +1760,7 @@ bool MoonrakerClientMock::Impl::start_print_internal(const std::string& filename
 
     // Extract metadata from G-code file
     auto meta = helix::gcode::extract_header_metadata(full_path);
+    load_respond_markers(full_path);
 
     // Populate simulation metadata
     {
@@ -2269,6 +2270,7 @@ void MoonrakerClientMock::Impl::advance_print_progress(double dt_simulated) {
 void MoonrakerClientMock::Impl::step_printing(double dt_simulated) {
     advance_print_progress(dt_simulated);
     service_pa_tower();
+    service_respond_markers();
     if (print_progress_.load() >= 1.0) {
         complete_print_internal();
     }
