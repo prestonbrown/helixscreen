@@ -506,6 +506,11 @@ jobs:
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen
 
+    # This runner's valgrind (3.18) cannot read the DWARF 5 debug info clang writes and
+    # gives up before the app starts. Instruction counts and text+data sizes need none of it.
+    - name: Drop debug info
+      run: objcopy --strip-debug build/bin/helix-screen
+
     # --counter auto takes the hardware counter when the runner exposes one and
     # callgrind otherwise; the results JSON records which.
     - name: Measure

@@ -153,3 +153,26 @@ def test_the_nightly_job_cannot_redden_the_run_while_the_baseline_warns():
     if data["mode"] == "warn":
         assert job.get("continue-on-error") is True
         assert job.get("timeout-minutes")
+
+
+def test_an_early_exit_reports_the_end_of_the_app_log(tmp_path):
+    log_path = tmp_path / "app.log"
+    log_path.write_text("".join(f"line {i}\n" for i in range(1, 21)))
+    msg = lpc.early_exit_report("print-status", 1, log_path)
+    assert msg.startswith("print-status: the app exited 1 before the window")
+    assert "line 20" in msg and "line 9\n" in msg
+    assert "line 8\n" not in msg
+
+
+def test_an_early_exit_without_a_log_still_names_the_exit_code(tmp_path):
+    msg = lpc.early_exit_report("print-status", 1, tmp_path / "app.log")
+    assert msg == "print-status: the app exited 1 before the window"
+
+
+def test_the_nightly_job_drops_debug_info_before_measuring():
+    import yaml
+    wf = yaml.safe_load((lpc.REPO / ".github" / "workflows" / "nightly.yml").read_text())
+    runs = [step.get("run", "") for step in wf["jobs"]["perf-size"]["steps"]]
+    strip = next(i for i, r in enumerate(runs) if "objcopy --strip-debug build/bin/helix-screen" in r)
+    measure = next(i for i, r in enumerate(runs) if "linux_perf_check.py" in r)
+    assert strip < measure
