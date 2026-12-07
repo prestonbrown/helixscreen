@@ -9,6 +9,10 @@
 
 namespace helix::printer {
 
+/// Who reports a zone and takes its dryer commands: the printer's filament system,
+/// or a dryer that stands on its own beside it.
+enum class ZoneHostKind : int { FilamentSystem = 0, Standalone = 1 };
+
 /**
  * @brief One filament environment: the gates that share a heater and a sensor.
  *
@@ -31,6 +35,11 @@ struct EnvironmentZone {
     EnvironmentData env;     ///< Live readings
     DryerInfo dryer;         ///< supported=false on a passive zone
     ZoneDryingState state = ZoneDryingState::Idle; ///< Folded from the zone's gates
+    ZoneHostKind host = ZoneHostKind::FilamentSystem;
+    std::string device_id;    ///< Standalone: the dryer the zone belongs to; empty otherwise
+    std::string device_label; ///< Standalone: the dryer's name, for titles and group headers
+    std::string source_note;  ///< Standalone: who drives it ("Plugin: VDS Dryer"); may be empty
+    std::string setup_hint;   ///< Standalone: shown while dryer.offline; may be empty
 };
 
 /**
