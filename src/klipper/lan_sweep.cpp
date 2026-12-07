@@ -8,6 +8,7 @@
 #include "moonraker_events.h"
 #include "platform_info.h"
 #include "printer_discovery_list.h"
+#include "safe_resolve.h"
 #include "utils/network_validation.h"
 
 #include <spdlog/spdlog.h>
@@ -19,7 +20,6 @@
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
-#include <netdb.h>
 #include <netinet/in.h>
 #include <sys/poll.h>
 #include <sys/select.h>
@@ -265,16 +265,10 @@ HttpExchange http_exchange(const std::string& host, uint16_t port, const std::st
     HttpExchange failed;
     if (::inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1) {
         // A name: Test Connection takes one; the sweep only ever passes addresses.
-        addrinfo hints{};
-        hints.ai_family = AF_INET;
-        hints.ai_socktype = SOCK_STREAM;
-        addrinfo* found = nullptr;
-        if (::getaddrinfo(host.c_str(), nullptr, &hints, &found) != 0 || !found) {
+        if (helix::safe_resolve(host, port, addr) != 0) {
             failed.failure = ConnectFailureKind::Timeout;
             return failed;
         }
-        addr.sin_addr = reinterpret_cast<const sockaddr_in*>(found->ai_addr)->sin_addr;
-        ::freeaddrinfo(found);
     }
     const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {

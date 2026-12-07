@@ -17,6 +17,7 @@
 #include "moonraker_error.h"
 #include "moonraker_subscription_merge.h"
 #include "plugin_backend.h"
+#include "safe_resolve.h"
 #include "sound_manager.h"
 
 #include <algorithm>
@@ -24,7 +25,6 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <netdb.h>
 #include <sys/socket.h>
 
 namespace helix::plugin {
@@ -55,22 +55,9 @@ bool is_this_host_ip(const std::string& ip) {
 
 /// Every address `host` resolves to, canonical numeric form; empty when it does not resolve.
 std::vector<std::string> resolve_host_ips(const std::string& host) {
-    std::vector<std::string> ips;
-    if (host.empty())
-        return ips;
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo* result = nullptr;
-    if (getaddrinfo(host.c_str(), nullptr, &hints, &result) != 0)
-        return ips;
-    char buf[NI_MAXHOST];
-    for (addrinfo* ai = result; ai; ai = ai->ai_next) {
-        if (getnameinfo(ai->ai_addr, ai->ai_addrlen, buf, sizeof(buf), nullptr, 0,
-                        NI_NUMERICHOST) == 0)
-            ips.push_back(canonical_ip(buf));
-    }
-    freeaddrinfo(result);
+    std::vector<std::string> ips = helix::safe_resolve_ips(host);
+    for (auto& ip : ips)
+        ip = canonical_ip(ip);
     return ips;
 }
 
