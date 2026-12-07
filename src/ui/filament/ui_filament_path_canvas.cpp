@@ -424,6 +424,28 @@ static void filament_path_long_press_cb(lv_event_t* e) {
             extruder = data->head_extruder[tap.slot];
             on_head = !extruder.empty();
         }
+    } else if (data->topology == static_cast<int>(helix::PathTopology::MIXED)) {
+        // Each direct lane has a head of its own; the hub lanes share one, the active tool's.
+        const BaseGeometry g = compute_base_geometry(obj, data);
+        const MixedFrame f = compute_mixed_frame(*data, g);
+        const int32_t inlet = path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx;
+        const helix::ToolheadStyle style =
+            helix::SettingsManager::instance().get_effective_toolhead_style();
+        const auto on = [&](int32_t head_x) {
+            return helix::ui::toolhead_hit(style, point, head_x + inlet, f.toolhead_y, f.tool_scale,
+                                           helix::ui::kToolheadTapMarginPx);
+        };
+        const int slots = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
+        for (int i = 0; i < slots && !on_head; ++i) {
+            if (!data->slot_is_hub_routed[i] && on(f.head_x[i])) {
+                // A head whose extruder is unknown is not the active tool's.
+                extruder = data->head_extruder[i];
+                on_head = !extruder.empty();
+                break;
+            }
+        }
+        if (!on_head && f.hub_count > 0 && on(f.shared_head_x))
+            on_head = true;
     } else {
         lv_area_t head, coords;
         lv_obj_get_coords(obj, &coords);

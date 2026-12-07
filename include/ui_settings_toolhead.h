@@ -107,6 +107,7 @@ class ToolheadSettingsOverlay : public OverlayBase {
     helix::system::KlipperConfigEditor config_editor_;
 
     void on_ui_destroyed() override {
+        colors_focus_ = -1;
         list_.reset();
     }
     helix::ui::WidgetRef list_;
