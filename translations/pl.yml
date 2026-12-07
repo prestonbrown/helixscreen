@@ -4101,6 +4101,7 @@ translations:
     Może potrzebować więcej czasu na wczytanie.'
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: Wtyczka usunięta. Plik konfiguracji wymaga uwagi - szczegóły w logu HelixScreen.
   Plugin uninstalled successfully.: Wtyczka odinstalowana.
+  'Plugin: %s': 'Wtyczka: %s'
   Plugins: Wtyczki
   Point camera at QR code on spool: Skieruj kamerę na kod QR na szpuli
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): Pole Position Nights · dźwięk silnika V10 autorstwa Edvvc (CC BY-SA 3.0)

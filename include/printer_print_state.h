@@ -729,9 +729,20 @@ class PrinterPrintState {
     [[nodiscard]] bool spool_latch_active() const {
         return spool_latch_active_.load();
     }
+    /// Commands that pass the latch beyond the allowlist: the running dry cycle's, plus
+    /// the standalone dryers' (kept current on its own, whatever the latch was set to).
     [[nodiscard]] std::vector<std::string> spool_latch_extra_tokens() const {
         std::lock_guard<std::mutex> lock(spool_latch_mutex_);
-        return spool_latch_tokens_;
+        std::vector<std::string> all = spool_latch_tokens_;
+        all.insert(all.end(), spool_latch_standalone_tokens_.begin(),
+                   spool_latch_standalone_tokens_.end());
+        return all;
+    }
+    /// The command tokens of the standalone dryers present now. They sit beside the
+    /// printer, not on the bed, so they pass the latch while it is set. Main thread.
+    void set_spool_latch_standalone_tokens(std::vector<std::string> tokens) {
+        std::lock_guard<std::mutex> lock(spool_latch_mutex_);
+        spool_latch_standalone_tokens_ = std::move(tokens);
     }
 
     /// Current PrintStartPhase enum value
@@ -1486,6 +1497,7 @@ class PrinterPrintState {
     std::atomic<bool> spool_latch_active_{false};
     mutable std::mutex spool_latch_mutex_;
     std::vector<std::string> spool_latch_tokens_;
+    std::vector<std::string> spool_latch_standalone_tokens_;
     void publish_machine_motion_blocked();
 
     /// The job we are preparing; empty when none. See begin_preparing().

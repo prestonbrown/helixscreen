@@ -3808,6 +3808,7 @@
   <translation tag="Plugin not responding after restart.&#10;It may need more time to load." zh="重启后插件无响应。&#10;可能需要更多时间加载。"/>
   <translation tag="Plugin removed. A config file needs attention - check the HelixScreen log for details." zh="插件已移除。配置文件需要处理 - 请查看 HelixScreen 日志了解详情。"/>
   <translation tag="Plugin uninstalled successfully." zh="插件卸载成功。"/>
+  <translation tag="Plugin: %s" zh="插件：%s"/>
   <translation tag="Plugins" zh="插件"/>
   <translation tag="Point camera at QR code on spool" zh="将摄像头对准料盘上的 QR 码"/>
   <translation tag="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)" zh="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)"/>

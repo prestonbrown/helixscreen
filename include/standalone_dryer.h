@@ -164,6 +164,14 @@ class StandaloneDryerRegistry final : public IZoneHost, public IDryer, public IS
 
     [[nodiscard]] bool empty() const;
 
+    /// Command tokens of the native dryers registered now, for the spool latch's
+    /// allowlist; empty when this printer has none.
+    [[nodiscard]] std::vector<std::string> native_command_tokens() const;
+    /// Told the native tokens each time the native dryers change (discovery, printer
+    /// switch), so a send-layer allowlist follows the registry.
+    using TokensSink = std::function<void(std::vector<std::string>)>;
+    void set_native_tokens_sink(TokensSink sink);
+
     // IZoneHost
     [[nodiscard]] printer::ZoneHostKind kind() const override {
         return printer::ZoneHostKind::Standalone;

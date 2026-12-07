@@ -181,3 +181,20 @@ TEST_CASE_METHOD(HelixTestFixture, "ff_vds mock: offline and fault modes", "[moc
         CHECK(st["chamber_a"]["faults"].empty());
     }
 }
+
+TEST_CASE_METHOD(HelixTestFixture, "ff_vds mock: it is listed whatever the AMS mock mode",
+                 "[mock][ff_vds]") {
+    helix::ScopedEnv vds("HELIX_MOCK_FF_VDS", "1");
+    for (const char* ams : {"none", "afc"}) {
+        CAPTURE(ams);
+        helix::ScopedEnv mode("HELIX_MOCK_AMS", ams);
+        MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        CHECK(lists_ff_vds(mock));
+        json response;
+        mock.send_jsonrpc("printer.objects.list", json::object(),
+                          [&response](const json& r) { response = r; });
+        REQUIRE(response.contains("result"));
+        const auto& objs = response["result"]["objects"];
+        CHECK(std::find(objs.begin(), objs.end(), "ff_vds") != objs.end());
+    }
+}

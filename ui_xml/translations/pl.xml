@@ -3856,6 +3856,7 @@
   <translation tag="Plugin not responding after restart.&#10;It may need more time to load." pl="Wtyczka nie odpowiada po restarcie.&#10;Może potrzebować więcej czasu na wczytanie."/>
   <translation tag="Plugin removed. A config file needs attention - check the HelixScreen log for details." pl="Wtyczka usunięta. Plik konfiguracji wymaga uwagi - szczegóły w logu HelixScreen."/>
   <translation tag="Plugin uninstalled successfully." pl="Wtyczka odinstalowana."/>
+  <translation tag="Plugin: %s" pl="Wtyczka: %s"/>
   <translation tag="Plugins" pl="Wtyczki"/>
   <translation tag="Point camera at QR code on spool" pl="Skieruj kamerę na kod QR na szpuli"/>
   <translation tag="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)" pl="Pole Position Nights · dźwięk silnika V10 autorstwa Edvvc (CC BY-SA 3.0)"/>

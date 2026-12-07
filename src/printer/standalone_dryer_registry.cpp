@@ -142,12 +142,13 @@ std::string validate_reading(const DryerSpec& spec, const DryerReading& reading)
     if (reading.setup_hint && !valid_text(*reading.setup_hint, kMaxHintBytes, true)) {
         return "hint must be at most 160 bytes of text";
     }
-    if (reading.max_temp_c &&
-        !finite_in(*reading.max_temp_c, spec.limits.min_temp_c, kHostMaxTempC)) {
+    // A narrowing below the declared minimum is dropped at merge, not refused, so one bad
+    // limit never costs the rest of the reading.
+    if (reading.max_temp_c && !finite_in(*reading.max_temp_c, 0.0f, kHostMaxTempC)) {
         return "max_temp is out of range";
     }
-    if (reading.max_minutes && (*reading.max_minutes < spec.limits.min_minutes ||
-                                *reading.max_minutes > kHostMaxMinutes)) {
+    if (reading.max_minutes &&
+        (*reading.max_minutes < 0 || *reading.max_minutes > kHostMaxMinutes)) {
         return "max_minutes is out of range";
     }
     if (reading.dryer_faults && reading.dryer_faults->size() > kMaxFaultsPerZone) {
@@ -303,6 +304,27 @@ bool StandaloneDryerRegistry::empty() const {
 
 namespace {
 
+StandaloneDryerRegistry::TokensSink s_tokens_sink;
+
+} // namespace
+
+void StandaloneDryerRegistry::set_native_tokens_sink(TokensSink sink) {
+    s_tokens_sink = std::move(sink);
+}
+
+std::vector<std::string> StandaloneDryerRegistry::native_command_tokens() const {
+    std::vector<std::string> out;
+    for (const auto& d : dryers_) {
+        if (d.owner == kNativeOwner) {
+            const auto tokens = command_tokens(d.spec.id);
+            out.insert(out.end(), tokens.begin(), tokens.end());
+        }
+    }
+    return out;
+}
+
+namespace {
+
 /// What changed in @p z when @p r was merged, and the cycle bookkeeping that follows.
 bool merge_zone(StandaloneDryerRegistry::Zone& z, const ZoneReading& r) {
     bool changed = !z.reported;
@@ -432,11 +454,18 @@ std::string StandaloneDryerRegistry::update_dryer(const std::string& owner,
         d.hint = *reading.setup_hint;
         changed = true;
     }
-    if (reading.max_temp_c && d.reported_max_temp_c != reading.max_temp_c) {
+    if (reading.max_temp_c && *reading.max_temp_c < d.spec.limits.min_temp_c) {
+        spdlog::debug("[StandaloneDryer] '{}': max_temp {} is below the declared minimum; ignored",
+                      d.spec.id, *reading.max_temp_c);
+    } else if (reading.max_temp_c && d.reported_max_temp_c != reading.max_temp_c) {
         d.reported_max_temp_c = reading.max_temp_c;
         changed = true;
     }
-    if (reading.max_minutes && d.reported_max_minutes != reading.max_minutes) {
+    if (reading.max_minutes && *reading.max_minutes < d.spec.limits.min_minutes) {
+        spdlog::debug(
+            "[StandaloneDryer] '{}': max_minutes {} is below the declared minimum; ignored",
+            d.spec.id, *reading.max_minutes);
+    } else if (reading.max_minutes && d.reported_max_minutes != reading.max_minutes) {
         d.reported_max_minutes = reading.max_minutes;
         changed = true;
     }
@@ -529,6 +558,9 @@ void StandaloneDryerRegistry::on_discovery(const PrinterDiscovery& hw) {
             spdlog::info("[StandaloneDryer] Native dryer '{}' registered", id);
         }
     }
+    if (s_tokens_sink) {
+        s_tokens_sink(native_command_tokens());
+    }
     notify_changed();
 }
 
@@ -554,11 +586,16 @@ void StandaloneDryerRegistry::update_from_status(const nlohmann::json& status) {
 }
 
 void StandaloneDryerRegistry::reset_printer_scope() {
+    // The sender holds the old printer's api, which dies with the session.
+    s_gcode_sender = nullptr;
     const size_t before = dryers_.size();
     dryers_.erase(std::remove_if(dryers_.begin(), dryers_.end(),
                                  [](const Dryer& d) { return d.owner == kNativeOwner; }),
                   dryers_.end());
     if (dryers_.size() != before) {
+        if (s_tokens_sink) {
+            s_tokens_sink(native_command_tokens());
+        }
         notify_changed();
     }
 }
@@ -766,6 +803,11 @@ AmsError StandaloneDryerRegistry::set_keep_dry(int unit, bool on) {
     }
     if (f.dryer->offline) {
         return AmsErrorHelper::unit_offline("dryer '" + f.dryer->spec.id + "' is offline");
+    }
+    // Turning it on starts heating by itself, so it is refused where a start would be;
+    // turning it off is always allowed while the dryer answers.
+    if (on && build_info(*f.dryer, *f.zone).start_blocked()) {
+        return AmsErrorHelper::invalid_parameter("dryer reports a fault that blocks heating");
     }
     const auto set_keep = f.dryer->control.set_keep_dry;
     const std::string zone_id = f.zone->spec.id;

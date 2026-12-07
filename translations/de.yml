@@ -950,8 +950,8 @@ translations:
   Center QR code in frame: QR-Code im Rahmen zentrieren
   'Chamb:': 'Kamm.:'
   Chamber: Kammer
-  Chamber A: ''
-  Chamber B: ''
+  Chamber A: 'Kammer A'
+  Chamber B: 'Kammer B'
   Chamber Cooling Fan: Kammer-Kühllüfter
   Chamber Dryer: 'Kammertrockner'
   Chamber Fan: Kammerlüfter
@@ -1696,7 +1696,7 @@ translations:
   Dry spools on the heated bed: Spulen auf dem Heizbett trocknen
 
   Dryer already running: 'Trockner läuft bereits'
-  Dryer command failed: ''
+  Dryer command failed: 'Trocknerbefehl fehlgeschlagen'
   Dryer fault: 'Trocknerfehler'
   Dryer is not running: 'Trockner läuft nicht'
   Dryers: Trockner
@@ -2255,7 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
-  Flashforge VDS: ''
+  Flashforge VDS: 'Flashforge VDS'
   Flat, lines fused, smooth: Flach, Linien verschmolzen, glatt
   Flip: Spiegeln
   Flip Clock: Klappzahluhr
@@ -3955,6 +3955,7 @@ translations:
   : "Plugin antwortet nicht nach Neustart.\nBenötigt möglicherweise mehr Ladezeit."
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: Plugin entfernt. Eine Konfigurationsdatei erfordert Aufmerksamkeit – Details im HelixScreen-Protokoll.
   Plugin uninstalled successfully.: Plugin erfolgreich deinstalliert.
+  'Plugin: %s': 'Plugin: %s'
   Plugins: Plugins
   Point camera at QR code on spool: Kamera auf QR-Code an Spule richten
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10-Motorsound von Edvvc (CC BY-SA 3.0)'
@@ -5503,7 +5504,7 @@ translations:
   : 'Der Treiber für {1} hat einen Abfall oder Reset der Motorstromversorgung erkannt, während die Platine weiterlief: Das Motornetzteil ist aus, ein Notaus-Relais ist offen oder ein Stromstecker ist locker.'
   The dryer did not take the command.: 'Der Trockner hat den Befehl nicht angenommen.'
   The dryer is no longer reported by the printer.: 'Der Trockner wird vom Drucker nicht mehr gemeldet.'
-  'The dryer is not answering. Set up ff-vds: {}': ''
+  'The dryer is not answering. Set up ff-vds: {}': 'Der Trockner antwortet nicht. ff-vds einrichten: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Der Notaus wurde auf einem Bildschirm oder in einer Weboberfläche gedrückt, und der Drucker wurde abgeschaltet.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Die genaue Stoppstelle wurde nicht gefunden. Der Druck wird am Anfang der nächsten Schicht fortgesetzt und überspringt den Rest dieser Schicht.
@@ -7123,7 +7124,7 @@ translations:
   '{} steps · about {} min': '{} Schritte · etwa {} Min.'
   '{} steps · {} min': '{} Schritte · {} Min.'
   '{} stopped': "{} gestoppt"
-  '{} stopped. Drying continues on the dryer itself.': ''
+  '{} stopped. Drying continues on the dryer itself.': '{} wurde beendet. Das Trocknen läuft am Trockner selbst weiter.'
   '{} target set to {}°C': '{}-Zieltemperatur auf {}°C gesetzt'
   '{} temperature reading failed': '{}: Temperaturmessung fehlgeschlagen'
   '{} things left to confirm': Noch {} Punkte zu bestätigen

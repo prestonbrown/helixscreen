@@ -298,6 +298,50 @@ TEST_CASE_METHOD(RegistryFixture, "Keep dry needs the capability", "[standalone_
     CHECK_FALSE(reg().add_dryer("t2", s, recording_control(calls, true)).empty());
 }
 
+TEST_CASE_METHOD(RegistryFixture, "A limit below the declared minimum is dropped, not the reading",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const int h = handles()[0];
+    DryerReading r;
+    r.max_temp_c = 40.0f;
+    r.max_minutes = 10;
+    ZoneReading z;
+    z.temperature_c = 47.0f;
+    r.zones.emplace_back("a", z);
+    REQUIRE(reg().update_dryer("t1", "vds", r).empty());
+    const DryerInfo info = reg().get_dryer_info(h);
+    CHECK(info.max_temp_c == Catch::Approx(85.0f));
+    CHECK(info.max_duration_min == 2880);
+    CHECK(reg().environment_zones(h)[0].env.temperature_c == Catch::Approx(47.0f));
+}
+
+TEST_CASE_METHOD(RegistryFixture, "Keep dry on is refused where a start is, off is not",
+                 "[standalone_dryer]") {
+    Calls calls;
+    REQUIRE(reg().add_dryer("t1", vds_spec(), recording_control(calls)).empty());
+    const int h = handles()[0];
+
+    DryerReading fault;
+    ZoneReading z;
+    z.faults = std::vector<HeaterFault>{HeaterFault::SensorFault};
+    fault.zones.emplace_back("a", z);
+    REQUIRE(reg().update_dryer("t1", "vds", fault).empty());
+
+    CHECK_FALSE(reg().set_keep_dry(h, true).success());
+    CHECK(calls.keep_dry.empty());
+    CHECK(reg().set_keep_dry(h, false).success());
+    REQUIRE(calls.keep_dry.size() == 1);
+    CHECK(calls.keep_dry[0] == "a:0");
+
+    DryerReading offline;
+    offline.offline = true;
+    REQUIRE(reg().update_dryer("t1", "vds", offline).empty());
+    CHECK_FALSE(reg().set_keep_dry(h, true).success());
+    CHECK_FALSE(reg().set_keep_dry(h, false).success());
+    CHECK(calls.keep_dry.size() == 1);
+}
+
 TEST_CASE_METHOD(RegistryFixture, "A callback may remove its own dryer", "[standalone_dryer]") {
     Calls calls;
     DryerControl control = recording_control(calls);

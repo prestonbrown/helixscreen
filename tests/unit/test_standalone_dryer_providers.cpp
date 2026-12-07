@@ -156,6 +156,19 @@ TEST_CASE("ff_vds status maps to readings", "[standalone_dryer][providers]") {
         CHECK_FALSE(none.presets.has_value());
     }
 
+    SECTION("a limit outside the declared range is ignored, the rest of the frame is kept") {
+        const auto off = read(json::parse(R"({"ff_vds":{"max_temp":40,"connected":false}})"));
+        CHECK_FALSE(off.max_temp_c.has_value());
+        CHECK(off.offline == true);
+
+        const auto fault = read(json::parse(
+            R"({"ff_vds":{"max_minutes":10,"chamber_a":{"faults":["over_temperature"]}}})"));
+        CHECK_FALSE(fault.max_minutes.has_value());
+        REQUIRE(zone(fault, "a") != nullptr);
+        REQUIRE(zone(fault, "a")->faults.has_value());
+        CHECK((*zone(fault, "a")->faults)[0] == HeaterFault::Overtemp);
+    }
+
     SECTION("limits narrow") {
         const auto r = read(json::parse(R"({"ff_vds":{"max_temp":80,"max_minutes":1440}})"));
         CHECK(r.max_temp_c == Catch::Approx(80.0f));
@@ -195,9 +208,25 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
 }
 
 TEST_CASE("The latch tokens name every command a row sends", "[standalone_dryer][providers]") {
-    const auto tokens = command_tokens();
+    const auto tokens = command_tokens("ff_vds");
     for (const char* t : {"VDS_DRY", "VDS_STOP", "VDS_AUTO_DEHUMIDIFY"}) {
         INFO(t);
         CHECK(std::find(tokens.begin(), tokens.end(), t) != tokens.end());
     }
+    CHECK(command_tokens("nothing").empty());
+}
+
+TEST_CASE("The registry offers latch tokens only for the native dryers this printer has",
+          "[standalone_dryer][providers]") {
+    auto& reg = StandaloneDryerRegistry::instance();
+    PrinterDiscovery plain;
+    plain.set_printer_objects({"toolhead"});
+    reg.on_discovery(plain);
+    CHECK(reg.native_command_tokens().empty());
+
+    reg.on_discovery(discovery_with_vds());
+    CHECK(reg.native_command_tokens().size() == 3);
+
+    reg.reset_printer_scope();
+    CHECK(reg.native_command_tokens().empty());
 }

@@ -20,7 +20,9 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_discovery.h"
 #include "printer_print_state.h"
+#include "standalone_dryer.h"
 
 #include <algorithm>
 #include <optional>
@@ -154,6 +156,33 @@ TEST_CASE_METHOD(SpoolLatchFixture, "the latch refuses motion at both gcode chok
         api->execute_gcode("APPLIANCE_DRY_STOP", nullptr, on_error());
         CHECK_FALSE(error_called);
     }
+}
+
+TEST_CASE_METHOD(SpoolLatchFixture,
+                 "a native dryer's commands pass the latch for as long as the printer has it",
+                 "[spool_latch][standalone_dryer]") {
+    auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
+    dryers.set_native_tokens_sink([this](std::vector<std::string> tokens) {
+        state.print_state().set_spool_latch_standalone_tokens(std::move(tokens));
+    });
+
+    // The latch is already on when discovery registers the dryer, as after a restart.
+    state.print_state().set_spool_latch(true);
+    api->execute_gcode("VDS_DRY CHAMBER=A TEMP=55 MINUTES=480", nullptr, on_error());
+    CHECK(error_called);
+    error_called = false;
+
+    PrinterDiscovery hw;
+    hw.set_printer_objects({"toolhead", "ff_vds"});
+    dryers.on_discovery(hw);
+    api->execute_gcode("VDS_DRY CHAMBER=A TEMP=55 MINUTES=480", nullptr, on_error());
+    CHECK_FALSE(error_called);
+
+    dryers.reset_printer_scope();
+    api->execute_gcode("VDS_DRY CHAMBER=A TEMP=55 MINUTES=480", nullptr, on_error());
+    CHECK(error_called);
+
+    dryers.set_native_tokens_sink(nullptr);
 }
 
 TEST_CASE_METHOD(SpoolLatchFixture, "the latch refuses every print start and resume",
