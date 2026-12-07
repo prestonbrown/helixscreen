@@ -489,6 +489,29 @@ echo "tmpfs       51200     48640  2560       95% /tmp"
     grep -q "my_printer.png" "$INSTALL_DIR/config/custom_images/my_printer.png"
 }
 
+@test "extract_release: keeps user sound themes, drops old copies of shipped ones" {
+    setup_existing_install
+    mkdir -p "$INSTALL_DIR/config/sounds"
+    echo '{"name":"mine"}' > "$INSTALL_DIR/config/sounds/mine.json"
+    echo '{"old_shipped":true}' > "$INSTALL_DIR/config/sounds/default.json"
+
+    local staging="$BATS_TEST_TMPDIR/staging"
+    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
+             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets/config/sounds"
+    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
+    chmod +x "$staging/helixscreen/bin/helix-screen"
+    echo '{"name":"default"}' > "$staging/helixscreen/assets/config/sounds/default.json"
+    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
+    rm -rf "$staging"
+
+    extract_release "ad5m"
+
+    [ -f "$INSTALL_DIR/config/sounds/mine.json" ]
+    grep -q '"mine"' "$INSTALL_DIR/config/sounds/mine.json"
+    # The old copy would shadow the theme this release ships.
+    [ ! -e "$INSTALL_DIR/config/sounds/default.json" ]
+}
+
 @test "extract_release: restores printer_database.d from previous install" {
     setup_existing_install
     mkdir -p "$INSTALL_DIR/config/printer_database.d"
