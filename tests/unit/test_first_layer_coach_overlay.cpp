@@ -278,3 +278,23 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(shown_int("flc_strip_state_1") == FirstLayerCoachOverlay::Printed);
     CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Printing);
 }
+
+TEST_CASE_METHOD(ShownCoachFixture,
+                 "a raise that runs out of retries is no longer a raise in progress",
+                 "[first_layer_coach][flc_overlay]") {
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    // Something else on top, as Print Status is at a print's start.
+    lv_obj_t* cover = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().register_overlay_instance(cover, nullptr);
+    NavigationManager::instance().push_overlay(cover);
+    settle();
+    REQUIRE_FALSE(helix::nav::is_on_top(overlay.get_root()));
+
+    REQUIRE(overlay.raise_to_top(1)); // taken off the stack, to be pushed again
+    CHECK(overlay.raise_in_progress());
+    REQUIRE(helix::nav::is_in_stack(overlay.get_root())); // the stack still holds it
+    CHECK_FALSE(overlay.raise_to_top(0));                 // the last retry: give up
+    CHECK_FALSE(overlay.raise_in_progress());
+    settle();
+}

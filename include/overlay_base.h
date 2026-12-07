@@ -216,6 +216,13 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool raise_to_top(int attempts_left = kRaiseAttempts);
     static constexpr int kRaiseAttempts = 60;
 
+    /// raise_to_top() has taken this overlay off the stack to push it again
+    /// and has neither pushed it nor given up yet: a deactivation now is the
+    /// raise, not the user leaving.
+    bool raise_in_progress() const {
+        return raise_in_progress_;
+    }
+
     /**
      * @brief The open overlay whose widget tree the event's widget sits in
      *
@@ -420,6 +427,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool subjects_initialized_ = false; ///< True after init_subjects() called
     bool visible_ = false;              ///< True when overlay is visible
     bool cleanup_called_ = false;       ///< True after cleanup() called
+    bool raise_in_progress_ = false;    ///< See raise_in_progress()
 
     /**
      * @brief Per-open work that needs the root (populate, seed state)

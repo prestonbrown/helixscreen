@@ -196,9 +196,6 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void leave_print_status();
     /// The coach left the stack by the user's hand, not to be raised again.
     void on_left();
-    /// Put the coach back on top of Print Status (raise_to_top()), knowing
-    /// that its own pop is not the user leaving.
-    void raise_over_print_status();
     void send_adjustment(const helix::coach::Session::Adjustment& a);
     void refresh_running();
     void refresh_map();
@@ -230,8 +227,6 @@ class FirstLayerCoachOverlay : public OverlayBase {
     int judged_ = 0;
     bool saw_printing_ = false;
     bool raise_on_start_ = true;
-    /// Set while raise_to_top() takes the coach off the stack to re-push it.
-    bool raising_ = false;
     std::string gcode_handler_;
 
     SubjectManager subjects_;

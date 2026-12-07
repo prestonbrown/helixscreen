@@ -184,7 +184,6 @@ void FirstLayerCoachOverlay::register_callbacks() {
 
 void FirstLayerCoachOverlay::on_activate() {
     OverlayBase::on_activate();
-    raising_ = false;
     if (stage_ == SETUP) {
         refresh_setup();
     } else {
@@ -197,14 +196,14 @@ void FirstLayerCoachOverlay::on_activate() {
 void FirstLayerCoachOverlay::on_deactivating(DeactivateReason reason) {
     decision_awake_.reset();
     OverlayBase::on_deactivating(reason);
-    if (reason != DeactivateReason::NavigateAway || raising_) {
+    if (reason != DeactivateReason::NavigateAway || raise_in_progress()) {
         return;
     }
     // Covered (Print Status opening for the print) or closed by the user: only
     // a close leaves the stack.
     object_lifetime_.defer("FirstLayerCoachOverlay::left", [this]() {
         lv_obj_t* root = get_root();
-        if (!raising_ && root && !helix::nav::is_in_stack(root)) {
+        if (!raise_in_progress() && root && !helix::nav::is_in_stack(root)) {
             on_left();
         }
     });
@@ -532,8 +531,7 @@ void FirstLayerCoachOverlay::on_print_state(PrintJobState state) {
         // Print Status opens itself on every print start; the coach is what
         // this print is for, so it goes back on top once that push has run.
         if (raise_on_start_) {
-            object_lifetime_.defer("FirstLayerCoachOverlay::raise",
-                                   [this]() { raise_over_print_status(); });
+            object_lifetime_.defer("FirstLayerCoachOverlay::raise", [this]() { raise_to_top(); });
         }
         return;
     }
@@ -638,18 +636,8 @@ void FirstLayerCoachOverlay::leave_print_status() {
         }
     }
     if (raise_on_start_) {
-        object_lifetime_.defer("FirstLayerCoachOverlay::raise",
-                               [this]() { raise_over_print_status(); });
+        object_lifetime_.defer("FirstLayerCoachOverlay::raise", [this]() { raise_to_top(); });
     }
-}
-
-void FirstLayerCoachOverlay::raise_over_print_status() {
-    // Set across the call: taking the coach off the stack to push it again
-    // deactivates it, which is not the user leaving. It stays set only while a
-    // push is coming, whose on_activate() clears it; a raise that finds the
-    // coach already on top clears it here, so a later Back still counts.
-    raising_ = true;
-    raising_ = raise_to_top();
 }
 
 void FirstLayerCoachOverlay::on_left() {
