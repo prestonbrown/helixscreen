@@ -258,7 +258,9 @@ pass records which request it is waiting on. A pass that has waited on one reque
 timeout plus two health ticks lost a reply or a step that never continued, and without its subscribe
 the screen shows nothing live, so the health tick logs the request it waited on and starts the pass
 again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#restart_if_stalled`,
-prestonbrown/helixscreen#2273).
+prestonbrown/helixscreen#2273). Each restart doubles the wait before the next, and a pass still
+stuck after three fails as `DISCOVERY_FAILED`; a pass started from outside (connect,
+`notify_klippy_*`, the wizard) begins the count again.
 
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
 `printer.info` answer to verify a restart instead of trusting that Moonraker accepted it:

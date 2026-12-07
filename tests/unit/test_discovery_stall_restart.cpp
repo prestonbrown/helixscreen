@@ -44,8 +44,9 @@ class StallingDiscoveryClient : public MoonrakerClientMock {
                                                  std::move(error_cb), timeout_ms, silent, intent);
     }
 
-    void discover_printer_real(helix::SharedCallback<void()> on_complete) {
-        MoonrakerClient::discover_printer(std::move(on_complete), nullptr);
+    void discover_printer_real(helix::SharedCallback<void()> on_complete,
+                               helix::SharedCallback<void(const std::string&)> on_error = nullptr) {
+        MoonrakerClient::discover_printer(std::move(on_complete), std::move(on_error));
     }
 
     bool hold = true;
@@ -96,6 +97,61 @@ TEST_CASE_METHOD(DiscoveryStallFixture,
     tick_after(stall_limit() + std::chrono::seconds(1));
     REQUIRE(client_.requests["printer.info"] == 2);
     REQUIRE(completions_ == 1);
+}
+
+TEST_CASE_METHOD(DiscoveryStallFixture,
+                 "Discovery stall: each restart waits twice as long as the one before",
+                 "[discovery][discovery_stall]") {
+    client_.discover_printer_real([this]() { ++completions_; });
+    tick_after(stall_limit() + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 2);
+
+    tick_after(stall_limit() + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 2);
+
+    tick_after(stall_limit() * 2 + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 3);
+}
+
+TEST_CASE_METHOD(DiscoveryStallFixture,
+                 "Discovery stall: a pass still stuck after three restarts fails",
+                 "[discovery][discovery_stall]") {
+    std::string reason;
+    int failures = 0;
+    client_.discover_printer_real([this]() { ++completions_; },
+                                  [&](const std::string& why) {
+                                      ++failures;
+                                      reason = why;
+                                  });
+    for (int backoff : {1, 2, 4}) {
+        tick_after(stall_limit() * backoff + std::chrono::seconds(1));
+    }
+    REQUIRE(client_.requests["printer.info"] == 4);
+    REQUIRE(failures == 0);
+
+    tick_after(stall_limit() * 8 + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 4);
+    REQUIRE(failures == 1);
+    REQUIRE(reason.find("printer.info") != std::string::npos);
+
+    // Failed is a result: nothing is waited on any more.
+    tick_after(stall_limit() * 32);
+    REQUIRE(client_.requests["printer.info"] == 4);
+    REQUIRE(failures == 1);
+}
+
+TEST_CASE_METHOD(DiscoveryStallFixture,
+                 "Discovery stall: a pass started from outside waits the first limit again",
+                 "[discovery][discovery_stall]") {
+    client_.discover_printer_real([this]() { ++completions_; });
+    tick_after(stall_limit() + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 2);
+
+    // notify_klippy_ready, a reconnect or the wizard: a new attempt, not a restart.
+    client_.discover_printer_real([this]() { ++completions_; });
+    REQUIRE(client_.requests["printer.info"] == 3);
+    tick_after(stall_limit() + std::chrono::seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 4);
 }
 
 TEST_CASE_METHOD(DiscoveryStallFixture, "Discovery stall: a completed pass is never started again",
