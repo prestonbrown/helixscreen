@@ -244,10 +244,12 @@ class MoonrakerDiscoverySequence {
     /// The identify failed because Moonraker refused the login: every later request would
     /// fail the same way, so discovery stops and the refusal is reported once. False for
     /// any other error, which discovery carries on past.
-    bool stop_for_refused_login(const MoonrakerError& err);
+    bool stop_for_refused_login(uint64_t seq, const MoonrakerError& err);
 
-    /// End the pass and hand @p reason to its on_error, once.
-    void report_discovery_error(const std::string& reason);
+    /// End pass @p seq and hand @p reason to its on_error, once, dropping on_complete with
+    /// it. A pass started since owns the callbacks and the step marker, so a stale @p seq
+    /// does nothing.
+    void report_discovery_error(uint64_t seq, const std::string& reason);
 
     /**
      * @brief Continue discovery after server.connection.identify
