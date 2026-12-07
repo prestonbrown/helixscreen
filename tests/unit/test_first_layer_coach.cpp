@@ -21,10 +21,16 @@ struct Rig {
     Session session{[this](const Session::Adjustment& a) { sent.push_back(a); }};
 
     /// A strip marker arrives and the printer reports what was asked.
+    /// A strip marker, the printer's report of its offset, and the strip
+    /// starting to extrude.
     void strip_and_echo(int strip) {
-        REQUIRE(session.on_gcode_response("echo: helix_coach:strip=" + std::to_string(strip) + "/" +
-                                          std::to_string(session.pass().relative_microns.size())));
+        REQUIRE(session.on_gcode_response(marker("strip", strip)));
         session.on_offset_reported(session.asked_microns());
+        REQUIRE(session.on_gcode_response(marker("print", strip)));
+    }
+    std::string marker(const char* kind, int strip) const {
+        return std::string("echo: helix_coach:") + kind + "=" + std::to_string(strip) + "/" +
+               std::to_string(session.pass().relative_microns.size());
     }
     std::vector<int> deltas() const {
         std::vector<int> out;
@@ -117,6 +123,10 @@ TEST_CASE("strip markers round-trip through the response stream", "[first_layer_
     REQUIRE(done);
     CHECK(done->kind == Marker::Kind::Done);
     CHECK(parse_marker("// helix_coach:strip=1/6"));
+    const auto print = parse_marker("echo: helix_coach:print=4/6");
+    REQUIRE(print);
+    CHECK(print->kind == Marker::Kind::Print);
+    CHECK(print->strip == 4);
     // A printer whose [respond] has its own default_prefix.
     const auto custom = parse_marker("printer: helix_coach:strip=3/6");
     REQUIRE(custom);
@@ -299,6 +309,12 @@ TEST_CASE("the coach print marks every strip and sets no strip's offset", "[firs
         REQUIRE(marker != std::string::npos);
         // The echo comes once the strip before has finished, not read ahead of it.
         CHECK(g.compare(marker - 5, 5, "M400\n") == 0);
+        // And the strip's own start is announced after the settle, as it extrudes.
+        const size_t start = g.find(print_marker_gcode(s, 6), marker);
+        REQUIRE(start != std::string::npos);
+        CHECK(start > g.find("G4 P", marker));
+        CHECK(g.compare(start - 5, 5, "M400\n") == 0);
+        CHECK(start < g.find(" E", g.find("G1 Z0.200", marker)));
         // The settle window sits between the marker and the strip's first extrusion.
         const size_t settle = g.find("M400", marker);
         CHECK(settle < g.find(" E", g.find("G1 Z0.200", marker)));
@@ -384,4 +400,26 @@ TEST_CASE("after a back-off the next pass never goes back down through the rejec
 
     // Without the back-off the same pick would shift down.
     CHECK(refine(coarse, 5, 0.2f).kind == NextPass::ShiftDown);
+}
+
+TEST_CASE("a back-off between a strip's marker and its start counts against the strip printing",
+          "[first_layer_coach]") {
+    Rig rig;
+    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
+    rig.session.on_print_started();
+    rig.strip_and_echo(1);
+    rig.strip_and_echo(2); // strip 2 prints at -0.050
+    // Strip 3's offset goes out as strip 2 finishes; strip 3 has not started.
+    REQUIRE(rig.session.on_gcode_response(rig.marker("strip", 3)));
+    rig.session.on_offset_reported(-100);
+    REQUIRE(rig.session.printing_strip() == 2);
+
+    // The user reacts to strip 2: back to strip 1's height.
+    REQUIRE(rig.session.back_up_one_step());
+    CHECK(rig.sent.back().target_microns == 0);
+    REQUIRE(rig.session.backed_off_strip());
+    CHECK(*rig.session.backed_off_strip() == 1);
+
+    REQUIRE(rig.session.on_gcode_response(rig.marker("print", 3)));
+    CHECK(rig.session.printing_strip() == 3);
 }

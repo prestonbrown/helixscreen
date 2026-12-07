@@ -354,6 +354,9 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
         // offset is in effect before it extrudes.
         line(fmt::format("G4 P{}", kSettleMs));
         line("M400");
+        // Read only once the toolhead is idle here, so it echoes as this
+        // strip begins: until then a back-off belongs to the strip before.
+        line(print_marker_gcode(i + 1, count));
         line(fmt::format("G1 Z{:.3f} F600", z1));
         if (retracted) {
             line(fmt::format("G1 E{} F2100", kRetractMm));
@@ -400,6 +403,10 @@ std::string strip_marker_gcode(int strip, int count) {
     return fmt::format("RESPOND MSG={}:strip={}/{}", kMarkerTag, strip, count);
 }
 
+std::string print_marker_gcode(int strip, int count) {
+    return fmt::format("RESPOND MSG={}:print={}/{}", kMarkerTag, strip, count);
+}
+
 std::string done_marker_gcode() {
     return fmt::format("RESPOND MSG={}:done", kMarkerTag);
 }
@@ -418,7 +425,10 @@ std::optional<Marker> parse_marker(std::string_view response_line) {
     if (text_io::trim(s) == "done") {
         return Marker{Marker::Kind::Done, 0, 0};
     }
-    if (!text_io::consume_literal(s, "strip=")) {
+    Marker::Kind kind = Marker::Kind::Strip;
+    if (text_io::consume_literal(s, "print=")) {
+        kind = Marker::Kind::Print;
+    } else if (!text_io::consume_literal(s, "strip=")) {
         return std::nullopt;
     }
     const auto strip = text_io::scan_number<int>(s);
@@ -429,7 +439,7 @@ std::optional<Marker> parse_marker(std::string_view response_line) {
     if (!count || *strip < 1 || *count < *strip || !text_io::trim(s).empty()) {
         return std::nullopt;
     }
-    return Marker{Marker::Kind::Strip, *strip, *count};
+    return Marker{kind, *strip, *count};
 }
 
 // ============================================================================
@@ -479,6 +489,7 @@ bool Session::start(const Pass& pass, std::optional<int> current_offset_microns,
     pending_ = false;
     backed_off_strip_.reset();
     backed_off_from_.reset();
+    printing_strip_ = 0;
     tuning::BandPlan plan;
     plan.positions = static_cast<int>(pass_.relative_microns.size());
     plan.planned = [this](int strip) { return to_mm(planned_microns(strip - 1)); };
@@ -508,10 +519,16 @@ bool Session::on_gcode_response(std::string_view line) {
     if (!marker) {
         return false;
     }
-    if (marker->kind == Marker::Kind::Done) {
+    switch (marker->kind) {
+    case Marker::Kind::Done:
         on_done();
-    } else {
+        break;
+    case Marker::Kind::Print:
+        on_print_marker(marker->strip);
+        break;
+    case Marker::Kind::Strip:
         on_strip(marker->strip);
+        break;
     }
     return true;
 }
@@ -521,6 +538,14 @@ void Session::on_strip(int strip) {
         return;
     }
     core_.on_position(strip);
+}
+
+void Session::on_print_marker(int strip) {
+    if (core_.state() != State::Printing || strip < 1 ||
+        strip > static_cast<int>(pass_.relative_microns.size())) {
+        return;
+    }
+    printing_strip_ = strip;
 }
 
 void Session::on_done() {
@@ -559,32 +584,44 @@ void Session::on_print_ended() {
     core_.on_print_ended();
 }
 
-bool Session::back_off_to(int target_microns) {
+int Session::printing_at() const {
+    if (core_.mode() == Mode::Manual || printing_strip_ < 1) {
+        return asked_;
+    }
+    // What the printer reported while that strip printed, else its plan.
+    if (const auto v = core_.value_at(printing_strip_)) {
+        return to_microns(*v);
+    }
+    return planned_microns(printing_strip_ - 1);
+}
+
+bool Session::back_off_to(int target_microns, int watching_microns) {
     if (core_.state() != State::Printing || core_.plan_done()) {
         return false;
     }
-    const int strip = core_.position();
-    if (!backed_off_strip_ && strip > 0) {
-        backed_off_strip_ = strip - 1;
-        backed_off_from_ = asked_;
+    if (!backed_off_strip_ && printing_strip_ > 0) {
+        backed_off_strip_ = printing_strip_ - 1;
+        backed_off_from_ = watching_microns;
     }
     return core_.hold(to_mm(target_microns));
 }
 
 bool Session::back_up_one_step() {
-    const int strip = core_.position();
-    int target = asked_ + pass_.step_microns;
-    if (core_.mode() == Mode::Ramp && strip > 1) {
-        target = std::max(planned_microns(strip - 2), asked_);
-        if (target == asked_) {
-            target = asked_ + pass_.step_microns;
+    const int printing = printing_strip_;
+    const int watching = printing_at();
+    int target = watching + pass_.step_microns;
+    if (core_.mode() == Mode::Ramp && printing > 1) {
+        target = std::max(planned_microns(printing - 2), watching);
+        if (target == watching) {
+            target = watching + pass_.step_microns;
         }
     }
-    return back_off_to(target);
+    return back_off_to(target, watching);
 }
 
 bool Session::back_to_start() {
-    return back_off_to(std::max(start_, asked_));
+    const int watching = printing_at();
+    return back_off_to(std::max(start_, watching), watching);
 }
 
 std::vector<Session::StripResult> Session::strips() const {
@@ -595,7 +632,9 @@ std::vector<Session::StripResult> Session::strips() const {
         r.backed_off = backed_off_strip_ && *backed_off_strip_ == i;
         if (r.backed_off) {
             r.printed_microns = backed_off_from_;
-        } else if (const auto v = core_.value_at(i + 1)) {
+        } else if (const auto v = core_.value_at(i + 1); v && i < printing_strip_) {
+            // Only a strip that started extruding printed: its offset may have
+            // gone out and the print ended before it began.
             r.printed_microns = to_microns(*v);
             r.candidate = true;
             r.held = backed_off_strip_ && i > *backed_off_strip_;
@@ -620,12 +659,13 @@ std::optional<int> Session::lowest_candidate() const {
 }
 
 std::optional<int> Session::next_change_microns() const {
-    const int strip = core_.position();
+    const int printing = printing_strip_;
     if (core_.mode() != Mode::Ramp || core_.plan_done() ||
-        strip >= static_cast<int>(pass_.relative_microns.size())) {
+        printing >= static_cast<int>(pass_.relative_microns.size())) {
         return std::nullopt;
     }
-    return planned_microns(strip) - asked_;
+    // From the strip extruding to the one after it.
+    return planned_microns(printing) - printing_at();
 }
 
 void Session::restore_start() {

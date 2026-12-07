@@ -16,15 +16,19 @@
 // Strip markers. The file announces each strip with a RESPOND line, which
 // Klipper's [respond] echoes into the G-code response stream:
 //
-//   RESPOND MSG=helix_coach:strip=<n>/<count>   strip n (1-based) is next
+//   RESPOND MSG=helix_coach:strip=<n>/<count>   strip n (1-based) is next:
+//                                                send its offset now
+//   RESPOND MSG=helix_coach:print=<n>/<count>   strip n starts extruding
 //   RESPOND MSG=helix_coach:done                 the last strip is finished
 //
 // arriving as "echo: helix_coach:strip=2/6" and "echo: helix_coach:done".
 // Klipper reads the file about 2 s ahead of the nozzle, so each marker follows
 // an M400: its echo means the strip before it has finished printing. After the
-// marker come a lift, the travel to the strip, a kSettleMs dwell and another
-// M400, so the offset HelixScreen sends on seeing the marker is in effect
-// before the strip's first extrusion.
+// strip marker come a lift, the travel to the strip, a kSettleMs dwell and
+// another M400, so the offset HelixScreen sends on seeing the marker is in
+// effect before the strip's first extrusion. The print marker follows that
+// M400, so its echo means strip n has begun: until it arrives, the strip
+// printing is still n-1, and a back-off counts against it.
 //
 // Everything here is pure: no LVGL, no network. The caller feeds it events
 // and sends the adjustments it asks for.
@@ -213,14 +217,16 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout);
 inline constexpr const char* kMarkerTag = "helix_coach";
 
 struct Marker {
-    enum class Kind { Strip, Done };
+    enum class Kind { Strip, Print, Done };
     Kind kind = Kind::Strip;
-    int strip = 0; ///< 1-based; Strip only
-    int count = 0; ///< strips in the file; Strip only
+    int strip = 0; ///< 1-based; Strip and Print
+    int count = 0; ///< strips in the file; Strip and Print
 };
 
 /// The RESPOND line that announces 1-based @p strip of @p count.
 std::string strip_marker_gcode(int strip, int count);
+/// The RESPOND line just before 1-based @p strip of @p count extrudes.
+std::string print_marker_gcode(int strip, int count);
 /// The RESPOND line that follows the last strip.
 std::string done_marker_gcode();
 /// The marker a G-code response line carries, or nullopt for any other line.
@@ -274,6 +280,8 @@ class Session {
     bool on_gcode_response(std::string_view line);
     /// 1-based strip about to print: the session sends that strip's offset.
     void on_strip(int strip);
+    /// 1-based strip starting to extrude: from now on it is the strip printing.
+    void on_print_marker(int strip);
     /// The last strip is finished.
     void on_done();
     /// The printer reported its gcode Z offset (gcode_move.homing_origin[2]).
@@ -285,8 +293,10 @@ class Session {
     /// The print ended, by any route.
     void on_print_ended();
 
-    /// Return to the previous strip's offset (one step above what is asked
-    /// now, when there is no previous strip on the plan) and stop descending.
+    /// Return to the offset of the strip before the one printing (one step
+    /// above the printing strip's, when there is none on the plan) and stop
+    /// descending. The strip printing is the last print marker's: between a
+    /// strip marker and its print marker the previous strip still is.
     bool back_up_one_step();
     /// Return to the run's starting offset and stop descending. Never lowers
     /// the nozzle: where the start is below what is printing (a pass from
@@ -319,7 +329,7 @@ class Session {
     /// The lowest-offset strip that may be picked (0-based): with a stopped
     /// descent, the strip before the back-off.
     std::optional<int> lowest_candidate() const;
-    /// How much the next strip changes the offset from what is asked now;
+    /// How much the strip after the one extruding changes the offset from it;
     /// nullopt once the descent stopped or on the last strip.
     std::optional<int> next_change_microns() const;
 
@@ -332,6 +342,10 @@ class Session {
     /// 1-based strip printing now, 0 before the first.
     int strip() const {
         return core_.position();
+    }
+    /// 1-based strip extruding now (the last print marker), 0 before the first.
+    int printing_strip() const {
+        return printing_strip_;
     }
     int start_microns() const {
         return start_;
@@ -357,7 +371,9 @@ class Session {
 
   private:
     void on_send(float mm);
-    bool back_off_to(int target_microns);
+    bool back_off_to(int target_microns, int watching_microns);
+    /// The offset the strip printing now is at: what the user is looking at.
+    int printing_at() const;
     float clamp_mm(float mm) const;
 
     SendAdjust send_;
@@ -370,6 +386,7 @@ class Session {
     bool pending_ = false;
     std::optional<int> backed_off_strip_;
     std::optional<int> backed_off_from_;
+    int printing_strip_ = 0;
 };
 
 } // namespace helix::coach

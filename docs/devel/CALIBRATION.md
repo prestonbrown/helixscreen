@@ -943,15 +943,26 @@ are held to the material's flow limit. The file sets no Z offset. Its upload nam
 `helix_first_layer_coach`, which `tuning::is_tuner_print()` recognizes, so the ordinary
 completion alert stays out.
 
-**The marker protocol.** Each strip starts with `RESPOND MSG=helix_coach:strip=<n>/<count>`,
-and the last ends with `RESPOND MSG=helix_coach:done`; Klipper echoes them as
-`echo: helix_coach:...` and `coach::parse_marker()` reads them off `notify_gcode_response`.
-Klipper reads the file up to about 2 s ahead of the nozzle, and an `M400` holds the reader
-until the toolhead is idle, so each marker sits between two of them. The one before it
-makes the echo mean the previous strip has finished printing, so a back-off tapped while a
-strip prints counts against that strip. After the marker come a lift to Z 2, the travel,
-`G4 P1000` and the second `M400`, so the adjustment sent on seeing the marker is in effect
-before the strip's first extrusion.
+**The marker protocol.** Each strip has two markers, and the last strip is followed by
+a third: `RESPOND MSG=helix_coach:strip=<n>/<count>` (send strip n's offset now),
+`RESPOND MSG=helix_coach:print=<n>/<count>` (strip n starts extruding) and
+`RESPOND MSG=helix_coach:done`. Klipper echoes them with its `[respond]` prefix (`echo:` by
+default), and `coach::parse_marker()` finds `helix_coach:` wherever it starts a word, so a
+custom `default_prefix` works. Klipper reads the file up to about 2 s ahead of the nozzle,
+and an `M400` holds the reader until the toolhead is idle, so each marker follows one:
+
+```
+M400                                  ; strip n-1 has finished
+RESPOND MSG=helix_coach:strip=n/6     ; HelixScreen sends strip n's offset
+G1 Z2 / travel / G4 P1000 / M400      ; the offset lands before the strip extrudes
+RESPOND MSG=helix_coach:print=n/6     ; strip n starts: the map lights it
+G1 Z0.2 / extrusion ...
+```
+
+Between `strip=n` and `print=n` (the lift, travel and dwell, 2 to 3 s) the strip the user
+is watching is still n-1, so a back-off then counts against strip n-1 and goes to the strip
+before it (`Session::printing_strip()`); a strip whose offset went out but which never
+started is not a strip that printed.
 
 **`[respond]` is required.** Without it Klipper answers "Unknown command" to each marker and
 keeps printing, so every strip would print at the start height. Discovery records
@@ -1000,7 +1011,8 @@ at once.
 - The run logs every step start, outcome, stop, save and discard under `[CalibrationRun]`;
   `SaveConfigWatch` logs whether a save restarts and why under `[SaveConfigWatch]`, including the
   pending items that forced a restart.
-- The First-Layer Coach runs whole against the mock: it echoes the file's `RESPOND` lines
+- The First-Layer Coach runs whole against the mock: it echoes every `RESPOND` line of the file
+  (strip, print and done markers alike)
   as the simulated print passes them and moves `homing_origin` on `SET_GCODE_OFFSET`; with
   `--sim-speed 30` a pass takes under a minute. The screen logs each offset change under
   `[First-Layer Coach]`.

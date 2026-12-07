@@ -680,7 +680,9 @@ void FirstLayerCoachOverlay::refresh_running() {
     }
     lv_subject_set_string(&now_offset_, offset_text(session_.asked_microns()).c_str());
     const int n = static_cast<int>(run_pass_.relative_microns.size());
-    const int strip = session_.strip();
+    // The strip extruding, which a back-off counts against; the next strip's
+    // offset goes out a few seconds before that strip starts.
+    const int strip = session_.printing_strip();
     lv_subject_set_string(&strip_text_,
                           strip > 0
                               ? fmt::format(fmt::runtime(lv_tr("Strip {} of {}")), strip, n).c_str()
@@ -722,7 +724,7 @@ void FirstLayerCoachOverlay::refresh_map() {
             look = Judged;
         } else if (s.backed_off) {
             look = BackedOff;
-        } else if (stage_ == RUNNING && i == session_.strip() - 1) {
+        } else if (stage_ == RUNNING && i == session_.printing_strip() - 1) {
             look = Printing;
         } else if (s.held) {
             look = Held;
@@ -730,10 +732,7 @@ void FirstLayerCoachOverlay::refresh_map() {
             look = Printed;
         }
         lv_subject_set_int(&strip_state_[i], look);
-        // The strip printing now shows what it was asked to print at: the
-        // printer's report of it may still be on its way.
-        const int shown = look == Printing ? session_.asked_microns()
-                                           : s.printed_microns.value_or(s.planned_microns);
+        const int shown = s.printed_microns.value_or(s.planned_microns);
         // A held strip says so: two strips at one offset read as the descent
         // stopping, not as a repeat.
         lv_subject_set_string(
