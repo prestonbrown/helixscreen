@@ -892,6 +892,87 @@ answer first, and only a save that lands is recorded. The nozzle is turned off a
 
 ---
 
+## The First-Layer Coach
+
+Calibration -> First-layer coach (#1840) tunes the Z offset by eye and touch on a test
+print. It is the second user of the banded session the pressure advance tuner runs on
+([PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md)), with strips instead of layers
+as its positions and the Z offset instead of K as its value. Pure logic:
+`include/first_layer_coach.h`; the screen: `FirstLayerCoachOverlay`
+(`ui_xml/first_layer_coach_overlay.xml`). Offered on every printer
+(`StepKind::FirstLayerCoach`, OnRequest); the firmware build shows the tile and leaves the
+screen out, as it does for the PA tuner.
+
+**The shared banded session.** `tuning::BandedSession` (`include/banded_tuning.h`) owns the
+states (Idle, Starting, Printing, Picking, Done), ramp versus manual, the band log of what
+the printer *reported* per position, `fit_bands`, picking, and abandon restoring the
+original. A routine supplies a `BandPlan` (positions, the planned value per position, its
+extent) and `ValueRules` (the clamp, and whether the first value goes out when the print
+starts). `pa::TuningSession` derives from it; `coach::Session` owns one and adapts it to
+microns. The test-print plumbing with no K in it (start and end macros, printable area,
+ready and finish lines, the flow hold, the prime line, `is_tuner_print`) is
+`include/tuning_test_print.h`.
+
+**The pass.** The one question picks it, relative to the offset in effect, highest strip
+first so the riskiest prints last: About right +0.050 to -0.075 in 0.025 steps, Too high
+0 to -0.250, Too low +0.250 to 0 (0.05 steps), Not sure +0.200 to -0.200 (0.08).
+`clamp_pass()` keeps every strip no more than 0.25 mm under the start and inside the Z
+axis (`offset_limits()`: the first layer stays above `position_min`, the travels under
+`position_max`); strips the clamp lands on one offset print once, so a pass can have fewer
+than six. `refine()` offers the next pass: a fine one (the About right shape around the
+pick) after a coarse pass, the same steps shifted up or down when the pick was an end strip.
+
+**The print.** `fit_strips()` lays six strips front to back across a centered square about
+2/3 of the printable area's narrower side (strip 0, the highest, at the back), 2 layers each
+at half the nozzle, shortened until `estimate_print_seconds()` fits 13 minutes; both speeds
+are held to the material's flow limit. The file sets no Z offset. Its upload name starts
+`helix_first_layer_coach`, which `tuning::is_tuner_print()` recognizes, so the ordinary
+completion alert stays out.
+
+**The marker protocol.** Each strip starts with `RESPOND MSG=helix_coach:strip=<n>/<count>`,
+and the last ends with `RESPOND MSG=helix_coach:done`; Klipper echoes them as
+`echo: helix_coach:...` and `coach::parse_marker()` reads them off `notify_gcode_response`.
+After each strip marker come a retract, a lift to Z 2, the travel, `G4 P1000` and `M400`:
+Klipper reads the file up to about 2 s ahead of the nozzle, and the M400 holds the reader
+until the toolhead is idle, so the adjustment sent on seeing the marker is in effect before
+the strip's first extrusion.
+
+**`[respond]` is required.** Without it Klipper answers "Unknown command" to each marker and
+keeps printing, so every strip would print at the start height. Discovery records
+`PrinterDiscovery::has_respond()` from `configfile.settings`; the setup refuses a printer
+without it and names the line to add. A printer whose settings have not arrived is not
+refused. The setup also refuses until the printer has reported `gcode_move.homing_origin`
+(`PrinterMotionState::z_offset_reported()`).
+
+**Sending the offset.** The session sends relative deltas from the offset it last *asked*
+for, so a marker that arrives before the previous change's report still lands right, and
+never an absolute Z of its own. The screen sends them through `zoffset::adjust()` (the
+pending delta a save folds in, MOVE=1 when homed); during the print the base is the
+session's, after it the displayed offset, so firmware that clears the live offset at
+END_PRINT gets the absolute form `build_z_adjust_gcode()` picks there. Before the run has
+sent anything, a different reported offset (a start macro or material offset setting it)
+becomes the run's start.
+
+**Safety.** The highest strip prints first. **Back up one step** goes to the previous strip's
+offset (one step above what is asked when there is none) and **Back to start height** to the
+start, never lower than what is printing (a pass from above holds instead); both act at once
+and stop the descent, and the strips after print at that height ("Held at" on the map).
+The strip backed off on is the too-low witness and cannot be picked; the strip before it is
+the lowest candidate. Leaving the screen mid-print holds the start height. When the print
+ends the start offset goes back (`Session::restore_start()`) until a strip is picked;
+Discard leaves it there. Klipper has already queued 1 to 2 s of moves, so any change lands
+after that, as babystepping does anywhere; the strips print at 25 and 40 mm/s to keep that
+short.
+
+**Saving.** The pick is applied at once. Save asks `zoffset::current_save_route()` and
+`zoffset::save_timing()`: a machine-wide save runs Z_OFFSET_APPLY_* and SAVE_CONFIG, which
+restarts the firmware, so it never runs while a print holds the machine; it waits on
+`job_holds_machine` and then asks through `save_dirty_offsets_shared()` with the usual restart
+notice. A firmware that keeps the offset itself has nothing to save; a per-material save runs
+at once.
+
+---
+
 ## Mock and Debugging
 
 - `./build/bin/helix-screen --test -vv`, then Advanced > Calibration, drives the screen and the
@@ -903,5 +984,9 @@ answer first, and only a save that lands is recorded. The nozzle is turned off a
 - The run logs every step start, outcome, stop, save and discard under `[CalibrationRun]`;
   `SaveConfigWatch` logs whether a save restarts and why under `[SaveConfigWatch]`, including the
   pending items that forced a restart.
+- The First-Layer Coach runs whole against the mock: it echoes the file's `RESPOND` lines
+  as the simulated print passes them and moves `homing_origin` on `SET_GCODE_OFFSET`; with
+  `--sim-speed 30` a pass takes under a minute. The screen logs each offset change under
+  `[First-Layer Coach]`.
 - Screenshot recipes: `calibration`, `pid`, `input-shaper` and `zoffset` in
   `scripts/screenshot-recipes.sh`.

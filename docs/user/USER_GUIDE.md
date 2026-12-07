@@ -102,7 +102,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 
 ### Tuning & Calibration
 
-- **[Calibration & Tuning](guide/calibration.md)**: bed mesh, screws tilt adjust, input shaper, Z-offset, tool offsets, belt tension, pressure advance, and PID tuning.
+- **[Calibration & Tuning](guide/calibration.md)**: bed mesh, screws tilt adjust, input shaper, Z-offset, tool offsets, belt tension, pressure advance, the First-Layer Coach, and PID tuning.
 - **[Z Offset](guide/z-offset.md)**: what it is, calibrating it for each probe type, baby steps, what Save does, firmware-managed printers, per-tool offsets, and the gotchas.
 
 ![Bed Mesh](../images/screenshot-bed-mesh-panel.png)

@@ -223,6 +223,21 @@ images:
       - navigate advanced
       - click row_calibration
       - click cal_tile_belt_compare
+  - path: docs/images/user/calibration-first-layer-coach-judging.png
+    kind: manual
+    source: the mock under --test --sim-speed 30 at 800x480, Too high answered, Back up one step at strip 3, the walk moved to strip 2 once the print ended
+    recapture: needs a running test print with a back-off, which manifest steps cannot wait for; drive it with ctl as source says
+  - path: docs/images/user/calibration-first-layer-coach-printing.png
+    kind: manual
+    source: the mock under --test --sim-speed 30 at 800x480, Too high answered, captured as strip 3 of 5 started
+    recapture: needs a running test print, which manifest steps cannot wait for; drive it with ctl as source says
+  - path: docs/images/user/calibration-first-layer-coach.png
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_first_layer_coach
+      - click flc_answer_1
   - path: docs/images/user/calibration-guided-pick.png
     kind: app
     recipe: guided-run
