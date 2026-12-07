@@ -95,6 +95,13 @@ GlyphBounds toolhead_bounds(ToolheadStyle style, int32_t cx, int32_t nozzle_y, i
             cx + tenths_up(scale, e.right), nozzle_y + tenths_up(scale, e.bottom)};
 }
 
+bool toolhead_hit(ToolheadStyle style, lv_point_t point, int32_t cx, int32_t nozzle_y,
+                  int32_t scale, int32_t margin) {
+    const GlyphBounds b = toolhead_bounds(style, cx, nozzle_y, scale);
+    return point.x >= b.left - margin && point.x <= b.right + margin && point.y >= b.top - margin &&
+           point.y <= b.bottom + margin;
+}
+
 int32_t toolhead_nozzle_standing_on(ToolheadStyle style, int32_t bottom_y, int32_t scale) {
     return bottom_y - toolhead_bounds(style, 0, 0, scale).bottom;
 }

@@ -41,6 +41,10 @@ struct ToolheadFit {
 [[nodiscard]] ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box,
                                        int32_t max_scale = 1000);
 
+/// The extruder a head is saved under: @p extruder, or for an empty one the active tool's
+/// extruder ("extruder" with none).
+[[nodiscard]] std::string toolhead_extruder_key(const std::string& extruder);
+
 /// The colors the user picked for the head that heats @p extruder (empty: the active tool's
 /// head), saved under that extruder (SettingsManager::get_toolhead_colors), when @p style's art
 /// bakes color regions; none for a stock head, which keeps its real colors.
