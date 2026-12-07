@@ -6,6 +6,7 @@
  *        size the head reports, and a pick that asks before it changes anything.
  */
 
+#include "ui_bypass_spool_widget.h"
 #include "ui_color_picker_view.h"
 #include "ui_filament_motion_glyph.h"
 #include "ui_filament_path_canvas.h"
@@ -813,13 +814,43 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on a single head opens th
     UITest::cleanup();
 }
 
+namespace {
+
+/// The overview's bypass spool, placed over @p canvas the way the panel places it: a card
+/// with its captions in the canvas's parent, at the canvas's bypass anchor.
+helix::ui::BypassSpoolWidgets add_bypass_over(lv_obj_t* canvas) {
+    lv_obj_t* area = lv_obj_get_parent(canvas);
+    auto widgets = helix::ui::bypass_spool_create(area, nullptr, nullptr);
+    ui_system_path_canvas_set_bypass(canvas, true, false, 0x888888);
+    helix::ui::bypass_spool_set_visible(widgets, true);
+    helix::ui::bypass_spool_set_material(widgets, "PLA");
+    lv_obj_update_layout(area);
+    int32_t cx = 0, cy = 0;
+    REQUIRE(ui_system_path_canvas_get_bypass_merge_pos(canvas, &cx, &cy));
+    lv_area_t parent_abs;
+    lv_obj_get_content_coords(area, &parent_abs);
+    helix::ui::bypass_spool_set_position(widgets, cx - parent_abs.x1, cy - parent_abs.y1);
+    lv_obj_update_layout(area);
+    REQUIRE(widgets.valid());
+    REQUIRE_FALSE(lv_obj_is_hidden(widgets.box.get()));
+    return widgets;
+}
+
+} // namespace
+
 TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on the overview's tool row opens that head",
                  "[toolhead_settings][toolhead-art][hit_test]") {
     using namespace helix::ui::syspath;
     HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
     configure(kFourHeads, kFourSizes);
     UITest::init(lv_screen_active());
-    lv_obj_t* canvas = ui_system_path_canvas_create(lv_screen_active());
+    // The panel's drawing area holds the canvas and, when the printer has one, the bypass card.
+    const bool with_bypass = GENERATE(false, true);
+    CAPTURE(with_bypass);
+    lv_obj_t* area = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(area, 0, 0);
+    lv_obj_set_size(area, 600, 400);
+    lv_obj_t* canvas = ui_system_path_canvas_create(area);
     lv_obj_set_pos(canvas, 0, 0);
     lv_obj_set_size(canvas, 600, 400);
     ui_system_path_canvas_set_unit_count(canvas, 1);
@@ -830,6 +861,9 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on the overview's tool ro
     ui_system_path_canvas_set_tool_extruders(canvas, kFourHeads);
     lv_obj_update_layout(lv_screen_active());
     process_lvgl(60);
+    helix::ui::BypassSpoolWidgets bypass;
+    if (with_bypass)
+        bypass = add_bypass_over(canvas);
 
     const SystemPathData* data = system_path_data(canvas);
     REQUIRE(data != nullptr);
@@ -858,7 +892,7 @@ TEST_CASE_METHOD(ToolheadFixture, "head colors: a hold on the overview's tool ro
         settle();
         CHECK_FALSE(page_up());
     }
-    lv_obj_delete(canvas);
+    lv_obj_delete(area);
     UITest::cleanup();
 }
 
@@ -912,7 +946,12 @@ TEST_CASE_METHOD(ToolheadFixture,
     configure(kFourHeads, kFourSizes);
     ScopedActiveTool active(3);
     UITest::init(lv_screen_active());
-    lv_obj_t* canvas = ui_system_path_canvas_create(lv_screen_active());
+    const bool with_bypass = GENERATE(false, true);
+    CAPTURE(with_bypass);
+    lv_obj_t* area = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(area, 0, 0);
+    lv_obj_set_size(area, 600, 400);
+    lv_obj_t* canvas = ui_system_path_canvas_create(area);
     lv_obj_set_pos(canvas, 0, 0);
     lv_obj_set_size(canvas, 600, 400);
     ui_system_path_canvas_set_unit_count(canvas, 1);
@@ -922,6 +961,9 @@ TEST_CASE_METHOD(ToolheadFixture,
     ui_system_path_canvas_set_total_tools(canvas, 1);
     lv_obj_update_layout(lv_screen_active());
     process_lvgl(60);
+    helix::ui::BypassSpoolWidgets bypass;
+    if (with_bypass)
+        bypass = add_bypass_over(canvas);
 
     const SystemPathData* data = system_path_data(canvas);
     REQUIRE(data != nullptr);
@@ -945,7 +987,7 @@ TEST_CASE_METHOD(ToolheadFixture,
         settle();
         CHECK_FALSE(page_up());
     }
-    lv_obj_delete(canvas);
+    lv_obj_delete(area);
     UITest::cleanup();
 }
 
