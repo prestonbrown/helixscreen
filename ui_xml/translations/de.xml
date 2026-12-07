@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." de="Verbindung fehlgeschlagen. Zugangsdaten prüfen."/>
   <translation tag="Connection failed. Check password." de="Verbindung fehlgeschlagen. Passwort prüfen."/>
   <translation tag="Connection failed: %s" de="Verbindung fehlgeschlagen: %s"/>
+  <translation tag="Connection lost" de="Verbindung verloren"/>
   <translation tag="Connection lost — probe accuracy result unavailable" de="Verbindung verloren — Ergebnis des Taster-Genauigkeitstests nicht verfügbar"/>
   <translation tag="Connection must be tested successfully to continue" de="Verbindung muss erfolgreich getestet werden, um fortzufahren"/>
   <translation tag="Connection restored" de="Verbindung wiederhergestellt"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" de="Filament auf dem Heizbett trocknen"/>
   <translation tag="Dry spools on the heated bed" de="Spulen auf dem Heizbett trocknen"/>
   <translation tag="Dryer already running" de="Trockner läuft bereits"/>
+  <translation tag="Dryer fault" de="Trocknerfehler"/>
   <translation tag="Dryer is not running" de="Trockner läuft nicht"/>
   <translation tag="Drying" de="Trocknen"/>
   <translation tag="Drying is already running" de="Trocknung läuft bereits"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" de="Abstand zum Drucker halten, während sich der Werkzeugkopf bewegt"/>
   <translation tag="Keep current" de="Aktuelle behalten"/>
   <translation tag="Keep current ({})" de="Aktuellen behalten ({})"/>
+  <translation tag="Keep dry" de="Trocken halten"/>
+  <translation tag="Keep dry change failed" de="Ändern von „Trocken halten“ fehlgeschlagen"/>
   <translation tag="Keep for Now" de="Vorerst behalten"/>
   <translation tag="Keep hands clear" de="Hände fernhalten"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." de="Halte die Hände fern, außer wenn du dazu aufgefordert wirst. Der Drucker bewegt sich selbstständig."/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" de="Ausgangspin"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." de="Außerhalb des Üblichen ({:.2f}-{:.2f}) für einen {}-Extruder. Vor dem Vertrauen erneut messen."/>
   <translation tag="Over {}: prints at {}." de="Über {}: druckt mit {}."/>
+  <translation tag="Over-temperature" de="Übertemperatur"/>
   <translation tag="Overheating" de="Überhitzung"/>
   <translation tag="Overlay Visits: " de="Overlay-Aufrufe: "/>
   <translation tag="Overlays Opened" de="Geöffnete Overlays"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" de="Sensor-Reaktion"/>
   <translation tag="Sensor Source" de="Sensorquelle"/>
   <translation tag="Sensor Temperature" de="Sensortemperatur"/>
+  <translation tag="Sensor fault" de="Sensorfehler"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" de="Sensoren stimmen nicht überein. Extruder- und CFS-Sensoren prüfen"/>
   <translation tag="Sensor to Nozzle" de="Sensor zur Düse"/>
   <translation tag="Sensors" de="Sensoren"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." de="Starten..."/>
   <translation tag="Starts after the current print" de="Startet nach dem aktuellen Druck"/>
   <translation tag="Starts automatically" de="Startet automatisch"/>
+  <translation tag="Starts drying on its own when the box gets humid" de="Startet das Trocknen selbstständig, wenn die Box feucht wird"/>
   <translation tag="Startup Brightness" de="Starthelligkeit"/>
   <translation tag="Startup, auto-control, and macro devices" de="Start, Auto-Steuerung und Makro-Geräte"/>
   <translation tag="State" de="Status"/>
@@ -5441,6 +5448,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." de="Das Plugin kann seine Wiederherstellungsdaten nicht speichern."/>
   <translation tag="The plugin didn&apos;t say why." de="Das Plugin hat keinen Grund genannt."/>
   <translation tag="The plugin is turned off in moonraker.conf." de="Das Plugin ist in moonraker.conf ausgeschaltet."/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." de="Das Plugin, das diesen Trockner steuert, wurde beendet. Ein laufender Zyklus läuft am Trockner weiter."/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." de="Die abgeschalteten Vorbereitungsschritte können auf diese .3mf-Datei nicht angewendet werden. Schalte sie wieder ein, um zu drucken."/>
   <translation tag="The previous IPv4 settings come back when the print ends." de="Die vorherigen IPv4-Einstellungen kehren zurück, wenn der Druck endet."/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" de="Die vorherigen IPv4-Einstellungen konnten nicht geprüft werden: {} konnte nicht gelesen werden"/>
@@ -5673,6 +5681,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" de="Diese CFS-Firmware bietet keinen externen Spulen-Slot"/>
   <translation tag="This Happy Hare system does not support bypass mode" de="Dieses Happy-Hare-System unterstützt den Bypass-Modus nicht"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." de="Diese Adresse kann der Drucker nicht verwenden. Gib eine IP-Adresse oder einen Hostnamen ein."/>
+  <translation tag="This also stops the running cycle." de="Dadurch wird auch der laufende Zyklus gestoppt."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." de="Das gilt sofort. Das Extrusionslimit von Klipper folgt beim nächsten Neustart."/>
   <translation tag="This button controls" de="Diese Taste steuert"/>
   <translation tag="This calibration cannot run on this printer." de="Diese Kalibrierung kann auf diesem Drucker nicht laufen."/>
@@ -5982,6 +5991,8 @@
   <translation tag="Turn On Toolhead LED" de="Werkzeugkopf-LED einschalten"/>
   <translation tag="Turn it off in the slicer" de="Im Slicer ausschalten"/>
   <translation tag="Turn it on" de="Einschalten"/>
+  <translation tag="Turn off" de="Ausschalten"/>
+  <translation tag="Turn off Keep dry?" de="„Trocken halten“ ausschalten?"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." de="Bogenanpassung (Arc Fitting) im Slicer ausschalten und die Datei neu slicen."/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." de="Bogenanpassung (Arc Fitting) im Slicer ausschalten, dann die Datei neu slicen."/>
   <translation tag="Turn off bed check" de="Bettprüfung ausschalten"/>

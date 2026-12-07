@@ -1313,6 +1313,7 @@ translations:
   Connection failed. Check credentials.: Conexión fallida. Verifica las credenciales.
   Connection failed. Check password.: Conexión fallida. Verifique la contraseña.
   'Connection failed: %s': 'Conexión fallida: %s'
+  Connection lost: 'Conexión perdida'
   Connection lost — probe accuracy result unavailable: 'Conexión perdida — resultado de la prueba de precisión de sonda no disponible'
   Connection must be tested successfully to continue: La conexión debe probarse exitosamente para continuar
   Connection restored: Conexión restablecida
@@ -1693,6 +1694,7 @@ translations:
   Dry spools on the heated bed: Secar bobinas en la cama caliente
 
   Dryer already running: 'El secador ya está en marcha'
+  Dryer fault: 'Fallo del secador'
   Dryer is not running: 'El secador no está en marcha'
   Drying: Secando
   Drying is already running: El secado ya está en marcha
@@ -2792,6 +2794,8 @@ translations:
   Keep clear of the printer while the toolhead is moving: Manténgase alejado de la impresora mientras se mueve el cabezal
   Keep current: Mantener actual
   Keep current ({}): Mantener actual ({})
+  Keep dry: 'Mantener seco'
+  Keep dry change failed: 'No se pudo cambiar Mantener seco'
   Keep for Now: "Mantener por ahora"
   Keep hands clear: 'Mantén las manos alejadas'
   Keep hands clear except when asked. The printer moves on its own.: Mantén las manos alejadas salvo cuando se te pida. La impresora se mueve sola.
@@ -3784,6 +3788,7 @@ translations:
   Output Pin: Pin de Salida
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fuera de lo habitual ({:.2f}-{:.2f}) para un extrusor {}. Conviene volver a medir antes de fiarse.'
   'Over {}: prints at {}.': "Más de {}: imprime a {}."
+  Over-temperature: 'Sobretemperatura'
   Overheating: Sobrecalentamiento
   'Overlay Visits: ': 'Visitas de superposición: '
   Overlays Opened: Superposiciones abiertas
@@ -4856,6 +4861,7 @@ translations:
   Sensor Response: Respuesta del sensor
   Sensor Source: Fuente del sensor
   Sensor Temperature: Temperatura del Sensor
+  Sensor fault: 'Fallo del sensor'
   Sensor mismatch — check extruder and CFS sensors: Discrepancia entre sensores. Revise los sensores del extrusor y del CFS
   Sensor to Nozzle: 'Sensor a boquilla'
   Sensors: Sensores
@@ -5142,6 +5148,7 @@ translations:
   Starting...: Iniciando...
   Starts after the current print: Comienza cuando termine la impresión actual
   Starts automatically: 'Se inicia automáticamente'
+  Starts drying on its own when the box gets humid: 'Empieza a secar por sí solo cuando la caja se humedece'
   Startup Brightness: Brillo de inicio
   Startup, auto-control, and macro devices: Inicio, control automático y dispositivos de macro
   State: Estado
@@ -5884,6 +5891,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'El estado de la impresora aún no se conoce, así que puede haber una impresión en curso.'
   The probe was used before the printer was homed.: Se usó la sonda antes de referenciar la impresora.
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'La cola imprime la placa predeterminada de este .3mf. Imprime esta placa desde aquí.'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'El plugin que controla este secador se detuvo. Un ciclo en curso continúa en el secador.'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'Los pasos previos que desactivaste no se pueden aplicar a este .3mf. Vuelve a activarlos para imprimirlo.'
   Filament Mapping at print start: 'Mapeo de Filamento al iniciar la impresión'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'La asignación de filamento no puede reescribir este .3mf. Imprímelo sin reasignar.'
@@ -5893,6 +5901,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'Este firmware del CFS no ofrece una ranura para bobina externa'
   This Happy Hare system does not support bypass mode: 'Este sistema Happy Hare no es compatible con el modo bypass'
   Needs a newer Moonraker to hold uploads.: "Necesita un Moonraker más reciente para retener las subidas."
+  This also stops the running cycle.: 'Esto también detiene el ciclo en curso.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Se aplica ahora. El límite de extrusión de Klipper cambia en el próximo reinicio."
   This button controls: Este botón controla
   This calibration cannot run on this printer.: "Esta calibración no puede ejecutarse en esta impresora."
@@ -6228,6 +6237,8 @@ translations:
   Turn On Toolhead LED: "Encender el LED del cabezal"
   Turn it off in the slicer: "Desactívalo en el laminador"
   Turn it on: 'Activarlo'
+  Turn off: 'Desactivar'
+  'Turn off Keep dry?': '¿Desactivar Mantener seco?'
   Turn off arc fitting in the slicer and slice the file again.: Desactiva el ajuste de arcos en el laminador y vuelve a laminar el archivo.
   Turn off arc fitting in the slicer, then slice the file again.: 'Desactiva el ajuste de arcos en el laminador y vuelve a laminar el archivo.'
   Turn off bed check: 'Desactivar comprobación de cama'

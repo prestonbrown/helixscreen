@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." es="Conexión fallida. Verifica las credenciales."/>
   <translation tag="Connection failed. Check password." es="Conexión fallida. Verifique la contraseña."/>
   <translation tag="Connection failed: %s" es="Conexión fallida: %s"/>
+  <translation tag="Connection lost" es="Conexión perdida"/>
   <translation tag="Connection lost — probe accuracy result unavailable" es="Conexión perdida — resultado de la prueba de precisión de sonda no disponible"/>
   <translation tag="Connection must be tested successfully to continue" es="La conexión debe probarse exitosamente para continuar"/>
   <translation tag="Connection restored" es="Conexión restablecida"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" es="Secar filamento en la cama"/>
   <translation tag="Dry spools on the heated bed" es="Secar bobinas en la cama caliente"/>
   <translation tag="Dryer already running" es="El secador ya está en marcha"/>
+  <translation tag="Dryer fault" es="Fallo del secador"/>
   <translation tag="Dryer is not running" es="El secador no está en marcha"/>
   <translation tag="Drying" es="Secando"/>
   <translation tag="Drying is already running" es="El secado ya está en marcha"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" es="Manténgase alejado de la impresora mientras se mueve el cabezal"/>
   <translation tag="Keep current" es="Mantener actual"/>
   <translation tag="Keep current ({})" es="Mantener actual ({})"/>
+  <translation tag="Keep dry" es="Mantener seco"/>
+  <translation tag="Keep dry change failed" es="No se pudo cambiar Mantener seco"/>
   <translation tag="Keep for Now" es="Mantener por ahora"/>
   <translation tag="Keep hands clear" es="Mantén las manos alejadas"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." es="Mantén las manos alejadas salvo cuando se te pida. La impresora se mueve sola."/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" es="Pin de Salida"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." es="Fuera de lo habitual ({:.2f}-{:.2f}) para un extrusor {}. Conviene volver a medir antes de fiarse."/>
   <translation tag="Over {}: prints at {}." es="Más de {}: imprime a {}."/>
+  <translation tag="Over-temperature" es="Sobretemperatura"/>
   <translation tag="Overheating" es="Sobrecalentamiento"/>
   <translation tag="Overlay Visits: " es="Visitas de superposición: "/>
   <translation tag="Overlays Opened" es="Superposiciones abiertas"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" es="Respuesta del sensor"/>
   <translation tag="Sensor Source" es="Fuente del sensor"/>
   <translation tag="Sensor Temperature" es="Temperatura del Sensor"/>
+  <translation tag="Sensor fault" es="Fallo del sensor"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" es="Discrepancia entre sensores. Revise los sensores del extrusor y del CFS"/>
   <translation tag="Sensor to Nozzle" es="Sensor a boquilla"/>
   <translation tag="Sensors" es="Sensores"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." es="Iniciando..."/>
   <translation tag="Starts after the current print" es="Comienza cuando termine la impresión actual"/>
   <translation tag="Starts automatically" es="Se inicia automáticamente"/>
+  <translation tag="Starts drying on its own when the box gets humid" es="Empieza a secar por sí solo cuando la caja se humedece"/>
   <translation tag="Startup Brightness" es="Brillo de inicio"/>
   <translation tag="Startup, auto-control, and macro devices" es="Inicio, control automático y dispositivos de macro"/>
   <translation tag="State" es="Estado"/>
@@ -5441,6 +5448,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." es="El plugin no puede guardar sus datos de recuperación."/>
   <translation tag="The plugin didn&apos;t say why." es="El plugin no indicó el motivo."/>
   <translation tag="The plugin is turned off in moonraker.conf." es="El plugin está desactivado en moonraker.conf."/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." es="El plugin que controla este secador se detuvo. Un ciclo en curso continúa en el secador."/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." es="Los pasos previos que desactivaste no se pueden aplicar a este .3mf. Vuelve a activarlos para imprimirlo."/>
   <translation tag="The previous IPv4 settings come back when the print ends." es="La configuración IPv4 anterior volverá cuando termine la impresión."/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" es="No se pudo comprobar la configuración IPv4 anterior: no se pudo leer {}"/>
@@ -5673,6 +5681,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" es="Este firmware del CFS no ofrece una ranura para bobina externa"/>
   <translation tag="This Happy Hare system does not support bypass mode" es="Este sistema Happy Hare no es compatible con el modo bypass"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." es="La impresora no puede usar esta dirección. Introduce una dirección IP o un nombre de host."/>
+  <translation tag="This also stops the running cycle." es="Esto también detiene el ciclo en curso."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." es="Se aplica ahora. El límite de extrusión de Klipper cambia en el próximo reinicio."/>
   <translation tag="This button controls" es="Este botón controla"/>
   <translation tag="This calibration cannot run on this printer." es="Esta calibración no puede ejecutarse en esta impresora."/>
@@ -5982,6 +5991,8 @@
   <translation tag="Turn On Toolhead LED" es="Encender el LED del cabezal"/>
   <translation tag="Turn it off in the slicer" es="Desactívalo en el laminador"/>
   <translation tag="Turn it on" es="Activarlo"/>
+  <translation tag="Turn off" es="Desactivar"/>
+  <translation tag="Turn off Keep dry?" es="¿Desactivar Mantener seco?"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." es="Desactiva el ajuste de arcos en el laminador y vuelve a laminar el archivo."/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." es="Desactiva el ajuste de arcos en el laminador y vuelve a laminar el archivo."/>
   <translation tag="Turn off bed check" es="Desactivar comprobación de cama"/>

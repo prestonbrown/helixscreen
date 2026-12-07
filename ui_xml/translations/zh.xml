@@ -1257,6 +1257,7 @@
   <translation tag="Connection failed. Check credentials." zh="连接失败，请检查凭据。"/>
   <translation tag="Connection failed. Check password." zh="连接失败。请检查密码。"/>
   <translation tag="Connection failed: %s" zh="连接失败：%s"/>
+  <translation tag="Connection lost" zh="连接已断开"/>
   <translation tag="Connection lost — probe accuracy result unavailable" zh="连接已丢失 — 探针精度测试结果不可用"/>
   <translation tag="Connection must be tested successfully to continue" zh="必须成功测试连接才能继续"/>
   <translation tag="Connection restored" zh="连接已恢复"/>
@@ -1589,6 +1590,7 @@
   <translation tag="Dry Filament on the Bed" zh="在热床上烘干耗材"/>
   <translation tag="Dry spools on the heated bed" zh="在热床上烘干料盘"/>
   <translation tag="Dryer already running" zh="烘干机已在运行"/>
+  <translation tag="Dryer fault" zh="干燥器故障"/>
   <translation tag="Dryer is not running" zh="烘干机未在运行"/>
   <translation tag="Drying" zh="烘干中"/>
   <translation tag="Drying is already running" zh="烘干已在进行中"/>
@@ -2670,6 +2672,8 @@
   <translation tag="Keep clear of the printer while the toolhead is moving" zh="工具头移动时请远离打印机"/>
   <translation tag="Keep current" zh="保留当前"/>
   <translation tag="Keep current ({})" zh="保持当前值 ({})"/>
+  <translation tag="Keep dry" zh="保持干燥"/>
+  <translation tag="Keep dry change failed" zh="更改“保持干燥”失败"/>
   <translation tag="Keep for Now" zh="暂时保留"/>
   <translation tag="Keep hands clear" zh="请勿将手靠近"/>
   <translation tag="Keep hands clear except when asked. The printer moves on its own." zh="除提示时外请让手远离打印机。打印机会自行移动。"/>
@@ -3639,6 +3643,7 @@
   <translation tag="Output Pin" zh="输出引脚"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." zh="超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。"/>
   <translation tag="Over {}: prints at {}." zh="超过 {}:以 {} 打印。"/>
+  <translation tag="Over-temperature" zh="过温"/>
   <translation tag="Overheating" zh="过热"/>
   <translation tag="Overlay Visits: " zh="浮层访问次数: "/>
   <translation tag="Overlays Opened" zh="已打开浮层数"/>
@@ -4698,6 +4703,7 @@
   <translation tag="Sensor Response" zh="传感器响应"/>
   <translation tag="Sensor Source" zh="传感器来源"/>
   <translation tag="Sensor Temperature" zh="传感器温度"/>
+  <translation tag="Sensor fault" zh="传感器故障"/>
   <translation tag="Sensor mismatch — check extruder and CFS sensors" zh="传感器不一致。请检查挤出机与 CFS 传感器"/>
   <translation tag="Sensor to Nozzle" zh="传感器至喷嘴"/>
   <translation tag="Sensors" zh="传感器"/>
@@ -4978,6 +4984,7 @@
   <translation tag="Starting..." zh="正在启动..."/>
   <translation tag="Starts after the current print" zh="当前打印完成后开始"/>
   <translation tag="Starts automatically" zh="自动开始"/>
+  <translation tag="Starts drying on its own when the box gets humid" zh="料盒湿度升高时自动开始干燥"/>
   <translation tag="Startup Brightness" zh="启动亮度"/>
   <translation tag="Startup, auto-control, and macro devices" zh="启动、自动控制和宏设备"/>
   <translation tag="State" zh="状态"/>
@@ -5441,6 +5448,7 @@
   <translation tag="The plugin can&apos;t save its recovery data to disk." zh="插件无法保存其恢复数据。"/>
   <translation tag="The plugin didn&apos;t say why." zh="插件未说明原因。"/>
   <translation tag="The plugin is turned off in moonraker.conf." zh="插件已在 moonraker.conf 中关闭。"/>
+  <translation tag="The plugin that drives this dryer stopped. A cycle already running continues on the dryer." zh="驱动此干燥器的插件已停止。正在运行的周期会在干燥器上继续。"/>
   <translation tag="The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it." zh="你关闭的打印前步骤无法应用到此 .3mf。请重新打开它们后再打印。"/>
   <translation tag="The previous IPv4 settings come back when the print ends." zh="打印结束后将恢复之前的 IPv4 设置。"/>
   <translation tag="The previous IPv4 settings could not be checked: {} could not be read" zh="无法检查之前的 IPv4 设置：无法读取 {}"/>
@@ -5673,6 +5681,7 @@
   <translation tag="This CFS firmware exposes no external spool slot" zh="此 CFS 固件没有外部料盘槽位"/>
   <translation tag="This Happy Hare system does not support bypass mode" zh="此 Happy Hare 系统不支持旁通模式"/>
   <translation tag="This address is not one the printer can use. Enter an IP address or a host name." zh="打印机无法使用此地址。请输入 IP 地址或主机名。"/>
+  <translation tag="This also stops the running cycle." zh="这也会停止正在运行的周期。"/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." zh="立即生效。Klipper 的挤出限制将在下次重启时更新。"/>
   <translation tag="This button controls" zh="此按钮控制"/>
   <translation tag="This calibration cannot run on this printer." zh="此校准无法在这台打印机上运行。"/>
@@ -5982,6 +5991,8 @@
   <translation tag="Turn On Toolhead LED" zh="打开工具头 LED"/>
   <translation tag="Turn it off in the slicer" zh="在切片软件中关闭"/>
   <translation tag="Turn it on" zh="开启"/>
+  <translation tag="Turn off" zh="关闭"/>
+  <translation tag="Turn off Keep dry?" zh="关闭“保持干燥”？"/>
   <translation tag="Turn off arc fitting in the slicer and slice the file again." zh="请在切片软件中关闭圆弧拟合，然后重新切片。"/>
   <translation tag="Turn off arc fitting in the slicer, then slice the file again." zh="请在切片软件中关闭 Arc fitting（圆周拟合），然后重新切片。"/>
   <translation tag="Turn off bed check" zh="关闭热床检查"/>
