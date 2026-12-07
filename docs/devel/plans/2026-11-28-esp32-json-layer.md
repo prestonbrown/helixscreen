@@ -309,5 +309,15 @@ single `find`; they stay. Happy Hare is untouched here: its files are in
 `fix/hh-external-dry-cycle`, so its parsers move after that lands. Qidi's `on_started` (409 B) and
 the Moonraker API files (ten `configfile_params` sites among them) are the next stage.
 
+**Phase 4, stage 3: `moonraker_advanced_api.cpp` (built; the image measurement is pending CI's
+esp32-build).** The file's `configfile_params`, `objects_params`, `null_object`, `find_*` and
+`string_array` sites moved in stage 2. This stage converts the five iteration sites left: the bed mesh
+profile walk (`items()` loop to `for_each_member`), the two matrix parsers (one `append_float_rows`
+helper over `for_each_element`, replacing two copies of a nested double loop), and the
+`excluded_objects` and `objects` array walks (`for_each_element`). Eight loop sites become five calls
+to out-of-line walks; no loop with a `return` or `break` in its body remains, and the single
+`find_member` reads stay inline. The helper is local to the file, since no other file parses this
+matrix shape. A characterization test pins the non-numeric-cell and empty-row skips on both matrices.
+
 **Not planned:** options A, B (as a size lever) and F's flash variant. F's SAX variant waits for a
 heap measurement that asks for it. G moves to #1921.

@@ -29,6 +29,7 @@ struct EffectiveFilament {
     int nozzle_recommended = 0;
     int bed_temp = 0;
     int chamber_temp_c = 0;
+    bool chamber_set = false; ///< the product itself names a chamber temperature
     int dry_temp_c = 0;
     int dry_time_min = 0;
     float density_g_cm3 = 0.0f;

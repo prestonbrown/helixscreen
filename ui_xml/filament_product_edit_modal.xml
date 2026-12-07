@@ -68,6 +68,13 @@
           <text_small text="Bed" style_text_color="#text_muted"/>
           <text_input name="field_bed" width="100%" keyboard_hint="numeric" placeholder="60" max_length="4"/>
         </lv_obj>
+        <!-- Chamber: only when the printer has a chamber heater -->
+        <lv_obj height="content"
+                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+          <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
+          <text_small text="Chamber" style_text_color="#text_muted"/>
+          <text_input name="field_chamber" width="100%" keyboard_hint="numeric" placeholder="45" max_length="4"/>
+        </lv_obj>
         <lv_obj height="content"
                 flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
           <text_small text="Density" style_text_color="#text_muted"/>
