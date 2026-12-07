@@ -5,6 +5,7 @@
  * @brief The native provider table: the ff_vds row's subscription, status mapping and commands.
  */
 
+#include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "standalone_dryer_providers.h"
 
@@ -229,4 +230,6 @@ TEST_CASE("The registry offers latch tokens only for the native dryers this prin
 
     reg.reset_printer_scope();
     CHECK(reg.native_command_tokens().empty());
+    // Each discovery queued a version bump; leave none behind for the next case.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }

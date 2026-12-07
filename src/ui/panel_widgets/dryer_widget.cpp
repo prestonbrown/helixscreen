@@ -302,7 +302,8 @@ DropGlyphs measure_drop_glyphs() {
 /// The widest idle text a single-block rung draws beside or under the drop, in that rung's
 /// faces. Mirrors panel_widget_dryer.xml: a stack spaces its children by space_xxs, a row
 /// by space_xs.
-helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWidgetFonts& f) {
+helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWidgetFonts& f,
+                                     bool offline) {
     using helix::SizeRung;
     const int row_gap = theme_manager_get_spacing("space_xxs");
     const int col_gap = theme_manager_get_spacing("space_xs");
@@ -312,10 +313,8 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
     const int tight = std::max<int>(2, theme_manager_get_spacing("space_xxs") / 2);
     const std::string rh_short = "100%";
     const std::string rh_long = fmt::format("100% {}", lv_tr("RH"));
-    // The idle line is the longer of its two readings, so it fits whichever shows.
-    const std::string not_drying = std::max<std::string>(
-        lv_tr("Not drying"), lv_tr("Not connected"),
-        [](const std::string& a, const std::string& b) { return a.size() < b.size(); });
+    // Sized by the phrase the tile shows.
+    const std::string not_drying = offline ? lv_tr("Not connected") : lv_tr("Not drying");
     const int xs_h = line_px(f.xs);
 
     switch (rung) {
@@ -337,7 +336,7 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
 
 /// The minimum content box each rung draws in for the state being decided. Mirrors
 /// panel_widget_dryer.xml: a stack spaces its children by space_xxs, a row by space_xs.
-helix::RungNeeds measure_needs(DState state) {
+helix::RungNeeds measure_needs(DState state, bool offline) {
     using helix::rung_box;
     const helix::PanelWidgetFonts f = helix::load_panel_widget_fonts();
     const int row_gap = theme_manager_get_spacing("space_xxs");
@@ -373,7 +372,7 @@ helix::RungNeeds measure_needs(DState state) {
         // At the smallest drop; decide() grows it into whatever room the rung leaves.
         const DropGlyphs drop = measure_drop_glyphs();
         const auto idle = [&](helix::SizeRung rung) {
-            return helix::drop_block_box(drop.w[0], drop.h[0], idle_text_block(rung, f));
+            return helix::drop_block_box(drop.w[0], drop.h[0], idle_text_block(rung, f, offline));
         };
         needs.glance = idle(helix::SizeRung::Glance);
         needs.strip = idle(helix::SizeRung::Strip);
@@ -448,6 +447,7 @@ struct DryerWidget::SummaryState {
     bool multi = false;
     bool progress_known = false;
     int sources = 0;
+    bool offline = false; ///< every source is a dryer that does not answer
 };
 
 DryerWidget::~DryerWidget() {
@@ -471,7 +471,7 @@ DryerVerdict DryerWidget::decide(int width_px, int height_px, const SummaryState
     in.multi = state.multi;
     in.progress_known = state.progress_known;
     in.source_count = state.sources;
-    in.needs = measure_needs(dstate);
+    in.needs = measure_needs(dstate, state.offline);
     in.row_h = rows.row_h;
     in.row_gap = rows.row_gap;
     in.max_rows = kMaxRows;
@@ -485,7 +485,7 @@ DryerVerdict DryerWidget::decide(int width_px, int height_px, const SummaryState
     if (dstate == DState::Idle && verdict.rung != SizeRung::Full) {
         const DropGlyphs drop = measure_drop_glyphs();
         verdict.drop_rung = choose_drop_rung(in.content_w, in.content_h, drop.w, drop.h,
-                                             idle_text_block(verdict.rung, f));
+                                             idle_text_block(verdict.rung, f, state.offline));
     }
     return verdict;
 }
@@ -498,6 +498,7 @@ DryerWidget::SummaryState DryerWidget::read_state() {
     const DryerSource* primary = primary_source(summary);
     state.progress_known = primary && primary->progress_pct >= 0;
     state.sources = static_cast<int>(summary.sources.size());
+    state.offline = all_sources_offline(summary);
     return state;
 }
 
