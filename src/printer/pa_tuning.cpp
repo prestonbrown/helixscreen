@@ -505,6 +505,11 @@ void TuningSession::on_print_started() {
 }
 
 void TuningSession::on_layer(int layer) {
+    // A layer past the tower's last, seen before this print has reported one, is
+    // the end marker a previous tower left behind: not this print's start.
+    if (state_ == State::Starting && layer > layer_count(geometry_, ramp_.bands)) {
+        return;
+    }
     if (state_ == State::Starting && layer > 0) {
         on_print_started();
     }
