@@ -1,12 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../helix_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "hv/hlog.h"
+#include "hv/hloop.h"
 #include "logging_init.h"
 
 #include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -156,6 +159,24 @@ TEST_CASE("set_runtime_level keeps libhv at WARN", "[logging][config]") {
 
     route_libhv_to_spdlog(); // the handler every process runs with
     set_runtime_level(spdlog::level::info);
+}
+
+TEST_CASE("libhv's default logger exists before any libhv thread starts",
+          "[logging][libhv][threading][2177]") {
+    // A libhv server's loop thread and the main thread each build an event loop
+    // at once, as the MockWebSocketServer fixtures do, and hloop_new() logs. Run
+    // as the process's first libhv calls under ThreadSanitizer, this reports a
+    // race on the logger's creation unless it already exists.
+    std::thread loop_thread([] {
+        hloop_t* loop = hloop_new(0);
+        hloop_free(&loop);
+    });
+    hloop_t* loop = hloop_new(0);
+    hloop_free(&loop);
+    loop_thread.join();
+
+    REQUIRE(helix::test::libhv_logger_created_before_main() != nullptr);
+    CHECK(helix::test::libhv_logger_created_before_main() == hv_default_logger());
 }
 
 TEST_CASE("libhv log lines reach spdlog tagged [libhv]", "[logging][config][libhv]") {
