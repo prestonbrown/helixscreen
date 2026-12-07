@@ -221,6 +221,8 @@ TextSet compose_single(const helix::DryerSummary& summary, helix::SizeRung rung,
         if (rung == SizeRung::Cell || rung == SizeRung::Wide)
             t.status =
                 helix::all_sources_offline(summary) ? lv_tr("Not connected") : lv_tr("Not drying");
+        else if (rung == SizeRung::Column && helix::all_sources_offline(summary))
+            t.status = lv_tr("Not connected");
         else if (rung == SizeRung::Column && !t.rh.empty())
             t.status = lv_tr("RH"); // the caption the value has no room for inline
         return t;
@@ -321,6 +323,9 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
     case SizeRung::Strip:
         return {measure_text_px(rh_long, f.xs), xs_h, true, col_gap, tight};
     case SizeRung::Column:
+        // An offline dryer has no reading: the one line is the word.
+        if (offline)
+            return {measure_text_px(not_drying, f.xs), xs_h, false, row_gap, tight};
         return {widest({measure_text_px(rh_short, f.xs), measure_text_px(lv_tr("RH"), f.xs)}),
                 2 * xs_h + row_gap, false, row_gap, tight};
     case SizeRung::Cell:
@@ -654,12 +659,14 @@ void DryerWidget::publish_texts() {
         }
         const DryerSource& s = summary.sources[static_cast<size_t>(i)];
         helix::ui::copy_string_if_changed(&row.name.subject, std::string(source_name(s)).c_str());
+        // A dryer that does not answer has no reading to list, only the fact.
         helix::ui::copy_string_if_changed(
-            &row.time.subject,
-            std::string(s.drying ? format_time_left(s.remaining_min) : std::string(lv_tr("Idle")))
-                .c_str());
-        std::string detail = temp_text(s, !s.drying);
-        const std::string rh = rh_text(s.humidity_pct, true);
+            &row.time.subject, std::string(s.offline  ? std::string(lv_tr("Not connected"))
+                                           : s.drying ? format_time_left(s.remaining_min)
+                                                      : std::string(lv_tr("Idle")))
+                                   .c_str());
+        std::string detail = s.offline ? std::string{} : temp_text(s, !s.drying);
+        const std::string rh = s.offline ? std::string{} : rh_text(s.humidity_pct, true);
         if (!rh.empty())
             detail += detail.empty() ? rh : "  " + rh;
         helix::ui::copy_string_if_changed(&row.detail.subject, detail.c_str());

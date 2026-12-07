@@ -178,7 +178,6 @@ void AmsPanel::init_subjects() {
     // AmsState handles all subject registration centrally
     // We just ensure it's initialized before panel creation
     AmsState::instance().init_subjects(true);
-    helix::ui::ams_dryer_entry_init_subjects();
 
     // NOTE: Backend creation is handled by:
     // - main.cpp (mock mode at startup)
