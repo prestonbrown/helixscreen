@@ -411,6 +411,22 @@ class PrintSelectPanel : public PanelBase {
     /// mapping card and the start, its render, and its stats in the detail view.
     void show_archive_plate(size_t i, int plate_index);
 
+    /**
+     * @brief Gives @p file the palette of its shown plate, read from its archive.
+     *
+     * For a .3mf whose palette must be the archive's: one the printer has no
+     * metadata for, or one it starts by plate number. A printer of the second
+     * kind may list a plate's filaments in order with their ids dropped
+     * (Z-Mod's Moonraker does), where the plate's G-code numbers its tools by
+     * those ids. False, leaving @p file as it was, for any other file or a
+     * plate with no slice summary.
+     */
+    static bool take_archive_palette(PrintFileData& file);
+
+    /// Hands the detail view the tools @p file's shown plate uses, for a file
+    /// whose palette is its archive's (take_archive_palette()).
+    void show_archive_tools_in_detail(const PrintFileData& file);
+
     /// Publishes the selected file's plate stepper: its plate count and label.
     void update_plate_stepper();
 

@@ -1747,6 +1747,12 @@ std::set<int> PrintSelectDetailView::get_tools_used() const {
     return tools_used_effective();
 }
 
+void PrintSelectDetailView::set_file_tools_used(std::set<int> tools) {
+    if (!tools.empty()) {
+        apply_scan_result(std::move(tools));
+    }
+}
+
 std::map<int, int> PrintSelectDetailView::get_effective_remap() const {
     // Source the mappings from effective_mappings() — the SAME toggle-aware match
     // the render, swatches, and pre-flight use. On editable backends this is the

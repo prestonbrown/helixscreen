@@ -471,6 +471,14 @@ FileMetadata plate_file_metadata(const PlateSummary& plate) {
     return meta;
 }
 
+std::set<int> plate_tools(const PlateSummary& plate) {
+    std::set<int> tools;
+    for (const auto& f : plate.info.filaments) {
+        tools.insert(std::max(f.id, 1) - 1);
+    }
+    return tools;
+}
+
 FileMetadata archive_file_metadata(const ArchiveSummary& summary, const PlateSummary& shown) {
     FileMetadata meta = plate_file_metadata(shown);
     meta.estimated_time = 0;
