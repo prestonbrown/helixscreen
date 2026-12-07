@@ -142,12 +142,13 @@ std::string validate_reading(const DryerSpec& spec, const DryerReading& reading)
     if (reading.setup_hint && !valid_text(*reading.setup_hint, kMaxHintBytes, true)) {
         return "hint must be at most 160 bytes of text";
     }
-    if (reading.max_temp_c &&
-        !finite_in(*reading.max_temp_c, spec.limits.min_temp_c, kHostMaxTempC)) {
+    // A narrowing below the declared minimum is dropped at merge, not refused, so one bad
+    // limit never costs the rest of the reading.
+    if (reading.max_temp_c && !finite_in(*reading.max_temp_c, 0.0f, kHostMaxTempC)) {
         return "max_temp is out of range";
     }
-    if (reading.max_minutes && (*reading.max_minutes < spec.limits.min_minutes ||
-                                *reading.max_minutes > kHostMaxMinutes)) {
+    if (reading.max_minutes &&
+        (*reading.max_minutes < 0 || *reading.max_minutes > kHostMaxMinutes)) {
         return "max_minutes is out of range";
     }
     if (reading.dryer_faults && reading.dryer_faults->size() > kMaxFaultsPerZone) {
@@ -432,11 +433,18 @@ std::string StandaloneDryerRegistry::update_dryer(const std::string& owner,
         d.hint = *reading.setup_hint;
         changed = true;
     }
-    if (reading.max_temp_c && d.reported_max_temp_c != reading.max_temp_c) {
+    if (reading.max_temp_c && *reading.max_temp_c < d.spec.limits.min_temp_c) {
+        spdlog::debug("[StandaloneDryer] '{}': max_temp {} is below the declared minimum; ignored",
+                      d.spec.id, *reading.max_temp_c);
+    } else if (reading.max_temp_c && d.reported_max_temp_c != reading.max_temp_c) {
         d.reported_max_temp_c = reading.max_temp_c;
         changed = true;
     }
-    if (reading.max_minutes && d.reported_max_minutes != reading.max_minutes) {
+    if (reading.max_minutes && *reading.max_minutes < d.spec.limits.min_minutes) {
+        spdlog::debug(
+            "[StandaloneDryer] '{}': max_minutes {} is below the declared minimum; ignored",
+            d.spec.id, *reading.max_minutes);
+    } else if (reading.max_minutes && d.reported_max_minutes != reading.max_minutes) {
         d.reported_max_minutes = reading.max_minutes;
         changed = true;
     }
