@@ -1178,6 +1178,41 @@ TEST_CASE("Fan role config: display name overrides from configured roles",
     }
 }
 
+TEST_CASE(
+    "Fan role config: a role name another fan already shows also names the role fan's hardware",
+    "[fan][role_config][display_name]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    // The exhaust role sits on bento_mini while a fan named exhaust_fan has no role (#2245).
+    helix::FanRoleConfig roles;
+    roles.exhaust_fan = "fan_generic bento_mini";
+    state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+    CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+
+    SECTION("renaming the other fan gives the role fan its plain role name back") {
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "Rear Exhaust");
+        CHECK(name_of("fan_generic exhaust_fan") == "Rear Exhaust");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+    }
+}
+
 TEST_CASE("Fan labels: every role at every length", "[fan][fan_labels]") {
     struct Row {
         FanRole role;

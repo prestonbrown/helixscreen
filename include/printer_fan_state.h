@@ -346,6 +346,11 @@ class PrinterFanState {
     /// role or generated name translated into the current language.
     std::string resolve_display_name(const std::string& object_name, FanType type) const;
 
+    /// True when a fan with no role, other than object_name, already shows `shown`
+    /// (its custom name, else its generated one).
+    bool name_held_by_unassigned_fan(const std::string& object_name,
+                                     const std::string& shown) const;
+
     SubjectManager subjects_;
     bool subjects_initialized_ = false;
 
