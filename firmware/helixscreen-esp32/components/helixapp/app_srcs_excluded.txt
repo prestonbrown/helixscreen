@@ -85,6 +85,7 @@ src/mock/moonraker_client_mock_layer_pause.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_indx.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_discovery.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_purifier.cpp  # not in the v1 Core+AMS cut
+src/mock/moonraker_client_mock_ff_vds.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_pa.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_respond_markers.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_client_mock_reforge.cpp  # not in the v1 Core+AMS cut

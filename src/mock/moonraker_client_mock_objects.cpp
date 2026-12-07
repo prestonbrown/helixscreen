@@ -733,6 +733,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj["defect_detection"] = dd;
                 }
             }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
+                }
+            }
             // The U1 top module's purifier, which reports the top fitted.
             if (objects.contains("purifier")) {
                 if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
@@ -1114,6 +1120,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("defect_detection")) {
                 if (auto dd = self->impl().defect_detection_status(); !dd.empty()) {
                     status_obj["defect_detection"] = dd;
+                }
+            }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.

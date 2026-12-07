@@ -1386,6 +1386,31 @@ interlock clear) are reachable in tests and `--test` runs.
 HELIX_MOCK_BATCH_FAIL_SLOT=1 ./build/bin/helix-screen --test
 ```
 
+### `HELIX_MOCK_FF_VDS`
+
+A Flashforge VDS dryer on the ff-vds Klipper module: the `ff_vds` status object, two chambers
+and the `VDS_DRY`, `VDS_STOP` and `VDS_AUTO_DEHUMIDIFY` commands (`CHAMBER=A|B|BOTH`, with
+ff-vds's own argument errors: `TEMP` 45..85, `MINUTES` 60..2880, `ENABLE` 0 or 1).
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` normal; `offline` (`connected: false`, `error: "no answer on /dev/ttyUSB0"`, no chamber readings); `fault` (chamber B reports `faults: ["thermistor"]`, `fault_codes: ["E007"]`) |
+| **Default** | Unset: no `ff_vds` object, every persona unchanged |
+| **File** | `src/mock/moonraker_client_mock_ff_vds.cpp` |
+
+Chambers start idle at 24 C and 40 % RH. While drying, the temperature climbs toward the target
+by 1 C per simulated 10 s, humidity falls 1 % RH per simulated minute and `remaining_minutes`
+counts down; the chamber goes idle at 0. Everything runs at the `--sim-speed` rate.
+`VDS_AUTO_DEHUMIDIFY ENABLE=1` runs a chamber as `dehumidifying` while its humidity is above
+the VDS limit (config A 50 %, B 30 %); `ENABLE=0` also stops a running chamber.
+
+```bash
+# The AD5X with its filament system plus a VDS
+HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
+# No filament system, only the VDS
+HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
+```
+
 ### `HELIX_MOCK_DRYER`
 
 Enable filament dryer simulation in mock mode.

@@ -2634,6 +2634,40 @@ class MoonrakerClientMock::Impl {
     GcodeResult gcode_u1_purifier(const std::string& gcode);
 
   public:
+    /// The Flashforge VDS as the ff-vds Klipper module reports it, selected by
+    /// HELIX_MOCK_FF_VDS: unset is Off (no `ff_vds` object anywhere), 1 is Normal,
+    /// "offline" has the VDS unanswering, "fault" faults chamber B's thermistor.
+    enum class FfVdsMode { Off, Normal, Offline, Fault };
+    /// One VDS chamber. state: 0 idle, 1 dehumidifying, 2 drying.
+    struct MockFfVdsChamber {
+        int state = 0;
+        double temperature = 24.0;
+        double humidity = 40.0;
+        double remaining_min = 0.0;
+        double target_c = 24.0;
+        double total_min = 0.0;
+        bool humidity_mode = false;
+    };
+    [[nodiscard]] bool ff_vds_enabled() const {
+        return ff_vds_mode_ != FfVdsMode::Off;
+    }
+    /// The `ff_vds` status object as printer.ff_vds holds it; empty when Off.
+    nlohmann::json ff_vds_status() const;
+    /// Advances both chambers by @p dt simulated seconds and publishes what changed.
+    void service_ff_vds(double dt);
+
+  private:
+    void init_ff_vds_from_env();
+    /// VDS_DRY, VDS_STOP and VDS_AUTO_DEHUMIDIFY with ff-vds's own argument errors.
+    GcodeResult gcode_ff_vds(const std::string& gcode);
+    /// Sends the top-level keys of ff_vds_status() that differ from the last push.
+    void publish_ff_vds();
+    mutable std::mutex ff_vds_mutex_;
+    FfVdsMode ff_vds_mode_ = FfVdsMode::Off;
+    std::array<MockFfVdsChamber, 2> ff_vds_chambers_;
+    nlohmann::json ff_vds_published_;
+
+  public:
     enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };
     static MaterialZOffsetMock material_zoffset_mock();
     json material_zoffset_status_json() const;

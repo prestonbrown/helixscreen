@@ -203,6 +203,7 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
         const char* top = std::getenv("HELIX_MOCK_ENCLOSURE_TOP");
         purifier_.present = !(top && std::string(top) == "0");
     }
+    init_ff_vds_from_env();
     panda_breath_auto_ = helix::env_flag("HELIX_MOCK_PANDA_BREATH_AUTO");
     if (const char* chamber = std::getenv("HELIX_MOCK_CHAMBER_TARGET"); chamber && *chamber) {
         chamber_target_.store(helix::text_io::parse_leading<int>(chamber).value_or(0));
