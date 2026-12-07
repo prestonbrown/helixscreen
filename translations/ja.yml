@@ -950,8 +950,8 @@ translations:
   Center QR code in frame: QR コードをフレームの中央に合わせてください
   'Chamb:': 'チャンバ:'
   Chamber: チャンバー
-  Chamber A: ''
-  Chamber B: ''
+  Chamber A: 'チャンバー A'
+  Chamber B: 'チャンバー B'
   Chamber Cooling Fan: チャンバー冷却ファン
   Chamber Dryer: 'チャンバー乾燥機'
   Chamber Fan: チャンバーファン
@@ -1696,7 +1696,7 @@ translations:
   Dry spools on the heated bed: 加熱ベッドでスプールを乾燥
 
   Dryer already running: '乾燥機はすでに動作中です'
-  Dryer command failed: ''
+  Dryer command failed: 'ドライヤーのコマンドに失敗しました'
   Dryer fault: 'ドライヤーの異常'
   Dryer is not running: '乾燥機は動作していません'
   Dryers: ドライヤー
@@ -2255,7 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
-  Flashforge VDS: ''
+  Flashforge VDS: 'Flashforge VDS'
   Flat, lines fused, smooth: 平ら、線が融合、なめらか
   Flip: 反転
   Flip Clock: パタパタ時計
@@ -5504,7 +5504,7 @@ translations:
   : 'ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。'
   The dryer did not take the command.: 'ドライヤーがコマンドを受け付けませんでした。'
   The dryer is no longer reported by the printer.: 'このドライヤーはプリンターから報告されなくなりました。'
-  'The dryer is not answering. Set up ff-vds: {}': ''
+  'The dryer is not answering. Set up ff-vds: {}': 'ドライヤーが応答しません。ff-vds を設定してください: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。
@@ -7124,7 +7124,7 @@ translations:
   '{} steps · about {} min': '{}ステップ · 約{}分'
   '{} steps · {} min': '{}ステップ · {}分'
   '{} stopped': "{}を停止しました"
-  '{} stopped. Drying continues on the dryer itself.': ''
+  '{} stopped. Drying continues on the dryer itself.': '{} が停止しました。乾燥はドライヤー本体で続行されます。'
   '{} target set to {}°C': '{} 目標温度を {}°C に設定しました'
   '{} temperature reading failed': '{} の温度を読み取れません'
   '{} things left to confirm': 確認があと{}件

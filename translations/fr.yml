@@ -962,8 +962,8 @@ translations:
   Center QR code in frame: Centrez le QR code dans le cadre
   'Chamb:': 'Chambre :'
   Chamber: Enceinte
-  Chamber A: ''
-  Chamber B: ''
+  Chamber A: 'Chambre A'
+  Chamber B: 'Chambre B'
   Chamber Cooling Fan: Ventilateur de refroidissement de chambre
   Chamber Dryer: 'Séchoir de caisson'
   Chamber Fan: Ventilateur de chambre
@@ -1708,7 +1708,7 @@ translations:
   Dry spools on the heated bed: Sécher les bobines sur le plateau chauffant
 
   Dryer already running: 'Le séchoir est déjà en marche'
-  Dryer command failed: ''
+  Dryer command failed: 'Échec de la commande du sécheur'
   Dryer fault: 'Défaut du sécheur'
   Dryer is not running: 'Le séchoir n''est pas en marche'
   Dryers: Sécheurs
@@ -2267,7 +2267,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
-  Flashforge VDS: ''
+  Flashforge VDS: 'Flashforge VDS'
   Flat, lines fused, smooth: Plate, lignes fusionnées, lisse
   Flip: Retourner
   Flip Clock: Horloge à volets
@@ -5516,7 +5516,7 @@ translations:
   : "Le pilote de {1} a vu l'alimentation de son moteur chuter ou se réinitialiser alors que la carte continuait de fonctionner : l'alimentation des moteurs est coupée, un relais d'arrêt d'urgence est ouvert, ou un connecteur d'alimentation est desserré."
   The dryer did not take the command.: 'Le sécheur n''a pas pris la commande en compte.'
   The dryer is no longer reported by the printer.: 'Le sécheur n''est plus signalé par l''imprimante.'
-  'The dryer is not answering. Set up ff-vds: {}': ''
+  'The dryer is not answering. Set up ff-vds: {}': 'Le sécheur ne répond pas. Configurez ff-vds : {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arrêt d'urgence a été activé sur un écran ou dans une interface web, et l'imprimante s'est arrêtée.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 'Le point d''arrêt exact est introuvable. L''impression reprend au début de la couche suivante et saute le reste de celle-ci.'
@@ -7136,7 +7136,7 @@ translations:
   '{} steps · about {} min': '{} étapes · environ {} min'
   '{} steps · {} min': '{} étapes · {} min'
   '{} stopped': "{} arrêtée"
-  '{} stopped. Drying continues on the dryer itself.': ''
+  '{} stopped. Drying continues on the dryer itself.': '{} s''est arrêté. Le séchage continue sur le sécheur lui-même.'
   '{} target set to {}°C': Cible {} réglée à {}°C
   '{} temperature reading failed': '{} : échec de la mesure de température'
   '{} things left to confirm': '{} éléments à confirmer'

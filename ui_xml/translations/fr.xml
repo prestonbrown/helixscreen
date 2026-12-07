@@ -918,8 +918,8 @@
   <translation tag="Center QR code in frame" fr="Centrez le QR code dans le cadre"/>
   <translation tag="Chamb:" fr="Chambre :"/>
   <translation tag="Chamber" fr="Enceinte"/>
-  <translation tag="Chamber A"/>
-  <translation tag="Chamber B"/>
+  <translation tag="Chamber A" fr="Chambre A"/>
+  <translation tag="Chamber B" fr="Chambre B"/>
   <translation tag="Chamber Cooling Fan" fr="Ventilateur de refroidissement de chambre"/>
   <translation tag="Chamber Dryer" fr="Séchoir de caisson"/>
   <translation tag="Chamber Fan" fr="Ventilateur de chambre"/>
@@ -1598,7 +1598,7 @@
   <translation tag="Dry Filament on the Bed" fr="Sécher le filament sur le plateau"/>
   <translation tag="Dry spools on the heated bed" fr="Sécher les bobines sur le plateau chauffant"/>
   <translation tag="Dryer already running" fr="Le séchoir est déjà en marche"/>
-  <translation tag="Dryer command failed"/>
+  <translation tag="Dryer command failed" fr="Échec de la commande du sécheur"/>
   <translation tag="Dryer fault" fr="Défaut du sécheur"/>
   <translation tag="Dryer is not running" fr="Le séchoir n&apos;est pas en marche"/>
   <translation tag="Dryers" fr="Sécheurs"/>
@@ -2150,7 +2150,7 @@
   <translation tag="FlashForge Creator 5" fr="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" fr="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" fr="FlashForge IFS"/>
-  <translation tag="Flashforge VDS"/>
+  <translation tag="Flashforge VDS" fr="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" fr="Plate, lignes fusionnées, lisse"/>
   <translation tag="Flip" fr="Retourner"/>
   <translation tag="Flip Clock" fr="Horloge à volets"/>
@@ -5327,7 +5327,7 @@
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." fr="Le pilote de {1} a vu l&apos;alimentation de son moteur chuter ou se réinitialiser alors que la carte continuait de fonctionner : l&apos;alimentation des moteurs est coupée, un relais d&apos;arrêt d&apos;urgence est ouvert, ou un connecteur d&apos;alimentation est desserré."/>
   <translation tag="The dryer did not take the command." fr="Le sécheur n&apos;a pas pris la commande en compte."/>
   <translation tag="The dryer is no longer reported by the printer." fr="Le sécheur n&apos;est plus signalé par l&apos;imprimante."/>
-  <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" fr="Le sécheur ne répond pas. Configurez ff-vds : {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." fr="L&apos;arrêt d&apos;urgence a été activé sur un écran ou dans une interface web, et l&apos;imprimante s&apos;est arrêtée."/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." fr="Le point d&apos;arrêt exact est introuvable. L&apos;impression reprend au début de la couche suivante et saute le reste de celle-ci."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" fr="L&apos;extrudeur n&apos;arrive pas à tirer régulièrement. Vérifiez la bobine (emmêlement ou nœud) et le tube PTFE (coude prononcé)"/>
@@ -6887,7 +6887,7 @@
   <translation tag="{} steps · about {} min" fr="{} étapes · environ {} min"/>
   <translation tag="{} steps · {} min" fr="{} étapes · {} min"/>
   <translation tag="{} stopped" fr="{} arrêtée"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself."/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." fr="{} s&apos;est arrêté. Le séchage continue sur le sécheur lui-même."/>
   <translation tag="{} target set to {}°C" fr="Cible {} réglée à {}°C"/>
   <translation tag="{} temperature reading failed" fr="{} : échec de la mesure de température"/>
   <translation tag="{} things left to confirm" fr="{} éléments à confirmer"/>

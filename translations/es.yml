@@ -950,8 +950,8 @@ translations:
   Center QR code in frame: Centre el código QR en el marco
   'Chamb:': 'Cámara:'
   Chamber: Cámara
-  Chamber A: ''
-  Chamber B: ''
+  Chamber A: 'Cámara A'
+  Chamber B: 'Cámara B'
   Chamber Cooling Fan: Ventilador de enfriamiento de cámara
   Chamber Dryer: 'Secador de cámara'
   Chamber Fan: Ventilador de Cámara
@@ -1696,7 +1696,7 @@ translations:
   Dry spools on the heated bed: Secar bobinas en la cama caliente
 
   Dryer already running: 'El secador ya está en marcha'
-  Dryer command failed: ''
+  Dryer command failed: 'Falló el comando del secador'
   Dryer fault: 'Fallo del secador'
   Dryer is not running: 'El secador no está en marcha'
   Dryers: Secadores
@@ -2255,7 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
-  Flashforge VDS: ''
+  Flashforge VDS: 'Flashforge VDS'
   Flat, lines fused, smooth: Plana, líneas fusionadas, lisa
   Flip: Voltear
   Flip Clock: Reloj de paletas
@@ -5504,7 +5504,7 @@ translations:
   : 'El driver de {1} vio caer o reiniciarse la alimentación de su motor mientras la placa seguía funcionando: la fuente de los motores está apagada, un relé de parada de emergencia está abierto o un conector de alimentación está suelto.'
   The dryer did not take the command.: 'El secador no aceptó el comando.'
   The dryer is no longer reported by the printer.: 'La impresora ya no informa de este secador.'
-  'The dryer is not answering. Set up ff-vds: {}': ''
+  'The dryer is not answering. Set up ff-vds: {}': 'El secador no responde. Configura ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta.
@@ -7124,7 +7124,7 @@ translations:
   '{} steps · about {} min': '{} pasos · unos {} min'
   '{} steps · {} min': '{} pasos · {} min'
   '{} stopped': "{} detenida"
-  '{} stopped. Drying continues on the dryer itself.': ''
+  '{} stopped. Drying continues on the dryer itself.': '{} se detuvo. El secado continúa en el propio secador.'
   '{} target set to {}°C': '{} configurado a {}°C'
   '{} temperature reading failed': '{}: fallo en la lectura de temperatura'
   '{} things left to confirm': Faltan {} cosas por confirmar

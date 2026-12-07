@@ -950,8 +950,8 @@ translations:
   Center QR code in frame: Centra il codice QR nell'inquadratura
   'Chamb:': 'Camera:'
   Chamber: Camera
-  Chamber A: ''
-  Chamber B: ''
+  Chamber A: 'Camera A'
+  Chamber B: 'Camera B'
   Chamber Cooling Fan: Ventola raffreddamento camera
   Chamber Dryer: 'Essiccatore camera'
   Chamber Fan: Ventola camera
@@ -1696,7 +1696,7 @@ translations:
   Dry spools on the heated bed: Essicca le bobine sul piano riscaldato
 
   Dryer already running: 'L''essiccatore è già in funzione'
-  Dryer command failed: ''
+  Dryer command failed: 'Comando dell''essiccatore non riuscito'
   Dryer fault: 'Guasto dell''essiccatore'
   Dryer is not running: 'L''essiccatore non è in funzione'
   Dryers: Essiccatori
@@ -2255,7 +2255,7 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
-  Flashforge VDS: ''
+  Flashforge VDS: 'Flashforge VDS'
   Flat, lines fused, smooth: Piatto, linee fuse, liscio
   Flip: Capovolgi
   Flip Clock: Orologio a palette
@@ -5504,7 +5504,7 @@ translations:
   : "Il driver di {1} ha visto l'alimentazione del motore calare o azzerarsi mentre la scheda restava in funzione: l'alimentatore dei motori è spento, un relè di arresto di emergenza è aperto oppure un connettore di alimentazione è allentato."
   The dryer did not take the command.: 'L''essiccatore non ha accettato il comando.'
   The dryer is no longer reported by the printer.: 'L''essiccatore non è più segnalato dalla stampante.'
-  'The dryer is not answering. Set up ff-vds: {}': ''
+  'The dryer is not answering. Set up ff-vds: {}': 'L''essiccatore non risponde. Configura ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arresto di emergenza è stato premuto su uno schermo o in un'interfaccia web, e la stampante si è spenta.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 'Il punto di arresto esatto non è stato trovato. La stampa riprende dall''inizio dello strato successivo e salta il resto di questo.'
@@ -7124,7 +7124,7 @@ translations:
   '{} steps · about {} min': '{} passaggi · circa {} min'
   '{} steps · {} min': '{} passi · {} min'
   '{} stopped': "{} interrotta"
-  '{} stopped. Drying continues on the dryer itself.': ''
+  '{} stopped. Drying continues on the dryer itself.': '{} si è fermato. L''essiccazione continua sull''essiccatore stesso.'
   '{} target set to {}°C': Obiettivo {} impostato a {}°C
   '{} temperature reading failed': '{} lettura temperatura non riuscita'
   '{} things left to confirm': '{} cose da confermare'

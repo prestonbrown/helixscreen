@@ -912,8 +912,8 @@
   <translation tag="Center QR code in frame" ja="QR コードをフレームの中央に合わせてください"/>
   <translation tag="Chamb:" ja="チャンバ:"/>
   <translation tag="Chamber" ja="チャンバー"/>
-  <translation tag="Chamber A"/>
-  <translation tag="Chamber B"/>
+  <translation tag="Chamber A" ja="チャンバー A"/>
+  <translation tag="Chamber B" ja="チャンバー B"/>
   <translation tag="Chamber Cooling Fan" ja="チャンバー冷却ファン"/>
   <translation tag="Chamber Dryer" ja="チャンバー乾燥機"/>
   <translation tag="Chamber Fan" ja="チャンバーファン"/>
@@ -1592,7 +1592,7 @@
   <translation tag="Dry Filament on the Bed" ja="ベッドでフィラメントを乾燥"/>
   <translation tag="Dry spools on the heated bed" ja="加熱ベッドでスプールを乾燥"/>
   <translation tag="Dryer already running" ja="乾燥機はすでに動作中です"/>
-  <translation tag="Dryer command failed"/>
+  <translation tag="Dryer command failed" ja="ドライヤーのコマンドに失敗しました"/>
   <translation tag="Dryer fault" ja="ドライヤーの異常"/>
   <translation tag="Dryer is not running" ja="乾燥機は動作していません"/>
   <translation tag="Dryers" ja="ドライヤー"/>
@@ -2144,7 +2144,7 @@
   <translation tag="FlashForge Creator 5" ja="FlashForge Creator 5"/>
   <translation tag="FlashForge Creator 5 Pro" ja="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" ja="FlashForge IFS"/>
-  <translation tag="Flashforge VDS"/>
+  <translation tag="Flashforge VDS" ja="Flashforge VDS"/>
   <translation tag="Flat, lines fused, smooth" ja="平ら、線が融合、なめらか"/>
   <translation tag="Flip" ja="反転"/>
   <translation tag="Flip Clock" ja="パタパタ時計"/>
@@ -5321,7 +5321,7 @@
   <translation tag="The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose." ja="ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。"/>
   <translation tag="The dryer did not take the command." ja="ドライヤーがコマンドを受け付けませんでした。"/>
   <translation tag="The dryer is no longer reported by the printer." ja="このドライヤーはプリンターから報告されなくなりました。"/>
-  <translation tag="The dryer is not answering. Set up ff-vds: {}"/>
+  <translation tag="The dryer is not answering. Set up ff-vds: {}" ja="ドライヤーが応答しません。ff-vds を設定してください: {}"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ja="画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。"/>
   <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ja="正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ja="エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください"/>
@@ -6881,7 +6881,7 @@
   <translation tag="{} steps · about {} min" ja="{}ステップ · 約{}分"/>
   <translation tag="{} steps · {} min" ja="{}ステップ · {}分"/>
   <translation tag="{} stopped" ja="{}を停止しました"/>
-  <translation tag="{} stopped. Drying continues on the dryer itself."/>
+  <translation tag="{} stopped. Drying continues on the dryer itself." ja="{} が停止しました。乾燥はドライヤー本体で続行されます。"/>
   <translation tag="{} target set to {}°C" ja="{} 目標温度を {}°C に設定しました"/>
   <translation tag="{} temperature reading failed" ja="{} の温度を読み取れません"/>
   <translation tag="{} things left to confirm" ja="確認があと{}件"/>
