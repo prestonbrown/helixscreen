@@ -34,8 +34,9 @@ class MoonrakerManagerTestAccess;
 class PrintStopReasonTracker;
 } // namespace helix
 
-// Need full enum definition for inline helper function
-#include "printer_state.h"
+// Need full enum definitions for inline helper functions
+#include "klippy_state.h"
+#include "print_job_state.h"
 
 namespace helix {
 /// Settle the saved printer type for a launch with HELIX_MOCK_PRINTER set.

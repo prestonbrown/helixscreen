@@ -10,12 +10,15 @@
 #include "display_awake_hold.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 
 #include <atomic>
 #include <chrono>
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 /**
  * @brief Reason the recovery dialog is being shown

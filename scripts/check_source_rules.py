@@ -448,6 +448,7 @@ RAW_PRINT_STATE_ALLOWLIST = {
     "src/printer/print_lifecycle_state.cpp",
     "src/printer/printer_state.cpp",
     "include/printer_state.h",
+    "include/print_job_state.h",
     # The test drivers exist precisely to spell the wire states out.
     "tests/test_helpers/print_state_test_drivers.h",
 }

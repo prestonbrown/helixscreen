@@ -29,6 +29,7 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_recovery_service.h"
+#include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 

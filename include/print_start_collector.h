@@ -13,7 +13,6 @@
 #include "print_start_position_classifier.h"
 #include "print_start_profile.h"
 #include "print_start_purge_shape.h"
-#include "printer_state.h"
 #include "simulated_clock.h"
 #include "start_block_steps.h"
 #include "thermal_rate_model.h"
@@ -30,6 +29,10 @@
 #include <set>
 #include <string>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 struct PrintStartAnalysis;

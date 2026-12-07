@@ -46,6 +46,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "print_history_manager.h"
+#include "printer_discovery.h"
 #include "printer_event_journal.h"
 #include "printer_motion_state.h"
 #include "printer_network_state.h"

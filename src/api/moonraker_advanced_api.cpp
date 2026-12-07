@@ -21,6 +21,7 @@
 #include "moonraker_validation.h"
 #include "pid_calibrate_tolerance.h"
 #include "printer_calibration_state.h"
+#include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "probe_preparation.h"

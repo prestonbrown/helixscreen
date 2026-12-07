@@ -23,6 +23,7 @@
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
+#include "printer_state.h"
 #include "temperature_rules.h"
 #include "thermal_rate_model.h"
 #include "unit_conversions.h"

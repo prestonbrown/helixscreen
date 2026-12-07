@@ -62,6 +62,7 @@
 #include "display_settings_manager.h"
 #include "panel_widget_size.h"
 #include "printer_fan_state.h"
+#include "printer_state.h"
 #include "src/ui/panel_widgets/fan_stack_widget.h"
 #include "system_settings_manager.h"
 #include "ui/fan_spin_animation.h"

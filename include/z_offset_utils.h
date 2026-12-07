@@ -2,8 +2,8 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "helix_shared_callback.h"
-#include "printer_state.h"
 
 #include <cstddef>
 #include <functional>

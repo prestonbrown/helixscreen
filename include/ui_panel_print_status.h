@@ -17,9 +17,9 @@
 #include "core/observer_guard.h"
 #include "overlay_base.h"
 #include "print_control_buttons.h"
+#include "print_job_state.h"
 #include "print_lifecycle_state.h"
 #include "print_status_preview_decision.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "ui/temperature_observer_bundle.h"
 
@@ -45,6 +45,10 @@ struct MemoryInfo;
 #include <set>
 #include <string>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 class TemperatureService;
 class PrintStatusPanel;

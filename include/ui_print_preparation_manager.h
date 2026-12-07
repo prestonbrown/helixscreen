@@ -22,7 +22,6 @@
 #include "print_start_checks.h"
 #include "print_start_params.h"
 #include "printer_detector.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "thermal_rate_model.h"
 #include "versioned_lru.h"
@@ -39,6 +38,10 @@
 #include <vector>
 
 #include "hv/json.hpp" // JSON_HPP_OK: server_edits held in a std::optional
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 class PrintPreparationManagerTestAccess;
 

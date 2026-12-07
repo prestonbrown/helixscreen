@@ -4,7 +4,8 @@
 #pragma once
 
 #include "helix_regex.h"
-#include "printer_state.h"
+#include "json_fwd.h"
+#include "print_start_phase.h"
 
 #include <memory>
 #include <string>

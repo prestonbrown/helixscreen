@@ -36,6 +36,7 @@
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
+#include "printer_state.h"
 #include "temperature_service.h"
 #include "thermal_rate_model.h"
 #include "tool_fan_names.h"

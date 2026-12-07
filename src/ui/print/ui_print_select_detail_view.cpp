@@ -53,6 +53,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_plugin_status_state.h"
 #include "printer_profile_state.h"
+#include "printer_state.h"
 #include "printer_versions_state.h"
 #include "queued_job_start.h"
 #include "runtime_config.h"
