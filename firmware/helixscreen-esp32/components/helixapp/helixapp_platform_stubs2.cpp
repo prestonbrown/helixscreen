@@ -692,6 +692,9 @@ namespace telemetry_context {
 std::atomic<int> print_state_int{-1};
 std::atomic<int> active_panel_int{-1};
 std::atomic<bool> gcode_renderer_loaded{false};
+std::atomic<int> klippy_state_int{-1};
+TimedState conn_state{-1};
+TimedState display_sleep{0};
 } // namespace telemetry_context
 } // namespace helix
 
