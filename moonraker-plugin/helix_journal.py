@@ -67,7 +67,6 @@ PAUSE_CAUSE_WINDOW_S = 10.0
 # print_stats key a firmware publishes its structured pause cause under
 # (Snapmaker U1: {id, index, code, message, level}); the app words it.
 PAUSE_DESCRIPTOR_FIELD = "exception"
-CAUSE_DESCRIPTOR = "descriptor"
 
 RUNOUT_SENSOR_PREFIXES = ("filament_switch_sensor ", "filament_motion_sensor ")
 
@@ -144,15 +143,11 @@ def pause_cause(
     entries: List[Dict[str, Any]],
     commands: List[Tuple[float, str]],
     now: float,
-    descriptor: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Why a print paused at `now`: "descriptor" when the firmware reported a
-    cause of its own, "runout" or "error" when the journal
+    """Why a print paused at `now`: "runout" or "error" when the journal
     recorded one within PAUSE_CAUSE_WINDOW_S, "command" when a client sent a
     pause in that window, else "unknown" (a pause in the G-code itself, or a
     macro nobody reported)."""
-    if descriptor:
-        return CAUSE_DESCRIPTOR
     cutoff = now - PAUSE_CAUSE_WINDOW_S
     recent = [e for e in entries if e.get("time", 0.0) >= cutoff]
     if any(e.get("kind") == KIND_RUNOUT for e in recent):
@@ -543,10 +538,16 @@ class HelixJournal:
     ) -> None:
         if new_stats.get("state") != "paused" or prev_stats.get("state") == "paused":
             return
-        descriptor = pause_descriptor(new_stats) or await self._query_pause_descriptor()
-        cause = pause_cause(self.store.entries, list(self.commands), self.clock(), descriptor)
+        job = self.job
+        cause = pause_cause(self.store.entries, list(self.commands), self.clock())
+        # The frame carries the whole print_stats; only a frame that leaves the
+        # key out sends the plugin to Klipper for it.
+        if isinstance(new_stats, dict) and PAUSE_DESCRIPTOR_FIELD in new_stats:
+            descriptor = pause_descriptor(new_stats)
+        else:
+            descriptor = await self._query_pause_descriptor()
         extra = {PAUSE_DESCRIPTOR_FIELD: descriptor} if descriptor else None
-        await self.record(KIND_PAUSE, detail=cause, extra=extra)
+        await self.record(KIND_PAUSE, detail=cause, job=job, extra=extra)
 
     async def _query_pause_descriptor(self) -> Optional[Dict[str, Any]]:
         """The descriptor Klipper holds now, for a state change whose frame

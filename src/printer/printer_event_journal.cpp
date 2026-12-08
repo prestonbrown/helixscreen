@@ -523,7 +523,7 @@ JournalRow describe_journal_entry(const JournalEntry& e) {
             row.message_tag = TR_NOOP("Paused by a command");
         }
         // The firmware's own cause, in the print status's wording, outranks
-        // the plugin's guess.
+        // the plugin's guess; a descriptor with no words leaves the guess.
         if (!e.exception_json.empty()) {
             const auto descriptor = nlohmann::json::parse(e.exception_json, nullptr, false);
             if (std::string reason = helix::pause_descriptor::reason_of(descriptor);

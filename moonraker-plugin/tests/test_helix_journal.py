@@ -286,7 +286,7 @@ class TestRecording:
             None, {"state": "printing"}, {"state": "paused", "exception": descriptor})
 
         entry = journal.store.entries[0]
-        assert entry["detail"] == "descriptor"
+        assert entry["detail"] == "command"
         assert entry["exception"] == descriptor
 
     @pytest.mark.asyncio
@@ -310,14 +310,38 @@ class TestRecording:
         assert entry["detail"] == "unknown"
         assert "exception" not in entry
 
-    def test_descriptor_pause_outranks_every_other_cause(self):
-        now = 1000.0
-        runout = {"kind": "runout", "time": now - 1}
-        assert pause_cause([runout], [], now, {"id": 1}) == "descriptor"
-        assert pause_cause([runout], [], now, {}) == "runout"
+    def test_descriptor_helper_reads_only_a_populated_object(self):
         assert pause_descriptor({"exception": {}}) is None
         assert pause_descriptor({"exception": "x"}) is None
         assert pause_descriptor({"exception": {"id": 1}}) == {"id": 1}
+
+    @pytest.mark.asyncio
+    async def test_frame_without_the_key_is_the_only_one_that_queries(self, journal):
+        apis = journal.helix.klippy_apis
+        apis.query_objects.reset_mock()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": {"id": 5}})
+        apis.query_objects.assert_not_called()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": {}})
+        apis.query_objects.assert_not_called()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+        apis.query_objects.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_pause_keeps_the_job_it_had_before_the_query(self, journal):
+        await journal.on_history_changed(_added())
+
+        async def finish_job(*_):
+            await journal.on_history_changed(_finished("completed"))
+            return {}
+        journal.helix.klippy_apis.query_objects.side_effect = finish_job
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+
+        pause = [e for e in journal.store.entries if e["kind"] == "pause"][0]
+        assert pause["job"]["filename"] == "benchy.gcode"
 
     @pytest.mark.asyncio
     async def test_runout_trip_during_a_job(self, journal):

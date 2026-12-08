@@ -220,6 +220,7 @@ void EventJournalRecorder::on_print_state(int state) {
     e.kind = journal_kind::kPause;
     e.time = wall_now_s();
     e.detail = journal_pause_cause(journal_.snapshot(), e.time);
+    e.exception_json = get_printer_state().print_state().get_print_exception_json();
     record(std::move(e));
 }
 
