@@ -249,6 +249,11 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   `SET_FILAMENT_INFO LANE=<lane> VENDOR=<vendor> NAME=<name>` (AFC #893) and keeps them across
   restarts; a Spoolman-linked lane takes both from Spoolman. On v1.2.0, and for a value
   `SET_FILAMENT_INFO` cannot carry, they stay in HelixScreen's record below.
+- **Orca filament id** goes out as `SET_FILAMENT_ID LANE=<lane> FILAMENT_ID=<id>` only when AFC
+  registers that command (`printer.gcode.help`); no AFC release has it today. The id is the linked
+  spool's `orca_filament_id`, else the catalog product's; a family's Generic preset is never sent.
+  It goes out when the edit changes it, and again after a spool fetch or unlink rewrites the lane;
+  an empty id clears it. HelixScreen never writes `lane_data`: AFC publishes the id itself.
 - **Fields AFC cannot hold** (color name, catalog pick, total weight, and the vendor and name
   above where AFC cannot take them) go to HelixScreen's extras namespace
   `helix-screen-afc-overrides`, read by the same 10 s poll as every lane record; a spool id,
