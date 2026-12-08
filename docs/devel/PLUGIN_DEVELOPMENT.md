@@ -914,7 +914,9 @@ end)
 Read-only methods callable through `helix.moonraker.call` without any permission
 (`src/plugin/plugin_permissions.cpp#is_readonly_moonraker_method`):
 `printer.objects.query`, `printer.objects.list`, `server.info`, `server.files.list`,
-`server.files.metadata`, `server.temperature_store`, `machine.system_info`, and the
+`server.files.metadata`, `server.temperature_store`, `machine.system_info`, the print
+history reads `server.history.list`, `server.history.get_job` and `server.history.totals`
+(deleting a job or resetting totals needs `moonraker_write`), and the
 HelixPrint plugin's reads: `server.helix.status`, `server.helix.3mf_conversions`,
 `server.helix.analysis`, `server.helix.journal`, `server.helix.config`,
 `server.helix.filament_usage`, `server.helix.storage`, `server.helix.plr.status`.
