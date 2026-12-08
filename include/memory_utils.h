@@ -32,9 +32,6 @@
 
 namespace helix {
 
-/// Quiet time after the last overlay close before the heap is trimmed: long
-/// enough for the closed overlay's deferred deletes to have run.
-constexpr uint32_t kHeapTrimSettleMs = 3000;
 /// Floor between two heap trims, so rapid open/close never walks the arenas
 /// more often than this.
 constexpr uint32_t kHeapTrimMinIntervalMs = 30000;
