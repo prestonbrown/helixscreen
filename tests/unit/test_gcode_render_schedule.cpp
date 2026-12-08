@@ -156,8 +156,8 @@ TEST_CASE("plan_bands costs ribbon walls at the ribbon rate, so they band thinne
     // More ribbons than shell cannot make the shell cheaper than all-ribbon.
     REQUIRE(plan_bands(36000, 0, 100000, 90000).band_layers == 1);
     // A still that tubes would push past 3 mm stays 3D as ribbons.
-    REQUIRE_FALSE(plan_still_bands(1500000, 0, 1000000, 0.2f).exterior_only);
-    REQUIRE(plan_still_bands(1500000, 0, 1000000, 0.2f, 1500000).band_layers == 3);
+    REQUIRE_FALSE(plan_still_bands(2000000, 0, 1000000, 0.2f).exterior_only);
+    REQUIRE(plan_still_bands(2000000, 0, 1000000, 0.2f, 2000000).band_layers == 4);
 }
 
 TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {
@@ -178,10 +178,19 @@ TEST_CASE("plan_still_bands fits an over-cap still within a band height limit",
     // At 11 triangles a segment, 1363636 segments (15.0M triangles) need
     // 15-layer bands under a 1M cap: 3.0 mm at 0.2 mm, exactly the limit.
     REQUIRE(plan_still_bands(1363636, 0, 1000000, 0.2f).band_layers == 15);
-    // One more segment needs a 16th layer: 3.2 mm, so the still stays 2D.
+    // A plan a little past the limit is built at the limit, and the built
+    // count decides: 16 layers needed is clamped to 15.
     p = plan_still_bands(1363637, 0, 1000000, 0.2f);
+    REQUIRE(p.band_layers == 15);
+    REQUIRE(p.exterior_only);
+    // 18 layers (1.2x the limit) is still clamped; 19 (over 1.25x) cannot fit
+    // and stays 2D without a build.
+    REQUIRE(plan_still_bands(18 * 90909, 0, 1000000, 0.2f).band_layers == 15);
+    p = plan_still_bands(19 * 90909 + 10, 0, 1000000, 0.2f);
     REQUIRE(p.band_layers == 1);
     REQUIRE_FALSE(p.exterior_only);
+    // A clamped build that still lands over the cap goes to 2D.
+    REQUIRE(band_layers_after_build(1000001, 1000000, 15, 0.2f) == 0);
 }
 
 TEST_CASE("the still band limit is a height, so thin layers get more of them",
@@ -194,7 +203,7 @@ TEST_CASE("the still band limit is a height, so thin layers get more of them",
     REQUIRE(max_still_band_layers(5.0f) == 1);
 
     // The same 20-layer plan (2M segments, 22M triangles over a 1.1M cap) fits
-    // at 0.1 mm (2.0 mm bands) and not at 0.2 mm (4.0 mm).
+    // at 0.1 mm (2.0 mm bands) and not at 0.2 mm (4.0 mm, past the slack).
     REQUIRE(plan_still_bands(2000000, 0, 1100000, 0.1f).band_layers == 20);
     REQUIRE_FALSE(plan_still_bands(2000000, 0, 1100000, 0.2f).exterior_only);
 }

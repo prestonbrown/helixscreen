@@ -169,18 +169,30 @@ inline int max_still_band_layers(float layer_height_mm) {
     return layers < 1 ? 1 : layers;
 }
 
+/// How far past kMaxStillBandHeightMm a still plan may reach and still be
+/// built at the limit. The plan counts every segment at its full triangle
+/// cost, but simplification merges some, so a build lands under its estimate
+/// (a 36 MB voronoi vase: 292k built against 324k planned). A plan within
+/// this share over the limit is clamped to it and the built count decides;
+/// one further over could not fit, so it goes to 2D without a build.
+constexpr int kStillEstimateSlackPercent = 25;
+
 /// Band plan for a still that the GPU triangle cap refused at full layer
-/// resolution: the same banding as the moving mesh, sized to the cap, as long
-/// as its bands stay within kMaxStillBandHeightMm. The still draws its
+/// resolution: the same banding as the moving mesh, sized to the cap, with
+/// bands no taller than kMaxStillBandHeightMm. The still draws its
 /// `ribbon_segments` outer walls as wall ribbons, which is what lets it keep
 /// thin bands, or none, where tubes would need deep ones. A plan that is not
 /// exterior_only means no 3D still fits and the viewer stays 2D.
 inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
                                  size_t max_triangles, float layer_height_mm,
                                  size_t ribbon_segments = 0) {
-    const BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles, ribbon_segments);
-    if (p.band_layers > max_still_band_layers(layer_height_mm)) {
-        return {1, false, false};
+    BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles, ribbon_segments);
+    const int limit = max_still_band_layers(layer_height_mm);
+    if (p.band_layers > limit) {
+        if (p.band_layers * 100 > limit * (100 + kStillEstimateSlackPercent)) {
+            return {1, false, false};
+        }
+        p.band_layers = limit;
     }
     return p;
 }

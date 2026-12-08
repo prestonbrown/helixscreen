@@ -414,7 +414,11 @@ layers high, under a pixel at fit zoom for n = 2 (the Eiffel Tower test print).
 Bands may grow to 3 mm tall (`kMaxStillBandHeightMm`: 15 layers of 0.2 mm, 30 of
 0.1 mm, 10 of 0.3 mm). A height, not a layer count, because the steps are what reads
 at fit zoom: at 6 bands of 0.2 mm a tall lattice model still reads, at 17 or more it
-turns into stacked blocks. Past the limit the viewer stays 2D.
+turns into stacked blocks. A plan up to 25% past the limit is built at the limit, since
+the estimate runs high, and the built triangle count decides; further past it, or a build
+still over the cap, the viewer stays 2D. Outer walls in a capped still are flat wall
+ribbons (2 triangles a segment, `GeometryBuilder::set_wall_ribbons`), so the same cap
+holds them in thinner bands than tubes.
 
 ## nanovg: why it is unusable
 
