@@ -198,7 +198,7 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
 
     // Decided once, now that the context is current so GL_RENDERER and GL_VERSION are
     // valid: how triangle draws are split, and whether this driver may draw at all. Mesa
-    // panfrost before 24.2 dereferences NULL inside glDrawArrays when a draw's varying
+    // panfrost before 25.0 dereferences NULL inside glDrawArrays when a draw's varying
     // buffer cannot be allocated (#966, #1084, #1085), which the glGetError() guard cannot
     // catch, so with draws unbounded such a driver is refused before the first one.
     if (!gpu_checked_) {

@@ -542,7 +542,8 @@ class GCodeGLESRenderer {
 
     // ====== GPU crash fallback (issues #966 / #1084 / #1085) ======
     bool gpu_checked_ = false;       // GL_RENDERER denylist evaluated once per session
-    BoundedDrawBatch draw_batch_;    // Worker thread: splits triangle draws per gl_draw_bounds()
+    BoundedDrawBatch draw_batch_;    // Worker thread: draws split at kMaxDrawVertices, flushed by
+                                     // kFlushEveryVertices
     bool gpu_guard_armed_ = false;   // Crash-loop guard file written before first GPU draw
     bool gpu_guard_cleared_ = false; // Guard file removed after first successful frame
 

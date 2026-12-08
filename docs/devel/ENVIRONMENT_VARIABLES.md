@@ -1047,7 +1047,7 @@ HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 
 ### `HELIX_GPU_DENYLIST`
 
-Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 24.2 with its draws
+Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 25.0 with its draws
 unbounded (`HELIX_GPU_DRAW_CHUNKS=off`). A device-test diagnostic, never a setting: that driver
 crashes the process when a draw's varying allocation fails (issues #966, #1084, #1085).
 
@@ -1065,7 +1065,7 @@ that key between runs. Neither variable is an env-file key: set them on the comm
 hand-started `--test` run, which keeps the run off the printer's shared config.
 
 ```bash
-# The unbounded crash path on panfrost before Mesa 24.2
+# The unbounded crash path on panfrost before Mesa 25.0
 HELIX_GPU_DRAW_CHUNKS=off HELIX_GPU_DENYLIST=off HELIX_GCODE_MODE=3D ./bin/helix-screen --test -vv
 ```
 
@@ -1080,11 +1080,11 @@ device the allocation that crashes Mesa panfrost. A diagnostic, never a setting.
 | **Default** | Unset |
 | **File** | `include/gcode_draw_batch.h#for_each_draw_chunk` |
 
-By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes once
-`kFlushEveryVertices` (1048576) have been submitted. Mesa panfrost allocates a draw's varyings as one
+By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes before
+a batch would pass `kFlushEveryVertices` (1048576) vertices. Mesa panfrost allocates a draw's varyings as one
 buffer sized by its vertex count and keeps it until the batch is submitted, so the caps bound that
 memory. Only the exact string `off` switches them off, and the renderer logs which it uses. With
-them off, panfrost before Mesa 24.2 is refused (see `HELIX_GPU_DENYLIST`).
+them off, panfrost before Mesa 25.0 is refused (see `HELIX_GPU_DENYLIST`).
 
 ### `HELIX_FORCE_GCODE_MEMORY_FAIL`
 
