@@ -82,6 +82,25 @@ TEST_CASE("gl_renderer_is_denylisted does not match bare Mali without Panfrost",
     REQUIRE_FALSE(gl_renderer_is_denylisted("Mali-G52"));
 }
 
+TEST_CASE("HELIX_GPU_DENYLIST=off lets a denylisted GPU through, and nothing else does",
+          "[gcode][gl_fallback]") {
+    using helix::gcode::gl_renderer_is_refused;
+    using helix::gcode::gpu_denylist_disabled;
+
+    // Unset keeps the denylist.
+    REQUIRE(gl_renderer_is_refused("Mali-G31 (Panfrost)", nullptr));
+    // Only the exact "off" switches it off; a near miss must not.
+    REQUIRE_FALSE(gl_renderer_is_refused("Mali-G31 (Panfrost)", "off"));
+    for (const char* near : {"", "OFF", "0", "false", "off ", "of"}) {
+        CAPTURE(near);
+        REQUIRE_FALSE(gpu_denylist_disabled(near));
+        REQUIRE(gl_renderer_is_refused("Mali-G52 (Panfrost)", near));
+    }
+    // A GPU off the denylist is never refused, whatever the variable says.
+    REQUIRE_FALSE(gl_renderer_is_refused("V3D 4.2", nullptr));
+    REQUIRE_FALSE(gl_renderer_is_refused("V3D 4.2", "off"));
+}
+
 // ---------------------------------------------------------------------------
 // Software-renderer refusal: the EGL presentation rung must not accept llvmpipe
 //

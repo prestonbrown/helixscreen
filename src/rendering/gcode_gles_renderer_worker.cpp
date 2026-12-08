@@ -4,6 +4,8 @@
 #include "gcode_gles_renderer_internal.h"
 #include "system/telemetry_manager.h"
 
+#include <cstdlib>
+
 #ifdef ENABLE_GLES_3D
 
 namespace helix {
@@ -202,7 +204,14 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
         spdlog::info("[GCode GLES] GL_RENDERER: {}", renderer ? renderer : "(null)");
         helix::telemetry_context::set_gl_renderer(renderer);
-        if (gl_renderer_is_denylisted(renderer)) {
+        const char* denylist_env = std::getenv(kGpuDenylistEnv);
+        if (gl_renderer_is_denylisted(renderer) && gpu_denylist_disabled(denylist_env)) {
+            spdlog::warn("[GCode GLES] {}=off: GPU '{}' is denylisted but drawing 3D anyway. "
+                         "Mesa panfrost before 24.2 crashes the process when a draw's GPU "
+                         "allocation fails; diagnostic use only",
+                         kGpuDenylistEnv, renderer ? renderer : "(null)");
+        }
+        if (gl_renderer_is_refused(renderer, denylist_env)) {
             spdlog::error("[GCode GLES] GPU '{}' is denylisted (known to fault inside the driver) "
                           "— disabling GPU rendering, falling back to 2D",
                           renderer ? renderer : "(null)");

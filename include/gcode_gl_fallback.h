@@ -91,6 +91,23 @@ inline bool gl_renderer_is_denylisted(const char* renderer) {
     return gl_renderer_matches(renderer, kDenylist, sizeof(kDenylist) / sizeof(kDenylist[0]));
 }
 
+/// Environment variable that switches the GL_RENDERER denylist off for a device test.
+constexpr const char* kGpuDenylistEnv = "HELIX_GPU_DENYLIST";
+
+/// Whether the value of kGpuDenylistEnv switches the denylist off. Only the exact
+/// string "off" does; unset, empty or any other value keeps it on, so a typo never
+/// sends a denylisted GPU down the path that crashed it.
+inline bool gpu_denylist_disabled(const char* env_value) {
+    return env_value != nullptr && std::string(env_value) == "off";
+}
+
+/// Decide whether the 3D renderer refuses @p renderer before its first draw:
+/// gl_renderer_is_denylisted(), unless @p env_value (kGpuDenylistEnv) switches
+/// the denylist off.
+inline bool gl_renderer_is_refused(const char* renderer, const char* env_value) {
+    return gl_renderer_is_denylisted(renderer) && !gpu_denylist_disabled(env_value);
+}
+
 /// Triangle budget a GPU can draw per frame in the 3D gcode preview without
 /// tripping the kernel's GPU hang check.
 ///

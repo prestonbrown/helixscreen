@@ -1045,6 +1045,28 @@ that works everywhere), not to Auto; unset is the only path to Auto.
 HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 ```
 
+### `HELIX_GPU_DENYLIST`
+
+Switch off the GL_RENDERER denylist that keeps the 3D G-code preview off known-bad GPUs, for a
+device test of the 3D path on one of them. A diagnostic, never a setting: on Mesa panfrost
+before 24.2 a draw whose GPU allocation fails crashes the process (issues #966, #1084, #1085).
+
+| Property | Value |
+|----------|-------|
+| **Values** | `off` (draw 3D on a denylisted GPU), unset (denylist applies) |
+| **Default** | Unset |
+| **File** | `include/gcode_gl_fallback.h#gl_renderer_is_refused` |
+
+Only the exact string `off` switches it off; any other value keeps the denylist. When it lets a
+denylisted GPU through, the renderer logs a `[GCode GLES] HELIX_GPU_DENYLIST=off` warning naming
+the GPU. It does not lift `/display/gpu_3d_blocked`, which the crash-loop breaker sets after a
+crash inside the driver; pair it with `HELIX_GCODE_MODE=3D` and clear that key between runs.
+It is not an env-file key: set it on the command line of a hand-started run.
+
+```bash
+HELIX_GPU_DENYLIST=off HELIX_GCODE_MODE=3D ./bin/helix-screen -vv
+```
+
 ### `HELIX_FORCE_GCODE_MEMORY_FAIL`
 
 Force the G-code memory safety check to fail, simulating a memory-constrained device like AD5M. Useful for testing thumbnail fallback behavior without deploying to embedded hardware.
