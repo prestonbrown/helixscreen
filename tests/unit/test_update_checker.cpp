@@ -3870,12 +3870,13 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     StalledHttpServer server;
     arm_stalled_download(checker, server);
 
-    // Reproduce the reported trap. cancel_download() only sets a flag that the
-    // worker reads after downloadFile() returns, and
-    // UpdatesSettingsOverlay::hide_update_download_modal() immediately resets the
-    // status to Idle. The enum now says "nothing is happening" while the worker
-    // is still inside an hour-long blocking call.
-    checker.cancel_download();
+    // The trap: UpdatesSettingsOverlay::hide_update_download_modal() resets the
+    // status to Idle at once, while the worker is still inside its blocking
+    // transfer. The enum then says "nothing is happening" and only the worker's
+    // own liveness tells the truth. A real Cancel ends the transfer within about
+    // a second, which a loaded host can outlast before start_download() runs, so
+    // the transfer is left running here and the worker stays parked for as long
+    // as the case needs it.
     checker.report_download_status(UpdateChecker::DownloadStatus::Idle, 0, "");
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     REQUIRE(checker.download_in_flight()); // the enum lies; worker liveness does not
