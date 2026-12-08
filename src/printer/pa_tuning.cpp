@@ -269,6 +269,20 @@ std::string generate_test_gcode(const TestPrintParams& p) {
     return out;
 }
 
+std::vector<shape::Box> tower_shape(const TestPrintParams& p) {
+    const TowerGeometry& g = p.geometry;
+    const float w = static_cast<float>(line_width(p));
+    const float cx = (p.bed_x_min + p.bed_x_max) / 2.0f;
+    const float cy = (p.bed_y_min + p.bed_y_max) / 2.0f;
+    const float outer = g.size_mm / 2.0f;
+    std::vector<shape::Box> boxes;
+    shape::add_square_ring(boxes, cx, cy, outer, outer - static_cast<float>(g.perimeters) * w, 0.0f,
+                           layer_z(g, layer_count(g, p.bands)));
+    shape::add_square_ring(boxes, cx, cy, outer + static_cast<float>(kBrimLoops) * w, outer, 0.0f,
+                           g.first_layer_mm);
+    return boxes;
+}
+
 TuningSession::TuningSession(SendK send)
     : tuning::BandedSession(std::move(send), tuning::ValueRules{clamp_k, true}) {}
 

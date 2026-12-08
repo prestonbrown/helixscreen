@@ -25,6 +25,7 @@
 #include "max_flow.h"
 #include "nozzle_size.h"
 #include "pa_tower_start.h"
+#include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
@@ -418,7 +419,10 @@ void FirstLayerCoachOverlay::begin_upload() {
     refresh_map();
     refresh_running();
 
-    const std::string gcode = helix::coach::generate_gcode(params, *layout);
+    const auto spool = helix::get_material_for_tool(params.tool);
+    const std::string gcode = helix::thumbs::with_thumbnails(
+        helix::coach::generate_gcode(params, *layout), helix::coach::strips_shape(params, *layout),
+        spool ? std::optional<uint32_t>(spool->color_rgb) : std::nullopt);
     const std::string file = helix::coach::upload_filename();
     spdlog::info("[{}] Uploading {} ({} bytes): {} strips from {} um, step {} um", get_name(), file,
                  gcode.size(), run_pass_.relative_microns.size(), start, run_pass_.step_microns);

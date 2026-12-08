@@ -680,8 +680,8 @@ never a guess:
   extrusion as its polygon (`label`), else `none`.
 - `layers.index`: the layer index sidecar below, gcodes-relative.
 - `thumbnail`: set when the analyzer published one because Moonraker's metadata
-  had none: the largest PNG embedded in the file, else a top-down render of the
-  print. It is written where Moonraker keeps thumbnails
+  had none: the largest PNG embedded in the file, else a shaded isometric view
+  of the print, in each tool's color on a transparent background. It is written where Moonraker keeps thumbnails
   (`<dir>/.thumbs/<name>-300x300.png`) and added to the file's metadata, so
   every client shows it.
 
