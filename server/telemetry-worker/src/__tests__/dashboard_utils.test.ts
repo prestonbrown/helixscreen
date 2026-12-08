@@ -17,6 +17,8 @@ import { barChartHeight, dimmed, seriesColor, todayUtc, trimPartialDays } from '
 const rows = (names: string[]) => names.map((name, i) => ({ name, count: i + 1 }))
 const LIVE = ['1.1.0-beta.9', '1.1.0-beta.8', '1.0.5', '1.0.4', '1.0.0', '0.99.118', '0.99.30']
 
+import { groupByArea, reachCell, MIN_ELIGIBLE } from '../../../analytics-dashboard/src/utils/usage'
+
 describe('groupVersions', () => {
   it('collapses betas of an absent release and old lines', () => {
     const out = groupVersions(rows(LIVE), new Set())
@@ -541,5 +543,34 @@ describe('overview headline', () => {
     }
     expect(needsAttention(report).map((x) => x.title)).toEqual(['alert small', 'issue big', 'issue small'])
     expect(needsAttention(null)).toEqual([])
+  })
+})
+
+describe('usage page', () => {
+  const row = (key: string, area: string) => ({ key, area, label: key, devices: 1, uses: 1, eligible: 10, reach: 0.1, prev_reach: null, uses_per_device: 1 })
+
+  it('groups consecutive features by area in the order sent', () => {
+    const groups = groupByArea([row('a', 'Calibration'), row('b', 'Calibration'), row('c', 'Filament'), row('d', 'Other')])
+    expect(groups.map((g) => [g.area, g.rows.map((r) => r.key)])).toEqual([
+      ['Calibration', ['a', 'b']],
+      ['Filament', ['c']],
+      ['Other', ['d']],
+    ])
+  })
+
+  it('reads a reach cell, greyed under the eligible floor and blank with nobody eligible', () => {
+    const split = {
+      groups: [
+        { name: 'rpi', eligible: 40 },
+        { name: 'k1', eligible: MIN_ELIGIBLE - 1 },
+        { name: 'ad5x', eligible: MIN_ELIGIBLE },
+      ],
+      devices: { pa_tower_started: { rpi: 10, k1: 3, ad5x: 5 } },
+    }
+    expect(reachCell(split, 'pa_tower_started', 'rpi')).toEqual({ text: '25%', muted: false, strength: 0.25 })
+    expect(reachCell(split, 'pa_tower_started', 'k1')).toEqual({ text: '33%', muted: true, strength: 0 })
+    expect(reachCell(split, 'pa_tower_started', 'ad5x')).toEqual({ text: '50%', muted: false, strength: 0.5 })
+    expect(reachCell(split, 'theme_saved', 'rpi')).toEqual({ text: '0%', muted: false, strength: 0 })
+    expect(reachCell(split, 'pa_tower_started', 'none')).toEqual({ text: '-', muted: true, strength: 0 })
   })
 })

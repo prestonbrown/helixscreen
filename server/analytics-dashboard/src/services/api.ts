@@ -7,6 +7,8 @@ import type { WeeklyReport } from '../../../telemetry-worker/src/loop/report'
 import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
 import type { CompareView } from '../../../telemetry-worker/src/release_sample'
 import type { LoopHistory } from '../../../telemetry-worker/src/loop/state'
+import type { FeatureReport, SplitReport, TimeReport } from '../../../telemetry-worker/src/usage'
+import type { UsageSplit } from '../../../telemetry-worker/src/queries'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
 import { withNotApplicable, type WireNotApplicable } from '@/utils/notApplicable'
 
@@ -166,7 +168,6 @@ export interface HardwareData {
 export interface EngagementData extends DeltaEra {
   avg_session_sec: number | null
   panel_time: { panel: string; total_time_sec: number }[]
-  panel_visits: { panel: string; total_visits: number }[]
   session_duration_trend: { date: string; avg_session_sec: number }[]
   themes: { name: string; count: number }[]
   dark_vs_light: { name: string; count: number }[]
@@ -175,16 +176,14 @@ export interface EngagementData extends DeltaEra {
   widget_placement: { widget: string; devices: number }[]
   widget_interactions: { widget: string; interactions: number }[]
   overlay_visits: { overlay: string; total_visits: number }[]
-  /** Awake seconds by what was on screen, and the idle share of all reported time. */
-  screen_time?: {
-    panels: { panel: string; awake_sec: number }[]
-    overlays: { overlay: string; on_top_sec: number }[]
-    idle_sec: number
-    window_sec: number
-  }
-  modal_opens?: { modal: string; opens: number; devices: number }[]
-  feature_actions?: { action: string; uses: number; devices: number }[]
 }
+
+export interface UsageFeaturesData extends DeltaEra, FeatureReport {
+  modal_opens: { modal: string; opens: number; devices: number }[]
+  split: (SplitReport & { by: UsageSplit }) | null
+}
+
+export interface UsageTimeData extends DeltaEra, TimeReport {}
 
 export interface ReliabilityData extends DeltaEra {
   uptime_trend: { date: string; avg_uptime_pct: number }[]
@@ -259,11 +258,9 @@ export interface FeaturesData extends DeltaEra {
 }
 
 export interface UxInsightsData extends DeltaEra {
-  avg_session_sec: number | null
   most_visited_panel: string
   least_visited_panel: string
   settings_change_rate_per_device_per_week: number
-  panel_time: { panel: string; total_time_sec: number }[]
   panel_visits: { panel: string; total_visits: number; visits_per_device: number }[]
   settings_changes: { setting: string; change_count: number }[]
   settings_defaults: { setting: string; pct_changed: number; devices_changed: number }[]
@@ -412,6 +409,14 @@ export const api = {
 
   getFeatures(queryString: string): Promise<FeaturesData> {
     return apiFetch(`/v1/dashboard/features?${queryString}`)
+  },
+
+  getUsageFeatures(queryString: string): Promise<UsageFeaturesData> {
+    return apiFetch(`/v1/dashboard/usage/features?${queryString}`)
+  },
+
+  getUsageTime(queryString: string): Promise<UsageTimeData> {
+    return apiFetch(`/v1/dashboard/usage/time?${queryString}`)
   },
 
   getUxInsights(queryString: string): Promise<UxInsightsData> {

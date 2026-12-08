@@ -1053,7 +1053,7 @@ export default {
         // GET /v1/dashboard/engagement
         if (url.pathname === "/v1/dashboard/engagement") {
           const queries = engagementQueries(days, filters);
-          const [panelTimeRes, panelVisitsRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes, panelAwakeRes, overlayOnTopRes, idleRes, modalOpensRes, featureActionsRes] =
+          const [panelTimeRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes] =
             await Promise.all(queries.map((q) => executeQuery(queryConfig, q)));
           const deltaEraDevices = deltaEraCount(deltaEraRes);
           const avgSession = avgSessionRes as { data: Array<{ avg_session_sec: number }> };
@@ -1064,7 +1064,6 @@ export default {
           };
 
           const panelTimeData = panelTimeRes as { data: Array<{ panel: string; total_time_sec: number }> };
-          const panelVisitsData = panelVisitsRes as { data: Array<{ panel: string; total_visits: number }> };
           const sessionTrendData = sessionTrendRes as { data: Array<{ date: string; avg_session_sec: number }> };
           const brightnessData = brightnessRes as { data: Array<{ p25: number; p50: number; p75: number }> };
           const brightnessRow = brightnessData.data?.[0] ?? { p25: 0, p50: 0, p75: 0 };
@@ -1095,10 +1094,6 @@ export default {
               panel: r.panel,
               total_time_sec: r.total_time_sec,
             })),
-            panel_visits: (panelVisitsData.data ?? []).map((r) => ({
-              panel: r.panel,
-              total_visits: r.total_visits,
-            })),
             session_duration_trend: (sessionTrendData.data ?? []).map((r) => ({
               date: r.date,
               avg_session_sec: r.avg_session_sec,
@@ -1123,26 +1118,6 @@ export default {
               overlay: r.overlay,
               total_visits: r.total_visits,
             })),
-            screen_time: {
-              panels: rowsOf<{ panel: string; awake_sec: number }>(panelAwakeRes).map((r) => ({
-                panel: r.panel,
-                awake_sec: num(r.awake_sec),
-              })),
-              overlays: rowsOf<{ overlay: string; on_top_sec: number }>(overlayOnTopRes).map((r) => ({
-                overlay: r.overlay,
-                on_top_sec: num(r.on_top_sec),
-              })),
-              idle_sec: num(rowsOf<{ idle_sec: number }>(idleRes)[0]?.idle_sec),
-              window_sec: num(rowsOf<{ window_sec: number }>(idleRes)[0]?.window_sec),
-            },
-            modal_opens: rowsOf<{ modal: string; opens: number; devices: number }>(modalOpensRes).map((r) => ({
-              modal: r.modal,
-              opens: num(r.opens),
-              devices: num(r.devices),
-            })),
-            feature_actions: rowsOf<{ action: string; uses: number; devices: number }>(featureActionsRes).map(
-              (r) => ({ action: r.action, uses: num(r.uses), devices: num(r.devices) }),
-            ),
           });
         }
 
@@ -1577,17 +1552,14 @@ export default {
         // GET /v1/dashboard/ux
         if (url.pathname === "/v1/dashboard/ux") {
           const queries = uxInsightsQueries(days, filters);
-          const [panelTimeRes, panelVisitRes, settingsFreqRes, settingsDefaultsRes,
-                 totalDevicesRes, avgSessionRes, changeRateRes, deltaEraRes] =
+          const [panelVisitRes, settingsFreqRes, settingsDefaultsRes, totalDevicesRes, changeRateRes, deltaEraRes] =
             await Promise.all(queries.map((q) => executeQuery(queryConfig, q)));
           const deltaEraDevices = deltaEraCount(deltaEraRes);
 
-          const panelTime = panelTimeRes as { data: Array<{ panel: string; total_time_sec: number }> };
           const panelVisits = panelVisitRes as { data: Array<{ panel: string; total_visits: number; devices: number }> };
           const settingsFreq = settingsFreqRes as { data: Array<{ setting: string; change_count: number }> };
           const settingsDefaults = settingsDefaultsRes as { data: Array<{ setting: string; devices_changed: number }> };
           const totalDevices = totalDevicesRes as { data: Array<{ total_devices: number }> };
-          const avgSession = avgSessionRes as { data: Array<{ avg_session_sec: number }> };
           const changeRate = changeRateRes as { data: Array<{ total_changes: number; devices: number }> };
 
           const total = totalDevices.data?.[0]?.total_devices ?? 0;
@@ -1599,12 +1571,10 @@ export default {
 
           return json({
             ...deltaEraFields("ux", deltaEraDevices, filters),
-            avg_session_sec: deltaValue(deltaEraDevices, avgSession.data?.[0]?.avg_session_sec),
             most_visited_panel: mostVisited,
             least_visited_panel: leastVisited,
             settings_change_rate_per_device_per_week:
               cr.devices > 0 ? (cr.total_changes / cr.devices) * (7 / Math.max(days, 1)) : 0,
-            panel_time: (panelTime.data ?? []).map(r => ({ panel: r.panel, total_time_sec: r.total_time_sec })),
             panel_visits: (panelVisits.data ?? []).map(r => ({
               panel: r.panel, total_visits: r.total_visits, visits_per_device: r.devices > 0 ? r.total_visits / r.devices : 0,
             })),

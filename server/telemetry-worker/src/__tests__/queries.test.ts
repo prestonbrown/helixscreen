@@ -459,7 +459,7 @@ describe("queries over delta kinds", () => {
   });
 
   it("average session length over boots, not over rows", () => {
-    const sql = engagementQueries(30)[2];
+    const sql = engagementQueries(30)[1];
     expect(sql).toContain("count(DISTINCT boot_id)");
     expect(sql).toContain("sum((session_duration_sec) * delta_weight)");
     // One row per snapshot: the per-panel rows of one snapshot carry the same duration.

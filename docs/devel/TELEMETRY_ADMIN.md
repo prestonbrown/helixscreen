@@ -164,7 +164,7 @@ Seven tabs, each built around one question. Health is the home tab.
 | **Stability** (`/stability`) | What crashes and errors, and where? | Crash clusters (signal, fault code, version, board), crash rate by version and platform, error codes by version, memory warnings by platform, connection stability, recent crashes, display anomalies |
 | **Performance** (`/performance`) | Is the UI fast enough on each platform? | Frame time p50 and p95 trend, drop rate by platform, p95 frame time and RSS per platform and version, jankiest panels per platform, RSS trend |
 | **Fleet** (`/fleet`) | Who runs it, on what? | Platforms, boards, install sources and host mods, printer models, kinematics, MCUs, AMS backends, host RAM, capabilities, CDN fleet, daily actives, weekly retention cohorts over 90 days |
-| **Usage** (`/usage`) | What do people use and change? | Panels, overlays and widgets per device, settings changed from default, configured features, themes and locales |
+| **Usage** (`/usage`) | Where does time go, and what do people use? | Share of reported time by screen, idle and unattributed; each counted feature's reach among eligible devices, grouped by area, with the change against the period before (greyed under 10 eligible devices) and a list of features nobody used; dialog opens; the coach and job queue funnels; reach by platform or printer model; then panels, overlays and widgets per device, settings, configured features, themes and locales |
 | **Prints** (`/prints`) | Do prints succeed, and with what? | Success rate trend, success by model, version and material set, multi-material share, slicer, thumbnails, print source |
 
 Old routes redirect to the tab that holds their content and keep their query

@@ -789,48 +789,36 @@ export function engagementQueries(days: number, filters?: FilterParams): string[
   return [
     // 0: Panel time (exclude "home")
     `SELECT panel_name as panel, ${wSum("time_sec", DELTA_WEIGHT)} as total_time_sec FROM (${panels}) WHERE ${shownPanel} GROUP BY panel ORDER BY total_time_sec DESC`,
-    // 1: Panel visits (exclude "home")
-    `SELECT panel_name as panel, ${wSum("visits", DELTA_WEIGHT)} as total_visits FROM (${panels}) WHERE ${shownPanel} GROUP BY panel ORDER BY total_visits DESC`,
-    // 2: Session duration trend: per-boot average of the time each boot reported that day
+    // 1: Session duration trend: per-boot average of the time each boot reported that day
     `SELECT
       toDate(${WRITTEN_AT}) as date,
       ${perBootAvg("session_duration_sec")} as avg_session_sec
     FROM (${snapshots})
     GROUP BY date
     ORDER BY date`,
-    // 3: Theme distribution (deduplicated by device_id)
+    // 2: Theme distribution (deduplicated by device_id)
     settingsDistribution("theme_name"),
-    // 4: Locale distribution (deduplicated by device_id)
+    // 3: Locale distribution (deduplicated by device_id)
     settingsDistribution("locale"),
-    // 5: Brightness quantiles
+    // 4: Brightness quantiles
     `SELECT
       quantileExactWeighted(0.25)(${brightness}, _sample_interval) as p25,
       quantileExactWeighted(0.5)(${brightness}, _sample_interval) as p50,
       quantileExactWeighted(0.75)(${brightness}, _sample_interval) as p75
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_snapshot'${settingsF}`,
-    // 6: Dark vs Light mode distribution (deduplicated by device_id)
+    // 5: Dark vs Light mode distribution (deduplicated by device_id)
     settingsDistribution("theme"),
-    // 7: Widget placement (unique per device)
+    // 6: Widget placement (unique per device)
     `SELECT ${widgetPlacement("widget_id")} as widget, count(DISTINCT ${widgetPlacement("device_id")}) as devices FROM ${dataset} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'widget_placement' AND ${widgetPlacement("widget_id")} != ''${filterFor("widget_placement", filters)} GROUP BY widget ORDER BY devices DESC`,
-    // 8: Widget interactions
+    // 7: Widget interactions
     `SELECT widget_id as widget, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as interactions FROM (${deltaSource("widget_interaction", ["widget_id"], days, filters)}) WHERE widget_id != '' GROUP BY widget ORDER BY interactions DESC`,
-    // 9: Overlay visits
+    // 8: Overlay visits
     `SELECT overlay_name as overlay, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as total_visits FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' GROUP BY overlay ORDER BY total_visits DESC`,
-    // 10: Avg session duration over the whole window
+    // 9: Avg session duration over the whole window
     `SELECT ${perBootAvg("session_duration_sec")} as avg_session_sec FROM (${snapshots})`,
-    // 11: Devices on a delta-era client
+    // 10: Devices on a delta-era client
     deltaEraDevices(ENDPOINT_DELTA_KINDS.engagement, days, filters),
-    // 12: Awake time with each main panel showing and nothing on top (home included)
-    `SELECT panel_name as panel, ${wSum("active_sec", DELTA_WEIGHT)} as awake_sec FROM (${panels}) WHERE panel_name != '' GROUP BY panel HAVING awake_sec > 0 ORDER BY awake_sec DESC`,
-    // 13: Awake time with each overlay on top
-    `SELECT overlay_name as overlay, ${wSum("time_sec", DELTA_WEIGHT)} as on_top_sec FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' GROUP BY overlay HAVING on_top_sec > 0 ORDER BY on_top_sec DESC`,
-    // 14: Idle and reported time over every window, so idle is a share of the whole
-    `SELECT ${wSum("screen_idle_sec", DELTA_WEIGHT)} as idle_sec, ${wSum("session_duration_sec", DELTA_WEIGHT)} as window_sec FROM (${snapshots})`,
-    // 15: Modal opens, and the devices that opened each
-    `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`,
-    // 16: Feature actions: uses, and the devices that used each
-    `SELECT action, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as uses, count(DISTINCT device_id) as devices FROM (${deltaSource("feature_action", ["action"], days, filters)}) WHERE action != '' GROUP BY action ORDER BY devices DESC, uses DESC`,
   ];
 }
 
@@ -1122,42 +1110,33 @@ export function uxInsightsQueries(days: number, filters?: FilterParams): string[
   const panels = deltaSource("panel_usage", ["panel_name"], days, filters);
   const shownPanel = "panel_name != '' AND panel_name != 'home'";
   return [
-    // 0: Panel time distribution
-    `SELECT panel_name as panel, ${wSum("time_sec", DELTA_WEIGHT)} as total_time_sec
-    FROM (${panels})
-    WHERE ${shownPanel}
-    GROUP BY panel
-    ORDER BY total_time_sec DESC`,
-    // 1: Panel visit frequency
+    // 0: Panel visit frequency
     `SELECT panel_name as panel, ${wSum("visits", DELTA_WEIGHT)} as total_visits, count(DISTINCT device_id) as devices
     FROM (${panels})
     WHERE ${shownPanel}
     GROUP BY panel
     ORDER BY total_visits DESC`,
-    // 2: Settings change frequency
+    // 1: Settings change frequency
     `SELECT ${setting} as setting, ${wCount()} as change_count
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change' AND ${setting} != ''${changeF}
     GROUP BY setting
     ORDER BY change_count DESC`,
-    // 3: Settings defaults (devices that changed each setting)
+    // 2: Settings defaults (devices that changed each setting)
     `SELECT ${setting} as setting, count(DISTINCT ${settingsChange("device_id")}) as devices_changed
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change' AND ${setting} != ''${changeF}
     GROUP BY setting
     ORDER BY devices_changed DESC`,
-    // 4: Total devices for normalization
+    // 3: Total devices for normalization
     `SELECT count(DISTINCT ${session("device_id")}) as total_devices
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'session'${filterFor("session", filters)}`,
-    // 5: Avg session duration: per-boot average
-    `SELECT ${perBootAvg("session_duration_sec")} as avg_session_sec
-    FROM (${deltaSource("panel_usage", [], days, filters)})`,
-    // 6: Settings change rate
+    // 4: Settings change rate
     `SELECT ${wCount()} as total_changes, count(DISTINCT ${settingsChange("device_id")}) as devices
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change'${changeF}`,
-    // 7: Devices on a delta-era client
+    // 5: Devices on a delta-era client
     deltaEraDevices(ENDPOINT_DELTA_KINDS.ux, days, filters),
   ];
 }
