@@ -15,6 +15,7 @@
 #include "json_utils.h"
 #include "printer_state.h" // For KlippyState enum
 #include "state/subject_macros.h"
+#include "system/telemetry_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -291,6 +292,9 @@ bool PrinterNetworkState::set_klippy_state_internal(KlippyState state) {
     int state_int = static_cast<int>(state);
     const bool first_report = !klippy_state_reported_;
     klippy_state_reported_ = true;
+    // Before the unchanged check: the subject's placeholder is SHUTDOWN, so a first report of
+    // SHUTDOWN is no change but still the first state heard.
+    helix::telemetry_context::klippy_state_int.store(state_int, std::memory_order_relaxed);
     if (lv_subject_get_int(&klippy_state_) == state_int) {
         // The subject's placeholder is SHUTDOWN, so a printer that really is shut
         // down when first heard from sets no new value. Observers that ignore the
