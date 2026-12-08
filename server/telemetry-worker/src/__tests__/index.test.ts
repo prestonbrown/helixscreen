@@ -1671,6 +1671,26 @@ describe("Dashboard endpoints", () => {
       expect(panelSql).toMatch(/FROM \(\s*SELECT .* GROUP BY \S+, \S+, \S+, \S+\s*\)/s);
     });
 
+    it("engagement reports time by screen, modal opens and feature actions", async () => {
+      mockBySql([
+        ["as delta_era_devices", [{ delta_era_devices: 2 }]],
+        ["as awake_sec", [{ panel: "home", awake_sec: 600 }]],
+        ["as on_top_sec", [{ overlay: "camera_fullscreen", on_top_sec: 900 }]],
+        ["as idle_sec", [{ idle_sec: 1800, window_sec: 3600 }]],
+        ["as opens", [{ modal: "job_queue_modal", opens: 3, devices: 1 }]],
+        ["as uses", [{ action: "coach_run_started", uses: 2, devices: 2 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/engagement");
+      expect(data.screen_time).toEqual({
+        panels: [{ panel: "home", awake_sec: 600 }],
+        overlays: [{ overlay: "camera_fullscreen", on_top_sec: 900 }],
+        idle_sec: 1800,
+        window_sec: 3600,
+      });
+      expect(data.modal_opens).toEqual([{ modal: "job_queue_modal", opens: 3, devices: 1 }]);
+      expect(data.feature_actions).toEqual([{ action: "coach_run_started", uses: 2, devices: 2 }]);
+    });
+
     it("ux insights is null until a schema-3 client reports", async () => {
       mockBySql([
         ["as delta_era_devices", [{ delta_era_devices: 0 }]],

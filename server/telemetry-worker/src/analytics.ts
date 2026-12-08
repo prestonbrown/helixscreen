@@ -87,7 +87,8 @@ function countedItems(
 function panelNames(event: EventRecord): Set<string> {
   const timeMap = (event.panel_time_sec ?? {}) as Record<string, unknown>;
   const visitMap = (event.panel_visits ?? {}) as Record<string, unknown>;
-  return new Set([...Object.keys(timeMap), ...Object.keys(visitMap)]);
+  const activeMap = (event.panel_active_sec ?? {}) as Record<string, unknown>;
+  return new Set([...Object.keys(timeMap), ...Object.keys(visitMap), ...Object.keys(activeMap)]);
 }
 
 /**
@@ -105,10 +106,12 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
       }
       const timeMap = (event.panel_time_sec ?? {}) as Record<string, unknown>;
       const visitMap = (event.panel_visits ?? {}) as Record<string, unknown>;
+      const activeMap = (event.panel_active_sec ?? {}) as Record<string, unknown>;
       return [...names].map((panel) => ({
         panel_name: panel,
         time_sec: timeMap[panel],
         visits: visitMap[panel],
+        active_sec: activeMap[panel],
       }));
     }
 
@@ -118,10 +121,23 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
         ? countedItems(event.widget_interactions, "widget_id")
         : [];
 
-    case "overlay_visit":
-      return panelNames(event).size > 0
-        ? countedItems(event.overlay_visits, "overlay_name")
-        : [];
+    case "overlay_visit": {
+      if (panelNames(event).size === 0) return [];
+      const visitMap = (event.overlay_visits ?? {}) as Record<string, unknown>;
+      const timeMap = (event.overlay_time_sec ?? {}) as Record<string, unknown>;
+      const names = new Set([...Object.keys(visitMap), ...Object.keys(timeMap)]);
+      return [...names].map((overlay_name) => ({
+        overlay_name,
+        count: visitMap[overlay_name],
+        time_sec: timeMap[overlay_name],
+      }));
+    }
+
+    case "modal_open":
+      return panelNames(event).size > 0 ? countedItems(event.modal_opens, "modal_name") : [];
+
+    case "feature_action":
+      return panelNames(event).size > 0 ? countedItems(event.feature_actions, "action") : [];
 
     case "screensaver_usage": {
       const map = (field: string) => (event[field] ?? {}) as Record<string, unknown>;
