@@ -1407,12 +1407,22 @@ TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided st
     builder.set_wall_ribbons(true);
     RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
 
-    // Layer 3 keeps only its outer wall: one strip, two triangles, flagged as a
-    // two-sided outer wall.
+    // Layer 3 keeps only its outer wall: a wall strip and a tread strip, both
+    // flagged as a two-sided outer wall.
     const auto [first, count] = geometry.layer_strip_ranges[3];
-    REQUIRE(count == 1);
+    REQUIRE(count == 2);
     REQUIRE(geometry.strip_is_two_sided(first));
     REQUIRE(geometry.strip_is_outer_wall(first));
+    REQUIRE(geometry.strip_is_two_sided(first + 1));
+
+    // The tread lies flat on the wall's top edge (layer 3's path Z, 0.8 mm),
+    // one bead wide (the segment's 0.4 mm) across the wall.
+    const auto& tread = geometry.strips[first + 1];
+    const glm::vec3 a = geometry.quantization.dequantize_vec3(geometry.vertices[tread[0]].position);
+    const glm::vec3 b = geometry.quantization.dequantize_vec3(geometry.vertices[tread[2]].position);
+    REQUIRE(a.z == Approx(0.8f).margin(0.02f));
+    REQUIRE(b.z == Approx(0.8f).margin(0.02f));
+    REQUIRE(glm::distance(a, b) == Approx(0.4f).margin(0.01f));
 
     // The first printed layer is the footprint and keeps its tubes.
     const auto [first0, count0] = geometry.layer_strip_ranges[0];
@@ -1445,33 +1455,61 @@ TEST_CASE("Geometry Builder: a ribbon band spans the same height as a tube band"
     REQUIRE(lo6 == Approx(hi3).margin(0.02f));
 }
 
-TEST_CASE("Geometry Builder: a connected wall shares its ribbon edges and smooths the corner",
-          "[gcode][geometry][bands][ribbons]") {
-    // One layer above the first: an L-shaped outer wall, two connected segments.
+namespace {
+/// Two connected outer-wall segments on the second layer, turning by `turn_deg`.
+RibbonGeometry ribbon_bend(float turn_deg) {
+    const float t = glm::radians(turn_deg);
+    const glm::vec3 corner{60, 10, 0.4f};
+    const glm::vec3 next = corner + 50.0f * glm::vec3(std::cos(t), std::sin(t), 0.0f);
     ParsedGCodeFile gcode =
         file_of({{0.2f, {extrusion({10, 10, 0.2f}, {60, 10, 0.2f}, FeatureType::OuterWall)}},
                  {0.4f,
-                  {extrusion({10, 10, 0.4f}, {60, 10, 0.4f}, FeatureType::OuterWall),
-                   extrusion({60, 10, 0.4f}, {60, 60, 0.4f}, FeatureType::OuterWall)}}},
-                std::pair{glm::vec3{0, 0, 0}, glm::vec3{100, 100, 4}});
+                  {extrusion({10, 10, 0.4f}, corner, FeatureType::OuterWall),
+                   extrusion(corner, next, FeatureType::OuterWall)}}},
+                std::pair{glm::vec3{0, 0, 0}, glm::vec3{150, 150, 4}});
     GeometryBuilder builder;
     builder.set_band_layers(1, true, /*exterior_only=*/true);
     builder.set_wall_ribbons(true);
-    RibbonGeometry geometry = builder.build(gcode, band_options());
+    return builder.build(gcode, band_options());
+}
 
-    const auto [first, count] = geometry.layer_strip_ranges[1];
-    REQUIRE(count == 2);
-    const auto& a = geometry.strips[first];
-    const auto& b = geometry.strips[first + 1];
-    // Strip order BL, BR, TL, TR: the second starts on the first's end edge.
-    REQUIRE(b[0] == a[1]);
-    REQUIRE(b[2] == a[3]);
+/// The side normal of a wall running along `dir`, octahedral-encoded.
+std::array<int8_t, 2> side_normal(const glm::vec3& dir) {
+    std::array<int8_t, 2> enc{};
+    PackedVertex::encode_normal(glm::normalize(glm::cross(dir, glm::vec3(0, 0, 1))), enc.data());
+    return enc;
+}
+} // namespace
 
-    // The corner's normal is halfway between the two sides.
-    const glm::vec3 side_a = glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1)));
-    const glm::vec3 side_b = glm::normalize(glm::cross(glm::vec3(0, 1, 0), glm::vec3(0, 0, 1)));
-    int8_t expected[2];
-    PackedVertex::encode_normal(glm::normalize(side_a + side_b), expected);
-    REQUIRE(geometry.vertices[a[1]].normal[0] == expected[0]);
-    REQUIRE(geometry.vertices[a[1]].normal[1] == expected[1]);
+TEST_CASE("Geometry Builder: a ribbon smooths a gentle bend and keeps a square corner hard",
+          "[gcode][geometry][bands][ribbons]") {
+    SECTION("a 10 degree bend shares the edge and averages the two sides") {
+        RibbonGeometry geometry = ribbon_bend(10.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4); // wall + tread per segment
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        // Strip order BL, BR, TL, TR: the second wall starts on the first's end edge.
+        REQUIRE(b[0] == a[1]);
+        REQUIRE(b[2] == a[3]);
+        const float t = glm::radians(10.0f);
+        const auto expected =
+            side_normal(glm::vec3(1, 0, 0) + glm::vec3(std::cos(t), std::sin(t), 0));
+        REQUIRE(geometry.vertices[a[1]].normal[0] == expected[0]);
+        REQUIRE(geometry.vertices[a[1]].normal[1] == expected[1]);
+    }
+    SECTION("a 90 degree corner starts a new edge, each side keeping its own normal") {
+        RibbonGeometry geometry = ribbon_bend(90.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4);
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        REQUIRE(b[0] != a[1]);
+        const auto side_a = side_normal(glm::vec3(1, 0, 0));
+        const auto side_b = side_normal(glm::vec3(0, 1, 0));
+        REQUIRE(geometry.vertices[a[1]].normal[0] == side_a[0]);
+        REQUIRE(geometry.vertices[a[1]].normal[1] == side_a[1]);
+        REQUIRE(geometry.vertices[b[0]].normal[0] == side_b[0]);
+        REQUIRE(geometry.vertices[b[0]].normal[1] == side_b[1]);
+    }
 }

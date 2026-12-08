@@ -149,15 +149,16 @@ TEST_CASE("plan_bands costs ribbon walls at the ribbon rate, so they band thinne
           "[gcode][render_schedule][ribbons]") {
     // 36k shell segments as tubes need 4-layer bands under 100k triangles.
     REQUIRE(plan_bands(36000, 0, 100000).band_layers == 4);
-    // The same walls as ribbons are 72k triangles: every layer fits.
-    REQUIRE(plan_bands(36000, 0, 100000, 36000).band_layers == 1);
-    // Half ribbons: 18k * 11 + 18k * 2 = 234k, 3-layer bands.
+    // The same walls as ribbons are 144k triangles: 2-layer bands.
+    REQUIRE(plan_bands(36000, 0, 100000, 36000).band_layers == 2);
+    // Half ribbons: 18k * 11 + 18k * 4 = 270k, 3-layer bands.
     REQUIRE(plan_bands(36000, 0, 100000, 18000).band_layers == 3);
     // More ribbons than shell cannot make the shell cheaper than all-ribbon.
-    REQUIRE(plan_bands(36000, 0, 100000, 90000).band_layers == 1);
-    // A still that tubes would push past 3 mm stays 3D as ribbons.
+    REQUIRE(plan_bands(36000, 0, 100000, 90000).band_layers == 2);
+    // A still that tubes would push past 3 mm stays 3D as ribbons: 8M
+    // triangles over a 1M cap, 8-layer bands.
     REQUIRE_FALSE(plan_still_bands(2000000, 0, 1000000, 0.2f).exterior_only);
-    REQUIRE(plan_still_bands(2000000, 0, 1000000, 0.2f, 2000000).band_layers == 4);
+    REQUIRE(plan_still_bands(2000000, 0, 1000000, 0.2f, 2000000).band_layers == 8);
 }
 
 TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {

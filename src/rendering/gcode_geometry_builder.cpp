@@ -1360,6 +1360,10 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     const int height_layers = band_filter_ ? band_height_layers(segment) : 1;
     const float top_offset = layer_height_mm_ * static_cast<float>(height_layers - 1);
     const float bottom_offset = -layer_height_mm_;
+    // The tread is as wide as the bead, as a tube is.
+    const float width =
+        (segment.width >= 0.1f && segment.width <= 2.0f) ? segment.width : extrusion_width_mm_;
+    const glm::vec3 half_tread = normal * (width * 0.5f);
 
     auto push_vertex = [&](const glm::vec3& pos, const glm::vec3& n) {
         std::array<int8_t, 2> enc{};
@@ -1368,12 +1372,18 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         return static_cast<uint32_t>(geometry.vertices.size() - 1);
     };
 
+    // A gentle bend shares the previous segment's end edge and smooths it; a
+    // corner sharper than kRibbonSmoothAngleDeg starts a new edge so it stays
+    // hard, as the printed corner is.
+    const bool smooth =
+        prev && glm::dot(prev->normal, normal) >= std::cos(glm::radians(kRibbonSmoothAngleDeg));
+
     uint32_t start_bottom;
     uint32_t start_top;
-    if (prev) {
-        // Smooth the shared edge: both segments' sides meet in one normal.
-        const glm::vec3 sum = prev->normal + normal;
-        const glm::vec3 shared = glm::length2(sum) > 1e-6f ? glm::normalize(sum) : normal;
+    uint32_t start_tread_a;
+    uint32_t start_tread_b;
+    if (smooth) {
+        const glm::vec3 shared = glm::normalize(prev->normal + normal);
         std::array<int8_t, 2> enc{};
         PackedVertex::encode_normal(shared, enc.data());
         for (uint32_t idx : {prev->bottom, prev->top}) {
@@ -1382,26 +1392,40 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         }
         start_bottom = prev->bottom;
         start_top = prev->top;
+        start_tread_a = prev->tread_a;
+        start_tread_b = prev->tread_b;
     } else {
+        const glm::vec3 top = segment.start + top_offset * up;
         start_bottom = push_vertex(segment.start + bottom_offset * up, normal);
-        start_top = push_vertex(segment.start + top_offset * up, normal);
+        start_top = push_vertex(top, normal);
+        start_tread_a = push_vertex(top - half_tread, up);
+        start_tread_b = push_vertex(top + half_tread, up);
     }
+    const glm::vec3 end_top_pos = segment.end + top_offset * up;
     const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, normal);
-    const uint32_t end_top = push_vertex(segment.end + top_offset * up, normal);
+    const uint32_t end_top = push_vertex(end_top_pos, normal);
+    const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, up);
+    const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, up);
 
     const uint32_t rgb = compute_segment_color(segment);
     const uint8_t color_idx = add_to_color_palette(geometry, rgb);
     if (segment.tool_index >= 0) {
         geometry.tool_palette_map[static_cast<uint8_t>(segment.tool_index)] = color_idx;
     }
+    const uint8_t strip_color =
+        color_idx | RibbonGeometry::kOuterWallStripFlag | RibbonGeometry::kTwoSidedStripFlag;
 
-    // Strip order BL, BR, TL, TR (expand_strips).
+    // The wall, then its tread: a flat top one bead wide along the path's top
+    // edge. Without the tread, a wall that steps inward layer by layer (a
+    // cone, the shoulder of a vase) shows the inside through the gaps between
+    // its strips. Strip order BL, BR, TL, TR (expand_strips).
     geometry.strips.push_back({start_bottom, end_bottom, start_top, end_top});
-    geometry.strip_color_index.push_back(color_idx | RibbonGeometry::kOuterWallStripFlag |
-                                         RibbonGeometry::kTwoSidedStripFlag);
+    geometry.strip_color_index.push_back(strip_color);
+    geometry.strips.push_back({start_tread_a, end_tread_a, start_tread_b, end_tread_b});
+    geometry.strip_color_index.push_back(strip_color);
     geometry.extrusion_triangle_count += GeometryBudgetManager::kTrisPerSegRibbon;
 
-    return {end_bottom, end_top, normal};
+    return {end_bottom, end_top, end_tread_a, end_tread_b, normal};
 }
 
 glm::vec3 GeometryBuilder::compute_perpendicular(const glm::vec3& direction, float width) const {

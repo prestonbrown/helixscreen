@@ -592,7 +592,8 @@ class GeometryBuilder {
      * @brief Draw outer walls as flat wall ribbons instead of tubes
      *
      * Each outer-wall path becomes a vertical strip, one layer tall or band-tall
-     * when banded: kTrisPerSegRibbon triangles a segment where a 4-sided tube
+     * when banded, with a flat tread one bead wide on its top edge:
+     * kTrisPerSegRibbon triangles a segment where a 4-sided tube
      * takes about kTrisPerSegN4. A wall seen at fit zoom is a surface, not a
      * bead, so the strip reads the same while the GPU draws a fraction of it.
      * Every other feature stays a tube.
@@ -674,12 +675,22 @@ class GeometryBuilder {
     struct RibbonEnd {
         uint32_t bottom = 0;
         uint32_t top = 0;
+        uint32_t tread_a = 0; ///< tread edge on the -normal side
+        uint32_t tread_b = 0; ///< tread edge on the +normal side
         glm::vec3 normal{0.0f};
     };
 
-    /// Emit one outer-wall segment as a flat vertical strip. A segment that
-    /// continues `prev` shares its end edge, whose normal becomes the average
-    /// of both sides so a curved wall shades smoothly.
+    /// A bend between two wall segments gentler than this is smoothed (shared
+    /// edge, averaged normal); a sharper one stays a hard corner. Arcs a slicer
+    /// writes as short chords turn a few degrees a segment; a square corner, or
+    /// a low-poly facet edge, is meant to be seen.
+    static constexpr float kRibbonSmoothAngleDeg = 30.0f;
+
+    /// Emit one outer-wall segment as a wall ribbon: a vertical strip plus a
+    /// flat tread one bead wide on its top edge. A segment that continues
+    /// `prev` at a bend under kRibbonSmoothAngleDeg shares its end edge, whose
+    /// normal becomes the average of both sides so a curved wall shades
+    /// smoothly.
     RibbonEnd generate_wall_ribbon(const ToolpathSegment& segment, RibbonGeometry& geometry,
                                    const QuantizationParams& quant, std::optional<RibbonEnd> prev);
 
