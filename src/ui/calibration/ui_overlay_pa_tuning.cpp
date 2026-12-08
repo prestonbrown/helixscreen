@@ -37,6 +37,7 @@
 #include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "panel_widget_size.h"
+#include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_start_analyzer.h"
 #include "printer_discovery.h"
@@ -996,7 +997,10 @@ void PaTuningOverlay::begin_upload() {
     set_stage(STARTING);
     refresh_running();
 
-    const std::string gcode = helix::pa::generate_test_gcode(params);
+    const auto spool = helix::get_material_for_tool(params.tool);
+    const std::string gcode = helix::thumbs::with_thumbnails(
+        helix::pa::generate_test_gcode(params), helix::pa::tower_shape(params),
+        spool ? std::optional<uint32_t>(spool->color_rgb) : std::nullopt);
     spdlog::info("[{}] Uploading {} ({} bytes) for {}, K {} -> {}", get_name(), TEST_FILENAME,
                  gcode.size(), extruder_, helix::pa::format_k(ramp_.start_k),
                  helix::pa::format_k(ramp_.end_k));
