@@ -191,8 +191,10 @@ dereferences it, so the draw still crashes. From 25.0 (Mesa commit 56abe1e4) the
 pool returns a null pointer and the driver only logs it with `mesa_loge()`: the
 draw is submitted with a null varying buffer, no GL error is raised, and the
 frame can come out wrong. Neither outcome reaches `glGetError()`, so the renderer
-splits every triangle draw at `kMaxDrawVertices` and flushes before a batch passes
-`kFlushEveryVertices` (`include/gcode_draw_batch.h`), and `gl_renderer_is_refused()`
+splits every triangle draw at `kMaxDrawVertices` and flushes between layers before a
+batch passes `kFlushEveryVertices` (`include/gcode_draw_batch.h`): never between two
+pieces of one layer, which on a CB1 (Mesa 22.3.6 and 25.0.7 alike) drops most of the
+still frame. `gl_renderer_is_refused()`
 refuses a crashing release only when those bounds are off
 (`HELIX_GPU_DRAW_CHUNKS=off`). On a CB1 (Mali-G31, about 1-2k triangles/ms) the
 time-sliced still frames already keep each batch to tens of thousands of

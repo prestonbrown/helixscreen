@@ -1080,11 +1080,13 @@ device the allocation that crashes Mesa panfrost. A diagnostic, never a setting.
 | **Default** | Unset |
 | **File** | `include/gcode_draw_batch.h#for_each_draw_chunk` |
 
-By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes before
-a batch would pass `kFlushEveryVertices` (1048576) vertices. Mesa panfrost allocates a draw's varyings as one
-buffer sized by its vertex count and keeps it until the batch is submitted, so the caps bound that
-memory. Only the exact string `off` switches them off, and the renderer logs which it uses. With
-them off, panfrost before Mesa 25.0 is refused (see `HELIX_GPU_DENYLIST`).
+By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes
+between layers before a batch would pass `kFlushEveryVertices` (1048576) vertices; a layer is never
+interrupted, since a flush between two pieces of one layer loses most of the frame on panfrost.
+Mesa panfrost allocates a draw's varyings as one buffer sized by its vertex count and keeps it until
+the batch is submitted, so the caps bound that memory. Only the exact string `off` switches them off,
+and the renderer logs which it uses. With them off, panfrost before Mesa 25.0 is refused (see
+`HELIX_GPU_DENYLIST`).
 
 ### `HELIX_FORCE_GCODE_MEMORY_FAIL`
 

@@ -145,7 +145,8 @@ inline std::optional<MesaVersion> parse_mesa_version(const char* gl_version) {
 /// one buffer of vertices x stride (about 64 bytes here), so 256k keeps it near 16 MiB.
 constexpr size_t kMaxDrawVertices = 256 * 1024 / 3 * 3;
 /// Vertices a batch may submit before a glFlush. Panfrost holds every draw's varyings
-/// until the batch is submitted, so this bounds their total (about 64 MiB).
+/// until the batch is submitted, so this bounds their total (about 64 MiB). The flush
+/// falls between layers, so one layer larger than this is a batch of its own.
 constexpr size_t kFlushEveryVertices = 1024 * 1024;
 
 /// Environment variable that, set to "off", draws every layer in one call with no

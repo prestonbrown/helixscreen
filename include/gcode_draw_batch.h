@@ -48,8 +48,11 @@ inline std::vector<DrawChunk> plan_draw_chunks(size_t first, size_t count, size_
 }
 
 /// Issues triangle draws as for_each_draw_chunk() splits them at kMaxDrawVertices, and
-/// flushes before a draw that would take the batch past kFlushEveryVertices, so no batch
-/// holds more than kFlushEveryVertices vertices.
+/// flushes only between ranges: before a range (a layer, an object run) that would take
+/// the batch past kFlushEveryVertices. A flush inside one range, between two of its
+/// chunks, loses most of the frame on Mesa panfrost (seen on 22.3.6 and 25.0.7), so a
+/// range is never interrupted; a batch then holds at most kFlushEveryVertices vertices,
+/// or a single range when that range alone is larger.
 /// Disabled, every range is one call and nothing flushes.
 ///
 /// Holds no GL state: the caller passes the draw and flush calls, so the rule is
@@ -86,15 +89,16 @@ class BoundedDrawBatch {
             }
             return;
         }
-        for_each_draw_chunk(first, count, max_draw_, [&](size_t f, size_t n) {
-            if (flush_every_ != 0 && submitted_ != 0 && submitted_ + n > flush_every_) {
-                flush_fn();
-                ++flushes_;
-                submitted_ = 0;
-            }
-            draw_fn(f, n);
-            submitted_ += n;
-        });
+        if (count == 0) {
+            return;
+        }
+        if (flush_every_ != 0 && submitted_ != 0 && submitted_ + count > flush_every_) {
+            flush_fn();
+            ++flushes_;
+            submitted_ = 0;
+        }
+        for_each_draw_chunk(first, count, max_draw_, draw_fn);
+        submitted_ += count;
     }
 
   private:

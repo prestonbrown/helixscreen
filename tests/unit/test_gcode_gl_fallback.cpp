@@ -199,7 +199,7 @@ TEST_CASE("The production draw caps keep triangles whole and flush after several
     REQUIRE(plan_draw_chunks(0, 3 * kMaxDrawVertices + 3, kMaxDrawVertices).size() == 4);
 }
 
-TEST_CASE("BoundedDrawBatch draws in chunks and flushes before a batch passes N vertices",
+TEST_CASE("BoundedDrawBatch splits a range into chunks and flushes only between ranges",
           "[gcode][gl_fallback]") {
     using helix::gcode::BoundedDrawBatch;
     using helix::gcode::DrawChunk;
@@ -209,24 +209,30 @@ TEST_CASE("BoundedDrawBatch draws in chunks and flushes before a batch passes N 
     auto flush = [&] { calls.push_back({0, 0}); };
     BoundedDrawBatch batch(30, 60);
 
-    SECTION("flushes before a draw that would take the batch past the threshold") {
+    SECTION("flushes before a range that would take the batch past the threshold") {
         batch.draw(0, 45, draw, flush);   // 30, 15: batch 45
-        batch.draw(100, 45, draw, flush); // 45 + 30 > 60: flush first, then 30, 15
+        batch.draw(100, 45, draw, flush); // 45 + 45 > 60: flush first, then 30, 15
         REQUIRE(calls == std::vector<DrawChunk>{{0, 30}, {30, 15}, {0, 0}, {100, 30}, {130, 15}});
         REQUIRE(batch.flushes() == 1);
     }
+    SECTION("a range larger than the threshold is split but never flushed inside") {
+        batch.draw(0, 15, draw, flush);  // batch 15
+        batch.draw(50, 95, draw, flush); // flush first, then 30, 30, 30, 5 with no flush
+        REQUIRE(calls ==
+                std::vector<DrawChunk>{{0, 15}, {0, 0}, {50, 30}, {80, 30}, {110, 30}, {140, 5}});
+        REQUIRE(batch.flushes() == 1);
+    }
     SECTION("a batch that reaches the threshold exactly is not flushed early") {
-        batch.draw(0, 60, draw, flush); // 30, 30: batch 60
+        batch.draw(0, 60, draw, flush);
         REQUIRE(batch.flushes() == 0);
-        batch.draw(0, 3, draw, flush); // 60 + 3 > 60
+        batch.draw(0, 3, draw, flush);
         REQUIRE(batch.flushes() == 1);
     }
     SECTION("reset starts a new batch") {
         batch.draw(0, 45, draw, flush);
         batch.reset();
         batch.draw(0, 45, draw, flush);
-        for (const auto& c : calls)
-            REQUIRE(c.count != 0);
+        REQUIRE(batch.flushes() == 0);
     }
     SECTION("disabled, each range is one call and nothing flushes") {
         batch.set_enabled(false);
@@ -235,25 +241,43 @@ TEST_CASE("BoundedDrawBatch draws in chunks and flushes before a batch passes N 
     }
 }
 
-TEST_CASE("No batch holds more than kFlushEveryVertices vertices", "[gcode][gl_fallback]") {
+TEST_CASE("A batch exceeds kFlushEveryVertices only by one range larger than it",
+          "[gcode][gl_fallback]") {
     using namespace helix::gcode;
 
     BoundedDrawBatch batch;
     size_t in_batch = 0;
-    size_t largest = 0;
+    size_t largest_mixed = 0;
+    std::vector<size_t> flushed_inside; // in_batch at a flush that split a range
+    size_t drawn_in_range = 0;
+    size_t range_size = 0;
     auto draw = [&](size_t, size_t n) {
         in_batch += n;
-        largest = std::max(largest, in_batch);
+        drawn_in_range += n;
+        if (range_size <= kFlushEveryVertices)
+            largest_mixed = std::max(largest_mixed, in_batch);
     };
-    auto flush = [&] { in_batch = 0; };
-    // Layers from tiny to several draw caps long, in an order that crosses the
-    // threshold mid-layer and between layers.
-    const size_t layers[] = {
-        3,       kMaxDrawVertices - 3,    900'000, kMaxDrawVertices * 3 + 6, kFlushEveryVertices,
-        120'000, kFlushEveryVertices - 3, 6};
-    for (size_t n : layers)
+    auto flush = [&] {
+        if (drawn_in_range != 0 && drawn_in_range != range_size)
+            flushed_inside.push_back(in_batch);
+        in_batch = 0;
+    };
+    // Layers from tiny to beyond the flush threshold, crossing it mid-range and between ranges.
+    const size_t layers[] = {3,
+                             kMaxDrawVertices - 3,
+                             900'000,
+                             kMaxDrawVertices * 3 + 6,
+                             kFlushEveryVertices + 3,
+                             120'000,
+                             kFlushEveryVertices - 3,
+                             6};
+    for (size_t n : layers) {
+        range_size = n;
+        drawn_in_range = 0;
         batch.draw(0, n, draw, flush);
-    REQUIRE(largest <= kFlushEveryVertices);
+    }
+    REQUIRE(flushed_inside.empty());
+    REQUIRE(largest_mixed <= kFlushEveryVertices);
     REQUIRE(batch.flushes() > 0);
 }
 
