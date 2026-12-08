@@ -29,12 +29,8 @@ bool GeometryBudgetManager::is_system_memory_critical() const {
     return read_system_available_kb() < kCriticalMemoryKb;
 }
 
-std::string GeometryBudgetManager::render_driver_name_at(const std::string& drm_class_dir) {
-    return helix::drm_render_driver_name_at(drm_class_dir);
-}
-
 std::string GeometryBudgetManager::read_render_driver_name() const {
-    return render_driver_name_at("/sys/class/drm");
+    return helix::drm_render_driver_name_at("/sys/class/drm");
 }
 
 GeometryBudgetManager::BudgetConfig

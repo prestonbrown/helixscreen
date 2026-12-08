@@ -61,8 +61,9 @@ Recorded once per application launch.
 | `app.host_mod` | string | Firmware mod on the printer, one word from a fixed list (e.g., `"forge_x"`, `"none"`) |
 | `app.gcode_render_mode` | string | G-code preview setting, one word from a fixed list (`"auto"`, `"3d"`, `"2d"`, `"thumbnail"`) |
 | `app.gpu_3d_blocked` | boolean | Whether the 3D preview is turned off after a graphics driver crash |
-| `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown |
+| `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown; HelixScreen stores the last value on the device and sends it again on later launches until a new preview replaces it |
 | `app.gl_software` | boolean | Whether that renderer draws on the CPU rather than a GPU |
+| `app.gl_identity_prior_run` | boolean | `true` when the graphics fields were stored by the previous launch rather than measured in this one |
 | `app.gl_driver` | string | Graphics driver name from the renderer string (e.g., `"Panfrost"`) |
 | `app.gl_version` | string | Graphics API and driver version (e.g., `"OpenGL ES 3.1 Mesa 22.3.6"`) |
 | `app.gpu_denylisted` | boolean | Whether 3D preview was refused on this GPU because its driver is known to crash |

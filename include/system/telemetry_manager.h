@@ -137,10 +137,10 @@ extern TimedState display_sleep;
 
 /// The GL renderer this process drew with, as telemetry sends it.
 struct GlRenderer {
-    std::string name;        ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context yet
-    bool software = false;   ///< gl_renderer_is_software() of the raw string
-    std::string driver;      ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
-    std::string version;     ///< normalize_gl_version() of GL_VERSION; "" when not recorded
+    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context this run
+    bool software = false; ///< gl_renderer_is_software() of the raw string
+    std::string driver;    ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
+    std::string version;   ///< normalize_gl_version() of GL_VERSION; "" when not recorded
     bool denylisted = false; ///< gl_renderer_is_denylisted() of the raw string
 };
 
@@ -148,17 +148,20 @@ struct GlRenderer {
 /// current. Any thread. A null or empty renderer forgets the recording; a null
 /// version leaves `version` empty.
 void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr);
-/// The renderer this process recorded with set_gl_renderer(); until it has
-/// recorded one, the identity seeded from the previous run. Any thread.
+/// The renderer this process recorded with set_gl_renderer(); empty name when
+/// no GL context has existed this run. Any thread.
 GlRenderer gl_renderer();
-/// Seed the identity of the previous run (main thread, at startup), served by
-/// gl_renderer() while this process has recorded none.
+/// The identity the previous run stored (see load_persisted_gl_renderer()); an
+/// empty name when none was stored. It describes an earlier run, possibly an
+/// older Mesa or another board, so only the session event reports it. Any thread.
+GlRenderer prior_run_gl_renderer();
+/// Seed the identity of the previous run (main thread, at startup).
 void seed_persisted_gl_renderer(GlRenderer persisted);
 /// Store this process's recorded renderer at /display/gl_identity so the next
 /// boot's events carry it (main thread). No-op when none is recorded or the
 /// stored copy already matches.
 void persist_gl_renderer();
-/// Seed gl_renderer() from /display/gl_identity (main thread, at startup).
+/// Seed prior_run_gl_renderer() from /display/gl_identity (main thread, at startup).
 void load_persisted_gl_renderer();
 
 /// The telemetry id (overlay_telemetry_id()) of the overlay on top of the
@@ -205,6 +208,14 @@ std::string normalize_dt_model(const std::string& bytes);
 /// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
 /// allowed, limited to 32 characters. Empty input yields "".
 std::string soc_from_dt_compatible(const std::string& bytes);
+
+/// Adds host.board_model (the `model` property), host.soc (the `compatible`
+/// property) and host.gpu_driver to @p host. The device-tree properties come from
+/// the first of @p dt_roots that holds them (e.g. "/proc/device-tree"), the driver
+/// from the DRM render node under @p drm_class_dir (e.g. "/sys/class/drm"). A
+/// field whose source is missing or unreadable is left out.
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir);
 
 /// Telemetry token for a gcode_render_mode setting value (0=Auto, 1=3D, 2=2D,
 /// 3=Thumbnail Only): "auto", "3d", "2d", "thumbnail", else "unknown".
@@ -632,13 +643,12 @@ class TelemetryManager {
      * An error_encountered event (category "ui", code "main_loop_hang",
      * context "stalled_<N>s") carrying what was on screen, the GL renderer and
      * the memory state: active_panel, active_overlay (when one is open),
-     * gl_renderer and gl_software (once a GL context has been created),
-     * mem_available_mb, pressure_level and major_faults. main_state and
-     * main_wchan are added only when the caller read them, and main_wchan not
-     * when the main thread was running. Rate-limited with the
-     * "ui" category. Thread-safe; it is called from the memory monitor thread
-     * while the main thread is wedged, so it reads only telemetry_context and
-     * what the caller passes.
+     * the GL identity fields of add_gl_renderer() (this run's recording only,
+     * absent until a GL context has been created), mem_available_mb, pressure_level and
+     * major_faults. main_state and main_wchan are added only when the caller read them, and
+     * main_wchan not when the main thread was running. Rate-limited with the "ui" category.
+     * Thread-safe; it is called from the memory monitor thread while the main thread is wedged, so
+     * it reads only telemetry_context and what the caller passes.
      *
      * @param stalled_ms How long the main loop has not advanced
      * @param memory     Memory state the caller read at the stall
@@ -1367,9 +1377,12 @@ class TelemetryManager {
     /// limit. True when an error event of that category may be enqueued now.
     bool admit_error(const std::string& category);
 
-    /// gl_renderer and gl_software into @p section, once a GL context has
-    /// recorded a renderer (telemetry_context::set_gl_renderer()).
-    static void add_gl_renderer(nlohmann::json& section);
+    /// gl_renderer, gl_software, gl_driver, gl_version and gpu_denylisted into
+    /// @p section from this run's recording (telemetry_context::set_gl_renderer()),
+    /// nothing before a GL context has recorded one. With @p allow_prior_run, the
+    /// identity the previous run stored stands in, and the section also gets
+    /// gl_identity_prior_run = true.
+    static void add_gl_renderer(nlohmann::json& section, bool allow_prior_run = false);
 
     /// Bucket a file size in bytes into a human-readable range string
     static std::string bucket_file_size(int64_t bytes);

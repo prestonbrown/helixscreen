@@ -229,21 +229,31 @@ std::string sanitize_hardware_text(const std::string& text, size_t max_len, bool
     return out;
 }
 
-/// The first of @p paths that opens, read whole up to 256 bytes (device-tree
-/// properties are short); "" when none does or off Linux.
-std::string read_first_file(std::initializer_list<const char*> paths) {
+/// Longest device-tree property read whole; a `compatible` list runs to a few hundred bytes.
+constexpr size_t kMaxDeviceTreeProperty = 4096;
+
+/// Property @p name from the first of @p roots that holds it; "" when none does,
+/// when it is longer than kMaxDeviceTreeProperty (a cut list would name a middle
+/// entry) or off Linux.
+std::string read_device_tree_property(const std::vector<std::string>& roots, const char* name) {
 #if defined(__linux__)
-    for (const char* path : paths) {
-        std::ifstream in(path, std::ios::binary);
+    for (const auto& root : roots) {
+        std::ifstream in(root + "/" + name, std::ios::binary);
         if (!in.good()) {
             continue;
         }
-        char buf[256];
-        in.read(buf, sizeof(buf));
-        return std::string(buf, static_cast<size_t>(in.gcount()));
+        std::string bytes(kMaxDeviceTreeProperty, '\0');
+        in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        const auto got = static_cast<size_t>(in.gcount());
+        if (got == bytes.size()) {
+            return {};
+        }
+        bytes.resize(got);
+        return bytes;
     }
 #else
-    (void)paths;
+    (void)roots;
+    (void)name;
 #endif
     return {};
 }
@@ -278,7 +288,7 @@ namespace {
 struct ScreenContext {
     std::mutex mutex;
     GlRenderer gl_renderer;
-    GlRenderer persisted_gl_renderer; ///< previous run's; served while gl_renderer is empty
+    GlRenderer persisted_gl_renderer; ///< previous run's, for the session event only
     std::string top_overlay;
 };
 
@@ -303,7 +313,13 @@ void set_gl_renderer(const char* raw_renderer, const char* raw_version) {
 GlRenderer gl_renderer() {
     auto& ctx = screen_context();
     std::lock_guard<std::mutex> lock(ctx.mutex);
-    return ctx.gl_renderer.name.empty() ? ctx.persisted_gl_renderer : ctx.gl_renderer;
+    return ctx.gl_renderer;
+}
+
+GlRenderer prior_run_gl_renderer() {
+    auto& ctx = screen_context();
+    std::lock_guard<std::mutex> lock(ctx.mutex);
+    return ctx.persisted_gl_renderer;
 }
 
 void seed_persisted_gl_renderer(GlRenderer persisted) {
@@ -419,6 +435,24 @@ std::string normalize_gl_version(const char* version) {
 std::string normalize_dt_model(const std::string& bytes) {
     constexpr size_t kMaxLen = 48;
     return sanitize_hardware_text(bytes.substr(0, bytes.find('\0')), kMaxLen, false);
+}
+
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir) {
+    const std::string model = normalize_dt_model(read_device_tree_property(dt_roots, "model"));
+    if (!model.empty()) {
+        host["board_model"] = model;
+    }
+    const std::string soc =
+        soc_from_dt_compatible(read_device_tree_property(dt_roots, "compatible"));
+    if (!soc.empty()) {
+        host["soc"] = soc;
+    }
+    const std::string gpu_driver =
+        sanitize_hardware_text(drm_render_driver_name_at(drm_class_dir), 32, false);
+    if (!gpu_driver.empty()) {
+        host["gpu_driver"] = gpu_driver;
+    }
 }
 
 std::string soc_from_dt_compatible(const std::string& bytes) {
@@ -1784,7 +1818,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
     if (auto* cfg = Config::get_instance()) {
         app["gpu_3d_blocked"] = cfg->get<bool>("/display/gpu_3d_blocked", false);
     }
-    add_gl_renderer(app);
+    add_gl_renderer(app, /*allow_prior_run=*/true);
 
     app["install_source"] = helix::install_provenance::read_install_source(config_dir_);
     app["host_mod"] = helix::install_provenance::detect_host_mod();
@@ -1823,23 +1857,8 @@ nlohmann::json TelemetryManager::build_session_event() const {
     // Board and SoC from the device tree, GPU kernel driver from the DRM render
     // node: the device tree names the hardware on mainline arm64 boards, where
     // /proc/cpuinfo names neither. Each is absent when unreadable.
-    {
-        const std::string model = normalize_dt_model(
-            read_first_file({"/proc/device-tree/model", "/sys/firmware/devicetree/base/model"}));
-        if (!model.empty()) {
-            host["board_model"] = model;
-        }
-        const std::string soc = soc_from_dt_compatible(read_first_file(
-            {"/proc/device-tree/compatible", "/sys/firmware/devicetree/base/compatible"}));
-        if (!soc.empty()) {
-            host["soc"] = soc;
-        }
-        const std::string gpu_driver =
-            sanitize_hardware_text(drm_render_driver_name_at("/sys/class/drm"), 32, false);
-        if (!gpu_driver.empty()) {
-            host["gpu_driver"] = gpu_driver;
-        }
-    }
+    add_host_hardware_identity(host, {"/proc/device-tree", "/sys/firmware/devicetree/base"},
+                               "/sys/class/drm");
 
     // RAM and CPU cores from PlatformCapabilities
     {
@@ -2628,8 +2647,14 @@ void TelemetryManager::record_main_loop_hang(uint32_t stalled_ms,
     enqueue_event(std::move(event));
 }
 
-void TelemetryManager::add_gl_renderer(nlohmann::json& section) {
-    const auto renderer = helix::telemetry_context::gl_renderer();
+void TelemetryManager::add_gl_renderer(nlohmann::json& section, bool allow_prior_run) {
+    auto renderer = helix::telemetry_context::gl_renderer();
+    if (renderer.name.empty() && allow_prior_run) {
+        renderer = helix::telemetry_context::prior_run_gl_renderer();
+        if (!renderer.name.empty()) {
+            section["gl_identity_prior_run"] = true;
+        }
+    }
     if (renderer.name.empty()) {
         return;
     }

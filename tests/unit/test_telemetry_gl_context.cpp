@@ -14,8 +14,11 @@
 #include "display_settings_manager.h"
 #include "system/telemetry_manager.h"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -40,6 +43,9 @@ struct ScopedTelemetryScreenContext {
     static void reset() {
         helix::telemetry_context::set_gl_renderer(nullptr);
         helix::telemetry_context::seed_persisted_gl_renderer({});
+        if (Config::get_instance()->exists("/display/gl_identity")) {
+            Config::get_instance()->get_json("/display").erase("gl_identity");
+        }
         helix::telemetry_context::set_top_overlay("");
         helix::telemetry_context::active_panel_int.store(-1);
     }
@@ -208,6 +214,8 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     helix::telemetry_context::set_gl_renderer(nullptr);
     REQUIRE(helix::telemetry_context::gl_renderer().name.empty());
     helix::telemetry_context::load_persisted_gl_renderer();
+    CHECK(helix::telemetry_context::gl_renderer().name.empty());
+    CHECK(helix::telemetry_context::prior_run_gl_renderer().name == "Mali-T860");
 
     tm.record_session();
     {
@@ -222,6 +230,20 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         CHECK(app["gl_driver"] == "Panfrost");
         CHECK(app["gl_version"] == "OpenGL ES 3.1 Mesa 22.3.6");
         CHECK(app["gpu_denylisted"] == true);
+        REQUIRE(app.contains("gl_identity_prior_run"));
+        CHECK(app["gl_identity_prior_run"] == true);
+    }
+    tm.clear_queue();
+
+    // A hang before any 3D preview this run says nothing about the GPU: the stored
+    // identity may be from an older Mesa or another board.
+    tm.record_main_loop_hang(92500, {});
+    {
+        auto snapshot = tm.get_queue_snapshot();
+        REQUIRE(snapshot.size() == 1);
+        CHECK_FALSE(snapshot[0].contains("gl_renderer"));
+        CHECK_FALSE(snapshot[0].contains("gl_version"));
+        CHECK_FALSE(snapshot[0].contains("gl_identity_prior_run"));
     }
     tm.clear_queue();
 
@@ -237,6 +259,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK_FALSE(app.contains("gl_driver"));
     CHECK_FALSE(app.contains("gl_version"));
     CHECK(app["gpu_denylisted"] == false);
+    CHECK_FALSE(app.contains("gl_identity_prior_run"));
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture, "A stored GL identity is sanitized when loaded",
@@ -248,7 +271,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "A stored GL identity is sanitized when l
                                                       {"version", std::string(200, 'v')},
                                                       {"denylisted", "yes"}});
     helix::telemetry_context::load_persisted_gl_renderer();
-    const auto gl = helix::telemetry_context::gl_renderer();
+    const auto gl = helix::telemetry_context::prior_run_gl_renderer();
     CHECK(gl.name == "Mali-G52");
     CHECK(gl.driver == "scriptalert1script");
     CHECK(gl.version.size() == 48);
@@ -256,25 +279,76 @@ TEST_CASE_METHOD(TelemetryTestFixture, "A stored GL identity is sanitized when l
 
     cfg->set<nlohmann::json>("/display/gl_identity", "not an object");
     helix::telemetry_context::load_persisted_gl_renderer();
-    CHECK(helix::telemetry_context::gl_renderer().name.empty());
+    CHECK(helix::telemetry_context::prior_run_gl_renderer().name.empty());
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture, "A session event names the host's board, SoC and GPU driver",
-                 "[telemetry][session][hardware]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.record_session();
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& host = snapshot[0]["host"];
-    // Present only where the host exposes them; whatever is present is clean text.
-    for (const char* key : {"board_model", "soc", "gpu_driver"}) {
-        if (host.contains(key)) {
-            INFO(key);
-            REQUIRE(host[key].is_string());
-            CHECK_FALSE(host[key].get<std::string>().empty());
-            CHECK(host[key].get<std::string>().find('\0') == std::string::npos);
-        }
+namespace {
+
+/// A scratch device tree and DRM class dir, removed on destruction.
+struct ScratchHardwareTree {
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("helix_hw_tree_" + std::to_string(::getpid()));
+    ScratchHardwareTree() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "dt");
+        std::filesystem::create_directories(root / "drm" / "renderD128" / "device");
+        std::filesystem::create_directories(root / "drivers" / "panfrost");
+        std::filesystem::create_symlink(root / "drivers" / "panfrost",
+                                        root / "drm" / "renderD128" / "device" / "driver");
+    }
+    ~ScratchHardwareTree() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    void write_dt(const std::filesystem::path& dir, const char* name, const std::string& bytes) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(dir / name, std::ios::binary) << bytes;
+    }
+};
+
+} // namespace
+
+TEST_CASE("add_host_hardware_identity reads the device tree and the DRM render node",
+          "[telemetry][session][hardware]") {
+    using std::string_literals::operator""s;
+    ScratchHardwareTree tree;
+    tree.write_dt(tree.root / "dt", "model", "Xunlong Orange Pi 4 LTS\0"s);
+    tree.write_dt(tree.root / "dt", "compatible", "xunlong,orangepi-4-lts\0rockchip,rk3399\0"s);
+
+    nlohmann::json host;
+    helix::add_host_hardware_identity(host, {(tree.root / "dt").string()},
+                                      (tree.root / "drm").string());
+    REQUIRE(host.contains("board_model"));
+    REQUIRE(host.contains("soc"));
+    REQUIRE(host.contains("gpu_driver"));
+    CHECK(host["board_model"] == "Xunlong Orange Pi 4 LTS");
+    CHECK(host["soc"] == "rockchip,rk3399");
+    CHECK(host["gpu_driver"] == "panfrost");
+
+    SECTION("the second root serves when the first has no tree") {
+        nlohmann::json fallback;
+        helix::add_host_hardware_identity(
+            fallback, {(tree.root / "missing").string(), (tree.root / "dt").string()},
+            (tree.root / "nodrm").string());
+        CHECK(fallback["board_model"] == "Xunlong Orange Pi 4 LTS");
+        CHECK(fallback["soc"] == "rockchip,rk3399");
+        CHECK_FALSE(fallback.contains("gpu_driver"));
+    }
+
+    SECTION("a host with neither source reports no field") {
+        nlohmann::json none;
+        helix::add_host_hardware_identity(none, {(tree.root / "missing").string()},
+                                          (tree.root / "nodrm").string());
+        CHECK(none.empty());
+    }
+
+    SECTION("a property longer than the read limit is left out, not cut") {
+        tree.write_dt(tree.root / "dt", "compatible", std::string(5000, 'a'));
+        nlohmann::json longer;
+        helix::add_host_hardware_identity(longer, {(tree.root / "dt").string()},
+                                          (tree.root / "drm").string());
+        CHECK_FALSE(longer.contains("soc"));
+        CHECK(longer.contains("board_model"));
     }
 }
 
