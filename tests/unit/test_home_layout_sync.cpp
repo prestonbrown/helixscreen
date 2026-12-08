@@ -803,6 +803,51 @@ TEST_CASE_METHOD(SeedPopulateFixture, "late reply leaves an edited layout alone"
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
+TEST_CASE_METHOD(SeedPopulateFixture, "late reply waits for an open dialog, then applies",
+                 "[home_layout_sync][seed]") {
+    const auto defaults = default_seats();
+    bool dialog_open = true;
+    HomeLayoutSync::instance().set_ui_busy_probe([&] { return dialog_open; });
+
+    connect_remote_with(valid_published_payload());
+
+    // The dialog stays up and the layout under it is untouched, however long it stays.
+    for (int i = 0; i < 5; ++i) {
+        lv_tick_inc(600);
+        lv_timer_handler_safe();
+        drain();
+    }
+    CHECK(seats() == defaults);
+    CHECK(home().is_unedited_default());
+    CHECK(toasts.empty());
+
+    dialog_open = false;
+    lv_tick_inc(600);
+    lv_timer_handler_safe();
+    drain();
+
+    check_seeded_seats();
+    CHECK(toasts == std::vector<std::string>{kSeededToast});
+    CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
+}
+
+TEST_CASE_METHOD(SeedPopulateFixture, "a deferred seed dies with the connection",
+                 "[home_layout_sync][seed]") {
+    const auto defaults = default_seats();
+    bool dialog_open = true;
+    HomeLayoutSync::instance().set_ui_busy_probe([&] { return dialog_open; });
+    connect_remote_with(valid_published_payload());
+
+    HomeLayoutSync::instance().on_disconnected();
+    dialog_open = false;
+    lv_tick_inc(600);
+    lv_timer_handler_safe();
+    drain();
+
+    CHECK(seats() == defaults);
+    CHECK(toasts.empty());
+}
+
 TEST_CASE_METHOD(SeedPopulateFixture, "late reply skips the import while home is being edited",
                  "[home_layout_sync][seed]") {
     const auto defaults = default_seats();

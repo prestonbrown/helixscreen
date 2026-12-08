@@ -497,6 +497,59 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
 }
 
+TEST_CASE_METHOD(BeltCalibratorFixture,
+                 "a cancelled sweep counts as motion until the printer answers it",
+                 "[belt_tension][calibrator][motion]") {
+    std::atomic<bool> answered{false};
+    calibrator_->set_on_motion_settled([&]() { answered = true; });
+    mock_client_.defer_next("printer.gcode.script");
+    bool called = false;
+    calibrator_->measure_path(
+        BeltPath::PATH_A, [&](int, float) { called = true; }, [&](BeltResponse) { called = true; },
+        [&](const std::string&) { called = true; });
+    CHECK(calibrator_->motion_in_flight());
+    calibrator_->cancel();
+    // Cancel stops listening; the printer is still sweeping.
+    CHECK(calibrator_->motion_in_flight());
+    mock_client_.fire_deferred("printer.gcode.script");
+    REQUIRE(pump_until(answered));
+    CHECK_FALSE(calibrator_->motion_in_flight());
+    CHECK_FALSE(called);
+}
+
+TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep counts as motion until it finishes",
+                 "[belt_tension][calibrator][motion]") {
+    mock_client_.defer_next("printer.gcode.script");
+    std::atomic<bool> done{false};
+    calibrator_->measure_path(
+        BeltPath::PATH_A, nullptr, [&](BeltResponse) { done = true; },
+        [&](const std::string& msg) { FAIL(msg); });
+    CHECK(calibrator_->motion_in_flight());
+    mock_client_.fire_deferred("printer.gcode.script");
+    REQUIRE(pump_until(done));
+    for (int i = 0; i < 50 && calibrator_->motion_in_flight(); ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    CHECK_FALSE(calibrator_->motion_in_flight());
+}
+
+TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep's homing is motion even after a cancel",
+                 "[belt_tension][calibrator][motion]") {
+    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
+    std::atomic<bool> answered{false};
+    calibrator_->set_on_motion_settled([&]() { answered = true; });
+    mock_client_.defer_next("printer.gcode.script");
+    mock_client_.clear_gcode_script_history();
+    calibrator_->measure_path(
+        BeltPath::PATH_A, nullptr, [&](BeltResponse) { FAIL("swept"); },
+        [&](const std::string&) {});
+    calibrator_->cancel();
+    CHECK(calibrator_->motion_in_flight());
+    mock_client_.fire_deferred("printer.gcode.script");
+    REQUIRE(pump_until(answered));
+    CHECK_FALSE(calibrator_->motion_in_flight());
+}
+
 TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path forwards its window",
                  "[belt_tension][calibrator]") {
     mock_client_.clear_gcode_script_history();

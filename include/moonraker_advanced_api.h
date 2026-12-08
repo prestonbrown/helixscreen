@@ -533,11 +533,12 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      * @param window Optional frequency range to limit the sweep to
      * @return Cancel handle; stops listening and suppresses every later callback
      */
-    [[nodiscard]] BeltRunCancel test_belt_resonance(
-        const std::string& axis_param, const std::string& output_name,
-        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
-        ErrorCallback on_error,
-        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt) override;
+    [[nodiscard]] BeltRunCancel
+    test_belt_resonance(const std::string& axis_param, const std::string& output_name,
+                        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
+                        ErrorCallback on_error,
+                        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt,
+                        std::function<void()> on_script_answered = nullptr) override;
 
   protected:
     helix::IMoonrakerClient& client_;

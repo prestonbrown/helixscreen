@@ -3,6 +3,7 @@
 
 #include "home_layout_sync.h"
 
+#include "ui_panel_home.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
@@ -27,6 +28,7 @@ namespace helix {
 namespace {
 
 constexpr const char* kHomePanelId = "home";
+constexpr uint32_t kBusyRetryPeriodMs = 500;
 
 std::string active_printer_id() {
     Config* config = Config::get_instance();
@@ -57,11 +59,14 @@ void HomeLayoutSync::init(IMoonrakerAPI& api) {
     PanelWidgetConfig::set_save_listener(
         [](const PanelWidgetConfig& config) { HomeLayoutSync::instance().publish(config); });
     seed_listener_ = [this](const std::string& printer_id) { adopt_late_seed(printer_id); };
+    ui_busy_ = [] { return get_global_home_panel().rebuild_would_close_ui(); };
 }
 
 void HomeLayoutSync::shutdown() {
     PanelWidgetConfig::set_save_listener(nullptr);
     lifetime_.invalidate();
+    retry_timer_.reset();
+    seed_deferred_ = false;
     api_ = nullptr;
     held_.reset();
     last_posted_hash_.reset();
@@ -172,9 +177,52 @@ void HomeLayoutSync::adopt_late_seed(const std::string& printer_id) {
         spdlog::debug("[HomeLayoutSync] Home layout is the user's own; ignoring the printer's");
         return;
     }
+    if (ui_busy_ && ui_busy_()) {
+        spdlog::debug("[HomeLayoutSync] Home has a dialog open; holding the printer's layout until "
+                      "it closes");
+        defer_seed(printer_id, std::move(*seed));
+        return;
+    }
     if (import_seed(config, *seed, cols, rows)) {
         manager.notify_config_changed(kHomePanelId);
     }
+}
+
+void HomeLayoutSync::set_ui_busy_probe(std::function<bool()> fn) {
+    ui_busy_ = std::move(fn);
+}
+
+void HomeLayoutSync::defer_seed(const std::string& printer_id, Layout seed) {
+    held_ = HeldSeed{printer_id, std::move(seed)};
+    seed_deferred_ = true;
+    arm_retry();
+}
+
+void HomeLayoutSync::arm_retry() {
+    if (retry_timer_) {
+        return;
+    }
+    // A one-shot re-armed per poll: LVGL deletes it after the callback runs.
+    lv_timer_t* timer =
+        lv_timer_create([](lv_timer_t*) { HomeLayoutSync::instance().retry_deferred_seed(); },
+                        kBusyRetryPeriodMs, nullptr);
+    lv_timer_set_repeat_count(timer, 1);
+    retry_timer_.reset(timer);
+}
+
+void HomeLayoutSync::retry_deferred_seed() {
+    retry_timer_.release();
+    if (!held_ || !seed_deferred_) {
+        return;
+    }
+    if (ui_busy_ && ui_busy_()) {
+        arm_retry();
+        return;
+    }
+    // Adopting takes the seed, or defers it again and re-arms the poll.
+    seed_deferred_ = false;
+    const std::string printer_id = held_->printer_id;
+    adopt_late_seed(printer_id);
 }
 
 void HomeLayoutSync::set_seed_listener(std::function<void(const std::string&)> fn) {
