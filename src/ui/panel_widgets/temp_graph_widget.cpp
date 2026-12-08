@@ -863,6 +863,7 @@ void TempGraphWidget::on_temp_graph_widget_clicked(lv_event_t* e) {
     if (!self || !self->parent_screen_)
         return;
 
+    self->record_interaction();
     spdlog::debug("[TempGraphWidget] Clicked '{}', opening overlay", self->instance_id_);
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::GraphOnly, self->parent_screen_);
 }

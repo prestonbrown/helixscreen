@@ -11,6 +11,7 @@
 #include "lock_manager.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
+#include "system/telemetry_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -34,6 +35,8 @@ void register_lock_widget() {
 static void lock_screen_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[LockWidget] lock_screen_clicked_cb");
     (void)e;
+    // No widget instance reaches this callback, so it records the tap itself.
+    TelemetryManager::instance().notify_widget_interaction("lock");
 
     if (helix::LockManager::instance().has_pin()) {
         spdlog::info("[LockWidget] Lock button clicked — locking screen");
