@@ -1790,8 +1790,8 @@ export default {
 
   /**
    * Cron dispatch (see wrangler.toml [triggers]). The 13:00 UTC cron runs the daily loop,
-   * 13:30 on Mondays the weekly one, 14:00 the release run; the 02:10 one is the daily CDN
-   * fleet snapshot.
+   * 14:00 the release run, and 14:00 on Mondays the weekly one, as its own invocation; the
+   * 02:10 one is the daily CDN fleet snapshot.
    *
    * The CDN snapshot snapshots the UTC day that just closed. Zone analytics retain
    * roughly 8 days, so a missed run is recoverable via POST /v1/admin/cdn-snapshot for

@@ -2857,15 +2857,15 @@ describe("feedback loop wiring", () => {
       expect(reportKeys(env)).toEqual([]);
     });
 
-    it("runs the weekly loop, and not the daily one, on the Monday 13:30 cron", async () => {
+    it("runs the weekly loop, and not the daily or release one, on the Monday 14:00 cron", async () => {
       const env = createEnv();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
-      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T13:30:00Z"), env);
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
       expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
       const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
       expect(lines.filter((l) => l.includes("weekly run"))).toHaveLength(1);
-      expect(lines.filter((l) => l.includes("daily run"))).toHaveLength(0);
+      expect(lines.filter((l) => l.includes("daily run") || l.includes("release run"))).toHaveLength(0);
     });
 
     it("runs the release run, and neither other loop, on the 14:00 cron", async () => {
