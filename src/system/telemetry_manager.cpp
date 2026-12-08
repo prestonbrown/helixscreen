@@ -40,6 +40,7 @@
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
 #include "system/device_identity.h"
+#include "system/drm_render_driver.h"
 #include "system/ingest_client.h"
 #include "system/sha256_util.h"
 #include "system/update_checker.h"
@@ -168,6 +169,60 @@ int whole_seconds(std::chrono::steady_clock::time_point from,
 void advance_by_reported(std::chrono::steady_clock::time_point& start,
                          std::chrono::steady_clock::time_point now) {
     start += std::chrono::seconds(whole_seconds(start, now));
+}
+
+/// Keeps [A-Za-z0-9 .+_-] (and ',' when allowed), drops everything else, collapses
+/// runs of spaces, cuts to @p max_len and trims trailing spaces.
+std::string sanitize_hardware_text(const std::string& text, size_t max_len, bool allow_comma) {
+    std::string out;
+    for (char c : text) {
+        const bool keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '_' || c == '-' ||
+                          c == ' ' || (allow_comma && c == ',');
+        if (!keep) {
+            continue;
+        }
+        if (c == ' ' && (out.empty() || out.back() == ' ')) {
+            continue;
+        }
+        out.push_back(c);
+    }
+    if (out.size() > max_len) {
+        out.resize(max_len);
+    }
+    while (!out.empty() && out.back() == ' ') {
+        out.pop_back();
+    }
+    return out;
+}
+
+/// Longest device-tree property read whole; a `compatible` list runs to a few hundred bytes.
+constexpr size_t kMaxDeviceTreeProperty = 4096;
+
+/// Property @p name from the first of @p roots that holds it; "" when none does,
+/// when it is longer than kMaxDeviceTreeProperty (a cut list would name a middle
+/// entry) or off Linux.
+std::string read_device_tree_property(const std::vector<std::string>& roots, const char* name) {
+#if defined(__linux__)
+    for (const auto& root : roots) {
+        std::ifstream in(root + "/" + name, std::ios::binary);
+        if (!in.good()) {
+            continue;
+        }
+        std::string bytes(kMaxDeviceTreeProperty, '\0');
+        in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        const auto got = static_cast<size_t>(in.gcount());
+        if (got == bytes.size()) {
+            return {};
+        }
+        bytes.resize(got);
+        return bytes;
+    }
+#else
+    (void)roots;
+    (void)name;
+#endif
+    return {};
 }
 } // namespace
 
@@ -1543,6 +1598,12 @@ nlohmann::json TelemetryManager::build_session_event() const {
             }
         }
     }
+
+    // Board and SoC from the device tree, GPU kernel driver from the DRM render
+    // node: the device tree names the hardware on mainline arm64 boards, where
+    // /proc/cpuinfo names neither. Each is absent when unreadable.
+    add_host_hardware_identity(host, {"/proc/device-tree", "/sys/firmware/devicetree/base"},
+                               "/sys/class/drm");
 
     // RAM and CPU cores from PlatformCapabilities
     {
@@ -3216,3 +3277,38 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
                         on_target_changed_for_telemetry, nullptr);
     return guards;
 }
+
+namespace helix {
+
+std::string normalize_dt_model(const std::string& bytes) {
+    constexpr size_t kMaxLen = 48;
+    return sanitize_hardware_text(bytes.substr(0, bytes.find('\0')), kMaxLen, false);
+}
+
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir) {
+    const std::string model = normalize_dt_model(read_device_tree_property(dt_roots, "model"));
+    if (!model.empty()) {
+        host["board_model"] = model;
+    }
+    const std::string soc =
+        soc_from_dt_compatible(read_device_tree_property(dt_roots, "compatible"));
+    if (!soc.empty()) {
+        host["soc"] = soc;
+    }
+    const std::string gpu_driver =
+        sanitize_hardware_text(drm_render_driver_name_at(drm_class_dir), 32, false);
+    if (!gpu_driver.empty()) {
+        host["gpu_driver"] = gpu_driver;
+    }
+}
+
+std::string soc_from_dt_compatible(const std::string& bytes) {
+    constexpr size_t kMaxLen = 32;
+    const std::string list = bytes.substr(0, bytes.find_last_not_of('\0') + 1);
+    const auto last_separator = list.rfind('\0');
+    const size_t from = last_separator == std::string::npos ? 0 : last_separator + 1;
+    return sanitize_hardware_text(list.substr(from), kMaxLen, true);
+}
+
+} // namespace helix

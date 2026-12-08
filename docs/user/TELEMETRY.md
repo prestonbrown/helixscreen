@@ -43,6 +43,9 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | Field | Description | Example |
 |-------|-------------|---------|
 | `app.display` | Display resolution | `"800x480"` |
+| `host.board_model` | Board model the device tree names, set by the board's maker (48 characters at most); absent where the system has none | `"Xunlong Orange Pi 4 LTS"` |
+| `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
+| `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |
 | `app.locale` | Language setting | `"en"` |
 | `printer.detected_model` | Auto-detected printer model | `"Voron 2.4"` |
 

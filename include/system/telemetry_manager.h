@@ -138,6 +138,24 @@ extern TimedState display_sleep;
 
 } // namespace telemetry_context
 
+/// Hardware model from the bytes of /proc/device-tree/model ("Xunlong Orange
+/// Pi 4 LTS\\0"): cut at the first NUL, reduced to [A-Za-z0-9 .+_-] with runs of
+/// spaces collapsed, limited to 48 characters. Empty input yields "".
+std::string normalize_dt_model(const std::string& bytes);
+
+/// SoC from the bytes of /proc/device-tree/compatible, a NUL-separated list
+/// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
+/// allowed, limited to 32 characters. Empty input yields "".
+std::string soc_from_dt_compatible(const std::string& bytes);
+
+/// Adds host.board_model (the `model` property), host.soc (the `compatible`
+/// property) and host.gpu_driver to @p host. The device-tree properties come from
+/// the first of @p dt_roots that holds them (e.g. "/proc/device-tree"), the driver
+/// from the DRM render node under @p drm_class_dir (e.g. "/sys/class/drm"). A
+/// field whose source is missing or unreadable is left out.
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir);
+
 /**
  * @brief Stable telemetry id for an overlay
  *

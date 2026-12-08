@@ -662,6 +662,9 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     screensaver_usage: ["is_shutdown"],
     performance_snapshot: ["is_shutdown"],
   },
+  // Hardware identity for board and GPU cohorts, queried from R2: the board and SoC from the
+  // device tree and the GPU kernel driver.
+  { session: ["host.board_model", "host.soc", "host.gpu_driver"] },
   // Session detail the hardware_profile kind stores in queryable form (model, MCU,
   // volume, capability bits), or that no dashboard view reads.
   {

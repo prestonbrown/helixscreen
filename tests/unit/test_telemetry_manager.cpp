@@ -4249,3 +4249,108 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Identity: no identity dir keeps the file
     CHECK(fs::exists(d.config / "telemetry_device.json"));
     CHECK_FALSE(fs::exists(d.state));
 }
+
+TEST_CASE("normalize_dt_model reads a device-tree model string", "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    CHECK(helix::normalize_dt_model("Xunlong Orange Pi 4 LTS\0"s) == "Xunlong Orange Pi 4 LTS");
+    CHECK(helix::normalize_dt_model("BigTreeTech CB1\0"s) == "BigTreeTech CB1");
+    CHECK(helix::normalize_dt_model("Raspberry Pi 4 Model B Rev 1.4\0"s) ==
+          "Raspberry Pi 4 Model B Rev 1.4");
+    // Nothing after the first NUL is read.
+    CHECK(helix::normalize_dt_model("Board A\0Board B\0"s) == "Board A");
+    // No terminator at all.
+    CHECK(helix::normalize_dt_model("Board A"s) == "Board A");
+    // Characters outside the allowed set are dropped.
+    CHECK(helix::normalize_dt_model("Pine64, \"Rock\" <64>/v2\n\0"s) == "Pine64 Rock 64v2");
+    CHECK(helix::normalize_dt_model(""s).empty());
+    CHECK(helix::normalize_dt_model("\0"s).empty());
+    const std::string longest(200, 'A');
+    CHECK(helix::normalize_dt_model(longest + "\0"s) == std::string(48, 'A'));
+}
+
+TEST_CASE("soc_from_dt_compatible takes the last entry of the list", "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    CHECK(helix::soc_from_dt_compatible("xunlong,orangepi-4-lts\0rockchip,rk3399\0"s) ==
+          "rockchip,rk3399");
+    CHECK(helix::soc_from_dt_compatible("raspberrypi,4-model-b\0brcm,bcm2711\0"s) ==
+          "brcm,bcm2711");
+    CHECK(helix::soc_from_dt_compatible("allwinner,sun50i-h616\0"s) == "allwinner,sun50i-h616");
+    // No trailing NUL, and trailing NULs after the last entry.
+    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc"s) == "b,soc");
+    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc\0\0\0"s) == "b,soc");
+    CHECK(helix::soc_from_dt_compatible("a/b c\0d/e,f g\0"s) == "de,f g");
+    CHECK(helix::soc_from_dt_compatible(""s).empty());
+    CHECK(helix::soc_from_dt_compatible("\0\0"s).empty());
+    const std::string longest(100, 'x');
+    CHECK(helix::soc_from_dt_compatible("a\0"s + longest + "\0"s) == std::string(32, 'x'));
+}
+
+namespace {
+
+/// A scratch device tree and DRM class dir, removed on destruction.
+struct ScratchHardwareTree {
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("helix_hw_tree_" + std::to_string(::getpid()));
+    ScratchHardwareTree() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "dt");
+        std::filesystem::create_directories(root / "drm" / "renderD128" / "device");
+        std::filesystem::create_directories(root / "drivers" / "panfrost");
+        std::filesystem::create_symlink(root / "drivers" / "panfrost",
+                                        root / "drm" / "renderD128" / "device" / "driver");
+    }
+    ~ScratchHardwareTree() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    void write_dt(const std::filesystem::path& dir, const char* name, const std::string& bytes) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(dir / name, std::ios::binary) << bytes;
+    }
+};
+
+} // namespace
+
+TEST_CASE("add_host_hardware_identity reads the device tree and the DRM render node",
+          "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    ScratchHardwareTree tree;
+    tree.write_dt(tree.root / "dt", "model", "Xunlong Orange Pi 4 LTS\0"s);
+    tree.write_dt(tree.root / "dt", "compatible", "xunlong,orangepi-4-lts\0rockchip,rk3399\0"s);
+
+    nlohmann::json host;
+    helix::add_host_hardware_identity(host, {(tree.root / "dt").string()},
+                                      (tree.root / "drm").string());
+    REQUIRE(host.contains("board_model"));
+    REQUIRE(host.contains("soc"));
+    REQUIRE(host.contains("gpu_driver"));
+    CHECK(host["board_model"] == "Xunlong Orange Pi 4 LTS");
+    CHECK(host["soc"] == "rockchip,rk3399");
+    CHECK(host["gpu_driver"] == "panfrost");
+
+    SECTION("the second root serves when the first has no tree") {
+        nlohmann::json fallback;
+        helix::add_host_hardware_identity(
+            fallback, {(tree.root / "missing").string(), (tree.root / "dt").string()},
+            (tree.root / "nodrm").string());
+        CHECK(fallback["board_model"] == "Xunlong Orange Pi 4 LTS");
+        CHECK(fallback["soc"] == "rockchip,rk3399");
+        CHECK_FALSE(fallback.contains("gpu_driver"));
+    }
+
+    SECTION("a host with neither source reports no field") {
+        nlohmann::json none;
+        helix::add_host_hardware_identity(none, {(tree.root / "missing").string()},
+                                          (tree.root / "nodrm").string());
+        CHECK(none.empty());
+    }
+
+    SECTION("a property longer than the read limit is left out, not cut") {
+        tree.write_dt(tree.root / "dt", "compatible", std::string(5000, 'a'));
+        nlohmann::json longer;
+        helix::add_host_hardware_identity(longer, {(tree.root / "dt").string()},
+                                          (tree.root / "drm").string());
+        CHECK_FALSE(longer.contains("soc"));
+        CHECK(longer.contains("board_model"));
+    }
+}
