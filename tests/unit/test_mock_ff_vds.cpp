@@ -17,7 +17,9 @@ using json = nlohmann::json;
 namespace {
 
 bool lists_ff_vds(MoonrakerClientMock& mock) {
-    const auto& objs = mock.hardware().printer_objects();
+    // hardware() returns a copy: hold it, or printer_objects() dangles.
+    const auto hardware = mock.hardware();
+    const auto& objs = hardware.printer_objects();
     return std::find(objs.begin(), objs.end(), "ff_vds") != objs.end();
 }
 
