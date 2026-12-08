@@ -16,6 +16,7 @@
   "malloc_hblkhd_kb": 0,
   "malloc_hblks": 0,
   "malloc_uordblks_kb": 0,
+  "print_state": 0,
   "private_clean_kb": 0,
   "private_dirty_kb": 0,
   "pss_kb": 0,
