@@ -750,7 +750,7 @@ history had open, or null.
 | `mcu_disconnect` | a shutdown or failed start reports a lost MCU | the message and its class |
 | `klippy_disconnect` / `klippy_ready` | Klippy leaves or reaches ready | |
 | `firmware_restart` | a client sends `FIRMWARE_RESTART` | |
-| `pause` | a print pauses | `detail`: `runout`, `error`, `command` or `unknown` |
+| `pause` | a print pauses | `detail`: `descriptor`, `runout`, `error`, `command` or `unknown`; `descriptor` means the firmware reported a cause (`print_stats.exception`, e.g. Snapmaker U1), kept raw in an `exception` object the screen words. Absent on other firmware and on older entries |
 | `runout` | a runout sensor loses filament during a job: one defined in the printer's config with `pause_on_runout` on (Klipper's default) or a `runout_gcode` of its own. A filament system's own switches (Happy Hare's gates and tension switch, AFC lanes) are not journaled | `detail`: the sensor's name |
 | `gcode_error` | Klipper prints a `!!` line | the line and its class |
 | `job_end` | history finishes a job | `detail`: history's status |

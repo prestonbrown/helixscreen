@@ -27,6 +27,7 @@ from helix_journal import (
     entry_key,
     is_mcu_disconnect,
     pause_cause,
+    pause_descriptor,
     runout_sensors,
     runout_trips,
 )
@@ -275,6 +276,48 @@ class TestRecording:
         assert _kinds(journal) == ["pause"]
         assert journal.store.entries[0]["detail"] == "command"
         assert journal.store.entries[0]["job"]["filename"] == "benchy.gcode"
+
+    @pytest.mark.asyncio
+    async def test_pause_with_a_firmware_descriptor_records_it(self, journal):
+        descriptor = {"id": 523, "index": 1, "code": 0, "message": "no filament", "level": 2}
+        await journal.on_history_changed(_added())
+        await journal.on_gcode_received("PAUSE")
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": descriptor})
+
+        entry = journal.store.entries[0]
+        assert entry["detail"] == "descriptor"
+        assert entry["exception"] == descriptor
+
+    @pytest.mark.asyncio
+    async def test_pause_reads_the_descriptor_klipper_holds_when_the_frame_lacks_it(self, journal):
+        descriptor = {"id": 523, "index": 0, "code": 0}
+        journal.helix.klippy_apis.query_objects.return_value = {
+            "print_stats": {"exception": descriptor}}
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+
+        assert journal.store.entries[0]["exception"] == descriptor
+
+    @pytest.mark.asyncio
+    async def test_pause_without_a_descriptor_keeps_the_old_classification(self, journal):
+        journal.helix.klippy_apis.query_objects.return_value = {"print_stats": {}}
+        await journal.on_job_state_changed(
+            None, {"state": "printing"},
+            {"state": "paused", "exception": {}})
+
+        entry = journal.store.entries[0]
+        assert entry["detail"] == "unknown"
+        assert "exception" not in entry
+
+    def test_descriptor_pause_outranks_every_other_cause(self):
+        now = 1000.0
+        runout = {"kind": "runout", "time": now - 1}
+        assert pause_cause([runout], [], now, {"id": 1}) == "descriptor"
+        assert pause_cause([runout], [], now, {}) == "runout"
+        assert pause_descriptor({"exception": {}}) is None
+        assert pause_descriptor({"exception": "x"}) is None
+        assert pause_descriptor({"exception": {"id": 1}}) == {"id": 1}
 
     @pytest.mark.asyncio
     async def test_runout_trip_during_a_job(self, journal):

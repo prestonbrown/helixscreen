@@ -93,4 +93,12 @@ std::optional<PauseDescriptor> read(const json& print_stats) {
     return cause;
 }
 
+std::string reason_of(const json& descriptor) {
+    if (!descriptor.is_object()) {
+        return {};
+    }
+    const auto cause = read(json{{kCauseField, descriptor}});
+    return cause ? cause->reason : std::string();
+}
+
 } // namespace helix::pause_descriptor
