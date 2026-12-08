@@ -4285,21 +4285,72 @@ TEST_CASE("soc_from_dt_compatible takes the last entry of the list", "[telemetry
     CHECK(helix::soc_from_dt_compatible("a\0"s + longest + "\0"s) == std::string(32, 'x'));
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture, "A session event names the host's board, SoC and GPU driver",
-                 "[telemetry][session][hardware]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.record_session();
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& host = snapshot[0]["host"];
-    // Present only where the host exposes them; whatever is present is clean text.
-    for (const char* key : {"board_model", "soc", "gpu_driver"}) {
-        if (host.contains(key)) {
-            INFO(key);
-            REQUIRE(host[key].is_string());
-            CHECK_FALSE(host[key].get<std::string>().empty());
-            CHECK(host[key].get<std::string>().find('\0') == std::string::npos);
-        }
+namespace {
+
+/// A scratch device tree and DRM class dir, removed on destruction.
+struct ScratchHardwareTree {
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("helix_hw_tree_" + std::to_string(::getpid()));
+    ScratchHardwareTree() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "dt");
+        std::filesystem::create_directories(root / "drm" / "renderD128" / "device");
+        std::filesystem::create_directories(root / "drivers" / "panfrost");
+        std::filesystem::create_symlink(root / "drivers" / "panfrost",
+                                        root / "drm" / "renderD128" / "device" / "driver");
+    }
+    ~ScratchHardwareTree() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    void write_dt(const std::filesystem::path& dir, const char* name, const std::string& bytes) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(dir / name, std::ios::binary) << bytes;
+    }
+};
+
+} // namespace
+
+TEST_CASE("add_host_hardware_identity reads the device tree and the DRM render node",
+          "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    ScratchHardwareTree tree;
+    tree.write_dt(tree.root / "dt", "model", "Xunlong Orange Pi 4 LTS\0"s);
+    tree.write_dt(tree.root / "dt", "compatible", "xunlong,orangepi-4-lts\0rockchip,rk3399\0"s);
+
+    nlohmann::json host;
+    helix::add_host_hardware_identity(host, {(tree.root / "dt").string()},
+                                      (tree.root / "drm").string());
+    REQUIRE(host.contains("board_model"));
+    REQUIRE(host.contains("soc"));
+    REQUIRE(host.contains("gpu_driver"));
+    CHECK(host["board_model"] == "Xunlong Orange Pi 4 LTS");
+    CHECK(host["soc"] == "rockchip,rk3399");
+    CHECK(host["gpu_driver"] == "panfrost");
+
+    SECTION("the second root serves when the first has no tree") {
+        nlohmann::json fallback;
+        helix::add_host_hardware_identity(
+            fallback, {(tree.root / "missing").string(), (tree.root / "dt").string()},
+            (tree.root / "nodrm").string());
+        CHECK(fallback["board_model"] == "Xunlong Orange Pi 4 LTS");
+        CHECK(fallback["soc"] == "rockchip,rk3399");
+        CHECK_FALSE(fallback.contains("gpu_driver"));
+    }
+
+    SECTION("a host with neither source reports no field") {
+        nlohmann::json none;
+        helix::add_host_hardware_identity(none, {(tree.root / "missing").string()},
+                                          (tree.root / "nodrm").string());
+        CHECK(none.empty());
+    }
+
+    SECTION("a property longer than the read limit is left out, not cut") {
+        tree.write_dt(tree.root / "dt", "compatible", std::string(5000, 'a'));
+        nlohmann::json longer;
+        helix::add_host_hardware_identity(longer, {(tree.root / "dt").string()},
+                                          (tree.root / "drm").string());
+        CHECK_FALSE(longer.contains("soc"));
+        CHECK(longer.contains("board_model"));
     }
 }

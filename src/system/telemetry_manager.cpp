@@ -61,7 +61,6 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <initializer_list>
 #include <iomanip>
 #include <random>
 #include <sstream>
@@ -203,21 +202,31 @@ std::string sanitize_hardware_text(const std::string& text, size_t max_len, bool
     return out;
 }
 
-/// The first of @p paths that opens, read whole up to 256 bytes (device-tree
-/// properties are short); "" when none does or off Linux.
-std::string read_first_file(std::initializer_list<const char*> paths) {
+/// Longest device-tree property read whole; a `compatible` list runs to a few hundred bytes.
+constexpr size_t kMaxDeviceTreeProperty = 4096;
+
+/// Property @p name from the first of @p roots that holds it; "" when none does,
+/// when it is longer than kMaxDeviceTreeProperty (a cut list would name a middle
+/// entry) or off Linux.
+std::string read_device_tree_property(const std::vector<std::string>& roots, const char* name) {
 #if defined(__linux__)
-    for (const char* path : paths) {
-        std::ifstream in(path, std::ios::binary);
+    for (const auto& root : roots) {
+        std::ifstream in(root + "/" + name, std::ios::binary);
         if (!in.good()) {
             continue;
         }
-        char buf[256];
-        in.read(buf, sizeof(buf));
-        return std::string(buf, static_cast<size_t>(in.gcount()));
+        std::string bytes(kMaxDeviceTreeProperty, '\0');
+        in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        const auto got = static_cast<size_t>(in.gcount());
+        if (got == bytes.size()) {
+            return {};
+        }
+        bytes.resize(got);
+        return bytes;
     }
 #else
-    (void)paths;
+    (void)roots;
+    (void)name;
 #endif
     return {};
 }
@@ -1596,23 +1605,8 @@ nlohmann::json TelemetryManager::build_session_event() const {
     // Board and SoC from the device tree, GPU kernel driver from the DRM render
     // node: the device tree names the hardware on mainline arm64 boards, where
     // /proc/cpuinfo names neither. Each is absent when unreadable.
-    {
-        const std::string model = normalize_dt_model(
-            read_first_file({"/proc/device-tree/model", "/sys/firmware/devicetree/base/model"}));
-        if (!model.empty()) {
-            host["board_model"] = model;
-        }
-        const std::string soc = soc_from_dt_compatible(read_first_file(
-            {"/proc/device-tree/compatible", "/sys/firmware/devicetree/base/compatible"}));
-        if (!soc.empty()) {
-            host["soc"] = soc;
-        }
-        const std::string gpu_driver =
-            sanitize_hardware_text(drm_render_driver_name_at("/sys/class/drm"), 32, false);
-        if (!gpu_driver.empty()) {
-            host["gpu_driver"] = gpu_driver;
-        }
-    }
+    add_host_hardware_identity(host, {"/proc/device-tree", "/sys/firmware/devicetree/base"},
+                               "/sys/class/drm");
 
     // RAM and CPU cores from PlatformCapabilities
     {
@@ -3264,6 +3258,24 @@ namespace helix {
 std::string normalize_dt_model(const std::string& bytes) {
     constexpr size_t kMaxLen = 48;
     return sanitize_hardware_text(bytes.substr(0, bytes.find('\0')), kMaxLen, false);
+}
+
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir) {
+    const std::string model = normalize_dt_model(read_device_tree_property(dt_roots, "model"));
+    if (!model.empty()) {
+        host["board_model"] = model;
+    }
+    const std::string soc =
+        soc_from_dt_compatible(read_device_tree_property(dt_roots, "compatible"));
+    if (!soc.empty()) {
+        host["soc"] = soc;
+    }
+    const std::string gpu_driver =
+        sanitize_hardware_text(drm_render_driver_name_at(drm_class_dir), 32, false);
+    if (!gpu_driver.empty()) {
+        host["gpu_driver"] = gpu_driver;
+    }
 }
 
 std::string soc_from_dt_compatible(const std::string& bytes) {
