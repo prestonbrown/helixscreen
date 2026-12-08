@@ -135,7 +135,7 @@ In addition to the three categories above, HelixScreen records the following dia
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |
 | Settings changes | Batched over 30 seconds after a change | The name of a changed setting and its old/new value — enumerated category values only, never free text |
-| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed) |
+| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), with the detected printer model |
 | Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts, and the graphics renderer name once known (no user content) |
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |

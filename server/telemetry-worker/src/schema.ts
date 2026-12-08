@@ -222,6 +222,8 @@ const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
 
 const appVersion = nested("app", "version", "app_version", "version");
+// The hardware profile's detected model, which panel_usage carries for every usage kind.
+const usagePrinterModel = nested("printer", "detected_model", "printer_model");
 const appPlatform = nested("app", "platform", "app_platform", "platform");
 const appBoard = nested("app", "board", "app_board", "board");
 
@@ -698,6 +700,7 @@ const KINDS: PointKind[] = [
       fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_active_sec.*", "panel_name"),
     ),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "time_sec", fromItem("time_sec", "panel_time_sec.*", "time_sec")),
     dbl(3, "visits", fromItem("visits", "panel_visits.*", "visits")),
@@ -713,6 +716,7 @@ const KINDS: PointKind[] = [
     ...versionPlatform,
     blob(4, "widget_id", fromItem("widget_id", "widget_interactions.*")),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "widget_interactions.*")),
   ]),
@@ -722,6 +726,7 @@ const KINDS: PointKind[] = [
     ...versionPlatform,
     blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*")),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "overlay_visits.*")),
     // Seconds the overlay was on top with the display awake.
@@ -734,6 +739,7 @@ const KINDS: PointKind[] = [
     ...versionPlatform,
     blob(4, "modal_name", fromItem("modal_name", "modal_opens.*")),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "modal_opens.*")),
   ]),
@@ -744,6 +750,7 @@ const KINDS: PointKind[] = [
     ...versionPlatform,
     blob(4, "action", allowlisted(fromItem("action", "feature_actions.*"), USAGE_ACTIONS)),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "feature_actions.*")),
   ]),

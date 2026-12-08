@@ -324,7 +324,7 @@ describe("overviewQueries", () => {
 
 describe("filterNotApplicable", () => {
   it("names the filter that excludes every one of the kinds", () => {
-    expect(filterNotApplicable(["panel_usage", "overlay_visit"], { model: "Voron 2.4" })).toBe("model");
+    expect(filterNotApplicable(["connection_stability", "screensaver_usage"], { model: "Voron 2.4" })).toBe("model");
     expect(filterNotApplicable(["crash"], { model: "Voron 2.4", board: "k1" })).toBe("model");
     expect(filterNotApplicable(["connection_stability"], { model: "Voron 2.4", board: "k1" })).toBe("model");
   });
@@ -335,6 +335,12 @@ describe("filterNotApplicable", () => {
     expect(filterNotApplicable(["panel_usage"], { platform: "pi" })).toBeNull();
     expect(filterNotApplicable(["panel_usage"])).toBeNull();
     expect(filterNotApplicable(["panel_usage", "session"], { model: "Voron 2.4" })).toBeNull();
+    expect(
+      filterNotApplicable(
+        ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
+        { model: "Voron 2.4" },
+      ),
+    ).toBeNull();
   });
 });
 

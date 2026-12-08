@@ -30,6 +30,9 @@
     "controls": 1,
     "home": 1
   },
+  "printer": {
+    "detected_model": "Voron 2.4"
+  },
   "schema_version": 3,
   "screen_idle_sec": 5,
   "session_duration_sec": 0,

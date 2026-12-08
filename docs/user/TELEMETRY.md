@@ -176,6 +176,7 @@ Each report covers only the time since the previous one, not a running total, so
 |-------|-------------|---------|
 | `snapshot_seq` | Report number within this run, starting at 0 | `3` |
 | `session_duration_sec` | Length of the period this report covers | `14400` |
+| `printer.detected_model` | The printer model HelixScreen detected, the same value the Hardware Profile sends | `"Voron 2.4"` |
 | `panel_time_sec` | Time spent on each panel in that period (seconds), including time with a pop-up screen on top or the display off | `{"home": 8000, "controls": 3200}` |
 | `panel_visits` | Visit count per panel | `{"home": 42, "controls": 18}` |
 | `overlay_visits` | How many times each pop-up screen was opened | `{"settings_sound_overlay": 2}` |

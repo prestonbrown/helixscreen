@@ -1808,11 +1808,19 @@ describe("Dashboard endpoints", () => {
   describe("a filter the delta kinds do not carry", () => {
     const ENDPOINTS = ["engagement", "ux", "features", "reliability", "stability"];
 
-    it("is named on every delta-era endpoint under model=", async () => {
-      for (const name of ENDPOINTS) {
+    it("is named under model= on the connection endpoints, whose kinds carry no model", async () => {
+      for (const name of ["reliability", "stability"]) {
         mockBySql([]);
         const data = await dashboard(`/v1/dashboard/${name}?model=Voron`);
         expect(data.filter_not_applicable, name).toBe("model");
+      }
+    });
+
+    it("is null under model= on the usage endpoints, whose kinds carry printer_model", async () => {
+      for (const name of ["engagement", "ux", "features"]) {
+        mockBySql([]);
+        const data = await dashboard(`/v1/dashboard/${name}?model=Voron`);
+        expect(data.filter_not_applicable, name).toBeNull();
       }
     });
 

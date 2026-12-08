@@ -215,6 +215,15 @@ constexpr size_t kMaxScreenIdLen = 48;
 
 /// @p id when it is a plain identifier, else "other": a screen, dialog or
 /// widget id never carries free text.
+/// Sets printer["detected_model"] to the printer type from the printer database
+/// (a generic model name, not PII); leaves it unset when no type is known.
+void add_detected_model(json& printer) {
+    const auto& ptype = get_printer_state().profile_state().printer_type();
+    if (!ptype.empty()) {
+        printer["detected_model"] = ptype;
+    }
+}
+
 std::string screen_key(const std::string& id) {
     return is_telemetry_identifier(id, kMaxScreenIdLen) ? id : std::string("other");
 }
@@ -971,7 +980,14 @@ void TelemetryManager::record_panel_usage() {
     const auto now = tracker_now();
     spdlog::debug("[TelemetryManager] Recording panel usage delta (seq={})", snapshot_seq_);
     json delta = panel_usage_delta(now);
-    enqueue_event(build_delta_event("panel_usage", delta));
+    json event = build_delta_event("panel_usage", delta);
+    // The model lets usage split by printer; it is the hardware profile's own value.
+    json printer = json::object();
+    add_detected_model(printer);
+    if (!printer.empty()) {
+        event["printer"] = std::move(printer);
+    }
+    enqueue_event(std::move(event));
     reset_panel_usage_window(now, delta);
 }
 
@@ -2080,13 +2096,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
             printer["moonraker_version"] = hw.moonraker_version();
         }
 
-        // Detected printer type (generic model name, not PII)
-        {
-            const auto& ptype = get_printer_state().profile_state().printer_type();
-            if (!ptype.empty()) {
-                printer["detected_model"] = ptype;
-            }
-        }
+        add_detected_model(printer);
 
         event["printer"] = printer;
 
@@ -2522,12 +2532,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
     try {
         // ---- printer section ----
         json printer;
-        {
-            const auto& ptype = get_printer_state().profile_state().printer_type();
-            if (!ptype.empty()) {
-                printer["detected_model"] = ptype;
-            }
-        }
+        add_detected_model(printer);
 
         // ---- Moonraker topology ----
         // Whether HelixScreen runs on the printer or drives it over the network.
