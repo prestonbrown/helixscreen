@@ -44,7 +44,8 @@ import Breadcrumb from '@/components/Breadcrumb.vue'
 
 // The Health tab is served at '/'.
 const TABS = [
-  { path: '/', label: 'Health' },
+  { path: '/', label: 'Overview' },
+  { path: '/health', label: 'Health' },
   { path: '/releases', label: 'Releases' },
   { path: '/stability', label: 'Stability' },
   { path: '/performance', label: 'Performance' },

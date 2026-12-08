@@ -11,6 +11,7 @@ import type { HangSplit } from '../hang_cause'
 import { withNotApplicable } from '../../../analytics-dashboard/src/utils/notApplicable'
 import { isRenderError } from '../../../analytics-dashboard/src/utils/renderError'
 import { byDaysSinceRelease, callBadge, compareQuery, metricValue, parseCompareQuery } from '../../../analytics-dashboard/src/utils/releaseCompare'
+import { needsAttention, newDevices } from '../../../analytics-dashboard/src/utils/overview'
 import { barChartHeight, dimmed, seriesColor, todayUtc, trimPartialDays } from '../../../analytics-dashboard/src/utils/series'
 
 const rows = (names: string[]) => names.map((name, i) => ({ name, count: i + 1 }))
@@ -516,5 +517,29 @@ describe('byDaysSinceRelease', () => {
     const rows = [row('2026-12-01', '1.1.1', 50), row('2026-12-01', '1.1.0-fork', 3)]
     const { series } = byDaysSinceRelease(rows, index, ['1.1.1', '1.1.0-fork'], 4)
     expect(series).toEqual([{ version: '1.1.1', devices: [null, null, null, 50, null] }])
+  })
+})
+
+describe('overview headline', () => {
+  const growth = [
+    { date: '2026-12-01', total: 400 },
+    { date: '2026-12-07', total: 438 },
+  ]
+
+  it('counts devices new to the fleet only from the first-seen register', () => {
+    expect(newDevices(growth, { basis: 'first_ever', since: '2026-09-09' })).toBe(38)
+    expect(newDevices(growth, { basis: 'window' })).toBeNull()
+    expect(newDevices([], { basis: 'first_ever', since: '2026-09-09' })).toBeNull()
+  })
+
+  it('lists what alerted or filed, alerts first, then by devices', () => {
+    const f = (title: string, actions: string[], devices: number) =>
+      ({ kind: 'crash_cluster', fingerprint: title, actions, title, summary: { devices }, dashboardPath: '/' }) as never
+    const report = {
+      week: '2026-W49', generated_at: '', health: {} as never, issues: [],
+      findings: [f('quiet', ['report'], 99), f('issue small', ['issue', 'report'], 4), f('alert small', ['alert', 'report'], 3), f('issue big', ['issue', 'report'], 9)],
+    }
+    expect(needsAttention(report).map((x) => x.title)).toEqual(['alert small', 'issue big', 'issue small'])
+    expect(needsAttention(null)).toEqual([])
   })
 })

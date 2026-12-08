@@ -32,6 +32,7 @@ import { useFiltersStore } from '@/stores/filters'
 import { DASH_FILTER_KEYS } from '@/utils/urlState'
 
 const TAB_LABELS: Record<string, string> = {
+  overview: 'Overview',
   health: 'Health',
   releases: 'Releases',
   stability: 'Stability',
