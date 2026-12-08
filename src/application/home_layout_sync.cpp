@@ -67,6 +67,7 @@ void HomeLayoutSync::shutdown() {
     lifetime_.invalidate();
     retry_timer_.reset();
     seed_deferred_ = false;
+    ui_busy_ = nullptr;
     api_ = nullptr;
     held_.reset();
     last_posted_hash_.reset();
@@ -92,6 +93,8 @@ void HomeLayoutSync::on_connected() {
 
 void HomeLayoutSync::on_disconnected() {
     held_.reset();
+    retry_timer_.reset();
+    seed_deferred_ = false;
     last_posted_hash_.reset();
     ++connection_generation_;
 }
