@@ -1064,9 +1064,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                     is_outer_wall(seg.feature_type)
                         ? outer_wall_rim(seg.end.x - seg.start.x, seg.end.y - seg.start.y)
                         : 0.0f;
-                r = apply_shading(r, brightness, rim);
-                g = apply_shading(g, brightness, rim);
-                b = apply_shading(b, brightness, rim);
+                apply_shading(r, g, b, brightness, rim);
             }
 
             // Selection and exclusion, classified on the interned index — no
