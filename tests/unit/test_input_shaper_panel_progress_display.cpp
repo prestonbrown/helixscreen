@@ -132,7 +132,6 @@ TEST_CASE_METHOD(InputShaperPanelProgressFixture,
     int analyzing_has_progress = -1;
     std::string first_analyzing_label;
     std::vector<int> analyzing_seconds_seen;
-    lv_timer_t* elapsed_timer = nullptr;
 
     panel_->handle_calibrate_x_clicked();
 
@@ -147,7 +146,7 @@ TEST_CASE_METHOD(InputShaperPanelProgressFixture,
                 // repeat count; the elapsed timer is periodic by design, so
                 // lend it one for the duration of the observation (restored
                 // below) or the harness would never fire it.
-                elapsed_timer = panel_->analysis_elapsed_timer_for_test();
+                lv_timer_t* elapsed_timer = panel_->analysis_elapsed_timer_for_test();
                 REQUIRE(elapsed_timer != nullptr);
                 lv_timer_set_repeat_count(elapsed_timer, 1000);
             }
@@ -160,9 +159,11 @@ TEST_CASE_METHOD(InputShaperPanelProgressFixture,
         return panel_state() == 2; // RESULTS
     });
 
-    // Give the production timer its infinite period back.
-    if (elapsed_timer) {
-        lv_timer_set_repeat_count(elapsed_timer, -1);
+    // Give the production timer its infinite period back, if the panel still
+    // holds it. Reaching RESULTS cancels the count, and the harness reaps a
+    // cancelled timer on its next pass, so the handle lent above may be freed.
+    if (lv_timer_t* live = panel_->analysis_elapsed_timer_for_test()) {
+        lv_timer_set_repeat_count(live, -1);
     }
 
     REQUIRE(completed);

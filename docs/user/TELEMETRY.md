@@ -111,6 +111,7 @@ Recorded periodically (hourly) and at startup. Helps detect memory leaks on diff
 | `uptime_sec` | Seconds since app started | `7200` |
 | `rss_kb` | Physical memory used (KB) | `48320` |
 | `vm_size_kb` | Virtual memory mapped (KB) | `142000` |
+| `print_state` | What the printer was doing, as a number (0 idle, 1 printing, 2 paused, 3 complete, 4 cancelled, 5 error) | `1` |
 | `conn_state` | State of the connection to your printer's Moonraker, as a number (0 disconnected, 1 connecting, 2 connected, 3 reconnecting, 4 failed) | `2` |
 | `conn_state_sec` | Seconds the connection has been in that state | `5400` |
 | `klippy_state` | State Klipper reported, as a number (0 ready, 1 startup, 2 shutdown, 3 error; -1 none yet) | `0` |
