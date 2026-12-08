@@ -6,7 +6,8 @@ import { fetchHealth } from "../health_source";
 import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfig } from "../queries";
 import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
-import { githubConfigured, githubIssueTracker, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
+import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
+import { refreshReleaseIndex } from "../release_index";
 import { runLoop, type LoopDeps } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
@@ -63,5 +64,22 @@ export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: "dai
     else console.log(line);
   } catch (err) {
     console.error(`[loop] ${new Date().toISOString()} ${mode} run failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/**
+ * Refreshes releases/index.json from GitHub's release list, on the 02:10 UTC cron. Without the
+ * GitHub App it does nothing; a failure is logged, never thrown, and the stored index stays.
+ */
+export async function refreshReleaseIndexScheduled(env: LoopWorkerEnv, now: Date): Promise<void> {
+  if (!githubConfigured(env)) {
+    console.log(`[releases] ${now.toISOString()} index not refreshed: GitHub is not configured`);
+    return;
+  }
+  try {
+    const index = await refreshReleaseIndex(r2Store(env.TELEMETRY_BUCKET), githubReleaseList(env), now);
+    console.log(`[releases] ${new Date().toISOString()} index holds ${index?.releases.length ?? 0} releases`);
+  } catch (err) {
+    console.error(`[releases] ${new Date().toISOString()} index refresh failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }

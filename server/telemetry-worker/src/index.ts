@@ -39,7 +39,8 @@ import {
 import { buildDeviceList, buildDevicePage, isDeviceId, type DeviceCountColumn } from "./devices";
 import { releaseRates } from "./health";
 import { fetchHealth } from "./health_source";
-import { loopDeps, queryConfigOf, runScheduledLoop } from "./loop/wiring";
+import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, runScheduledLoop } from "./loop/wiring";
+import { loadReleaseIndex } from "./release_index";
 import { runLoop } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
 import { reportKey, reportWeeks, REPORT_PREFIX, WEEK_PATTERN } from "./loop/report";
@@ -1537,6 +1538,11 @@ export default {
           return json(await fetchHealth(queryConfig, new Date().toISOString().slice(0, 10), filters));
         }
 
+        // GET /v1/dashboard/releases/index: the stored release index, or none yet
+        if (url.pathname === "/v1/dashboard/releases/index") {
+          return json({ index: await loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)) });
+        }
+
         // GET /v1/dashboard/reports
         if (url.pathname === "/v1/dashboard/reports") {
           return json({ weeks: reportWeeks(await r2Store(env.TELEMETRY_BUCKET).list(REPORT_PREFIX)) });
@@ -1751,6 +1757,7 @@ export default {
         console.log(`${new Date().toISOString()} [caps] purge failed: ${e instanceof Error ? e.message : String(e)}`),
       ),
     );
+    ctx.waitUntil(refreshReleaseIndexScheduled(env, new Date(event.scheduledTime)));
     const date = previousUtcDay(new Date());
     ctx.waitUntil(captureCdnFleetDay(env, date));
   },

@@ -31,6 +31,24 @@ describe('groupVersions', () => {
     expect(out[4]).toMatchObject({ key: 'line:0.99', expandable: true, count: 6 + 7, members: ['0.99.118', '0.99.30'] })
   })
 
+  it('folds versions with no release tag into one other-builds row, last, without moving the kept lines', () => {
+    const known = new Set(['1.1.2', '1.1.1', '1.0.11', '1.0.10'])
+    const out = groupVersions(rows(['1.3.28343', '1.1.2', '1.1.1', '1.1.2-7-gabc', '1.0.11', '1.0.10']), new Set(), known)
+    expect(out.map((g) => g.label)).toEqual(['1.1.2', '1.1.1', '1.0.11', '1.0.10', 'other builds (2)'])
+    expect(out[4]).toMatchObject({ key: 'other', expandable: true, members: ['1.3.28343', '1.1.2-7-gabc'], count: 1 + 4 })
+  })
+
+  it('expands the other-builds row to a header and its members', () => {
+    const known = new Set(['1.1.2'])
+    const out = groupVersions(rows(['1.3.28343', '1.1.2']), new Set(['other']), known)
+    expect(out.map((g) => g.label)).toEqual(['1.1.2', 'other builds ▾', '1.3.28343'])
+  })
+
+  it('treats every version as a release without an index', () => {
+    const out = groupVersions(rows(['1.3.28343', '1.1.2']), new Set(), null)
+    expect(out.map((g) => g.label)).toEqual(['1.3.28343', '1.1.2'])
+  })
+
   it('shows betas individually once the release is present', () => {
     const out = groupVersions(rows([...LIVE, '1.1.0']), new Set())
     expect(out.map((g) => g.label)).toEqual([

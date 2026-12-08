@@ -4,6 +4,7 @@ import type { HealthPayload } from '../../../telemetry-worker/src/health'
 import type { DeviceList, DevicePage } from '../../../telemetry-worker/src/devices'
 import type { NotApplicable } from '../../../telemetry-worker/src/schema'
 import type { WeeklyReport } from '../../../telemetry-worker/src/loop/report'
+import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
 import { withNotApplicable, type WireNotApplicable } from '@/utils/notApplicable'
 
@@ -322,6 +323,11 @@ export const api = {
   async getHealth(queryString: string): Promise<HealthData> {
     const wire = await apiFetch<WireNotApplicable<HealthData>>(`/v1/dashboard/health?${queryString}`)
     return withNotApplicable(wire, HEALTH_BLOCKS)
+  },
+
+  /** The stored release index; null before the first nightly refresh. */
+  async getReleaseIndex(): Promise<ReleaseIndex | null> {
+    return (await apiFetch<{ index: ReleaseIndex | null }>('/v1/dashboard/releases/index')).index
   },
 
   async getReports(): Promise<string[]> {

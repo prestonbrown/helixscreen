@@ -33,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -56,6 +57,8 @@ const TABS = [
 const route = useRoute()
 const auth = useAuthStore()
 const filters = useFiltersStore()
+// Every version list groups untagged builds by the release index; one read serves the session.
+void useReleasesStore().load()
 
 // The URL is the source of truth: route changes (links, back/forward) feed the
 // store, and store edits are written back with replace.

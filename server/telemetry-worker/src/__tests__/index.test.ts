@@ -2798,8 +2798,17 @@ describe("feedback loop wiring", () => {
       const settled = await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
       expect(mockExecuteQuery).not.toHaveBeenCalled();
       // The tally purge fulfils; the snapshot's rejection is left visible to Cloudflare, not swallowed.
-      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
-      expect(String((settled[1] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "rejected"]);
+      expect(String((settled[2] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+    });
+
+    it("leaves the release index alone, with one log line, when GitHub is not configured", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
+      expect(env.TELEMETRY_BUCKET._storage.has("releases/index.json")).toBe(false);
+      expect(log.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("index not refreshed"))).toHaveLength(1);
     });
   });
 
@@ -2846,6 +2855,23 @@ describe("feedback loop wiring", () => {
     it("is 503 when Analytics Engine is not configured", async () => {
       const env = createEnv({ HELIX_ANALYTICS_READ_TOKEN: "" });
       expect((await worker.fetch(post("?mode=daily"), env as never)).status).toBe(503);
+    });
+  });
+
+  describe("GET /v1/dashboard/releases/index", () => {
+    const get = (key = "test-admin-key") => makeRequest("/v1/dashboard/releases/index", { headers: { "X-API-Key": key } });
+
+    it("needs the admin key", async () => {
+      expect((await worker.fetch(get("nope"), createEnv() as never)).status).toBe(401);
+    });
+
+    it("returns the stored index, or null before the first refresh", async () => {
+      const env = createEnv();
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ index: null });
+      const index = { generated_at: "2026-12-08T02:10:00.000Z", releases: [{ version: "1.1.2", published_at: "2026-12-04T00:00:00Z", prerelease: false }] };
+      await env.TELEMETRY_BUCKET.put("releases/index.json", JSON.stringify(index));
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ index });
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
     });
   });
 

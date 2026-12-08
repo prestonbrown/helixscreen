@@ -94,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import DashSection from '@/components/DashSection.vue'
@@ -112,6 +113,7 @@ import { rowHint, rowLabel } from '@/utils/drill'
 import { barChartHeight, todayUtc, trimPartialDays } from '@/utils/series'
 import { groupVersions, type Grouped } from '@/utils/versions'
 
+const releases = useReleasesStore()
 const { data, loading, error, span, filters } = useDashData(api.getStability)
 const router = useRouter()
 
@@ -121,7 +123,7 @@ const versionCols = computed(() => {
   for (const r of data.value?.errors_by_version ?? []) {
     if (r.version) totals.set(r.version, (totals.get(r.version) ?? 0) + r.count)
   }
-  return groupVersions([...totals].map(([name, count]) => ({ name, count })), new Set(filters.expand))
+  return groupVersions([...totals].map(([name, count]) => ({ name, count })), new Set(filters.expand), releases.known)
 })
 
 interface CodeRow {

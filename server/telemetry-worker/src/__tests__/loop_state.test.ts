@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
 import { loadState, saveState, alertDue, type LoopState } from '../loop/state'
-import { githubIssueTracker, githubReleasedVersions, resendMailer, r2Store } from '../loop/ports'
+import { githubIssueTracker, githubReleaseList, githubReleasedVersions, resendMailer, r2Store, RELEASE_LIST_PAGES } from '../loop/ports'
 import { markerFor } from '../loop/fingerprint'
 import { ALL_ISSUE_LABELS } from '../loop/issues'
 import { ALERT_REPEAT_DAYS } from '../loop/thresholds'
@@ -276,6 +276,38 @@ describe('githubReleasedVersions', () => {
     for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
       const { impl } = fakeFetch([answer])
       await expect(githubReleasedVersions(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the release tags/)
+    }
+  })
+})
+
+describe('githubReleaseList', () => {
+  const releasesNext = (page: number) => ({
+    Link: `<https://api.github.com/repos/acme/widgets/releases?per_page=100&page=${page}>; rel="next"`,
+  })
+  const rel = (tag: string) => ({ tag_name: tag, published_at: '2026-12-01T00:00:00Z', prerelease: false, draft: false })
+
+  it('follows the next links and returns every page of releases', async () => {
+    const { impl, seen } = fakeFetch([{ json: [rel('v1.1.2')], headers: releasesNext(2) }, { json: [rel('v1.1.1')] }])
+    const list = await githubReleaseList(env, { fetch: impl, getToken })()
+    expect(list!.map((r) => r.tag_name)).toEqual(['v1.1.2', 'v1.1.1'])
+    expect(seen.map((s) => s.url)).toEqual([
+      'https://api.github.com/repos/acme/widgets/releases?per_page=100',
+      'https://api.github.com/repos/acme/widgets/releases?per_page=100&page=2',
+    ])
+  })
+
+  it('stops after the page cap, each page a subrequest', async () => {
+    const pages = Array.from({ length: RELEASE_LIST_PAGES + 2 }, (_, i) => ({ json: [rel(`v1.0.${i}`)], headers: releasesNext(i + 2) }))
+    const { impl, seen } = fakeFetch(pages)
+    const list = await githubReleaseList(env, { fetch: impl, getToken })()
+    expect(seen).toHaveLength(RELEASE_LIST_PAGES)
+    expect(list).toHaveLength(RELEASE_LIST_PAGES)
+  })
+
+  it('rejects when GitHub answers with anything but a release list', async () => {
+    for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
+      const { impl } = fakeFetch([answer])
+      await expect(githubReleaseList(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the releases/)
     }
   })
 })
