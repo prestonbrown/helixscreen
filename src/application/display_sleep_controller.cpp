@@ -396,8 +396,11 @@ void DisplaySleepController::restore_flush_after_sleep() {
 
 void DisplaySleepController::tick() {
     tick_decide_and_act();
-    helix::telemetry_context::display_sleep.publish(
-        helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism));
+    const int sleep_code =
+        helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism);
+    helix::telemetry_context::display_sleep.publish(sleep_code);
+    // Dimmed, asleep or under a screensaver (which dims): nobody is looking.
+    TelemetryManager::instance().notify_screen_idle(sleep_code != 0);
 }
 
 void DisplaySleepController::tick_decide_and_act() {

@@ -8,6 +8,7 @@
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
 #include "telemetry_manager_test_access.h"
 
 #include <chrono>
@@ -171,7 +172,14 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     TelemetryManagerTestAccess::advance_clock(tm, 90s);
     tm.notify_panel_changed("controls");
     tm.notify_overlay_opened("fan_control_overlay");
+    tm.notify_top_overlay_changed("fan_control_overlay");
     tm.notify_widget_interaction("temperature");
+    tm.notify_modal_opened("job_queue_modal");
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    TelemetryManagerTestAccess::advance_clock(tm, 10s);
+    tm.notify_screen_idle(true);
+    TelemetryManagerTestAccess::advance_clock(tm, 5s);
+    tm.notify_screen_idle(false);
     tm.record_panel_usage();
     collect();
 

@@ -69,6 +69,9 @@ void note(const char*, const char*, long) noexcept {}
 // demanded hooks here.
 void TelemetryManager::record_error(const std::string&, const std::string&, const std::string&) {}
 void TelemetryManager::notify_overlay_opened(const std::string&) {}
+void TelemetryManager::notify_top_overlay_changed(const std::string&) {}
+void TelemetryManager::notify_screen_idle(bool) {}
+void TelemetryManager::notify_modal_opened(const std::string&) {}
 void TelemetryManager::notify_connection_state_changed(int) {}
 void TelemetryManager::record_hardware_profile() {}
 

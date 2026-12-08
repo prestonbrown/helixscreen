@@ -26,6 +26,7 @@
 #include "memory_utils.h"
 #include "settings_manager.h"
 #include "system/crash_handler.h"
+#include "system/telemetry_manager.h"
 #include "theme_manager.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -286,6 +287,9 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
                   stack_.size());
     crash_handler::breadcrumb::note("modal+", component_name.c_str(),
                                     static_cast<long>(stack_.size()));
+    const char* usage_id = owner ? owner->telemetry_id() : nullptr;
+    TelemetryManager::instance().notify_modal_opened(usage_id ? std::string(usage_id)
+                                                              : component_name);
 }
 
 /// Delete a stack-owned instance, refusing if it managed to re-show itself.

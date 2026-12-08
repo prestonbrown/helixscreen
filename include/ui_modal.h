@@ -310,6 +310,16 @@ class Modal {
      */
     virtual const char* component_name() const = 0;
 
+    /**
+     * @brief A fixed id telemetry counts this modal under in place of its component name
+     *
+     * nullptr (the default) counts the component name. A modal whose component
+     * is someone else's text (a plugin's) returns a fixed id.
+     */
+    virtual const char* telemetry_id() const {
+        return nullptr;
+    }
+
     // ========================================================================
     // HOOKS (override in subclass)
     // ========================================================================
