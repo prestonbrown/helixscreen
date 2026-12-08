@@ -130,6 +130,18 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     size_t budget = budget_mgr.calculate_budget(available_kb);
     std::string render_driver = budget_mgr.read_render_driver_name();
     size_t max_tris = helix::gcode::build_triangle_cap(measured_rate, render_driver.c_str());
+    // A pinned cap shows on a fast GPU what a slower board builds.
+    if (const char* pinned = std::getenv("HELIX_GCODE_TRI_CAP"); pinned && *pinned) {
+        char* end = nullptr;
+        const unsigned long long cap = std::strtoull(pinned, &end, 10);
+        if (end != pinned && *end == '\0') {
+            max_tris = static_cast<size_t>(cap);
+            spdlog::info("[GCode Viewer] {}: HELIX_GCODE_TRI_CAP pins the triangle cap at {}",
+                         context_tag, max_tris);
+        } else {
+            spdlog::warn("[GCode Viewer] Ignoring HELIX_GCODE_TRI_CAP='{}': not a number", pinned);
+        }
+    }
     // Size the tier on what the builder will actually build. GeometryBuilder
     // drops auxiliary (purge / prime tower) segments, so estimating from
     // total_segments charged the budget for mass that never becomes geometry

@@ -1045,6 +1045,26 @@ that works everywhere), not to Auto; unset is the only path to Auto.
 HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 ```
 
+### `HELIX_GCODE_TRI_CAP`
+
+Pin the triangle cap a 3D G-code build plans against, in place of the one derived from
+the GPU's measured draw rate (`/display/gcode_3d_rate`). A development and screenshot
+aid: it shows on a fast desktop GPU which tier, band depth or 2D fallback a slower board
+would get for the same file.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a non-negative integer; `0` means uncapped |
+| **Default** | unset: the cap comes from the measured rate, or the driver's default budget |
+| **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
+A value that is not a whole number is ignored with a warning.
+
+```bash
+# What a BTT CB1 (about 1.3k triangles/ms, 250 ms build frame) gets
+HELIX_GCODE_TRI_CAP=324000 HELIX_GCODE_MODE=3D ./build/bin/helix-screen --test
+```
+
 ### `HELIX_GPU_DENYLIST`
 
 Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 25.0 with its draws
