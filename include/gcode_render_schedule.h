@@ -127,24 +127,28 @@ struct BandPlan {
 /// long as that share is at most half; past that they are strided with the shell. The mesh
 /// draws at 4 tube sides, so its triangles per segment are kTrisPerSegN4. A budget that
 /// holds every layer's exterior gets 1-layer bands: exterior features on every layer, which
-/// a fast GPU can afford and which still drops the infill. 0 budget (no planning rate at
-/// all) means no mesh, so the answer is the off value.
-inline BandPlan plan_bands(size_t shell_segments, size_t surface_segments,
-                           size_t budget_triangles) {
+/// a fast GPU can afford and which still drops the infill. `ribbon_segments` of the shell
+/// are outer walls built as flat wall ribbons (kTrisPerSegRibbon each, not kTrisPerSegN4),
+/// so the same budget holds them in thinner bands. 0 budget (no planning rate at all) means
+/// no mesh, so the answer is the off value.
+inline BandPlan plan_bands(size_t shell_segments, size_t surface_segments, size_t budget_triangles,
+                           size_t ribbon_segments = 0) {
     if (budget_triangles == 0) {
         return {1, false, false};
     }
     constexpr size_t kTris = GeometryBudgetManager::kTrisPerSegN4;
+    constexpr size_t kRibbonTris = GeometryBudgetManager::kTrisPerSegRibbon;
     auto layers_for = [](size_t triangles, size_t budget) {
         const size_t layers = (triangles + budget - 1) / budget; // ceil divide
         return static_cast<int>(layers < 1 ? 1 : layers);
     };
+    const size_t ribbons = ribbon_segments < shell_segments ? ribbon_segments : shell_segments;
+    const size_t shell_triangles = (shell_segments - ribbons) * kTris + ribbons * kRibbonTris;
     const size_t surface_triangles = surface_segments * kTris;
     if (surface_triangles * 2 <= budget_triangles) {
-        return {layers_for(shell_segments * kTris, budget_triangles - surface_triangles), true,
-                true};
+        return {layers_for(shell_triangles, budget_triangles - surface_triangles), true, true};
     }
-    return {layers_for((shell_segments + surface_segments) * kTris, budget_triangles), false, true};
+    return {layers_for(shell_triangles + surface_triangles, budget_triangles), false, true};
 }
 
 /// Tallest band a still image may use, in millimetres. The limit is a height
@@ -167,11 +171,14 @@ inline int max_still_band_layers(float layer_height_mm) {
 
 /// Band plan for a still that the GPU triangle cap refused at full layer
 /// resolution: the same banding as the moving mesh, sized to the cap, as long
-/// as its bands stay within kMaxStillBandHeightMm. A plan that is not
+/// as its bands stay within kMaxStillBandHeightMm. The still draws its
+/// `ribbon_segments` outer walls as wall ribbons, which is what lets it keep
+/// thin bands, or none, where tubes would need deep ones. A plan that is not
 /// exterior_only means no 3D still fits and the viewer stays 2D.
 inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
-                                 size_t max_triangles, float layer_height_mm) {
-    const BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles);
+                                 size_t max_triangles, float layer_height_mm,
+                                 size_t ribbon_segments = 0) {
+    const BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles, ribbon_segments);
     if (p.band_layers > max_still_band_layers(layer_height_mm)) {
         return {1, false, false};
     }

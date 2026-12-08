@@ -93,6 +93,7 @@ namespace helix {
 struct BandSegmentCounts {
     size_t shell = 0;
     size_t surface = 0;
+    size_t ribbon = 0; ///< of the shell, outer walls a still draws as wall ribbons
 };
 } // namespace helix
 
@@ -106,6 +107,9 @@ static BandSegmentCounts count_band_segments(const helix::gcode::ParsedGCodeFile
             }
             if (helix::gcode::is_band_shell_feature(seg.feature_type)) {
                 ++counts.shell;
+                if (li != first_layer && helix::gcode::is_outer_wall(seg.feature_type)) {
+                    ++counts.ribbon;
+                }
             } else if (li == first_layer || helix::gcode::is_surface_feature(seg.feature_type)) {
                 ++counts.surface;
             }
@@ -174,7 +178,7 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
         still_bands = helix::gcode::render_schedule::plan_still_bands(
-            counts.shell, counts.surface, max_tris, file.layer_height_mm);
+            counts.shell, counts.surface, max_tris, file.layer_height_mm, counts.ribbon);
         if (still_bands.exterior_only) {
             budget_config = banded_still_config(budget_config);
             spdlog::info("[GCode Viewer] {}: over the triangle cap, banded still with {}-layer "
@@ -216,6 +220,9 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         builder.set_budget_limit(config.budget_bytes);
         builder.set_band_layers(still_bands.band_layers, still_bands.surfaces_every_layer,
                                 still_bands.exterior_only);
+        // A still the cap forced into bands draws its outer walls as ribbons,
+        // as plan_still_bands() costed them.
+        builder.set_wall_ribbons(still_bands.exterior_only);
         helix::gcode::SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
                                                  .min_segment_length_mm = 0.05f,
                                                  .max_direction_change_deg =

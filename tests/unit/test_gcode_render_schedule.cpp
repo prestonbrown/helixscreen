@@ -145,6 +145,21 @@ TEST_CASE("a faster measured GPU gets a denser moving mesh", "[gcode][render_sch
     REQUIRE(pi4_bands == 15);  // ceil(400k * 11 tris / 300k)
 }
 
+TEST_CASE("plan_bands costs ribbon walls at the ribbon rate, so they band thinner",
+          "[gcode][render_schedule][ribbons]") {
+    // 36k shell segments as tubes need 4-layer bands under 100k triangles.
+    REQUIRE(plan_bands(36000, 0, 100000).band_layers == 4);
+    // The same walls as ribbons are 72k triangles: every layer fits.
+    REQUIRE(plan_bands(36000, 0, 100000, 36000).band_layers == 1);
+    // Half ribbons: 18k * 11 + 18k * 2 = 234k, 3-layer bands.
+    REQUIRE(plan_bands(36000, 0, 100000, 18000).band_layers == 3);
+    // More ribbons than shell cannot make the shell cheaper than all-ribbon.
+    REQUIRE(plan_bands(36000, 0, 100000, 90000).band_layers == 1);
+    // A still that tubes would push past 3 mm stays 3D as ribbons.
+    REQUIRE_FALSE(plan_still_bands(1500000, 0, 1000000, 0.2f).exterior_only);
+    REQUIRE(plan_still_bands(1500000, 0, 1000000, 0.2f, 1500000).band_layers == 3);
+}
+
 TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {
     BandPlan p = plan_bands(36000, 2000, 0);
     REQUIRE(p.band_layers == 1);

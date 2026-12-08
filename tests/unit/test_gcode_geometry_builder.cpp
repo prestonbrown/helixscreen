@@ -4,6 +4,7 @@
 #include "gcode_geometry_builder.h"
 #include "gcode_parser.h"
 #include "gcode_selection_style.h"
+#include "geometry_budget_manager.h"
 
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
@@ -1393,4 +1394,84 @@ TEST_CASE("Geometry Builder: band layers default to off", "[gcode][geometry][ban
     GeometryBuilder builder;
     RibbonGeometry geometry = builder.build(make_banded_gcode(3), band_options());
     REQUIRE(builder.last_stats().input_segments == 6); // every layer, every feature
+}
+
+// ============================================================================
+// Wall ribbons
+// ============================================================================
+
+TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided strip",
+          "[gcode][geometry][bands][ribbons]") {
+    GeometryBuilder builder;
+    builder.set_band_layers(1, true, /*exterior_only=*/true);
+    builder.set_wall_ribbons(true);
+    RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
+
+    // Layer 3 keeps only its outer wall: one strip, two triangles, flagged as a
+    // two-sided outer wall.
+    const auto [first, count] = geometry.layer_strip_ranges[3];
+    REQUIRE(count == 1);
+    REQUIRE(geometry.strip_is_two_sided(first));
+    REQUIRE(geometry.strip_is_outer_wall(first));
+
+    // The first printed layer is the footprint and keeps its tubes.
+    const auto [first0, count0] = geometry.layer_strip_ranges[0];
+    REQUIRE(count0 > 2);
+    REQUIRE_FALSE(geometry.strip_is_two_sided(first0));
+
+    // kTrisPerSegRibbon is what a ribbon costs: four more ribbon layers add
+    // four walls' worth of triangles and nothing else.
+    GeometryBuilder shorter;
+    shorter.set_band_layers(1, true, /*exterior_only=*/true);
+    shorter.set_wall_ribbons(true);
+    RibbonGeometry five = shorter.build(make_banded_gcode(5), band_options());
+    REQUIRE(geometry.extrusion_triangle_count - five.extrusion_triangle_count ==
+            4 * GeometryBudgetManager::kTrisPerSegRibbon);
+}
+
+TEST_CASE("Geometry Builder: a ribbon band spans the same height as a tube band",
+          "[gcode][geometry][bands][ribbons]") {
+    GeometryBuilder builder;
+    builder.set_band_layers(3);
+    builder.set_wall_ribbons(true);
+    RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
+
+    // Layer 3 (Z 0.8) is a ribbon band: from one layer under its path, 0.6 mm,
+    // up two more layers, 1.2 mm, so it meets layer 6's band with no gap.
+    const auto [lo3, hi3] = layer_z_extent(geometry, 3);
+    const auto [lo6, hi6] = layer_z_extent(geometry, 6);
+    REQUIRE(lo3 == Approx(0.6f).margin(0.02f));
+    REQUIRE(hi3 == Approx(1.2f).margin(0.02f));
+    REQUIRE(lo6 == Approx(hi3).margin(0.02f));
+}
+
+TEST_CASE("Geometry Builder: a connected wall shares its ribbon edges and smooths the corner",
+          "[gcode][geometry][bands][ribbons]") {
+    // One layer above the first: an L-shaped outer wall, two connected segments.
+    ParsedGCodeFile gcode =
+        file_of({{0.2f, {extrusion({10, 10, 0.2f}, {60, 10, 0.2f}, FeatureType::OuterWall)}},
+                 {0.4f,
+                  {extrusion({10, 10, 0.4f}, {60, 10, 0.4f}, FeatureType::OuterWall),
+                   extrusion({60, 10, 0.4f}, {60, 60, 0.4f}, FeatureType::OuterWall)}}},
+                std::pair{glm::vec3{0, 0, 0}, glm::vec3{100, 100, 4}});
+    GeometryBuilder builder;
+    builder.set_band_layers(1, true, /*exterior_only=*/true);
+    builder.set_wall_ribbons(true);
+    RibbonGeometry geometry = builder.build(gcode, band_options());
+
+    const auto [first, count] = geometry.layer_strip_ranges[1];
+    REQUIRE(count == 2);
+    const auto& a = geometry.strips[first];
+    const auto& b = geometry.strips[first + 1];
+    // Strip order BL, BR, TL, TR: the second starts on the first's end edge.
+    REQUIRE(b[0] == a[1]);
+    REQUIRE(b[2] == a[3]);
+
+    // The corner's normal is halfway between the two sides.
+    const glm::vec3 side_a = glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1)));
+    const glm::vec3 side_b = glm::normalize(glm::cross(glm::vec3(0, 1, 0), glm::vec3(0, 0, 1)));
+    int8_t expected[2];
+    PackedVertex::encode_normal(glm::normalize(side_a + side_b), expected);
+    REQUIRE(geometry.vertices[a[1]].normal[0] == expected[0]);
+    REQUIRE(geometry.vertices[a[1]].normal[1] == expected[1]);
 }

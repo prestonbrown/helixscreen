@@ -35,6 +35,9 @@ class GeometryBudgetManager {
     static constexpr size_t kTrisPerSegN16 = 53;
     static constexpr size_t kTrisPerSegN8 = 25;
     static constexpr size_t kTrisPerSegN4 = 11;
+    /// A flat outer-wall ribbon (GeometryBuilder::set_wall_ribbons): one strip,
+    /// two triangles, a segment, with no caps. Exact, not calibrated.
+    static constexpr size_t kTrisPerSegRibbon = 2;
 
     // Triangles per drawable segment a build makes at each tier's own
     // simplification tolerance, over the 18 files in assets/test_gcodes/

@@ -188,7 +188,9 @@ void RibbonGeometry::expand_strips(size_t first_strip, size_t strip_count,
         // per strip rather than once per expanded vertex.
         uint8_t rgba[4];
         PackedVertex::encode_color(strip_color(strip_idx), rgba);
-        rgba[3] = strip_is_outer_wall(strip_idx) ? 255 : 0;
+        // Alpha carries the strip kind: 0 plain, 255 an outer-wall tube, 128 a
+        // two-sided outer-wall ribbon (the lit pass decodes both bits from it).
+        rgba[3] = strip_is_two_sided(strip_idx) ? 128 : strip_is_outer_wall(strip_idx) ? 255 : 0;
 
         for (int ti = 0; ti < 6; ++ti) {
             const auto& vert = vertices[strip[static_cast<size_t>(kTriIndices[ti])]];
@@ -496,7 +498,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     // counter existed (drawable_segments defaults to 0).
     all_segments.reserve(gcode.drawable_segments > 0 ? gcode.drawable_segments
                                                      : gcode.total_segments);
-    band_first_layer_ = band_filter_ ? first_print_layer(gcode) : 0;
+    band_first_layer_ = (band_filter_ || wall_ribbons_) ? first_print_layer(gcode) : 0;
     for (size_t li = 0; li < gcode.layers.size(); ++li) {
         if (li % 64 == 0 && cancelled()) {
             spdlog::info("[GCode::Builder] Build cancelled during collection");
@@ -569,6 +571,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     // Step 2: Generate ribbon geometry with vertex sharing
     // Track previous segment end vertices for reuse
     std::optional<TubeCap> prev_end_cap;
+    std::optional<RibbonEnd> prev_ribbon_end;
     glm::vec3 prev_end_pos{0.0f};
 
     // Layer tracking for ghost layer rendering. Only the first index, the last index and the
@@ -713,8 +716,30 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
 
         size_t strips_before = geometry.strips.size();
 
-        TubeCap end_cap = generate_ribbon_vertices(segment, geometry, quant_params_,
-                                                   can_share ? prev_end_cap : std::nullopt);
+        // The first print layer keeps its tubes, like every skin: it is the
+        // model's footprint, seen from above.
+        const bool as_ribbon = wall_ribbons_ && is_outer_wall(segment.feature_type) &&
+                               segment.layer_index != band_first_layer_;
+        if (as_ribbon) {
+            // A ribbon continues only a ribbon of the same layer and height whose
+            // end it starts exactly on (the merge tolerance, 0.01 mm): it reuses
+            // those vertices. Anything else starts a new edge.
+            const bool continues = prev_ribbon_end.has_value() &&
+                                   glm::distance2(segment.start, prev_end_pos) < 0.0001f &&
+                                   is_outer_wall(simplified[i - 1].feature_type) &&
+                                   simplified[i - 1].layer_index == segment.layer_index &&
+                                   (!band_filter_ || band_height_layers(simplified[i - 1]) ==
+                                                         band_height_layers(segment));
+            prev_ribbon_end = generate_wall_ribbon(segment, geometry, quant_params_,
+                                                   continues ? prev_ribbon_end : std::nullopt);
+            prev_end_cap.reset();
+        } else {
+            prev_ribbon_end.reset();
+        }
+        TubeCap end_cap = as_ribbon
+                              ? TubeCap{}
+                              : generate_ribbon_vertices(segment, geometry, quant_params_,
+                                                         can_share ? prev_end_cap : std::nullopt);
 
         size_t strips_after = geometry.strips.size();
         for (size_t s = strips_before; s < strips_after; ++s) {
@@ -769,7 +794,11 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
             }
         }
 
-        prev_end_cap = end_cap;
+        if (as_ribbon) {
+            prev_end_cap.reset();
+        } else {
+            prev_end_cap = end_cap;
+        }
         prev_end_pos = segment.end;
     }
 
@@ -1310,6 +1339,69 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     }
 
     return end_cap;
+}
+
+GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathSegment& segment,
+                                                                 RibbonGeometry& geometry,
+                                                                 const QuantizationParams& quant,
+                                                                 std::optional<RibbonEnd> prev) {
+    const glm::vec3 up(0.0f, 0.0f, 1.0f);
+    glm::vec3 along = segment.end - segment.start;
+    along.z = 0.0f;
+    // The side normal is horizontal. Which side of the loop is outside is not
+    // decided here: slicers disagree on perimeter winding and reverse it for
+    // holes, so the strip is two-sided and the shader turns the normal toward
+    // the viewer. One consistent side along a path is all smoothing needs.
+    glm::vec3 normal = glm::length2(along) > 1e-12f ? glm::normalize(glm::cross(along, up))
+                                                    : (prev ? prev->normal : glm::vec3(1, 0, 0));
+
+    // Same vertical extent as a tube: the top edge sits at the path Z, a band
+    // rises n - 1 layers above it, and the bottom is one layer below.
+    const int height_layers = band_filter_ ? band_height_layers(segment) : 1;
+    const float top_offset = layer_height_mm_ * static_cast<float>(height_layers - 1);
+    const float bottom_offset = -layer_height_mm_;
+
+    auto push_vertex = [&](const glm::vec3& pos, const glm::vec3& n) {
+        std::array<int8_t, 2> enc{};
+        PackedVertex::encode_normal(n, enc.data());
+        geometry.vertices.push_back({quant.quantize_vec3(pos), {enc[0], enc[1]}});
+        return static_cast<uint32_t>(geometry.vertices.size() - 1);
+    };
+
+    uint32_t start_bottom;
+    uint32_t start_top;
+    if (prev) {
+        // Smooth the shared edge: both segments' sides meet in one normal.
+        const glm::vec3 sum = prev->normal + normal;
+        const glm::vec3 shared = glm::length2(sum) > 1e-6f ? glm::normalize(sum) : normal;
+        std::array<int8_t, 2> enc{};
+        PackedVertex::encode_normal(shared, enc.data());
+        for (uint32_t idx : {prev->bottom, prev->top}) {
+            geometry.vertices[idx].normal[0] = enc[0];
+            geometry.vertices[idx].normal[1] = enc[1];
+        }
+        start_bottom = prev->bottom;
+        start_top = prev->top;
+    } else {
+        start_bottom = push_vertex(segment.start + bottom_offset * up, normal);
+        start_top = push_vertex(segment.start + top_offset * up, normal);
+    }
+    const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, normal);
+    const uint32_t end_top = push_vertex(segment.end + top_offset * up, normal);
+
+    const uint32_t rgb = compute_segment_color(segment);
+    const uint8_t color_idx = add_to_color_palette(geometry, rgb);
+    if (segment.tool_index >= 0) {
+        geometry.tool_palette_map[static_cast<uint8_t>(segment.tool_index)] = color_idx;
+    }
+
+    // Strip order BL, BR, TL, TR (expand_strips).
+    geometry.strips.push_back({start_bottom, end_bottom, start_top, end_top});
+    geometry.strip_color_index.push_back(color_idx | RibbonGeometry::kOuterWallStripFlag |
+                                         RibbonGeometry::kTwoSidedStripFlag);
+    geometry.extrusion_triangle_count += GeometryBudgetManager::kTrisPerSegRibbon;
+
+    return {end_bottom, end_top, normal};
 }
 
 glm::vec3 GeometryBuilder::compute_perpendicular(const glm::vec3& direction, float width) const {

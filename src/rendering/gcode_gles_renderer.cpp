@@ -34,7 +34,8 @@ static const char* kVertexShaderDecls = R"(
     // Per-pixel Phong shading with camera-following light.
     // Vertex format is packed (see PackedVertex):
     //   a_position : vec3 float
-    //   a_color    : vec4 unorm8  (alpha = outer-wall flag)
+    //   a_color    : vec4 unorm8  (alpha = strip kind: 0 plain, 1 outer-wall tube,
+    //                               0.5 two-sided outer-wall ribbon)
     //   a_normal   : vec2 snorm8  (octahedral-encoded unit normal)
     uniform mat4 u_mvp;
     uniform mat4 u_model_view;
@@ -51,6 +52,7 @@ static const char* kVertexShaderDecls = R"(
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+    varying float v_two_sided;
 )";
 
 /// The octahedral normal decoder, kept as ONE piece of GLSL text and spliced into
@@ -89,7 +91,8 @@ static const char* kVertexShaderMain = R"(
         // the full rim light.
         v_view_dir = normalize(-(u_model_view * vec4(a_position, 1.0)).xyz);
         v_base_color = mix(u_base_color.rgb, a_color.rgb, u_use_vertex_color) * u_color_scale;
-        v_outer_wall = a_color.a;
+        v_outer_wall = a_color.a > 0.25 ? 1.0 : 0.0;
+        v_two_sided = (a_color.a > 0.25 && a_color.a < 0.75) ? 1.0 : 0.0;
     }
 )";
 
@@ -99,6 +102,7 @@ static const char* kFragmentShaderSource = R"(
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+    varying float v_two_sided;
 
     uniform vec3 u_light_dir[2];
     uniform vec3 u_light_color[2];
@@ -113,6 +117,11 @@ static const char* kFragmentShaderSource = R"(
     void main() {
         vec3 n = normalize(v_normal);
         vec3 view_dir = normalize(v_view_dir);
+        // A wall ribbon has one face for both sides of the wall: the side the
+        // viewer sees is the one lit.
+        if (v_two_sided > 0.5 && dot(n, view_dir) < 0.0) {
+            n = -n;
+        }
 
         // Diffuse from two lights
         vec3 diffuse = u_ambient;
