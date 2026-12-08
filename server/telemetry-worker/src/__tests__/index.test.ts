@@ -2937,6 +2937,25 @@ describe("feedback loop wiring", () => {
     });
   });
 
+  describe("GET /v1/dashboard/ops", () => {
+    const get = (key = "test-admin-key") => makeRequest("/v1/dashboard/ops", { headers: { "X-API-Key": key } });
+
+    it("needs the admin key", async () => {
+      expect((await worker.fetch(get("nope"), createEnv() as never)).status).toBe(401);
+    });
+
+    it("returns the loop's sent alerts and release emails from the stored state, without a query", async () => {
+      const env = createEnv();
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ alerts: [], releaseMails: [] });
+      await env.TELEMETRY_BUCKET.put("loop/state.json", JSON.stringify({ alerts: { "crash:a": "2026-12-05" }, issueComments: {}, releaseMails: { "1.1.2": { "1d": "2026-12-05" } } }));
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({
+        alerts: [{ fingerprint: "crash:a", date: "2026-12-05" }],
+        releaseMails: [{ version: "1.1.2", email: "1d", date: "2026-12-05" }],
+      });
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+  });
+
   describe("GET /v1/dashboard/reports", () => {
     const get = (path: string, key = "test-admin-key") => makeRequest(path, { headers: { "X-API-Key": key } });
     const seed = (env: ReturnType<typeof createEnv>, week: string, extra = {}) =>

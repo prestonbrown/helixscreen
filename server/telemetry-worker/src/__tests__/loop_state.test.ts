@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
-import { loadState, saveState, alertDue, type LoopState } from '../loop/state'
+import { loadState, saveState, alertDue, loopHistory, type LoopState } from '../loop/state'
 import { githubIssueTracker, githubReleaseList, githubReleasedVersions, resendMailer, r2Store, RELEASE_LIST_PAGES } from '../loop/ports'
 import { markerFor } from '../loop/fingerprint'
 import { ALL_ISSUE_LABELS } from '../loop/issues'
@@ -55,6 +55,27 @@ describe('loop state', () => {
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS - 1))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS + 1))).toBe(true)
+  })
+})
+
+describe('loopHistory', () => {
+  it('lists every alert and release email with its date, newest first', () => {
+    const state: LoopState = {
+      alerts: { 'crash:old': '2026-11-02', 'crash:new': '2026-12-05' },
+      issueComments: { 'crash:old': '2026-W45' },
+      releaseMails: { '1.1.1': { '1d': '2026-11-21', '3d': '2026-11-23' }, '1.1.2': { '1d': '2026-12-05' } },
+    }
+    expect(loopHistory(state)).toEqual({
+      alerts: [
+        { fingerprint: 'crash:new', date: '2026-12-05' },
+        { fingerprint: 'crash:old', date: '2026-11-02' },
+      ],
+      releaseMails: [
+        { version: '1.1.2', email: '1d', date: '2026-12-05' },
+        { version: '1.1.1', email: '3d', date: '2026-11-23' },
+        { version: '1.1.1', email: '1d', date: '2026-11-21' },
+      ],
+    })
   })
 })
 

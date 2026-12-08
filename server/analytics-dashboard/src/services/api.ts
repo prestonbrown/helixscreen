@@ -6,6 +6,7 @@ import type { NotApplicable } from '../../../telemetry-worker/src/schema'
 import type { WeeklyReport } from '../../../telemetry-worker/src/loop/report'
 import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
 import type { CompareView } from '../../../telemetry-worker/src/release_sample'
+import type { LoopHistory } from '../../../telemetry-worker/src/loop/state'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
 import { withNotApplicable, type WireNotApplicable } from '@/utils/notApplicable'
 
@@ -339,6 +340,10 @@ export const api = {
     if (q.b) params.set('b', q.b)
     if (q.age) params.set('age', String(q.age))
     return apiFetch<CompareView>(`/v1/dashboard/releases/compare?${params}`)
+  },
+
+  async getOps(): Promise<LoopHistory> {
+    return apiFetch<LoopHistory>('/v1/dashboard/ops')
   },
 
   async getReports(): Promise<string[]> {

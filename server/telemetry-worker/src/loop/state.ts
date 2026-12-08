@@ -66,3 +66,19 @@ export function alertDue(state: LoopState, fp: string, today: string): boolean {
   const elapsed = (Date.parse(today) - Date.parse(sent)) / DAY_MS
   return !(elapsed <= ALERT_REPEAT_DAYS)
 }
+
+/** What the Ops page shows of the loop state: each alert and release email with its date, newest first. */
+export interface LoopHistory {
+  alerts: { fingerprint: string; date: string }[]
+  releaseMails: { version: string; email: string; date: string }[]
+}
+
+export function loopHistory(state: LoopState): LoopHistory {
+  const newestFirst = <T extends { date: string }>(xs: T[]): T[] => xs.sort((a, b) => b.date.localeCompare(a.date))
+  return {
+    alerts: newestFirst(Object.entries(state.alerts).map(([fingerprint, date]) => ({ fingerprint, date }))),
+    releaseMails: newestFirst(
+      Object.entries(state.releaseMails).flatMap(([version, mails]) => Object.entries(mails).map(([email, date]) => ({ version, email, date }))),
+    ),
+  }
+}

@@ -42,6 +42,7 @@ import { fetchHealth } from "./health_source";
 import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, updateFirstSeenScheduled, runScheduledLoop } from "./loop/wiring";
 import { loadReleaseIndex } from "./release_index";
 import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
+import { loadState, loopHistory } from "./loop/state";
 import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
@@ -1572,6 +1573,11 @@ export default {
             if (err instanceof CompareRequestError) return json({ error: err.message }, 400);
             throw err;
           }
+        }
+
+        // GET /v1/dashboard/ops: the alerts and release emails the loop has sent, newest first
+        if (url.pathname === "/v1/dashboard/ops") {
+          return json(loopHistory(await loadState(r2Store(env.TELEMETRY_BUCKET))));
         }
 
         // GET /v1/dashboard/reports

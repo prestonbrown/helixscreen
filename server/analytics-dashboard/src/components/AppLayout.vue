@@ -52,7 +52,8 @@ const TABS = [
   { path: '/fleet', label: 'Fleet' },
   { path: '/usage', label: 'Usage' },
   { path: '/prints', label: 'Prints' },
-  { path: '/reports', label: 'Reports' }
+  { path: '/reports', label: 'Reports' },
+  { path: '/ops', label: 'Ops' }
 ]
 
 const route = useRoute()

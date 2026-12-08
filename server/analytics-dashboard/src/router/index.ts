@@ -60,6 +60,12 @@ export const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/ops',
+      name: 'ops',
+      component: () => import('@/views/OpsView.vue'),
+      meta: { requiresAuth: true, noFilters: true }
+    },
+    {
       path: '/reports',
       name: 'reports',
       component: () => import('@/views/ReportsView.vue'),
