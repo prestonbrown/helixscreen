@@ -5,6 +5,7 @@
 
 #include <cctype>
 #include <cstddef>
+#include <optional>
 #include <string>
 
 namespace helix {
@@ -63,154 +64,112 @@ inline bool gl_renderer_matches(const char* renderer, const char* const* needles
     return false;
 }
 
-/// Whether a renderer's driver allocates each draw's vertex-shader outputs (varyings) in
-/// memory, sized by that draw's vertex count, and holds them until the batch is submitted.
+/// Decide, BEFORE the first GPU draw, whether a GPU is known to hard-fault in
+/// the 3D gcode preview and must be excluded from the GLES path entirely.
 ///
-/// Mesa's panfrost (Mali Midgard and Bifrost) does: panfrost_emit_varyings() takes
-/// stride x vertex_count bytes from the batch's transient pool for every draw. An
-/// unbounded draw or batch therefore asks the kernel for an unbounded buffer.
+/// The reactive glGetError() guard above cannot help here: on constrained
+/// Mali/Panfrost SBCs (BTT CB1 Mali-G31, CB2/RK3566 Mali-G52) the driver
+/// SIGSEGVs *inside* glDrawArrays (issues #966 / #1084 / #1085) — control never
+/// returns, so glGetError() never runs. The only safe reaction is to never
+/// issue the draw. We key off the GL_RENDERER string the driver reports at
+/// context creation and skip the GPU path proactively when it matches a
+/// known-bad substring.
+///
+/// The seed list is a single entry, "panfrost" (the open Mesa driver common to
+/// the crashing boards). It is deliberately easy to extend from field
+/// GL_RENDERER logs — the renderer logs the exact string at startup so new
+/// bad GPUs can be added here. GPUs the denylist misses are still covered by
+/// the crash-loop breaker (a persistent guard file promoted to a block after
+/// one real hard-fault), so this list does not need to be exhaustive.
+///
+/// Pure function (no GL state, no side effects) so the decision is unit-testable
+/// without a live GL context.
 ///
 /// @param renderer  the value returned by glGetString(GL_RENDERER) (may be null)
-inline bool gl_renderer_sizes_varyings_by_draw(const char* renderer) {
-    static const char* const kDrivers[] = {"panfrost"};
-    return gl_renderer_matches(renderer, kDrivers, sizeof(kDrivers) / sizeof(kDrivers[0]));
+/// @return true if the renderer matches a known-bad substring (case-insensitive)
+inline bool gl_renderer_is_denylisted(const char* renderer) {
+    static const char* const kDenylist[] = {"panfrost"};
+    return gl_renderer_matches(renderer, kDenylist, sizeof(kDenylist) / sizeof(kDenylist[0]));
 }
 
-/// A Mesa release number, as GL_VERSION reports it ("OpenGL ES 3.1 Mesa 22.3.6").
+/// Environment variable that switches the GL_RENDERER denylist off for a device test.
+constexpr const char* kGpuDenylistEnv = "HELIX_GPU_DENYLIST";
+
+/// Whether the value of kGpuDenylistEnv switches the denylist off. Only the exact
+/// string "off" does; unset, empty or any other value keeps it on, so a typo never
+/// sends a denylisted GPU down the path that crashed it.
+inline bool gpu_denylist_disabled(const char* env_value) {
+    return env_value != nullptr && std::string(env_value) == "off";
+}
+
+/// Decide whether the 3D renderer refuses @p renderer before its first draw:
+/// gl_renderer_is_denylisted(), unless @p env_value (kGpuDenylistEnv) switches
+/// the denylist off.
+inline bool gl_renderer_is_refused(const char* renderer, const char* env_value) {
+    return gl_renderer_is_denylisted(renderer) && !gpu_denylist_disabled(env_value);
+}
+
+/// A Mesa release as GL_VERSION names it ("OpenGL ES 3.1 Mesa 22.3.6" is 22.3).
 struct MesaVersion {
     int major = 0;
     int minor = 0;
-    int patch = 0;
 
-    bool at_least(int maj, int min) const {
-        return major > maj || (major == maj && minor >= min);
+    bool operator==(const MesaVersion& o) const {
+        return major == o.major && minor == o.minor;
     }
 };
 
-/// Reads the Mesa release from a GL_VERSION string. Accepts "Mesa X.Y" with an optional
-/// ".Z" and any suffix ("-devel", " (git-...)").
+/// Reads the Mesa major.minor from a GL_VERSION string ("OpenGL ES 3.2 Mesa 24.2.0-devel
+/// (git-...)" is 24.2). Mesa panfrost before 24.2 crashes when a draw's buffer allocation
+/// fails, and later releases report it, so the release decides how a failure ends.
 ///
-/// @return false when @p gl_version is null or names no Mesa release
-inline bool parse_mesa_version(const char* gl_version, MesaVersion& out) {
+/// @return nullopt for a null string, a driver that is not Mesa, or no "X.Y" after "Mesa "
+inline std::optional<MesaVersion> parse_mesa_version(const char* gl_version) {
     if (gl_version == nullptr) {
-        return false;
+        return std::nullopt;
     }
     const std::string v(gl_version);
     const auto at = v.find("Mesa ");
     if (at == std::string::npos) {
-        return false;
+        return std::nullopt;
     }
-    int parts[3] = {0, 0, 0};
     size_t i = at + 5;
-    int n = 0;
-    for (; n < 3; ++n) {
-        if (i >= v.size() || !std::isdigit(static_cast<unsigned char>(v[i]))) {
-            break;
-        }
-        int value = 0;
-        while (i < v.size() && std::isdigit(static_cast<unsigned char>(v[i]))) {
+    auto read_number = [&](int& out) {
+        const size_t start = i;
+        long value = 0;
+        while (i < v.size() && std::isdigit(static_cast<unsigned char>(v[i])) && i - start < 6) {
             value = value * 10 + (v[i] - '0');
-            if (value > 100000) {
-                return false;
-            }
             ++i;
         }
-        parts[n] = value;
-        if (i >= v.size() || v[i] != '.') {
-            ++n;
-            break;
-        }
-        ++i;
+        out = static_cast<int>(value);
+        return i > start && (i >= v.size() || !std::isdigit(static_cast<unsigned char>(v[i])));
+    };
+    MesaVersion out;
+    if (!read_number(out.major) || i >= v.size() || v[i] != '.') {
+        return std::nullopt;
     }
-    if (n < 2) {
-        return false;
+    ++i;
+    if (!read_number(out.minor)) {
+        return std::nullopt;
     }
-    out = MesaVersion{parts[0], parts[1], parts[2]};
-    return true;
+    return out;
 }
 
-/// First Mesa release whose panfrost returns a failed buffer allocation as an error.
-constexpr int kPanfrostAllocFailureFixMajor = 24;
-constexpr int kPanfrostAllocFailureFixMinor = 2;
+/// Most vertices one glDrawArrays may draw. Mesa panfrost allocates a draw's varyings as
+/// one buffer of vertices x stride (about 64 bytes here), so 256k keeps it near 16 MiB.
+constexpr size_t kMaxDrawVertices = 256 * 1024 / 3 * 3;
+/// Vertices a batch may submit before a glFlush. Panfrost holds every draw's varyings
+/// until the batch is submitted, so this bounds their total (about 64 MiB).
+constexpr size_t kFlushEveryVertices = 1024 * 1024;
 
-/// Whether a driver crashes the process, rather than reporting GL_OUT_OF_MEMORY, when a
-/// draw's buffer allocation fails.
-///
-/// Mesa panfrost before 24.2 ends panfrost_bo_create() in unreachable() when the kernel
-/// refuses a buffer, and a release build then writes through a NULL pointer inside
-/// glDrawArrays (issues #966, #1084, #1085: SIGSEGV at 0x28). glGetError() never runs, so
-/// only keeping every allocation small, or not drawing, avoids it. A GL_VERSION that names
-/// no Mesa release counts as affected.
-///
-/// @param renderer    glGetString(GL_RENDERER) (may be null)
-/// @param gl_version  glGetString(GL_VERSION) (may be null)
-inline bool gl_driver_faults_on_failed_allocation(const char* renderer, const char* gl_version) {
-    if (!gl_renderer_sizes_varyings_by_draw(renderer)) {
-        return false;
-    }
-    MesaVersion mesa;
-    return !parse_mesa_version(gl_version, mesa) ||
-           !mesa.at_least(kPanfrostAllocFailureFixMajor, kPanfrostAllocFailureFixMinor);
-}
-
-/// Upper bound on the varying bytes one vertex of the 3D preview's shaders costs a driver
-/// that stores them in memory: gl_Position (16) plus v_normal, v_position and v_base_color
-/// (12 each) plus v_outer_wall (4) is 56, rounded up for padding.
-constexpr size_t kVaryingBytesPerVertex = 64;
-/// Largest varying buffer one draw may ask for.
-constexpr size_t kMaxDrawVaryingBytes = size_t{4} << 20;
-/// Largest total of varying buffers one batch may hold before it is flushed.
-constexpr size_t kMaxBatchVaryingBytes = size_t{16} << 20;
-/// kMaxDrawVaryingBytes in whole triangles' worth of vertices.
-constexpr size_t kMaxDrawVertices = kMaxDrawVaryingBytes / kVaryingBytesPerVertex / 3 * 3;
-/// kMaxBatchVaryingBytes in vertices.
-constexpr size_t kMaxBatchVertices = kMaxBatchVaryingBytes / kVaryingBytesPerVertex;
-
-/// Environment variable that, set to "off", lets the 3D renderer draw on a GPU it would
-/// refuse. A device-test diagnostic.
-constexpr const char* kGpuDenylistEnv = "HELIX_GPU_DENYLIST";
-/// Environment variable that, set to "off", draws every layer in one call and never
-/// flushes mid-frame, to reproduce the unbounded allocation on a device.
+/// Environment variable that, set to "off", draws every layer in one call with no
+/// mid-frame flush: the unbounded allocation, for reproducing it on a device.
 constexpr const char* kGpuDrawChunksEnv = "HELIX_GPU_DRAW_CHUNKS";
 
-/// Whether an environment value switches its feature off. Only the exact string "off"
-/// does, so a typo never turns a safeguard off.
-inline bool gpu_env_off(const char* env_value) {
+/// Whether the value of kGpuDrawChunksEnv switches chunked draws off. Only the exact
+/// string "off" does.
+inline bool gpu_draw_chunks_disabled(const char* env_value) {
     return env_value != nullptr && std::string(env_value) == "off";
-}
-
-/// How the renderer splits its triangle draws. 0 in a field means no limit.
-struct DrawBounds {
-    size_t max_draw_vertices = 0;
-    size_t max_batch_vertices = 0;
-
-    bool bounded() const {
-        return max_draw_vertices != 0;
-    }
-};
-
-/// The draw bounds for @p renderer: kMaxDrawVertices per call and kMaxBatchVertices per
-/// batch on a driver that sizes varyings by the draw, none elsewhere or when
-/// @p chunks_env (kGpuDrawChunksEnv) is "off".
-inline DrawBounds gl_draw_bounds(const char* renderer, const char* chunks_env) {
-    if (!gl_renderer_sizes_varyings_by_draw(renderer) || gpu_env_off(chunks_env)) {
-        return {};
-    }
-    return {kMaxDrawVertices, kMaxBatchVertices};
-}
-
-/// Decide, before the first GPU draw, whether the 3D renderer refuses this GPU: a driver
-/// that crashes on a failed allocation, drawing with no bounds on what it allocates,
-/// unless @p denylist_env (kGpuDenylistEnv) is "off". A refused GPU gets the CPU 2D
-/// renderer. GPUs this misses are still covered by the crash-loop breaker (a guard file
-/// promoted to a persistent block after one fault inside the driver).
-///
-/// Pure function (no GL state, no side effects) so the decision is unit-testable
-/// without a live GL context.
-inline bool gl_renderer_is_refused(const char* renderer, const char* gl_version,
-                                   const DrawBounds& bounds, const char* denylist_env) {
-    return gl_driver_faults_on_failed_allocation(renderer, gl_version) && !bounds.bounded() &&
-           !gpu_env_off(denylist_env);
 }
 
 /// Triangle budget a GPU can draw per frame in the 3D gcode preview without
@@ -273,10 +232,10 @@ inline size_t build_triangle_cap(float measured_rate, const char* render_driver)
 /// copy to spend more CPU than it saves. Callers choosing between a GPU path
 /// and a CPU path must treat a software renderer as a refusal.
 ///
-/// This asks a different question from gl_renderer_is_refused() above.
-/// That one names drivers that fault during 3D draws; this one names
+/// This asks a different question from gl_renderer_is_denylisted() above.
+/// That one names hardware whose driver faults during 3D draws; this one names
 /// the absence of hardware. A renderer can be neither, either, or both:
-/// Panfrost before Mesa 24.2 is refused for unbounded 3D draws yet presents through EGL correctly.
+/// Panfrost is denylisted for 3D draws yet presents through EGL correctly.
 ///
 /// Pure function (no GL state, no side effects) so the decision is unit-testable
 /// without a live GL context.

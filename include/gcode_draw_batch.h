@@ -7,61 +7,94 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <vector>
 
 namespace helix {
 namespace gcode {
 
-/// Issues triangle draws within a DrawBounds: no call draws more than
-/// max_draw_vertices, and the batch is flushed before it would hold more than
-/// max_batch_vertices. With no bounds every range is one call and nothing flushes.
+/// One glDrawArrays call: vertices [first, first + count).
+struct DrawChunk {
+    size_t first = 0;
+    size_t count = 0;
+
+    bool operator==(const DrawChunk& o) const {
+        return first == o.first && count == o.count;
+    }
+};
+
+/// Calls @p fn(first, count) for each piece of [first, first + count) when it is split into
+/// calls of at most @p cap vertices. The cap is rounded down to a multiple of 3 so no
+/// triangle is split; a cap below 3 leaves the range whole. An empty range makes no calls.
+template <typename Fn> void for_each_draw_chunk(size_t first, size_t count, size_t cap, Fn&& fn) {
+    if (count == 0) {
+        return;
+    }
+    const size_t step = cap / 3 * 3;
+    if (step == 0 || count <= step) {
+        fn(first, count);
+        return;
+    }
+    for (size_t done = 0; done < count; done += step) {
+        fn(first + done, std::min(step, count - done));
+    }
+}
+
+/// The calls for_each_draw_chunk() makes, as a list.
+inline std::vector<DrawChunk> plan_draw_chunks(size_t first, size_t count, size_t cap) {
+    std::vector<DrawChunk> chunks;
+    for_each_draw_chunk(first, count, cap,
+                        [&](size_t f, size_t n) { chunks.push_back(DrawChunk{f, n}); });
+    return chunks;
+}
+
+/// Issues triangle draws as for_each_draw_chunk() splits them at kMaxDrawVertices, and
+/// flushes once kFlushEveryVertices have been submitted since the last flush or reset.
+/// Disabled, every range is one call and nothing flushes.
 ///
-/// Holds no GL state: the caller passes the draw and flush calls, so the splitting
-/// rule is unit-testable without a context.
+/// Holds no GL state: the caller passes the draw and flush calls, so the rule is
+/// unit-testable without a context.
 class BoundedDrawBatch {
   public:
-    void set_bounds(const DrawBounds& bounds) {
-        bounds_ = bounds;
-        batch_vertices_ = 0;
-    }
+    BoundedDrawBatch() = default;
+    BoundedDrawBatch(size_t max_draw, size_t flush_every)
+        : max_draw_(max_draw), flush_every_(flush_every) {}
 
-    const DrawBounds& bounds() const {
-        return bounds_;
+    void set_enabled(bool enabled) {
+        enabled_ = enabled;
+        submitted_ = 0;
+    }
+    bool enabled() const {
+        return enabled_;
     }
 
     /// Marks the start of a new batch, after a glFinish or glFlush the caller made.
     void reset() {
-        batch_vertices_ = 0;
+        submitted_ = 0;
     }
 
-    /// Draws vertices [first, first + count) as `draw(first, count)` calls, with a
-    /// `flush()` wherever the batch would otherwise exceed its bound. Every call but the
-    /// last in a range draws a multiple of 3 vertices, so no triangle is split.
     template <typename Draw, typename Flush>
     void draw(size_t first, size_t count, Draw&& draw_fn, Flush&& flush_fn) {
-        if (count == 0) {
-            return;
-        }
-        if (!bounds_.bounded()) {
-            draw_fn(first, count);
-            return;
-        }
-        while (count > 0) {
-            const size_t n = std::min(count, bounds_.max_draw_vertices);
-            if (bounds_.max_batch_vertices != 0 && batch_vertices_ != 0 &&
-                batch_vertices_ + n > bounds_.max_batch_vertices) {
-                flush_fn();
-                batch_vertices_ = 0;
+        if (!enabled_) {
+            if (count != 0) {
+                draw_fn(first, count);
             }
-            draw_fn(first, n);
-            batch_vertices_ += n;
-            first += n;
-            count -= n;
+            return;
         }
+        for_each_draw_chunk(first, count, max_draw_, [&](size_t f, size_t n) {
+            draw_fn(f, n);
+            submitted_ += n;
+            if (flush_every_ != 0 && submitted_ >= flush_every_) {
+                flush_fn();
+                submitted_ = 0;
+            }
+        });
     }
 
   private:
-    DrawBounds bounds_;
-    size_t batch_vertices_ = 0;
+    size_t max_draw_ = kMaxDrawVertices;
+    size_t flush_every_ = kFlushEveryVertices;
+    bool enabled_ = true;
+    size_t submitted_ = 0;
 };
 
 } // namespace gcode
