@@ -19,7 +19,7 @@ struct PluginSelfHealTestAccess; // test-only friend (tests/test_helpers/)
  *
  * Once per app start, after discovery has reported the plugin: on this host,
  * unless a service definition starts another install
- * (HelixPluginInstaller::service_claim()), install.sh --relink-owner re-points a
+ * (HelixPluginInstaller::install_claim()), install.sh --relink-owner re-points a
  * link left naming an install directory that moved or was replaced, and Moonraker restarts when it
  * re-pointed the link or the running plugin reports a version other than the one bundled here. A
  * restart waits for any job to let go and then for its completion flow

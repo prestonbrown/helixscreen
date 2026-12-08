@@ -99,7 +99,7 @@ void PluginSelfHeal::on_plugin_reported() {
         spdlog::info("[PluginSelfHeal] No bundled install.sh; the plugin link is not checked");
         return;
     }
-    if (installer_.service_claim() == install_provenance::ServiceClaim::NamesAnotherInstall) {
+    if (installer_.install_claim() == install_provenance::ServiceClaim::NamesAnotherInstall) {
         spdlog::info("[PluginSelfHeal] {} is not the install this host's service starts; the "
                      "plugin link and Moonraker are left to that install",
                      script);

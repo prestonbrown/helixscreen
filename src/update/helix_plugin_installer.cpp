@@ -797,7 +797,7 @@ std::string HelixPluginInstaller::bundled_plugin_file() const {
     return std::string(hfs::parent_path(script)) + "/helix_print.py";
 }
 
-install_provenance::ServiceClaim HelixPluginInstaller::service_claim() const {
+install_provenance::ServiceClaim HelixPluginInstaller::install_claim() const {
 #if defined(ESP_PLATFORM)
     return install_provenance::ServiceClaim::NamesNoInstall;
 #else
