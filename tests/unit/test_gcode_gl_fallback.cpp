@@ -17,6 +17,7 @@
 #include "gcode_gl_fallback.h"
 
 #include <lvgl.h>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -84,23 +85,54 @@ TEST_CASE("gl_renderer_is_denylisted does not match bare Mali without Panfrost",
     REQUIRE_FALSE(gl_renderer_is_denylisted("Mali-G52"));
 }
 
-TEST_CASE("HELIX_GPU_DENYLIST=off lets a denylisted GPU through, and nothing else does",
+TEST_CASE("Only panfrost before Mesa 24.2 with unbounded draws is refused",
           "[gcode][gl_fallback]") {
     using helix::gcode::gl_renderer_is_refused;
-    using helix::gcode::gpu_denylist_disabled;
 
-    // Unset keeps the denylist.
-    REQUIRE(gl_renderer_is_refused("Mali-G31 (Panfrost)", nullptr));
-    // Only the exact "off" switches it off; a near miss must not.
-    REQUIRE_FALSE(gl_renderer_is_refused("Mali-G31 (Panfrost)", "off"));
+    struct Row {
+        const char* gl_version;
+        bool faults; // panfrost crashes on a failed allocation with this GL_VERSION
+    };
+    const Row rows[] = {
+        {"OpenGL ES 3.1 Mesa 22.3.6", true},
+        {"OpenGL ES 3.1 Mesa 24.1.7", true},
+        {"OpenGL ES 3.1 Mesa 24.2.0", false},
+        {"OpenGL ES 3.1 Mesa 25.0.7", false},
+        {"OpenGL ES 3.1", true}, // names no Mesa release
+        {nullptr, true},
+    };
+    // Every renderer x GL_VERSION x chunking cell is collected and compared once, so a
+    // wrong cell names itself.
+    std::vector<std::string> wrong;
+    for (const char* renderer : {"Mali-G31 (Panfrost)", "V3D 4.2"}) {
+        const bool panfrost = renderer[0] == 'M';
+        for (const Row& row : rows) {
+            for (bool bounded : {true, false}) {
+                const bool expect = panfrost && row.faults && !bounded;
+                if (gl_renderer_is_refused(renderer, row.gl_version, bounded, nullptr) != expect) {
+                    wrong.push_back(std::string(renderer) + " | " +
+                                    (row.gl_version ? row.gl_version : "(null)") + " | " +
+                                    (bounded ? "chunked" : "unbounded"));
+                }
+            }
+        }
+    }
+    REQUIRE(wrong.empty());
+}
+
+TEST_CASE("HELIX_GPU_DENYLIST=off, exactly, lifts the refusal", "[gcode][gl_fallback]") {
+    using helix::gcode::gl_renderer_is_refused;
+    using helix::gcode::gpu_denylist_disabled;
+    constexpr const char* kPanfrost = "Mali-G31 (Panfrost)";
+    constexpr const char* kBookworm = "OpenGL ES 3.1 Mesa 22.3.6";
+
+    REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, nullptr));
+    REQUIRE_FALSE(gl_renderer_is_refused(kPanfrost, kBookworm, false, "off"));
     for (const char* near : {"", "OFF", "0", "false", "off ", "of"}) {
         CAPTURE(near);
         REQUIRE_FALSE(gpu_denylist_disabled(near));
-        REQUIRE(gl_renderer_is_refused("Mali-G52 (Panfrost)", near));
+        REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, near));
     }
-    // A GPU off the denylist is never refused, whatever the variable says.
-    REQUIRE_FALSE(gl_renderer_is_refused("V3D 4.2", nullptr));
-    REQUIRE_FALSE(gl_renderer_is_refused("V3D 4.2", "off"));
 }
 
 TEST_CASE("parse_mesa_version reads major.minor from GL_VERSION", "[gcode][gl_fallback]") {

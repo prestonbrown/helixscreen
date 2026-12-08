@@ -196,10 +196,11 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         return {};
     }
 
-    // Layer 1 — proactive GL_RENDERER denylist (issues #966 / #1084 / #1085).
-    // Evaluated exactly once, now that the GL context is current so GL_RENDERER
-    // is valid. Known-bad Mali/Panfrost GPUs SIGSEGV inside glDrawArrays, which
-    // the reactive glGetError() guard cannot catch — bail before the first draw.
+    // Decided once, now that the context is current so GL_RENDERER and GL_VERSION are
+    // valid: how triangle draws are split, and whether this driver may draw at all. Mesa
+    // panfrost before 24.2 dereferences NULL inside glDrawArrays when a draw's varying
+    // buffer cannot be allocated (#966, #1084, #1085), which the glGetError() guard cannot
+    // catch, so with draws unbounded such a driver is refused before the first one.
     if (!gpu_checked_) {
         gpu_checked_ = true;
         const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
@@ -221,19 +222,20 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
                          kGpuDrawChunksEnv);
         }
         const char* denylist_env = std::getenv(kGpuDenylistEnv);
-        if (gl_renderer_is_denylisted(renderer) && gpu_denylist_disabled(denylist_env)) {
-            spdlog::warn("[GCode GLES] {}=off: GPU '{}' is denylisted but drawing 3D anyway. "
-                         "Mesa panfrost before 24.2 crashes the process when a draw's GPU "
-                         "allocation fails; diagnostic use only",
-                         kGpuDenylistEnv, renderer ? renderer : "(null)");
-        }
-        if (gl_renderer_is_refused(renderer, denylist_env)) {
-            spdlog::error("[GCode GLES] GPU '{}' is denylisted (known to fault inside the driver) "
-                          "— disabling GPU rendering, falling back to 2D",
-                          renderer ? renderer : "(null)");
+        const bool faults = gl_driver_faults_on_failed_allocation(renderer, gl_version);
+        if (gl_renderer_is_refused(renderer, gl_version, draw_batch_.enabled(), denylist_env)) {
+            spdlog::error("[GCode GLES] GPU '{}' ({}) crashes when a draw's allocation fails and "
+                          "its draws are unbounded — disabling GPU rendering, falling back to 2D",
+                          renderer ? renderer : "(null)", gl_version ? gl_version : "(null)");
             gl_render_failed_ = true;
             cancel_job();
             return {};
+        }
+        if (faults && !draw_batch_.enabled()) {
+            spdlog::warn("[GCode GLES] {}=off: drawing unbounded 3D on '{}' ({}), which crashes "
+                         "the process if a draw's allocation fails; diagnostic use only",
+                         kGpuDenylistEnv, renderer ? renderer : "(null)",
+                         gl_version ? gl_version : "(null)");
         }
     }
 

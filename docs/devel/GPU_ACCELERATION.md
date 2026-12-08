@@ -176,9 +176,22 @@ succeeding into llvmpipe - is worse than failing, because every pixel is still
 rasterized by the CPU and the handoff to a GPU that is not there costs extra on
 top. `gl_renderer_is_software()` in `include/gcode_gl_fallback.h` is the
 predicate. It is deliberately a different question from
-`gl_renderer_is_denylisted()` beside it: that one names hardware whose driver
-faults during 3D draws, and Panfrost is on it while still presenting through
+`gl_renderer_is_refused()` beside it: that one names drivers that crash during
+3D draws, and panfrost before Mesa 24.2 is one while still presenting through
 EGL correctly.
+
+**Panfrost and the 3D preview's draws.** Mesa's panfrost allocates each draw's
+varyings as one buffer of vertices x stride and holds it until the batch is
+submitted. Before Mesa 24.2 a failed allocation there is not reported:
+`panfrost_bo_create()` ends in `unreachable()`, and a release build dereferences
+NULL inside `glDrawArrays` (SIGSEGV at 0x28; #966, #1084, #1085, all on Debian 12's
+Mesa 22.3.6). So the renderer splits every triangle draw at `kMaxDrawVertices` and
+flushes every `kFlushEveryVertices` (`include/gcode_draw_batch.h`), and
+`gl_renderer_is_refused()` refuses such a driver only when those bounds are off
+(`HELIX_GPU_DRAW_CHUNKS=off`). Mesa 24.2 and later report the failure as
+GL_OUT_OF_MEMORY, which the draw guard turns into the 2D preview. On a CB1
+(Mali-G31, about 1-2k triangles/ms) the time-sliced still frames already keep each
+batch to tens of thousands of triangles, so the flush rarely fires there.
 
 **Verifying the binary is the one you think it is.** A build whose link misses
 the EGL objects produces something that runs fine and presents through dumb

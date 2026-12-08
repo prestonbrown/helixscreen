@@ -1047,24 +1047,26 @@ HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 
 ### `HELIX_GPU_DENYLIST`
 
-Switch off the GL_RENDERER denylist that keeps the 3D G-code preview off known-bad GPUs, for a
-device test of the 3D path on one of them. A diagnostic, never a setting: on Mesa panfrost
-before 24.2 a draw whose GPU allocation fails crashes the process (issues #966, #1084, #1085).
+Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 24.2 with its draws
+unbounded (`HELIX_GPU_DRAW_CHUNKS=off`). A device-test diagnostic, never a setting: that driver
+crashes the process when a draw's varying allocation fails (issues #966, #1084, #1085).
 
 | Property | Value |
 |----------|-------|
-| **Values** | `off` (draw 3D on a denylisted GPU), unset (denylist applies) |
+| **Values** | `off` (draw anyway), unset (refusal applies) |
 | **Default** | Unset |
 | **File** | `include/gcode_gl_fallback.h#gl_renderer_is_refused` |
 
-Only the exact string `off` switches it off; any other value keeps the denylist. When it lets a
-denylisted GPU through, the renderer logs a `[GCode GLES] HELIX_GPU_DENYLIST=off` warning naming
-the GPU. It does not lift `/display/gpu_3d_blocked`, which the crash-loop breaker sets after a
-crash inside the driver; pair it with `HELIX_GCODE_MODE=3D` and clear that key between runs.
-It is not an env-file key: set it on the command line of a hand-started run.
+With default settings no GPU is refused, since bounded draws keep every allocation small, so this
+only matters together with `HELIX_GPU_DRAW_CHUNKS=off`. Only the exact string `off` switches the
+refusal off, and the renderer then warns naming the GPU and its GL_VERSION. It does not lift
+`/display/gpu_3d_blocked`, which the crash-loop breaker sets after a crash inside the driver; clear
+that key between runs. Neither variable is an env-file key: set them on the command line of a
+hand-started `--test` run, which keeps the run off the printer's shared config.
 
 ```bash
-HELIX_GPU_DENYLIST=off HELIX_GCODE_MODE=3D ./bin/helix-screen -vv
+# The unbounded crash path on panfrost before Mesa 24.2
+HELIX_GPU_DRAW_CHUNKS=off HELIX_GPU_DENYLIST=off HELIX_GCODE_MODE=3D ./bin/helix-screen --test -vv
 ```
 
 ### `HELIX_GPU_DRAW_CHUNKS`
@@ -1081,7 +1083,8 @@ device the allocation that crashes Mesa panfrost. A diagnostic, never a setting.
 By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes once
 `kFlushEveryVertices` (1048576) have been submitted. Mesa panfrost allocates a draw's varyings as one
 buffer sized by its vertex count and keeps it until the batch is submitted, so the caps bound that
-memory. Only the exact string `off` switches them off, and the renderer logs which it uses.
+memory. Only the exact string `off` switches them off, and the renderer logs which it uses. With
+them off, panfrost before Mesa 24.2 is refused (see `HELIX_GPU_DENYLIST`).
 
 ### `HELIX_FORCE_GCODE_MEMORY_FAIL`
 

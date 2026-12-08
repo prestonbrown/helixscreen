@@ -64,49 +64,31 @@ inline bool gl_renderer_matches(const char* renderer, const char* const* needles
     return false;
 }
 
-/// Decide, BEFORE the first GPU draw, whether a GPU is known to hard-fault in
-/// the 3D gcode preview and must be excluded from the GLES path entirely.
+/// Whether a GL_RENDERER names Mesa's panfrost driver (Mali Midgard and Bifrost).
 ///
-/// The reactive glGetError() guard above cannot help here: on constrained
-/// Mali/Panfrost SBCs (BTT CB1 Mali-G31, CB2/RK3566 Mali-G52) the driver
-/// SIGSEGVs *inside* glDrawArrays (issues #966 / #1084 / #1085) — control never
-/// returns, so glGetError() never runs. The only safe reaction is to never
-/// issue the draw. We key off the GL_RENDERER string the driver reports at
-/// context creation and skip the GPU path proactively when it matches a
-/// known-bad substring.
-///
-/// The seed list is a single entry, "panfrost" (the open Mesa driver common to
-/// the crashing boards). It is deliberately easy to extend from field
-/// GL_RENDERER logs — the renderer logs the exact string at startup so new
-/// bad GPUs can be added here. GPUs the denylist misses are still covered by
-/// the crash-loop breaker (a persistent guard file promoted to a block after
-/// one real hard-fault), so this list does not need to be exhaustive.
-///
-/// Pure function (no GL state, no side effects) so the decision is unit-testable
-/// without a live GL context.
+/// Panfrost allocates each draw's vertex-shader outputs (varyings) as one buffer sized
+/// by the draw's vertex count, and holds it until the batch is submitted. Before Mesa
+/// 24.2 a failed allocation there is not reported: panfrost_bo_create() ends in
+/// unreachable() and a release build dereferences NULL inside glDrawArrays (issues
+/// #966, #1084, #1085: SIGSEGV at 0x28). glGetError() never runs, so the renderer bounds
+/// every draw and batch (kMaxDrawVertices, kFlushEveryVertices) and refuses such a driver
+/// only when those bounds are switched off (gl_renderer_is_refused()).
 ///
 /// @param renderer  the value returned by glGetString(GL_RENDERER) (may be null)
-/// @return true if the renderer matches a known-bad substring (case-insensitive)
 inline bool gl_renderer_is_denylisted(const char* renderer) {
     static const char* const kDenylist[] = {"panfrost"};
     return gl_renderer_matches(renderer, kDenylist, sizeof(kDenylist) / sizeof(kDenylist[0]));
 }
 
-/// Environment variable that switches the GL_RENDERER denylist off for a device test.
+/// Environment variable that, set to "off", lets the 3D renderer draw on a GPU
+/// gl_renderer_is_refused() refuses. A device-test diagnostic.
 constexpr const char* kGpuDenylistEnv = "HELIX_GPU_DENYLIST";
 
-/// Whether the value of kGpuDenylistEnv switches the denylist off. Only the exact
+/// Whether the value of kGpuDenylistEnv switches the refusal off. Only the exact
 /// string "off" does; unset, empty or any other value keeps it on, so a typo never
-/// sends a denylisted GPU down the path that crashed it.
+/// sends a refused GPU down the path that crashed it.
 inline bool gpu_denylist_disabled(const char* env_value) {
     return env_value != nullptr && std::string(env_value) == "off";
-}
-
-/// Decide whether the 3D renderer refuses @p renderer before its first draw:
-/// gl_renderer_is_denylisted(), unless @p env_value (kGpuDenylistEnv) switches
-/// the denylist off.
-inline bool gl_renderer_is_refused(const char* renderer, const char* env_value) {
-    return gl_renderer_is_denylisted(renderer) && !gpu_denylist_disabled(env_value);
 }
 
 /// A Mesa release as GL_VERSION names it ("OpenGL ES 3.1 Mesa 22.3.6" is 22.3).
@@ -172,6 +154,47 @@ inline bool gpu_draw_chunks_disabled(const char* env_value) {
     return env_value != nullptr && std::string(env_value) == "off";
 }
 
+/// First Mesa release whose panfrost reports a failed buffer allocation instead of
+/// crashing.
+constexpr MesaVersion kPanfrostAllocFailureFixed{24, 2};
+
+/// Whether a driver crashes the process, rather than reporting GL_OUT_OF_MEMORY, when a
+/// draw's buffer allocation fails: panfrost on a Mesa older than 24.2, or on a GL_VERSION
+/// that names no Mesa release.
+inline bool gl_driver_faults_on_failed_allocation(const char* renderer, const char* gl_version) {
+    if (!gl_renderer_is_denylisted(renderer)) {
+        return false;
+    }
+    const auto mesa = parse_mesa_version(gl_version);
+    if (!mesa) {
+        return true;
+    }
+    return mesa->major < kPanfrostAllocFailureFixed.major ||
+           (mesa->major == kPanfrostAllocFailureFixed.major &&
+            mesa->minor < kPanfrostAllocFailureFixed.minor);
+}
+
+/// Decide, before the first GPU draw, whether the 3D renderer refuses this GPU and draws
+/// the CPU 2D preview instead: a driver that crashes on a failed allocation
+/// (gl_driver_faults_on_failed_allocation()) with draws unbounded
+/// (HELIX_GPU_DRAW_CHUNKS=off), unless @p denylist_env (kGpuDenylistEnv) is "off".
+/// With bounded draws every allocation stays small, so no GPU is refused. GPUs this misses
+/// are still covered by the crash-loop breaker (a guard file promoted to a persistent
+/// block after one fault inside the driver).
+///
+/// Pure function (no GL state, no side effects) so the decision is unit-testable
+/// without a live GL context.
+///
+/// @param renderer       glGetString(GL_RENDERER) (may be null)
+/// @param gl_version     glGetString(GL_VERSION) (may be null)
+/// @param draws_bounded  whether draws are split and flushed (BoundedDrawBatch enabled)
+/// @param denylist_env   the value of kGpuDenylistEnv (may be null)
+inline bool gl_renderer_is_refused(const char* renderer, const char* gl_version, bool draws_bounded,
+                                   const char* denylist_env) {
+    return gl_driver_faults_on_failed_allocation(renderer, gl_version) && !draws_bounded &&
+           !gpu_denylist_disabled(denylist_env);
+}
+
 /// Triangle budget a GPU can draw per frame in the 3D gcode preview without
 /// tripping the kernel's GPU hang check.
 ///
@@ -232,10 +255,11 @@ inline size_t build_triangle_cap(float measured_rate, const char* render_driver)
 /// copy to spend more CPU than it saves. Callers choosing between a GPU path
 /// and a CPU path must treat a software renderer as a refusal.
 ///
-/// This asks a different question from gl_renderer_is_denylisted() above.
-/// That one names hardware whose driver faults during 3D draws; this one names
+/// This asks a different question from gl_renderer_is_refused() above.
+/// That one names drivers that crash during unbounded 3D draws; this one names
 /// the absence of hardware. A renderer can be neither, either, or both:
-/// Panfrost is denylisted for 3D draws yet presents through EGL correctly.
+/// panfrost before Mesa 24.2 is refused for unbounded 3D draws yet presents
+/// through EGL correctly.
 ///
 /// Pure function (no GL state, no side effects) so the decision is unit-testable
 /// without a live GL context.
