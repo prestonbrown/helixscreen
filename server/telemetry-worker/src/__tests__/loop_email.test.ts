@@ -4,6 +4,7 @@ import { alertEmail, weeklyEmail } from '../loop/email'
 import type { Finding } from '../loop/findings'
 import type { WeeklyReport } from '../loop/report'
 import type { HealthPayload } from '../health'
+import { releaseVerdict, type ReleaseSample } from '../release_verdict'
 
 const URL = 'https://dash.test/'
 const WEEK = '2026-W42'
@@ -101,6 +102,46 @@ describe('weeklyEmail', () => {
   it('carries no 64-hex string', () => {
     expect(mail.html).not.toMatch(HEX64)
     expect(mail.text).not.toMatch(HEX64)
+  })
+})
+
+describe('weeklyEmail release and crash context', () => {
+  const sample = (crashing: number): ReleaseSample => ({
+    session_devices: 200, crash_devices: crashing, sessions: 2000, crashes: 4,
+    update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
+  })
+  const base = report()
+  const small = { version: '1.0.3', cur: { ...base.health.releases[0].cur, devices: 7 }, prev: base.health.releases[0].prev }
+  const tiny = { version: '0.99.1', cur: { ...base.health.releases[0].cur, devices: 2 }, prev: base.health.releases[0].prev }
+  const carried = { ...base.health.crash_clusters[0], version: '1.0.3', devices: 2 }
+  const mail = weeklyEmail(
+    {
+      ...base,
+      health: { ...base.health, releases: [...base.health.releases, small, tiny], crash_clusters: [...base.health.crash_clusters, carried] },
+      releases: [{ version: '1.0.4', baseline: '1.0.3', age_days: 7, windows: [], a: sample(12), b: sample(3), verdict: releaseVerdict(sample(12), sample(3)) }],
+    },
+    URL,
+  )
+
+  it('opens on the newest release against the one before it, with its verdict and the metrics behind it', () => {
+    const line = mail.text.indexOf('Newest release: 1.0.4 at day 7 against 1.0.3: REGRESSED: crash-free devices')
+    expect(line).toBeGreaterThan(-1)
+    expect(line).toBeLessThan(mail.text.indexOf('Releases, week over week'))
+    expect(mail.text).toContain('Findings that alerted: 4')
+    expect(mail.html).toContain('200 vs 200')
+  })
+
+  it('folds versions under the device floor into one row', () => {
+    expect(mail.text).toContain('2 other versions, Devices 9')
+    expect(mail.text).not.toContain('- 1.0.3, Devices')
+  })
+
+  it('names the other versions a crash also shows on', () => {
+    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3')
+  })
+
+  it('says there is no comparison in a report stored before comparisons existed', () => {
+    expect(weeklyEmail(base, URL).text).toContain('Newest release: no comparison')
   })
 })
 

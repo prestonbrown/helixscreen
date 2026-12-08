@@ -163,8 +163,9 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const skipped: string[] = []
   const released = await releasedOf(deps, skipped)
   const health = await deps.health()
-  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released, await comparisonsOf(deps, skipped))
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [] }
+  const releases = await comparisonsOf(deps, skipped)
+  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released, releases)
+  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases }
   if (deps.tracker) {
     report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
     const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))

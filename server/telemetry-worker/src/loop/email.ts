@@ -6,6 +6,8 @@
 import { escapeHtml, type EmailMessage } from '../../../shared/email'
 import { METRIC_NAMES, type MetricCall, type MetricId, type Verdict } from '../release_verdict'
 import type { ReleaseSnapshot } from '../release_snapshot'
+import type { ReleaseComparison } from '../release_sample'
+import { RELEASE_COMPARE_MIN_DEVICES } from './thresholds'
 import type { Finding } from './findings'
 import { dashboardLink, type IssueOutcome } from './issues'
 import type { WeeklyReport } from './report'
@@ -83,20 +85,51 @@ function countWithChange(cur: number, prev: number): string {
   return prev > 0 ? `${cur} (${signed(((cur - prev) / prev) * 100, 0)}% week over week)` : `${cur}`
 }
 
-function fleetSection(report: WeeklyReport): Section {
+/** The week in four lines: fleet size both ways, the newest release's verdict, and how many findings alerted. */
+function headlineSection(report: WeeklyReport): Section {
   const { fleet } = report.health
   const cdn = fleet.cdn_sources === null ? 'not available' : `${fleet.cdn_sources}${fleet.cdn_date ? ` (${fleet.cdn_date})` : ''}`
+  const newest = report.releases?.[0]
+  const alerts = report.findings.filter((f) => f.actions.includes('alert')).length
   return {
-    title: 'Fleet',
-    rows: [[`Opt-in actives: ${countWithChange(fleet.actives_cur, fleet.actives_prev)}`], [`CDN sources: ${cdn}`]],
+    title: 'This week',
+    rows: [
+      [`Opt-in actives: ${countWithChange(fleet.actives_cur, fleet.actives_prev)}`],
+      [`CDN sources: ${cdn}`],
+      [newest ? `Newest release: ${newest.version} at day ${newest.age_days} against ${newest.baseline}: ${verdictOf(newest)}` : 'Newest release: no comparison'],
+      [`Findings that alerted: ${alerts}`],
+    ],
   }
 }
 
-function releaseSection(report: WeeklyReport): Section {
+function releaseComparisonSection(report: WeeklyReport): Section {
   return {
-    title: 'Releases',
+    title: 'Releases against the stable before each, at the same age',
+    head: ['Release', 'Against', 'Age', 'Devices', 'Verdict'],
+    rows: (report.releases ?? []).map((c) => [
+      c.version,
+      c.baseline,
+      `${c.age_days} d`,
+      `${c.a.session_devices} vs ${c.b.session_devices}`,
+      verdictOf(c),
+    ]),
+    empty: 'No release to compare.',
+  }
+}
+
+/** This week against last, per version with at least RELEASE_COMPARE_MIN_DEVICES; the rest fold into one row. */
+function releaseSection(report: WeeklyReport): Section {
+  const [shown, folded] = [
+    report.health.releases.filter((r) => r.cur.devices >= RELEASE_COMPARE_MIN_DEVICES),
+    report.health.releases.filter((r) => r.cur.devices < RELEASE_COMPARE_MIN_DEVICES),
+  ]
+  const foldedRow: Cell[][] = folded.length
+    ? [[`${folded.length} other ${folded.length === 1 ? 'version' : 'versions'}`, `${folded.reduce((n, r) => n + r.cur.devices, 0)}`, '', '', '', '']]
+    : []
+  return {
+    title: 'Releases, week over week',
     head: ['Version', 'Devices', 'Crash-free', 'Crash rate', 'Update failure', 'Print success'],
-    rows: report.health.releases.map(({ version, cur, prev }) => {
+    rows: [...shown.map(({ version, cur, prev }) => {
       const attempts = cur.update_failures + cur.update_successes
       const crashRate =
         cur.crash_rate === null
@@ -112,7 +145,7 @@ function releaseSection(report: WeeklyReport): Section {
         rateWithChange(cur.update_failure_rate, prev.update_failure_rate, `${pct(cur.update_failure_rate)}, ${cur.update_failures} of ${attempts}`),
         rateWithChange(cur.print_success, prev.print_success),
       ]
-    }),
+    }), ...foldedRow],
     empty: 'No release data.',
   }
 }
@@ -127,17 +160,17 @@ function errorSection(report: WeeklyReport): Section {
   }
 }
 
+/** Each cluster, with the other versions the same crash shows on this week: a carried-over crash is not new to its release. */
 function crashSection(report: WeeklyReport): Section {
+  const clusters = report.health.crash_clusters
+  const alsoOn = (c: (typeof clusters)[number]): string =>
+    [...new Set(clusters.filter((o) => o.signal === c.signal && o.fault_code === c.fault_code && o.version !== c.version).map((o) => o.version))]
+      .sort()
+      .join(', ') || '-'
   return {
     title: 'Crash clusters',
-    head: ['Crash', 'Version', 'Board', 'Crashes', 'Devices'],
-    rows: report.health.crash_clusters.map((c) => [
-      `${c.signal} ${c.fault_code}`,
-      c.version,
-      c.board,
-      `${c.cur} (previous ${c.prev})`,
-      `${c.devices}`,
-    ]),
+    head: ['Crash', 'Version', 'Board', 'Crashes', 'Devices', 'Also on'],
+    rows: clusters.map((c) => [`${c.signal} ${c.fault_code}`, c.version, c.board, `${c.cur} (previous ${c.prev})`, `${c.devices}`, alsoOn(c)]),
   }
 }
 
@@ -180,7 +213,8 @@ export function weeklyEmail(report: WeeklyReport, dashboardUrl: string): EmailMe
     `HelixScreen telemetry, week ${report.week}`,
     `Telemetry for ${report.week}, generated ${report.generated_at}.`,
     [
-      fleetSection(report),
+      headlineSection(report),
+      releaseComparisonSection(report),
       releaseSection(report),
       errorSection(report),
       crashSection(report),
@@ -226,7 +260,7 @@ function callText(m: MetricCall): string {
 }
 
 /** "OK", or the verdict with the metrics behind it: "REGRESSED: crash-free devices". */
-function verdictLine(snap: ReleaseSnapshot): string {
+function verdictOf(snap: ReleaseComparison): string {
   const { verdict, metrics } = snap.verdict
   const worse = metrics.filter((m) => m.call === 'worse').map((m) => METRIC_NAMES[m.metric])
   return worse.length && (verdict === 'regressed' || verdict === 'watch') ? `${VERDICT_WORDS[verdict]}: ${worse.join(', ')}` : VERDICT_WORDS[verdict]
@@ -237,7 +271,7 @@ export function releaseEmail(snap: ReleaseSnapshot, dashboardUrl: string): Email
   const hours = snap.age_days * 24
   const fmt = (m: MetricCall, v: number | null): string => (v === null ? 'n/a' : METRIC_FORMAT[m.metric](v))
   return render(
-    `HelixScreen ${snap.version} at ${hours} h: ${verdictLine(snap)}`,
+    `HelixScreen ${snap.version} at ${hours} h: ${verdictOf(snap)}`,
     `${snap.version} against ${snap.baseline}, each over its first ${snap.age_days} ${snap.age_days === 1 ? 'day' : 'days'}: ` +
       `${snap.a.session_devices} devices against ${snap.b.session_devices}.`,
     [

@@ -356,6 +356,12 @@ describe('runLoop release comparisons', () => {
     expect(r.mailer.sent).toHaveLength(1)
   })
 
+  it('stores the comparisons in the weekly report, so the report and its email keep them', async () => {
+    const r = rig({ releases: regressed })
+    await runLoop('weekly', r.deps, false)
+    expect(storedReport(r.store).releases?.map((c) => `${c.version}:${c.verdict.verdict}`)).toEqual(['1.1.2:regressed'])
+  })
+
   it('runs without the comparisons, and says so, when they fail', async () => {
     const r = rig({ releases: { index: async () => INDEX, compare: async () => { throw new Error('ae down') } } })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
