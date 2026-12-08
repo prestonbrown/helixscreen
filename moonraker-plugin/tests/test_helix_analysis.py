@@ -154,6 +154,103 @@ class TestCura:
         assert analysis.png_size(png) == (analysis.THUMB_SIZE, analysis.THUMB_SIZE)
 
 
+def decode_png(png):
+    """(width, height, rows of RGBA bytes) from the plugin's own unfiltered PNG."""
+    import struct
+    import zlib
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    at, idat, w, h, color_type = 8, b"", 0, 0, 0
+    while at < len(png):
+        (length,) = struct.unpack(">I", png[at:at + 4])
+        kind, data = png[at + 4:at + 8], png[at + 8:at + 8 + length]
+        if kind == b"IHDR":
+            w, h, _, color_type = struct.unpack(">IIBB", data[:10])
+        elif kind == b"IDAT":
+            idat += data
+        at += 12 + length
+    assert color_type == 6
+    raw = zlib.decompress(idat)
+    stride = w * 4 + 1
+    rows = [raw[r * stride + 1:(r + 1) * stride] for r in range(h)]
+    assert all(raw[r * stride] == 0 for r in range(h))
+    return w, h, rows
+
+
+def pixel(rows, x, y):
+    return tuple(rows[y][x * 4:x * 4 + 4])
+
+
+def lum(p):
+    return p[0] * 3 + p[1] * 6 + p[2]
+
+
+def footprint_of(columns):
+    """A Footprint holding square columns: (x0, y0, x1, y1, z, tool) in mm,
+    drawn as one extruding line every half millimetre."""
+    fp = analysis.Footprint()
+    for x0, y0, x1, y1, z, tool in columns:
+        y = y0
+        while y <= y1:
+            fp.segment(x0, y, x1, y, z, tool)
+            y += 0.5
+    return fp
+
+
+class TestIsometricThumbnail:
+    def test_a_block_lights_its_top_and_shades_its_sides_apart(self):
+        png = footprint_of([(0, 0, 20, 20, 20, 0)]).render({0: "#C02020"}, size=100)
+        w, h, rows = decode_png(png)
+        assert (w, h) == (100, 100)
+        # From the front-right and above: top in the upper middle, front face
+        # lower left, right face lower right.
+        top, front, right = pixel(rows, 50, 25), pixel(rows, 30, 65), pixel(rows, 70, 65)
+        assert top[3] == front[3] == right[3] == 255
+        assert lum(top) > lum(front) > lum(right)
+        for face in (top, front, right):
+            assert face[0] > face[1] and face[0] > face[2]
+
+    def test_the_background_is_transparent(self):
+        png = footprint_of([(0, 0, 20, 20, 20, 0)]).render({0: "#C02020"}, size=100)
+        _, _, rows = decode_png(png)
+        assert [pixel(rows, x, y)[3] for x, y in ((0, 0), (99, 0), (0, 99), (99, 99))] == [0] * 4
+
+    def test_a_hollow_part_stays_hollow(self):
+        walls = [(0, 0, 40, 2, 30, 0), (0, 38, 40, 40, 30, 0),
+                 (0, 2, 2, 38, 30, 0), (38, 2, 40, 38, 30, 0)]
+        _, _, rows = decode_png(footprint_of(walls).render({0: "#C02020"}, size=120))
+        # The bed shows through the middle of the tower, a filled square would not.
+        assert pixel(rows, 60, 60)[3] == 0
+
+    def test_each_tool_draws_in_its_own_color(self):
+        fp = footprint_of([(0, 0, 30, 30, 10, 0), (10, 10, 20, 20, 20, 1)])
+        _, _, rows = decode_png(fp.render({0: "#2040D0", 1: "#E0C020"}, size=120))
+        colors = {pixel(rows, x, y)[:3] for y in range(120) for x in range(120)
+                  if pixel(rows, x, y)[3] == 255}
+        assert any(r > b and g > b for r, g, b in colors)  # yellow
+        assert any(b > r and b > g for r, g, b in colors)  # blue
+
+    def test_a_nearer_column_hides_the_one_behind_it(self):
+        # A shorter block straight in front of a taller one along the line of
+        # sight: its lit top shows over the taller block's sides only when the
+        # nearer columns are drawn last.
+        fp = footprint_of([(0, 0, 10, 10, 30, 0), (-12, 12, -2, 22, 60, 0)])
+        _, _, rows = decode_png(fp.render({0: "#C02020"}, size=120))
+        lit = (0xC0, 0x20, 0x20, 255)
+        assert sum(pixel(rows, x, y) == lit for y in range(60, 120) for x in range(120)) > 50
+
+    def test_a_part_the_whole_grid_wide_draws_a_bounded_number_of_columns(self):
+        n = analysis.FOOTPRINT_CELLS
+        fp = analysis.Footprint()
+        fp.segment(0.0, 0.0, 0.0, 0.0, 0.2, 0)
+        fp.segment(-1e6, -1e6, 1e6, 1e6, 0.2, 0)
+        fp.segment(-1e6, 1e6, 1e6, -1e6, 0.2, 0)
+        heights, _, _ = fp._columns()
+        assert len(heights) <= analysis.ISO_MAX_COLUMNS
+        assert len(heights[0]) <= analysis.ISO_MAX_COLUMNS
+        assert fp.render({0: None}) is not None
+        assert n > analysis.ISO_MAX_COLUMNS
+
+
 class TestConverted3mf:
     def test_change_layer_markers_and_tools(self, gc):
         r = run(gc, "bambu_3mf_plate.gcode").record
