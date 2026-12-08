@@ -50,6 +50,25 @@ float whole_speed_for_flow(float limit_mm3_s, float layer_height_mm, float line_
     return std::floor(speed_for_flow(limit_mm3_s, layer_height_mm, line_width_mm) + 1e-3f);
 }
 
+float feed_speed_for_flow(float limit_mm3_s, float filament_diameter_mm) {
+    const float area = filament::cross_section_mm2(std::max(0.0f, filament_diameter_mm));
+    return area > 0.0f ? std::max(0.0f, limit_mm3_s) / area : 0.0f;
+}
+
+int hold_feed_rate_mm_min(int requested_mm_min, float limit_mm3_s, float filament_diameter_mm) {
+    if (limit_mm3_s <= 0.0f)
+        return requested_mm_min;
+    const float area = filament::cross_section_mm2(std::max(0.0f, filament_diameter_mm));
+    if (area <= 0.0f)
+        return requested_mm_min;
+    // Whole mm/min, rounded down; a rate within float error of a whole number is that number.
+    const float most =
+        std::floor(feed_speed_for_flow(limit_mm3_s, filament_diameter_mm) * 60.0f + 1e-3f);
+    if (static_cast<float>(requested_mm_min) <= most)
+        return requested_mm_min;
+    return std::max(1, static_cast<int>(most));
+}
+
 std::optional<float> parse_field(std::string_view text) {
     const auto begin = text.find_first_not_of(" \t");
     if (begin == std::string_view::npos)

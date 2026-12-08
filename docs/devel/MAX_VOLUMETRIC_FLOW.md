@@ -2,7 +2,7 @@
 
 **The most a hotend can melt of a material, in mm³/s, per material and optionally capped per
 head** (prestonbrown/helixscreen#2178). The pressure advance towers use it to pick their
-speeds. The purge line (#32) is the next consumer.
+speeds, and every purge or prime extrusion HelixScreen writes itself runs within it.
 
 Module: `include/max_flow.h` + `src/printer/max_flow.cpp` (the resolution rule, the flow
 formula, the field text, the per-head cap). Towers: `include/pa_tower_plan.h` +
@@ -122,6 +122,27 @@ firmware tower's configured fast velocity, the classic tower's 100 mm/s walls), 
 flow they need, the limit and whose it is (the material, or the hotend's cap), and the speed
 the tower prints at instead; a muted line when the firmware tower runs faster than
 configured. The smallest screens get a short form.
+
+## Purges and primes
+
+Every extrusion HelixScreen generates that lays no tower line is held to the limit, so a
+low-flow material (PLA at 12 mm³/s) is not purged at a speed that suits ABS. A material with
+no known limit keeps the speed it always had. Printer-side macros HelixScreen only calls
+(`PURGE_LINE`, `LOAD_FILAMENT`, the start macro's purge) are not touched.
+
+| Extrusion | Where | Held how |
+|---|---|---|
+| Prime line of the classic PA tower and the first-layer coach | `tuning::prime_line_lines()` | 20 mm/s lowered, in whole mm/s, until a 1.5 x line-width line at the first-layer height fits (`hold_speed_to_flow()`) |
+| Filament panel Purge without a purge macro | `ui::filament_purge_fallback_gcode()` | 10 mm/s lowered through the strand's cross-section (`max_flow::hold_feed_rate_mm_min()`), for the loaded material on the active head |
+| Mount-to-feed load's feed and purge on a toolchanger | `mount_feed::feed_or_retract_gcode()` | 5 mm/s lowered the same way, per head, from that tool's lane material |
+| AD5X runout recovery Purge without the zMod bin macros | `AmsBackendAd5xIfs::runout_purge_gcode()` | 10 mm/s lowered the same way, from the lane that ran out |
+
+A purge has no layer or line, so its flow is the strand's cross-section times the feed speed
+(`max_flow::feed_speed_for_flow()`), not `volumetric_flow()`'s rectangle. The filament
+diameter is the printer's `[extruder] filament_diameter`.
+
+Not capped: the Extrude button (the user's own speed setting), the generic load fallback's
+slow push (`filament_load_fallback_gcode()`, 5 mm/s into the melt zone, not a purge).
 
 ## Limitations
 
