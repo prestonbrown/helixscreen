@@ -959,6 +959,20 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "plugins.helix_plugin_installed",
     ],
   },
+  // Hardware identity for GPU and board cohorts, queried from R2: the board and SoC from the
+  // device tree, the GPU kernel driver, and the GL driver tag, version and denylist verdict.
+  {
+    session: [
+      "host.board_model",
+      "host.soc",
+      "host.gpu_driver",
+      "app.gl_driver",
+      "app.gl_version",
+      "app.gpu_denylisted",
+    ],
+    error_encountered: ["gl_driver", "gl_version", "gpu_denylisted"],
+    performance_snapshot: ["gl_driver", "gl_version", "gpu_denylisted"],
+  },
   // Process memory breakdown for one-off investigations; the kinds store the RSS and VM series.
   {
     memory_snapshot: [

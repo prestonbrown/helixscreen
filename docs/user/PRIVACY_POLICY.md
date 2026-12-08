@@ -63,6 +63,12 @@ Recorded once per application launch.
 | `app.gpu_3d_blocked` | boolean | Whether the 3D preview is turned off after a graphics driver crash |
 | `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown |
 | `app.gl_software` | boolean | Whether that renderer draws on the CPU rather than a GPU |
+| `app.gl_driver` | string | Graphics driver name from the renderer string (e.g., `"Panfrost"`) |
+| `app.gl_version` | string | Graphics API and driver version (e.g., `"OpenGL ES 3.1 Mesa 22.3.6"`) |
+| `app.gpu_denylisted` | boolean | Whether 3D preview was refused on this GPU because its driver is known to crash |
+| `host.board_model` | string | Board model from the device tree, set by the board's maker (e.g., `"Xunlong Orange Pi 4 LTS"`); never a serial number |
+| `host.soc` | string | Chip named by the device tree (e.g., `"rockchip,rk3399"`) |
+| `host.gpu_driver` | string | Kernel driver behind the graphics render device (e.g., `"panfrost"`) |
 
 ### 4.2 Print Outcome Events
 

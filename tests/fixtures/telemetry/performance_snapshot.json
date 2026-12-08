@@ -9,8 +9,11 @@
   "frame_time_p50_ms": 8,
   "frame_time_p95_ms": 8,
   "frame_time_p99_ms": 8,
+  "gl_driver": "LLVM 15.0.6",
   "gl_renderer": "llvmpipe",
   "gl_software": true,
+  "gl_version": "OpenGL ES 3.2 Mesa 22.3.6",
+  "gpu_denylisted": false,
   "is_shutdown": false,
   "panels": {
     "controls": {

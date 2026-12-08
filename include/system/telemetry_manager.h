@@ -137,15 +137,29 @@ extern TimedState display_sleep;
 
 /// The GL renderer this process drew with, as telemetry sends it.
 struct GlRenderer {
-    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context yet
-    bool software = false; ///< gl_renderer_is_software() of the raw string
+    std::string name;        ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context yet
+    bool software = false;   ///< gl_renderer_is_software() of the raw string
+    std::string driver;      ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
+    std::string version;     ///< normalize_gl_version() of GL_VERSION; "" when not recorded
+    bool denylisted = false; ///< gl_renderer_is_denylisted() of the raw string
 };
 
-/// Record the raw GL_RENDERER string once a GL context is current. Any thread.
-/// Null or empty forgets it.
-void set_gl_renderer(const char* raw_renderer);
-/// The renderer recorded by set_gl_renderer(). Any thread.
+/// Record the raw GL_RENDERER and GL_VERSION strings once a GL context is
+/// current. Any thread. A null or empty renderer forgets the recording; a null
+/// version leaves `version` empty.
+void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr);
+/// The renderer this process recorded with set_gl_renderer(); until it has
+/// recorded one, the identity seeded from the previous run. Any thread.
 GlRenderer gl_renderer();
+/// Seed the identity of the previous run (main thread, at startup), served by
+/// gl_renderer() while this process has recorded none.
+void seed_persisted_gl_renderer(GlRenderer persisted);
+/// Store this process's recorded renderer at /display/gl_identity so the next
+/// boot's events carry it (main thread). No-op when none is recorded or the
+/// stored copy already matches.
+void persist_gl_renderer();
+/// Seed gl_renderer() from /display/gl_identity (main thread, at startup).
+void load_persisted_gl_renderer();
 
 /// The telemetry id (overlay_telemetry_id()) of the overlay on top of the
 /// panel stack, "" when only a main panel shows. NavigationManager writes it on
@@ -166,6 +180,31 @@ std::string top_overlay();
  * cut to 40 characters. Null, empty or all-detail yields "".
  */
 std::string normalize_gl_renderer(const char* renderer);
+
+/**
+ * @brief The driver tag a GL_RENDERER string carries in parentheses
+ *
+ * "Mali-G52 (Panfrost)" gives "Panfrost", "llvmpipe (LLVM 15.0.6, 128 bits)"
+ * gives "LLVM 15.0.6": the first parenthesized group, "(R)" and "(TM)" marks
+ * excluded, cut at its first comma, sanitized like normalize_gl_renderer() and
+ * limited to 32 characters. No group yields "".
+ */
+std::string normalize_gl_driver_tag(const char* renderer);
+
+/// A GL_VERSION string ("OpenGL ES 3.1 Mesa 22.3.6") sanitized like
+/// normalize_gl_renderer() and limited to 48 characters, Mesa version digits
+/// kept. Null or empty yields "".
+std::string normalize_gl_version(const char* version);
+
+/// Hardware model from the bytes of /proc/device-tree/model ("Xunlong Orange
+/// Pi 4 LTS\0"): cut at the first NUL, sanitized like normalize_gl_renderer(),
+/// limited to 48 characters. Empty input yields "".
+std::string normalize_dt_model(const std::string& bytes);
+
+/// SoC from the bytes of /proc/device-tree/compatible, a NUL-separated list
+/// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
+/// allowed, limited to 32 characters. Empty input yields "".
+std::string soc_from_dt_compatible(const std::string& bytes);
 
 /// Telemetry token for a gcode_render_mode setting value (0=Auto, 1=3D, 2=2D,
 /// 3=Thumbnail Only): "auto", "3d", "2d", "thumbnail", else "unknown".

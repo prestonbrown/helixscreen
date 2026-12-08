@@ -48,8 +48,14 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | `app.host_mod` | Firmware mod running on the printer, from a fixed list (`forge_x`, `zmod`, `klipper_mod`, `cosmos`, `paxx`, `simple_af`, `rinkhals`, `none`) | `"none"` |
 | `app.gcode_render_mode` | G-code preview setting, from a fixed list (`auto`, `3d`, `2d`, `thumbnail`) | `"auto"` |
 | `app.gpu_3d_blocked` | Whether the 3D preview is turned off after a graphics driver crash | `false` |
-| `app.gl_renderer` | Graphics renderer name, with driver and version detail removed; only once a 3D preview has been shown | `"V3D 4.2"` |
+| `app.gl_renderer` | Graphics renderer name, with driver and version detail removed; once a 3D preview has been shown, and from then on on every launch (the last known value is kept in the config folder) | `"V3D 4.2"` |
 | `app.gl_software` | Whether that renderer draws on the CPU instead of a GPU | `false` |
+| `app.gl_driver` | The driver name a renderer string carries in parentheses (first part only, 32 characters at most) | `"Panfrost"` |
+| `app.gl_version` | Graphics API and driver version (48 characters at most) | `"OpenGL ES 3.1 Mesa 22.3.6"` |
+| `app.gpu_denylisted` | Whether HelixScreen refused to draw 3D on this GPU because its driver is known to crash | `true` |
+| `host.board_model` | Board model the device tree names, set by the board's maker (48 characters at most); absent where the system has none | `"Xunlong Orange Pi 4 LTS"` |
+| `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
+| `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |
 | `printer.detected_model` | Auto-detected printer model | `"Voron 2.4"` |
 
 ### Print Outcome Events
@@ -203,7 +209,7 @@ Recorded every hour, and once more when HelixScreen closes. Measures UI responsi
 | `dropped_frame_count` | Frames slower than 33ms | `42` |
 | `total_frame_count` | Frames sampled in the same window as the dropped count | `1024` |
 | `worst_panel` | Panel with highest frame times | `"temperature"` |
-| `gl_renderer`, `gl_software` | The graphics renderer, as in session events, once a 3D preview has been shown (session events are usually sent before that) | `"V3D 4.2"`, `false` |
+| `gl_renderer`, `gl_software`, `gl_driver`, `gl_version`, `gpu_denylisted` | The graphics renderer, as in session events, once a 3D preview has been shown (session events are usually sent before that) | `"V3D 4.2"`, `false` |
 
 No user content is included — just timing data about how smoothly the UI renders.
 

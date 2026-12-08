@@ -4,9 +4,12 @@
     "display": "800x480",
     "display_backend": "DRM/KMS",
     "gcode_render_mode": "<state>",
+    "gl_driver": "LLVM 15.0.6",
     "gl_renderer": "llvmpipe",
     "gl_software": true,
+    "gl_version": "OpenGL ES 3.2 Mesa 22.3.6",
     "gpu_3d_blocked": false,
+    "gpu_denylisted": false,
     "has_backlight": true,
     "has_hw_blank": true,
     "host_mod": "<host>",
@@ -38,11 +41,14 @@
   ],
   "host": {
     "arch": "<host>",
+    "board_model": "<host>",
     "cpu_cores": 0,
     "cpu_model": "<host>",
+    "gpu_driver": "<host>",
     "os": "Debian GNU/Linux 12 (bookworm)",
     "ram_total_mb": 0,
-    "screen_locality": "<state>"
+    "screen_locality": "<state>",
+    "soc": "<host>"
   },
   "printer": {
     "build_volume": "350x350x340",

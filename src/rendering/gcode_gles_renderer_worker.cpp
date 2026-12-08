@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/update_queue.h"
 #include "gcode_gles_renderer_internal.h"
 #include "system/telemetry_manager.h"
 
@@ -201,7 +202,10 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         gpu_checked_ = true;
         const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
         spdlog::info("[GCode GLES] GL_RENDERER: {}", renderer ? renderer : "(null)");
-        helix::telemetry_context::set_gl_renderer(renderer);
+        helix::telemetry_context::set_gl_renderer(
+            renderer, reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+        // Config is main-thread only; this runs on the render worker.
+        helix::ui::queue_update([]() { helix::telemetry_context::persist_gl_renderer(); });
         if (gl_renderer_is_denylisted(renderer)) {
             spdlog::error("[GCode GLES] GPU '{}' is denylisted (known to fault inside the driver) "
                           "— disabling GPU rendering, falling back to 2D",
