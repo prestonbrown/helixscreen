@@ -165,8 +165,8 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     helix::gcode::render_schedule::BandPlan still_bands{1, true, false};
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
-        still_bands =
-            helix::gcode::render_schedule::plan_still_bands(counts.shell, counts.surface, max_tris);
+        still_bands = helix::gcode::render_schedule::plan_still_bands(
+            counts.shell, counts.surface, max_tris, file.layer_height_mm);
         if (still_bands.exterior_only) {
             budget_config = {.tier = 3,
                              .tube_sides = 4,

@@ -147,17 +147,32 @@ inline BandPlan plan_bands(size_t shell_segments, size_t surface_segments,
     return {layers_for((shell_segments + surface_segments) * kTris, budget_triangles), false, true};
 }
 
-/// Deepest band a still image may use. Past this the steps read at fit zoom
-/// and the 2D view is the better picture.
-constexpr int kMaxStillBandLayers = 4;
+/// Tallest band a still image may use, in millimetres. The limit is a height
+/// rather than a layer count because the steps are what the eye reads at fit
+/// zoom, and their size in mm is the same whatever the layer height: 6 bands of
+/// 0.2 mm keep a tall lattice model readable, while 17 or more turn it into
+/// stacked blocks that the 2D view shows better.
+constexpr float kMaxStillBandHeightMm = 3.0f;
+/// Layer height a band limit assumes for a file that states none.
+constexpr float kFallbackLayerHeightMm = 0.2f;
+
+/// Deepest band, in layers, that stays within kMaxStillBandHeightMm at
+/// `layer_height_mm`. Never under 1: a 1-layer band is the exterior on every layer.
+inline int max_still_band_layers(float layer_height_mm) {
+    const float layer = layer_height_mm > 0.0f ? layer_height_mm : kFallbackLayerHeightMm;
+    // The epsilon keeps an exact fit whole when float division lands a hair under it.
+    const int layers = static_cast<int>(kMaxStillBandHeightMm / layer + 1e-3f);
+    return layers < 1 ? 1 : layers;
+}
 
 /// Band plan for a still that the GPU triangle cap refused at full layer
-/// resolution: the same banding as the moving mesh, sized to the cap. A
-/// plan that is not exterior_only means no 3D still fits and the viewer stays 2D.
+/// resolution: the same banding as the moving mesh, sized to the cap, as long
+/// as its bands stay within kMaxStillBandHeightMm. A plan that is not
+/// exterior_only means no 3D still fits and the viewer stays 2D.
 inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
-                                 size_t max_triangles) {
+                                 size_t max_triangles, float layer_height_mm) {
     const BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles);
-    if (p.band_layers > kMaxStillBandLayers) {
+    if (p.band_layers > max_still_band_layers(layer_height_mm)) {
         return {1, false, false};
     }
     return p;

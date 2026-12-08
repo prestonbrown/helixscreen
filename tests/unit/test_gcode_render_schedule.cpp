@@ -152,20 +152,36 @@ TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {
     REQUIRE_FALSE(p.exterior_only);
 }
 
-TEST_CASE("plan_still_bands fits an over-cap still or gives up past 4-layer bands",
+TEST_CASE("plan_still_bands fits an over-cap still within a band height limit",
           "[gcode][render_schedule]") {
     // Eiffel on vc4: 129k shell and 9k surface segments against a 1M cap.
-    BandPlan p = plan_still_bands(129000, 9000, 1000000);
+    BandPlan p = plan_still_bands(129000, 9000, 1000000, 0.2f);
     REQUIRE(p.band_layers == 2);
     REQUIRE(p.surfaces_every_layer);
+    REQUIRE(p.exterior_only);
 
-    // 4-layer bands are the deepest a still may use.
-    REQUIRE(plan_still_bands(340000, 0, 1000000).band_layers == 4);
-    // Past that the still stays 2D.
-    p = plan_still_bands(500000, 0, 1000000);
+    // At 11 triangles a segment, 1363636 segments (15.0M triangles) need
+    // 15-layer bands under a 1M cap: 3.0 mm at 0.2 mm, exactly the limit.
+    REQUIRE(plan_still_bands(1363636, 0, 1000000, 0.2f).band_layers == 15);
+    // One more segment needs a 16th layer: 3.2 mm, so the still stays 2D.
+    p = plan_still_bands(1363637, 0, 1000000, 0.2f);
     REQUIRE(p.band_layers == 1);
-    REQUIRE_FALSE(p.surfaces_every_layer);
     REQUIRE_FALSE(p.exterior_only);
+}
+
+TEST_CASE("the still band limit is a height, so thin layers get more of them",
+          "[gcode][render_schedule]") {
+    REQUIRE(max_still_band_layers(0.2f) == 15);
+    REQUIRE(max_still_band_layers(0.1f) == 30);
+    REQUIRE(max_still_band_layers(0.3f) == 10);
+    REQUIRE(max_still_band_layers(0.28f) == 10); // 2.8 mm; an 11th would be 3.08
+    REQUIRE(max_still_band_layers(0.0f) == 15);  // unknown height plans as 0.2 mm
+    REQUIRE(max_still_band_layers(5.0f) == 1);
+
+    // The same 20-layer plan (2M segments, 22M triangles over a 1.1M cap) fits
+    // at 0.1 mm (2.0 mm bands) and not at 0.2 mm (4.0 mm).
+    REQUIRE(plan_still_bands(2000000, 0, 1100000, 0.1f).band_layers == 20);
+    REQUIRE_FALSE(plan_still_bands(2000000, 0, 1100000, 0.2f).exterior_only);
 }
 
 static JobInputs idle_complete(int progress) {

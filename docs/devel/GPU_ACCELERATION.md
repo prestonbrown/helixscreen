@@ -411,8 +411,10 @@ still, the moving mesh's banding sized to the cap
 n-th layer, each band n layers tall so bands touch with no gaps; the first layer
 and every top, bottom and bridge skin stay one layer tall. Slopes become steps n
 layers high, under a pixel at fit zoom for n = 2 (the Eiffel Tower test print).
-Past 4-layer bands (`kMaxStillBandLayers`) the steps read at fit zoom and the
-viewer stays 2D.
+Bands may grow to 3 mm tall (`kMaxStillBandHeightMm`: 15 layers of 0.2 mm, 30 of
+0.1 mm, 10 of 0.3 mm). A height, not a layer count, because the steps are what reads
+at fit zoom: at 6 bands of 0.2 mm a tall lattice model still reads, at 17 or more it
+turns into stacked blocks. Past the limit the viewer stays 2D.
 
 ## nanovg: why it is unusable
 
