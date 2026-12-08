@@ -73,3 +73,32 @@ export const HANG_WARNING_WINDOW_SEC = 900
 export const HANG_APP_RSS_SHARE = 0.4
 /** The share of a week's hangs that must be classifiable before the week is compared to the next. */
 export const HANG_MIN_CLASSIFIED_SHARE = 0.5
+
+// ---------- Comparing one release with another (release_verdict.ts) ----------
+
+/** Devices each release needs before a device-based rate is compared; under it the new release is too early to call. */
+export const RELEASE_COMPARE_MIN_DEVICES = 20
+/**
+ * Events (crashing devices, crashes, hangs, failures) the worse release needs before a
+ * difference counts: fewer is one unlucky user, not a trend.
+ */
+export const RELEASE_COMPARE_MIN_EVENTS = 3
+/**
+ * One-sided p a difference must fall under. The tests are exact and discrete, so the real
+ * false-alarm rate sits below it; 0.02 still flags 3 -> 12 crashing devices of 200.
+ */
+export const RELEASE_COMPARE_ALPHA = 0.02
+/** Smallest crash-free drop, as a fraction, that counts however many devices report. */
+export const RELEASE_COMPARE_CRASH_FREE_DROP = 0.01
+/** Self-update attempts each release needs before failure rates are compared. */
+export const RELEASE_COMPARE_MIN_UPDATES = 20
+/** Smallest update-failure rise, as a fraction, that counts. */
+export const RELEASE_COMPARE_UPDATE_FAILURE_RISE = 0.05
+/** Finished prints each release needs before success rates are compared. */
+export const RELEASE_COMPARE_MIN_PRINTS = 50
+/** Smallest print-success drop, as a fraction, that counts. */
+export const RELEASE_COMPARE_PRINT_SUCCESS_DROP = 0.03
+/** Relative p95 frame-time change that counts; frame and RSS arrive as averages, so there is no test. */
+export const RELEASE_COMPARE_FRAME_CHANGE = 0.2
+/** Relative p95 RSS change that counts. */
+export const RELEASE_COMPARE_RSS_CHANGE = 0.15
