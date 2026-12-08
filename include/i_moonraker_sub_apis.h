@@ -492,11 +492,15 @@ class IAdvancedAPI {
     /// A window adds FREQ_START/FREQ_END (floored/ceiled to whole Hz) and scales
     /// progress against it. Completes on Klipper's "Resonances data written to" line; there is no
     /// overall deadline (the caller owns stall detection and cancels).
-    [[nodiscard]] virtual BeltRunCancel test_belt_resonance(
-        const std::string& axis_param, const std::string& output_name,
-        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
-        ErrorCallback on_error,
-        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt) = 0;
+    /// `on_script_answered` fires when the printer answers the TEST_RESONANCES request (finished,
+    /// refused or timed out), even after the returned handle cancelled the run: it is how a caller
+    /// learns the head is no longer sweeping.
+    [[nodiscard]] virtual BeltRunCancel
+    test_belt_resonance(const std::string& axis_param, const std::string& output_name,
+                        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
+                        ErrorCallback on_error,
+                        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt,
+                        std::function<void()> on_script_answered = nullptr) = 0;
 };
 
 /**
