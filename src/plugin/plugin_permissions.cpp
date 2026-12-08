@@ -20,13 +20,16 @@ constexpr std::array<std::pair<Permission, const char*>, 4> kNames{{
 
 // Also the only server.helix.* methods a plugin may call besides the guarded
 // print_modified: reject_plugin_rpc refuses every other one.
-constexpr std::array<std::string_view, 15> kReadonlyMethods{
+constexpr std::array<std::string_view, 18> kReadonlyMethods{
     "printer.objects.query",
     "printer.objects.list",
     "server.info",
     "server.files.list",
     "server.files.metadata",
     "server.temperature_store",
+    "server.history.list",
+    "server.history.get_job",
+    "server.history.totals",
     "machine.system_info",
     "server.helix.status",
     "server.helix.plr.status",
