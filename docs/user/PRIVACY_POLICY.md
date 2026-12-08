@@ -136,7 +136,7 @@ In addition to the three categories above, HelixScreen records the following dia
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |
 | Settings changes | Batched over 30 seconds after a change | The name of a changed setting and its old/new value — enumerated category values only, never free text |
-| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), with the detected printer model |
+| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), for each listed feature how many whole days after you started sharing usage data you first used it (sent once), with the detected printer model |
 | Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts, and the graphics renderer name once known (no user content) |
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |
@@ -209,7 +209,7 @@ Under **GDPR Article 11**, because we cannot identify individual data subjects f
 
 ### 7.1 Local Storage
 
-Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. This file is protected by the device's filesystem permissions.
+Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. A second file, `telemetry_usage_history.json`, keeps the dates the usage reports are measured from: the day the device first shared usage data, the day each listed feature was first used, and the last day of each listed calibration run. It holds dates only, never times or content. Both files are protected by the device's filesystem permissions.
 
 ### 7.2 Transmission
 
@@ -251,11 +251,12 @@ You may withdraw consent at any time by navigating to **Settings > System > Shar
 
 - No new events are recorded
 - No queued events are transmitted
+- The usage history file (Section 7.1) is deleted
 - The preference is persisted and survives application restarts
 
 ### 9.2 Right to Erasure of Local Data
 
-You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events from your device.
+You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events and the usage history file from your device.
 
 ### 9.3 Server-Side Data and Article 11
 

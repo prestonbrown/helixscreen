@@ -144,6 +144,7 @@ describe("POINT_KINDS table", () => {
           "boot_id": "blob13",
           "count": "double2",
           "device_id": "blob1",
+          "first_use_days": "double11",
           "printer_model": "blob15",
           "schema_version": "double9",
           "session_duration_sec": "double1",

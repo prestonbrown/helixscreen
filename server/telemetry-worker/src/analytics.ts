@@ -136,8 +136,14 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
     case "modal_open":
       return panelNames(event).size > 0 ? countedItems(event.modal_opens, "modal_name") : [];
 
-    case "feature_action":
-      return panelNames(event).size > 0 ? countedItems(event.feature_actions, "action") : [];
+    case "feature_action": {
+      if (panelNames(event).size === 0) return [];
+      const firstUse = (event.feature_first_use_days ?? {}) as Record<string, unknown>;
+      return countedItems(event.feature_actions, "action").map((item) => ({
+        ...item,
+        first_use_days: firstUse[String(item?.action)],
+      }));
+    }
 
     case "screensaver_usage": {
       const map = (field: string) => (event[field] ?? {}) as Record<string, unknown>;

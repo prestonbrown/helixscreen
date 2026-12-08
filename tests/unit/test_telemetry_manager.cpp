@@ -53,6 +53,7 @@
 #include "system/sha256_util.h"
 #include "system/telemetry_manager.h"
 #include "system/usage_actions.h"
+#include "system/usage_history.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "version.h"
@@ -4005,4 +4006,86 @@ TEST_CASE_METHOD(TelemetryModalFixture,
     CHECK(NavigationManager::overlay_usage_id(root, &fixed) == "plugin_overlay");
     CHECK(NavigationManager::overlay_usage_id(root, nullptr) == "acme_weather_panel");
     lv_obj_delete(root);
+}
+
+// ============================================================================
+// Usage history: first use and last run dates [telemetry][usage_history]
+// ============================================================================
+
+TEST_CASE("Usage history dates: a day string round-trips; a date that is not one is refused",
+          "[telemetry][usage_history]") {
+    using helix::telemetry::day_string;
+    using helix::telemetry::parse_day;
+    CHECK(day_string(0) == "1970-01-01");
+    CHECK(day_string(TelemetryTestFixture::kFixtureDay) == "2026-12-08");
+    CHECK(parse_day("2026-12-08") == TelemetryTestFixture::kFixtureDay);
+    CHECK(parse_day("2024-02-29") == helix::telemetry::utc_day(1709164800));
+    CHECK_FALSE(parse_day("2023-02-29"));
+    CHECK_FALSE(parse_day("2026-13-01"));
+    CHECK_FALSE(parse_day("2026-12-8"));
+    CHECK_FALSE(parse_day("today"));
+    CHECK(helix::telemetry::utc_day(86399) == 0);
+    CHECK(helix::telemetry::utc_day(86400) == 1);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Feature discovery: a first use reports whole days since the history began, once",
+                 "[telemetry][panel_usage][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    using helix::usage::Action;
+
+    tm.record_panel_usage();
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 3);
+    helix::usage::count(Action::CoachRunStarted);
+    tm.record_panel_usage();
+    helix::usage::count(Action::CoachRunStarted);
+    helix::usage::count(Action::MacroRunHome);
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 5);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 3);
+    CHECK(panels[0]["feature_first_use_days"].empty());
+    CHECK(panels[1]["feature_first_use_days"] == json{{"coach_run_started", 3}});
+    CHECK(panels[2]["feature_first_use_days"] == json{{"macro_run_home", 5}});
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Usage history: kept across a restart; turning telemetry off or Clear All "
+                 "Events deletes it",
+                 "[telemetry][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    const auto file = temp_dir() / helix::telemetry::kUsageHistoryFile;
+    tm.set_enabled(true);
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    tm.record_panel_usage();
+    REQUIRE(std::filesystem::exists(file));
+
+    // A restart remembers the first use: it is not reported again.
+    tm.shutdown();
+    tm.init(temp_dir().string());
+    tm.set_enabled(true);
+    tm.clear_queue();
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["feature_first_use_days"].empty());
+
+    SECTION("turning telemetry off") {
+        tm.set_enabled(false);
+        CHECK_FALSE(std::filesystem::exists(file));
+    }
+    SECTION("an off setting asserted again keeps a file it never wrote") {
+        tm.set_enabled(false);
+        write_file(helix::telemetry::kUsageHistoryFile, R"({"wizard":{"furthest_step":"wifi"}})");
+        tm.set_enabled(false);
+        CHECK(std::filesystem::exists(file));
+    }
+    SECTION("Clear All Events") {
+        tm.clear_all_data();
+        CHECK_FALSE(std::filesystem::exists(file));
+        CHECK(tm.get_queue_snapshot().empty());
+    }
 }

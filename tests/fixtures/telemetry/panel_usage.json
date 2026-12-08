@@ -8,6 +8,9 @@
   "feature_actions": {
     "coach_run_started": 1
   },
+  "feature_first_use_days": {
+    "coach_run_started": 0
+  },
   "is_shutdown": false,
   "modal_opens": {
     "job_queue_modal": 1

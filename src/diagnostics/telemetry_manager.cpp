@@ -60,6 +60,7 @@
 #include "system/telemetry_outcomes.h"
 #include "system/update_checker.h"
 #include "system/usage_actions.h"
+#include "system/usage_history.h"
 #include "system_settings_manager.h"
 #include "temperature_rules.h"
 #include "temperature_sensor_manager.h"
@@ -124,10 +125,10 @@ constexpr const char* kDeltaSummedFields[] = {
     "disconnect_count",     "total_connected_sec",   "total_disconnected_sec",
     "klippy_error_count",   "klippy_shutdown_count", "screen_idle_sec"};
 constexpr const char* kDeltaSummedMaps[] = {
-    "panel_time_sec",   "panel_visits",        "widget_interactions", "overlay_visits",
-    "panel_active_sec", "overlay_time_sec",    "modal_opens",         "feature_actions",
-    "saver_shown_sec",  "saver_starts",        "saver_woke_by_touch", "saver_stopped_other",
-    "saver_too_heavy",  "saver_settled_levels"};
+    "panel_time_sec",         "panel_visits",     "widget_interactions", "overlay_visits",
+    "panel_active_sec",       "overlay_time_sec", "modal_opens",         "feature_actions",
+    "feature_first_use_days", "saver_shown_sec",  "saver_starts",        "saver_woke_by_touch",
+    "saver_stopped_other",    "saver_too_heavy",  "saver_settled_levels"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
     "panel_time_sec",   "panel_visits",     "widget_interactions", "overlay_visits",
@@ -673,6 +674,10 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
 
     load_queue();
 
+    usage_history_ = std::make_unique<helix::telemetry::UsageHistory>(
+        identity_dir_ + "/" + helix::telemetry::kUsageHistoryFile);
+    usage_history_->load();
+
     // Load enabled state from settings.json via Config singleton (the single
     // source of truth shared with SystemSettingsManager). A telemetry_config.json
     // left by older installs is folded in by migrate_v13_to_v14() in
@@ -757,7 +762,7 @@ void TelemetryManager::shutdown() {
 
 void TelemetryManager::set_enabled(bool enabled) {
     const bool active = enabled && !mock_printer_in_use();
-    enabled_.store(active);
+    const bool was_active = enabled_.exchange(active);
     spdlog::info("[TelemetryManager] Telemetry {}{}", enabled ? "enabled" : "disabled",
                  enabled && !active ? " (inactive: mock printer)" : "");
 
@@ -772,6 +777,11 @@ void TelemetryManager::set_enabled(bool enabled) {
         // Operations counted while it was on are not sent once it is off.
         std::lock_guard<std::mutex> lock(mutex_);
         filament_op_pool_.clear();
+    }
+    // Turning telemetry off forgets the dates it kept; the startup re-assert
+    // of an already-off setting is no turn-off.
+    if (was_active && !active && usage_history_) {
+        usage_history_->erase();
     }
 
     // NOTE: set_enabled() must be called from the LVGL thread since it
@@ -981,6 +991,7 @@ void TelemetryManager::record_panel_usage() {
     const auto now = tracker_now();
     spdlog::debug("[TelemetryManager] Recording panel usage delta (seq={})", snapshot_seq_);
     json delta = panel_usage_delta(now);
+    add_first_use_days(delta);
     json event = build_delta_event("panel_usage", delta);
     // The model lets usage split by printer; it is the hardware profile's own value.
     json printer = json::object();
@@ -1299,6 +1310,13 @@ void TelemetryManager::clear_queue() {
     spdlog::info("[TelemetryManager] Queue cleared");
 }
 
+void TelemetryManager::clear_all_data() {
+    clear_queue();
+    if (usage_history_) {
+        usage_history_->erase();
+    }
+}
+
 // Transmission
 
 nlohmann::json TelemetryManager::build_batch() const {
@@ -1527,6 +1545,28 @@ void TelemetryManager::on_auto_send_tick() {
 
 std::chrono::steady_clock::time_point TelemetryManager::tracker_now() const {
     return manual_clock_ ? *manual_clock_ : std::chrono::steady_clock::now();
+}
+
+int64_t TelemetryManager::today_day() const {
+    return manual_day_ ? *manual_day_ : helix::telemetry::utc_day(std::time(nullptr));
+}
+
+void TelemetryManager::add_first_use_days(nlohmann::json& delta) {
+    if (!usage_history_) {
+        return;
+    }
+    const int64_t today = today_day();
+    usage_history_->first_seen_day(today);
+    json first_use = json::object();
+    if (const auto* actions = helix::json_util::find_object(delta, "feature_actions")) {
+        for (const auto& [k, v] : actions->items()) {
+            if (const auto days = usage_history_->mark_first_use(k, today)) {
+                first_use[k] = *days;
+            }
+        }
+    }
+    delta["feature_first_use_days"] = std::move(first_use);
+    usage_history_->save();
 }
 
 void TelemetryManager::stop_auto_send() {

@@ -622,7 +622,7 @@ void TelemetryDataOverlay::populate_events() {
 
 void TelemetryDataOverlay::handle_clear_queue() {
     auto& telemetry = TelemetryManager::instance();
-    telemetry.clear_queue();
+    telemetry.clear_all_data();
 
     ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Telemetry queue cleared"), 2000);
     spdlog::info("[{}] Queue cleared by user", get_name());

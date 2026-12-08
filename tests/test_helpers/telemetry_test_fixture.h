@@ -27,6 +27,9 @@
  */
 class TelemetryTestFixture {
   public:
+    /// The UTC day every test starts on: 2026-12-08.
+    static constexpr int64_t kFixtureDay = 20795;
+
     TelemetryTestFixture() {
         // Create unique temp directory per test run
         temp_dir_ = std::filesystem::temp_directory_path() /
@@ -60,6 +63,7 @@ class TelemetryTestFixture {
         // Frozen before init() so every window starts on the manual clock and
         // holds only the time a test steps, however slowly the test runs.
         TelemetryManagerTestAccess::freeze_clock(tm);
+        TelemetryManagerTestAccess::set_today(tm, kFixtureDay);
         tm.init(temp_dir_.string());
         tm.set_enabled(false);
         tm.clear_queue();
@@ -74,6 +78,7 @@ class TelemetryTestFixture {
 
         TelemetryManager::instance().shutdown();
         TelemetryManagerTestAccess::unfreeze_clock(TelemetryManager::instance());
+        TelemetryManagerTestAccess::set_today(TelemetryManager::instance(), std::nullopt);
 
         // Clean up temp directory - best effort
         std::error_code ec;

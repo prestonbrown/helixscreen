@@ -104,6 +104,12 @@ class TelemetryManagerTestAccess {
         t.manual_clock_.reset();
     }
 
+    /// The UTC day (days since 1970-01-01) telemetry dates are taken on;
+    /// nullopt goes back to the real date.
+    static void set_today(TelemetryManager& t, std::optional<int64_t> day) {
+        t.manual_day_ = day;
+    }
+
     /// Move the session trackers' clock forward, so a test can place a
     /// disconnect at hour 3:50 without waiting for it.
     static void advance_clock(TelemetryManager& t, std::chrono::steady_clock::duration by) {

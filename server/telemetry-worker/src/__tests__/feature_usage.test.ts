@@ -25,6 +25,7 @@ const event: EventRecord = {
   screen_idle_sec: 1680,
   modal_opens: { job_queue_modal: 3 },
   feature_actions: { coach_run_started: 1, "my_file.gcode": 4 },
+  feature_first_use_days: { coach_run_started: 0 },
   widget_interactions: { temperature: 2 },
   printer: { detected_model: "Voron 2.4" },
 };
@@ -72,6 +73,14 @@ describe("panel_usage modal opens and feature actions", () => {
     expect(actions).toContainEqual(["coach_run_started", 1]);
     expect(actions).toContainEqual(["unknown", 4]);
     expect(actions.map(([a]) => a)).not.toContain("my_file.gcode");
+  });
+});
+
+describe("panel_usage feature discovery", () => {
+  it("writes a first use's days as days + 1, and 0 on a use that is not the first", () => {
+    const actions = byName(rows("feature_action"), "action");
+    expect(actions.coach_run_started.first_use_days).toBe(1);
+    expect(actions.unknown.first_use_days).toBe(0);
   });
 });
 

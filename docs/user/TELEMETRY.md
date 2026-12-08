@@ -187,6 +187,7 @@ Each report covers only the time since the previous one, not a running total, so
 | `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
 | `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
+| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature | `{"coach_run_started": 12}` |
 
 Screens, dialogs and widgets are recorded by HelixScreen's own internal names; a plugin's screens, dialogs and widgets are all recorded as `plugin_overlay`, `plugin_dialog` and `plugin_widget`. Feature use is a count against a fixed list built into HelixScreen. No file names, macro names, G-code, object names, spool details, typed text or settings values are recorded.
 
@@ -436,7 +437,7 @@ To delete all locally queued telemetry events:
 1. Go to **Settings > System > View Telemetry Data**
 2. Tap **Clear All Events**
 
-This permanently removes all queued events from your device. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
+This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
 
 ---
 
@@ -486,5 +487,5 @@ For developers and the technically curious:
 - **Implementation**: handled by the telemetry and crash-handling modules built into HelixScreen itself — no external agents, scripts, or third-party trackers are involved
 - **Crash handling**: written to keep working even while the app is crashing, so a crash is still captured and queued for sending
 - **Schema version**: `3` (all events include `schema_version` for forward compatibility)
-- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
+- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_usage_history.json in the same state directory, holding dates only: the day this screen first shared usage data, the day each listed feature was first used, and the last day of a First-Layer Coach, pressure advance tower or guided calibration run; telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
 - **Privacy policy**: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)

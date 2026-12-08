@@ -68,6 +68,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -287,6 +288,10 @@ struct PrintOutcomeDetail {
 };
 
 } // namespace helix
+
+namespace helix::telemetry {
+class UsageHistory;
+} // namespace helix::telemetry
 
 /**
  * @brief Anonymous, opt-in telemetry manager
@@ -891,6 +896,9 @@ class TelemetryManager {
      * empty state to disk. Use when the user wants to purge telemetry data.
      */
     void clear_queue();
+
+    /// Clear All Events: the queue and the usage history file both go.
+    void clear_all_data();
 
     // =========================================================================
     // TRANSMISSION (Phase 3)
@@ -1667,6 +1675,17 @@ class TelemetryManager {
     /// returns it instead of steady_clock, so a window holds exactly the time a
     /// test steps and none of the real time the test spends running.
     std::optional<std::chrono::steady_clock::time_point> manual_clock_;
+
+    /// Set only by TelemetryManagerTestAccess: the UTC day today_day() returns.
+    std::optional<int64_t> manual_day_;
+    /// Whole days since 1970-01-01 UTC, now.
+    int64_t today_day() const;
+
+    /// Dates kept across restarts (telemetry_usage_history.json). Main thread.
+    std::unique_ptr<helix::telemetry::UsageHistory> usage_history_;
+    /// Gives each feature_actions key in @p delta that was never used before
+    /// its days since the history began, as `feature_first_use_days`.
+    void add_first_use_days(nlohmann::json& delta);
 
     // =========================================================================
     // PERIODIC SNAPSHOT STATE (LVGL/main thread only)

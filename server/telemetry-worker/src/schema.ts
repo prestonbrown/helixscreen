@@ -231,6 +231,13 @@ const plusOne = (key: string): Reader =>
 const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
 
+/** fromItem stored as value + 1, as plusOne stores an event field. */
+const itemPlusOne = (key: string, ...paths: string[]): Reader =>
+  reads(paths, (_e, item) => {
+    const v = item?.[key];
+    return typeof v === "number" && v >= 0 ? v + 1 : undefined;
+  });
+
 const appVersion = nested("app", "version", "app_version", "version");
 // The hardware profile's detected model, which panel_usage carries for every usage kind.
 const usagePrinterModel = nested("printer", "detected_model", "printer_model");
@@ -765,6 +772,9 @@ const KINDS: PointKind[] = [
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "feature_actions.*")),
+    // Whole days from the device's first telemetry day to this key's first use,
+    // sent once per device; 0 when this window holds no first use.
+    dbl(11, "first_use_days", itemPlusOne("first_use_days", "feature_first_use_days.*")),
   ]),
 
   // One point per saver in the event's saver maps.
