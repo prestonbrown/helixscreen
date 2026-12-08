@@ -311,7 +311,7 @@ src/diagnostics/screensaver_usage.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/screenshot.cpp  # not in the v1 Core+AMS cut
 src/sound/sdl_sound_backend.cpp  # not in the v1 Core+AMS cut
 src/sound/sound_synthesis.cpp  # not in the v1 Core+AMS cut
-src/update/install_provenance.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/update/install_provenance.cpp  # telemetry, the startup config relink and plugin self-heal, which read /etc service definitions the firmware has none of
 src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
