@@ -320,6 +320,7 @@ void MoonrakerClient::set_last_url(const std::string& url) {
 
 void MoonrakerClient::set_connection_state(ConnectionState new_state) {
     ConnectionState old_state = connection_state_.exchange(new_state);
+    helix::telemetry_context::conn_state.publish(static_cast<int>(new_state));
 
     if (old_state != new_state) {
         const char* state_names[] = {"DISCONNECTED", "CONNECTING", "CONNECTED", "RECONNECTING",

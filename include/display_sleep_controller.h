@@ -168,6 +168,9 @@ class DisplaySleepController {
 
     DisplaySleepHost m_host;
 
+    /// tick() is this plus the telemetry publish, which every return path owes.
+    void tick_decide_and_act();
+
     bool m_display_sleeping = false;
     bool m_display_dimmed = false;
     bool m_wake_requested = false;     // set by note_press() while asleep or dimmed

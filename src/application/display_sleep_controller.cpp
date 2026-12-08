@@ -20,6 +20,7 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
+#include "system/telemetry_manager.h"
 #endif
 
 #include <spdlog/spdlog.h>
@@ -394,6 +395,12 @@ void DisplaySleepController::restore_flush_after_sleep() {
 // Idle tick
 
 void DisplaySleepController::tick() {
+    tick_decide_and_act();
+    helix::telemetry_context::display_sleep.publish(
+        helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism));
+}
+
+void DisplaySleepController::tick_decide_and_act() {
     BacklightBackend* backlight = m_host.backlight.get();
 #if HELIX_ENABLE_SCREENSAVER
     ScreensaverManager::instance().on_idle_check_tick();

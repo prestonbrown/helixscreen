@@ -123,7 +123,7 @@ In addition to the three categories above, HelixScreen records the following dia
 | Event | When recorded | What it contains |
 |-------|---------------|------------------|
 | Update events | When the in-app updater runs | Whether an update attempt succeeded or failed, and version/platform context |
-| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime (for leak detection) |
+| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime, plus connection, Klipper and display-sleep state as small numbers and how many files and threads the app has open (for leak detection) |
 | Memory warnings | When memory pressure is detected | The same memory-usage figures at the moment of a warning; at the warning and critical levels, the names and memory use of the three largest programs, each a name from a fixed list of known programs and printer services, or "other" for any program not on it (never arguments, paths, or a program's own name when it is not on the list) |
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |

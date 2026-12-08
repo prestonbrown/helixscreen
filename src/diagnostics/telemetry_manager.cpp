@@ -209,6 +209,33 @@ namespace telemetry_context {
 std::atomic<int> print_state_int{-1};
 std::atomic<int> active_panel_int{-1};
 std::atomic<bool> gcode_renderer_loaded{false};
+std::atomic<int> klippy_state_int{-1};
+TimedState conn_state{-1};
+TimedState display_sleep{0};
+
+namespace {
+int64_t steady_now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+} // namespace
+
+void TimedState::publish(int value) {
+    if (code.exchange(value, std::memory_order_relaxed) != value ||
+        since_ms.load(std::memory_order_relaxed) == 0) {
+        // +1 keeps a clock reading of exactly 0 distinct from "never set".
+        since_ms.store(steady_now_ms() + 1, std::memory_order_relaxed);
+    }
+}
+
+int TimedState::seconds_in_state() const {
+    const int64_t since = since_ms.load(std::memory_order_relaxed);
+    if (since == 0) {
+        return -1;
+    }
+    return static_cast<int>(std::max<int64_t>(0, (steady_now_ms() + 1 - since) / 1000));
+}
 
 namespace {
 // Strings cannot be atomics; one lock guards both. Writers hold it for a
@@ -1968,6 +1995,29 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
     // print. The PrintJobState value as an int, as memory_warning sends it.
     event["print_state"] =
         helix::telemetry_context::print_state_int.load(std::memory_order_relaxed);
+
+    // Candidate causes for a heap that grows on one device class (#2215): what the
+    // Moonraker link, Klipper and the display were doing, and how many descriptors and
+    // threads the process holds. The state fields are -1 / 0 until first published; the
+    // "_sec" companions are left out when no state was ever published.
+    {
+        namespace tc = helix::telemetry_context;
+        event["conn_state"] = tc::conn_state.code.load(std::memory_order_relaxed);
+        if (const int sec = tc::conn_state.seconds_in_state(); sec >= 0) {
+            event["conn_state_sec"] = sec;
+        }
+        event["klippy_state"] = tc::klippy_state_int.load(std::memory_order_relaxed);
+        event["display_sleep"] = tc::display_sleep.code.load(std::memory_order_relaxed);
+        if (const int sec = tc::display_sleep.seconds_in_state(); sec >= 0) {
+            event["display_sleep_sec"] = sec;
+        }
+    }
+    if (const auto fds = helix::read_open_fd_count()) {
+        event["fd_count"] = *fds;
+    }
+    if (const auto threads = helix::read_thread_count()) {
+        event["thread_count"] = *threads;
+    }
 
     return event;
 }

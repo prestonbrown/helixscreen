@@ -94,6 +94,25 @@ extern std::atomic<int> print_state_int;
 extern std::atomic<int> active_panel_int;
 /// True while a GCodeViewer holds parser data + renderer geometry.
 extern std::atomic<bool> gcode_renderer_loaded;
+/// KlippyState enum value (cast to int). -1 = no state reported yet.
+extern std::atomic<int> klippy_state_int;
+
+/// A state code plus the steady-clock time it last changed, so a snapshot can say how
+/// long the process has been in it. Written by any thread, read by the telemetry thread.
+struct TimedState {
+    std::atomic<int> code;
+    std::atomic<int64_t> since_ms{0}; ///< steady_clock ms of the last change; 0 = never set
+    explicit constexpr TimedState(int initial) : code(initial) {}
+    /// Stores `value`; the clock restarts only when the value differs.
+    void publish(int value);
+    /// Whole seconds since the last change, or -1 when the state was never published.
+    int seconds_in_state() const;
+};
+/// ConnectionState enum value (cast to int). -1 = no connection attempt yet.
+extern TimedState conn_state;
+/// What the display is doing: 0 awake, then one value per mechanism
+/// (`helix::display_sleep_code()`).
+extern TimedState display_sleep;
 
 /// The GL renderer this process drew with, as telemetry sends it.
 struct GlRenderer {

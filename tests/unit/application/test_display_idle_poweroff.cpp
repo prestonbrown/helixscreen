@@ -36,6 +36,7 @@
 #include "misc/lv_timer_private.h" // read timer period
 #include "screen_hide_hold.h"
 #include "splash_screen_manager.h"
+#include "system/telemetry_manager.h"
 #include "test_helpers/display_manager_test_access.h"
 
 #include <csignal>
@@ -283,6 +284,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // started (display marked dimmed, not slept).
     REQUIRE(mgr.is_display_dimmed());
     REQUIRE_FALSE(mgr.is_display_sleeping());
+    // The tick that dimmed the display published it for the memory snapshot.
+    CHECK(helix::telemetry_context::display_sleep.code.load() == 1);
 
     mgr.wake_display();
     // Re-init rather than leaving the singleton torn down. A deinitialised

@@ -104,6 +104,13 @@ Recorded periodically (hourly) and at startup. Helps detect memory leaks on diff
 | `uptime_sec` | Seconds since app started | `7200` |
 | `rss_kb` | Physical memory used (KB) | `48320` |
 | `vm_size_kb` | Virtual memory mapped (KB) | `142000` |
+| `conn_state` | State of the connection to your printer's Moonraker, as a number (0 disconnected, 1 connecting, 2 connected, 3 reconnecting, 4 failed) | `2` |
+| `conn_state_sec` | Seconds the connection has been in that state | `5400` |
+| `klippy_state` | State Klipper reported, as a number (0 ready, 1 startup, 2 shutdown, 3 error; -1 none yet) | `0` |
+| `display_sleep` | What the display is doing, as a number (0 awake, 1 dimmed, 2 to 5 asleep by one of four methods) | `0` |
+| `display_sleep_sec` | Seconds the display has been in that state | `120` |
+| `fd_count` | Number of files and sockets HelixScreen has open (Linux only) | `41` |
+| `thread_count` | Number of threads HelixScreen is running (Linux only) | `18` |
 
 ### Memory Warnings
 
