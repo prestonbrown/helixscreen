@@ -573,12 +573,12 @@ constexpr int kRelinkExitDone = 3;
 constexpr int kRelinkExitNotOurs = 4;
 } // namespace
 
-PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds) {
+PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds, bool owner) {
     if (script_path.empty()) {
         return PluginLinkCheck::Failed;
     }
-    const WaitResult result =
-        run_install_script(script_path, "--relink", timeout_seconds, "Plugin relink");
+    const WaitResult result = run_install_script(script_path, owner ? "--relink-owner" : "--relink",
+                                                 timeout_seconds, "Plugin relink");
     if (result.spawn_failed || result.timed_out || result.error) {
         log_script_output(result.output, false);
         return PluginLinkCheck::Failed;
@@ -797,16 +797,16 @@ std::string HelixPluginInstaller::bundled_plugin_file() const {
     return std::string(hfs::parent_path(script)) + "/helix_print.py";
 }
 
-bool HelixPluginInstaller::is_printers_install() const {
+install_provenance::ServiceClaim HelixPluginInstaller::service_claim() const {
 #if defined(ESP_PLATFORM)
-    return true;
+    return install_provenance::ServiceClaim::NamesNoInstall;
 #else
     const std::string script = get_install_script_path();
     if (script.empty()) {
-        return true;
+        return install_provenance::ServiceClaim::NamesNoInstall;
     }
     const std::string install_root(hfs::parent_path(hfs::parent_path(script)));
-    return install_provenance::is_printers_install(install_root, service_definition_root_);
+    return install_provenance::service_claim(install_root, service_definition_root_);
 #endif
 }
 

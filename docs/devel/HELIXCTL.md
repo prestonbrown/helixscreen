@@ -315,8 +315,10 @@ neither runs `config/restore-user-config.sh` at startup (no links from its `conf
 `printer_data/config/helixscreen/`, no `.pre-restore` files) nor runs the plugin self-heal (no
 `install.sh --relink`, no Moonraker restart), and it never writes or removes the rolling settings
 backups in the state dir and `$HOME/.helixscreen`, though it still restores a missing config from
-them as described above. `install.sh --relink` itself never re-points a
-Moonraker plugin link that resolves into another live HelixScreen install. A copy started this
+them as described above. `install.sh --relink` itself never re-points a Moonraker plugin link
+that resolves into another live HelixScreen install; only the install a service definition names
+runs `--relink-owner`, which takes such a link back (the tree a migration to a new install root
+left behind). A copy started this
 way still reads and writes its own `config/`, and it still talks to the real Moonraker, so a
 print command from it is a real one.
 

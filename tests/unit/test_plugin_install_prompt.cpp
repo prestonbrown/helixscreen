@@ -648,8 +648,8 @@ TEST_CASE_METHOD(PromptFixture, "a deferred prompt waits until the completion mo
 
 namespace {
 
-/// install.sh stands in for --relink with @p relink_exit (0 current, 3 re-pointed,
-/// 4 nothing of ours, other failed) and for --restart-moonraker with the exit
+/// install.sh stands in for --relink and --relink-owner with @p relink_exit (0 current,
+/// 3 re-pointed, 4 nothing of ours, other failed) and for --restart-moonraker with the exit
 /// set_restart_exit() gives (0 restarted); the bundled helix_print.py says @p bundled.
 struct SelfHealFixture : PromptFixture {
     SelfHealFixture() {
@@ -690,8 +690,8 @@ struct SelfHealFixture : PromptFixture {
         std::ofstream(scripts.root + "/moonraker-plugin/helix_print.py")
             << "import os\n\nPLUGIN_VERSION = \"" << bundled << "\"\n";
         scripts.write_script("printf '%s\\n' \"$*\" >> '" + calls_path() + "'\n" +
-                             "[ \"$2\" = --relink ] && exit " + std::to_string(relink_exit) +
-                             "\nif [ \"$1\" = --restart-moonraker ]; then\n" + "  [ ! -e '" +
+                             "case \"$2\" in --relink*) exit " + std::to_string(relink_exit) +
+                             ";; esac\nif [ \"$1\" = --restart-moonraker ]; then\n" + "  [ ! -e '" +
                              scripts.root + "/next_stat' ] || mv '" + scripts.root +
                              "/next_stat' '" + proc_root() + "/273/stat'\n" + "  exit $(cat '" +
                              scripts.root + "/restart_exit')\nfi\nexit 0");
@@ -1324,14 +1324,15 @@ TEST_CASE_METHOD(SelfHealFixture,
         CHECK(calls().empty());
     }
 
-    SECTION("the service starts this tree: a broken link is still repaired") {
+    SECTION("the service starts this tree: it relinks as the link's owner") {
         ship("1.0.1", 3);
         std::filesystem::create_directory_symlink(scripts.root, host + "/home/pi/helixscreen");
 
         run_plugin_probe();
         settle();
 
-        CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+        // --relink-owner also takes the link back from a tree a migration left live.
+        CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
     }
 }
 

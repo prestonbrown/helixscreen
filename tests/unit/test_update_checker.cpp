@@ -27,7 +27,6 @@
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/scoped_update_urls.h"
-#include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_checker_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "app_constants.h"
@@ -317,55 +316,32 @@ TEST_CASE("Startup relinks the user config only on a deployed layout without a r
     fs::remove_all(root);
     fs::create_directories(root / "bin");
     const std::string deployed = root.string();
-    // A host with no service definitions: the deployed tree is the printer's install.
-    const std::string host = (root / "host").string();
 
     SECTION("a dev tree, with no binary under <root>/bin, is never relinked") {
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, host));
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, "", host));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, "", true));
     }
 
     SECTION("a deployed layout") {
         { std::ofstream bin(root / "bin" / "helix-screen"); }
         // helixscreen.service sets HELIX_SERVICE_RESTARTS and runs the restore
         // itself before every start.
-        CHECK_FALSE(UpdateChecker::startup_runs_restore("1", deployed, host));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore("1", deployed, true));
         // SysV, procd and an unsupervised run: the watchdog starts the new binary
         // directly, so the app runs it.
-        CHECK(UpdateChecker::startup_runs_restore(nullptr, deployed, host));
-        CHECK(UpdateChecker::startup_runs_restore("", deployed, host));
+        CHECK(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK(UpdateChecker::startup_runs_restore("", deployed, true));
+        // A copy beside the printer's install never links its config to the
+        // installed app's files.
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, false));
     }
 
     SECTION("a directory named bin/helix-screen is not a deployed binary") {
         fs::create_directories(root / "bin" / "helix-screen");
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, host));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     }
 
     fs::remove_all(root);
-}
-
-TEST_CASE("Startup leaves the printer's config to the install its service starts",
-          "[update_checker][external_update][side_install]") {
-    namespace fs = std::filesystem;
-    const fs::path host = helix::test::unique_temp_dir("helix-side-install");
-    const auto install = [&](const char* dir) {
-        fs::create_directories(host.string() + dir + "/bin");
-        std::ofstream(host.string() + dir + "/bin/helix-screen") << "";
-        return host.string() + dir;
-    };
-    const std::string installed = install("/home/biqu/helixscreen");
-    const std::string beside = install("/home/biqu/helixscreen-pf3d");
-    fs::create_directories(host / "etc/init.d");
-    std::ofstream(host / "etc/init.d/S99helixscreen")
-        << "#!/bin/sh\nDAEMON_DIR=\"/home/biqu/helixscreen\"\n";
-
-    // A copy run by hand beside the installed app: no restarting service, and
-    // still no relink of its config onto the installed app's files.
-    CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, beside, host.string()));
-    // The installed app after an update, started by the watchdog, still relinks.
-    CHECK(UpdateChecker::startup_runs_restore(nullptr, installed, host.string()));
-
-    fs::remove_all(host);
 }
 
 TEST_CASE("run_restore_user_config runs the root's script and is bounded",

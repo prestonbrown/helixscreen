@@ -465,7 +465,7 @@ class UpdateChecker {
 
     /**
      * @brief Whether @p init_dir already holds a HelixScreen service definition
-     *        (any non-hidden entry whose name contains "helixscreen").
+     *        (an entry helix::install_provenance::is_service_definition_name accepts).
      *
      * A SysV self-update keeps the installed init script as it is, so a failed
      * service_dest_probe_error() only blocks the update when there is no script
@@ -753,12 +753,12 @@ class UpdateChecker {
      * (#2147). Only a deployed layout (is_deployed_layout) has the script to run,
      * and a firmware-supervised host (helix::firmware_supervised()) never updates
      * itself, so neither runs it. Nor does a copy that is not the printer's
-     * install (helix::install_provenance::is_printers_install, its service
-     * definitions read under @p system_root): the script would link that copy's
-     * config to the installed app's files.
+     * install (@p printers_install false, from
+     * helix::install_provenance::is_printers_install): the script would link that
+     * copy's config to the installed app's files.
      */
     static bool startup_runs_restore(const char* service_restarts, const std::string& install_root,
-                                     const std::string& system_root = "");
+                                     bool printers_install);
 
     /// True when @p install_root is an installed tree
     /// (helix::install_provenance::is_install_tree).

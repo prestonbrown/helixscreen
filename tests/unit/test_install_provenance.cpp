@@ -130,6 +130,12 @@ TEST_CASE("Install provenance: the service definitions name the install roots th
               Roots{"/home/biqu/helixscreen", "/mnt/UDISK/helixscreen", "/srv/helixscreen"});
     }
 
+    SECTION("the unit's last WorkingDirectory= is the one systemd uses") {
+        host.write("/etc/systemd/system/helixscreen.service",
+                   "[Service]\nWorkingDirectory=/opt/helixscreen\nWorkingDirectory=/srv/hs\n");
+        CHECK(ip::service_install_roots(host.root) == Roots{"/srv/hs", "/usr/data/helixscreen"});
+    }
+
     SECTION("a template placeholder names nothing") {
         host.unit("@@INSTALL_DIR@@");
         host.init_script("S99helixscreen", "NAME=x");
@@ -145,13 +151,18 @@ TEST_CASE("Install provenance: only the install a service starts is the printer'
     const std::string beside = host.install("/home/biqu/helixscreen-pf3d");
 
     SECTION("no service definition: nothing else claims the printer") {
+        CHECK(ip::service_claim(beside, host.root) == ip::ServiceClaim::NamesNoInstall);
         CHECK(ip::is_printers_install(beside, host.root));
     }
 
     SECTION("the unit starts the installed tree, not the copy beside it") {
         host.unit("/home/biqu/helixscreen");
+        CHECK(ip::service_claim(installed, host.root) == ip::ServiceClaim::NamesThisTree);
+        CHECK(ip::service_claim(beside, host.root) == ip::ServiceClaim::NamesAnotherInstall);
         CHECK(ip::is_printers_install(installed, host.root));
         CHECK_FALSE(ip::is_printers_install(beside, host.root));
+        // A running tree that could not be resolved keeps today's behavior.
+        CHECK(ip::service_claim("", host.root) == ip::ServiceClaim::NamesNoInstall);
         // A source checkout run against the printer is no install of its own.
         CHECK_FALSE(ip::is_printers_install(host.root + "/home/biqu/src", host.root));
     }
@@ -170,7 +181,7 @@ TEST_CASE("Install provenance: only the install a service starts is the printer'
 
     SECTION("a definition naming a tree that is gone claims nothing") {
         host.unit("/home/biqu/helixscreen-moved");
-        CHECK(ip::is_printers_install(beside, host.root));
+        CHECK(ip::service_claim(beside, host.root) == ip::ServiceClaim::NamesNoInstall);
     }
 
     SECTION("a stale definition does not outvote the one naming this tree") {

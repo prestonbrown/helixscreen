@@ -87,17 +87,22 @@ std::string shell_word(std::string_view text) {
     return std::string(text.substr(0, end));
 }
 
-// The first value @p key assigns in @p path.
-std::string definition_value(const std::string& path, std::string_view key) {
+// The value @p key assigns in @p path: the first assignment, or the last when
+// @p last_wins (a systemd unit, where a later assignment replaces an earlier one).
+std::string definition_value(const std::string& path, std::string_view key, bool last_wins) {
     std::ifstream file(path);
     std::string line;
+    std::string value;
     for (size_t n = 0; n < kMaxDefinitionLines && std::getline(file, line); ++n) {
         const std::string_view view = trim(line);
         if (view.substr(0, key.size()) == key) {
-            return shell_word(view.substr(key.size()));
+            value = shell_word(view.substr(key.size()));
+            if (!last_wins) {
+                break;
+            }
         }
     }
-    return "";
+    return value;
 }
 
 bool same_directory(const std::string& a, const std::string& b) {
@@ -145,6 +150,10 @@ bool is_install_tree(const std::string& dir) {
            S_ISREG(st.st_mode);
 }
 
+bool is_service_definition_name(std::string_view name) {
+    return !name.empty() && name[0] != '.' && name.find("helixscreen") != std::string_view::npos;
+}
+
 std::vector<std::string> service_install_roots(const std::string& root) {
     std::vector<std::string> roots;
     const auto add = [&roots](std::string dir) {
@@ -152,37 +161,42 @@ std::vector<std::string> service_install_roots(const std::string& root) {
             roots.push_back(std::move(dir));
         }
     };
-    add(definition_value(root + kSystemdUnit, "WorkingDirectory="));
+    add(definition_value(root + kSystemdUnit, "WorkingDirectory=", true));
 
     const std::string init_dir = root + kInitDir;
     if (DIR* dir = ::opendir(init_dir.c_str())) {
         std::vector<std::string> names;
         while (const dirent* entry = ::readdir(dir)) {
-            const std::string_view name(entry->d_name);
-            if (!name.empty() && name[0] != '.' &&
-                name.find("helixscreen") != std::string_view::npos) {
-                names.emplace_back(name);
+            if (is_service_definition_name(entry->d_name)) {
+                names.emplace_back(entry->d_name);
             }
         }
         ::closedir(dir);
         std::sort(names.begin(), names.end());
         for (const std::string& name : names) {
-            add(definition_value(init_dir + "/" + name, "DAEMON_DIR="));
+            add(definition_value(init_dir + "/" + name, "DAEMON_DIR=", false));
         }
     }
     return roots;
 }
 
-bool is_printers_install(const std::string& install_root, const std::string& root) {
+ServiceClaim service_claim(const std::string& install_root, const std::string& root) {
+    if (install_root.empty()) {
+        return ServiceClaim::NamesNoInstall;
+    }
     bool other_live = false;
     for (const std::string& dir : service_install_roots(root)) {
         const std::string on_host = root + dir;
         if (same_directory(on_host, install_root)) {
-            return true;
+            return ServiceClaim::NamesThisTree;
         }
         other_live = other_live || is_install_tree(on_host);
     }
-    return !other_live;
+    return other_live ? ServiceClaim::NamesAnotherInstall : ServiceClaim::NamesNoInstall;
+}
+
+bool is_printers_install(const std::string& install_root, const std::string& root) {
+    return service_claim(install_root, root) != ServiceClaim::NamesAnotherInstall;
 }
 
 } // namespace helix::install_provenance

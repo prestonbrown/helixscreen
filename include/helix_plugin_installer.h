@@ -15,6 +15,7 @@
  * safer than client-side modification on memory-constrained devices.
  */
 
+#include "install_provenance.h"
 #include "system/process_runner.h"
 
 #include <atomic>
@@ -131,7 +132,7 @@ class HelixPluginInstaller {
      */
     void set_script_timeout_seconds(int seconds);
     /**
-     * @brief Where the host's service definitions are read for is_printers_install()
+     * @brief Where the host's service definitions are read for service_claim()
      *
      * A directory standing for "/". Until this is called, the real /etc is read.
      */
@@ -247,14 +248,15 @@ class HelixPluginInstaller {
     [[nodiscard]] std::string bundled_plugin_file() const;
 
     /**
-     * @brief Whether the tree install.sh sits in is the printer's installed HelixScreen
+     * @brief What the host's service definitions say about the tree install.sh sits in
      *
-     * helix::install_provenance::is_printers_install() for the root that holds
+     * helix::install_provenance::service_claim() for the root that holds
      * moonraker-plugin/install.sh. Moonraker's plugin link and its service belong
-     * to that install, so a copy run from anywhere else never relinks the plugin
-     * or restarts Moonraker for it. True when no install.sh is found.
+     * to the install the service starts: a copy the definitions do not name while
+     * they name another never relinks the plugin or restarts Moonraker for it.
+     * NamesNoInstall when no install.sh is found.
      */
-    [[nodiscard]] bool is_printers_install() const;
+    [[nodiscard]] install_provenance::ServiceClaim service_claim() const;
 
     /**
      * @brief Get path to bundled install.sh script
@@ -489,10 +491,13 @@ enum class PluginLinkCheck {
 /**
  * @brief Run `install.sh --relink` at @p script_path and read its outcome
  *
+ * @p owner runs `--relink-owner` instead, for the install the host's service
+ * starts: it also takes over a live link into another HelixScreen install (one
+ * a migration to a new install root left behind), which `--relink` leaves alone.
  * Blocks while the script runs, up to @p timeout_seconds. Touches no
  * installer state, so any thread may call it. An empty path is Failed.
  */
-PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds);
+PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds, bool owner);
 
 /**
  * @brief What `install.sh --restart-moonraker` did

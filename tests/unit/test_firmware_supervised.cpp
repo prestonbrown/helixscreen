@@ -171,13 +171,12 @@ TEST_CASE("firmware supervision: the boot never runs the config restore script",
     fs::create_directories(root / "bin");
     { std::ofstream bin(root / "bin" / "helix-screen"); }
     const std::string deployed = root.string();
-    const std::string host = (root / "host").string(); // no service definitions
     {
         SupervisedFor off(false);
         // a layout it would run on
-        REQUIRE(UpdateChecker::startup_runs_restore(nullptr, deployed, host));
+        REQUIRE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     }
     SupervisedFor on(true);
-    CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, host));
+    CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     fs::remove_all(root);
 }

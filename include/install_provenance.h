@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 /**
@@ -29,25 +30,43 @@ const char* detect_host_mod(const std::string& root = "");
 /// uninstall left behind.
 bool is_install_tree(const std::string& dir);
 
+/// Whether an /etc/init.d entry named @p name is a HelixScreen service definition: a
+/// non-hidden name containing "helixscreen".
+bool is_service_definition_name(std::string_view name);
+
 /// The install roots this host's HelixScreen service definitions start, read under @p root:
-/// WorkingDirectory= of the systemd unit /etc/systemd/system/helixscreen.service, and the
-/// DAEMON_DIR= assignment of every /etc/init.d entry whose name contains "helixscreen"
+/// the last WorkingDirectory= of the systemd unit /etc/systemd/system/helixscreen.service
+/// (a drop-in under helixscreen.service.d/ is not read), and the first DAEMON_DIR=
+/// assignment of every /etc/init.d entry is_service_definition_name() accepts
 /// (scripts/lib/installer/service.sh writes both). Absolute paths only; a definition whose
 /// value is still a template placeholder names nothing.
 std::vector<std::string> service_install_roots(const std::string& root = "");
 
+/// What the host's service definitions say about one install root.
+enum class ServiceClaim {
+    NamesThisTree,       ///< a definition starts this tree
+    NamesAnotherInstall, ///< none starts it, and one starts another live install
+    NamesNoInstall,      ///< no definition, or none that names a live install
+};
+
 /**
- * @brief Whether @p install_root is the printer's installed HelixScreen
+ * @brief What the service definitions under @p root say about @p install_root
  *
- * Shared state (the user config in printer_data, Moonraker's plugin link, the Moonraker
- * service) belongs to the install the host's service starts. A copy run from any other
- * directory (a deployed dev build beside the install, a source checkout) leaves it alone.
+ * Shared state (the user config in printer_data, the rolling settings backups,
+ * Moonraker's plugin link and service) belongs to the install the host's service
+ * starts. Trees are compared as directories, so a link or a bind mount to the same tree
+ * matches; a live install is one is_install_tree() accepts. An empty @p install_root
+ * (the running tree could not be resolved) is NamesNoInstall, never a stranger's claim.
+ */
+ServiceClaim service_claim(const std::string& install_root, const std::string& root = "");
+
+/**
+ * @brief Whether @p install_root may act as the printer's installed HelixScreen
  *
- * False only when a service definition names a live install (is_install_tree) and none
- * names @p install_root, compared as directories so a link or a bind mount to the same
- * tree matches. A host with no definition, or whose definitions name no live install
- * (a moved install, a firmware's own start script), answers true: nothing else claims the
- * printer.
+ * True unless service_claim() is NamesAnotherInstall: a copy run from any other
+ * directory (a deployed dev build beside the install, a source checkout) leaves the
+ * printer's shared state alone. A host with no definition, or whose definitions name no
+ * live install (a moved install, a firmware's own start script), answers true.
  */
 bool is_printers_install(const std::string& install_root, const std::string& root = "");
 

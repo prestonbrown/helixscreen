@@ -1525,8 +1525,7 @@ bool UpdateChecker::service_definition_installed(const std::string& init_dir) {
     std::error_code ec;
     for (std::filesystem::directory_iterator it(init_dir, ec), end; !ec && it != end;
          it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (!name.empty() && name[0] != '.' && name.find("helixscreen") != std::string::npos) {
+        if (helix::install_provenance::is_service_definition_name(it->path().filename().string())) {
             return true;
         }
     }
@@ -3227,25 +3226,13 @@ bool UpdateChecker::is_deployed_layout(const std::string& install_root) {
 }
 
 bool UpdateChecker::startup_runs_restore(const char* service_restarts,
-                                         const std::string& install_root,
-                                         const std::string& system_root) {
+                                         const std::string& install_root, bool printers_install) {
     // Firmware that supervises HelixScreen owns its install root and config (#2154).
     if (helix::firmware_supervised()) {
         return false;
     }
     const bool service_runs_it = service_restarts != nullptr && service_restarts[0] != '\0';
-    if (service_runs_it || !is_deployed_layout(install_root)) {
-        return false;
-    }
-    // The script links this tree's config/ to the printer's user config, which a
-    // copy beside the installed app must leave to it.
-    if (!helix::install_provenance::is_printers_install(install_root, system_root)) {
-        spdlog::info("[UpdateChecker] {} is not the install this host's service starts; its "
-                     "config is not linked to the printer's",
-                     install_root);
-        return false;
-    }
-    return true;
+    return !service_runs_it && printers_install && is_deployed_layout(install_root);
 }
 
 int UpdateChecker::run_restore_user_config(const std::string& install_root,

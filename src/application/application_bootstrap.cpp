@@ -158,16 +158,18 @@ bool Application::init_config() {
     // anything puts them back (#2147). Relink before init reads settings.json.
     if (!get_runtime_config()->test_mode) {
         const std::string install_root = app_get_install_root();
-        if (UpdateChecker::startup_runs_restore(getenv("HELIX_SERVICE_RESTARTS"), install_root)) {
-            UpdateChecker::run_restore_user_config(install_root);
-        }
-        // The rolling backups belong to the printer's install; a copy beside it
-        // still restores from them but never replaces them.
+        // The printer's user config and rolling backups belong to the install
+        // its service starts; a copy beside it reads them but never writes them.
         const bool printers_install = helix::install_provenance::is_printers_install(install_root);
         if (!printers_install) {
-            spdlog::info("[Application] {} is not the printer's install; its settings are not "
-                         "written to the printer's rolling backups",
+            spdlog::info("[Application] {} is not the install this host's service starts; its "
+                         "config is not linked to the printer's and the rolling backups are "
+                         "left alone",
                          install_root);
+        }
+        if (UpdateChecker::startup_runs_restore(getenv("HELIX_SERVICE_RESTARTS"), install_root,
+                                                printers_install)) {
+            UpdateChecker::run_restore_user_config(install_root);
         }
         m_config->set_writes_shared_backups(printers_install);
     }
