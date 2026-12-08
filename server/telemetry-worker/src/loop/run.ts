@@ -6,12 +6,13 @@
 
 import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
-import type { ReleaseComparison } from '../release_sample'
+import { releasesToCheck, type ReleaseComparison } from '../release_sample'
 import { alertEmail, weeklyEmail } from './email'
 import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
 import type { IssueTracker, Mailer, ObjectStore } from './types'
 import { reportKey, type WeeklyReport } from './report'
+import { runRelease, type ReleaseRunResult, type ReleaseSource } from './release_run'
 import { alertDue, loadState, saveState, type LoopState } from './state'
 import { isoWeek, previousIsoWeek } from './week'
 
@@ -24,10 +25,10 @@ export interface LoopDeps {
    */
   releasedVersions: (() => Promise<ReleasedVersions>) | null
   /**
-   * The newest releases each against the stable before it, at the same age. Absent in a setup
-   * without a release index; a failure leaves the run's findings without them.
+   * The release index and comparisons against it. Absent or null in a setup without one; the
+   * daily and weekly runs then have no release findings, and the release run does nothing.
    */
-  releaseComparisons?: () => Promise<ReleaseComparison[]>
+  releases?: ReleaseSource | null
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -76,9 +77,13 @@ async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<ReleasedVe
 
 /** The release comparisons, or none with the reason in `skipped` when they could not be read. */
 async function comparisonsOf(deps: LoopDeps, skipped: string[]): Promise<ReleaseComparison[]> {
-  if (!deps.releaseComparisons) return []
+  const source = deps.releases
+  if (!source) return []
   try {
-    return await deps.releaseComparisons()
+    const index = await source.index()
+    if (!index) return []
+    const out = await Promise.all(releasesToCheck(index).map((r) => source.compare(r)))
+    return out.filter((c): c is ReleaseComparison => c !== null)
   } catch (err) {
     warn('release comparisons failed', err)
     skipped.push(`release comparisons: ${message(err)}`)
@@ -186,6 +191,12 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   return result
 }
 
-export async function runLoop(mode: 'daily' | 'weekly', deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
+export type LoopMode = 'daily' | 'weekly' | 'release'
+
+export async function runLoop(mode: 'daily' | 'weekly', deps: LoopDeps, dryRun: boolean): Promise<LoopResult>
+export async function runLoop(mode: 'release', deps: LoopDeps, dryRun: boolean): Promise<ReleaseRunResult>
+export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult>
+export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult> {
+  if (mode === 'release') return runRelease({ ...deps, releases: deps.releases ?? null }, dryRun)
   return mode === 'daily' ? runDaily(deps, dryRun) : runWeekly(deps, dryRun)
 }

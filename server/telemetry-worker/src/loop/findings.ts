@@ -5,7 +5,7 @@
 
 import type { HealthPayload } from '../health'
 import type { ReleaseComparison } from '../release_sample'
-import type { MetricId } from '../release_verdict'
+import { METRIC_NAMES } from '../release_verdict'
 import { fisherGreater } from '../stats'
 import { fingerprint, type FindingKind } from './fingerprint'
 import {
@@ -217,16 +217,6 @@ function updateFindings(groups: UpdateFailureGroup[], released: ReleasedVersions
       },
     }
   })
-}
-
-const METRIC_NAMES: Record<MetricId, string> = {
-  crash_free: 'crash-free devices',
-  crash_rate: 'crashes per session',
-  hang_rate: 'app hangs per device-hour',
-  update_failure: 'update failure rate',
-  print_success: 'print success',
-  p95_frame: 'p95 frame time',
-  p95_rss: 'p95 memory',
 }
 
 /**

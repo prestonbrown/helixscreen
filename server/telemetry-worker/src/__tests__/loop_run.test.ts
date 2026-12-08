@@ -8,6 +8,7 @@ import { previousIsoWeek } from '../loop/week'
 import type { HealthPayload } from '../health'
 import type { UpdateFailureGroup } from '../loop/findings'
 import { CLUSTER_ALERT_DEVICES } from '../loop/thresholds'
+import { releaseVerdict } from '../release_verdict'
 import { FakeMailer, FakeStore, FakeTracker } from './loop_fakes'
 
 const MONDAY = new Date('2026-10-19T13:00:00Z')
@@ -323,20 +324,29 @@ describe('loopDeps', () => {
 })
 
 describe('runLoop release comparisons', () => {
+  const INDEX = {
+    generated_at: '2026-10-19T02:10:00Z',
+    releases: [
+      { version: '1.1.1', published_at: '2026-09-20T00:00:00Z', prerelease: false },
+      { version: '1.1.2', published_at: '2026-10-16T00:00:00Z', prerelease: false },
+    ],
+  }
   const sample = (crashDevices: number) => ({
     session_devices: 200, crash_devices: crashDevices, sessions: 2000, crashes: 4,
     update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
   })
-  const regressed = async () => {
-    const { releaseVerdict } = await import('../release_verdict')
-    const a = sample(12)
-    const b = sample(3)
-    return [{ version: '1.1.2', baseline: '1.1.1', age_days: 3, windows: [], a, b, verdict: releaseVerdict(a, b) }]
+  const regressed = {
+    index: async () => INDEX,
+    async compare() {
+      const a = sample(12)
+      const b = sample(3)
+      return { version: '1.1.2', baseline: '1.1.1', age_days: 3, windows: [], a, b, verdict: releaseVerdict(a, b) }
+    },
   }
   const quietHealth = async (): Promise<HealthPayload> => ({ ...health(), crash_clusters: [] })
 
   it('emails a regression against the previous stable once, then not again the next day', async () => {
-    const r = rig({ health: quietHealth, releaseComparisons: regressed })
+    const r = rig({ health: quietHealth, releases: regressed })
     const first = await runLoop('daily', r.deps, false)
     expect(first.alertsSent).toEqual(['release_regression:1.1.2|crash_free'])
     expect(r.mailer.sent).toHaveLength(1)
@@ -347,7 +357,7 @@ describe('runLoop release comparisons', () => {
   })
 
   it('runs without the comparisons, and says so, when they fail', async () => {
-    const r = rig({ releaseComparisons: async () => { throw new Error('ae down') } })
+    const r = rig({ releases: { index: async () => INDEX, compare: async () => { throw new Error('ae down') } } })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const result = await runLoop('daily', r.deps, false)
     expect(result.skipped).toContain('release comparisons: ae down')

@@ -31,7 +31,7 @@ function finding(n: number, actions: Finding['actions'] = ['issue', 'report']): 
     dashboardPath: '/stability?version=1.0.1',
   }
 }
-const fresh = (): LoopState => ({ alerts: {}, issueComments: {} })
+const fresh = (): LoopState => ({ alerts: {}, issueComments: {}, releaseMails: {} })
 
 describe('issueBody', () => {
   it('starts with the marker and carries no 64-hex string', () => {
@@ -141,7 +141,7 @@ describe('syncIssues', () => {
     const t = new FakeTracker()
     const f = finding(1)
     t.seed(markerFor(f.fingerprint))
-    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 } }
+    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 }, releaseMails: {} }
     const out = await syncIssues([f], t, state, W2, URL, false)
     expect(out[0].action).toBe('commented')
     expect(t.callsOf('comment')).toHaveLength(1)

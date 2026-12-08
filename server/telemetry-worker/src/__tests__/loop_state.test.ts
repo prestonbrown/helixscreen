@@ -13,38 +13,45 @@ const dayPlus = (base: string, days: number) =>
 describe('loop state', () => {
   it('round-trips through the store', async () => {
     const store = new FakeStore()
-    const state: LoopState = { alerts: { 'a:b': '2026-10-01' }, issueComments: { 'a:b': '2026-W40' } }
+    const state: LoopState = { alerts: { 'a:b': '2026-10-01' }, issueComments: { 'a:b': '2026-W40' }, releaseMails: { '1.1.2': { '3d': '2026-12-06' } } }
     await saveState(store, state)
     expect(store.puts()).toEqual(['loop/state.json'])
     expect(await loadState(store)).toEqual(state)
   })
 
   it('gives an empty state when nothing is stored', async () => {
-    expect(await loadState(new FakeStore())).toEqual({ alerts: {}, issueComments: {} })
+    expect(await loadState(new FakeStore())).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
   })
 
   it('gives an empty state, logged, for corrupt JSON', async () => {
     const store = new FakeStore()
     store.data.set('loop/state.json', '{not json')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await loadState(store)).toEqual({ alerts: {}, issueComments: {} })
+    expect(await loadState(store)).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
     expect(warn).toHaveBeenCalledOnce()
     warn.mockRestore()
+  })
+
+  it('keeps the settled release emails and drops entries of the wrong shape', async () => {
+    const store = new FakeStore()
+    const releaseMails = { '1.1.2': { '1d': '2026-12-04', '3d': 7 }, '1.1.1': 'x' }
+    store.data.set('loop/state.json', JSON.stringify({ alerts: {}, issueComments: {}, releaseMails }))
+    expect((await loadState(store)).releaseMails).toEqual({ '1.1.2': { '1d': '2026-12-04' } })
   })
 
   it('drops fields of the wrong shape', async () => {
     const store = new FakeStore()
     store.data.set('loop/state.json', JSON.stringify({ alerts: { a: 5, b: '2026-10-01' }, issueComments: 'x' }))
-    expect(await loadState(store)).toEqual({ alerts: { b: '2026-10-01' }, issueComments: {} })
+    expect(await loadState(store)).toEqual({ alerts: { b: '2026-10-01' }, issueComments: {}, releaseMails: {} })
   })
 
   it('alertDue is true for a fingerprint never sent', () => {
-    expect(alertDue({ alerts: {}, issueComments: {} }, 'x', '2026-10-15')).toBe(true)
+    expect(alertDue({ alerts: {}, issueComments: {}, releaseMails: {} }, 'x', '2026-10-15')).toBe(true)
   })
 
   it('alertDue turns true only after ALERT_REPEAT_DAYS have passed', () => {
     const sent = '2026-09-01'
-    const state: LoopState = { alerts: { x: sent }, issueComments: {} }
+    const state: LoopState = { alerts: { x: sent }, issueComments: {}, releaseMails: {} }
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS - 1))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS + 1))).toBe(true)

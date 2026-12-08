@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ERROR_EVENTS_PER_DEVICE_PER_DAY } from "../flood_cap";
-import worker, { CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import worker, { CDN_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { col, POINT_KINDS } from "../schema";
@@ -2718,7 +2718,7 @@ describe("feedback loop wiring", () => {
     };
 
     it("is scheduled by wrangler.toml for exactly the crons scheduled() dispatches", () => {
-      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON].sort());
+      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON].sort());
     });
 
     // Workers cron numbers weekdays from 1 = Sunday, so a weekday is named, never numbered.
@@ -2764,6 +2764,17 @@ describe("feedback loop wiring", () => {
       const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
       expect(lines.filter((l) => l.includes("weekly run"))).toHaveLength(1);
       expect(lines.filter((l) => l.includes("daily run"))).toHaveLength(0);
+    });
+
+    it("runs the release run, and neither other loop, on the 14:00 cron", async () => {
+      const env = createEnv();
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(RELEASE_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      expect(reportKeys(env)).toEqual([]);
+      const lines = err.mock.calls.map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("release run"))).toHaveLength(1);
+      expect(lines.join("\n")).toContain("releases: no release index");
+      expect(lines.filter((l) => l.includes("daily run") || l.includes("weekly run"))).toHaveLength(0);
     });
 
     it("logs the run's alertsSent and skipped, as an error when something was skipped", async () => {
@@ -2824,7 +2835,7 @@ describe("feedback loop wiring", () => {
       expect(mockExecuteQuery).not.toHaveBeenCalled();
     });
 
-    it("rejects a mode that is not daily or weekly", async () => {
+    it("rejects a mode that is not daily, weekly or release", async () => {
       const res = await worker.fetch(post("?mode=hourly"), createEnv() as never);
       expect(res.status).toBe(400);
     });
@@ -2845,6 +2856,24 @@ describe("feedback loop wiring", () => {
       expect(env.TELEMETRY_BUCKET._storage.size).toBe(0);
       expect((await worker.fetch(post("?mode=weekly&dry=0"), env as never)).status).toBe(200);
       expect(reportKeys(env)).toHaveLength(1);
+    });
+
+    it("builds the release emails in a dry release run and stores nothing", async () => {
+      const env = createEnv();
+      const day = 86_400_000;
+      const at = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+      const releases = [
+        { version: "1.1.1", published_at: at(30), prerelease: false },
+        { version: "1.1.2", published_at: at(3.5), prerelease: false },
+      ];
+      await env.TELEMETRY_BUCKET.put("releases/index.json", JSON.stringify({ generated_at: at(0), releases }));
+      const res = await worker.fetch(post("?mode=release"), env as never);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.mode).toBe("release");
+      expect(body.emails.map((e: { subject: string }) => e.subject)).toEqual(["HelixScreen 1.1.2 at 72 h: TOO EARLY"]);
+      expect(body.notSent).toEqual(["1.1.2 at 24 h: too early to call; the 72 h email follows"]);
+      expect([...env.TELEMETRY_BUCKET._storage.keys()]).toEqual(["releases/index.json"]);
     });
 
     it("returns 502 with the reason when a read fails", async () => {

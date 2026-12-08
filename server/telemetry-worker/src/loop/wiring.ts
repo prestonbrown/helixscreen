@@ -8,8 +8,8 @@ import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
 import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
 import { loadReleaseIndex, refreshReleaseIndex } from "../release_index";
-import { compareRelease, releasesToCheck, type ReleaseComparison } from "../release_sample";
-import { runLoop, type LoopDeps } from "./run";
+import { compareRelease } from "../release_sample";
+import { runLoop, type LoopDeps, type LoopMode } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
   TELEMETRY_BUCKET: R2Bucket;
@@ -39,12 +39,17 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
       }));
     },
     releasedVersions: github ? githubReleasedVersions(env, github) : null,
-    async releaseComparisons(): Promise<ReleaseComparison[]> {
-      const index = await loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET));
-      if (!index) return [];
-      const out = await Promise.all(releasesToCheck(index).map((r) => compareRelease(config, index, r, now)));
-      return out.filter((c): c is ReleaseComparison => c !== null);
-    },
+    releases: (() => {
+      let index: ReturnType<typeof loadReleaseIndex> | null = null;
+      const load = () => (index ??= loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)));
+      return {
+        index: load,
+        async compare(release, ageDays) {
+          const idx = await load();
+          return idx ? compareRelease(config, idx, release, now, ageDays) : null;
+        },
+      };
+    })(),
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
@@ -55,10 +60,10 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
 
 /**
  * One scheduled loop run: the daily one at 13:00 UTC, the weekly one at 13:30 UTC on
- * Mondays. Each runs in its own invocation because the two together send more
- * subrequests than one invocation may. A failure is logged and never rejects.
+ * Mondays, the release one at 14:00 UTC. Each runs in its own invocation because together
+ * they send more subrequests than one invocation may. A failure is logged and never rejects.
  */
-export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: "daily" | "weekly"): Promise<void> {
+export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: LoopMode): Promise<void> {
   const config = queryConfigOf(env);
   if (!config) {
     console.error(`[loop] ${now.toISOString()} skipped: Analytics Engine not configured`);
@@ -66,7 +71,8 @@ export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: "dai
   }
   try {
     const result = await runLoop(mode, loopDeps(env, config, now), false);
-    const line = `[loop] ${new Date().toISOString()} ${mode} run: alertsSent=${JSON.stringify(result.alertsSent)} skipped=${JSON.stringify(result.skipped)}`;
+    const sent = result.mode === "release" ? `snapshots=${JSON.stringify(result.snapshots)} emails=${result.emails.length}` : `alertsSent=${JSON.stringify(result.alertsSent)}`;
+    const line = `[loop] ${new Date().toISOString()} ${mode} run: ${sent} skipped=${JSON.stringify(result.skipped)}`;
     if (result.skipped.length) console.error(line);
     else console.log(line);
   } catch (err) {

@@ -36,6 +36,17 @@ export type MetricId =
   | "p95_frame"
   | "p95_rss";
 
+/** Each metric as a reader names it. */
+export const METRIC_NAMES: Record<MetricId, string> = {
+  crash_free: "crash-free devices",
+  crash_rate: "crashes per session",
+  hang_rate: "app hangs per device-hour",
+  update_failure: "update failure rate",
+  print_success: "print success",
+  p95_frame: "p95 frame time",
+  p95_rss: "p95 memory",
+};
+
 export type Call = "better" | "same" | "worse" | "too_few";
 
 /** A worse crash or hang metric is a regression; any other worse metric is worth watching. */

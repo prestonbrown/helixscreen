@@ -315,12 +315,14 @@ async function captureCdnFleetDay(env: Env, date: string): Promise<FleetDaySnaps
 
 /**
  * The schedules in wrangler.toml [triggers]: scheduled() runs the CDN snapshot on CDN_CRON,
- * the daily loop on LOOP_CRON and the weekly loop on WEEKLY_LOOP_CRON. Workers cron numbers
+ * the daily loop on LOOP_CRON, the weekly loop on WEEKLY_LOOP_CRON and the release run on
+ * RELEASE_CRON. Workers cron numbers
  * weekdays from 1 = Sunday, so a weekday is written by name.
  */
 export const CDN_CRON = "10 2 * * *";
 export const LOOP_CRON = "0 13 * * *";
 export const WEEKLY_LOOP_CRON = "30 13 * * MON";
+export const RELEASE_CRON = "0 14 * * *";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -1587,7 +1589,7 @@ export default {
 
     // Runs the feedback loop with real reads. Nothing is sent, filed or written unless
     // dry=0 is explicit.
-    // POST /v1/admin/loop/run?mode=daily|weekly[&dry=0]
+    // POST /v1/admin/loop/run?mode=daily|weekly|release[&dry=0]
     if (url.pathname === "/v1/admin/loop/run" && request.method === "POST") {
       const apiKey = request.headers.get("x-api-key") ?? "";
       if (!env.ADMIN_API_KEY || apiKey !== env.ADMIN_API_KEY) {
@@ -1595,8 +1597,8 @@ export default {
       }
 
       const mode = url.searchParams.get("mode");
-      if (mode !== "daily" && mode !== "weekly") {
-        return json({ error: "mode must be daily or weekly" }, 400);
+      if (mode !== "daily" && mode !== "weekly" && mode !== "release") {
+        return json({ error: "mode must be daily, weekly or release" }, 400);
       }
 
       const config = queryConfigOf(env);
@@ -1727,8 +1729,9 @@ export default {
   },
 
   /**
-   * Cron dispatch (see wrangler.toml [triggers]). The 13:00 UTC cron runs the feedback
-   * loop; every other one is the daily CDN fleet snapshot.
+   * Cron dispatch (see wrangler.toml [triggers]). The 13:00 UTC cron runs the daily loop,
+   * 13:30 on Mondays the weekly one, 14:00 the release run; the 02:10 one is the daily CDN
+   * fleet snapshot.
    *
    * The CDN snapshot snapshots the UTC day that just closed. Zone analytics retain
    * roughly 8 days, so a missed run is recoverable via POST /v1/admin/cdn-snapshot for
@@ -1742,8 +1745,8 @@ export default {
    * opposite: it logs its own failures and never rejects.
    */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (event.cron === LOOP_CRON || event.cron === WEEKLY_LOOP_CRON) {
-      const mode = event.cron === LOOP_CRON ? "daily" : "weekly";
+    if (event.cron === LOOP_CRON || event.cron === WEEKLY_LOOP_CRON || event.cron === RELEASE_CRON) {
+      const mode = event.cron === LOOP_CRON ? "daily" : event.cron === WEEKLY_LOOP_CRON ? "weekly" : "release";
       ctx.waitUntil(runScheduledLoop(env, new Date(event.scheduledTime), mode));
       return;
     }

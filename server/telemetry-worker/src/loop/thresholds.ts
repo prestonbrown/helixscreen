@@ -98,3 +98,16 @@ export const RELEASE_COMPARE_PRINT_SUCCESS_DROP = 0.03
 export const RELEASE_COMPARE_FRAME_CHANGE = 0.2
 /** Relative p95 RSS change that counts. */
 export const RELEASE_COMPARE_RSS_CHANGE = 0.15
+
+// ---------- The release run (loop/release_run.ts) ----------
+
+/**
+ * Release comparisons one release run may compute, six Analytics Engine queries each; the rest
+ * wait for the next day. Keeps the run inside SUBREQUESTS_PER_INVOCATION with its two emails.
+ */
+export const RELEASE_RUN_MAX_COMPARISONS = 6
+/**
+ * Days past its age a release email is still sent. A failed send retries within it; a release
+ * the run first sees later than this (a fresh deployment, a back-dated release) gets no email.
+ */
+export const RELEASE_MAIL_GRACE_DAYS = 2

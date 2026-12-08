@@ -4,6 +4,8 @@
 // facts. Fingerprints never appear; findings are named by their titles.
 
 import { escapeHtml, type EmailMessage } from '../../../shared/email'
+import { METRIC_NAMES, type MetricCall, type MetricId, type Verdict } from '../release_verdict'
+import type { ReleaseSnapshot } from '../release_snapshot'
 import type { Finding } from './findings'
 import { dashboardLink, type IssueOutcome } from './issues'
 import type { WeeklyReport } from './report'
@@ -201,5 +203,53 @@ export function alertEmail(findings: Finding[], dashboardUrl: string, today: str
       ],
     })),
     { text: 'Dashboard', href: dashboardLink(dashboardUrl, '/') },
+  )
+}
+
+const VERDICT_WORDS: Record<Verdict, string> = { ok: 'OK', watch: 'WATCH', regressed: 'REGRESSED', too_early: 'TOO EARLY' }
+
+const METRIC_FORMAT: Record<MetricId, (v: number) => string> = {
+  crash_free: (v) => pct(v),
+  crash_rate: (v) => `${v.toFixed(3)} per session`,
+  hang_rate: (v) => `${v.toFixed(3)} per device-hour`,
+  update_failure: (v) => pct(v),
+  print_success: (v) => pct(v),
+  p95_frame: (v) => `${v.toFixed(1)} ms`,
+  p95_rss: (v) => `${(v / 1024).toFixed(0)} MB`,
+}
+
+const CALL_WORDS: Record<MetricCall['call'], string> = { better: 'better', same: 'no change', worse: 'WORSE', too_few: 'too few to call' }
+
+function callText(m: MetricCall): string {
+  const p = m.p !== undefined && m.call !== 'too_few' ? ` (p ${m.p < 0.001 ? '< 0.001' : `= ${m.p.toFixed(3)}`})` : ''
+  return `${CALL_WORDS[m.call]}${p}`
+}
+
+/** "OK", or the verdict with the metrics behind it: "REGRESSED: crash-free devices". */
+function verdictLine(snap: ReleaseSnapshot): string {
+  const { verdict, metrics } = snap.verdict
+  const worse = metrics.filter((m) => m.call === 'worse').map((m) => METRIC_NAMES[m.metric])
+  return worse.length && (verdict === 'regressed' || verdict === 'watch') ? `${VERDICT_WORDS[verdict]}: ${worse.join(', ')}` : VERDICT_WORDS[verdict]
+}
+
+/** How a release compares with the stable before it, both over their first `age_days` days. */
+export function releaseEmail(snap: ReleaseSnapshot, dashboardUrl: string): EmailMessage {
+  const hours = snap.age_days * 24
+  const fmt = (m: MetricCall, v: number | null): string => (v === null ? 'n/a' : METRIC_FORMAT[m.metric](v))
+  return render(
+    `HelixScreen ${snap.version} at ${hours} h: ${verdictLine(snap)}`,
+    `${snap.version} against ${snap.baseline}, each over its first ${snap.age_days} ${snap.age_days === 1 ? 'day' : 'days'}: ` +
+      `${snap.a.session_devices} devices against ${snap.b.session_devices}.`,
+    [
+      {
+        title: 'Compared with the previous stable',
+        head: ['Metric', snap.version, snap.baseline, 'Call'],
+        rows: snap.verdict.metrics.map((m) => [METRIC_NAMES[m.metric], fmt(m, m.a), fmt(m, m.b), callText(m)]),
+      },
+    ],
+    {
+      text: 'Compare on the dashboard',
+      href: dashboardLink(dashboardUrl, `/releases?compare=${encodeURIComponent(`${snap.version},${snap.baseline}`)}&age=${snap.age_days}d`),
+    },
   )
 }
