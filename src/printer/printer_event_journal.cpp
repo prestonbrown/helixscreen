@@ -5,6 +5,7 @@
 #include "error_wording.h"
 #include "firmware_error_envelope.h"
 #include "json_utils.h"
+#include "pause_descriptor.h"
 #include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
@@ -181,6 +182,10 @@ std::optional<JournalEntry> journal_entry_from_json(const nlohmann::json& j) {
     e.text = safe_string(j, "text");
     e.cls = safe_string(j, "class");
     e.detail = safe_string(j, "detail");
+    if (const nlohmann::json* exc = find_member(j, "exception");
+        exc != nullptr && exc->is_object() && !exc->empty()) {
+        e.exception_json = exc->dump();
+    }
     e.recovered = safe_bool(j, "recovered");
     e.count = std::max(1, safe_int(j, "count", 1));
     if (e.count > 1) {
@@ -201,6 +206,9 @@ nlohmann::json journal_entry_to_json(const JournalEntry& e) {
                         {"job", nullptr}, {"recovered", e.recovered}};
     if (!e.job_id.empty() || !e.filename.empty()) {
         j["job"] = {{"job_id", e.job_id}, {"filename", e.filename}};
+    }
+    if (!e.exception_json.empty()) {
+        j["exception"] = nlohmann::json::parse(e.exception_json, nullptr, false);
     }
     if (e.count > 1) {
         j["count"] = e.count;
@@ -513,6 +521,16 @@ JournalRow describe_journal_entry(const JournalEntry& e) {
             row.message_tag = TR_NOOP("After an error");
         } else if (e.detail == "command") {
             row.message_tag = TR_NOOP("Paused by a command");
+        }
+        // The firmware's own cause, in the print status's wording, outranks
+        // the plugin's guess.
+        if (!e.exception_json.empty()) {
+            const auto descriptor = nlohmann::json::parse(e.exception_json, nullptr, false);
+            if (std::string reason = helix::pause_descriptor::reason_of(descriptor);
+                !reason.empty()) {
+                row.message = std::move(reason);
+                row.message_tag = nullptr;
+            }
         }
     } else if (k == kJobEnd) {
         if (e.detail == "completed") {

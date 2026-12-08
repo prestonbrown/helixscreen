@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "pause_descriptor.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
 #include "system/debug_bundle_collector.h"
@@ -413,6 +414,42 @@ TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
     CHECK(section["entries"][0]["job"]["filename"] == "benchy.gcode");
     CHECK(build_event_journal_section(JournalSource::Screen, from_screen)["source"] == "screen");
     CHECK(build_event_journal_section(JournalSource::None, {})["source"] == "none");
+}
+
+TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wording",
+          "[plugin_event_journal]") {
+    const json descriptor = {{"id", 523}, {"index", 1}, {"code", 0}, {"level", 2}};
+    const std::string wording = pause_descriptor::reason_of(descriptor);
+    REQUIRE_FALSE(wording.empty());
+
+    const json wire = {{"id", 4},
+                       {"time", kT0},
+                       {"kind", "pause"},
+                       {"detail", "descriptor"},
+                       {"exception", descriptor}};
+    const auto e = journal_entry_from_json(wire);
+    REQUIRE(e.has_value());
+    const JournalRow row = describe_journal_entry(*e);
+    CHECK(row.message == wording);
+    CHECK(row.message_tag == nullptr);
+    CHECK(journal_entry_to_json(*e)["exception"] == descriptor);
+
+    // A descriptor the firmware has no wording for leaves the plugin's cause.
+    const auto unworded = journal_entry_from_json(
+        {{"time", kT0}, {"kind", "pause"}, {"detail", "runout"}, {"exception", {{"id", 1}}}});
+    REQUIRE(unworded.has_value());
+    CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Filament runout");
+}
+
+TEST_CASE("a pause entry without a descriptor reads as before", "[plugin_event_journal]") {
+    const auto old = journal_entry_from_json(
+        {{"time", kT0}, {"kind", "pause"}, {"detail", "unknown"}, {"exception", json::object()}});
+    REQUIRE(old.has_value());
+    CHECK(old->exception_json.empty());
+    const JournalRow row = describe_journal_entry(*old);
+    CHECK(row.message.empty());
+    CHECK(row.message_tag == nullptr);
+    CHECK_FALSE(journal_entry_to_json(*old).contains("exception"));
 }
 
 TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {
