@@ -2042,7 +2042,7 @@ helix::mount_feed::Request AmsBackendToolChanger::build_feed_request(const std::
                                 app_constants::ams::kDefaultLoadPreheatTemp, ""})
                             .temp_c;
             hr.max_flow_mm3_s =
-                helix::max_flow::limit_for(slot.material, std::string(), head).mm3_s;
+                helix::max_flow::limit_for(slot.material, slot.catalog_id, head).mm3_s;
             const auto target = targets.find(mf::heater_name(head));
             hr.heater_target_c = target != targets.end() ? static_cast<int>(target->second) : 0;
             req.heads.push_back(std::move(hr));

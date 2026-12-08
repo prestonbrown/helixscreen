@@ -22,6 +22,7 @@ struct ActiveMaterial {
     std::string brand;                    ///< Brand name (Spoolman or manual entry)
     std::string display_name;             ///< Human-readable: "PA-CF" or "Polymaker PA-CF"
     std::string material_name;            ///< Raw material name for DB lookups
+    std::string catalog_id;               ///< Picked catalog product ("" for none)
 
     /// Operation temperatures (load / unload / clean-nozzle) the firmware
     /// itself publishes for this exact vendor/type/sub-type. Tier-2 vendor

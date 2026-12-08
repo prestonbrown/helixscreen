@@ -152,7 +152,7 @@ std::string filament_purge_fallback_gcode(const AmsBackend* backend) {
     // nozzle a bare G1 E moves. Unknown material: no limit, today's speed.
     float limit_mm3_s = 0.0f;
     if (const auto loaded = helix::get_active_material()) {
-        limit_mm3_s = helix::max_flow::limit_for(loaded->material_name, std::string(),
+        limit_mm3_s = helix::max_flow::limit_for(loaded->material_name, loaded->catalog_id,
                                                  ToolState::instance().active_tool_index())
                           .mm3_s;
     }

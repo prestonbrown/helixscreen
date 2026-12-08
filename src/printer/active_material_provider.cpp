@@ -66,6 +66,7 @@ ActiveMaterial build_active_material(const SlotInfo& slot) {
     result.color_rgb = slot.color_rgb;
     result.brand = slot.brand;
     result.material_name = slot.material;
+    result.catalog_id = slot.catalog_id;
     result.spoolman_id = slot.spoolman_id;
     result.spoolman_filament_id = slot.spoolman_filament_id;
     result.spoolman_vendor_id = slot.spoolman_vendor_id;
