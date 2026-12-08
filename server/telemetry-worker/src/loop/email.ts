@@ -170,7 +170,7 @@ function crashSection(report: WeeklyReport): Section {
   return {
     title: 'Crash clusters',
     head: ['Crash', 'Version', 'Board', 'Crashes', 'Devices', 'Also on'],
-    rows: clusters.map((c) => [`${c.signal} ${c.fault_code}`, c.version, c.board, `${c.cur} (previous ${c.prev})`, `${c.devices}`, alsoOn(c)]),
+    rows: clusters.map((c) => [`${c.signal} ${c.fault_code}${c.frame ? ` at ${c.frame}` : ''}`, c.version, c.board, `${c.cur} (previous ${c.prev})`, `${c.devices}`, alsoOn(c)]),
   }
 }
 

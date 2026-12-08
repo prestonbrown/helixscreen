@@ -264,7 +264,16 @@ describe("buildHealth", () => {
     r.crashes_prev = [{ sig: "SIGSEGV", fault: "", ver: "1.0.4", board: "pi", count: 1, devices: 1 }];
     const c = buildHealth(r, "2026-10-15").crash_clusters;
     expect(c.map((x) => x.signal)).toEqual(["SIGABRT", "SIGSEGV"]);
-    expect(c[1]).toEqual({ signal: "SIGSEGV", fault_code: "", version: "1.0.4", board: "pi", cur: 2, prev: 1, devices: 2 });
+    expect(c[1]).toEqual({ signal: "SIGSEGV", fault_code: "", version: "1.0.4", board: "pi", frame: "", cur: 2, prev: 1, devices: 2 });
+  });
+
+  it("keeps crashes at two frames apart, each matched to its own previous week", () => {
+    const r = emptyRows();
+    const at = (frame: string, count: number) => ({ sig: "SIGSEGV", fault: "SEGV_MAPERR", ver: "1.2.0", board: "pi", frame, count, devices: count });
+    r.crashes_cur = [at("0x1a2b0", 5), at("0x88f4", 3)];
+    r.crashes_prev = [at("0x88f4", 2)];
+    const c = buildHealth(r, "2026-10-15").crash_clusters;
+    expect(c.map((x) => [x.frame, x.cur, x.prev])).toEqual([["0x1a2b0", 5, 0], ["0x88f4", 3, 2]]);
   });
 
   describe("data health", () => {

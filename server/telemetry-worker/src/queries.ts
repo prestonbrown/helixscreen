@@ -1460,9 +1460,10 @@ const HEALTH_WINDOW_DAYS = HEALTH_WINDOWS.cur[1];
 const HEALTH_KIND_DAYS = 10;
 
 /**
- * Crashes grouped by (signal, fault code, version, board) in window `w`:
- * sample-weighted count and distinct devices per cluster, as rows
- * { sig, fault, ver, board, count, devices }.
+ * Crashes grouped by (signal, fault code, version, board, first in-binary frame) in window
+ * `w`: sample-weighted count and distinct devices per cluster, as rows
+ * { sig, fault, ver, board, frame, count, devices }. A client that does not report the frame
+ * writes "", so its crashes keep one cluster per (signal, fault code, version, board).
  */
 export function crashClustersSql(w: readonly [number, number], filters?: FilterParams): string {
   return `SELECT
@@ -1470,11 +1471,12 @@ export function crashClustersSql(w: readonly [number, number], filters?: FilterP
       ${crash("fault_code_name")} as fault,
       ${crash("app_version")} as ver,
       ${crash("app_board")} as board,
+      ${crash("crash_frame")} as frame,
       ${wCount()} as count,
       count(DISTINCT ${crash("device_id")}) as devices
     FROM ${DATASET}
     WHERE ${windowClause(w)} AND index1 = 'crash'${filterFor("crash", filters)}
-    GROUP BY sig, fault, ver, board`;
+    GROUP BY sig, fault, ver, board, frame`;
 }
 
 /**

@@ -132,6 +132,34 @@ describe('crash clusters', () => {
     expect(f[0].actions).toEqual(['issue', 'report'])
   })
 
+  describe('split by the first in-binary frame', () => {
+    const at = (frame: string, devices: number, version = '1.0.4', board = 'rpi4') => ({ ...cluster(devices, 0, version, board), frame })
+
+    it('makes one finding per frame, named by it, and keeps the frameless fingerprint unchanged', () => {
+      const f = run(health({ crash_clusters: [at('0x1a2b0', 4), at('0x88f4', 2), at('', 1)] }))
+      expect(f.map((x) => x.fingerprint).sort()).toEqual([
+        'crash_cluster:sigsegv|segv_maperr|1.0.4',
+        'crash_cluster:sigsegv|segv_maperr|1.0.4|0x1a2b0',
+        'crash_cluster:sigsegv|segv_maperr|1.0.4|0x88f4',
+      ])
+      const big = f.find((x) => x.fingerprint.endsWith('0x1a2b0'))!
+      expect(big.title).toBe('Crash SIGSEGV SEGV_MAPERR at 0x1a2b0 in 1.0.4')
+      expect(big.summary).toMatchObject({ frame: '0x1a2b0', devices: 4 })
+      expect(f.find((x) => x.fingerprint.endsWith('|1.0.4'))!.summary).not.toHaveProperty('frame')
+    })
+
+    it('sums one frame across boards', () => {
+      const f = run(health({ crash_clusters: [at('0x88f4', 2, '1.0.4', 'rpi4'), at('0x88f4', 3, '1.0.4', 'rpi5')] }))
+      expect(f).toHaveLength(1)
+      expect(f[0].summary).toMatchObject({ devices: 5, boards: 'rpi4, rpi5' })
+    })
+
+    it('matches a crash on another version at a different frame as carried over', () => {
+      const f = run(health({ crash_clusters: [at('0x1a2b0', 3, '1.0.5'), at('0x19f00', 3, '1.0.4')] }))
+      expect(f.find((x) => x.fingerprint.includes('|1.0.5|'))!.summary.also_on).toBe('1.0.4')
+    })
+  })
+
   it('does not alert a cluster that crashed last week, but still files it', () => {
     const f = run(health({ crash_clusters: [cluster(T.CLUSTER_ALERT_DEVICES, 4)] }))
     expect(f[0].actions).toEqual(expect.arrayContaining(['issue', 'report']))

@@ -1753,13 +1753,13 @@ describe("Dashboard endpoints", () => {
       ]);
       const data = await dashboard("/v1/dashboard/stability?range=7d&board=k1,pi");
       expect(data.crash_clusters).toEqual([
-        { signal: "SIGABRT", fault_code: "", version: "1.0.4", board: "pi", count: 7, devices: 3 },
-        { signal: "SIGSEGV", fault_code: "NULL_DEREF", version: "1.0.5", board: "k1", count: 2, devices: 2 },
+        { signal: "SIGABRT", fault_code: "", version: "1.0.4", board: "pi", frame: "", count: 7, devices: 3 },
+        { signal: "SIGSEGV", fault_code: "NULL_DEREF", version: "1.0.5", board: "k1", frame: "", count: 2, devices: 2 },
       ]);
       const sql = mockExecuteQuery.mock.calls.map(([, q]) => q as string).find((q) => q.includes("as fault"))!;
       expect(sql).toContain("INTERVAL '7' DAY");
       expect(sql).toContain(`${col("crash", "app_board")} IN ('k1', 'pi')`);
-      expect(sql).toContain("GROUP BY sig, fault, ver, board");
+      expect(sql).toContain("GROUP BY sig, fault, ver, board, frame");
     });
 
     it("stability lists error codes per version", async () => {

@@ -96,20 +96,21 @@ function worseThanElsewhere(health: HealthPayload, version: string, devices: num
 }
 
 /**
- * One finding per (signal, fault, version). The payload splits a cluster by board, and
- * a device reports one board, so the per-board device counts are disjoint and sum
- * exactly. A crash new to the week alerts at CLUSTER_ALERT_DEVICES. A crash other versions
+ * One finding per (signal, fault, version, frame); a crash without a frame keys on the first
+ * three alone. The payload splits a cluster by board, and a device reports one board, so the
+ * per-board device counts are disjoint and sum exactly. A frame is an offset into one
+ * version's binary, so a crash is matched across versions by signal and fault only. A crash new to the week alerts at CLUSTER_ALERT_DEVICES. A crash other versions
  * also show this week is carried over: a new release inherits it with a first week of zero,
  * so it alerts and files only when its device share is significantly higher than elsewhere.
  */
 function crashFindings(health: HealthPayload, released: ReleasedVersions): Ranked[] {
   const groups = new Map<string, CrashRow[]>()
   for (const c of health.crash_clusters) {
-    const fp = fingerprint('crash_cluster', [c.signal, c.fault_code, c.version])
+    const fp = fingerprint('crash_cluster', [c.signal, c.fault_code, c.version, ...(c.frame ? [c.frame] : [])])
     groups.set(fp, [...(groups.get(fp) ?? []), c])
   }
   return [...groups].map(([fp, rows]) => {
-    const { signal, fault_code, version } = rows[0]
+    const { signal, fault_code, version, frame } = rows[0]
     const sum = (pick: (c: CrashRow) => number): number => rows.reduce((n, c) => n + pick(c), 0)
     const devices = sum((c) => c.devices)
     const prev = sum((c) => c.prev)
@@ -124,10 +125,11 @@ function crashFindings(health: HealthPayload, released: ReleasedVersions): Ranke
         kind: 'crash_cluster',
         fingerprint: fp,
         actions: ours && stands ? actionsFor(devices >= CLUSTER_ALERT_DEVICES && prev === 0, devices >= CLUSTER_ISSUE_DEVICES) : ['report'],
-        title: `Crash ${signal} ${fault_code} in ${version}${ours ? '' : NOT_A_RELEASE}`,
+        title: `Crash ${signal} ${fault_code}${frame ? ` at ${frame}` : ''} in ${version}${ours ? '' : NOT_A_RELEASE}`,
         summary: {
           signal,
           fault_code,
+          ...(frame ? { frame } : {}),
           version,
           boards: boards.join(', '),
           crashes: sum((c) => c.cur),

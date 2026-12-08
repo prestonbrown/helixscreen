@@ -122,6 +122,7 @@
             <tr>
               <th>Signal</th>
               <th>Fault code</th>
+              <th>Frame</th>
               <th>Version</th>
               <th>Board</th>
               <th>This week</th>
@@ -139,6 +140,7 @@
             >
               <td>{{ c.signal || '-' }}</td>
               <td class="mono">{{ c.fault_code || '-' }}</td>
+              <td class="mono">{{ c.frame || '-' }}</td>
               <td><span class="badge version">{{ c.version || '-' }}</span></td>
               <td>{{ c.board || '-' }}</td>
               <td class="mono">{{ c.cur.toLocaleString() }}</td>

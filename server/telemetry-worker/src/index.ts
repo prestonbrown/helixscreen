@@ -1222,7 +1222,7 @@ export default {
 
           const dedupedCrashes = deduplicateCrashes(crashListRes.data ?? []);
           const clusterRes = allResults[13] as {
-            data?: Array<{ sig: string; fault: string; ver: string; board: string; count: number; devices: number }>;
+            data?: Array<{ sig: string; fault: string; ver: string; board: string; frame?: string; count: number; devices: number }>;
           };
           const errorsByVerRes = allResults[14] as {
             data?: Array<{ category: string; code: string; version: string; count: number; devices: number }>;
@@ -1314,6 +1314,7 @@ export default {
                 fault_code: String(r.fault ?? ""),
                 version: String(r.ver ?? ""),
                 board: String(r.board ?? ""),
+                frame: String(r.frame ?? ""),
                 count: Number(r.count),
                 devices: Number(r.devices),
               }))

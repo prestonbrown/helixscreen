@@ -65,7 +65,8 @@ export interface HealthPayload {
    * clean zero.
    */
   errors: { category: string; code: string; cur: number; prev: number; devices: number; status: "new" | "rising" | "steady"; split?: HangSplit; total?: number }[];
-  crash_clusters: { signal: string; fault_code: string; version: string; board: string; cur: number; prev: number; devices: number }[];
+  /** `frame`: the first in-binary frame's offset; "" when the client did not report one, absent in reports stored before it was. */
+  crash_clusters: { signal: string; fault_code: string; version: string; board: string; frame?: string; cur: number; prev: number; devices: number }[];
   /**
    * Per kind: the latest closed day, the day before it, and the median of the 7 days before
    * those two. Low only when both judged days are under half the median and under every one of
@@ -304,7 +305,7 @@ export function buildHealth(
     })
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.cur - a.cur);
 
-  const clusterKey = (x: RawRow) => [x.sig, x.fault, x.ver, x.board].map(str).join("\u0000");
+  const clusterKey = (x: RawRow) => [x.sig, x.fault, x.ver, x.board, x.frame].map(str).join("\u0000");
   const crashPrev = new Map(r("crashes_prev").map((x) => [clusterKey(x), num(x.count)]));
   const crash_clusters = r("crashes_cur")
     .filter((x) => num(x.count) > 0)
@@ -313,6 +314,7 @@ export function buildHealth(
       fault_code: str(x.fault),
       version: str(x.ver),
       board: str(x.board),
+      frame: str(x.frame),
       cur: num(x.count),
       prev: crashPrev.get(clusterKey(x)) ?? 0,
       devices: num(x.devices),

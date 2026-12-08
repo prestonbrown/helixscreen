@@ -114,10 +114,11 @@ describe('weeklyEmail release and crash context', () => {
   const small = { version: '1.0.3', cur: { ...base.health.releases[0].cur, devices: 7 }, prev: base.health.releases[0].prev }
   const tiny = { version: '0.99.1', cur: { ...base.health.releases[0].cur, devices: 2 }, prev: base.health.releases[0].prev }
   const carried = { ...base.health.crash_clusters[0], version: '1.0.3', devices: 2 }
+  const framed = { ...base.health.crash_clusters[0], version: '1.0.5', frame: '0x88f4', devices: 1 }
   const mail = weeklyEmail(
     {
       ...base,
-      health: { ...base.health, releases: [...base.health.releases, small, tiny], crash_clusters: [...base.health.crash_clusters, carried] },
+      health: { ...base.health, releases: [...base.health.releases, small, tiny], crash_clusters: [...base.health.crash_clusters, carried, framed] },
       releases: [{ version: '1.0.4', baseline: '1.0.3', age_days: 7, windows: [], a: sample(12), b: sample(3), verdict: releaseVerdict(sample(12), sample(3)) }],
     },
     URL,
@@ -137,7 +138,11 @@ describe('weeklyEmail release and crash context', () => {
   })
 
   it('names the other versions a crash also shows on', () => {
-    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3')
+    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3, 1.0.5')
+  })
+
+  it('names a crash by its frame when the client reported one', () => {
+    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR at 0x88f4, Version 1.0.5')
   })
 
   it('says there is no comparison in a report stored before comparisons existed', () => {
