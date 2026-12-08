@@ -170,6 +170,15 @@ export interface EngagementData extends DeltaEra {
   widget_placement: { widget: string; devices: number }[]
   widget_interactions: { widget: string; interactions: number }[]
   overlay_visits: { overlay: string; total_visits: number }[]
+  /** Awake seconds by what was on screen, and the idle share of all reported time. */
+  screen_time?: {
+    panels: { panel: string; awake_sec: number }[]
+    overlays: { overlay: string; on_top_sec: number }[]
+    idle_sec: number
+    window_sec: number
+  }
+  modal_opens?: { modal: string; opens: number; devices: number }[]
+  feature_actions?: { action: string; uses: number; devices: number }[]
 }
 
 export interface ReliabilityData extends DeltaEra {
