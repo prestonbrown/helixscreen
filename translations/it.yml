@@ -2594,6 +2594,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Quanto il filamento viene spinto indietro nella scatola durante l'espulsione (mm)
   How fast filament is pushed back on eject: "Quanto velocemente il filamento viene respinto all'espulsione"
   How fast the head moves while changing tools: Velocità della testina durante il cambio strumento
+  How long after the screen sleeps the light goes off: ''
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Per quanto tempo tenere premuto perché conti come pressione prolungata, in ms (aumenta se la modalità di modifica o altre azioni si attivano per sbaglio)'
   How many labels to print: Quante etichette stampare
@@ -2990,6 +2991,8 @@ translations:
   Lifting the nozzle clear of the print: Sollevamento dell'ugello dalla stampa
   Light: Chiaro
   Light Mode: Modalità chiara
+  Light Off Delay: ''
+  Light Off With Screen: ''
   Light will switch when the current operation finishes: La luce si attiverà al termine dell'operazione in corso
   Lights that follow the printer's state: Luci che seguono lo stato della stampante
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Luci che la stampante può controllare. Scegli quali usa HelixScreen nelle impostazioni LED.'
@@ -6256,6 +6259,7 @@ translations:
   Turn off detection: Disattiva rilevamento
   Turn off flow calibration for this print, or use a larger nozzle.: 'Disattiva la calibrazione del flusso per questa stampa, oppure usa un ugello più grande.'
   Turn on the lights your light buttons control: Accende le luci controllate dai pulsanti luce
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
   Turn the extruder heater off after a load or unload finishes: Spegni il riscaldatore dell'estrusore al termine di un caricamento o scaricamento
   Turn the nozzle heater off first: Spegni prima il riscaldatore dell'ugello
   Turn the pairing code off on the printer's own screen.: 'Disattiva il codice di abbinamento dallo schermo della stampante stessa.'

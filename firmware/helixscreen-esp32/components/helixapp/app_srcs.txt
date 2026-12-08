@@ -107,6 +107,7 @@ src/printer/device_display_name.cpp
 src/core/format_utils.cpp
 src/core/json_utils.cpp
 src/layout/layout_manager.cpp
+src/led/chamber_light_sleep.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp
 src/led/led_devices.cpp

@@ -213,6 +213,10 @@ const std::vector<SettingAction> kActions = {
      [](int v) { display().set_screensaver_print_progress(v != 0); }, nullptr},
     {"row_sleep_while_printing", "/display/sleep_while_printing",
      [](int v) { display().set_sleep_while_printing(v != 0); }, nullptr},
+    {"row_chamber_light_sleep", "/display/chamber_light_sleep",
+     [](int v) { display().set_chamber_light_sleep(v != 0); }, nullptr},
+    {"row_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay",
+     [](int v) { display().set_chamber_light_sleep_delay_index(v); }, nullptr},
     // Appearance
     {"row_dark_mode", "/dark_mode", [](int v) { settings::apply_dark_mode(v != 0); }, nullptr},
     {"row_glass_effects", "/display/glass_effects",

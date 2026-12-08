@@ -255,6 +255,12 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     // The analog clock saver's face: 0-4 the faces in AnalogStyle order, 5 Shuffle
     {"settings_screensaver_clock_face", "/display/screensaver_clock_face", Scope::Global, false, 0,
      0, 5, "screensaver_clock_face"},
+    // Off by default; the light follows the screen's sleep only for a printer that has one
+    {"settings_chamber_light_sleep", "/display/chamber_light_sleep", Scope::Global, true, 0, 0, 1,
+     "chamber_light_sleep"},
+    // Index into led::kChamberLightSleepDelaysSec: how long after the screen sleeps
+    {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
+     false, 1, 0, 4, "chamber_light_sleep_delay"},
 };
 
 DisplaySettingsManager& DisplaySettingsManager::instance() {

@@ -107,6 +107,15 @@ void DisplaySettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_screensaver_print_progress(event_checked(e));
          }},
+        {"on_chamber_light_sleep_changed",
+         [](lv_event_t* e) {
+             DisplaySettingsManager::instance().set_chamber_light_sleep(event_checked(e));
+         }},
+        {"on_chamber_light_sleep_delay_changed",
+         [](lv_event_t* e) {
+             DisplaySettingsManager::instance().set_chamber_light_sleep_delay_index(
+                 event_selected(e));
+         }},
         {"on_screensaver_clock_face_changed",
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_screensaver_clock_face(event_selected(e));
