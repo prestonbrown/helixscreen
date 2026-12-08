@@ -56,6 +56,7 @@
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
+#include "system/usage_actions.h"
 #include "tool_state.h"
 #include "z_offset_utils.h"
 
@@ -505,6 +506,21 @@ TEST_CASE_METHOD(BoxWinsFixture, "a save on a disagreeing lane does not ask abou
     CHECK(captured.slot_info.color_rgb == 0xFF0000U);
     CHECK(captured.slot_info.spoolman_id == 149);
     CHECK(client.spoolman_mock().filament_updates.empty());
+}
+
+TEST_CASE_METHOD(BoxWinsFixture, "a saved slot edit counts once; closing without saving does not",
+                 "[ams_edit_overlay][box_wins][feature_actions]") {
+    using helix::usage::Action;
+    const uint32_t before = helix::usage::pending(Action::SlotEditSaved);
+    open(true, box_lane());
+    SlotInfo edited = access.working_info();
+    edited.remaining_weight_g = 400.0f;
+    access.set_working_info(edited);
+    access.call_handle_save();
+    settle();
+    REQUIRE(fired);
+    REQUIRE(captured.saved);
+    CHECK(helix::usage::pending(Action::SlotEditSaved) == before + 1);
 }
 
 TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool writes it through the save, unprompted",

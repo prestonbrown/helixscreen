@@ -236,7 +236,14 @@ Counted in Panel Usage as `feature_actions`: how many times each feature on a fi
 | `spool_tag_paired` | A spool tag is paired with a slot |
 | `spool_label_printed`, `spool_label_failed` | A spool label prints, or fails to |
 | `filament_mapping_confirmed` | A slot-to-tool mapping is confirmed before a print |
-| `filament_purge` | A purge runs from the filament screens |
+| `filament_purge` | A purge runs from the screen |
+| `filament_load_ui`, `filament_unload_ui` | A filament load or unload is started from the screen |
+| `slot_edit_saved` | A filament slot's edits are saved |
+| `home_layout_edited` | The home screen layout is changed in Edit Mode |
+| `plr_recovery_offered` | A resume after a power loss is offered |
+| `plr_recovery_resumed`, `plr_recovery_discarded` | The interrupted print is resumed, or discarded |
+| `plr_recovery_guided_started`, `plr_recovery_guided_resumed` | The guided resume opens, and resumes the print |
+| `printer_switched` | The screen is switched to another printer |
 | `reprint_from_status`, `reprint_from_history` | A finished print is started again from the print status screen or from history |
 | `job_queue_added`, `job_queue_started` | A file is added to the job queue, a queued job is started |
 | `exclude_object_during_print`, `exclude_object_before_start` | Objects are excluded during a print, or before it starts |
