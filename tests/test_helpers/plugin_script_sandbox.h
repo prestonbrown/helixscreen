@@ -12,15 +12,17 @@
 
 namespace helix::test {
 
-/// Confines an installer's install.sh lookup to an empty temp dir and points it
-/// at a local Moonraker, so nothing a test does can reach the repository's
-/// moonraker-plugin/install.sh, which edits moonraker.conf. write_script() puts
-/// a stub there that records its arguments and then runs the given body.
+/// Confines an installer's install.sh lookup, and its read of the host's service
+/// definitions, to an empty temp dir and points it at a local Moonraker, so nothing a test does can
+/// reach the repository's moonraker-plugin/install.sh, which edits moonraker.conf. write_script()
+/// puts a stub there that records its arguments and then runs the given body.
 struct PluginScriptSandbox {
     explicit PluginScriptSandbox(HelixPluginInstaller& installer)
         : root(unique_temp_dir("helix_plugin_installer")), installer_(installer) {
         std::filesystem::create_directories(root + "/moonraker-plugin");
         installer.set_script_search_root(root);
+        // No service definitions: the tree is the printer's install.
+        installer.set_service_definition_root(root);
         installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
     }
 

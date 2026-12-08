@@ -255,6 +255,12 @@ TEST_CASE("permissions", "[plugin][manifest]") {
     CHECK_FALSE(is_readonly_moonraker_method("server.helix.storage_cleanup"));
     CHECK_FALSE(is_readonly_moonraker_method("printer.gcode.script"));
     CHECK_FALSE(is_readonly_moonraker_method("server.files.delete_file"));
+    // Print history reads are open; deleting a job or resetting totals is not.
+    CHECK(is_readonly_moonraker_method("server.history.list"));
+    CHECK(is_readonly_moonraker_method("server.history.get_job"));
+    CHECK(is_readonly_moonraker_method("server.history.totals"));
+    CHECK_FALSE(is_readonly_moonraker_method("server.history.delete_job"));
+    CHECK_FALSE(is_readonly_moonraker_method("server.history.reset_totals"));
     CHECK_FALSE(is_readonly_moonraker_method("printer.objects.query.extra"));
 }
 

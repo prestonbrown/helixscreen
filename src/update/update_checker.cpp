@@ -34,6 +34,7 @@
 #include "hv/requests.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "install_provenance.h"
 #include "json_utils.h"
 #include "klipper_config_includes.h"
 #include "lvgl.h"
@@ -1524,8 +1525,7 @@ bool UpdateChecker::service_definition_installed(const std::string& init_dir) {
     std::error_code ec;
     for (std::filesystem::directory_iterator it(init_dir, ec), end; !ec && it != end;
          it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (!name.empty() && name[0] != '.' && name.find("helixscreen") != std::string::npos) {
+        if (helix::install_provenance::is_service_definition_name(it->path().filename().string())) {
             return true;
         }
     }
@@ -3222,22 +3222,17 @@ void UpdateChecker::perform_update_restart(InstallState& state, const std::strin
 // External update detection (Moonraker notify_update_response)
 
 bool UpdateChecker::is_deployed_layout(const std::string& install_root) {
-    if (install_root.empty()) {
-        return false;
-    }
-    const std::string deployed_bin = install_root + "/bin/helix-screen";
-    struct stat st {};
-    return stat(deployed_bin.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+    return helix::install_provenance::is_install_tree(install_root);
 }
 
 bool UpdateChecker::startup_runs_restore(const char* service_restarts,
-                                         const std::string& install_root) {
+                                         const std::string& install_root, bool printers_install) {
     // Firmware that supervises HelixScreen owns its install root and config (#2154).
     if (helix::firmware_supervised()) {
         return false;
     }
     const bool service_runs_it = service_restarts != nullptr && service_restarts[0] != '\0';
-    return !service_runs_it && is_deployed_layout(install_root);
+    return !service_runs_it && printers_install && is_deployed_layout(install_root);
 }
 
 int UpdateChecker::run_restore_user_config(const std::string& install_root,

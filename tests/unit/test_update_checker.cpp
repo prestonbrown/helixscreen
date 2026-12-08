@@ -318,24 +318,27 @@ TEST_CASE("Startup relinks the user config only on a deployed layout without a r
     const std::string deployed = root.string();
 
     SECTION("a dev tree, with no binary under <root>/bin, is never relinked") {
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed));
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, ""));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, "", true));
     }
 
     SECTION("a deployed layout") {
         { std::ofstream bin(root / "bin" / "helix-screen"); }
         // helixscreen.service sets HELIX_SERVICE_RESTARTS and runs the restore
         // itself before every start.
-        CHECK_FALSE(UpdateChecker::startup_runs_restore("1", deployed));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore("1", deployed, true));
         // SysV, procd and an unsupervised run: the watchdog starts the new binary
         // directly, so the app runs it.
-        CHECK(UpdateChecker::startup_runs_restore(nullptr, deployed));
-        CHECK(UpdateChecker::startup_runs_restore("", deployed));
+        CHECK(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK(UpdateChecker::startup_runs_restore("", deployed, true));
+        // A copy beside the printer's install never links its config to the
+        // installed app's files.
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, false));
     }
 
     SECTION("a directory named bin/helix-screen is not a deployed binary") {
         fs::create_directories(root / "bin" / "helix-screen");
-        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     }
 
     fs::remove_all(root);
@@ -3870,12 +3873,13 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     StalledHttpServer server;
     arm_stalled_download(checker, server);
 
-    // Reproduce the reported trap. cancel_download() only sets a flag that the
-    // worker reads after downloadFile() returns, and
-    // UpdatesSettingsOverlay::hide_update_download_modal() immediately resets the
-    // status to Idle. The enum now says "nothing is happening" while the worker
-    // is still inside an hour-long blocking call.
-    checker.cancel_download();
+    // The trap: UpdatesSettingsOverlay::hide_update_download_modal() resets the
+    // status to Idle at once, while the worker is still inside its blocking
+    // transfer. The enum then says "nothing is happening" and only the worker's
+    // own liveness tells the truth. A real Cancel ends the transfer within about
+    // a second, which a loaded host can outlast before start_download() runs, so
+    // the transfer is left running here and the worker stays parked for as long
+    // as the case needs it.
     checker.report_download_status(UpdateChecker::DownloadStatus::Idle, 0, "");
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     REQUIRE(checker.download_in_flight()); // the enum lies; worker liveness does not

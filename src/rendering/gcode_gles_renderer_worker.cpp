@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/update_queue.h"
 #include "gcode_gles_renderer_internal.h"
 #include "system/telemetry_manager.h"
 
@@ -207,7 +208,10 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         spdlog::info("[GCode GLES] GL_RENDERER: {}, GL_VERSION: {} (Mesa {})",
                      renderer ? renderer : "(null)", gl_version ? gl_version : "(null)",
                      mesa ? fmt::format("{}.{}", mesa->major, mesa->minor) : "none");
-        helix::telemetry_context::set_gl_renderer(renderer);
+        helix::telemetry_context::set_gl_renderer(renderer, gl_version);
+        // Config is main-thread only; this runs on the render worker.
+        helix::ui::queue_update("GCodeGLESWorker::persist_gl_identity",
+                                []() { helix::telemetry_context::persist_gl_renderer(); });
         draw_batch_.set_enabled(!gpu_draw_chunks_disabled(std::getenv(kGpuDrawChunksEnv)));
         if (draw_batch_.enabled()) {
             spdlog::info("[GCode GLES] Draws split at {} vertices, flushed every {} vertices",

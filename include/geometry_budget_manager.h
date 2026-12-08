@@ -88,10 +88,8 @@ class GeometryBudgetManager {
     size_t read_system_available_kb() const;
     bool is_system_memory_critical() const;
 
-    // Kernel driver name backing the first DRM render node in @p drm_class_dir
-    // (basename of its device/driver symlink, e.g. "vc4-drm"); "" on any
-    // failure. Static so tests can point it at a scratch sysfs tree.
-    static std::string render_driver_name_at(const std::string& drm_class_dir);
+    // Kernel driver name backing the first DRM render node under /sys/class/drm
+    // (drm_render_driver_name_at()); "" on any failure.
     std::string read_render_driver_name() const;
 
     // The finest tier worth building: each tier's lightest-file byte estimate

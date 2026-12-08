@@ -173,9 +173,10 @@ TEST_CASE("firmware supervision: the boot never runs the config restore script",
     const std::string deployed = root.string();
     {
         SupervisedFor off(false);
-        REQUIRE(UpdateChecker::startup_runs_restore(nullptr, deployed)); // a layout it would run on
+        // a layout it would run on
+        REQUIRE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     }
     SupervisedFor on(true);
-    CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed));
+    CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
     fs::remove_all(root);
 }
