@@ -740,6 +740,15 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "malloc_fordblks_kb",
       "malloc_hblks",
       "malloc_hblkhd_kb",
+      // Candidate leak causes for #2215: print, link, Klipper and display state, fds, threads.
+      "print_state",
+      "conn_state",
+      "conn_state_sec",
+      "klippy_state",
+      "display_sleep",
+      "display_sleep_sec",
+      "fd_count",
+      "thread_count",
     ],
     memory_warning: [
       "vm_hwm_kb",
