@@ -186,3 +186,12 @@ export function releaseVerdict(a: ReleaseSample, b: ReleaseSample): ReleaseVerdi
           : "ok";
   return { verdict, metrics };
 }
+
+const VERDICT_WORDS: Record<Verdict, string> = { ok: "OK", watch: "WATCH", regressed: "REGRESSED", too_early: "TOO EARLY" };
+
+/** "OK", or the verdict with the metrics that made it: "REGRESSED: crash-free devices". */
+export function verdictLine(v: ReleaseVerdict): string {
+  const word = VERDICT_WORDS[v.verdict];
+  const worse = v.metrics.filter((m) => m.call === "worse").map((m) => METRIC_NAMES[m.metric]);
+  return worse.length && (v.verdict === "regressed" || v.verdict === "watch") ? `${word}: ${worse.join(", ")}` : word;
+}

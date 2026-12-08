@@ -4,7 +4,7 @@
 // facts. Fingerprints never appear; findings are named by their titles.
 
 import { escapeHtml, type EmailMessage } from '../../../shared/email'
-import { METRIC_NAMES, type MetricCall, type MetricId, type Verdict } from '../release_verdict'
+import { METRIC_NAMES, verdictLine, type MetricCall, type MetricId } from '../release_verdict'
 import type { ReleaseSnapshot } from '../release_snapshot'
 import type { ReleaseComparison } from '../release_sample'
 import { RELEASE_COMPARE_MIN_DEVICES } from './thresholds'
@@ -96,7 +96,7 @@ function headlineSection(report: WeeklyReport): Section {
     rows: [
       [`Opt-in actives: ${countWithChange(fleet.actives_cur, fleet.actives_prev)}`],
       [`CDN sources: ${cdn}`],
-      [newest ? `Newest release: ${newest.version} at day ${newest.age_days} against ${newest.baseline}: ${verdictOf(newest)}` : 'Newest release: no comparison'],
+      [newest ? `Newest release: ${newest.version} at day ${newest.age_days} against ${newest.baseline}: ${verdictLine(newest.verdict)}` : 'Newest release: no comparison'],
       [`Findings that alerted: ${alerts}`],
     ],
   }
@@ -111,7 +111,7 @@ function releaseComparisonSection(report: WeeklyReport): Section {
       c.baseline,
       `${c.age_days} d`,
       `${c.a.session_devices} vs ${c.b.session_devices}`,
-      verdictOf(c),
+      verdictLine(c.verdict),
     ]),
     empty: 'No release to compare.',
   }
@@ -240,7 +240,6 @@ export function alertEmail(findings: Finding[], dashboardUrl: string, today: str
   )
 }
 
-const VERDICT_WORDS: Record<Verdict, string> = { ok: 'OK', watch: 'WATCH', regressed: 'REGRESSED', too_early: 'TOO EARLY' }
 
 const METRIC_FORMAT: Record<MetricId, (v: number) => string> = {
   crash_free: (v) => pct(v),
@@ -259,19 +258,12 @@ function callText(m: MetricCall): string {
   return `${CALL_WORDS[m.call]}${p}`
 }
 
-/** "OK", or the verdict with the metrics behind it: "REGRESSED: crash-free devices". */
-function verdictOf(snap: ReleaseComparison): string {
-  const { verdict, metrics } = snap.verdict
-  const worse = metrics.filter((m) => m.call === 'worse').map((m) => METRIC_NAMES[m.metric])
-  return worse.length && (verdict === 'regressed' || verdict === 'watch') ? `${VERDICT_WORDS[verdict]}: ${worse.join(', ')}` : VERDICT_WORDS[verdict]
-}
-
 /** How a release compares with the stable before it, both over their first `age_days` days. */
 export function releaseEmail(snap: ReleaseSnapshot, dashboardUrl: string): EmailMessage {
   const hours = snap.age_days * 24
   const fmt = (m: MetricCall, v: number | null): string => (v === null ? 'n/a' : METRIC_FORMAT[m.metric](v))
   return render(
-    `HelixScreen ${snap.version} at ${hours} h: ${verdictOf(snap)}`,
+    `HelixScreen ${snap.version} at ${hours} h: ${verdictLine(snap.verdict)}`,
     `${snap.version} against ${snap.baseline}, each over its first ${snap.age_days} ${snap.age_days === 1 ? 'day' : 'days'}: ` +
       `${snap.a.session_devices} devices against ${snap.b.session_devices}.`,
     [

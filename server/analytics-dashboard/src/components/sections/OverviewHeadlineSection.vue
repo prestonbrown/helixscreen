@@ -17,7 +17,7 @@
         <p class="overview-release">
           <span class="overview-version">{{ release.comparison.version }}</span>
           against {{ release.comparison.baseline }} at day {{ release.comparison.age_days }}:
-          <span :class="`overview-verdict-${release.comparison.verdict.verdict}`">{{ VERDICTS[release.comparison.verdict.verdict] }}</span>
+          <span :class="`overview-verdict-${release.comparison.verdict.verdict}`">{{ verdictLine(release.comparison.verdict) }}</span>
           <router-link :to="compareLink" class="overview-link">compare</router-link>
         </p>
         <div class="overview-calls">
@@ -53,11 +53,9 @@ import { api } from '@/services/api'
 import { formatRate } from '@/utils/format'
 import { needsAttention, newDevices } from '@/utils/overview'
 import { callBadge, compareQuery } from '@/utils/releaseCompare'
-import { METRIC_NAMES } from '../../../../telemetry-worker/src/release_verdict'
+import { METRIC_NAMES, verdictLine } from '../../../../telemetry-worker/src/release_verdict'
 import type { CompareView } from '../../../../telemetry-worker/src/release_sample'
 import type { WeeklyReport } from '../../../../telemetry-worker/src/loop/report'
-
-const VERDICTS = { ok: 'OK', watch: 'WATCH', regressed: 'REGRESSED', too_early: 'TOO EARLY' } as const
 
 const { data: fleet, loading: fleetLoading, error: fleetError, span } = useDashData(api.getOverview)
 const release = ref<CompareView | null>(null)

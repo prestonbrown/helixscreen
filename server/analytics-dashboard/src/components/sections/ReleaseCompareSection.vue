@@ -23,43 +23,7 @@
     <div v-if="loading" class="compare-note">Loading...</div>
     <p v-else-if="!view?.comparison" class="compare-note">{{ view?.reason ?? 'Nothing to compare.' }}</p>
     <template v-else>
-      <p class="compare-verdict" :class="`compare-verdict-${view.comparison.verdict.verdict}`">
-        {{ verdictText }}
-      </p>
-      <p class="compare-note">
-        {{ view.comparison.version }} against {{ view.comparison.baseline }}, each over its first
-        {{ view.comparison.age_days }} {{ view.comparison.age_days === 1 ? 'day' : 'days' }}.
-        {{ sourceText }}
-      </p>
-      <div class="table-wrapper">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Metric</th>
-              <th>{{ view.comparison.version }}</th>
-              <th>{{ view.comparison.baseline }}</th>
-              <th>Call</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>devices</td>
-              <td class="mono">{{ view.comparison.a.session_devices.toLocaleString() }}</td>
-              <td class="mono">{{ view.comparison.b.session_devices.toLocaleString() }}</td>
-              <td></td>
-            </tr>
-            <tr v-for="m in view.comparison.verdict.metrics" :key="m.metric">
-              <td>{{ METRIC_NAMES[m.metric] }}</td>
-              <td class="mono">{{ metricValue(m.metric, m.a) }}</td>
-              <td class="mono">{{ metricValue(m.metric, m.b) }}</td>
-              <td>
-                <span class="compare-call" :class="`compare-call-${callBadge(m).tone}`">{{ callBadge(m).text }}</span>
-                <span v-if="m.p !== undefined && m.call !== 'too_few'" class="compare-p">p {{ formatP(m.p) }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ReleaseCallsTable :comparison="view.comparison" :source-note="sourceText" />
     </template>
   </DashSection>
 </template>
@@ -73,8 +37,8 @@ import DateRangePicker from '@/components/DateRangePicker.vue'
 import { api } from '@/services/api'
 import { useReleasesStore } from '@/stores/releases'
 import { compareVersions } from '@/utils/chart'
-import { COMPARE_AGES, callBadge, compareQuery, metricValue, parseCompareQuery } from '@/utils/releaseCompare'
-import { METRIC_NAMES } from '../../../../telemetry-worker/src/release_verdict'
+import { COMPARE_AGES, compareQuery, parseCompareQuery } from '@/utils/releaseCompare'
+import ReleaseCallsTable from '@/components/ReleaseCallsTable.vue'
 import type { CompareView } from '../../../../telemetry-worker/src/release_sample'
 
 const route = useRoute()
@@ -95,24 +59,11 @@ const view = ref<CompareView | null>(null)
 const loading = ref(true)
 const error = ref('')
 
-const VERDICTS = { ok: 'OK', watch: 'WATCH', regressed: 'REGRESSED', too_early: 'TOO EARLY' } as const
-
-const verdictText = computed(() => {
-  const c = view.value?.comparison
-  if (!c) return ''
-  const worse = c.verdict.metrics.filter((m) => m.call === 'worse').map((m) => METRIC_NAMES[m.metric])
-  return worse.length ? `${VERDICTS[c.verdict.verdict]}: ${worse.join(', ')}` : VERDICTS[c.verdict.verdict]
-})
-
 const sourceText = computed(() =>
   view.value?.source === 'snapshot'
     ? `Frozen ${view.value.generated_at?.slice(0, 10)}.`
     : 'Live from the last 90 days.'
 )
-
-function formatP(p: number): string {
-  return p < 0.001 ? '< 0.001' : `= ${p.toFixed(3)}`
-}
 
 let latest = 0
 async function load() {
@@ -159,57 +110,10 @@ watch([pickA, pickB, pickAge], load, { immediate: true })
   font-size: 13px;
 }
 
-.compare-verdict {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 4px 0;
-}
-
-.compare-verdict-ok {
-  color: var(--accent-green);
-}
-
-.compare-verdict-watch {
-  color: var(--accent-yellow);
-}
-
-.compare-verdict-regressed {
-  color: var(--accent-red);
-}
-
-.compare-verdict-too_early {
-  color: var(--text-secondary);
-}
-
 .compare-note {
   color: var(--text-secondary);
   font-size: 13px;
   margin-bottom: 12px;
 }
 
-.compare-call {
-  font-weight: 600;
-}
-
-.compare-call-good {
-  color: var(--accent-green);
-}
-
-.compare-call-bad {
-  color: var(--accent-red);
-}
-
-.compare-call-watch {
-  color: var(--accent-yellow);
-}
-
-.compare-call-neutral {
-  color: var(--text-secondary);
-}
-
-.compare-p {
-  margin-left: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
 </style>
