@@ -141,6 +141,9 @@ TEST_CASE("ff_vds status maps to readings", "[standalone_dryer][providers]") {
         }
         const auto ok = read(json::parse(R"({"ff_vds":{"connected":true,"bootloader":false}})"));
         CHECK(ok.offline == false);
+        // Back online clears the hint the offline frame set.
+        REQUIRE(ok.setup_hint.has_value());
+        CHECK(ok.setup_hint->empty());
     }
 
     SECTION("the stored settings become three presets") {
@@ -214,6 +217,9 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
     CHECK_FALSE(c.start("a", 55, 0).success());
     CHECK_FALSE(c.start("a", 55, 2881).success());
     CHECK(sent.size() == 3);
+    // The host ceilings themselves are taken.
+    CHECK(c.start("a", 120, 2880).success());
+    CHECK(sent.size() == 4);
 }
 
 TEST_CASE("The latch tokens name every command a row sends", "[standalone_dryer][providers]") {
@@ -268,6 +274,38 @@ TEST_CASE("A start the registry could not send records no target",
 
     CHECK_FALSE(reg.start_drying(55.0f, 480, -1, h).success());
     CHECK(reg.get_dryer_info(h).target_temp_c == Catch::Approx(0.0f));
+    reg.reset_printer_scope();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+TEST_CASE("A sent start is the target until the dryer reports one, and a switch drops the sender",
+          "[standalone_dryer][providers]") {
+    auto& reg = StandaloneDryerRegistry::instance();
+    std::vector<std::string> sent;
+    reg.set_gcode_sender([&sent](const std::string& script) {
+        sent.push_back(script);
+        return true;
+    });
+    reg.on_discovery(discovery_with_vds());
+    int h = reg.environment_zones(-1).at(0).unit_index;
+
+    DryerReading active;
+    ZoneReading z;
+    z.active = true;
+    active.zones.emplace_back("a", z);
+    REQUIRE(reg.update_dryer(kNativeOwner, "ff_vds", active).empty());
+
+    // The longest cycle the dryer takes is accepted.
+    REQUIRE(reg.start_drying(55.0f, 2880, -1, h).success());
+    REQUIRE(sent.size() == 1);
+    CHECK(reg.get_dryer_info(h).target_temp_c == Catch::Approx(55.0f));
+
+    // The sender belonged to the printer the switch left.
+    reg.reset_printer_scope();
+    reg.on_discovery(discovery_with_vds());
+    h = reg.environment_zones(-1).at(0).unit_index;
+    CHECK_FALSE(reg.start_drying(55.0f, 480, -1, h).success());
+    CHECK(sent.size() == 1);
     reg.reset_printer_scope();
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }

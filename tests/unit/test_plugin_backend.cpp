@@ -13,6 +13,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safe_resolve.h"
+#include "standalone_dryer.h"
 
 #include <chrono>
 #include <future>
@@ -46,6 +47,8 @@ TEST_CASE("app backend reports no connection instead of crashing", "[plugin][bac
     // Sound goes to the app's sound manager, which with no audio backend plays nothing.
     REQUIRE(b.play_sound);
     b.play_sound("button_tap", SoundPriority::UI);
+    // A plugin's dryers register with the app's one registry.
+    CHECK(b.dryers == &helix::standalone_dryer::StandaloneDryerRegistry::instance());
 }
 
 TEST_CASE("app backend rejects roots other than gcodes and config", "[plugin][backend]") {

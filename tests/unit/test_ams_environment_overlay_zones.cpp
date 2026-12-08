@@ -851,6 +851,75 @@ TEST_CASE_METHOD(XMLTestFixture, "Start on a standalone zone sends its clamped v
     CHECK(rig.starts[0].temp_c == 85.0f);
     CHECK(rig.starts[0].minutes == 120);
 
+    // Half an hour is under the dryer's one-hour shortest cycle: the hour is sent.
+    lv_textarea_set_text(lv_obj_find_by_name(lv_screen_active(), "duration_input"), "0.5");
+    lv_obj_send_event(start, LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+    REQUIRE(rig.starts.size() == 2);
+    CHECK(rig.starts[1].minutes == 60);
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A standalone dryer's presets fill the fields, clamped to it",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    StandaloneRig rig;
+    standalone_dryer::DryerReading dryer;
+    // 95 is over the rig's 85 ceiling.
+    dryer.presets = std::vector<DryingPreset>{{"Hot", 95.0f, 180}, {"Mild", 50.0f, 240}};
+    REQUIRE(standalone_dryer::StandaloneDryerRegistry::instance()
+                .update_dryer(StandaloneRig::kOwner, "vds", dryer)
+                .empty());
+
+    open_environment_for_unit(StandaloneRig::handle("a"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    lv_obj_t* dropdown = lv_obj_find_by_name(lv_screen_active(), "preset_dropdown");
+    REQUIRE(dropdown != nullptr);
+    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
+    CHECK(std::string(
+              lv_textarea_get_text(lv_obj_find_by_name(lv_screen_active(), "temp_input"))) == "85");
+    CHECK(std::string(lv_textarea_get_text(
+              lv_obj_find_by_name(lv_screen_active(), "duration_input"))) == "3");
+
+    reset_overlay_singleton();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "Changing a running standalone cycle restarts it on the dryer",
+                 "[ams][zones][overlay][standalone]") {
+    reset_overlay_singleton();
+    helix::ui::modal_init_subjects();
+    REQUIRE(register_component("modal_dialog"));
+    StandaloneRig rig;
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.active = true;
+        reading.remaining_min = 120;
+        reading.target_temp_c = 55.0f;
+        StandaloneRig::report("b", reading);
+    }
+    open_environment_for_unit(StandaloneRig::handle("b"), ZoneHostKind::Standalone);
+    drain_ui();
+
+    lv_textarea_set_text(lv_obj_find_by_name(lv_screen_active(), "temp_input"), "70");
+    lv_obj_t* apply = lv_obj_find_by_name(lv_screen_active(), "btn_apply_cycle");
+    REQUIRE(apply != nullptr);
+    lv_obj_send_event(apply, LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+    // The dryer cannot change a running cycle: the screen asks, then stops and restarts.
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+    drain_ui();
+
+    REQUIRE(rig.starts.size() == 1);
+    CHECK(rig.starts[0].zone == "b");
+    CHECK(rig.starts[0].temp_c == 70.0f);
+    // The untouched duration restarts on what was left.
+    CHECK(rig.starts[0].minutes == 120);
+
     reset_overlay_singleton();
 }
 
@@ -949,8 +1018,19 @@ TEST_CASE_METHOD(XMLTestFixture, "An offline dryer disables the controls and say
     CHECK(subject_int("ams_env_overlay_stop_enabled") == 1);
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
     CHECK(subject_text("ams_env_overlay_notice_text") == "Check the USB cable.");
+    lv_obj_t* notice = lv_obj_find_by_name(lv_screen_active(), "dryer_notice_label");
+    REQUIRE(notice != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(notice));
     // Stale values are not shown as readings.
     CHECK(subject_int("ams_env_overlay_temp_visible") == 0);
+    // What would heat is disabled on screen; stop is not.
+    for (const char* name : {"btn_start", "btn_apply_cycle", "preset_dropdown", "temp_input",
+                             "duration_input", "humidity_target_input"}) {
+        INFO(name);
+        CHECK(lv_obj_has_state(lv_obj_find_by_name(lv_screen_active(), name), LV_STATE_DISABLED));
+    }
+    CHECK_FALSE(
+        lv_obj_has_state(lv_obj_find_by_name(lv_screen_active(), "btn_stop"), LV_STATE_DISABLED));
 
     reset_overlay_singleton();
 }
@@ -974,6 +1054,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A dryer whose owner went away stays on screen,
     CHECK(subject_int("ams_env_overlay_controls_enabled") == 0);
     // Nothing is left to send a stop to.
     CHECK(subject_int("ams_env_overlay_stop_enabled") == 0);
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(lv_screen_active(), "btn_stop"), LV_STATE_DISABLED));
     CHECK(subject_int("ams_env_overlay_notice_visible") == 1);
     // A plugin's dryer says its plugin stopped (the same key the overlay translates).
     CHECK(subject_text("ams_env_overlay_notice_text") ==
@@ -1007,6 +1088,8 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone never moves the AMS dryer mi
     drain_ui();
 
     CHECK(lv_subject_get_int(AmsState::instance().get_dryer_current_temp_subject()) == mirrored);
+    // Nor does it borrow a filament-system unit's picture.
+    CHECK(subject_text("ams_env_overlay_unit_logo").empty());
 
     reset_overlay_singleton();
     AmsState::instance().set_backend(nullptr);
@@ -1047,7 +1130,38 @@ TEST_CASE_METHOD(XMLTestFixture, "View all boxes is offered with no filament sys
                                             zones[0].unit_index, ZoneHostKind::Standalone);
     drain_ui();
 
-    CHECK(subject_int("env_all_zones_visible") == 1);
+    REQUIRE(subject_int("env_all_zones_visible") == 1);
+
+    // With no filament system the link still opens the list, a row opens its own dryer, and
+    // the list re-reads the dryer when it is activated again.
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "subtitle_label"), LV_EVENT_CLICKED,
+                      nullptr);
+    drain_ui();
+    REQUIRE(
+        NavigationManager::instance().is_panel_on_top(get_ams_zone_overview_overlay().get_root()));
+    REQUIRE(subject_int("zone_ov_count") == 2);
+
+    lv_obj_t* row_button = lv_obj_find_by_name(lv_screen_active(), "row_button");
+    REQUIRE(row_button != nullptr);
+    lv_obj_send_event(row_button, LV_EVENT_CLICKED, nullptr);
+    drain_ui();
+    REQUIRE(
+        NavigationManager::instance().is_panel_on_top(get_ams_environment_overlay().get_root()));
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "btn_start"), LV_EVENT_CLICKED,
+                      nullptr);
+    drain_ui();
+    REQUIRE(rig.starts.size() == 1);
+    CHECK(rig.starts[0].zone == "a");
+
+    {
+        standalone_dryer::ZoneReading reading;
+        reading.humidity_pct = 33.0f;
+        reading.temperature_c = 40.0f;
+        StandaloneRig::report("a", reading);
+    }
+    get_ams_zone_overview_overlay().on_activate();
+    drain_ui();
+    CHECK(subject_text("zone_ov_reading_0").rfind("33%", 0) == 0);
 
     reset_overlay_singleton();
 }

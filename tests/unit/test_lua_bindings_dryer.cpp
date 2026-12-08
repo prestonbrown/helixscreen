@@ -180,6 +180,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.register raises on a bad spec, na
          R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
             zones={{id="a"}, [3]={id="c"}}, start=function() end, stop=function() end}))",
          "plain list"},
+        {"a zones entry that is not a table",
+         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
+            zones={"a"}, start=function() end, stop=function() end}))",
+         "a zones entry must be a table"},
         {"limit above the host ceiling",
          R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=250,min_minutes=30,max_minutes=60},
             zones={{id="a"}}, start=function() end, stop=function() end}))",
@@ -224,7 +228,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(r.b.t.global("ok") == "false");
     CHECK(r.sink.readings.size() == 1);
 
-    for (const char* bad : {"remaining = -1", "remaining = 2881", "duration = -5"}) {
+    for (const char* bad :
+         {"remaining = -1", "remaining = 2881", "duration = -5", "keep_dry = 1"}) {
         INFO(bad);
         REQUIRE(r.b.t.run(std::string("ok, err = pcall(function() d:update({ zones = { a = { ") +
                           bad + " } } }) end)"));

@@ -10,6 +10,10 @@
  * Run with: ./build/bin/helix-tests "[dryer][model]"
  */
 
+#include "ui_ams_environment_overlay.h"
+#include "ui_nav_manager.h"
+#include "ui_utils.h"
+
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/configfile_mock_client.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -420,6 +424,24 @@ TEST_CASE_METHOD(
         CHECK(src.kind == DryerSourceKind::Box);
         CHECK(src.host == printer::ZoneHostKind::Standalone);
     }
+
+    // A row's tap opens that dryer's own box screen.
+    PanelWidgetManager::instance().init_widget_subjects();
+    PanelWidgetHarness<DryerWidget> tile(test_screen());
+    tile.resize(1, 1, 234, 232);
+    drain();
+    lv_obj_t* row = lv_obj_find_by_name(tile.root(), "dryer_row_0");
+    REQUIRE(row != nullptr);
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(NavigationManager::instance().is_panel_on_top(
+        helix::ui::get_ams_environment_overlay().get_root()));
+    while (NavigationManager::instance().has_open_overlays()) {
+        NavigationManager::instance().go_back();
+        drain();
+    }
+    helix::ui::destroy_static_panels();
+    drain();
 }
 
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: a registry change moves the model's version",

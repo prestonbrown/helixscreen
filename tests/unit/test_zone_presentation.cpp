@@ -192,6 +192,17 @@ TEST_CASE("Zones spanning units are detected", "[ams][zones][presentation]") {
     std::vector<EnvironmentZone> across = same;
     across[1].unit_index = 1;
     CHECK(zones_span_units(across));
+
+    // A standalone dryer's chambers each carry their own handle, yet are one device.
+    std::vector<EnvironmentZone> chambers = {passive_lane(0, 30.0f), passive_lane(1, 30.0f)};
+    for (auto& z : chambers) {
+        z.host = helix::printer::ZoneHostKind::Standalone;
+        z.device_id = "vds";
+    }
+    chambers[1].unit_index = 41;
+    CHECK_FALSE(zones_span_units(chambers));
+    chambers[1].device_id = "other";
+    CHECK(zones_span_units(chambers));
 }
 
 TEST_CASE("A gate range reads as a range, a single gate as one number",

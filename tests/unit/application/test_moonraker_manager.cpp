@@ -738,6 +738,9 @@ TEST_CASE("Method callbacks are unregistered by the shared teardown",
     REQUIRE_FALSE(detach_handlers.empty());
     CHECK(scope.find("m_routing.detach_handlers(") != std::string::npos);
     CHECK(scope.find("m_routing.release_routers()") != std::string::npos);
+    // The standalone dryers' G-code sender holds the api the teardown is about to destroy.
+    CHECK(scope.find("StandaloneDryerRegistry::instance().reset_printer_scope()") !=
+          std::string::npos);
 
     // Registration sites are spread across setup_discovery_callbacks and
     // GcodeResponseRouting::attach, so scan whole translation units rather than one body.
