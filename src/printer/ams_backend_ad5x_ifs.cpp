@@ -29,6 +29,7 @@
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
+#include "max_flow.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h"
@@ -349,12 +350,15 @@ std::string AmsBackendAd5xIfs::bin_purge_preamble(const BinPurgeMacros& macros,
     return job_holds_machine ? "_GOTO_TRASH" : "_G28\n_GOTO_TRASH";
 }
 
-std::string AmsBackendAd5xIfs::runout_purge_gcode(const BinPurgeMacros& macros) {
+std::string AmsBackendAd5xIfs::runout_purge_gcode(const BinPurgeMacros& macros,
+                                                  float max_flow_mm3_s,
+                                                  float filament_diameter_mm) {
     if (macros.bin_route() && macros.stock_purge) {
         return bin_purge_preamble(macros, /*job_holds_machine=*/true) + "\nPURGE_FILAMENT";
     }
     return "M83\nG1 E" + std::to_string(kRunoutPurgeMm) + " F" +
-           std::to_string(kRunoutPurgeFeedrateMmMin);
+           std::to_string(helix::max_flow::hold_feed_rate_mm_min(
+               kRunoutPurgeFeedrateMmMin, max_flow_mm3_s, filament_diameter_mm));
 }
 
 void AmsBackendAd5xIfs::set_discovery(const helix::PrinterDiscovery& discovery) {
@@ -2964,7 +2968,13 @@ std::vector<helix::RecoveryAction> AmsBackendAd5xIfs::build_recovery_actions() c
     // toolhead is homed. A home there would probe the nozzle into the part.
     RunoutRecoveryInputs in;
     in.head_has_filament = head_switch_seen_ && head_switch_present_;
-    in.purge_gcode = runout_purge_gcode(bin_purge_macros_);
+    // The lane that ran out held the strand being purged out.
+    float runout_limit_mm3_s = 0.0f;
+    if (const SlotInfo* lane = system_info_.get_slot_global(runout_slot_)) {
+        runout_limit_mm3_s = helix::max_flow::limit_for(lane->material, std::string(), 0).mm3_s;
+    }
+    in.purge_gcode = runout_purge_gcode(bin_purge_macros_, runout_limit_mm3_s,
+                                        get_printer_state().get_discovery().filament_diameter_mm());
     in.unlock_gcode = unlock_cmd;
     in.unit_offline = !ifs_answering();
     const bool load_blocked = print_blocks_filament_load(

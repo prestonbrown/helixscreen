@@ -63,6 +63,20 @@ struct Limit {
 [[nodiscard]] float whole_speed_for_flow(float limit_mm3_s, float layer_height_mm,
                                          float line_width_mm);
 
+/// The fastest speed (mm/s of filament) a feed through a @p filament_diameter_mm
+/// strand may run while its flow stays within @p limit_mm3_s; 0 when the strand
+/// has no area. For extrusions that lay no line (a purge, a load), where
+/// volumetric_flow()'s rectangle does not apply: the flow is the strand's
+/// cross-section times its speed.
+[[nodiscard]] float feed_speed_for_flow(float limit_mm3_s, float filament_diameter_mm);
+
+/// @p requested_mm_min lowered to the feed rate (mm/min, whole) that keeps a
+/// @p filament_diameter_mm strand within @p limit_mm3_s. Unchanged when the
+/// limit is unknown (<= 0), the strand has no area, or the request is already
+/// within it; never below 1 mm/min. Pure.
+[[nodiscard]] int hold_feed_rate_mm_min(int requested_mm_min, float limit_mm3_s,
+                                        float filament_diameter_mm);
+
 /// The range a limit or cap may be set to, mm³/s.
 inline constexpr float kMinSettableMm3S = 0.5f;
 inline constexpr float kMaxSettableMm3S = 100.0f;

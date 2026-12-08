@@ -330,8 +330,8 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
 
     bool retracted = false;
     if (!p.skip_prime) {
-        for (const auto& l :
-             tuning::prime_line_lines(p.area, static_cast<float>(h), w, p.filament_diameter_mm)) {
+        for (const auto& l : tuning::prime_line_lines(p.area, static_cast<float>(h), w,
+                                                      p.filament_diameter_mm, p.max_flow_mm3_s)) {
             line(l);
         }
         retracted = true;
