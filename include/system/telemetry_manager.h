@@ -97,6 +97,16 @@ extern std::atomic<int> active_panel_int;
 extern std::atomic<bool> gcode_renderer_loaded;
 } // namespace telemetry_context
 
+/// Hardware model from the bytes of /proc/device-tree/model ("Xunlong Orange
+/// Pi 4 LTS\\0"): cut at the first NUL, reduced to [A-Za-z0-9 .+_-] with runs of
+/// spaces collapsed, limited to 48 characters. Empty input yields "".
+std::string normalize_dt_model(const std::string& bytes);
+
+/// SoC from the bytes of /proc/device-tree/compatible, a NUL-separated list
+/// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
+/// allowed, limited to 32 characters. Empty input yields "".
+std::string soc_from_dt_compatible(const std::string& bytes);
+
 /**
  * @brief Stable telemetry id for an overlay
  *

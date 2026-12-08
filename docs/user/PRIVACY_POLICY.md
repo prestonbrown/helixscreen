@@ -57,6 +57,9 @@ Recorded once per application launch.
 | `app.version` | string | HelixScreen software version (e.g., `"0.99.111"`) |
 | `app.platform` | string | Hardware platform (e.g., `"rpi4"`, `"rpi5"`, `"x86_64"`) |
 | `app.display` | string | Display resolution (e.g., `"800x480"`) |
+| `host.board_model` | string | Board model from the device tree, set by the board's maker (e.g., `"Xunlong Orange Pi 4 LTS"`); never a serial number |
+| `host.soc` | string | Chip named by the device tree (e.g., `"rockchip,rk3399"`) |
+| `host.gpu_driver` | string | Kernel driver behind the graphics render device (e.g., `"panfrost"`) |
 
 ### 4.2 Print Outcome Events
 

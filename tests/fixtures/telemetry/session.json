@@ -32,11 +32,14 @@
   ],
   "host": {
     "arch": "<host>",
+    "board_model": "<host>",
     "cpu_cores": 0,
     "cpu_model": "<host>",
+    "gpu_driver": "<host>",
     "os": "Debian GNU/Linux 12 (bookworm)",
     "ram_total_mb": 0,
-    "screen_locality": "<state>"
+    "screen_locality": "<state>",
+    "soc": "<host>"
   },
   "printer": {
     "build_volume": "350x350x340",

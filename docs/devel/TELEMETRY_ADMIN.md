@@ -720,7 +720,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 
 | Event | Description | Key Fields |
 |-------|-------------|------------|
-| `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores |
+| `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, host.board_model, host.soc, host.gpu_driver (R2-only: no Analytics Engine column) |
 | `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used |
 | `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |

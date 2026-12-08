@@ -4249,3 +4249,57 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Identity: no identity dir keeps the file
     CHECK(fs::exists(d.config / "telemetry_device.json"));
     CHECK_FALSE(fs::exists(d.state));
 }
+
+TEST_CASE("normalize_dt_model reads a device-tree model string", "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    CHECK(helix::normalize_dt_model("Xunlong Orange Pi 4 LTS\0"s) == "Xunlong Orange Pi 4 LTS");
+    CHECK(helix::normalize_dt_model("BigTreeTech CB1\0"s) == "BigTreeTech CB1");
+    CHECK(helix::normalize_dt_model("Raspberry Pi 4 Model B Rev 1.4\0"s) ==
+          "Raspberry Pi 4 Model B Rev 1.4");
+    // Nothing after the first NUL is read.
+    CHECK(helix::normalize_dt_model("Board A\0Board B\0"s) == "Board A");
+    // No terminator at all.
+    CHECK(helix::normalize_dt_model("Board A"s) == "Board A");
+    // Characters outside the allowed set are dropped.
+    CHECK(helix::normalize_dt_model("Pine64, \"Rock\" <64>/v2\n\0"s) == "Pine64 Rock 64v2");
+    CHECK(helix::normalize_dt_model(""s).empty());
+    CHECK(helix::normalize_dt_model("\0"s).empty());
+    const std::string longest(200, 'A');
+    CHECK(helix::normalize_dt_model(longest + "\0"s) == std::string(48, 'A'));
+}
+
+TEST_CASE("soc_from_dt_compatible takes the last entry of the list", "[telemetry][hardware]") {
+    using std::string_literals::operator""s;
+    CHECK(helix::soc_from_dt_compatible("xunlong,orangepi-4-lts\0rockchip,rk3399\0"s) ==
+          "rockchip,rk3399");
+    CHECK(helix::soc_from_dt_compatible("raspberrypi,4-model-b\0brcm,bcm2711\0"s) ==
+          "brcm,bcm2711");
+    CHECK(helix::soc_from_dt_compatible("allwinner,sun50i-h616\0"s) == "allwinner,sun50i-h616");
+    // No trailing NUL, and trailing NULs after the last entry.
+    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc"s) == "b,soc");
+    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc\0\0\0"s) == "b,soc");
+    CHECK(helix::soc_from_dt_compatible("a/b c\0d/e,f g\0"s) == "de,f g");
+    CHECK(helix::soc_from_dt_compatible(""s).empty());
+    CHECK(helix::soc_from_dt_compatible("\0\0"s).empty());
+    const std::string longest(100, 'x');
+    CHECK(helix::soc_from_dt_compatible("a\0"s + longest + "\0"s) == std::string(32, 'x'));
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture, "A session event names the host's board, SoC and GPU driver",
+                 "[telemetry][session][hardware]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.record_session();
+    auto snapshot = tm.get_queue_snapshot();
+    REQUIRE(snapshot.size() == 1);
+    const auto& host = snapshot[0]["host"];
+    // Present only where the host exposes them; whatever is present is clean text.
+    for (const char* key : {"board_model", "soc", "gpu_driver"}) {
+        if (host.contains(key)) {
+            INFO(key);
+            REQUIRE(host[key].is_string());
+            CHECK_FALSE(host[key].get<std::string>().empty());
+            CHECK(host[key].get<std::string>().find('\0') == std::string::npos);
+        }
+    }
+}
