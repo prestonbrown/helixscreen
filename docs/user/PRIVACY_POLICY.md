@@ -66,7 +66,7 @@ Recorded once per application launch.
 | `app.gl_identity_prior_run` | boolean | `true` when the graphics fields were stored by the previous launch rather than measured in this one |
 | `app.gl_driver` | string | Graphics driver name from the renderer string (e.g., `"Panfrost"`) |
 | `app.gl_version` | string | Graphics API and driver version (e.g., `"OpenGL ES 3.1 Mesa 22.3.6"`) |
-| `app.gpu_denylisted` | boolean | Whether 3D preview was refused on this GPU because its driver is known to crash |
+| `app.gpu_denylisted` | boolean | Whether the 3D preview was refused on this GPU, because its driver is known to crash with the draws it would make |
 | `host.board_model` | string | Board model from the device tree, set by the board's maker (e.g., `"Xunlong Orange Pi 4 LTS"`); never a serial number |
 | `host.soc` | string | Chip named by the device tree (e.g., `"rockchip,rk3399"`) |
 | `host.gpu_driver` | string | Kernel driver behind the graphics render device (e.g., `"panfrost"`) |

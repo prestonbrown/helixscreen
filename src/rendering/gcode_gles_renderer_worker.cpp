@@ -209,10 +209,6 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         spdlog::info("[GCode GLES] GL_RENDERER: {}, GL_VERSION: {} (Mesa {})",
                      renderer ? renderer : "(null)", gl_version ? gl_version : "(null)",
                      mesa ? fmt::format("{}.{}", mesa->major, mesa->minor) : "none");
-        helix::telemetry_context::set_gl_renderer(renderer, gl_version);
-        // Config is main-thread only; this runs on the render worker.
-        helix::ui::queue_update("GCodeGLESWorker::persist_gl_identity",
-                                []() { helix::telemetry_context::persist_gl_renderer(); });
         draw_batch_.set_enabled(!gpu_draw_chunks_disabled(std::getenv(kGpuDrawChunksEnv)));
         if (draw_batch_.enabled()) {
             spdlog::info("[GCode GLES] Draws split at {} vertices, flushed every {} vertices",
@@ -223,7 +219,13 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         }
         const char* denylist_env = std::getenv(kGpuDenylistEnv);
         const bool faults = gl_driver_faults_on_failed_allocation(renderer, gl_version);
-        if (gl_renderer_is_refused(renderer, gl_version, draw_batch_.enabled(), denylist_env)) {
+        const bool refused =
+            gl_renderer_is_refused(renderer, gl_version, draw_batch_.enabled(), denylist_env);
+        helix::telemetry_context::set_gl_renderer(renderer, gl_version, refused);
+        // Config is main-thread only; this runs on the render worker.
+        helix::ui::queue_update("GCodeGLESWorker::persist_gl_identity",
+                                []() { helix::telemetry_context::persist_gl_renderer(); });
+        if (refused) {
             spdlog::error("[GCode GLES] GPU '{}' ({}) crashes when a draw's allocation fails and "
                           "its draws are unbounded — disabling GPU rendering, falling back to 2D",
                           renderer ? renderer : "(null)", gl_version ? gl_version : "(null)");

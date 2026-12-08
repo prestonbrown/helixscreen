@@ -141,13 +141,15 @@ struct GlRenderer {
     bool software = false; ///< gl_renderer_is_software() of the raw string
     std::string driver;    ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
     std::string version;   ///< normalize_gl_version() of GL_VERSION; "" when not recorded
-    bool denylisted = false; ///< gl_renderer_is_denylisted() of the raw string
+    bool denylisted = false; ///< the 3D renderer refused this GPU (gl_renderer_is_refused())
 };
 
 /// Record the raw GL_RENDERER and GL_VERSION strings once a GL context is
-/// current. Any thread. A null or empty renderer forgets the recording; a null
-/// version leaves `version` empty.
-void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr);
+/// current, and whether the 3D renderer refused that GPU before its first draw
+/// (the gl_renderer_is_refused() verdict it acted on). Any thread. A null or empty
+/// renderer forgets the recording; a null version leaves `version` empty.
+void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr,
+                     bool refused = false);
 /// The renderer this process recorded with set_gl_renderer(); empty name when
 /// no GL context has existed this run. Any thread.
 GlRenderer gl_renderer();
