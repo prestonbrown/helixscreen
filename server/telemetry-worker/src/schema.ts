@@ -117,6 +117,44 @@ const CALIBRATION_TYPES = [
   "vibration_check",
 ];
 const CALIBRATION_OUTCOMES = ["completed", "aborted", "failed"];
+// Mirrors HELIX_USAGE_ACTIONS in include/system/usage_actions.h (contract test).
+export const USAGE_ACTIONS = [
+  "coach_run_started",
+  "coach_result_shown",
+  "coach_result_saved",
+  "pa_tower_started",
+  "belt_tension_compared",
+  "calibration_run_started",
+  "dryer_started_ams",
+  "dryer_started_chamber",
+  "dryer_started_bed",
+  "spool_tag_paired",
+  "spool_label_printed",
+  "spool_label_failed",
+  "filament_mapping_confirmed",
+  "filament_purge",
+  "reprint_from_status",
+  "reprint_from_history",
+  "job_queue_added",
+  "job_queue_started",
+  "exclude_object_during_print",
+  "exclude_object_before_start",
+  "timelapse_played",
+  "macro_run_panel",
+  "macro_run_home",
+  "console_command_sent",
+  "host_terminal_session",
+  "theme_saved",
+  "helix_plugin_installed",
+  "web_setup_layout_applied",
+  "web_setup_settings_applied",
+  "web_setup_materials_applied",
+  "web_setup_theme_saved",
+  "web_setup_zoffset_applied",
+  "web_setup_devices_applied",
+  "web_setup_leds_applied",
+  "web_setup_labels_applied",
+];
 const SHORT_DURATION_BUCKETS = ["<10s", "10-30s", "30-60s", "1-2min", "2-5min", "5-15min", "15-60min", "1hr+"];
 
 // ---------- Readers ----------
@@ -184,6 +222,8 @@ const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
 
 const appVersion = nested("app", "version", "app_version", "version");
+// The hardware profile's detected model, which panel_usage carries for every usage kind.
+const usagePrinterModel = nested("printer", "detected_model", "printer_model");
 const appPlatform = nested("app", "platform", "app_platform", "platform");
 const appBoard = nested("app", "board", "app_board", "board");
 
@@ -522,6 +562,8 @@ const KINDS: PointKind[] = [
     blob(6, "fault_code_name"),
     blob(7, "fault_addr"),
     blob(8, "app_board", appBoard),
+    // The first in-binary backtrace frame's offset from load_base; "" when none.
+    blob(9, "crash_frame"),
     dbl(1, "uptime_sec"),
     dbl(2, "signal", firstOf(flat("signal"), flat("signal_number"))),
     dbl(3, "backtrace_depth", crashBacktraceDepth),
@@ -654,12 +696,21 @@ const KINDS: PointKind[] = [
   kind("panel_usage", [
     device,
     ...versionPlatform,
-    blob(4, "panel_name", fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_name")),
+    blob(
+      4,
+      "panel_name",
+      fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_active_sec.*", "panel_name"),
+    ),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "time_sec", fromItem("time_sec", "panel_time_sec.*", "time_sec")),
     dbl(3, "visits", fromItem("visits", "panel_visits.*", "visits")),
     dbl(4, "overlay_open_count"),
+    // Seconds the panel showed with nothing on top and the display awake.
+    dbl(11, "active_sec", fromItem("active_sec", "panel_active_sec.*")),
+    // The window's idle seconds (dimmed, asleep, screensaver): one value per event, on every row.
+    dbl(12, "screen_idle_sec"),
   ]),
 
   kind("widget_interaction", [
@@ -667,6 +718,7 @@ const KINDS: PointKind[] = [
     ...versionPlatform,
     blob(4, "widget_id", fromItem("widget_id", "widget_interactions.*")),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "widget_interactions.*")),
   ]),
@@ -674,10 +726,35 @@ const KINDS: PointKind[] = [
   kind("overlay_visit", [
     device,
     ...versionPlatform,
-    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*")),
+    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*")),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "overlay_visits.*")),
+    // Seconds the overlay was on top with the display awake.
+    dbl(11, "time_sec", fromItem("time_sec", "overlay_time_sec.*")),
+  ]),
+
+  // One point per modal dialog opened in the window.
+  kind("modal_open", [
+    device,
+    ...versionPlatform,
+    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*")),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "modal_opens.*")),
+  ]),
+
+  // One point per feature action used in the window; the key comes from a fixed list.
+  kind("feature_action", [
+    device,
+    ...versionPlatform,
+    blob(4, "action", allowlisted(fromItem("action", "feature_actions.*"), USAGE_ACTIONS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "feature_actions.*")),
   ]),
 
   // One point per saver in the event's saver maps.
@@ -836,7 +913,7 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   memory_warning: ["memory_warning"],
   hardware_profile: ["hardware_profile"],
   settings_snapshot: ["settings_snapshot", "widget_placement"],
-  panel_usage: ["panel_usage", "widget_interaction", "overlay_visit"],
+  panel_usage: ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],
   print_start_context: ["print_start_context"],

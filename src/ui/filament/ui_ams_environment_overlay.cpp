@@ -41,6 +41,7 @@
 #include "lvgl.h"
 #include "preset_materials.h"
 #include "standalone_dryer.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 #include "zone_host.h"
 
@@ -1357,6 +1358,7 @@ void AmsEnvironmentOverlay::handle_start_stop() {
             AmsError result = drier ? drier->start_drying_request(request)
                                     : AmsErrorHelper::not_supported("Dryer");
             if (result.success()) {
+                helix::usage::count(helix::usage::Action::DryerStartedAms);
                 NOTIFY_INFO("{}", lv_tr("Drying started"));
             } else {
                 notify_dryer_error(result, lv_tr("Start failed"));

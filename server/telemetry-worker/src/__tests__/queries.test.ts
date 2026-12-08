@@ -326,7 +326,7 @@ describe("overviewQueries", () => {
 
 describe("filterNotApplicable", () => {
   it("names the filter that excludes every one of the kinds", () => {
-    expect(filterNotApplicable(["panel_usage", "overlay_visit"], { model: "Voron 2.4" })).toBe("model");
+    expect(filterNotApplicable(["connection_stability", "screensaver_usage"], { model: "Voron 2.4" })).toBe("model");
     expect(filterNotApplicable(["crash"], { model: "Voron 2.4", board: "k1" })).toBe("model");
     expect(filterNotApplicable(["connection_stability"], { model: "Voron 2.4", board: "k1" })).toBe("model");
   });
@@ -337,6 +337,12 @@ describe("filterNotApplicable", () => {
     expect(filterNotApplicable(["panel_usage"], { platform: "pi" })).toBeNull();
     expect(filterNotApplicable(["panel_usage"])).toBeNull();
     expect(filterNotApplicable(["panel_usage", "session"], { model: "Voron 2.4" })).toBeNull();
+    expect(
+      filterNotApplicable(
+        ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
+        { model: "Voron 2.4" },
+      ),
+    ).toBeNull();
   });
 });
 
@@ -352,9 +358,11 @@ describe("excludedBy", () => {
 describe("deltaSource", () => {
   const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col("panel_usage", f));
 
-  it("names the six delta point kinds", () => {
+  it("names the eight delta point kinds", () => {
     expect([...DELTA_KINDS].sort()).toEqual([
       "connection_stability",
+      "feature_action",
+      "modal_open",
       "overlay_visit",
       "panel_usage",
       "screensaver_level",

@@ -1084,9 +1084,21 @@ void NavigationManager::publish_top_overlay() const {
                    pit != persistent_overlay_instances_.end()) {
             lc = pit->second;
         }
-        id = helix::overlay_telemetry_id(lv_obj_get_name(top), lc ? lc->get_name() : nullptr);
+        id = overlay_usage_id(top, lc);
+    }
+    // An empty stack is navigation teardown, which can run after the telemetry
+    // singleton is gone; nothing shows then, so there is no screen time to move.
+    if (!panel_stack_.empty()) {
+        TelemetryManager::instance().notify_top_overlay_changed(id);
     }
     helix::telemetry_context::set_top_overlay(std::move(id));
+}
+
+std::string NavigationManager::overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc) {
+    if (lc && lc->telemetry_id()) {
+        return lc->telemetry_id();
+    }
+    return helix::overlay_telemetry_id(lv_obj_get_name(overlay), lc ? lc->get_name() : nullptr);
 }
 
 void NavigationManager::overlay_delete_event_cb(lv_event_t* e) {
@@ -1412,8 +1424,7 @@ void NavigationManager::push_overlay(lv_obj_t* overlay_panel, bool hide_previous
             }
 #endif
         }
-        std::string telemetry_id = helix::overlay_telemetry_id(lv_obj_get_name(overlay_panel),
-                                                               lc ? lc->get_name() : nullptr);
+        std::string telemetry_id = overlay_usage_id(overlay_panel, lc);
         if (telemetry_id == "unnamed") {
             spdlog::warn("[NavigationManager] push_overlay({}): root has no name and no "
                          "lifecycle; panel_usage will record it as 'unnamed'. Name the XML root "

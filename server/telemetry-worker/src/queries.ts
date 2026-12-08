@@ -820,6 +820,16 @@ export function engagementQueries(days: number, filters?: FilterParams): string[
     `SELECT ${perBootAvg("session_duration_sec")} as avg_session_sec FROM (${snapshots})`,
     // 11: Devices on a delta-era client
     deltaEraDevices(ENDPOINT_DELTA_KINDS.engagement, days, filters),
+    // 12: Awake time with each main panel showing and nothing on top (home included)
+    `SELECT panel_name as panel, ${wSum("active_sec", DELTA_WEIGHT)} as awake_sec FROM (${panels}) WHERE panel_name != '' GROUP BY panel HAVING awake_sec > 0 ORDER BY awake_sec DESC`,
+    // 13: Awake time with each overlay on top
+    `SELECT overlay_name as overlay, ${wSum("time_sec", DELTA_WEIGHT)} as on_top_sec FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' GROUP BY overlay HAVING on_top_sec > 0 ORDER BY on_top_sec DESC`,
+    // 14: Idle and reported time over every window, so idle is a share of the whole
+    `SELECT ${wSum("screen_idle_sec", DELTA_WEIGHT)} as idle_sec, ${wSum("session_duration_sec", DELTA_WEIGHT)} as window_sec FROM (${snapshots})`,
+    // 15: Modal opens, and the devices that opened each
+    `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`,
+    // 16: Feature actions: uses, and the devices that used each
+    `SELECT action, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as uses, count(DISTINCT device_id) as devices FROM (${deltaSource("feature_action", ["action"], days, filters)}) WHERE action != '' GROUP BY action ORDER BY devices DESC, uses DESC`,
   ];
 }
 

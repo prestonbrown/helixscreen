@@ -1047,7 +1047,7 @@ export default {
         // GET /v1/dashboard/engagement
         if (url.pathname === "/v1/dashboard/engagement") {
           const queries = engagementQueries(days, filters);
-          const [panelTimeRes, panelVisitsRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes] =
+          const [panelTimeRes, panelVisitsRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes, panelAwakeRes, overlayOnTopRes, idleRes, modalOpensRes, featureActionsRes] =
             await Promise.all(queries.map((q) => executeQuery(queryConfig, q)));
           const deltaEraDevices = deltaEraCount(deltaEraRes);
           const avgSession = avgSessionRes as { data: Array<{ avg_session_sec: number }> };
@@ -1117,6 +1117,26 @@ export default {
               overlay: r.overlay,
               total_visits: r.total_visits,
             })),
+            screen_time: {
+              panels: rowsOf<{ panel: string; awake_sec: number }>(panelAwakeRes).map((r) => ({
+                panel: r.panel,
+                awake_sec: num(r.awake_sec),
+              })),
+              overlays: rowsOf<{ overlay: string; on_top_sec: number }>(overlayOnTopRes).map((r) => ({
+                overlay: r.overlay,
+                on_top_sec: num(r.on_top_sec),
+              })),
+              idle_sec: num(rowsOf<{ idle_sec: number }>(idleRes)[0]?.idle_sec),
+              window_sec: num(rowsOf<{ window_sec: number }>(idleRes)[0]?.window_sec),
+            },
+            modal_opens: rowsOf<{ modal: string; opens: number; devices: number }>(modalOpensRes).map((r) => ({
+              modal: r.modal,
+              opens: num(r.opens),
+              devices: num(r.devices),
+            })),
+            feature_actions: rowsOf<{ action: string; uses: number; devices: number }>(featureActionsRes).map(
+              (r) => ({ action: r.action, uses: num(r.uses), devices: num(r.devices) }),
+            ),
           });
         }
 

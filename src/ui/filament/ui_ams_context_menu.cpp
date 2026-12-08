@@ -33,6 +33,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 #include "widget_subjects.h"
 
@@ -601,6 +602,7 @@ void AmsContextMenu::handle_unload() {
 
 void AmsContextMenu::handle_purge() {
     spdlog::info("[AmsContextMenu] Purge requested");
+    helix::usage::count(helix::usage::Action::FilamentPurge);
     dispatch_ams_action(MenuAction::PURGE);
 }
 

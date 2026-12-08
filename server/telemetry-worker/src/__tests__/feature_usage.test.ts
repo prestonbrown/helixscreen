@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Screen time, modal opens and feature actions from a panel_usage event, as the
+// dashboards read them back.
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { mapEventToDataPoints } from "../analytics";
+import { USAGE_ACTIONS, decodeRow, type EventRecord } from "../schema";
+
+const event: EventRecord = {
+  event: "panel_usage",
+  device_id: "dev1",
+  boot_id: "boot1",
+  schema_version: 3,
+  snapshot_seq: 0,
+  app_version: "1.2.0",
+  app_platform: "pi",
+  session_duration_sec: 3600,
+  panel_time_sec: { home: 3000 },
+  panel_visits: { home: 1 },
+  panel_active_sec: { home: 600, controls: 300 },
+  overlay_visits: { camera_fullscreen: 2 },
+  overlay_time_sec: { camera_fullscreen: 900, first_layer_coach: 120 },
+  screen_idle_sec: 1680,
+  modal_opens: { job_queue_modal: 3 },
+  feature_actions: { coach_run_started: 1, "my_file.gcode": 4 },
+  widget_interactions: { temperature: 2 },
+  printer: { detected_model: "Voron 2.4" },
+};
+
+/** Every point of `kind` the event writes, decoded by field name. */
+function rows(kind: string): Array<Record<string, string | number>> {
+  return mapEventToDataPoints(event)
+    .filter((p) => p.indexes?.[0] === kind)
+    .map((p) => {
+      const raw: Record<string, unknown> = {};
+      (p.blobs ?? []).forEach((v, i) => (raw[`blob${i + 1}`] = v));
+      (p.doubles ?? []).forEach((v, i) => (raw[`double${i + 1}`] = v));
+      return decodeRow(kind, raw);
+    });
+}
+
+const byName = (list: Array<Record<string, string | number>>, field: string) =>
+  Object.fromEntries(list.map((r) => [r[field], r]));
+
+describe("panel_usage screen time", () => {
+  it("writes each panel's awake time and the window's idle seconds", () => {
+    const panels = byName(rows("panel_usage"), "panel_name");
+    expect(panels.home.active_sec).toBe(600);
+    expect(panels.controls.active_sec).toBe(300);
+    expect(panels.controls.time_sec).toBe(0);
+    expect(panels.home.screen_idle_sec).toBe(1680);
+  });
+
+  it("writes an overlay's time on top, also for one with time but no new visit", () => {
+    const overlays = byName(rows("overlay_visit"), "overlay_name");
+    expect(overlays.camera_fullscreen.time_sec).toBe(900);
+    expect(overlays.camera_fullscreen.count).toBe(2);
+    expect(overlays.first_layer_coach.time_sec).toBe(120);
+    expect(overlays.first_layer_coach.count).toBe(0);
+  });
+});
+
+describe("panel_usage modal opens and feature actions", () => {
+  it("writes one point per modal opened", () => {
+    expect(rows("modal_open").map((r) => [r.modal_name, r.count])).toEqual([["job_queue_modal", 3]]);
+  });
+
+  it("writes a known action under its key and any other key as unknown", () => {
+    const actions = rows("feature_action").map((r) => [r.action, r.count]);
+    expect(actions).toContainEqual(["coach_run_started", 1]);
+    expect(actions).toContainEqual(["unknown", 4]);
+    expect(actions.map(([a]) => a)).not.toContain("my_file.gcode");
+  });
+});
+
+describe("panel_usage printer model", () => {
+  it("is written on every point of every usage kind", () => {
+    for (const kind of ["panel_usage", "overlay_visit", "widget_interaction", "modal_open", "feature_action"]) {
+      const models = rows(kind).map((r) => r.printer_model);
+      expect(models.length, kind).toBeGreaterThan(0);
+      expect(new Set(models), kind).toEqual(new Set(["Voron 2.4"]));
+    }
+  });
+});
+
+describe("USAGE_ACTIONS", () => {
+  it("is the client's fixed list, in order", () => {
+    const header = readFileSync(
+      fileURLToPath(new URL("../../../../include/system/usage_actions.h", import.meta.url)),
+      "utf8",
+    );
+    const define = header.slice(header.indexOf("#define HELIX_USAGE_ACTIONS"));
+    const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(USAGE_ACTIONS).toEqual(keys);
+  });
+});

@@ -322,6 +322,10 @@ class NavigationManager {
      */
     void activate_initial_panel();
 
+    /// The id panel_usage reports @p overlay under: the lifecycle's telemetry_id()
+    /// when it fixes one, else overlay_telemetry_id() of its root name.
+    static std::string overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc);
+
     /**
      * @brief Register C++ overlay instance for lifecycle callbacks
      *

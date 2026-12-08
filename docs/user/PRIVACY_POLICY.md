@@ -120,6 +120,7 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 | `fault_code_name` | string | That code's name (e.g., `"SEGV_MAPERR"`) |
 | `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | string | The program counter, stack pointer, return address and frame pointer at the crash, as hexadecimal addresses |
 | `load_base` | string | The address HelixScreen's program was loaded at, so the other addresses can be matched to its code |
+| `crash_frame` | string | The first stack frame inside HelixScreen's program, as a hexadecimal distance from `load_base`: a position in the program file, never a memory address or a path. Empty when no frame is inside the program |
 | `memory_map` | array of strings | The program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges. Each path is cut to the file name (e.g., `helix-screen`, `libc.so.6`) before sending, so no folder or account name leaves your device |
 | `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 
@@ -135,9 +136,8 @@ In addition to the three categories above, HelixScreen records the following dia
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |
 | Settings changes | Batched over 30 seconds after a change | The name of a changed setting and its old/new value — enumerated category values only, never free text |
-| Panel usage | Every 4 hours and at close | Time spent on and visit counts for each UI panel (no actions or content) |
+| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), with the detected printer model |
 | Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts, and the graphics renderer name once known (no user content) |
-| Feature adoption | 5 minutes after startup | Boolean flags for which built-in features have been used |
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |
 | Filament operations | When a multi-material system finishes a load, unload or tool change; successes and repeated failures are sent as counts | The kind of system, the operation, whether it succeeded, failed or was cancelled, a failure reason from a fixed list, a duration range, whether a print was running and how many such operations the event counts; never lane names, spool details or the system's messages |

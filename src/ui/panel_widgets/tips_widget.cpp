@@ -540,6 +540,7 @@ void TipsWidget::apply_pending_tip() {
 }
 
 void TipsWidget::handle_tip_text_clicked() {
+    record_interaction();
     if (current_tip_.title.empty()) {
         spdlog::warn("[TipsWidget] No tip available to display");
         return;

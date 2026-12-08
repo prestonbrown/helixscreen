@@ -5,19 +5,36 @@
   "boot_id": "<boot_id>",
   "device_id": "<device_id>",
   "event": "panel_usage",
+  "feature_actions": {
+    "coach_run_started": 1
+  },
   "is_shutdown": false,
+  "modal_opens": {
+    "job_queue_modal": 1
+  },
   "overlay_open_count": 1,
+  "overlay_time_sec": {
+    "fan_control_overlay": 10
+  },
   "overlay_visits": {
     "fan_control_overlay": 1
   },
+  "panel_active_sec": {
+    "home": 90
+  },
   "panel_time_sec": {
+    "controls": 15,
     "home": 90
   },
   "panel_visits": {
     "controls": 1,
     "home": 1
   },
+  "printer": {
+    "detected_model": "Voron 2.4"
+  },
   "schema_version": 3,
+  "screen_idle_sec": 5,
   "session_duration_sec": 0,
   "snapshot_seq": 0,
   "timestamp": "<timestamp>",

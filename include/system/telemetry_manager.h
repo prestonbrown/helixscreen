@@ -564,6 +564,32 @@ class TelemetryManager {
     void notify_widget_interaction(const std::string& widget_id);
 
     /**
+     * @brief Notify that the overlay on top of the navigation stack changed
+     *
+     * Screen time goes to the overlay on top while the display is awake; ""
+     * means no overlay, so the active main panel gets it. Main thread only.
+     *
+     * @param overlay_id Stable overlay id (see overlay_telemetry_id()), "" for none
+     */
+    void notify_top_overlay_changed(const std::string& overlay_id);
+
+    /**
+     * @brief Notify that the display went idle (dimmed, asleep or showing a
+     *        screensaver) or woke
+     *
+     * Idle time counts as screen_idle_sec rather than toward any screen.
+     * Repeating the current state is a no-op. Main thread only.
+     */
+    void notify_screen_idle(bool idle);
+
+    /**
+     * @brief Notify that a modal dialog was opened
+     *
+     * Counts opens per modal component name. Main thread only.
+     */
+    void notify_modal_opened(const std::string& component_name);
+
+    /**
      * @brief Record print start context when a print begins
      *
      * Records metadata about the print job (source, thumbnail, file size,
@@ -1300,8 +1326,18 @@ class TelemetryManager {
     /// The screensaver_usage fields of the source's window as of @p now; empty with no source.
     nlohmann::json screensaver_usage_delta(std::chrono::steady_clock::time_point now) const;
 
-    /// Zero the panel accumulators and start a new window at @p now.
-    void reset_panel_usage_window(std::chrono::steady_clock::time_point now);
+    /// Zero the panel accumulators and start a new window at @p now. Feature-use
+    /// counts lose exactly what @p reported (the window's delta) carried.
+    void reset_panel_usage_window(std::chrono::steady_clock::time_point now,
+                                  const nlohmann::json& reported);
+
+    /// Where the open screen-time segment's seconds go: the idle bucket, the
+    /// top overlay's or the active panel's entry; nullptr before any panel shows.
+    int* screen_time_bucket(std::unordered_map<std::string, int>& panel_active,
+                            std::unordered_map<std::string, int>& overlay_time, int& idle) const;
+
+    /// Close the open screen-time segment at @p now into its bucket.
+    void flush_screen_time(std::chrono::steady_clock::time_point now);
 
     /// Zero the connection accumulators and start a new window at @p now.
     /// The open outage, if any, keeps its start.
@@ -1575,6 +1611,17 @@ class TelemetryManager {
     std::chrono::steady_clock::time_point panel_start_time_;
     int overlay_open_count_{0};
     std::unordered_map<std::string, int> overlay_visits_;
+
+    // Screen time: each second of a panel window goes to exactly one of
+    // panel_active_sec_, overlay_time_sec_ or screen_idle_sec_, measured from
+    // screen_segment_start_ in whole seconds (the remainder carries forward).
+    std::unordered_map<std::string, int> panel_active_sec_;
+    std::unordered_map<std::string, int> overlay_time_sec_;
+    int screen_idle_sec_{0};
+    std::string top_overlay_;
+    bool screen_idle_{false};
+    std::chrono::steady_clock::time_point screen_segment_start_;
+    std::unordered_map<std::string, int> modal_opens_;
 
     // Screensaver runs, accumulated by ScreensaverManager.
     helix::SaverUsage* saver_usage_ = nullptr;

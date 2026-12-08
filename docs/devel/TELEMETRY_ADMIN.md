@@ -239,7 +239,7 @@ position. Two things read it, so they cannot disagree about where a field lives:
 - Queries name columns with `server/telemetry-worker/src/schema.ts#"export function col"` (`col(kind, field)`), never a literal `blobN`.
 
 `server/telemetry-worker/src/schema.ts#"export const EVENT_FANOUT"` lists the point kinds each event type writes (`panel_usage` fans out to
-`panel_usage`, `widget_interaction` and `overlay_visit`; `screensaver_usage` to one
+`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open` and `feature_action`; `screensaver_usage` to one
 `screensaver_usage` point per saver and one `screensaver_level` point per saver and settled
 level; `settings_snapshot` to `settings_snapshot` and `widget_placement`; `settings_changes`
 to one `settings_change` point per change). `server/telemetry-worker/src/schema.ts#"export const R2_ONLY"` lists fields kept out of Analytics Engine on purpose.
@@ -776,14 +776,14 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 |-------|-------------|------------|
 | `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this process, else the last run's, kept in `/display/gl_identity`, with `gl_identity_prior_run`: true), host.board_model, host.soc, host.gpu_driver |
 | `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used |
-| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth |
+| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth, crash_frame (first in-binary frame's offset from load_base, "" when none) |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
 | `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb, print_state, malloc_arena_kb, malloc_uordblks_kb, malloc_fordblks_kb, malloc_hblks, malloc_hblkhd_kb, conn_state, conn_state_sec, klippy_state, display_sleep, display_sleep_sec, fd_count, thread_count |
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
-| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count |
+| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, feature_actions.*, printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
@@ -821,6 +821,16 @@ A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value *
 `panel_usage`, `connection_stability` and `screensaver_usage` are the delta events: see [Delta snapshots and
 the idempotency key](#delta-snapshots-and-the-idempotency-key). The client sends no `feature_adoption` event. Adoption is derived from the `overlay_visit` and `widget_interaction` points
 that `panel_usage` fans out to (see [Feature adoption](#feature-adoption)).
+
+Screen time is a partition of the window: every awake second goes to the overlay on top
+(`overlay_time_sec`, the `overlay_visit` point's `time_sec`) or, with nothing on top, to the
+main panel (`panel_active_sec`, the `panel_usage` point's `active_sec`); every second the
+display is dimmed, asleep or on a screensaver goes to `screen_idle_sec`. `panel_time_sec`
+stays wall time by main panel. `feature_actions` counts uses of the fixed list in
+`include/system/usage_actions.h` (`HELIX_USAGE_ACTIONS`); the worker's `USAGE_ACTIONS`
+mirrors it, a test holds them equal, and any other key is written as `unknown`. Plugin
+screens, dialogs and widgets report `plugin_overlay`, `plugin_dialog` and `plugin_widget`,
+and any id outside `[a-z0-9_]{1,48}` reports `other`.
 
 ### settings_snapshot adoption flags
 
