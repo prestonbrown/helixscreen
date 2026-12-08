@@ -489,15 +489,16 @@ enum class PluginLinkCheck {
 };
 
 /**
- * @brief Run `install.sh --relink` at @p script_path and read its outcome
+ * @brief Run `install.sh --relink-owner` at @p script_path and read its outcome
  *
- * @p owner runs `--relink-owner` instead, for the install the host's service
- * starts: it also takes over a live link into another HelixScreen install (one
- * a migration to a new install root left behind), which `--relink` leaves alone.
+ * The owner form also takes over a live link into another HelixScreen install
+ * (one a migration to a new install root left behind), which a hand-run
+ * `--relink` leaves alone. The app runs it only where no service definition
+ * names another install (HelixPluginInstaller::service_claim()).
  * Blocks while the script runs, up to @p timeout_seconds. Touches no
  * installer state, so any thread may call it. An empty path is Failed.
  */
-PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds, bool owner);
+PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds);
 
 /**
  * @brief What `install.sh --restart-moonraker` did

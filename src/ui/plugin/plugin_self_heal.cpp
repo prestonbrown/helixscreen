@@ -99,21 +99,18 @@ void PluginSelfHeal::on_plugin_reported() {
         spdlog::info("[PluginSelfHeal] No bundled install.sh; the plugin link is not checked");
         return;
     }
-    const install_provenance::ServiceClaim claim = installer_.service_claim();
-    if (claim == install_provenance::ServiceClaim::NamesAnotherInstall) {
+    if (installer_.service_claim() == install_provenance::ServiceClaim::NamesAnotherInstall) {
         spdlog::info("[PluginSelfHeal] {} is not the install this host's service starts; the "
                      "plugin link and Moonraker are left to that install",
                      script);
         return;
     }
-    // The install the service starts takes the link back from any other tree.
-    const bool owner = claim == install_provenance::ServiceClaim::NamesThisTree;
     // The script blocks while it walks /proc and the config, so it runs off
     // this thread; its outcome comes back here.
     checking_ = true;
     auto tok = lifetime_.token();
-    http::HttpExecutor::slow().submit([this, tok, script, owner]() {
-        const PluginLinkCheck link = relink_plugin(script, kRelinkTimeoutSeconds, owner);
+    http::HttpExecutor::slow().submit([this, tok, script]() {
+        const PluginLinkCheck link = relink_plugin(script, kRelinkTimeoutSeconds);
         std::string process = moonraker_process_identity(proc_root_);
         tok.defer("PluginSelfHeal::relinked",
                   [this, link, process = std::move(process)]() { act(true, link, process); });

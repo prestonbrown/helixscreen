@@ -573,12 +573,12 @@ constexpr int kRelinkExitDone = 3;
 constexpr int kRelinkExitNotOurs = 4;
 } // namespace
 
-PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds, bool owner) {
+PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_seconds) {
     if (script_path.empty()) {
         return PluginLinkCheck::Failed;
     }
-    const WaitResult result = run_install_script(script_path, owner ? "--relink-owner" : "--relink",
-                                                 timeout_seconds, "Plugin relink");
+    const WaitResult result =
+        run_install_script(script_path, "--relink-owner", timeout_seconds, "Plugin relink");
     if (result.spawn_failed || result.timed_out || result.error) {
         log_script_output(result.output, false);
         return PluginLinkCheck::Failed;
