@@ -15,6 +15,7 @@ import { reportKey, type WeeklyReport } from './report'
 import { runRelease, type ReleaseRunResult, type ReleaseSource } from './release_run'
 import { alertDue, loadState, saveState, type LoopState } from './state'
 import { isoWeek, previousIsoWeek } from './week'
+import type { UsageDigest } from '../usage'
 
 export interface LoopDeps {
   health(): Promise<HealthPayload>
@@ -29,6 +30,8 @@ export interface LoopDeps {
    * daily and weekly runs then have no release findings, and the release run does nothing.
    */
   releases?: ReleaseSource | null
+  /** The weekly usage digest. Absent or null in a setup without one; the weekly report then has none. */
+  usage?: (() => Promise<UsageDigest>) | null
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -88,6 +91,18 @@ async function comparisonsOf(deps: LoopDeps, skipped: string[]): Promise<Release
     warn('release comparisons failed', err)
     skipped.push(`release comparisons: ${message(err)}`)
     return []
+  }
+}
+
+/** The usage digest, or none with the reason in `skipped` when it could not be read. */
+async function usageOf(deps: LoopDeps, skipped: string[]): Promise<UsageDigest | undefined> {
+  if (!deps.usage) return undefined
+  try {
+    return await deps.usage()
+  } catch (err) {
+    warn('usage digest failed', err)
+    skipped.push(`usage: ${message(err)}`)
+    return undefined
   }
 }
 
@@ -165,7 +180,8 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const health = await deps.health()
   const releases = await comparisonsOf(deps, skipped)
   const findings = findingsFromHealth(health, await deps.updateGroups(), week, released, releases)
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases }
+  const usage = await usageOf(deps, skipped)
+  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage }
   if (deps.tracker) {
     report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
     const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))

@@ -150,6 +150,65 @@ describe('weeklyEmail release and crash context', () => {
   })
 })
 
+describe('weeklyEmail usage digest', () => {
+  const usage = {
+    days: 7,
+    eligible: 212,
+    idle_share: 0.62,
+    top_screens: [{ screen: 'print_status', share: 0.167 }, { screen: 'home', share: 0.107 }],
+    top_features: [{ key: 'pa_tower_started', label: 'Pressure advance tower', devices: 40, reach: 0.2, prev_reach: 0.15 }],
+    movers: {
+      up: [{ key: 'pa_tower_started', label: 'Pressure advance tower', reach: 0.2, prev_reach: 0.15 }],
+      down: [{ key: 'timelapse_played', label: 'Timelapse played', reach: 0, prev_reach: 0.08 }],
+    },
+    funnels: [{ label: 'First-Layer Coach', starts: 48, completion: 0.354 }, { label: 'Job queue', starts: 0, completion: null }],
+  }
+  const mail = weeklyEmail({ ...report(), usage }, URL)
+  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
+
+  it('puts the usage sections after the headline and before the releases', () => {
+    const at = (s: string) => mail.text.indexOf(s)
+    expect(at('This week')).toBeLessThan(at('Where time went, last 7 days'))
+    expect(at('Funnels, last 7 days')).toBeLessThan(at('Releases, week over week'))
+  })
+
+  it('reads as the maintainer gets it', () => {
+    expect(section('Where time went')).toMatchInlineSnapshot(`
+      "Where time went, last 7 days
+      ----------------------------
+      - Devices counting features: 212
+      - Idle: 62.0% of reported time
+      - print_status: 16.7%
+      - home: 10.7%"
+    `)
+    expect(section('Features most used')).toMatchInlineSnapshot(`
+      "Features most used, last 7 days
+      -------------------------------
+      - Pressure advance tower, Devices 40, Reach 20.0% (+5.0 pt)"
+    `)
+    expect(section('Reach moved up')).toMatchInlineSnapshot(`
+      "Reach moved up, against the 7 days before
+      -----------------------------------------
+      - Pressure advance tower, Reach 20.0% (+5.0 pt)"
+    `)
+    expect(section('Reach moved down')).toMatchInlineSnapshot(`
+      "Reach moved down, against the 7 days before
+      -------------------------------------------
+      - Timelapse played, Reach 0.0% (-8.0 pt)"
+    `)
+    expect(section('Funnels')).toMatchInlineSnapshot(`
+      "Funnels, last 7 days
+      --------------------
+      - First-Layer Coach, Started 48, Finished 35.4%
+      - Job queue, Started 0, Finished n/a"
+    `)
+  })
+
+  it('leaves the usage sections out of a report stored without a digest', () => {
+    expect(weeklyEmail(report(), URL).text).not.toContain('Where time went')
+  })
+})
+
 describe('weeklyEmail without issue sync', () => {
   const mail = weeklyEmail({ ...report(), issues: [], issues_not_synced: 'GitHub is not configured' }, URL)
 

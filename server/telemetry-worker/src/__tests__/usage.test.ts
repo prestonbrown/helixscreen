@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { USAGE_ACTIONS } from '../schema'
 import { FUNNELS, USAGE_CATALOG } from '../usage_catalog'
-import { eligibleFor, featureReport, splitReport, timeReport, SPLIT_GROUPS } from '../usage'
+import { eligibleFor, featureReport, splitReport, timeReport, usageDigest, SPLIT_GROUPS, DIGEST_MOVER_MIN_DEVICES, DIGEST_TOP } from '../usage'
 
 describe('usage catalog', () => {
   it('has a row for every counted action key and none for a key the client never sends', () => {
@@ -82,6 +82,12 @@ describe('featureReport', () => {
     expect(queue.steps.map((s) => s.of_first)).toEqual([null, null])
   })
 
+  it('keeps a feature used before but not now, at zero, and still lists it as unused now', () => {
+    const r = featureReport([], eligCur, { use: [{ action: 'timelapse_played', devices: 12, uses: 20 }], eligible: eligPrev })
+    expect(r.features).toEqual([expect.objectContaining({ key: 'timelapse_played', devices: 0, reach: 0, prev_devices: 12, prev_reach: 0.15, uses_per_device: null })])
+    expect(r.unused.map((u) => u.key)).toContain('timelapse_played')
+  })
+
   it('has no previous reach when the period before is past the data kept', () => {
     const r = featureReport([{ action: 'pa_tower_started', devices: 2, uses: 2 }], eligCur, null)
     expect(r.features[0]).toMatchObject({ reach: 0.02, prev_reach: null })
@@ -150,5 +156,46 @@ describe('timeReport', () => {
   it('gives zero shares with no reported time', () => {
     const r = timeReport([], [], 0, 0)
     expect([r.idle_share, r.unattributed_share, r.screens.length]).toEqual([0, 0, 0])
+  })
+})
+
+describe('usageDigest', () => {
+  const elig = [{ version: '1.2.0', devices: 100 }]
+  const use = (action: string, devices: number) => ({ action, devices, uses: devices })
+  const features = featureReport(
+    [use('pa_tower_started', 30), use('coach_run_started', 20), use('coach_result_saved', 5), use('theme_saved', DIGEST_MOVER_MIN_DEVICES - 2), use('filament_purge', 12), use('spool_tag_paired', 40)],
+    elig,
+    { use: [use('pa_tower_started', 10), use('coach_run_started', 25), use('theme_saved', 1), use('timelapse_played', 15), use('filament_purge', 12), use('spool_tag_paired', 10)], eligible: elig },
+  )
+  const time = timeReport(
+    Array.from({ length: DIGEST_TOP + 2 }, (_, i) => ({ screen: `s${i}`, awake_sec: 100 - i, devices: 1 })),
+    [],
+    500,
+    1000,
+  )
+  const d = usageDigest(features, time, 7)
+
+  it('ranks reach gains and losses among features with enough devices in either week', () => {
+    expect(d.movers.up.map((m) => m.key)).toEqual(['spool_tag_paired', 'pa_tower_started'])
+    expect(d.movers.down.map((m) => m.key)).toEqual(['timelapse_played', 'coach_run_started'])
+  })
+
+  it('caps the top screens and features, most first', () => {
+    expect(d.top_screens.map((s) => s.screen)).toEqual(['s0', 's1', 's2', 's3', 's4'])
+    expect(d.top_features.map((f) => f.key)).toEqual(['spool_tag_paired', 'pa_tower_started', 'coach_run_started', 'filament_purge', 'theme_saved'])
+    expect(d.idle_share).toBeCloseTo(500 / time.total_sec)
+    expect(d.eligible).toBe(100)
+  })
+
+  it('gives each funnel its starts and the share that reached the last step', () => {
+    expect(d.funnels).toEqual([
+      { label: 'First-Layer Coach', starts: 20, completion: 0.25 },
+      { label: 'Job queue', starts: 0, completion: null },
+    ])
+  })
+
+  it('names no movers without a period before', () => {
+    const none = usageDigest(featureReport([use('pa_tower_started', 30)], elig, null), time, 90)
+    expect(none.movers).toEqual({ up: [], down: [] })
   })
 })

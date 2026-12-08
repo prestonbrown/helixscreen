@@ -35,9 +35,9 @@ import {
   notApplicableFor,
   type QueryConfig,
   type FilterParams,
-  usageFeatureQueries,
-  AE_RETENTION_DAYS,
-  usageTimeQueries,
+  modalOpensQuery,
+  usageSplitQueries,
+  usageEraQuery,
   USAGE_SPLITS,
   type UsageSplit,
 } from "./queries";
@@ -48,7 +48,7 @@ import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, updateFirstSeenS
 import { loadReleaseIndex } from "./release_index";
 import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
 import { loadState, loopHistory } from "./loop/state";
-import { featureReport, splitReport, timeReport, type EligibleRow, type ScreenRow, type UseRow } from "./usage";
+import { eligibleRows, fetchFeatureReport, fetchTimeReport, splitReport, useRows } from "./usage";
 import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
@@ -330,7 +330,7 @@ async function captureCdnFleetDay(env: Env, date: string): Promise<FleetDaySnaps
  */
 export const CDN_CRON = "10 2 * * *";
 export const LOOP_CRON = "0 13 * * *";
-export const WEEKLY_LOOP_CRON = "30 13 * * MON";
+export const WEEKLY_LOOP_CRON = "0 14 * * MON";
 export const RELEASE_CRON = "0 14 * * *";
 
 export default {
@@ -1518,36 +1518,26 @@ export default {
           const raw = url.searchParams.get("split");
           if (raw !== null && !(raw in USAGE_SPLITS)) return json({ error: `split must be one of ${Object.keys(USAGE_SPLITS).join(", ")}` }, 400);
           const split = (raw ?? undefined) as UsageSplit | undefined;
-          const [curRes, prevRes, eligCurRes, eligPrevRes, modalRes, splitUseRes, splitEligRes] = await Promise.all(
-            usageFeatureQueries(days, filters, split).map((q) => executeQuery(queryConfig, q)),
-          );
-          const uses = (res: unknown): UseRow[] =>
-            rowsOf<UseRow>(res).map((r) => ({ action: String(r.action), devices: num(r.devices), uses: num(r.uses), grp: r.grp === undefined ? undefined : String(r.grp) }));
-          const eligible = (res: unknown): EligibleRow[] =>
-            rowsOf<EligibleRow>(res).map((r) => ({ version: String(r.version), devices: num(r.devices), grp: r.grp === undefined ? undefined : String(r.grp) }));
-          // The period before the range must sit inside the data kept to be compared.
-          const covered = days * 2 <= AE_RETENTION_DAYS;
-          const report = featureReport(uses(curRes), eligible(eligCurRes), covered ? { use: uses(prevRes), eligible: eligible(eligPrevRes) } : null);
+          const [report, modalRes, splitRes] = await Promise.all([
+            fetchFeatureReport(queryConfig, days, filters),
+            executeQuery(queryConfig, modalOpensQuery(days, filters)),
+            split ? Promise.all(usageSplitQueries(days, filters, split).map((q) => executeQuery(queryConfig, q))) : null,
+          ]);
           return json({
             ...deltaEraFields("usage", report.eligible, filters),
             ...report,
             modal_opens: rowsOf<{ modal: string; opens: number; devices: number }>(modalRes).map((r) => ({ modal: String(r.modal), opens: num(r.opens), devices: num(r.devices) })),
-            split: split ? { by: split, ...splitReport(uses(splitUseRes), eligible(splitEligRes)) } : null,
+            split: split && splitRes ? { by: split, ...splitReport(useRows(splitRes[0]), eligibleRows(splitRes[1])) } : null,
           });
         }
 
         // GET /v1/dashboard/usage/time: shares of reported time by screen, idle and unattributed
         if (url.pathname === "/v1/dashboard/usage/time") {
-          const [panelRes, overlayRes, idleRes, deltaEraRes] = await Promise.all(
-            usageTimeQueries(days, filters).map((q) => executeQuery(queryConfig, q)),
-          );
-          const screens = (res: unknown): ScreenRow[] =>
-            rowsOf<ScreenRow>(res).map((r) => ({ screen: String(r.screen), awake_sec: num(r.awake_sec), devices: num(r.devices) }));
-          const idle = rowsOf<{ idle_sec: number; window_sec: number }>(idleRes)[0];
-          return json({
-            ...deltaEraFields("usage", deltaEraCount(deltaEraRes), filters),
-            ...timeReport(screens(panelRes), screens(overlayRes), num(idle?.idle_sec), num(idle?.window_sec)),
-          });
+          const [time, deltaEraRes] = await Promise.all([
+            fetchTimeReport(queryConfig, days, filters),
+            executeQuery(queryConfig, usageEraQuery(days, filters)),
+          ]);
+          return json({ ...deltaEraFields("usage", deltaEraCount(deltaEraRes), filters), ...time });
         }
 
         // GET /v1/dashboard/ux

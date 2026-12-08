@@ -2,6 +2,8 @@
 // The Usage page's numbers from its query rows: feature reach among eligible devices, funnels,
 // reach split by platform or model, and where awake time goes.
 
+import { AE_RETENTION_DAYS, executeQuery, screenTimeQueries, usageReachQueries, type FilterParams, type QueryConfig } from "./queries";
+import { num, rowsOf } from "./schema";
 import { FUNNELS, USAGE_CATALOG, type CatalogEntry } from "./usage_catalog";
 import { compareVersions } from "./versions";
 
@@ -28,6 +30,8 @@ export interface FeatureRow {
   eligible: number;
   /** devices / eligible, or null with nobody eligible. */
   reach: number | null;
+  /** Devices that used it in the period before; 0 when that period is past the data kept. */
+  prev_devices: number;
   /** The same in the period before the range; null when that period is past the data kept. */
   prev_reach: number | null;
   uses_per_device: number | null;
@@ -46,7 +50,7 @@ export interface FeatureReport {
   /** Devices on a client that counts feature actions. */
   eligible: number;
   features: FeatureRow[];
-  /** Catalog features no device used in the range. */
+  /** Catalog features no device used in the range; one used before it is also in `features`, at zero. */
   unused: { key: string; area: string; label: string }[];
   funnels: { id: string; label: string; steps: FunnelStep[] }[];
 }
@@ -70,27 +74,31 @@ export interface PreviousPeriod {
 
 export function featureReport(cur: UseRow[], eligCur: EligibleRow[], previous: PreviousPeriod | null): FeatureReport {
   const prevOf = new Map((previous?.use ?? []).map((r) => [r.action, r]));
+  const byKey = new Map(cur.map((r) => [r.action, r]));
   const areaRank = (area: string) => (AREAS.includes(area) ? AREAS.indexOf(area) : AREAS.length);
-  const features = cur
-    .filter((r) => r.devices > 0)
-    .map((r): FeatureRow => {
-      const entry = entryOf(r.action);
+  // A feature used before but not now stays listed at zero: that drop is the news.
+  const keys = [...new Set([...cur, ...(previous?.use ?? [])].filter((r) => r.devices > 0).map((r) => r.action))];
+  const features = keys
+    .map((key): FeatureRow => {
+      const entry = entryOf(key);
       const eligible = eligibleFor(eligCur, entry.since);
+      const devices = byKey.get(key)?.devices ?? 0;
+      const uses = byKey.get(key)?.uses ?? 0;
       return {
-        key: r.action,
+        key,
         area: entry.area,
         label: entry.label,
-        devices: r.devices,
-        uses: r.uses,
+        devices,
+        uses,
         eligible,
-        reach: ratio(r.devices, eligible),
-        prev_reach: previous ? ratio(prevOf.get(r.action)?.devices ?? 0, eligibleFor(previous.eligible, entry.since)) : null,
-        uses_per_device: ratio(r.uses, r.devices),
+        reach: ratio(devices, eligible),
+        prev_devices: prevOf.get(key)?.devices ?? 0,
+        prev_reach: previous ? ratio(prevOf.get(key)?.devices ?? 0, eligibleFor(previous.eligible, entry.since)) : null,
+        uses_per_device: ratio(uses, devices),
       };
     })
     .sort((a, b) => areaRank(a.area) - areaRank(b.area) || b.devices - a.devices || a.key.localeCompare(b.key));
-  const used = new Set(features.map((f) => f.key));
-  const byKey = new Map(cur.map((r) => [r.action, r]));
+  const used = new Set(features.filter((f) => f.devices > 0).map((f) => f.key));
   return {
     eligible: eligibleFor(eligCur),
     features,
@@ -174,4 +182,82 @@ export function timeReport(panels: ScreenRow[], overlays: ScreenRow[], idleSec: 
     idle_share: share(idleSec),
     unattributed_share: share(total - awake - idleSec),
   };
+}
+
+const opt = (v: unknown): string | undefined => (v === undefined ? undefined : String(v));
+
+export const useRows = (res: unknown): UseRow[] =>
+  rowsOf<UseRow>(res).map((r) => ({ action: String(r.action), devices: num(r.devices), uses: num(r.uses), grp: opt(r.grp) }));
+
+export const eligibleRows = (res: unknown): EligibleRow[] =>
+  rowsOf<EligibleRow>(res).map((r) => ({ version: String(r.version), devices: num(r.devices), grp: opt(r.grp) }));
+
+const screenRows = (res: unknown): ScreenRow[] =>
+  rowsOf<ScreenRow>(res).map((r) => ({ screen: String(r.screen), awake_sec: num(r.awake_sec), devices: num(r.devices) }));
+
+/** Feature reach over `days`, compared with the period before when that sits inside the data kept. */
+export async function fetchFeatureReport(config: QueryConfig, days: number, filters?: FilterParams): Promise<FeatureReport> {
+  const [cur, prev, eligCur, eligPrev] = await Promise.all(usageReachQueries(days, filters).map((q) => executeQuery(config, q)));
+  const covered = days * 2 <= AE_RETENTION_DAYS;
+  return featureReport(useRows(cur), eligibleRows(eligCur), covered ? { use: useRows(prev), eligible: eligibleRows(eligPrev) } : null);
+}
+
+export async function fetchTimeReport(config: QueryConfig, days: number, filters?: FilterParams): Promise<TimeReport> {
+  const [panels, overlays, idle] = await Promise.all(screenTimeQueries(days, filters).map((q) => executeQuery(config, q)));
+  const totals = rowsOf<{ idle_sec: number; window_sec: number }>(idle)[0];
+  return timeReport(screenRows(panels), screenRows(overlays), num(totals?.idle_sec), num(totals?.window_sec));
+}
+
+/** A feature whose reach moved, for the weekly digest. */
+export interface Mover {
+  key: string;
+  label: string;
+  reach: number;
+  prev_reach: number;
+}
+
+export interface UsageDigest {
+  days: number;
+  eligible: number;
+  idle_share: number;
+  top_screens: { screen: string; share: number }[];
+  top_features: { key: string; label: string; devices: number; reach: number | null; prev_reach: number | null }[];
+  /** Largest reach gains and losses among features with DIGEST_MOVER_MIN_DEVICES devices in either period. */
+  movers: { up: Mover[]; down: Mover[] };
+  funnels: { label: string; starts: number; completion: number | null }[];
+}
+
+export const DIGEST_TOP = 5;
+export const DIGEST_MOVER_MIN_DEVICES = 10;
+
+export function usageDigest(features: FeatureReport, time: TimeReport, days: number): UsageDigest {
+  const moved = features.features
+    .filter((f) => f.reach !== null && f.prev_reach !== null && Math.max(f.devices, f.prev_devices) >= DIGEST_MOVER_MIN_DEVICES)
+    .map((f) => ({ key: f.key, label: f.label, reach: f.reach as number, prev_reach: f.prev_reach as number }));
+  const change = (m: Mover) => m.reach - m.prev_reach;
+  return {
+    days,
+    eligible: features.eligible,
+    idle_share: time.idle_share,
+    top_screens: time.screens.slice(0, DIGEST_TOP).map((s) => ({ screen: s.screen, share: s.share })),
+    top_features: [...features.features]
+      .sort((a, b) => b.devices - a.devices || a.key.localeCompare(b.key))
+      .slice(0, DIGEST_TOP)
+      .map((f) => ({ key: f.key, label: f.label, devices: f.devices, reach: f.reach, prev_reach: f.prev_reach })),
+    movers: {
+      up: moved.filter((m) => change(m) > 0).sort((a, b) => change(b) - change(a)).slice(0, DIGEST_TOP),
+      down: moved.filter((m) => change(m) < 0).sort((a, b) => change(a) - change(b)).slice(0, DIGEST_TOP),
+    },
+    funnels: features.funnels.map((f) => ({
+      label: f.label,
+      starts: f.steps[0]?.devices ?? 0,
+      completion: f.steps[f.steps.length - 1]?.of_first ?? null,
+    })),
+  };
+}
+
+/** The weekly email's usage digest: the last `days` days against the same length before, unfiltered. */
+export async function fetchUsageDigest(config: QueryConfig, days: number): Promise<UsageDigest> {
+  const [features, time] = await Promise.all([fetchFeatureReport(config, days), fetchTimeReport(config, days)]);
+  return usageDigest(features, time, days);
 }

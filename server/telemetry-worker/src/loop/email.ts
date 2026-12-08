@@ -6,6 +6,7 @@
 import { escapeHtml, type EmailMessage } from '../../../shared/email'
 import { METRIC_NAMES, verdictLine, type MetricCall, type MetricId } from '../release_verdict'
 import type { ReleaseSnapshot } from '../release_snapshot'
+import type { Mover } from '../usage'
 import type { ReleaseComparison } from '../release_sample'
 import { RELEASE_COMPARE_MIN_DEVICES } from './thresholds'
 import type { Finding } from './findings'
@@ -100,6 +101,47 @@ function headlineSection(report: WeeklyReport): Section {
       [`Findings that alerted: ${alerts}`],
     ],
   }
+}
+
+/** Where time went and which features moved, over the days before the run; none when no digest was read. */
+function usageSections(report: WeeklyReport): Section[] {
+  const u = report.usage
+  if (!u) return []
+  const span = `last ${u.days} days`
+  const mover = (m: Mover): Cell[] => [m.label, rateWithChange(m.reach, m.prev_reach)]
+  return [
+    {
+      title: `Where time went, ${span}`,
+      rows: [
+        [`Devices counting features: ${u.eligible}`],
+        [`Idle: ${pct(u.idle_share)} of reported time`],
+        ...u.top_screens.map((s) => [`${s.screen}: ${pct(s.share)}`]),
+      ],
+    },
+    {
+      title: `Features most used, ${span}`,
+      head: ['Feature', 'Devices', 'Reach'],
+      rows: u.top_features.map((f) => [f.label, `${f.devices}`, rateWithChange(f.reach, f.prev_reach)]),
+      empty: 'No feature use reported.',
+    },
+    {
+      title: `Reach moved up, against the ${u.days} days before`,
+      head: ['Feature', 'Reach'],
+      rows: u.movers.up.map(mover),
+      empty: 'Nothing moved up.',
+    },
+    {
+      title: `Reach moved down, against the ${u.days} days before`,
+      head: ['Feature', 'Reach'],
+      rows: u.movers.down.map(mover),
+      empty: 'Nothing moved down.',
+    },
+    {
+      title: `Funnels, ${span}`,
+      head: ['Funnel', 'Started', 'Finished'],
+      rows: u.funnels.map((f) => [f.label, `${f.starts}`, pct(f.completion)]),
+    },
+  ]
 }
 
 function releaseComparisonSection(report: WeeklyReport): Section {
@@ -214,6 +256,7 @@ export function weeklyEmail(report: WeeklyReport, dashboardUrl: string): EmailMe
     `Telemetry for ${report.week}, generated ${report.generated_at}.`,
     [
       headlineSection(report),
+      ...usageSections(report),
       releaseComparisonSection(report),
       releaseSection(report),
       errorSection(report),

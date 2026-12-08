@@ -3,6 +3,8 @@
 // from Analytics Engine, state and reports live in R2.
 
 import { fetchHealth } from "../health_source";
+import { fetchUsageDigest } from "../usage";
+import { USAGE_DIGEST_DAYS } from "./thresholds";
 import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfig } from "../queries";
 import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
@@ -51,6 +53,7 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
         },
       };
     })(),
+    usage: () => fetchUsageDigest(config, USAGE_DIGEST_DAYS),
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
@@ -60,9 +63,9 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
 }
 
 /**
- * One scheduled loop run: the daily one at 13:00 UTC, the weekly one at 13:30 UTC on
- * Mondays, the release one at 14:00 UTC. Each runs in its own invocation because together
- * they send more subrequests than one invocation may. A failure is logged and never rejects.
+ * One scheduled loop run: the daily one at 13:00 UTC, the release one at 14:00 UTC, and the
+ * weekly one at 14:00 UTC on Mondays. Each runs in its own invocation, the two at 14:00
+ * included, because together they send more subrequests than one invocation may. A failure is logged and never rejects.
  */
 export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: LoopMode): Promise<void> {
   const config = queryConfigOf(env);

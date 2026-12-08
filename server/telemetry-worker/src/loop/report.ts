@@ -4,6 +4,7 @@
 
 import type { HealthPayload } from '../health'
 import type { ReleaseComparison } from '../release_sample'
+import type { UsageDigest } from '../usage'
 import type { Finding } from './findings'
 import type { IssueOutcome } from './issues'
 
@@ -18,6 +19,8 @@ export interface WeeklyReport {
   issues_not_synced?: string
   /** The newest releases against the stable before each, at the same age, as the run read them. */
   releases?: ReleaseComparison[]
+  /** Where time went and what was used over the days before the run; absent when it could not be read. */
+  usage?: UsageDigest
 }
 
 export const REPORT_PREFIX = 'reports/'

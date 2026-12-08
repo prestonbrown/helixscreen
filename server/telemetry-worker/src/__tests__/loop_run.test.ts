@@ -356,6 +356,24 @@ describe('runLoop release comparisons', () => {
     expect(r.mailer.sent).toHaveLength(1)
   })
 
+  it('stores the usage digest in the weekly report and leads the email with it', async () => {
+    const digest = { days: 7, eligible: 42, idle_share: 0.5, top_screens: [{ screen: 'home', share: 0.3 }], top_features: [], movers: { up: [], down: [] }, funnels: [] }
+    const r = rig({ usage: async () => digest })
+    const out = await runLoop('weekly', r.deps, false)
+    expect(storedReport(r.store).usage).toEqual(digest)
+    expect(out.email!.text.indexOf('Devices counting features: 42')).toBeGreaterThan(-1)
+    expect(out.email!.text.indexOf('Where time went')).toBeLessThan(out.email!.text.indexOf('Crash clusters'))
+  })
+
+  it('stores and sends the report without usage, and says so, when the digest fails', async () => {
+    const r = rig({ usage: async () => Promise.reject(new Error('AE 502')) })
+    const out = await runLoop('weekly', r.deps, false)
+    expect(storedReport(r.store)).not.toHaveProperty('usage')
+    expect(out.skipped).toContain('usage: AE 502')
+    expect(r.mailer.sent).toHaveLength(1)
+    expect(r.mailer.sent[0].text).not.toContain('Where time went')
+  })
+
   it('stores the comparisons in the weekly report, so the report and its email keep them', async () => {
     const r = rig({ releases: regressed })
     await runLoop('weekly', r.deps, false)

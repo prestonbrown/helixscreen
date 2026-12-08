@@ -200,6 +200,8 @@ describe("query builders", () => {
           ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
         : name === "releaseScorecardQueries"
           ? (fn as (v: string[], d: number, f?: FilterParams) => string[])(["1.0.0", "v1.1.0"], 30, filters)
+          : name === "usageSplitQueries"
+          ? (fn as (d: number, f: FilterParams | undefined, s: string) => string[])(30, filters, "model")
           : name === "retentionQuery"
           ? (fn as (f?: FilterParams) => string)(filters)
           : name === "deviceQueries"

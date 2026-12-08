@@ -27,6 +27,9 @@ export const ISSUE_WRITES_PER_RUN = 10
 export const SUBREQUESTS_PER_INVOCATION = 50
 /** Days before the same alert may be emailed again. */
 export const ALERT_REPEAT_DAYS = 30
+
+/** Days the weekly usage digest covers, compared with the same length before. */
+export const USAGE_DIGEST_DAYS = 7
 /** A main_loop_hang with less host memory than this (MB available) is the host running out, not the app blocking. */
 export const HANG_HOST_MEMORY_LOW_MB = 64
 /**

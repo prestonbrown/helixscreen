@@ -547,7 +547,7 @@ describe('overview headline', () => {
 })
 
 describe('usage page', () => {
-  const row = (key: string, area: string) => ({ key, area, label: key, devices: 1, uses: 1, eligible: 10, reach: 0.1, prev_reach: null, uses_per_device: 1 })
+  const row = (key: string, area: string) => ({ key, area, label: key, devices: 1, uses: 1, eligible: 10, reach: 0.1, prev_devices: 0, prev_reach: null, uses_per_device: 1 })
 
   it('groups consecutive features by area in the order sent', () => {
     const groups = groupByArea([row('a', 'Calibration'), row('b', 'Calibration'), row('c', 'Filament'), row('d', 'Other')])

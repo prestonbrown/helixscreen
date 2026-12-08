@@ -7,6 +7,9 @@
 
       <p v-if="missing" class="empty-state">No report for {{ week }}</p>
       <template v-else>
+        <DashSection v-if="report?.usage" title="Usage" :loading="loading" :error="error">
+          <UsageDigestCard :digest="report.usage" />
+        </DashSection>
         <DashSection v-if="report?.releases?.length" title="Releases against the stable before each" :loading="loading" :error="error">
           <ReleaseCallsTable v-for="c in report.releases" :key="c.version" :comparison="c" source-note="As the weekly run read it." />
         </DashSection>
@@ -77,6 +80,7 @@ import ChartCaption from '@/components/ChartCaption.vue'
 import DashSection from '@/components/DashSection.vue'
 import HealthReportBody from '@/components/HealthReportBody.vue'
 import ReleaseCallsTable from '@/components/ReleaseCallsTable.vue'
+import UsageDigestCard from '@/components/UsageDigestCard.vue'
 import NoData from '@/components/NoData.vue'
 import { useLoaded } from '@/composables/useLoaded'
 import { api } from '@/services/api'

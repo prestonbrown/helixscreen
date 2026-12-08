@@ -1068,12 +1068,8 @@ function actionUse(days: number, which: "current" | "previous", filters?: Filter
   return `SELECT action${grp}, count(DISTINCT device_id) as devices, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as uses FROM (${src}) WHERE action != '' AND ${metricAlias("count")} > 0 AND ${period(days, which)} GROUP BY action${col ? ", grp" : ""}`;
 }
 
-/**
- * The Usage page's feature queries: each action's devices and uses now and in the period
- * before, the devices eligible to use it then and now, dialog opens, and, with a split, the
- * current devices and eligible devices per split value.
- */
-export function usageFeatureQueries(days: number, filters?: FilterParams, split?: UsageSplit): string[] {
+/** Each action's devices and uses now and in the period before, and the devices eligible then and now. */
+export function usageReachQueries(days: number, filters?: FilterParams): string[] {
   return [
     // 0, 1: action use, current and previous
     actionUse(days, "current", filters),
@@ -1081,26 +1077,35 @@ export function usageFeatureQueries(days: number, filters?: FilterParams, split?
     // 2, 3: eligible devices by version, current and previous
     eligibleDevices(days, "current", filters),
     eligibleDevices(days, "previous", filters),
-    // 4: dialog opens and the devices that opened each
-    `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`,
-    // 5, 6: with a split, action use and eligible devices per split value
-    ...(split ? [actionUse(days, "current", filters, split), eligibleDevices(days, "current", filters, split)] : []),
   ];
+}
+
+/** Dialog opens and the devices that opened each. */
+export function modalOpensQuery(days: number, filters?: FilterParams): string {
+  return `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`;
+}
+
+/** Current action use and eligible devices per value of `split`. */
+export function usageSplitQueries(days: number, filters: FilterParams | undefined, split: UsageSplit): string[] {
+  return [actionUse(days, "current", filters, split), eligibleDevices(days, "current", filters, split)];
 }
 
 /**
  * Awake time by screen: each main panel with nothing on top, each overlay on top, with the
- * devices that showed it; the idle and reported seconds over every window; and the devices
- * on a delta-era client.
+ * devices that showed it; and the idle and reported seconds over every window.
  */
-export function usageTimeQueries(days: number, filters?: FilterParams): string[] {
+export function screenTimeQueries(days: number, filters?: FilterParams): string[] {
   const panels = deltaSource("panel_usage", ["panel_name"], days, filters);
   return [
     `SELECT panel_name as screen, ${wSum("active_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${panels}) WHERE panel_name != '' AND active_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
     `SELECT overlay_name as screen, ${wSum("time_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' AND time_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
     `SELECT ${wSum("screen_idle_sec", DELTA_WEIGHT)} as idle_sec, ${wSum("session_duration_sec", DELTA_WEIGHT)} as window_sec FROM (${deltaSource("panel_usage", [], days, filters)})`,
-    deltaEraDevices(ENDPOINT_DELTA_KINDS.usage, days, filters),
   ];
+}
+
+/** Devices on a delta-era client, over the kinds the Usage endpoints read. */
+export function usageEraQuery(days: number, filters?: FilterParams): string {
+  return deltaEraDevices(ENDPOINT_DELTA_KINDS.usage, days, filters);
 }
 
 export function uxInsightsQueries(days: number, filters?: FilterParams): string[] {
