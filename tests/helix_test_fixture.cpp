@@ -279,6 +279,7 @@ void reset_config_singleton() {
     helix::ConfigTestAccess::data(*cfg) = nlohmann::json::object();
     helix::ConfigTestAccess::active_printer_id(*cfg).clear();
     helix::ConfigTestAccess::read_only_mode(*cfg) = false;
+    cfg->set_writes_shared_backups(true);
 
     // Drop any file a previous test's save() left behind, so a test that
     // re-init()s the singleton at this path sees a fresh install.

@@ -15,6 +15,7 @@
 #include "display_settings_manager.h"
 #include "environment_config.h"
 #include "hv/hlog.h" // libhv logging - sync level with spdlog
+#include "install_provenance.h"
 #include "install_root_cwd.h"
 #include "logging_init.h"
 #include "runtime_config.h"
@@ -160,6 +161,15 @@ bool Application::init_config() {
         if (UpdateChecker::startup_runs_restore(getenv("HELIX_SERVICE_RESTARTS"), install_root)) {
             UpdateChecker::run_restore_user_config(install_root);
         }
+        // The rolling backups belong to the printer's install; a copy beside it
+        // still restores from them but never replaces them.
+        const bool printers_install = helix::install_provenance::is_printers_install(install_root);
+        if (!printers_install) {
+            spdlog::info("[Application] {} is not the printer's install; its settings are not "
+                         "written to the printer's rolling backups",
+                         install_root);
+        }
+        m_config->set_writes_shared_backups(printers_install);
     }
     m_config->init(config_path);
 
