@@ -16,6 +16,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "subject_managed_panel.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -316,6 +317,7 @@ void PluginInstallModal::on_install_finished(
     std::string message = install_result.message;
     ToastSeverity severity = install_result.success ? ToastSeverity::SUCCESS : ToastSeverity::ERROR;
     if (install_result.success) {
+        helix::usage::count(helix::usage::Action::HelixPluginInstalled);
         // The dialog may have closed and a print started while install.sh ran.
         const bool job_holds = job_check_ && job_check_();
         if (job_holds) {

@@ -32,6 +32,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "system/usage_actions.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -439,6 +440,7 @@ void FirstLayerCoachOverlay::begin_upload() {
 }
 
 void FirstLayerCoachOverlay::start_uploaded_print() {
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
     auto on_failed = [this](const std::string& message) {
         stop_observing();
         session_.abandon();
@@ -843,6 +845,7 @@ void FirstLayerCoachOverlay::pick() {
 }
 
 void FirstLayerCoachOverlay::show_result() {
+    helix::usage::count(helix::usage::Action::CoachResultShown);
     set_stage(RESULT);
     refresh_map();
     if (!subjects_initialized_) {
@@ -895,6 +898,7 @@ void FirstLayerCoachOverlay::save() {
     if (stage_ != RESULT) {
         return;
     }
+    helix::usage::count(helix::usage::Action::CoachResultSaved);
     const auto timing =
         helix::zoffset::save_timing(helix::zoffset::current_save_route(), job_holds_machine_now());
     if (timing == helix::zoffset::SaveTiming::Now) {

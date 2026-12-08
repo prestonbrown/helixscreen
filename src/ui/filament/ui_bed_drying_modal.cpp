@@ -16,6 +16,7 @@
 #include "i_moonraker_api.h"
 #include "printer_state.h"
 #include "sound_manager.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -100,7 +101,11 @@ void show_place_prompt() {
         ModalSeverity::Warning, lv_tr("Start drying"),
         [] {
             auto* ctrl = get_bed_drying_controller();
-            if (ctrl && !ctrl->confirm_placed()) {
+            const bool started = ctrl && ctrl->confirm_placed();
+            if (started) {
+                helix::usage::count(helix::usage::Action::DryerStartedBed);
+            }
+            if (ctrl && !started) {
                 ToastManager::instance().show(
                     ToastSeverity::ERROR,
                     lv_tr("Could not save the drying state: nothing was heated"), 6000);

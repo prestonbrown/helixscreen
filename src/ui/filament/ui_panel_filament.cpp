@@ -60,6 +60,7 @@
 #include "spool_remaining_format.h"
 #include "standard_macros.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "temperature_controller.h"
 #include "temperature_service.h"
 #include "theme_manager.h"
@@ -1949,6 +1950,7 @@ void FilamentPanel::execute_purge() {
     if (!api_) {
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentPurge);
 
     // The purge preamble (home, then travel to the bin) answers within the homing
     // budget, which outlasts kOperationTimeoutMs. The guard covers the preamble's

@@ -16,6 +16,7 @@
 #include "printer_motion_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -53,7 +54,10 @@ void confirm_tower_print(const std::string& message, LifetimeToken owner,
                          std::function<void()> start) {
     // The calibrations' one confirmation: it marks the bed cleared, so nothing asks again.
     confirm_calibration_start(lv_tr("Print the test tower?"), message, lv_tr("Start"),
-                              std::move(owner), std::move(start));
+                              std::move(owner), [start = std::move(start)]() {
+                                  helix::usage::count(helix::usage::Action::PaTowerStarted);
+                                  start();
+                              });
 }
 
 helix::tuning::MachineMacros test_print_macros() {

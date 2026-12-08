@@ -13,6 +13,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -144,6 +145,9 @@ void send_pre_start_exclusions(IMoonrakerAPI* api, std::vector<std::string> name
         report_unsent(batch->failed);
     };
 
+    if (!names.empty()) {
+        helix::usage::count(helix::usage::Action::ExcludeObjectBeforeStart);
+    }
     for (const auto& name : names) {
         spdlog::info("[PreStartExclude] Skipping '{}' in the print that just started", name);
         api->exclude_object(

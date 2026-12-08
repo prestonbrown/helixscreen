@@ -15,6 +15,7 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "system/usage_actions.h"
 
 #include <array>
 #include <string>
@@ -159,6 +160,25 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(shown("flc_result_offset") == "-0.050mm");
     // A coarse pass with an inner strip picked offers the fine pass.
     CHECK(shown_int("flc_can_refine") == 1);
+}
+
+TEST_CASE_METHOD(CoachFixture, "a coach run judged to a result counts as a shown result once",
+                 "[first_layer_coach][flc_overlay][feature_actions]") {
+    using helix::usage::Action;
+    const uint32_t before = helix::usage::pending(Action::CoachResultShown);
+    report_offset(0.0);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
+    printing();
+    for (int n = 1; n <= 6; ++n) {
+        strip(n);
+    }
+    status({{"print_stats", {{"state", "complete"}}}});
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+    CHECK(helix::usage::pending(Action::CoachResultShown) == before);
+
+    overlay.pick_for_test();
+    REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
+    CHECK(helix::usage::pending(Action::CoachResultShown) == before + 1);
 }
 
 TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start height",

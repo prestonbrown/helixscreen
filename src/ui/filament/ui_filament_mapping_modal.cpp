@@ -16,6 +16,7 @@
 #include "lvgl.h"
 #include "settings_manager.h"
 #include "subject_managed_panel.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -127,6 +128,7 @@ void FilamentMappingModal::on_show() {
 }
 
 void FilamentMappingModal::on_ok() {
+    helix::usage::count(helix::usage::Action::FilamentMappingConfirmed);
     if (on_updated_cb_) {
         on_updated_cb_(mappings_);
     }
