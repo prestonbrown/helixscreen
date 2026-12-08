@@ -10,6 +10,7 @@
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"
+#include "install_provenance.h"
 #include "local_plugin_installer.h"
 #include "lvgl.h"
 #include "memory_utils.h"
@@ -361,6 +362,10 @@ void HelixPluginInstaller::set_running_exe(const std::string& exe, const std::st
 
 void HelixPluginInstaller::set_script_timeout_seconds(int seconds) {
     script_timeout_seconds_ = seconds;
+}
+
+void HelixPluginInstaller::set_service_definition_root(const std::string& root) {
+    service_definition_root_ = root;
 }
 
 bool HelixPluginInstaller::is_local_moonraker() const {
@@ -790,6 +795,19 @@ std::string HelixPluginInstaller::bundled_plugin_file() const {
         return "";
     }
     return std::string(hfs::parent_path(script)) + "/helix_print.py";
+}
+
+bool HelixPluginInstaller::is_printers_install() const {
+#if defined(ESP_PLATFORM)
+    return true;
+#else
+    const std::string script = get_install_script_path();
+    if (script.empty()) {
+        return true;
+    }
+    const std::string install_root(hfs::parent_path(hfs::parent_path(script)));
+    return install_provenance::is_printers_install(install_root, service_definition_root_);
+#endif
 }
 
 std::string HelixPluginInstaller::bundled_plugin_version() const {

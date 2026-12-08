@@ -752,12 +752,16 @@ class UpdateChecker {
      * it, so the starting process does, whichever version it was updated from
      * (#2147). Only a deployed layout (is_deployed_layout) has the script to run,
      * and a firmware-supervised host (helix::firmware_supervised()) never updates
-     * itself, so neither runs it.
+     * itself, so neither runs it. Nor does a copy that is not the printer's
+     * install (helix::install_provenance::is_printers_install, its service
+     * definitions read under @p system_root): the script would link that copy's
+     * config to the installed app's files.
      */
-    static bool startup_runs_restore(const char* service_restarts, const std::string& install_root);
+    static bool startup_runs_restore(const char* service_restarts, const std::string& install_root,
+                                     const std::string& system_root = "");
 
-    /// True when @p install_root is an installed tree: <root>/bin/helix-screen is a
-    /// regular file. A dev build's root is the source checkout, which is not.
+    /// True when @p install_root is an installed tree
+    /// (helix::install_provenance::is_install_tree).
     static bool is_deployed_layout(const std::string& install_root);
 
     /// Upper bound on the restore before startup goes ahead without it.

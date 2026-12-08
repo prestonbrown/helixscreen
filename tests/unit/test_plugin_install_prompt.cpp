@@ -1300,6 +1300,41 @@ TEST_CASE_METHOD(SelfHealFixture, "a remote Moonraker's plugin is only reported,
     CHECK(restarts() == restarts_before);
 }
 
+TEST_CASE_METHOD(SelfHealFixture,
+                 "a copy beside the printer's install leaves the plugin link and Moonraker alone",
+                 "[plugin_installer][print_select][self_heal][side_install]") {
+    // The host's init script starts the install at /home/pi/helixscreen, under
+    // its own root; this app's tree is the sandbox.
+    const std::string host = scripts.root + "/host";
+    std::filesystem::create_directories(host + "/etc/init.d");
+    std::ofstream(host + "/etc/init.d/S99helixscreen")
+        << "#!/bin/sh\nDAEMON_DIR=\"/home/pi/helixscreen\"\n";
+    std::filesystem::create_directories(host + "/home/pi");
+    PrintSelectPanelTestAccess::plugin_installer(*panel_).set_service_definition_root(host);
+    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
+
+    SECTION("another live install: no relink, no restart") {
+        ship("1.2.0", 3);
+        std::filesystem::create_directories(host + "/home/pi/helixscreen/bin");
+        std::ofstream(host + "/home/pi/helixscreen/bin/helix-screen") << "";
+
+        run_plugin_probe();
+        settle();
+
+        CHECK(calls().empty());
+    }
+
+    SECTION("the service starts this tree: a broken link is still repaired") {
+        ship("1.0.1", 3);
+        std::filesystem::create_directory_symlink(scripts.root, host + "/home/pi/helixscreen");
+
+        run_plugin_probe();
+        settle();
+
+        CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+    }
+}
+
 namespace {
 
 /// An active DisplayManager from before the panel's setup, so the panel subscribes to its

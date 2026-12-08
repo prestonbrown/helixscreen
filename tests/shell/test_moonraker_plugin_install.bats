@@ -1424,6 +1424,34 @@ assert_updater_entry_stripped() {
     [ "$status" -eq 0 ] || fail "want 0 (current), got $status: $output"
 }
 
+@test "relink leaves a live link into another HelixScreen install alone" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_moved_install "$home"
+    local c="$home/printer_data/config"
+    mkdir -p "$home/old-helixscreen/moonraker-plugin" "$home/old-helixscreen/bin"
+    printf '# the installed app\n' > "$home/old-helixscreen/moonraker-plugin/helix_print.py"
+    printf '' > "$home/old-helixscreen/bin/helix-screen"
+    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$home/old-helixscreen/moonraker-plugin/helix_print.py" ] ||
+        fail "re-pointed: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
+}
+
+@test "relink re-points a live git checkout of the plugin, which is no install" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_git_clone_install "$home"
+    mkdir -p "$home/helix_print/moonraker-plugin"
+    printf '# a checkout\n' > "$home/helix_print/moonraker-plugin/helix_print.py"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
+        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+}
+
 @test "relink installs nothing where the plugin was never linked" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"

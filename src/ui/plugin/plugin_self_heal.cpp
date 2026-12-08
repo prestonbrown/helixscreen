@@ -99,6 +99,12 @@ void PluginSelfHeal::on_plugin_reported() {
         spdlog::info("[PluginSelfHeal] No bundled install.sh; the plugin link is not checked");
         return;
     }
+    if (!installer_.is_printers_install()) {
+        spdlog::info("[PluginSelfHeal] {} is not the install this host's service starts; the "
+                     "plugin link and Moonraker are left to that install",
+                     script);
+        return;
+    }
     // The script blocks while it walks /proc and the config, so it runs off
     // this thread; its outcome comes back here.
     checking_ = true;

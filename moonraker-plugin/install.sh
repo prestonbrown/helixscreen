@@ -785,7 +785,8 @@ link_timelapse() {
 # Re-point an installed plugin's link at this tree (--relink): what the app
 # runs at startup, so a plugin installed from an install directory that has
 # since moved, or been replaced, loads from the tree beside the running app.
-# Never creates a link that is not there: an install is the user's choice.
+# Never creates a link that is not there: an install is the user's choice, and
+# never takes a live link from another HelixScreen install.
 # Where the link is ours it also removes [update_manager helix_print], with a
 # backup: that entry updates a git checkout Moonraker no longer loads. Nothing
 # else in the config is touched, and the checkout itself is left on disk.
@@ -829,6 +830,17 @@ relink() {
         remove_plugin_updater_entries "$config_dir" ||
             warn "Left [update_manager helix_print] in place - see the warnings above"
         return "$EXIT_RELINK_CURRENT"
+    fi
+    # A link that resolves into another HelixScreen install (its tree holds
+    # bin/helix-screen) is that install's plugin, and a copy run beside it never
+    # takes it over. A link into a tree that moved or is gone dangles, and a git
+    # checkout of the plugin is no install: both are re-pointed.
+    if [ -e "$seen" ]; then
+        owner=$(dirname "$(dirname "$seen")")
+        if [ -f "$owner/bin/helix-screen" ]; then
+            info "$target links to the plugin of the HelixScreen install at $owner - leaving it"
+            return "$EXIT_RELINK_NOT_OURS"
+        fi
     fi
 
     check_plugin_link "$components_dir"

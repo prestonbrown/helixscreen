@@ -342,6 +342,10 @@ make deploy-pi-fg                 # Deploy and run in foreground (debug)
 make deploy-pi PI_HOST=192.168.1.50 PI_USER=pi
 ```
 
+A `PI_DEPLOY_DIR` other than the printer's install puts a second copy beside it. That copy
+leaves the printer's user config, Moonraker's plugin link and the Moonraker service to the install
+the host's service starts: `docs/devel/HELIXCTL.md` § "Running a fully isolated second instance".
+
 **Using make targets for AD5M:**
 ```bash
 # Full cycle: remote build on thelio + deploy + run

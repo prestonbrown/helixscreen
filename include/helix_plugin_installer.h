@@ -130,6 +130,12 @@ class HelixPluginInstaller {
      * Sixty seconds until this is called.
      */
     void set_script_timeout_seconds(int seconds);
+    /**
+     * @brief Where the host's service definitions are read for is_printers_install()
+     *
+     * A directory standing for "/". Until this is called, the real /etc is read.
+     */
+    void set_service_definition_root(const std::string& root);
 
     // === Detection ===
 
@@ -241,6 +247,16 @@ class HelixPluginInstaller {
     [[nodiscard]] std::string bundled_plugin_file() const;
 
     /**
+     * @brief Whether the tree install.sh sits in is the printer's installed HelixScreen
+     *
+     * helix::install_provenance::is_printers_install() for the root that holds
+     * moonraker-plugin/install.sh. Moonraker's plugin link and its service belong
+     * to that install, so a copy run from anywhere else never relinks the plugin
+     * or restarts Moonraker for it. True when no install.sh is found.
+     */
+    [[nodiscard]] bool is_printers_install() const;
+
+    /**
      * @brief Get path to bundled install.sh script
      *
      * Looks in moonraker-plugin/ under the install root (board::resolve_install_root),
@@ -327,6 +343,8 @@ class HelixPluginInstaller {
     // that the install root is resolved from. Empty means /proc/self/exe.
     std::string running_exe_override_;
     std::string probe_root_ = "/";
+    // What stands for "/" when the service definitions are read; empty is "/".
+    std::string service_definition_root_;
     // How long install.sh may run before it is killed.
     int script_timeout_seconds_ = 60;
 

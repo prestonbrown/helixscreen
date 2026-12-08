@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/telemetry_test_fixture.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "install_provenance.h"
 
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -59,6 +61,123 @@ TEST_CASE("Install provenance: the host mod comes from its filesystem marker",
     CHECK(with("useremain/rinkhals/.version") == "rinkhals");
 
     std::filesystem::remove_all(root);
+}
+
+namespace {
+
+/// A host under a temp root: installs (a tree with bin/helix-screen) and the
+/// service definitions that start them.
+struct ServiceHost {
+    ServiceHost() : root(helix::test::unique_temp_dir("helix_service_host")) {}
+    ~ServiceHost() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    ServiceHost(const ServiceHost&) = delete;
+    ServiceHost& operator=(const ServiceHost&) = delete;
+
+    /// An install at @p dir (a host path); returns where it sits under the root.
+    std::string install(const std::string& dir) const {
+        std::filesystem::create_directories(root + dir + "/bin");
+        std::ofstream(root + dir + "/bin/helix-screen") << "";
+        return root + dir;
+    }
+
+    void write(const std::string& path, const std::string& body) const {
+        std::filesystem::create_directories(std::filesystem::path(root + path).parent_path());
+        std::ofstream(root + path) << body;
+    }
+
+    void unit(const std::string& dir) const {
+        write("/etc/systemd/system/helixscreen.service",
+              "[Service]\nUser=biqu\nWorkingDirectory=" + dir + "\nExecStart=" + dir +
+                  "/bin/helix-launcher.sh\n");
+    }
+
+    void init_script(const std::string& name, const std::string& daemon_dir_line) const {
+        write("/etc/init.d/" + name,
+              "#!/bin/sh\nNAME=\"helixscreen\"\n" + daemon_dir_line +
+                  "\nif [ ! -x x ]; then\n    DAEMON_DIR=\"$_self_dir\"\nfi\n");
+    }
+
+    std::string root;
+};
+
+} // namespace
+
+TEST_CASE("Install provenance: the service definitions name the install roots they start",
+          "[install_provenance][side_install]") {
+    namespace ip = helix::install_provenance;
+    ServiceHost host;
+    using Roots = std::vector<std::string>;
+
+    CHECK(ip::service_install_roots(host.root).empty());
+
+    host.unit("/home/biqu/helixscreen");
+    // The installer's own spelling, its trailing comment, and an assignment in a
+    // branch that only names a variable.
+    host.init_script("S99helixscreen",
+                     "DAEMON_DIR=\"/usr/data/helixscreen\"  # Updated by installer");
+    host.init_script("S50other", "DAEMON_DIR=\"/opt/other\"");
+    host.init_script(".S80helixscreen.bak", "DAEMON_DIR=/opt/backup");
+    CHECK(ip::service_install_roots(host.root) ==
+          Roots{"/home/biqu/helixscreen", "/usr/data/helixscreen"});
+
+    SECTION("a bare or single-quoted value") {
+        host.init_script("S99helixscreen", "DAEMON_DIR=/mnt/UDISK/helixscreen # k2");
+        host.init_script("helixscreen", "DAEMON_DIR='/srv/helixscreen'");
+        CHECK(ip::service_install_roots(host.root) ==
+              Roots{"/home/biqu/helixscreen", "/mnt/UDISK/helixscreen", "/srv/helixscreen"});
+    }
+
+    SECTION("a template placeholder names nothing") {
+        host.unit("@@INSTALL_DIR@@");
+        host.init_script("S99helixscreen", "NAME=x");
+        CHECK(ip::service_install_roots(host.root).empty());
+    }
+}
+
+TEST_CASE("Install provenance: only the install a service starts is the printer's",
+          "[install_provenance][side_install]") {
+    namespace ip = helix::install_provenance;
+    ServiceHost host;
+    const std::string installed = host.install("/home/biqu/helixscreen");
+    const std::string beside = host.install("/home/biqu/helixscreen-pf3d");
+
+    SECTION("no service definition: nothing else claims the printer") {
+        CHECK(ip::is_printers_install(beside, host.root));
+    }
+
+    SECTION("the unit starts the installed tree, not the copy beside it") {
+        host.unit("/home/biqu/helixscreen");
+        CHECK(ip::is_printers_install(installed, host.root));
+        CHECK_FALSE(ip::is_printers_install(beside, host.root));
+        // A source checkout run against the printer is no install of its own.
+        CHECK_FALSE(ip::is_printers_install(host.root + "/home/biqu/src", host.root));
+    }
+
+    SECTION("an init script's DAEMON_DIR decides the same way") {
+        host.init_script("S99helixscreen", "DAEMON_DIR=\"/home/biqu/helixscreen\"");
+        CHECK(ip::is_printers_install(installed, host.root));
+        CHECK_FALSE(ip::is_printers_install(beside, host.root));
+    }
+
+    SECTION("the same tree through a link is the same install") {
+        host.unit("/home/biqu/helixscreen");
+        std::filesystem::create_directory_symlink(installed, host.root + "/home/biqu/hs-link");
+        CHECK(ip::is_printers_install(host.root + "/home/biqu/hs-link", host.root));
+    }
+
+    SECTION("a definition naming a tree that is gone claims nothing") {
+        host.unit("/home/biqu/helixscreen-moved");
+        CHECK(ip::is_printers_install(beside, host.root));
+    }
+
+    SECTION("a stale definition does not outvote the one naming this tree") {
+        host.unit("/home/biqu/helixscreen-pf3d");
+        host.init_script("S99helixscreen", "DAEMON_DIR=\"/home/biqu/helixscreen\"");
+        CHECK(ip::is_printers_install(beside, host.root));
+    }
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Session event: carries the stored install source",
