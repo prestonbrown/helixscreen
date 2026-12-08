@@ -178,6 +178,31 @@ inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
     return p;
 }
 
+/// Band depth a capped build keeps once its real triangle count is known. The
+/// plans above are estimates from segment counts; the built count is the
+/// authority. Returns `band_layers` when the build fits `max_triangles` (0 =
+/// uncapped), a deeper band to rebuild at, scaled by the overshoot, or 0 when
+/// that band would pass kMaxStillBandHeightMm and the viewer should stay 2D.
+/// Skins do not shrink with depth, so the scaled band can still overshoot; the
+/// caller checks the rebuild with this same rule and takes 2D if it moves again.
+inline int band_layers_after_build(size_t built_triangles, size_t max_triangles, int band_layers,
+                                   float layer_height_mm) {
+    const int current = band_layers < 1 ? 1 : band_layers;
+    if (max_triangles == 0 || built_triangles <= max_triangles) {
+        return current;
+    }
+    // 64-bit: a 32-bit size_t overflows at a few million triangles times the depth.
+    const uint64_t scaled =
+        (static_cast<uint64_t>(built_triangles) * static_cast<uint64_t>(current) + max_triangles -
+         1) /
+        max_triangles;
+    const uint64_t deeper = scaled > static_cast<uint64_t>(current) ? scaled : current + 1;
+    if (deeper > static_cast<uint64_t>(max_still_band_layers(layer_height_mm))) {
+        return 0;
+    }
+    return static_cast<int>(deeper);
+}
+
 /// What the renderer does with its time-sliced job after a state change.
 enum class JobAction {
     Keep,        ///< keep going (or keep showing the cached image)

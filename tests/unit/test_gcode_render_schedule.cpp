@@ -184,6 +184,27 @@ TEST_CASE("the still band limit is a height, so thin layers get more of them",
     REQUIRE_FALSE(plan_still_bands(2000000, 0, 1100000, 0.2f).exterior_only);
 }
 
+TEST_CASE("a capped build keeps, deepens or drops its bands on the built count",
+          "[gcode][render_schedule]") {
+    // Fits, or no cap at all: the band stays.
+    REQUIRE(band_layers_after_build(324000, 324000, 6, 0.2f) == 6);
+    REQUIRE(band_layers_after_build(9000000, 0, 1, 0.2f) == 1);
+
+    // 10% over at 6-layer bands scales to ceil(6 * 1.1) = 7.
+    REQUIRE(band_layers_after_build(356400, 324000, 6, 0.2f) == 7);
+    // One triangle over still moves one layer deeper.
+    REQUIRE(band_layers_after_build(324001, 324000, 6, 0.2f) == 7);
+    // An unbanded build twice the cap asks for 2-layer bands.
+    REQUIRE(band_layers_after_build(648000, 324000, 1, 0.2f) == 2);
+
+    // The deeper band is held to the height limit: 15 layers of 0.2 mm fit,
+    // 16 do not, and 0 sends the viewer to 2D.
+    REQUIRE(band_layers_after_build(150, 100, 10, 0.2f) == 15);
+    REQUIRE(band_layers_after_build(151, 100, 10, 0.2f) == 0);
+    // At 0.1 mm the same overshoot stays 3D.
+    REQUIRE(band_layers_after_build(151, 100, 10, 0.1f) == 16);
+}
+
 static JobInputs idle_complete(int progress) {
     JobInputs in{};
     in.have_complete_image = true;

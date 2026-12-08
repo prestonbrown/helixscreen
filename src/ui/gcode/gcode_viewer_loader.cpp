@@ -163,17 +163,20 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // A file the triangle cap alone pushed to 2D gets a banded still instead:
     // shells on every n-th layer, n layers tall, skins and the first layer whole.
     helix::gcode::render_schedule::BandPlan still_bands{1, true, false};
+    auto banded_still_config = [](const helix::gcode::GeometryBudgetManager::BudgetConfig& from) {
+        return helix::gcode::GeometryBudgetManager::BudgetConfig{.tier = 3,
+                                                                 .tube_sides = 4,
+                                                                 .simplification_tolerance = 0.01f,
+                                                                 .include_travels = false,
+                                                                 .budget_bytes = from.budget_bytes,
+                                                                 .triangle_capped = true};
+    };
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
         still_bands = helix::gcode::render_schedule::plan_still_bands(
             counts.shell, counts.surface, max_tris, file.layer_height_mm);
         if (still_bands.exterior_only) {
-            budget_config = {.tier = 3,
-                             .tube_sides = 4,
-                             .simplification_tolerance = 0.01f,
-                             .include_travels = false,
-                             .budget_bytes = budget_config.budget_bytes,
-                             .triangle_capped = true};
+            budget_config = banded_still_config(budget_config);
             spdlog::info("[GCode Viewer] {}: over the triangle cap, banded still with {}-layer "
                          "bands",
                          context_tag, still_bands.band_layers);
@@ -229,10 +232,46 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         built.bytes = geometry->drawn_memory_usage();
         return built;
     };
+    // The tier and band plans size the build from segment-count estimates; the
+    // built triangle count is what the GPU will draw, so it is checked against
+    // the cap. One over it rebuilds once at the deeper band the overshoot asks
+    // for, and a rebuild still over it (or a band past the height limit) is 2D.
+    const auto built_triangles = [&geometry] {
+        return geometry->extrusion_triangle_count + geometry->travel_triangle_count;
+    };
+    const auto verified_band = [&] {
+        return helix::gcode::render_schedule::band_layers_after_build(
+            built_triangles(), max_tris, still_bands.band_layers, file.layer_height_mm);
+    };
     budget_config = budget_mgr.settle_tier(budget_config, moving_budget, build_rung);
+    bool over_cap = false;
+    if (budget_config.tier <= 3 && !(should_cancel && should_cancel())) {
+        const int band = verified_band();
+        if (band != still_bands.band_layers) {
+            spdlog::info("[GCode Viewer] {}: built {} triangles over the {} cap at {}-layer "
+                         "bands; {}",
+                         context_tag, built_triangles(), max_tris, still_bands.band_layers,
+                         band > 0 ? fmt::format("rebuilding at {}-layer bands", band)
+                                  : std::string("no band within the height limit fits"));
+            over_cap = band == 0;
+            if (band > 0) {
+                still_bands.band_layers = band;
+                still_bands.exterior_only = true;
+                budget_config = budget_mgr.settle_tier(banded_still_config(budget_config),
+                                                       moving_budget, build_rung);
+                over_cap = budget_config.tier <= 3 && !(should_cancel && should_cancel()) &&
+                           verified_band() != band;
+            }
+        }
+    }
 
     if (should_cancel && should_cancel()) {
         spdlog::info("[GCode Viewer] {}: build cancelled - discarding geometry", context_tag);
+        return nullptr;
+    }
+    if (over_cap) {
+        spdlog::info("[GCode Viewer] {}: built still over the triangle cap — falling back to 2D",
+                     context_tag);
         return nullptr;
     }
     if (budget_config.tier > 3) {
