@@ -4,7 +4,7 @@
 // release email and the dashboard's compare view all start here. SQL lives in queries.ts.
 
 import { printsByVersion } from "./prints";
-import { executeQuery, releaseWindowQueries, type QueryConfig, type ReleaseWindowQueryKey, type VersionWindow } from "./queries";
+import { AE_RETENTION_DAYS, executeQuery, releaseWindowQueries, type QueryConfig, type ReleaseWindowQueryKey, type VersionWindow } from "./queries";
 import { releaseVerdict, type ReleaseSample, type ReleaseVerdict } from "./release_verdict";
 import { loadReleaseIndex, priorStable, type IndexedRelease, type ReleaseIndex } from "./release_index";
 import { SNAPSHOT_AGES, snapshotKey, type ReleaseSnapshot } from "./release_snapshot";
@@ -20,8 +20,6 @@ export const COMPARE_MAX_AGE_DAYS = 14;
 export const COMPARE_MIN_AGE_DAYS = 1;
 /** The age the compare view opens at: a week says more than the first days and is still early. */
 export const DEFAULT_COMPARE_AGE = 7;
-/** Days Analytics Engine keeps; a baseline window must sit inside them. */
-const AE_RETENTION_DAYS = 90;
 
 export interface ReleaseComparison {
   version: string;

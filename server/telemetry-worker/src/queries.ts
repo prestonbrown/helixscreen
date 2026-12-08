@@ -94,7 +94,7 @@ function runningVersionField(kind: string): string {
 const FILTER_FIELD: Record<FilterKey, (kind: string) => string> = {
   platform: () => "app_platform",
   version: runningVersionField,
-  // Only session and hardware_profile report the detected printer model.
+  // Session, hardware_profile and the usage kinds report the detected printer model.
   model: () => "printer_model",
   board: () => "app_board",
 };
@@ -348,6 +348,7 @@ export const ENDPOINT_DELTA_KINDS = {
   engagement: PANEL_EVENT_KINDS,
   ux: ["panel_usage"],
   features: PANEL_EVENT_KINDS,
+  usage: PANEL_EVENT_KINDS,
   reliability: ["connection_stability"],
   stability: ["connection_stability"],
 } as const satisfies Record<string, readonly string[]>;
@@ -1050,6 +1051,70 @@ export function featuresQueries(days: number, filters?: FilterParams): string[] 
   ];
 }
 
+/** The fields the Usage page can split feature reach by. */
+export const USAGE_SPLITS = { platform: "app_platform", model: "printer_model" } as const;
+export type UsageSplit = keyof typeof USAGE_SPLITS;
+
+/** Rows written in the range ("current") or in the same length of time before it ("previous"). */
+const period = (days: number, which: "current" | "previous") =>
+  `${WRITTEN_AT} ${which === "current" ? ">=" : "<"} NOW() - INTERVAL '${days}' DAY`;
+
+/**
+ * Devices on a client that counts feature actions, by the version (and split value) each ran
+ * last in the period. Such a client reports awake time per panel, so any panel row with
+ * active_sec marks one; a device that never woke the display in the period is not eligible.
+ */
+function eligibleDevices(days: number, which: "current" | "previous", filters?: FilterParams, split?: UsageSplit): string {
+  const col = split ? USAGE_SPLITS[split] : null;
+  const dims = ["panel_name", "app_version", ...(col ? [col] : [])];
+  const src = deltaSource("panel_usage", dims, days * 2, filters);
+  const inner = `SELECT device_id, argMax(app_version, ${WRITTEN_AT}) as version${col ? `, argMax(${col}, ${WRITTEN_AT}) as grp` : ""} FROM (${src}) WHERE active_sec > 0 AND ${period(days, which)} GROUP BY device_id`;
+  return `SELECT version${col ? ", grp" : ""}, count(DISTINCT device_id) as devices FROM (${inner}) GROUP BY version${col ? ", grp" : ""}`;
+}
+
+/** Devices and uses per feature action key in the period, optionally per split value. */
+function actionUse(days: number, which: "current" | "previous", filters?: FilterParams, split?: UsageSplit): string {
+  const col = split ? USAGE_SPLITS[split] : null;
+  const src = deltaSource("feature_action", ["action", ...(col ? [col] : [])], days * 2, filters);
+  const grp = col ? `, ${col} as grp` : "";
+  return `SELECT action${grp}, count(DISTINCT device_id) as devices, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as uses FROM (${src}) WHERE action != '' AND ${metricAlias("count")} > 0 AND ${period(days, which)} GROUP BY action${col ? ", grp" : ""}`;
+}
+
+/**
+ * The Usage page's feature queries: each action's devices and uses now and in the period
+ * before, the devices eligible to use it then and now, dialog opens, and, with a split, the
+ * current devices and eligible devices per split value.
+ */
+export function usageFeatureQueries(days: number, filters?: FilterParams, split?: UsageSplit): string[] {
+  return [
+    // 0, 1: action use, current and previous
+    actionUse(days, "current", filters),
+    actionUse(days, "previous", filters),
+    // 2, 3: eligible devices by version, current and previous
+    eligibleDevices(days, "current", filters),
+    eligibleDevices(days, "previous", filters),
+    // 4: dialog opens and the devices that opened each
+    `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`,
+    // 5, 6: with a split, action use and eligible devices per split value
+    ...(split ? [actionUse(days, "current", filters, split), eligibleDevices(days, "current", filters, split)] : []),
+  ];
+}
+
+/**
+ * Awake time by screen: each main panel with nothing on top, each overlay on top, with the
+ * devices that showed it; the idle and reported seconds over every window; and the devices
+ * on a delta-era client.
+ */
+export function usageTimeQueries(days: number, filters?: FilterParams): string[] {
+  const panels = deltaSource("panel_usage", ["panel_name"], days, filters);
+  return [
+    `SELECT panel_name as screen, ${wSum("active_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${panels}) WHERE panel_name != '' AND active_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
+    `SELECT overlay_name as screen, ${wSum("time_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' AND time_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
+    `SELECT ${wSum("screen_idle_sec", DELTA_WEIGHT)} as idle_sec, ${wSum("session_duration_sec", DELTA_WEIGHT)} as window_sec FROM (${deltaSource("panel_usage", [], days, filters)})`,
+    deltaEraDevices(ENDPOINT_DELTA_KINDS.usage, days, filters),
+  ];
+}
+
 export function uxInsightsQueries(days: number, filters?: FilterParams): string[] {
   const dataset = "helixscreen_telemetry";
   const changeF = filterFor("settings_change", filters);
@@ -1172,7 +1237,7 @@ export function releasePrintsSql(when: string, versions?: string[], filters?: Fi
 }
 
 /** Analytics Engine keeps 90 days of rows. */
-const AE_RETENTION_DAYS = 90;
+export const AE_RETENTION_DAYS = 90;
 
 /**
  * Each device's latest session printer model and version before a window

@@ -1835,6 +1835,70 @@ describe("Dashboard endpoints", () => {
     });
   });
 
+  describe("usage endpoints", () => {
+    const at = (days: number, op: string, tail: string) => `${op} NOW() - INTERVAL '${days}' DAY GROUP BY ${tail}`;
+
+    it("reports feature reach among eligible devices against the period before, with funnels and dialogs", async () => {
+      mockBySql([
+        [at(30, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }, { action: "coach_result_saved", devices: 4, uses: 4 }]],
+        [at(30, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
+        [at(30, ">=", "device_id"), [{ version: "1.2.0", devices: 40 }, { version: "1.1.4", devices: 10 }]],
+        [at(30, "<", "device_id"), [{ version: "1.2.0", devices: 25 }]],
+        ["as opens", [{ modal: "job_queue_modal", opens: 3, devices: 1 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?range=30d");
+      expect(data.eligible).toBe(50);
+      expect(data.delta_era_devices).toBe(50);
+      expect(data.features.find((f: { key: string }) => f.key === "coach_run_started")).toMatchObject({ reach: 0.2, prev_reach: 0.2, uses_per_device: 3 });
+      expect(data.funnels.find((f: { id: string }) => f.id === "coach").steps.map((s: { of_first: number }) => s.of_first)).toEqual([1, 0, 0.4]);
+      expect(data.modal_opens).toEqual([{ modal: "job_queue_modal", opens: 3, devices: 1 }]);
+      expect(data.split).toBeNull();
+    });
+
+    it("compares nothing when the period before the range is past the data kept", async () => {
+      mockBySql([
+        [at(90, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }]],
+        [at(90, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
+        [at(90, ">=", "device_id"), [{ version: "1.2.0", devices: 40 }]],
+        [at(90, "<", "device_id"), [{ version: "1.2.0", devices: 25 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?range=90d");
+      expect(data.features[0]).toMatchObject({ reach: 0.25, prev_reach: null });
+    });
+
+    it("splits reach by model when asked, reading the model column", async () => {
+      mockBySql([
+        ["GROUP BY action, grp", [{ action: "pa_tower_started", grp: "Voron 2.4", devices: 3, uses: 3 }]],
+        ["GROUP BY version, grp", [{ version: "1.2.0", grp: "Voron 2.4", devices: 12 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?split=model");
+      expect(data.split).toEqual({ by: "model", groups: [{ name: "Voron 2.4", eligible: 12 }], devices: { pa_tower_started: { "Voron 2.4": 3 } } });
+      const sqls = mockExecuteQuery.mock.calls.map((c) => String(c[1]));
+      expect(sqls).toHaveLength(7);
+      expect(sqls.filter((s) => s.includes("as grp")).every((s) => s.includes("printer_model") || s.includes("blob15"))).toBe(true);
+    });
+
+    it("refuses an unknown split before any query", async () => {
+      const res = await worker.fetch(dashboardRequest("/v1/dashboard/usage/features?split=board"), env);
+      expect(res.status).toBe(400);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+
+    it("reports time shares by screen, idle and unattributed", async () => {
+      mockBySql([
+        ["as delta_era_devices", [{ delta_era_devices: 3 }]],
+        ["active_sec > 0 GROUP BY screen", [{ screen: "home", awake_sec: 500, devices: 3 }]],
+        ["time_sec > 0 GROUP BY screen", [{ screen: "camera", awake_sec: 100, devices: 1 }]],
+        ["as idle_sec", [{ idle_sec: 300, window_sec: 1000 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/time");
+      expect(data.delta_era_devices).toBe(3);
+      expect(data.screens.map((s: { screen: string; share: number }) => [s.screen, s.share])).toEqual([["home", 0.5], ["camera", 0.1]]);
+      expect(data.idle_share).toBe(0.3);
+      expect(data.unattributed_share).toBeCloseTo(0.1);
+    });
+  });
+
   describe("a filter the delta kinds do not carry", () => {
     const ENDPOINTS = ["engagement", "ux", "features", "reliability", "stability"];
 

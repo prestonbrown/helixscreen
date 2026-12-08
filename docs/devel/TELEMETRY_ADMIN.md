@@ -509,8 +509,10 @@ Content-Type: application/json
 | `/v1/dashboard/releases?versions=v0.9.18,v0.9.19` | GET | Per-version comparison |
 | `/v1/dashboard/{crash-list,memory,memory-warnings,hardware,performance}` | GET | The remaining sections' data |
 | `/v1/dashboard/{engagement,reliability,stability,ux,features}` | GET | Delta-era data: return `delta_era_devices` and `filter_not_applicable`, and `null` values while no schema-3 device has reported. `stability` also returns `crash_clusters` and `errors_by_version` |
+| `/v1/dashboard/usage/features?split=platform\|model` | GET | Each counted feature action's devices, uses and reach among eligible devices (on a client that counts actions, at or past the key's `since`), against the same length of time before the range (`prev_reach`, `null` when that period is older than 90 days); catalog features nobody used; funnel steps; dialog opens; with `split`, devices per action for the 8 split values with the most eligible devices. Catalog: `server/telemetry-worker/src/usage_catalog.ts` |
+| `/v1/dashboard/usage/time` | GET | Shares of all reported time by screen (panels with nothing on top, overlays on top), idle, and awake time no screen claimed; they sum to 1 |
 | `/v1/dashboard/health` | GET | Health tab: this week against last week (`cur` and `prev`), release scorecards, error codes, crash clusters, data health |
-| `/v1/dashboard/ops` | The loop's sent alerts and release emails from `loop/state.json`; no query |
+| `/v1/dashboard/ops` | GET | The loop's sent alerts and release emails from `loop/state.json`; no query |
 | `/v1/dashboard/releases/index` | GET | The stored release index (`releases/index.json`): every published release with its date and prerelease flag; `null` before the first refresh |
 | `/v1/dashboard/releases/compare?a=&b=&age=` | GET | Release `a` against `b` at `age` days since each release (`compareView` in `server/telemetry-worker/src/release_sample.ts`); both must be in the index and `age` one of 1, 3, 7, 14, else 400. Ignores the fleet filters |
 | `/v1/dashboard/reports`, `/v1/dashboard/reports/<YYYY-Www>` | GET | The stored weekly reports: the list, and one week |
@@ -728,8 +730,9 @@ token (or a staging worker). A failure shows as a 502 on that endpoint.
 10. `HAVING total > 0 AND dropped / total > 0.05` where both are weighted-sum aliases (performance query 5).
 11. `double9 >= 3` on rows that never wrote double9, and reads of blob13-15 on rows written with 12 blobs: expect 0 / `''`, not an error or a NULL that breaks `!= ''`.
 12. `server/telemetry-worker/scripts/smoke.ts` (see [Smoke test](#smoke-test)): every dashboard endpoint across ranges and filters returns 200.
-13. Ingest round trip with a throwaway device id: post one schema-3 `panel_usage` and `connection_stability`, then read back `blob13, double9, double10` for that device; post the same batch again and confirm the engagement numbers for that device do not double. This writes two test rows into production AE; use staging if that is not acceptable.
-14. Deploy worker and dashboard Pages together (see above); `/health` `git_sha` matches.
+13. Usage queries: `argMax(blob2, written_at)` over a `deltaSource` subquery inside a per-device subquery, and `written_at < NOW() - INTERVAL 'N' DAY` on its alias (`usage/features`).
+14. Ingest round trip with a throwaway device id: post one schema-3 `panel_usage` and `connection_stability`, then read back `blob13, double9, double10` for that device; post the same batch again and confirm the engagement numbers for that device do not double. This writes two test rows into production AE; use staging if that is not acceptable.
+15. Deploy worker and dashboard Pages together (see above); `/health` `git_sha` matches.
 
 After the deploy, once a full UTC day has been written, run `server/telemetry-worker/scripts/reconcile.ts` for
 yesterday's UTC date and confirm expected and AE counts agree per kind.
