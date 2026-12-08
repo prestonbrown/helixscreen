@@ -14,6 +14,7 @@
 #include "asleep_status_wiring.h"
 #include "asset_manager.h"
 #include "board_identity.h"
+#include "chamber_light_sleep_wiring.h"
 #include "cjk_filename_glyphs.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
@@ -215,6 +216,7 @@ bool Application::init_display() {
 #endif
 
     helix::wire_asleep_status(*m_display, [this] { return m_session.moonraker().get(); });
+    helix::wire_chamber_light_sleep(*m_display);
     // Turning spools in the unit art stop while the panel is dark and resume on wake.
     m_display->register_sleep_callback(
         [](bool sleeping) { helix::ui::unit_art_set_display_asleep(sleeping); });

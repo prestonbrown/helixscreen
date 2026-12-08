@@ -74,6 +74,22 @@
                             label="Sleep While Printing" icon="sleep"
                             description="Allow display to sleep during active prints"
                             subject="settings_sleep_while_printing" callback="on_sleep_while_printing_changed"/>
+        <!-- Chamber light follows the screen's sleep. Hidden on a printer with no chamber light. -->
+        <setting_toggle_row name="row_chamber_light_sleep"
+                            label="Light Off With Screen" icon="lightbulb_on_50"
+                            description="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."
+                            subject="settings_chamber_light_sleep" callback="on_chamber_light_sleep_changed">
+          <bind_flag_if_eq subject="led_controllable" flag="hidden" ref_value="0"/>
+        </setting_toggle_row>
+        <setting_dropdown_row name="row_chamber_light_sleep_delay"
+                              label="Light Off Delay" icon="clock"
+                              description="How long after the screen sleeps the light goes off"
+                              options="1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
+                              options_tag="1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
+                              bind_selected="settings_chamber_light_sleep_delay"
+                              callback="on_chamber_light_sleep_delay_changed">
+          <bind_flag_if cond="settings_chamber_light_sleep eq 0 or led_controllable eq 0" flag="hidden"/>
+        </setting_dropdown_row>
         <!-- Info Note -->
         <info_note icon="info"
                    text="Touch screen to wake from sleep" style_pad_left="#space_lg" style_pad_right="#space_lg"/>

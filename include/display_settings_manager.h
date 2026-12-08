@@ -183,6 +183,23 @@ class DisplaySettingsManager {
         settings_.set(Key::ScreensaverClockFace, std::clamp(face, 0, 5));
     }
 
+    /// Whether the chamber light goes off a while after the screen sleeps on an idle printer
+    /// and comes back when the screen wakes.
+    bool get_chamber_light_sleep() const {
+        return settings_.get_bool(Key::ChamberLightSleep);
+    }
+    void set_chamber_light_sleep(bool enabled) {
+        settings_.set(Key::ChamberLightSleep, enabled);
+    }
+
+    /// That delay, as an index into led::kChamberLightSleepDelaysSec.
+    int get_chamber_light_sleep_delay_index() const {
+        return std::clamp(settings_.get(Key::ChamberLightSleepDelay), 0, 4);
+    }
+    void set_chamber_light_sleep_delay_index(int index) {
+        settings_.set(Key::ChamberLightSleepDelay, std::clamp(index, 0, 4));
+    }
+
     // =========================================================================
     // UI PREFERENCES
     // =========================================================================
@@ -580,6 +597,12 @@ class DisplaySettingsManager {
     lv_subject_t* subject_sleep_while_printing() {
         return settings_.subject(Key::SleepWhilePrinting);
     }
+    lv_subject_t* subject_chamber_light_sleep() {
+        return settings_.subject(Key::ChamberLightSleep);
+    }
+    lv_subject_t* subject_chamber_light_sleep_delay() {
+        return settings_.subject(Key::ChamberLightSleepDelay);
+    }
     lv_subject_t* subject_screensaver_print_progress() {
         return settings_.subject(Key::ScreensaverPrintProgress);
     }
@@ -747,6 +770,8 @@ class DisplaySettingsManager {
         TempUnit,
         DateFormat,
         ScreensaverClockFace,
+        ChamberLightSleep,
+        ChamberLightSleepDelay,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
