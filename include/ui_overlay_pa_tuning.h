@@ -281,6 +281,8 @@ class PaTuningOverlay : public OverlayBase {
     /// Confirm-dialog options whose callbacks die with this object.
     ConfirmOptions owned_confirm();
     void begin_upload();
+    /// Uploads the finished tower file and starts it.
+    void upload_tower(const std::string& gcode);
     /// Fail the start when the filament system refuses to heat the nozzle.
     bool refuse_blocked_nozzle();
     /// Fail the start on a nonlinear model: a bare ADVANCE= would replace only part
@@ -346,6 +348,8 @@ class PaTuningOverlay : public OverlayBase {
 
     IMoonrakerAPI* api_ = nullptr;
     Stage stage_ = SETUP;
+    /// Counts test-file builds, so a thumbnail finishing for an older one uploads nothing.
+    unsigned upload_run_ = 0;
     helix::pa::TuningSession session_;
 
     HeadPicker heads_;

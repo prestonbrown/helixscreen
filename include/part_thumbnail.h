@@ -15,6 +15,7 @@
 #include "state/part_shape.h"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -58,5 +59,11 @@ std::string insert_after_header(const std::string& gcode, const std::string& blo
 /// when the filament's is unknown.
 std::string with_thumbnails(const std::string& gcode, const std::vector<Box>& boxes,
                             std::optional<uint32_t> rgb);
+
+/// with_thumbnails() on a worker of the fast HTTP pool, so the render stays
+/// off the UI thread; @p done receives the file on that worker. Runs inline
+/// when the pool is not running. Main thread only.
+void with_thumbnails_async(std::string gcode, std::vector<Box> boxes, std::optional<uint32_t> rgb,
+                           std::function<void(std::string)> done);
 
 } // namespace helix::thumbs

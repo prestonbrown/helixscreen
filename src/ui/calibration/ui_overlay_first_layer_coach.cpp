@@ -419,10 +419,21 @@ void FirstLayerCoachOverlay::begin_upload() {
     refresh_map();
     refresh_running();
 
-    const auto spool = helix::get_material_for_tool(params.tool);
-    const std::string gcode = helix::thumbs::with_thumbnails(
+    // The thumbnail renders off the UI thread; the upload starts once it is in
+    // the file, unless this run was given up or replaced meanwhile.
+    const unsigned run = ++upload_run_;
+    helix::thumbs::with_thumbnails_async(
         helix::coach::generate_gcode(params, *layout), helix::coach::strips_shape(params, *layout),
-        spool ? std::optional<uint32_t>(spool->color_rgb) : std::nullopt);
+        helix::declared_color(helix::get_material_for_tool(params.tool)),
+        object_lifetime_.bg_cb("FirstLayerCoachOverlay::thumbnailed",
+                               [this, start, run](const std::string& gcode) {
+                                   if (stage_ == STARTING && run == upload_run_) {
+                                       upload_test_file(gcode, start);
+                                   }
+                               }));
+}
+
+void FirstLayerCoachOverlay::upload_test_file(const std::string& gcode, int start) {
     const std::string file = helix::coach::upload_filename();
     spdlog::info("[{}] Uploading {} ({} bytes): {} strips from {} um, step {} um", get_name(), file,
                  gcode.size(), run_pass_.relative_microns.size(), start, run_pass_.step_microns);
