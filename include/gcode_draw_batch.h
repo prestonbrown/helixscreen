@@ -72,6 +72,11 @@ class BoundedDrawBatch {
         submitted_ = 0;
     }
 
+    /// Flushes issued since construction, for timing logs.
+    size_t flushes() const {
+        return flushes_;
+    }
+
     template <typename Draw, typename Flush>
     void draw(size_t first, size_t count, Draw&& draw_fn, Flush&& flush_fn) {
         if (!enabled_) {
@@ -85,6 +90,7 @@ class BoundedDrawBatch {
             submitted_ += n;
             if (flush_every_ != 0 && submitted_ >= flush_every_) {
                 flush_fn();
+                ++flushes_;
                 submitted_ = 0;
             }
         });
@@ -95,6 +101,7 @@ class BoundedDrawBatch {
     size_t flush_every_ = kFlushEveryVertices;
     bool enabled_ = true;
     size_t submitted_ = 0;
+    size_t flushes_ = 0;
 };
 
 } // namespace gcode

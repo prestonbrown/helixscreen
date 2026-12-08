@@ -731,6 +731,7 @@ class GCodeGLESRenderer {
         int solid_end_limit = -1; ///< an Extend never runs past the job's last drawn layer
         int slices = 0;
         float max_slice_ms = 0.0f;
+        size_t flushes_at_start = 0; ///< draw_batch_.flushes() when the job started
         std::chrono::steady_clock::time_point started;
     };
     RefineJob job_;

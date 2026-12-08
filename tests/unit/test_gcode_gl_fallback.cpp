@@ -178,6 +178,7 @@ TEST_CASE("BoundedDrawBatch draws in chunks and flushes every N submitted vertic
         batch.draw(0, 45, draw, flush);   // 30, 15
         batch.draw(100, 45, draw, flush); // 30 -> 75 >= 60 flush, then 15
         REQUIRE(calls == std::vector<DrawChunk>{{0, 30}, {30, 15}, {100, 30}, {0, 0}, {130, 15}});
+        REQUIRE(batch.flushes() == 1);
     }
     SECTION("reset starts a new batch") {
         batch.draw(0, 45, draw, flush);
