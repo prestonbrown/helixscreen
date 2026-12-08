@@ -54,6 +54,7 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
 
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_.id);
     glViewport(0, 0, render_w, render_h);
+    draw_batch_.reset();
 
     if (clear) {
         // Transparent clear: the image composites over the same gradient canvas
@@ -220,6 +221,15 @@ bool GCodeGLESRenderer::render_moving(const ParsedGCodeFile& gcode, const GCodeC
     return moving_frame_valid_;
 }
 
+void GCodeGLESRenderer::draw_triangles(size_t first, size_t count) {
+    draw_batch_.draw(
+        first, count,
+        [](size_t f, size_t n) {
+            glDrawArrays(GL_TRIANGLES, static_cast<GLint>(f), static_cast<GLsizei>(n));
+        },
+        [] { glFlush(); });
+}
+
 int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_start,
                                    int layer_end, float color_scale, float alpha, int stride,
                                    size_t max_triangles) {
@@ -266,7 +276,7 @@ int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_
                                   reinterpret_cast<void*>(PackedVertex::color_offset()));
         }
 
-        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(lv.vertex_count));
+        draw_triangles(0, lv.vertex_count);
         triangles_rendered_ += lv.vertex_count / 3;
         submitted += lv.vertex_count / 3;
         if (submitted >= max_triangles) {
@@ -840,8 +850,7 @@ size_t GCodeGLESRenderer::draw_object_runs(const std::vector<bool>& mask, int la
                 bound = true;
             }
 
-            glDrawArrays(GL_TRIANGLES, static_cast<GLint>(run.vertex_offset),
-                         static_cast<GLsizei>(run.vertex_count));
+            draw_triangles(run.vertex_offset, run.vertex_count);
             ++runs_drawn;
         }
     }

@@ -7,6 +7,7 @@
 
 #include "gcode_camera.h"
 #include "gcode_color_palette.h"
+#include "gcode_draw_batch.h"
 #include "gcode_geometry_builder.h"
 #include "gcode_ghost_mode.h"
 #include "gcode_parser.h"
@@ -383,6 +384,9 @@ class GCodeGLESRenderer {
     /// nicety), no job. Returns true when `out` holds the frame.
     bool render_moving(const ParsedGCodeFile& gcode, const GCodeCamera& camera, int widget_w,
                        int widget_h, RenderFrame& out);
+    /// Draws vertices [first, first + count) of the bound buffer as GL_TRIANGLES, split
+    /// and flushed per draw_batch_.
+    void draw_triangles(size_t first, size_t count);
     /// Draws layers [layer_start, layer_end] at `stride`, stopping once `max_triangles`
     /// have been submitted. Returns the next layer that was not drawn (layer_end + 1
     /// when finished).
@@ -538,6 +542,7 @@ class GCodeGLESRenderer {
 
     // ====== GPU crash fallback (issues #966 / #1084 / #1085) ======
     bool gpu_checked_ = false;       // GL_RENDERER denylist evaluated once per session
+    BoundedDrawBatch draw_batch_;    // Worker thread: splits triangle draws per gl_draw_bounds()
     bool gpu_guard_armed_ = false;   // Crash-loop guard file written before first GPU draw
     bool gpu_guard_cleared_ = false; // Guard file removed after first successful frame
 

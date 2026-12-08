@@ -176,9 +176,9 @@ succeeding into llvmpipe - is worse than failing, because every pixel is still
 rasterized by the CPU and the handoff to a GPU that is not there costs extra on
 top. `gl_renderer_is_software()` in `include/gcode_gl_fallback.h` is the
 predicate. It is deliberately a different question from
-`gl_renderer_is_denylisted()` beside it: that one names hardware whose driver
-faults during 3D draws, and Panfrost is on it while still presenting through
-EGL correctly.
+`gl_renderer_is_refused()` beside it: that one names drivers that fault during
+3D draws (Panfrost before Mesa 24.2, with its draws unbounded), and such a
+Panfrost still presents through EGL correctly.
 
 **Verifying the binary is the one you think it is.** A build whose link misses
 the EGL objects produces something that runs fine and presents through dumb
