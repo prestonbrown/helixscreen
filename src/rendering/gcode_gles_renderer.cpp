@@ -48,7 +48,7 @@ static const char* kVertexShaderDecls = R"(
     attribute vec2 a_normal;
 
     varying vec3 v_normal;
-    varying vec3 v_position;
+    varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
 )";
@@ -82,7 +82,12 @@ static const char* kVertexShaderMain = R"(
             normal = normalize(vec3(normal.x, normal.y, 0.0));
         }
         v_normal = normalize(u_normal_matrix * normal);
-        v_position = (u_model_view * vec4(a_position, 1.0)).xyz;
+        // The direction to the eye is normalized here, at the vertex stage's
+        // high precision. The eye sits hundreds of mm from the model, and a
+        // squared length that size overflows a mediump (fp16) fragment
+        // normalize to zero: every wall would then read as edge-on and take
+        // the full rim light.
+        v_view_dir = normalize(-(u_model_view * vec4(a_position, 1.0)).xyz);
         v_base_color = mix(u_base_color.rgb, a_color.rgb, u_use_vertex_color) * u_color_scale;
         v_outer_wall = a_color.a;
     }
@@ -91,7 +96,7 @@ static const char* kVertexShaderMain = R"(
 static const char* kFragmentShaderSource = R"(
     precision mediump float;
     varying vec3 v_normal;
-    varying vec3 v_position;
+    varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
 
@@ -107,7 +112,7 @@ static const char* kFragmentShaderSource = R"(
 
     void main() {
         vec3 n = normalize(v_normal);
-        vec3 view_dir = normalize(-v_position);
+        vec3 view_dir = normalize(v_view_dir);
 
         // Diffuse from two lights
         vec3 diffuse = u_ambient;
