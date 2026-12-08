@@ -30,6 +30,7 @@
 #include "runtime_config.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
+#include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temperature_sensor_manager.h"
@@ -402,6 +403,20 @@ bool widget_hardware_gated(const PanelWidgetDef& def) {
     return gate && lv_subject_get_int(gate) == 0;
 }
 
+bool widget_hidden_when_native(const PanelWidgetDef& def) {
+    return def.hidden_when_native &&
+           standalone_dryer::StandaloneDryerRegistry::instance().handled_natively(
+               def.hidden_when_native);
+}
+
+namespace {
+/// A saved entry whose widget the app now provides natively: kept in the layout, not drawn.
+bool entry_hidden_when_native(const PanelWidgetEntry& entry) {
+    const auto* def = find_widget_def(entry.id);
+    return def && widget_hidden_when_native(*def);
+}
+} // namespace
+
 void PanelWidgetManager::notify_config_changed(const std::string& panel_id) {
     // Invalidate the cached PanelWidgetConfig so the next access reloads from disk.
     // Callers that mutate panel_widgets/<panel_id> directly via Config (rather
@@ -731,7 +746,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         }
         enabled_widgets.clear();
         for (const auto& entry : widget_config.page_entries(page_index)) {
-            if (!entry.enabled) {
+            if (!entry.enabled || entry_hidden_when_native(entry)) {
                 continue;
             }
             if (auto slot = resolve_slot(panel_id, entry, reuse)) {
@@ -1538,7 +1553,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
 
         std::vector<CardFootprint> footprints;
         for (const auto& entry : widget_config.page_entries(page_index)) {
-            if (!entry.is_placed()) {
+            if (!entry.is_placed() || entry_hidden_when_native(entry)) {
                 continue;
             }
             // Prefer where the widget actually landed; fall back to the authored
@@ -2001,7 +2016,7 @@ std::vector<std::string> PanelWidgetManager::compute_visible_widget_ids(const st
     std::vector<std::string> ids;
 
     for (const auto& entry : widget_config.page_entries(page_index)) {
-        if (!entry.enabled) {
+        if (!entry.enabled || entry_hidden_when_native(entry)) {
             continue;
         }
         // Include gate status in the ID so rebuild detects gated→ungated transitions
