@@ -15,10 +15,10 @@
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
 #include "screen_hide_hold.h"
+#include "system/telemetry_manager.h"
 
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
-#include "system/telemetry_manager.h"
 #endif
 
 #include <spdlog/spdlog.h>
