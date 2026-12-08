@@ -103,6 +103,7 @@ describe("POINT_KINDS table", () => {
           "app_platform": "blob4",
           "app_version": "blob2",
           "backtrace_depth": "double3",
+          "crash_frame": "blob9",
           "device_id": "blob1",
           "fault_addr": "blob7",
           "fault_code_name": "blob6",

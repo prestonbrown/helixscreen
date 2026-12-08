@@ -562,6 +562,8 @@ const KINDS: PointKind[] = [
     blob(6, "fault_code_name"),
     blob(7, "fault_addr"),
     blob(8, "app_board", appBoard),
+    // The first in-binary backtrace frame's offset from load_base; "" when none.
+    blob(9, "crash_frame"),
     dbl(1, "uptime_sec"),
     dbl(2, "signal", firstOf(flat("signal"), flat("signal_number"))),
     dbl(3, "backtrace_depth", crashBacktraceDepth),

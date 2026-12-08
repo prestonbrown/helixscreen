@@ -120,6 +120,7 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 | `fault_code_name` | string | That code's name (e.g., `"SEGV_MAPERR"`) |
 | `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | string | The program counter, stack pointer, return address and frame pointer at the crash, as hexadecimal addresses |
 | `load_base` | string | The address HelixScreen's program was loaded at, so the other addresses can be matched to its code |
+| `crash_frame` | string | The first stack frame inside HelixScreen's program, as a hexadecimal distance from `load_base`: a position in the program file, never a memory address or a path. Empty when no frame is inside the program |
 | `memory_map` | array of strings | The program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges. Each path is cut to the file name (e.g., `helix-screen`, `libc.so.6`) before sending, so no folder or account name leaves your device |
 | `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 

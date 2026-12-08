@@ -760,7 +760,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 |-------|-------------|------------|
 | `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this process, else the last run's, kept in `/display/gl_identity`, with `gl_identity_prior_run`: true), host.board_model, host.soc, host.gpu_driver |
 | `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used |
-| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth |
+| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth, crash_frame (first in-binary frame's offset from load_base, "" when none) |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
 | `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb, print_state, malloc_arena_kb, malloc_uordblks_kb, malloc_fordblks_kb, malloc_hblks, malloc_hblkhd_kb, conn_state, conn_state_sec, klippy_state, display_sleep, display_sleep_sec, fd_count, thread_count |

@@ -1584,6 +1584,37 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Crash event: app_board is the resolved b
     CHECK(event["app_platform"] == helix::platform::current_key());
 }
 
+TEST_CASE_METHOD(
+    TelemetryTestFixture,
+    "Crash event: crash_frame is the first in-binary frame's offset from the load base",
+    "[telemetry][crash][crash_frame]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    const std::string head = "signal:11\nname:SIGSEGV\nversion:0.14.0\nload_base:0x55500000\n";
+    auto frame_of = [&](const std::string& rest) {
+        tm.clear_queue();
+        write_file("crash.txt", head + rest);
+        tm.check_previous_crash();
+        REQUIRE(tm.queue_size() == 1);
+        const auto event = tm.get_queue_snapshot()[0];
+        REQUIRE(event.contains("crash_frame"));
+        return event["crash_frame"].get<std::string>();
+    };
+
+    // A libc frame first: the first frame inside the binary's text range is the one sent.
+    CHECK(frame_of("text_start:0x55501000\ntext_end:0x55600000\n"
+                   "bt:0x7f0000001234\nbt:0x55512ab0\nbt:0x55513000\n") == "0x12ab0");
+    // Without a text range, the binary's executable mapping bounds it; a library's does not.
+    CHECK(frame_of(
+              "bt:0x7f0000001234\nbt:0x55500400\n"
+              "map:7f0000000000-7f0000100000 r-xp 00000000 00:00 0 /usr/lib/libc.so.6\n"
+              "map:55500000-55600000 r-xp 00000000 00:00 0 /opt/helixscreen/bin/helix-screen\n") ==
+          "0x400");
+    // No frame inside the binary, or no way to tell where it is: empty.
+    CHECK(frame_of("text_start:0x55501000\ntext_end:0x55600000\nbt:0x7f0000001234\n") == "");
+    CHECK(frame_of("bt:0x55512ab0\n") == "");
+}
+
 // ============================================================================
 // Bundle-Consent Crash Reporting [telemetry][crash][consent]
 //

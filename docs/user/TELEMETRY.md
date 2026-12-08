@@ -94,6 +94,7 @@ Recorded automatically when HelixScreen crashes. Picked up on the next startup. 
 | `fault_code_name` | That code's name | `"SEGV_MAPERR"` |
 | `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | Program counter, stack pointer, return address and frame pointer at the crash (hex addresses) | `"0x401000"` |
 | `load_base` | Address HelixScreen's program was loaded at, so the other addresses can be matched to its code | `"0x400000"` |
+| `crash_frame` | Where in HelixScreen's own code the crash happened: the first stack frame inside the program, as a distance from `load_base` (hex). Empty when no frame is inside the program. It is a position in the program file, not a memory address | `"0x1a2b3c"` |
 | `memory_map` | The program files mapped into HelixScreen's own process (HelixScreen and its system libraries) with their address ranges. Each path is cut to the file name before sending, so no folder or account name leaves your device | `["00400000-00500000 r-xp ... helix-screen"]` |
 | `extra_registers` | The processor registers that hold a function's saved state, in hex. Registers that pass data between functions are never sent, since they can hold part of a filename or other text at a crash | `{"x19": "0x7ffc0100"}` |
 

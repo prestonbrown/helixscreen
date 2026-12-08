@@ -79,6 +79,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iomanip>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string_view>
@@ -1740,6 +1741,90 @@ std::string strip_map_directory(const std::string& line) {
     return line.substr(0, path_start) + line.substr(last_slash + 1);
 }
 
+/// A whole "0x..." hex string as a number; nullopt for anything else.
+std::optional<uint64_t> parse_hex_address(std::string_view text) {
+    if (text.size() < 3 || text.size() > 18 || text[0] != '0' ||
+        (text[1] != 'x' && text[1] != 'X')) {
+        return std::nullopt;
+    }
+    uint64_t value = 0;
+    for (char c : text.substr(2)) {
+        int digit = 0;
+        if (c >= '0' && c <= '9') {
+            digit = c - '0';
+        } else if (c >= 'a' && c <= 'f') {
+            digit = c - 'a' + 10;
+        } else if (c >= 'A' && c <= 'F') {
+            digit = c - 'A' + 10;
+        } else {
+            return std::nullopt;
+        }
+        value = (value << 4) | static_cast<uint64_t>(digit);
+    }
+    return value;
+}
+
+std::optional<uint64_t> hex_member(const json& data, const char* key) {
+    const std::string text = helix::json_util::safe_string(data, key);
+    return parse_hex_address(text);
+}
+
+/// The [start, end) addresses of the helix-screen binary's code: the text range
+/// the crash handler wrote, or else the binary's executable mapping.
+std::optional<std::pair<uint64_t, uint64_t>> binary_code_range(const json& crash_data) {
+    const auto start = hex_member(crash_data, "text_start");
+    const auto end = hex_member(crash_data, "text_end");
+    if (start && end && *start < *end) {
+        return std::make_pair(*start, *end);
+    }
+    const json* maps = helix::json_util::find_array(crash_data, "memory_map");
+    if (maps == nullptr) {
+        return std::nullopt;
+    }
+    for (const auto& line : *maps) {
+        if (!line.is_string()) {
+            continue;
+        }
+        const auto& text = line.get_ref<const std::string&>();
+        const size_t slash = text.rfind('/');
+        const size_t dash = text.find('-');
+        const size_t space = text.find(' ');
+        if (slash == std::string::npos || dash == std::string::npos || space == std::string::npos ||
+            dash > space || text.compare(slash + 1, std::string::npos, "helix-screen") != 0 ||
+            text.find(" r-xp ") == std::string::npos) {
+            continue;
+        }
+        const auto lo = parse_hex_address("0x" + text.substr(0, dash));
+        const auto hi = parse_hex_address("0x" + text.substr(dash + 1, space - dash - 1));
+        if (lo && hi && *lo < *hi) {
+            return std::make_pair(*lo, *hi);
+        }
+    }
+    return std::nullopt;
+}
+
+/// The first backtrace frame inside the helix-screen binary, as "0x..." offset
+/// from its load base: stable for one build across devices and ASLR. "" when no
+/// frame falls inside the binary or the load base is unknown.
+std::string crash_frame_offset(const json& crash_data) {
+    const auto base = hex_member(crash_data, "load_base");
+    const auto range = binary_code_range(crash_data);
+    const json* frames = helix::json_util::find_array(crash_data, "backtrace");
+    if (!base || !range || frames == nullptr) {
+        return "";
+    }
+    for (const auto& frame : *frames) {
+        if (!frame.is_string()) {
+            continue;
+        }
+        const auto addr = parse_hex_address(frame.get_ref<const std::string&>());
+        if (addr && *addr >= range->first && *addr < range->second && *addr >= *base) {
+            return fmt::format("{:#x}", *addr - *base);
+        }
+    }
+    return "";
+}
+
 } // namespace
 
 nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_data) const {
@@ -1764,6 +1849,9 @@ nlohmann::json TelemetryManager::build_crash_event(const nlohmann::json& crash_d
             event[key] = *value;
         }
     }
+    // Only the offset leaves the device, never an absolute address or a path.
+    event["crash_frame"] = crash_frame_offset(crash_data);
+
     // MIPS spells the link register "ra". Forward it under "reg_lr" so the
     // crash worker's Registers table shows the return address alongside PC.
     if (!event.contains("reg_lr")) {
