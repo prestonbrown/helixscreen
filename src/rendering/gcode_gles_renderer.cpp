@@ -129,12 +129,16 @@ static const char* kFragmentShaderSource = R"(
         // signal left is the specular term, which peaks around a quarter
         // intensity. The object reads as a flat silhouette.
         //
-        // Adding light proportional to what the channel has left (1 - base)
-        // gives a dark filament the range it lacks while a light one, having
-        // almost no headroom, is left essentially as it was.
+        // Adding white light in proportion to the headroom (1 - the brightest
+        // channel) gives a dark filament the range it lacks while a light or
+        // saturated one is left essentially as it was. The headroom is one
+        // number, not one per channel: per-channel light is the complement of
+        // the filament's hue (cyan on red, red on teal), so a saturated part's
+        // shaded side and silhouette would turn another color.
         float lit = clamp((diffuse.r + diffuse.g + diffuse.b) / 3.0, 0.0, 1.0);
-        vec3 headroom = vec3(1.0) - v_base_color;
-        vec3 lift = headroom * lit * u_lift_strength;
+        float headroom =
+            1.0 - max(max(v_base_color.r, v_base_color.g), v_base_color.b);
+        vec3 lift = vec3(headroom * lit * u_lift_strength);
 
         // Rim light on outer walls: a glow where the wall turns away from the
         // viewer, which outlines a dark part against the backdrop while its
@@ -143,7 +147,7 @@ static const char* kFragmentShaderSource = R"(
         float facing = max(dot(n, view_dir), 0.0);
         float rim = pow(1.0 - facing, u_rim_power) * u_rim_strength * v_outer_wall;
 
-        vec3 color = v_base_color * diffuse + lift + headroom * rim +
+        vec3 color = v_base_color * diffuse + lift + vec3(headroom * rim) +
                      vec3(spec * u_specular_intensity);
         gl_FragColor = vec4(color, u_base_alpha);
     }
