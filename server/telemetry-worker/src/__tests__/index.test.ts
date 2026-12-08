@@ -1681,6 +1681,36 @@ describe("Dashboard endpoints", () => {
       expect(data.delta_era_devices).toBe(0);
     });
 
+    it("overview counts growth from the first-seen register unfiltered, and from the window when filtered", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-08T12:00:00Z"), toFake: ["Date"] });
+      try {
+        mockBySql([["as new_devices", [{ first_seen: "2026-12-07", new_devices: 1 }]]]);
+        const devices = { a: ["2026-05-01", "2026-12-07"], b: ["2026-12-07", "2026-12-07"] };
+        await env.TELEMETRY_BUCKET.put("fleet/first_seen.json", JSON.stringify({ since: "2026-09-09", updated: "2026-12-08", devices }));
+        const all = await dashboard("/v1/dashboard/overview?range=7d");
+        expect(all.cumulative_basis).toEqual({ basis: "first_ever", since: "2026-09-09" });
+        expect(all.cumulative_devices[0]).toEqual({ date: "2026-12-01", total: 1 });
+        expect(all.cumulative_devices.at(-2)).toEqual({ date: "2026-12-07", total: 2 });
+        const filtered = await dashboard("/v1/dashboard/overview?range=7d&platform=pi");
+        expect(filtered.cumulative_basis).toEqual({ basis: "window" });
+        expect(filtered.cumulative_devices).toEqual([{ date: "2026-12-07", total: 1 }]);
+      } finally {
+        vi.useRealTimers();
+        await env.TELEMETRY_BUCKET.delete("fleet/first_seen.json");
+      }
+    });
+
+    it("ux ranks the most and least visited panels by visits, not by time", async () => {
+      mockBySql([
+        ["as delta_era_devices", [{ delta_era_devices: 4 }]],
+        ["as total_time_sec", [{ panel: "print_select", total_time_sec: 900 }, { panel: "controls", total_time_sec: 300 }, { panel: "settings", total_time_sec: 10 }]],
+        ["as total_visits", [{ panel: "settings", total_visits: 5, devices: 2 }, { panel: "controls", total_visits: 80, devices: 4 }, { panel: "print_select", total_visits: 20, devices: 4 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/ux");
+      expect(data.most_visited_panel).toBe("controls");
+      expect(data.least_visited_panel).toBe("settings");
+    });
+
     it("reliability's longest outage is null until a schema-3 client reports", async () => {
       mockBySql([
         ["as delta_era_devices", [{ delta_era_devices: 0 }]],
@@ -2809,10 +2839,11 @@ describe("feedback loop wiring", () => {
     it("runs the CDN snapshot, not the loop, on the 02:10 cron", async () => {
       const env = createEnv();
       const settled = await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
-      expect(mockExecuteQuery).not.toHaveBeenCalled();
+      // The one Analytics Engine read is the first-seen register's; no loop query runs.
+      expect(mockExecuteQuery.mock.calls.map((c) => String(c[1]))).toEqual([expect.stringContaining("as first_day")]);
       // The tally purge fulfils; the snapshot's rejection is left visible to Cloudflare, not swallowed.
-      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "rejected"]);
-      expect(String((settled[2] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "rejected"]);
+      expect(String((settled[3] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
     });
 
     it("leaves the release index alone, with one log line, when GitHub is not configured", async () => {

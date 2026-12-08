@@ -37,6 +37,8 @@ export interface OverviewData {
   events_over_time: { date: string; count: number }[]
   daily_active_devices: { date: string; devices: number }[]
   cumulative_devices: { date: string; total: number }[]
+  /** first_ever: devices new to the fleet, from the first-seen register; window: new to the date window. */
+  cumulative_basis: { basis: 'first_ever'; since: string } | { basis: 'window' }
   // Fleet size derived from CDN update-manifest polls. Unlike active_devices,
   // this does not depend on the user having opted into telemetry, so it counts
   // installs the rest of this payload cannot see. `sources` is distinct client

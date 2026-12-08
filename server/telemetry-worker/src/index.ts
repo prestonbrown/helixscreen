@@ -39,8 +39,9 @@ import {
 import { buildDeviceList, buildDevicePage, isDeviceId, type DeviceCountColumn } from "./devices";
 import { releaseRates } from "./health";
 import { fetchHealth } from "./health_source";
-import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, runScheduledLoop } from "./loop/wiring";
+import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, updateFirstSeenScheduled, runScheduledLoop } from "./loop/wiring";
 import { loadReleaseIndex } from "./release_index";
+import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
 import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
@@ -536,10 +537,23 @@ export default {
           }
           const sortedDates = [...newPerDay.keys()].sort();
           let cumulative = 0;
-          const cumulativeGrowth = sortedDates.map((date) => {
+          let growth = sortedDates.map((date) => {
             cumulative += newPerDay.get(date)!;
             return { date, total: cumulative };
           });
+          // Unfiltered, the first-seen register counts devices new to the fleet; the window's
+          // own first sessions count devices new to the window. The register has no
+          // platform, version, model or board, so a filtered view keeps the window count.
+          let growthBasis: { basis: "first_ever"; since: string } | { basis: "window" } = { basis: "window" };
+          if (Object.keys(filters).length === 0) {
+            const register = await loadFirstSeen(r2Store(env.TELEMETRY_BUCKET));
+            if (register) {
+              const today = new Date().toISOString().slice(0, 10);
+              const from = new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+              growth = cumulativeGrowth(register, from, today);
+              growthBasis = { basis: "first_ever", since: register.since };
+            }
+          }
 
           return json({
             active_devices: devicesData.data?.[0]?.active_devices ?? 0,
@@ -557,7 +571,8 @@ export default {
               date: r.date,
               devices: r.devices,
             })),
-            cumulative_devices: cumulativeGrowth,
+            cumulative_devices: growth,
+            cumulative_basis: growthBasis,
             // Fleet estimate from CDN update-manifest polls. Independent of the
             // opt-in telemetry above, so it sees installs `active_devices`
             // never will. Latest closed day is the headline; the series backs
@@ -1512,9 +1527,10 @@ export default {
 
           const total = totalDevices.data?.[0]?.total_devices ?? 0;
           const cr = changeRate.data?.[0] ?? { total_changes: 0, devices: 0 };
-          const panels = panelTime.data ?? [];
-          const mostVisited = panels[0]?.panel ?? "";
-          const leastVisited = panels.length > 0 ? panels[panels.length - 1].panel : "";
+          // Most and least visited by visits; the time ranking answers a different question.
+          const byVisits = [...(panelVisits.data ?? [])].sort((a, b) => b.total_visits - a.total_visits);
+          const mostVisited = byVisits[0]?.panel ?? "";
+          const leastVisited = byVisits[byVisits.length - 1]?.panel ?? "";
 
           return json({
             ...deltaEraFields("ux", deltaEraDevices, filters),
@@ -1774,6 +1790,7 @@ export default {
       ),
     );
     ctx.waitUntil(refreshReleaseIndexScheduled(env, new Date(event.scheduledTime)));
+    ctx.waitUntil(updateFirstSeenScheduled(env, new Date(event.scheduledTime)));
     const date = previousUtcDay(new Date());
     ctx.waitUntil(captureCdnFleetDay(env, date));
   },

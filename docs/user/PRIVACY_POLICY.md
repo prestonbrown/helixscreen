@@ -3,7 +3,7 @@
 # HelixScreen Privacy Policy
 
 **Effective date**: July 2026
-**Last updated**: November 2026
+**Last updated**: December 2026
 
 ---
 
@@ -237,6 +237,7 @@ On Android, the system backup service can copy HelixScreen's settings to your ow
 |-----------|-----------------|
 | Raw telemetry events | 365 days from receipt |
 | Aggregated/statistical data | Indefinitely (no individual records) |
+| First-seen register: a further one-way hash of each `device_id` with the first and latest day it reported, used only to count new devices | Until the device has not reported for 365 days |
 | Local queue on device | Until transmitted and acknowledged, or until user clears |
 
 After the retention period, raw events are permanently deleted. Aggregated data (e.g., "60% of users are on Raspberry Pi 4", "average print success rate is 92%") is retained indefinitely as it contains no individual device records.

@@ -24,7 +24,7 @@
 
       <div class="chart-section">
         <h3>Cumulative Device Growth</h3>
-        <ChartCaption :text="`Opted-in devices first seen in the window, running total, ${span}; first and current day omitted`" />
+        <ChartCaption :text="cumulativeCaption" />
         <NoData v-if="cumulative.length === 0" />
         <LineChart v-else :data="cumulativeChartData" />
       </div>
@@ -54,6 +54,12 @@ const { data, loading, error, span } = useDashData(api.getOverview)
 
 const dailyActive = computed(() => trimPartialDays(data.value?.daily_active_devices ?? [], todayUtc()))
 const cumulative = computed(() => trimPartialDays(data.value?.cumulative_devices ?? [], todayUtc()))
+const cumulativeCaption = computed(() => {
+  const b = data.value?.cumulative_basis
+  return b?.basis === 'first_ever'
+    ? `Opted-in devices ever seen, running total, ${span.value}; counted since ${b.since}, a device silent for a year drops out; first and current day omitted`
+    : `Opted-in devices first seen in the window, running total, ${span.value}; filters on, so earlier devices are not counted; first and current day omitted`
+})
 const cdn = computed(() => trimPartialDays(data.value?.cdn_fleet ?? [], todayUtc()))
 
 const dailyActiveChartData = computed(() => ({

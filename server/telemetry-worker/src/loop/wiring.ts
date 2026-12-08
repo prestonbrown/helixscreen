@@ -9,6 +9,7 @@ import type { UpdateFailureGroup } from "./findings";
 import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
 import { loadReleaseIndex, refreshReleaseIndex } from "../release_index";
 import { compareRelease } from "../release_sample";
+import { updateFirstSeen } from "../first_seen";
 import { runLoop, type LoopDeps, type LoopMode } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
@@ -94,5 +95,23 @@ export async function refreshReleaseIndexScheduled(env: LoopWorkerEnv, now: Date
     console.log(`[releases] ${new Date().toISOString()} index holds ${index?.releases.length ?? 0} releases`);
   } catch (err) {
     console.error(`[releases] ${new Date().toISOString()} index refresh failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/**
+ * Folds the last days' devices into the first-seen register, on the 02:10 UTC cron. Without
+ * Analytics Engine it does nothing; a failure is logged, never thrown, and the stored register stays.
+ */
+export async function updateFirstSeenScheduled(env: LoopWorkerEnv, now: Date): Promise<void> {
+  const config = queryConfigOf(env);
+  if (!config) {
+    console.log(`[first-seen] ${now.toISOString()} not updated: Analytics Engine not configured`);
+    return;
+  }
+  try {
+    const register = await updateFirstSeen(r2Store(env.TELEMETRY_BUCKET), config, now);
+    console.log(`[first-seen] ${new Date().toISOString()} register holds ${Object.keys(register.devices).length} devices since ${register.since}`);
+  } catch (err) {
+    console.error(`[first-seen] ${new Date().toISOString()} update failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
