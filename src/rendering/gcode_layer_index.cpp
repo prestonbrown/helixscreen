@@ -27,9 +27,6 @@ namespace gcode {
 
 namespace {
 
-// Layer detection tolerance for Z changes
-constexpr float kZEpsilon = 0.001f;
-
 // Minimum E delta that counts as extrusion rather than a travel/retract.
 // Matches the threshold GCodeParser::parse_movement_command() uses so the index
 // and the full-file parser agree on what "extruding" means.
@@ -564,18 +561,9 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
         if (is_movement_command(line.c_str(), line_len)) {
             float z;
             if (extract_axis_param_in_code(line.c_str(), code_len, 'Z', z)) {
-                bool is_new_layer = false;
-
-                if (use_layer_markers) {
-                    if (pending_layer_start) {
-                        is_new_layer = true;
-                        pending_layer_start = false;
-                    }
-                } else {
-                    if (z > current_z + kZEpsilon) {
-                        is_new_layer = true;
-                    }
-                }
+                const bool is_new_layer =
+                    z_move_starts_layer(use_layer_markers, pending_layer_start, z, current_z);
+                pending_layer_start = pending_layer_start && !is_new_layer;
 
                 if (is_new_layer) {
                     if (first_layer_started && current_layer_lines > 0) {

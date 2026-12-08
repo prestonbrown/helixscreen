@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <sys/stat.h>
@@ -356,19 +357,17 @@ bool GCodeParser::parse_movement_command(std::string_view line) {
         new_position.z = is_absolute_positioning_ ? value : current_position_.z + value;
         has_movement = true;
 
-        // Layer change detection:
-        // If we have LAYER_CHANGE markers, only start a new layer when we see one
-        // Otherwise fall back to Z-based detection (for older G-code without markers)
-        if (std::abs(new_position.z - current_position_.z) > 0.001f) {
-            if (use_layer_markers_) {
-                if (pending_layer_marker_) {
-                    start_new_layer(new_position.z);
-                    pending_layer_marker_ = false;
-                }
-                // Otherwise ignore Z movement (it's a z-hop or adjustment)
-            } else {
-                start_new_layer(new_position.z);
-            }
+        const float layer_z =
+            layers_.empty() ? -std::numeric_limits<float>::infinity() : layers_.back().z_height;
+        if (z_move_starts_layer(use_layer_markers_, pending_layer_marker_, new_position.z,
+                                layer_z)) {
+            // A marked layer sits at the Z the slicer named after the marker,
+            // which steps by a whole layer height even where the moves climb
+            // continuously (spiral vase).
+            start_new_layer(use_layer_markers_ && pending_layer_z_ >= 0.0f ? pending_layer_z_
+                                                                           : new_position.z);
+            pending_layer_marker_ = false;
+            pending_layer_z_ = -1.0f;
         }
     }
 
@@ -677,6 +676,17 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
     }
     std::string_view trimmed_content = after_semi.substr(ws_start);
 
+    // ";Z:0.4" after a layer marker names the layer's height (OrcaSlicer,
+    // PrusaSlicer).
+    if (pending_layer_marker_ && trimmed_content.size() > 2 && trimmed_content[0] == 'Z' &&
+        trimmed_content[1] == ':') {
+        const auto z = helix::text_io::parse_leading<float>(trimmed_content.substr(2));
+        if (z && *z >= 0.0f) {
+            pending_layer_z_ = *z;
+        }
+        return;
+    }
+
     // Quick uppercase check for LAYER markers without allocating a string
     // LAYER_CHANGE starts with 'L'/'l', LAYER: also starts with 'L'/'l'
     if (!trimmed_content.empty() && (trimmed_content[0] == 'L' || trimmed_content[0] == 'l')) {
@@ -686,6 +696,7 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
         if (content_upper.find("LAYER_CHANGE") == 0 || content_upper.find("LAYER:") == 0) {
             use_layer_markers_ = true;
             pending_layer_marker_ = true;
+            pending_layer_z_ = -1.0f;
             spdlog::trace("[GCode Parser] Layer marker detected: '{}' (use_markers={}, pending={})",
                           line, use_layer_markers_, pending_layer_marker_);
             return;

@@ -490,6 +490,27 @@ std::vector<GCodeObject> collect_exclude_object_defines(std::string_view content
  * The parser maintains state across parse_line() calls and accumulates
  * data. Call finalize() once when complete to get the final result.
  */
+/// Z change that counts as a new layer in a file without layer markers.
+constexpr float kLayerZEpsilon = 0.001f;
+
+/**
+ * @brief Does a move carrying Z at `move_z` begin a new layer?
+ *
+ * One rule for GCodeParser and the streaming layer index, so the two split a
+ * file at the same lines. With ;LAYER_CHANGE markers, the first Z-carrying move
+ * after a marker starts the layer whatever its Z change: a spiral-vase wall
+ * climbs a layer height over a whole revolution, a fraction of a micron a
+ * move, and a slicer's layer-change move may repeat the current Z. Without
+ * markers, a climb past kLayerZEpsilon above the current layer's Z does; a
+ * lower Z is a hop returning.
+ *
+ * @param layer_z  Z of the layer in progress (-infinity before the first)
+ */
+constexpr bool z_move_starts_layer(bool use_markers, bool marker_pending, float move_z,
+                                   float layer_z) {
+    return use_markers ? marker_pending : move_z > layer_z + kLayerZEpsilon;
+}
+
 class GCodeParser {
   public:
     /// @param arc_chord_tolerance_mm How closely G2/G3 chords follow the arc:
@@ -860,6 +881,7 @@ class GCodeParser {
     size_t lines_parsed_{0};           ///< Line counter
     bool use_layer_markers_{false};    ///< True if ;LAYER_CHANGE markers found
     bool pending_layer_marker_{false}; ///< Layer change marker seen, layer not yet started
+    float pending_layer_z_{-1.0f};     ///< ;Z: the slicer gave the pending layer (-1 = none)
 
     // Warning counters (logged as summary in finalize() instead of per-segment)
     size_t out_of_range_width_count_{
