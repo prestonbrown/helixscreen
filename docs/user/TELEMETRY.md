@@ -168,7 +168,7 @@ Recorded once per session. Helps us understand user preferences so we can choose
 
 ### Panel Usage
 
-Recorded every 4 hours and when HelixScreen closes. Shows which screens are used most so we can focus improvement efforts. No specific actions or content are tracked.
+Recorded every 4 hours and when HelixScreen closes. Shows which screens are used, for how long, and which features get used, so we can focus improvement efforts.
 
 Each report covers only the time since the previous one, not a running total, so a report never repeats activity we already received. If HelixScreen is interrupted (a power cut, for instance), the activity that had not been sent yet is saved on your device and sent the next time it starts.
 
@@ -176,12 +176,17 @@ Each report covers only the time since the previous one, not a running total, so
 |-------|-------------|---------|
 | `snapshot_seq` | Report number within this run, starting at 0 | `3` |
 | `session_duration_sec` | Length of the period this report covers | `14400` |
-| `panel_time_sec` | Time spent on each panel in that period (seconds) | `{"home": 8000, "controls": 3200}` |
+| `panel_time_sec` | Time spent on each panel in that period (seconds), including time with a pop-up screen on top or the display off | `{"home": 8000, "controls": 3200}` |
 | `panel_visits` | Visit count per panel | `{"home": 42, "controls": 18}` |
 | `overlay_visits` | How many times each pop-up screen was opened | `{"settings_sound_overlay": 2}` |
 | `widget_interactions` | How many times each home-screen widget was tapped | `{"temperature": 5}` |
+| `panel_active_sec` | Time each main screen was showing with nothing on top and the display on (seconds) | `{"home": 2400}` |
+| `overlay_time_sec` | Time each pop-up screen was on top with the display on (seconds) | `{"camera_fullscreen": 900}` |
+| `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
+| `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
+| `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
 
-Only screen and widget names are recorded, never what you did on them.
+Screens, dialogs and widgets are recorded by HelixScreen's own internal names; a plugin's screens, dialogs and widgets are all recorded as `plugin_overlay`, `plugin_dialog` and `plugin_widget`. Feature use is a count against a fixed list built into HelixScreen. No file names, macro names, G-code, object names, spool details, typed text or settings values are recorded.
 
 ### Screensaver Usage
 
@@ -217,7 +222,31 @@ No user content is included — just timing data about how smoothly the UI rende
 
 ### Feature Usage
 
-There is no separate feature report. Which built-in features are used is worked out from the screens and widgets listed in Panel Usage (a feature counts as used on a device when its screen was opened or its widget tapped during a reporting period), plus the three yes/no answers in the Settings Snapshot.
+Counted in Panel Usage as `feature_actions`: how many times each feature on a fixed list was used in the period. Only the count is sent, never what the feature acted on. The list:
+
+| Name | Counted when |
+|------|--------------|
+| `coach_run_started`, `coach_result_shown`, `coach_result_saved` | A First-Layer Coach print starts, its result shows, its result is saved |
+| `pa_tower_started` | A pressure advance tower print starts |
+| `belt_tension_compared` | A belt tension run finishes with a comparison |
+| `calibration_run_started` | A guided calibration run starts |
+| `dryer_started_ams`, `dryer_started_chamber`, `dryer_started_bed` | Filament drying starts in a filament unit, the chamber, or on the bed |
+| `spool_tag_paired` | A spool tag is paired with a slot |
+| `spool_label_printed`, `spool_label_failed` | A spool label prints, or fails to |
+| `filament_mapping_confirmed` | A slot-to-tool mapping is confirmed before a print |
+| `filament_purge` | A purge runs from the filament screens |
+| `reprint_from_status`, `reprint_from_history` | A finished print is started again from the print status screen or from history |
+| `job_queue_added`, `job_queue_started` | A file is added to the job queue, a queued job is started |
+| `exclude_object_during_print`, `exclude_object_before_start` | Objects are excluded during a print, or before it starts |
+| `timelapse_played` | A timelapse video is played |
+| `macro_run_panel`, `macro_run_home` | A macro runs from the Macros screen, or from a home-screen macro button |
+| `console_command_sent` | A command is sent from the console |
+| `host_terminal_session` | A host terminal session opens |
+| `theme_saved` | A theme is saved in the theme editor |
+| `helix_plugin_installed` | The HelixPrint plugin is installed from the screen |
+| `web_setup_layout_applied`, `web_setup_settings_applied`, `web_setup_materials_applied`, `web_setup_theme_saved`, `web_setup_zoffset_applied`, `web_setup_devices_applied`, `web_setup_leds_applied`, `web_setup_labels_applied` | A change is saved from the matching Web Setup page |
+
+The three yes/no answers in the Settings Snapshot round this out.
 
 ### Settings Changes
 
