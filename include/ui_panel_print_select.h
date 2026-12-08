@@ -445,6 +445,10 @@ class PrintSelectPanel : public PanelBase {
     /// whose palette is its archive's (take_archive_palette()).
     void show_archive_tools_in_detail(const PrintFileData& file);
 
+    /// Makes @p file's palette the selection's and hands it, with the tools its
+    /// shown plate uses, to the detail view. For the selected file only.
+    void show_archive_palette_in_detail(const PrintFileData& file);
+
     /// Publishes the selected file's plate stepper: its plate count and label.
     void update_plate_stepper();
 

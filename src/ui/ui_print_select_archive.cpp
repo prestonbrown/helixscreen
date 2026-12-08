@@ -84,6 +84,12 @@ void PrintSelectPanel::load_archive(size_t i, const std::string& filename, bool 
                     process_metadata_result(i, filename,
                                             plate ? three_mf::archive_file_metadata(*shared, *plate)
                                                   : FileMetadata{});
+                    // A detail view opened before the summary arrived has
+                    // neither the plate's palette nor its tools.
+                    if (i < file_list_.size() && file_list_[i].filename == filename &&
+                        filename == selected_filename_buffer_) {
+                        show_archive_palette_in_detail(file_list_[i]);
+                    }
                 } else {
                     // The printer has metadata: the archive fills
                     // only what it left out, and the palette of a plate
@@ -92,13 +98,7 @@ void PrintSelectPanel::load_archive(size_t i, const std::string& filename, bool 
                         fetch_archive_thumbnail(i);
                     }
                     if (take_archive_palette(f) && filename == selected_filename_buffer_) {
-                        selected_filament_type_ = f.filament_type;
-                        selected_filament_colors_ = f.filament_colors;
-                        selected_filament_materials_ = f.filament_types;
-                        if (detail_view_) {
-                            detail_view_->set_file_palette(f.filament_colors, f.filament_types);
-                        }
-                        show_archive_tools_in_detail(f);
+                        show_archive_palette_in_detail(f);
                     }
                     fill_missing_from_archive(i);
                 }
@@ -231,13 +231,7 @@ void PrintSelectPanel::show_archive_plate(size_t i, int plate_index) {
         file.filament_colors.clear();
         file.filament_type.clear();
     }
-    selected_filament_type_ = file.filament_type;
-    selected_filament_colors_ = file.filament_colors;
-    selected_filament_materials_ = file.filament_types;
-    if (detail_view_) {
-        detail_view_->set_file_palette(file.filament_colors, file.filament_types);
-    }
-    show_archive_tools_in_detail(file);
+    show_archive_palette_in_detail(file);
     fetch_archive_thumbnail(i);
     show_file_in_detail(file);
 }
@@ -263,6 +257,16 @@ void PrintSelectPanel::show_archive_tools_in_detail(const PrintFileData& file) {
     if (detail_view_ && plate) {
         detail_view_->set_archive_plate_tools(three_mf::plate_tools(*plate));
     }
+}
+
+void PrintSelectPanel::show_archive_palette_in_detail(const PrintFileData& file) {
+    selected_filament_type_ = file.filament_type;
+    selected_filament_colors_ = file.filament_colors;
+    selected_filament_materials_ = file.filament_types;
+    if (detail_view_) {
+        detail_view_->set_file_palette(file.filament_colors, file.filament_types);
+    }
+    show_archive_tools_in_detail(file);
 }
 
 void PrintSelectPanel::update_plate_stepper() {
