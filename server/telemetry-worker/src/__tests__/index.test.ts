@@ -2561,6 +2561,8 @@ describe("SQL builders", () => {
           ? (fn as (d: number, l: number) => string)(30, 10)
           : name === "updateFailureGroupsQuery"
             ? (fn as unknown as (w: readonly [number, number]) => string)([0, 7])
+          : name === "releaseWindowQueries"
+            ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
           : name === "releaseScorecardQueries"
             ? (fn as (v: string[], d: number) => string[])(["1.0.0"], 30)
             : name === "retentionQuery"

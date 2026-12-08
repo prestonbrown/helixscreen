@@ -37,7 +37,7 @@ function health(): HealthPayload {
       { category: 'klippy', code: 'steady_code', cur: 5, prev: 5, devices: 2, status: 'steady' },
     ],
     crash_clusters: [{ signal: 'SIGSEGV', fault_code: 'SEGV_MAPERR', version: '1.0.4', board: 'rpi4', cur: 9, prev: 0, devices: 4 }],
-    data_health: [{ kind: 'session', latest: 10, median: 100, low: true }],
+    data_health: [{ kind: 'session', latest: 10, previous: 10, median: 100, low: true }],
     not_applicable: { crashes: null, errors: null, prints: null, updates: null },
   }
 }

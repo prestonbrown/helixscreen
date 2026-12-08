@@ -6,6 +6,7 @@
 
 import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
+import type { ReleaseComparison } from '../release_sample'
 import { alertEmail, weeklyEmail } from './email'
 import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
@@ -22,6 +23,11 @@ export interface LoopDeps {
    * alert or file. Null when GitHub is not configured, and then every version counts.
    */
   releasedVersions: (() => Promise<ReleasedVersions>) | null
+  /**
+   * The newest releases each against the stable before it, at the same age. Absent in a setup
+   * without a release index; a failure leaves the run's findings without them.
+   */
+  releaseComparisons?: () => Promise<ReleaseComparison[]>
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -68,6 +74,18 @@ async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<ReleasedVe
   }
 }
 
+/** The release comparisons, or none with the reason in `skipped` when they could not be read. */
+async function comparisonsOf(deps: LoopDeps, skipped: string[]): Promise<ReleaseComparison[]> {
+  if (!deps.releaseComparisons) return []
+  try {
+    return await deps.releaseComparisons()
+  } catch (err) {
+    warn('release comparisons failed', err)
+    skipped.push(`release comparisons: ${message(err)}`)
+    return []
+  }
+}
+
 /** Sends the email, or says in `skipped` why it was not sent. True only when it was sent. */
 async function deliver(mailer: Mailer | null, email: EmailMessage, skipped: string[]): Promise<boolean> {
   if (!mailer) {
@@ -101,7 +119,7 @@ async function runDaily(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const state = await loadState(deps.store)
   const skipped: string[] = []
   const released = await releasedOf(deps, skipped)
-  const findings = findingsFromHealth(await deps.health(), await deps.updateGroups(), isoWeek(deps.now), released)
+  const findings = findingsFromHealth(await deps.health(), await deps.updateGroups(), isoWeek(deps.now), released, await comparisonsOf(deps, skipped))
   const result: LoopResult = { mode: 'daily', findings, alertsSent: [], issues: [], skipped }
 
   const due = findings.filter((f) => f.actions.includes('alert') && alertDue(state, f.fingerprint, today))
@@ -140,7 +158,7 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const skipped: string[] = []
   const released = await releasedOf(deps, skipped)
   const health = await deps.health()
-  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released)
+  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released, await comparisonsOf(deps, skipped))
   const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [] }
   if (deps.tracker) {
     report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)

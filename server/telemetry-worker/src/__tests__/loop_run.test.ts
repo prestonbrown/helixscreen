@@ -321,3 +321,36 @@ describe('loopDeps', () => {
     expect(loopDeps({ ...base, ...github }, config, MONDAY).tracker?.repo).toBe('acme/widgets')
   })
 })
+
+describe('runLoop release comparisons', () => {
+  const sample = (crashDevices: number) => ({
+    session_devices: 200, crash_devices: crashDevices, sessions: 2000, crashes: 4,
+    update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
+  })
+  const regressed = async () => {
+    const { releaseVerdict } = await import('../release_verdict')
+    const a = sample(12)
+    const b = sample(3)
+    return [{ version: '1.1.2', baseline: '1.1.1', age_days: 3, windows: [], a, b, verdict: releaseVerdict(a, b) }]
+  }
+  const quietHealth = async (): Promise<HealthPayload> => ({ ...health(), crash_clusters: [] })
+
+  it('emails a regression against the previous stable once, then not again the next day', async () => {
+    const r = rig({ health: quietHealth, releaseComparisons: regressed })
+    const first = await runLoop('daily', r.deps, false)
+    expect(first.alertsSent).toEqual(['release_regression:1.1.2|crash_free'])
+    expect(r.mailer.sent).toHaveLength(1)
+    expect(r.mailer.sent[0].text).toContain('crash-free devices of 1.1.2 is worse than 1.1.1')
+    const next = await runLoop('daily', { ...r.deps, now: new Date('2026-10-20T13:00:00Z') }, false)
+    expect(next.alertsSent).toEqual([])
+    expect(r.mailer.sent).toHaveLength(1)
+  })
+
+  it('runs without the comparisons, and says so, when they fail', async () => {
+    const r = rig({ releaseComparisons: async () => { throw new Error('ae down') } })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await runLoop('daily', r.deps, false)
+    expect(result.skipped).toContain('release comparisons: ae down')
+    expect(result.alertsSent.length).toBeGreaterThan(0)
+  })
+})

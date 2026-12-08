@@ -1233,6 +1233,81 @@ export function releaseScorecardQueries(versions: string[], days: number, filter
   ];
 }
 
+/** One version read over its own span of time, in epoch seconds, end exclusive. */
+export interface VersionWindow {
+  version: string;
+  fromSec: number;
+  toSec: number;
+}
+
+/**
+ * " (column = 'v1' AND t in w1) OR (column = 'v2' AND t in w2) ...": each version's rows only
+ * inside its own window, so two releases can be read at the same age since each went out.
+ */
+function versionWindowsClause(column: string, windows: readonly VersionWindow[]): string {
+  if (windows.length === 0) return SQL_FALSE;
+  const one = (w: VersionWindow) =>
+    `(${versionInClause(column, [w.version])} AND toUnixTimestamp(timestamp) >= ${Math.floor(w.fromSec)} AND toUnixTimestamp(timestamp) < ${Math.floor(w.toSec)})`;
+  return `(${windows.map(one).join(" OR ")})`;
+}
+
+/** Any of the windows' spans, whatever the version: for rows that carry no version of their own. */
+function anyWindowClause(windows: readonly VersionWindow[]): string {
+  if (windows.length === 0) return SQL_FALSE;
+  return `(${windows
+    .map((w) => `(toUnixTimestamp(timestamp) >= ${Math.floor(w.fromSec)} AND toUnixTimestamp(timestamp) < ${Math.floor(w.toSec)})`)
+    .join(" OR ")})`;
+}
+
+export type ReleaseWindowQueryKey = "stats" | "devices" | "prints" | "print_sessions" | "frame" | "rss";
+
+/**
+ * The release scorecard's counts for each version over its own window (release_sample.ts folds
+ * them): sessions, crashes and update outcomes; session and crash devices; print outcomes and the
+ * device sessions that attribute them; average p95 frame time; p95 RSS. Unfiltered: a release
+ * comparison is fleet-wide. Six queries however many versions.
+ */
+export function releaseWindowQueries(windows: readonly VersionWindow[]): Record<ReleaseWindowQueryKey, string> {
+  const versions = windows.map((w) => w.version);
+  const running = sharedCol(RELEASE_KINDS, runningVersionField);
+  const crashSession = sharedCol(["session", "crash"], () => "app_version");
+  const crashSessionDevice = sharedCol(["session", "crash"], () => "device_id");
+  const printVer = printOutcome("app_version");
+  const latest = Math.max(0, ...windows.map((w) => w.toSec));
+  const earliest = Math.min(...windows.map((w) => w.fromSec));
+  return {
+    stats: releaseStatsSql(versionWindowsClause(running, windows), versions),
+    devices: `SELECT
+      ${crashSession} as ver,
+      index1 as event,
+      count(DISTINCT ${crashSessionDevice}) as devices
+    FROM ${DATASET}
+    WHERE index1 IN ('session', 'crash') AND ${versionWindowsClause(crashSession, windows)}
+    GROUP BY ver, event`,
+    // A print row with an empty version is attributed through its device's sessions, so it is
+    // read in any window and kept only where its device's version matches that window's.
+    prints: releasePrintsSql(`(${versionWindowsClause(printVer, windows)} OR (${printVer} = '' AND ${anyWindowClause(windows)}))`),
+    print_sessions: `SELECT
+      ${session("device_id")} as device_id,
+      argMax(${session("app_version")}, timestamp) as ver
+    FROM ${DATASET}
+    WHERE index1 = 'session' AND toUnixTimestamp(timestamp) >= ${Math.floor(earliest)} AND toUnixTimestamp(timestamp) < ${Math.floor(latest)}
+    GROUP BY device_id`,
+    frame: `SELECT
+      ${perf("app_version")} as ver,
+      ${wAvg(perf("frame_time_p95_ms"))} as p95_frame_ms
+    FROM ${DATASET}
+    WHERE index1 = 'performance_snapshot' AND ${versionWindowsClause(perf("app_version"), windows)}
+    GROUP BY ver`,
+    rss: `SELECT
+      ${memSnap("app_version")} as ver,
+      quantileExactWeighted(0.95)(${memSnap("rss_kb")}, ${SAMPLE_WEIGHT}) as p95_rss_kb
+    FROM ${DATASET}
+    WHERE index1 = 'memory_snapshot' AND ${versionWindowsClause(memSnap("app_version"), windows)}
+    GROUP BY ver`,
+  };
+}
+
 /** First and last session day per device, for retention cohorts. */
 export function retentionQuery(filters?: FilterParams): string {
   return `SELECT
@@ -1327,8 +1402,8 @@ const HEALTH_TOP_VERSIONS = 8;
 /** Days the Health tab's top_versions ranks over: the current window. */
 const HEALTH_WINDOW_DAYS = HEALTH_WINDOWS.cur[1];
 
-/** Complete days read for the data-health block: today's partial day, the latest day, and the 7 before it. */
-const HEALTH_KIND_DAYS = 9;
+/** Days read for the data-health block: today's partial day, the two judged days, and the 7 before them. */
+const HEALTH_KIND_DAYS = 10;
 
 /**
  * Crashes grouped by (signal, fault code, version, board) in window `w`:

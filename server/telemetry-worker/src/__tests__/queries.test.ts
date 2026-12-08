@@ -196,6 +196,8 @@ describe("query builders", () => {
         ? (fn as (d: number, l: number, f?: FilterParams) => string)(30, 10, filters)
         : name === "updateFailureGroupsQuery"
           ? (fn as (w: readonly [number, number]) => string)([0, 7])
+        : name === "releaseWindowQueries"
+          ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
         : name === "releaseScorecardQueries"
           ? (fn as (v: string[], d: number, f?: FilterParams) => string[])(["1.0.0", "v1.1.0"], 30, filters)
           : name === "retentionQuery"
@@ -414,7 +416,9 @@ describe("queries over delta kinds", () => {
           ? fn(30, 10)
           : name === "updateFailureGroupsQuery"
             ? (fn as unknown as (w: readonly [number, number]) => string)([0, 7])
-            : fn(30, undefined);
+            : name === "releaseWindowQueries"
+              ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
+              : fn(30, undefined);
       for (const sql of Array.isArray(out) ? out : [out]) {
         for (const kind of DELTA_KINDS) {
           if (!sql.includes(`'${kind}'`)) continue;
@@ -474,7 +478,7 @@ describe("constant predicates", () => {
   ];
   it("never emit a bare integer as a boolean", () => {
     const builders = Object.entries(queries).filter(
-      ([name, fn]) => name.endsWith("Queries") && name !== "releaseScorecardQueries" && name !== "retentionQuery" && name !== "deviceQueries" && name !== "healthQueries" && typeof fn === "function",
+      ([name, fn]) => name.endsWith("Queries") && name !== "releaseScorecardQueries" && name !== "retentionQuery" && name !== "deviceQueries" && name !== "healthQueries" && name !== "releaseWindowQueries" && typeof fn === "function",
     ) as [string, (days: number, f?: FilterParams) => string[]][];
     expect(builders.length).toBeGreaterThan(5);
     for (const [name, build] of builders) {
@@ -485,6 +489,11 @@ describe("constant predicates", () => {
       }
     }
     for (const sql of releaseScorecardQueries([], 30)) expect(sql).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);
+    for (const windows of [[], [{ version: "1.1.2", fromSec: 1000, toSec: 2000 }]]) {
+      for (const sql of Object.values(queries.releaseWindowQueries(windows))) {
+        expect(sql).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);
+      }
+    }
     for (const f of filterSets) {
       for (const [k, sql] of Object.entries(queries.healthQueries(f, ["1.0.0"]))) {
         expect(sql, `healthQueries.${k} ${JSON.stringify(f)}`).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);

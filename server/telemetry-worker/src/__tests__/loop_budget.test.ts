@@ -89,8 +89,18 @@ beforeAll(async () => {
   pem = `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----`
 })
 
+/** A release index with a stable and a newer beta, so the daily run compares both with their baselines. */
+const RELEASE_INDEX = JSON.stringify({
+  generated_at: '2026-12-07T02:10:00.000Z',
+  releases: [
+    { version: '1.1.13', published_at: '2026-11-25T00:00:00Z', prerelease: false },
+    { version: '1.1.14', published_at: '2026-12-03T00:00:00Z', prerelease: false },
+    { version: '1.2.0-beta.1', published_at: '2026-12-05T00:00:00Z', prerelease: true },
+  ],
+})
+
 function env() {
-  const storage = new Map<string, string>()
+  const storage = new Map<string, string>([['releases/index.json', RELEASE_INDEX]])
   return {
     TELEMETRY_BUCKET: {
       async get(key: string) {

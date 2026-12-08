@@ -66,7 +66,12 @@ export interface HealthPayload {
    */
   errors: { category: string; code: string; cur: number; prev: number; devices: number; status: "new" | "rising" | "steady"; split?: HangSplit; total?: number }[];
   crash_clusters: { signal: string; fault_code: string; version: string; board: string; cur: number; prev: number; devices: number }[];
-  data_health: { kind: string; latest: number; median: number; low: boolean }[];
+  /**
+   * Per kind: the latest closed day, the day before it, and the median of the 7 days before
+   * those two. Low only when both judged days are under half the median and under every one of
+   * those 7 days.
+   */
+  data_health: { kind: string; latest: number; previous: number; median: number; low: boolean }[];
   not_applicable: NotApplicable<HealthBlock>;
 }
 
@@ -111,6 +116,12 @@ const MEDIAN_DAYS = 7;
 
 /** Kinds written by cron rather than by devices; their daily count says nothing about ingest. */
 const CRON_KINDS = new Set(["cdn_fleet_daily"]);
+
+/**
+ * Kinds whose daily count is listed but never called low: update outcomes come in a burst after
+ * each release and fall away between them, and feature_adoption is sent only by old clients.
+ */
+const UNWATCHED_KINDS = new Set(["update_success", "update_failed", "feature_adoption"]);
 
 const ratio = (n: number, d: number): number | null => (d > 0 ? n / d : null);
 
@@ -308,9 +319,9 @@ export function buildHealth(
     }))
     .sort((a, b) => b.cur - a.cur);
 
-  // Closed days only: latest is today-1, the median covers today-8 .. today-2,
-  // and a day with no row counts 0. Rows outside those 8 days are ignored.
-  const closedDays = Array.from({ length: MEDIAN_DAYS + 1 }, (_, i) => shiftDay(today, -(i + 1)));
+  // Closed days only: latest is today-1, previous today-2, the median covers today-9 .. today-3,
+  // and a day with no row counts 0. Rows outside those 9 days are ignored.
+  const closedDays = Array.from({ length: MEDIAN_DAYS + 2 }, (_, i) => shiftDay(today, -(i + 1)));
   const countsByKind = new Map<string, Map<string, number>>();
   for (const x of r("kind_days")) {
     const kind = str(x.event);
@@ -323,8 +334,13 @@ export function buildHealth(
   const data_health = [...countsByKind]
     .map(([kind, byDay]) => {
       const latest = byDay.get(closedDays[0]) ?? 0;
-      const med = median(closedDays.slice(1).map((d) => byDay.get(d) ?? 0));
-      return { kind, latest, median: med, low: med >= LOW_MIN_MEDIAN && latest < med * LOW_SHARE };
+      const previous = byDay.get(closedDays[1]) ?? 0;
+      const window = closedDays.slice(2).map((d) => byDay.get(d) ?? 0);
+      const med = median(window);
+      // Under half the median and under every day before: a kind that swings day to day has had days this low.
+      const under = (n: number) => n < med * LOW_SHARE && n < Math.min(...window);
+      const low = !UNWATCHED_KINDS.has(kind) && med >= LOW_MIN_MEDIAN && under(latest) && under(previous);
+      return { kind, latest, previous, median: med, low };
     })
     .sort((a, b) => a.kind.localeCompare(b.kind));
 

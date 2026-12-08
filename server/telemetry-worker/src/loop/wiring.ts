@@ -7,7 +7,8 @@ import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfi
 import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
 import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
-import { refreshReleaseIndex } from "../release_index";
+import { loadReleaseIndex, refreshReleaseIndex } from "../release_index";
+import { compareRelease, releasesToCheck, type ReleaseComparison } from "../release_sample";
 import { runLoop, type LoopDeps } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
@@ -38,6 +39,12 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
       }));
     },
     releasedVersions: github ? githubReleasedVersions(env, github) : null,
+    async releaseComparisons(): Promise<ReleaseComparison[]> {
+      const index = await loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET));
+      if (!index) return [];
+      const out = await Promise.all(releasesToCheck(index).map((r) => compareRelease(config, index, r, now)));
+      return out.filter((c): c is ReleaseComparison => c !== null);
+    },
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),

@@ -24,8 +24,6 @@ describe('thresholds', () => {
     expect(T.CLUSTER_ISSUE_DEVICES).toBe(3)
     expect(T.ERROR_ISSUE_DEVICES).toBe(5)
     expect(T.UPDATE_FAILURE_ISSUE_DEVICES).toBe(3)
-    expect(T.RELEASE_REGRESSION_MIN_DEVICES).toBe(20)
-    expect(T.RELEASE_REGRESSION_CRASH_FREE_DROP).toBe(0.02)
     expect(T.PRINTER_ISSUE_DEVICES).toBe(5)
     expect(T.NEW_ISSUES_PER_RUN).toBe(5)
     expect(T.ALERT_REPEAT_DAYS).toBe(30)

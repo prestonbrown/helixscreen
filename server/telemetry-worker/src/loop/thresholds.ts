@@ -9,10 +9,6 @@ export const CLUSTER_ISSUE_DEVICES = 3
 export const ERROR_ISSUE_DEVICES = 5
 /** Distinct devices failing the same update step before an issue is filed. */
 export const UPDATE_FAILURE_ISSUE_DEVICES = 3
-/** Devices a release needs before its crash-free rate is compared to the previous one. */
-export const RELEASE_REGRESSION_MIN_DEVICES = 20
-/** Crash-free rate drop (as a fraction) that marks a release as a regression. */
-export const RELEASE_REGRESSION_CRASH_FREE_DROP = 0.02
 /** Devices reporting an unknown printer before a printer-DB candidate issue is filed. */
 export const PRINTER_ISSUE_DEVICES = 5
 /** New issues a single run may file; the rest wait for the next run. */
