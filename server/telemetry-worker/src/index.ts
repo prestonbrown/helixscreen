@@ -41,6 +41,7 @@ import { releaseRates } from "./health";
 import { fetchHealth } from "./health_source";
 import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, runScheduledLoop } from "./loop/wiring";
 import { loadReleaseIndex } from "./release_index";
+import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
 import { reportKey, reportWeeks, REPORT_PREFIX, WEEK_PATTERN } from "./loop/report";
@@ -1543,6 +1544,18 @@ export default {
         // GET /v1/dashboard/releases/index: the stored release index, or none yet
         if (url.pathname === "/v1/dashboard/releases/index") {
           return json({ index: await loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)) });
+        }
+
+        // GET /v1/dashboard/releases/compare?a=<version>&b=<version>&age=<days>: one release
+        // against another at the same age since release, from a snapshot when one exists
+        if (url.pathname === "/v1/dashboard/releases/compare") {
+          const q = url.searchParams;
+          try {
+            return json(await compareView(r2Store(env.TELEMETRY_BUCKET), queryConfig, { a: q.get("a"), b: q.get("b"), age: q.get("age") }, new Date()));
+          } catch (err) {
+            if (err instanceof CompareRequestError) return json({ error: err.message }, 400);
+            throw err;
+          }
         }
 
         // GET /v1/dashboard/reports

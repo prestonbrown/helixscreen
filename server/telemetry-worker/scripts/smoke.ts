@@ -41,7 +41,7 @@ export const FILTERED_ENDPOINTS = [
 ];
 
 /** Endpoints in /v1/dashboard/ that ignore the range and filter parameters. */
-export const UNFILTERED_ENDPOINTS = ["reports", "releases/index"];
+export const UNFILTERED_ENDPOINTS = ["reports", "releases/index", "releases/compare"];
 
 export interface SmokeResult {
   label: string;

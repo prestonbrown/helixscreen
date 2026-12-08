@@ -5,6 +5,7 @@
         <h2>Releases</h2>
       </div>
 
+      <ReleaseCompareSection />
       <ReleaseScorecardSection
         :rows="rows"
         :loading="loading"
@@ -28,6 +29,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
+import ReleaseCompareSection from '@/components/sections/ReleaseCompareSection.vue'
 import ReleaseScorecardSection from '@/components/sections/ReleaseScorecardSection.vue'
 import AdoptionCurveSection from '@/components/sections/AdoptionCurveSection.vue'
 import StuckVersionsSection from '@/components/sections/StuckVersionsSection.vue'

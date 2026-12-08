@@ -10,6 +10,7 @@ import { filterValues } from '../queries'
 import type { HangSplit } from '../hang_cause'
 import { withNotApplicable } from '../../../analytics-dashboard/src/utils/notApplicable'
 import { isRenderError } from '../../../analytics-dashboard/src/utils/renderError'
+import { byDaysSinceRelease, callBadge, compareQuery, metricValue, parseCompareQuery } from '../../../analytics-dashboard/src/utils/releaseCompare'
 import { barChartHeight, dimmed, seriesColor, todayUtc, trimPartialDays } from '../../../analytics-dashboard/src/utils/series'
 
 const rows = (names: string[]) => names.map((name, i) => ({ name, count: i + 1 }))
@@ -453,5 +454,67 @@ describe('formatRateOf', () => {
   })
   it('shows the rate alone when the payload carries no counts', () => {
     expect(formatRateOf(0.5, undefined as unknown as number, NaN)).toBe('50.0%')
+  })
+})
+
+describe('release compare URL state', () => {
+  it('reads the link the release email sends', () => {
+    expect(parseCompareQuery({ compare: '1.1.2,1.1.1', age: '3d' })).toEqual({ a: '1.1.2', b: '1.1.1', age: 3 })
+  })
+
+  it('reads one version, and drops an age the worker never compares', () => {
+    expect(parseCompareQuery({ compare: '1.1.2', age: '5d' })).toEqual({ a: '1.1.2', b: null, age: null })
+    expect(parseCompareQuery({})).toEqual({ a: null, b: null, age: null })
+  })
+
+  it('writes back what it reads', () => {
+    const q = { a: '1.1.2', b: '1.1.1', age: 7 }
+    expect(parseCompareQuery(compareQuery(q))).toEqual(q)
+    expect(compareQuery({ a: null, b: null, age: null })).toEqual({})
+  })
+})
+
+describe('release compare calls', () => {
+  const call = (c: 'better' | 'same' | 'worse' | 'too_few', severity: 'regression' | 'watch' = 'regression') =>
+    ({ metric: 'crash_free', severity, a: 0.9, b: 0.95, call: c }) as const
+
+  it('draws a worse crash metric as a regression and any other worse metric as one to watch', () => {
+    expect(callBadge(call('worse'))).toEqual({ text: 'worse', tone: 'bad' })
+    expect(callBadge(call('worse', 'watch'))).toEqual({ text: 'worse', tone: 'watch' })
+    expect(callBadge(call('better'))).toEqual({ text: 'better', tone: 'good' })
+    expect(callBadge(call('too_few')).tone).toBe('neutral')
+  })
+
+  it('formats each metric in its own unit, n/a when missing', () => {
+    expect(metricValue('crash_free', 0.981)).toBe('98.1%')
+    expect(metricValue('p95_frame', 31.46)).toBe('31.5 ms')
+    expect(metricValue('crash_rate', null)).toBe('n/a')
+  })
+})
+
+describe('byDaysSinceRelease', () => {
+  const index = {
+    generated_at: '',
+    releases: [
+      { version: '1.1.1', published_at: '2026-11-28T18:00:00Z', prerelease: false },
+      { version: '1.1.2', published_at: '2026-12-04T09:00:00Z', prerelease: false },
+    ],
+  }
+  const row = (date: string, version: string, devices: number) => ({ date, version, devices })
+
+  it('lines each version up on its own release day', () => {
+    const rows = [row('2026-11-28', '1.1.1', 5), row('2026-11-29', '1.1.1', 30), row('2026-12-04', '1.1.2', 8), row('2026-12-05', '1.1.2', 40)]
+    const { days, series } = byDaysSinceRelease(rows, index, ['1.1.2', '1.1.1'], 3)
+    expect(days).toEqual([0, 1, 2, 3])
+    expect(series).toEqual([
+      { version: '1.1.2', devices: [8, 40, null, null] },
+      { version: '1.1.1', devices: [5, 30, 0, 0] },
+    ])
+  })
+
+  it('leaves days before the rows begin as null, and versions without a release out', () => {
+    const rows = [row('2026-12-01', '1.1.1', 50), row('2026-12-01', '1.1.0-fork', 3)]
+    const { series } = byDaysSinceRelease(rows, index, ['1.1.1', '1.1.0-fork'], 4)
+    expect(series).toEqual([{ version: '1.1.1', devices: [null, null, null, 50, null] }])
   })
 })

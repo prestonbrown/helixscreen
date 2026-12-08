@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, expect, it } from "vitest";
-import { comparisonWindows, releasesToCheck, samplesOf, COMPARE_MAX_AGE_DAYS } from "../release_sample";
-import { releaseWindowQueries } from "../queries";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../queries", async (importOriginal) => ({ ...((await importOriginal()) as object), executeQuery: vi.fn() }));
+
+import { comparisonWindows, compareView, CompareRequestError, releasesToCheck, samplesOf, COMPARE_MAX_AGE_DAYS } from "../release_sample";
+import { executeQuery, releaseWindowQueries } from "../queries";
+import { FakeStore } from "./loop_fakes";
 import type { ReleaseIndex } from "../release_index";
 
 const INDEX: ReleaseIndex = {
@@ -101,5 +105,70 @@ describe("releaseWindowQueries", () => {
       expect(sql).toMatch(/IN \('1\.1\.2'\) AND toUnixTimestamp\(timestamp\) >= 1000 AND toUnixTimestamp\(timestamp\) < 2000/);
       expect(sql).toMatch(/IN \('1\.1\.1'\) AND toUnixTimestamp\(timestamp\) >= 500 AND toUnixTimestamp\(timestamp\) < 1500/);
     }
+  });
+});
+
+describe("compareView", () => {
+  const config = { accountId: "acct", apiToken: "token" };
+  /** Analytics Engine answering the device query with `devices` sessions per version, and every other query with no rows. */
+  function ae(devices: Record<string, number>) {
+    const sqls: string[] = [];
+    const exec = vi.mocked(executeQuery).mockImplementation(async (_c, sql) => {
+      sqls.push(sql);
+      if (sql.includes("as devices")) {
+        return { data: Object.entries(devices).flatMap(([ver, n]) => [{ ver, event: "session", devices: n }]) } as never;
+      }
+      return { data: [] } as never;
+    });
+    return { sqls, exec };
+  }
+  const store = (extra: Record<string, unknown> = {}) => {
+    const s = new FakeStore();
+    s.data.set("releases/index.json", JSON.stringify(INDEX));
+    for (const [k, v] of Object.entries(extra)) s.data.set(k, JSON.stringify(v));
+    return s;
+  };
+  beforeEach(() => {
+    vi.mocked(executeQuery).mockReset();
+  });
+
+  it("reads the frozen snapshot for a release against the stable before it", async () => {
+    const { sqls } = ae({});
+    const snap = { version: "1.1.2", baseline: "1.1.1", age_days: 3, windows: [], a: {}, b: {}, verdict: { verdict: "ok", metrics: [] }, generated_at: "2026-12-07T14:00:00.000Z" };
+    const view = await compareView(store({ "releases/1.1.2/age-3d.json": snap }), config, { a: "1.1.2", age: "3" }, NOW);
+    expect(view.source).toBe("snapshot");
+    expect(view.generated_at).toBe("2026-12-07T14:00:00.000Z");
+    expect(view.comparison?.baseline).toBe("1.1.1");
+    expect(sqls).toEqual([]);
+  });
+
+  it("reads Analytics Engine for any other pair, over each one's own first days", async () => {
+    const { sqls } = ae({ "1.1.2": 40, "1.1.0": 90 });
+    const frozen = { version: "1.1.2", baseline: "1.1.1", age_days: 3, generated_at: "2026-12-07T14:00:00.000Z" };
+    const view = await compareView(store({ "releases/1.1.2/age-3d.json": frozen }), config, { a: "1.1.2", b: "1.1.0", age: "3" }, NOW);
+    expect(view.source).toBe("live");
+    expect(view.comparison).toMatchObject({ version: "1.1.2", baseline: "1.1.0", age_days: 3 });
+    expect(view.comparison?.a.session_devices).toBe(40);
+    expect(view.comparison?.b.session_devices).toBe(90);
+    expect(sqls.length).toBeGreaterThan(0);
+  });
+
+  it("defaults to the newest stable against the stable before it, at a week or what it has had", async () => {
+    ae({});
+    const view = await compareView(store(), config, {}, NOW);
+    expect(view.comparison).toMatchObject({ version: "1.1.2", baseline: "1.1.1", age_days: 4 });
+  });
+
+  it("refuses a version the index does not hold and an age it never freezes, before any query", async () => {
+    const { exec } = ae({});
+    await expect(compareView(store(), config, { a: "1.1.2' OR 1=1" }, NOW)).rejects.toThrow(CompareRequestError);
+    await expect(compareView(store(), config, { a: "1.1.2", age: "5" }, NOW)).rejects.toThrow("age must be one of 1, 3, 7, 14");
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("says why when there is nothing to compare", async () => {
+    ae({});
+    expect((await compareView(new FakeStore(), config, {}, NOW)).reason).toBe("no release index yet");
+    expect((await compareView(store(), config, { a: "1.1.0" }, NOW)).reason).toBe("no stable release before 1.1.0");
   });
 });
