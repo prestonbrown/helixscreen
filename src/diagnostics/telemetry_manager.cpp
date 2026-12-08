@@ -214,30 +214,6 @@ TimedState conn_state{-1};
 TimedState display_sleep{0};
 
 namespace {
-int64_t steady_now_ms() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-}
-} // namespace
-
-void TimedState::publish(int value) {
-    if (code.exchange(value, std::memory_order_relaxed) != value ||
-        since_ms.load(std::memory_order_relaxed) == 0) {
-        // +1 keeps a clock reading of exactly 0 distinct from "never set".
-        since_ms.store(steady_now_ms() + 1, std::memory_order_relaxed);
-    }
-}
-
-int TimedState::seconds_in_state() const {
-    const int64_t since = since_ms.load(std::memory_order_relaxed);
-    if (since == 0) {
-        return -1;
-    }
-    return static_cast<int>(std::max<int64_t>(0, (steady_now_ms() + 1 - since) / 1000));
-}
-
-namespace {
 // Strings cannot be atomics; one lock guards both. Writers hold it for a
 // string copy, so a reader on the monitor thread never waits on a wedged main
 // thread. Never destroyed: NavigationManager publishes from its own teardown,

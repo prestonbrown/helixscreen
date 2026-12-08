@@ -104,9 +104,30 @@ struct TimedState {
     std::atomic<int64_t> since_ms{0}; ///< steady_clock ms of the last change; 0 = never set
     explicit constexpr TimedState(int initial) : code(initial) {}
     /// Stores `value`; the clock restarts only when the value differs.
-    void publish(int value);
+    void publish(int value) {
+        if (code.exchange(value, std::memory_order_relaxed) != value ||
+            since_ms.load(std::memory_order_relaxed) == 0) {
+            since_ms.store(now_ms(), std::memory_order_relaxed);
+        }
+    }
     /// Whole seconds since the last change, or -1 when the state was never published.
-    int seconds_in_state() const;
+    int seconds_in_state() const {
+        const int64_t since = since_ms.load(std::memory_order_relaxed);
+        if (since == 0) {
+            return -1;
+        }
+        const int64_t elapsed_ms = now_ms() - since;
+        return elapsed_ms > 0 ? static_cast<int>(elapsed_ms / 1000) : 0;
+    }
+
+  private:
+    /// +1 keeps a clock reading of exactly 0 distinct from "never set".
+    static int64_t now_ms() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+                   .count() +
+               1;
+    }
 };
 /// ConnectionState enum value (cast to int). -1 = no connection attempt yet.
 extern TimedState conn_state;
