@@ -1165,12 +1165,12 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
     // the user never explicitly saves settings.  Skip when the loaded config is
     // a tarball default (wizard not yet completed, no real user data) to avoid
     // poisoning the backup with preset defaults that would break future recovery.
-    if (backups_enabled() && writes_shared_backups_ && !is_wizard_required() && !read_only_load) {
+    if (writes_backups() && !is_wizard_required() && !read_only_load) {
         write_rolling_backup(path, config_backup_primary(), config_backup_fallback());
     }
 
     // Back up helixscreen.env outside install dir (env only changes at startup via launcher)
-    if (backups_enabled() && writes_shared_backups_ && !read_only_load) {
+    if (writes_backups() && !read_only_load) {
         std::string env_path = hfs::join_path(hfs::parent_path(path), "helixscreen.env");
         write_rolling_backup(env_path, env_backup_primary(), env_backup_fallback());
     }
@@ -1584,7 +1584,7 @@ bool Config::save() {
     // startup backup in init() — a wizard-incomplete config holds preset
     // defaults, not user data, and must never overwrite the one good recovery
     // copy.
-    if (backups_enabled() && writes_shared_backups_ && !is_wizard_required()) {
+    if (writes_backups() && !is_wizard_required()) {
         write_rolling_backup(path, config_backup_primary(), config_backup_fallback());
     }
     return true;
@@ -1596,6 +1596,10 @@ bool Config::is_read_only() const {
 
 void Config::set_writes_shared_backups(bool writes) {
     writes_shared_backups_ = writes;
+}
+
+bool Config::writes_backups() const {
+    return backups_enabled() && writes_shared_backups_;
 }
 
 bool Config::has_preset() const {
@@ -2100,7 +2104,7 @@ void Config::reset_to_defaults() {
     // defaults are. The env backup comes back on the next start from the
     // unchanged helixscreen.env, which a factory reset does not touch. A copy
     // that is not the printer's install leaves the install's backups alone.
-    if (writes_shared_backups_) {
+    if (writes_backups()) {
         remove_backups(config_backup_search_paths());
         remove_backups(env_backup_search_paths());
     }

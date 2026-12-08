@@ -153,6 +153,9 @@ class Config {
     std::string active_printer_id_;     ///< Currently active printer slug ID
     bool read_only_mode_ = false;       ///< Config directory is on a read-only filesystem
     bool writes_shared_backups_ = true; ///< See set_writes_shared_backups()
+    /// Whether this run writes or removes the rolling backups: never in test mode,
+    /// nor in a copy that is not the printer's install.
+    bool writes_backups() const;
     /// Set by a kReadOnly load: save() then writes only a document that was
     /// already at kCurrentConfigVersion when init() loaded it.
     bool reader_load_ = false;
