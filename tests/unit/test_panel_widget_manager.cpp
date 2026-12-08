@@ -1437,6 +1437,17 @@ TEST_CASE_METHOD(XMLTestFixture,
     auto widgets = mgr.populate_widgets(panel_id, container, 1);
     CHECK(find_tile(container, "clock") != nullptr);
     CHECK(find_tile(container, "retire-plug__tile") == nullptr);
+    // No card background is left behind for it: an unnamed grid child is a card.
+    auto card_count = [&] {
+        int cards = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
+            lv_obj_t* child = lv_obj_get_child(container, static_cast<int32_t>(i));
+            if (!lv_obj_get_name(child) && !lv_obj_is_hidden(child))
+                ++cards;
+        }
+        return cards;
+    };
+    const int native_cards = card_count();
 
     // The placement is still saved.
     const auto& saved = mgr.get_widget_config(panel_id).page_entries(1);
@@ -1452,4 +1463,5 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(std::find(live_ids.begin(), live_ids.end(), "retire-plug__tile") != live_ids.end());
     widgets = mgr.populate_widgets(panel_id, container, 1);
     CHECK(find_tile(container, "retire-plug__tile") != nullptr);
+    CHECK(card_count() == native_cards + 1);
 }

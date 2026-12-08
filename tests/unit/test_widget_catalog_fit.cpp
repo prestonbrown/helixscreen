@@ -29,11 +29,13 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/grid_edit_mode_test_access.h"
 #include "config.h"
 #include "grid_edit_mode.h"
 #include "grid_layout.h"
 #include "panel_widget_config.h"
 #include "panel_widget_registry.h"
+#include "scope_exit.h"
 #include "theme_manager.h"
 
 #include <string>
@@ -383,6 +385,54 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     NavigationManager::instance().go_back();
     process_lvgl(10);
+    em.exit();
+    process_lvgl(10);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "GridEditMode: a placed widget retired by native support holds no cells",
+                 "[grid_edit][plugin]") {
+    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
+    REQUIRE(bp_subj != nullptr);
+    lv_subject_set_int(bp_subj, to_int(UiBreakpoint::Medium));
+
+    RuntimeWidgetDef def;
+    def.id = "retire-plug__edit";
+    def.display_name = "Retire";
+    def.icon = "puzzle_outline";
+    def.hidden_when_native = "ff_vds"; // a native dryer provider
+    helix::ScopeExit cleanup([] { unregister_runtime_widget_def("retire-plug__edit"); });
+    REQUIRE(register_runtime_widget_def(def));
+
+    const std::string panel_id = "test_edit_retired_cells";
+    auto* cfg = Config::get_instance();
+    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel_id,
+                             nlohmann::json{{"main_page_index", 0},
+                                            {"next_page_id", 2},
+                                            {"pages",
+                                             {{{"id", "main"},
+                                               {"widgets",
+                                                {{{"id", "retire-plug__edit"},
+                                                  {"enabled", true},
+                                                  {"col", 2},
+                                                  {"row", 0},
+                                                  {"colspan", 2},
+                                                  {"rowspan", 2}}}}}}}});
+    PanelWidgetConfig config(panel_id, *cfg);
+    config.load();
+
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 715, 475);
+    process_lvgl(10);
+
+    GridEditMode em;
+    em.enter(container, &config, /*page_index=*/0);
+    CHECK(GridEditModeTestAccess::cell_free_of_placed(em, 2, 0, 2, 2));
+
+    // Once the object is not native the widget is drawn again and holds them.
+    def.hidden_when_native = "no_such_klipper_object";
+    REQUIRE(register_runtime_widget_def(def));
+    CHECK_FALSE(GridEditModeTestAccess::cell_free_of_placed(em, 2, 0, 2, 2));
     em.exit();
     process_lvgl(10);
 }
