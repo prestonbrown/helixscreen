@@ -1386,7 +1386,7 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         const glm::vec3 shared = glm::normalize(prev->normal + normal);
         std::array<int8_t, 2> enc{};
         PackedVertex::encode_normal(shared, enc.data());
-        for (uint32_t idx : {prev->bottom, prev->top}) {
+        for (uint32_t idx : {prev->bottom, prev->top, prev->tread_a, prev->tread_b}) {
             geometry.vertices[idx].normal[0] = enc[0];
             geometry.vertices[idx].normal[1] = enc[1];
         }
@@ -1398,14 +1398,14 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         const glm::vec3 top = segment.start + top_offset * up;
         start_bottom = push_vertex(segment.start + bottom_offset * up, normal);
         start_top = push_vertex(top, normal);
-        start_tread_a = push_vertex(top - half_tread, up);
-        start_tread_b = push_vertex(top + half_tread, up);
+        start_tread_a = push_vertex(top - half_tread, normal);
+        start_tread_b = push_vertex(top + half_tread, normal);
     }
     const glm::vec3 end_top_pos = segment.end + top_offset * up;
     const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, normal);
     const uint32_t end_top = push_vertex(end_top_pos, normal);
-    const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, up);
-    const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, up);
+    const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, normal);
+    const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, normal);
 
     const uint32_t rgb = compute_segment_color(segment);
     const uint8_t color_idx = add_to_color_palette(geometry, rgb);
@@ -1418,7 +1418,11 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     // The wall, then its tread: a flat top one bead wide along the path's top
     // edge. Without the tread, a wall that steps inward layer by layer (a
     // cone, the shoulder of a vase) shows the inside through the gaps between
-    // its strips. Strip order BL, BR, TL, TR (expand_strips).
+    // its strips. The tread carries the wall's side normal, not up: it is
+    // there to close the wall, and lit as a top it covers more of a vertical
+    // face than the wall strip does at the preview's 45 degree view, washing
+    // the wall out to the shade of a top surface. Strip order BL, BR, TL, TR
+    // (expand_strips).
     geometry.strips.push_back({start_bottom, end_bottom, start_top, end_top});
     geometry.strip_color_index.push_back(strip_color);
     geometry.strips.push_back({start_tread_a, end_tread_a, start_tread_b, end_tread_b});

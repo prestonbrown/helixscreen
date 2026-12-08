@@ -1423,6 +1423,12 @@ TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided st
     REQUIRE(a.z == Approx(0.8f).margin(0.02f));
     REQUIRE(b.z == Approx(0.8f).margin(0.02f));
     REQUIRE(glm::distance(a, b) == Approx(0.4f).margin(0.01f));
+    // It shades as the wall it closes: the wall's side normal, not up.
+    std::array<int8_t, 2> side{};
+    PackedVertex::encode_normal(glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1))),
+                                side.data());
+    REQUIRE(geometry.vertices[tread[0]].normal[0] == side[0]);
+    REQUIRE(geometry.vertices[tread[0]].normal[1] == side[1]);
 
     // The first printed layer is the footprint and keeps its tubes.
     const auto [first0, count0] = geometry.layer_strip_ranges[0];
