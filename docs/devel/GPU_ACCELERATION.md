@@ -176,9 +176,29 @@ succeeding into llvmpipe - is worse than failing, because every pixel is still
 rasterized by the CPU and the handoff to a GPU that is not there costs extra on
 top. `gl_renderer_is_software()` in `include/gcode_gl_fallback.h` is the
 predicate. It is deliberately a different question from
-`gl_renderer_is_denylisted()` beside it: that one names hardware whose driver
-faults during 3D draws, and Panfrost is on it while still presenting through
+`gl_renderer_is_refused()` beside it: that one names drivers that crash during
+3D draws, and panfrost before Mesa 25.0 is one while still presenting through
 EGL correctly.
+
+**Panfrost and the 3D preview's draws.** Mesa's panfrost allocates each draw's
+varyings as one buffer of vertices x stride from the batch's transient pool and
+holds it until the batch is submitted. What a failed allocation there does
+depends on the release. Through 24.1, `panfrost_bo_create()` ends in
+`unreachable()` and a release build dereferences NULL inside `glDrawArrays`
+(SIGSEGV at 0x28; #966, #1084, #1085, all on Debian 12's Mesa 22.3.6). In 24.2
+and 24.3 `panfrost_bo_create()` returns NULL, but `panfrost_pool_alloc_aligned()`
+dereferences it, so the draw still crashes. From 25.0 (Mesa commit 56abe1e4) the
+pool returns a null pointer and the driver only logs it with `mesa_loge()`: the
+draw is submitted with a null varying buffer, no GL error is raised, and the
+frame can come out wrong. Neither outcome reaches `glGetError()`, so the renderer
+splits every triangle draw at `kMaxDrawVertices` and flushes between layers before a
+batch passes `kFlushEveryVertices` (`include/gcode_draw_batch.h`): never between two
+pieces of one layer, which on a CB1 (Mesa 22.3.6 and 25.0.7 alike) drops most of the
+still frame. `gl_renderer_is_refused()`
+refuses a crashing release only when those bounds are off
+(`HELIX_GPU_DRAW_CHUNKS=off`). On a CB1 (Mali-G31, about 1-2k triangles/ms) the
+time-sliced still frames already keep each batch to tens of thousands of
+triangles, so the flush rarely fires there.
 
 **Verifying the binary is the one you think it is.** A build whose link misses
 the EGL objects produces something that runs fine and presents through dumb

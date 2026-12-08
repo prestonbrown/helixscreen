@@ -298,13 +298,13 @@ ScreenContext& screen_context() {
 }
 } // namespace
 
-void set_gl_renderer(const char* raw_renderer, const char* raw_version) {
+void set_gl_renderer(const char* raw_renderer, const char* raw_version, bool refused) {
     GlRenderer recorded;
     recorded.name = normalize_gl_renderer(raw_renderer);
     recorded.software = gcode::gl_renderer_is_software(raw_renderer);
     recorded.driver = normalize_gl_driver_tag(raw_renderer);
     recorded.version = normalize_gl_version(raw_version);
-    recorded.denylisted = gcode::gl_renderer_is_denylisted(raw_renderer);
+    recorded.denylisted = refused;
     auto& ctx = screen_context();
     std::lock_guard<std::mutex> lock(ctx.mutex);
     ctx.gl_renderer = std::move(recorded);

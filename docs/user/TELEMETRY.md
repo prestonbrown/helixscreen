@@ -53,7 +53,7 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | `app.gl_identity_prior_run` | Present and `true` when the graphics fields above were stored by the previous launch rather than measured this launch | `true` |
 | `app.gl_driver` | The driver name a renderer string carries in parentheses (first part only, 32 characters at most) | `"Panfrost"` |
 | `app.gl_version` | Graphics API and driver version (48 characters at most) | `"OpenGL ES 3.1 Mesa 22.3.6"` |
-| `app.gpu_denylisted` | Whether HelixScreen refused to draw 3D on this GPU because its driver is known to crash | `true` |
+| `app.gpu_denylisted` | Whether HelixScreen refused to draw 3D on this GPU, because its driver is known to crash with the draws it would make | `true` |
 | `host.board_model` | Board model the device tree names, set by the board's maker (48 characters at most); absent where the system has none | `"Xunlong Orange Pi 4 LTS"` |
 | `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
 | `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |

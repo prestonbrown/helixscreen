@@ -54,6 +54,7 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
 
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_.id);
     glViewport(0, 0, render_w, render_h);
+    draw_batch_.reset();
 
     if (clear) {
         // Transparent clear: the image composites over the same gradient canvas
@@ -168,6 +169,7 @@ bool GCodeGLESRenderer::render_moving(const ParsedGCodeFile& gcode, const GCodeC
     pass_ranges(draw_start, draw_end, solid_end, ghost_start, ghosting);
 
     const size_t before = triangles_rendered_;
+    const size_t flushes_before = draw_batch_.flushes();
     const auto t0 = std::chrono::steady_clock::now();
 
     if (ghosting) {
@@ -199,9 +201,11 @@ bool GCodeGLESRenderer::render_moving(const ParsedGCodeFile& gcode, const GCodeC
     const float frame_ms =
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - frame_t0)
             .count();
-    spdlog::trace("[GCode GLES] Moving frame: {}stride {}, {} res, {:.1f}ms draw, {:.1f}ms total",
+    spdlog::trace("[GCode GLES] Moving frame: {}stride {}, {} res, {} tris, {} mid-frame flushes, "
+                  "{:.1f}ms draw, {:.1f}ms total",
                   plan.use_mesh && draw_vbos == &moving_vbos_ ? "mesh " : "", plan.stride,
-                  plan.half_resolution ? "half" : "full", ms, frame_ms);
+                  plan.half_resolution ? "half" : "full", triangles_rendered_ - before,
+                  draw_batch_.flushes() - flushes_before, ms, frame_ms);
     // A gesture's first frame pays for resizing the FBO from the still size, so
     // only the frames after it say how fast rotating is.
     const bool counts = moving_frames_in_gesture_++ > 0;
@@ -218,6 +222,15 @@ bool GCodeGLESRenderer::render_moving(const ParsedGCodeFile& gcode, const GCodeC
         cancel_job();
     }
     return moving_frame_valid_;
+}
+
+void GCodeGLESRenderer::draw_triangles(size_t first, size_t count) {
+    draw_batch_.draw(
+        first, count,
+        [](size_t f, size_t n) {
+            glDrawArrays(GL_TRIANGLES, static_cast<GLint>(f), static_cast<GLsizei>(n));
+        },
+        [] { glFlush(); });
 }
 
 int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_start,
@@ -266,7 +279,7 @@ int GCodeGLESRenderer::draw_layers(const std::vector<LayerVBO>& vbos, int layer_
                                   reinterpret_cast<void*>(PackedVertex::color_offset()));
         }
 
-        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(lv.vertex_count));
+        draw_triangles(0, lv.vertex_count);
         triangles_rendered_ += lv.vertex_count / 3;
         submitted += lv.vertex_count / 3;
         if (submitted >= max_triangles) {
@@ -313,6 +326,7 @@ void GCodeGLESRenderer::start_job(bool incremental, const CachedRenderState& sce
     job_.solid_end_limit = draw_end;
     job_.progress_layer = progress_layer_;
     job_.started = std::chrono::steady_clock::now();
+    job_.flushes_at_start = draw_batch_.flushes();
     if (incremental) {
         job_.first_slice = false;
         job_.solid_start = std::max(previous_progress + 1, draw_start);
@@ -399,9 +413,9 @@ bool GCodeGLESRenderer::run_slice(const ParsedGCodeFile& gcode, const GCodeCamer
     }
     job_.active = false;
     spdlog::debug(
-        "[GCode GLES] Refine done: {} slices, max slice {:.1f}ms, {:.0f}ms wall, "
-        "rate {:.0f} tris/ms{}",
-        job_.slices, job_.max_slice_ms,
+        "[GCode GLES] Refine done: {} slices, {} mid-frame flushes, max slice {:.1f}ms, "
+        "{:.0f}ms wall, rate {:.0f} tris/ms{}",
+        job_.slices, draw_batch_.flushes() - job_.flushes_at_start, job_.max_slice_ms,
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - job_.started)
             .count(),
         gpu_rate_tris_per_ms_, job_.incremental ? " (incremental)" : "");
@@ -840,8 +854,7 @@ size_t GCodeGLESRenderer::draw_object_runs(const std::vector<bool>& mask, int la
                 bound = true;
             }
 
-            glDrawArrays(GL_TRIANGLES, static_cast<GLint>(run.vertex_offset),
-                         static_cast<GLsizei>(run.vertex_count));
+            draw_triangles(run.vertex_offset, run.vertex_count);
             ++runs_drawn;
         }
     }

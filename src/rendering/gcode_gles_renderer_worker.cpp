@@ -5,6 +5,8 @@
 #include "gcode_gles_renderer_internal.h"
 #include "system/telemetry_manager.h"
 
+#include <cstdlib>
+
 #ifdef ENABLE_GLES_3D
 
 namespace helix {
@@ -194,26 +196,48 @@ GCodeRenderWorker::StepOutcome GCodeGLESRenderer::step_locked(const RenderReques
         return {};
     }
 
-    // Layer 1 — proactive GL_RENDERER denylist (issues #966 / #1084 / #1085).
-    // Evaluated exactly once, now that the GL context is current so GL_RENDERER
-    // is valid. Known-bad Mali/Panfrost GPUs SIGSEGV inside glDrawArrays, which
-    // the reactive glGetError() guard cannot catch — bail before the first draw.
+    // Decided once, now that the context is current so GL_RENDERER and GL_VERSION are
+    // valid: how triangle draws are split, and whether this driver may draw at all. Mesa
+    // panfrost before 25.0 dereferences NULL inside glDrawArrays when a draw's varying
+    // buffer cannot be allocated (#966, #1084, #1085), which the glGetError() guard cannot
+    // catch, so with draws unbounded such a driver is refused before the first one.
     if (!gpu_checked_) {
         gpu_checked_ = true;
         const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
-        spdlog::info("[GCode GLES] GL_RENDERER: {}", renderer ? renderer : "(null)");
-        helix::telemetry_context::set_gl_renderer(
-            renderer, reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+        const char* gl_version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+        const auto mesa = parse_mesa_version(gl_version);
+        spdlog::info("[GCode GLES] GL_RENDERER: {}, GL_VERSION: {} (Mesa {})",
+                     renderer ? renderer : "(null)", gl_version ? gl_version : "(null)",
+                     mesa ? fmt::format("{}.{}", mesa->major, mesa->minor) : "none");
+        draw_batch_.set_enabled(!gpu_draw_chunks_disabled(std::getenv(kGpuDrawChunksEnv)));
+        if (draw_batch_.enabled()) {
+            spdlog::info("[GCode GLES] Draws split at {} vertices, flushed every {} vertices",
+                         kMaxDrawVertices, kFlushEveryVertices);
+        } else {
+            spdlog::warn("[GCode GLES] {}=off: each layer is one draw, with no mid-frame flush",
+                         kGpuDrawChunksEnv);
+        }
+        const char* denylist_env = std::getenv(kGpuDenylistEnv);
+        const bool faults = gl_driver_faults_on_failed_allocation(renderer, gl_version);
+        const bool refused =
+            gl_renderer_is_refused(renderer, gl_version, draw_batch_.enabled(), denylist_env);
+        helix::telemetry_context::set_gl_renderer(renderer, gl_version, refused);
         // Config is main-thread only; this runs on the render worker.
         helix::ui::queue_update("GCodeGLESWorker::persist_gl_identity",
                                 []() { helix::telemetry_context::persist_gl_renderer(); });
-        if (gl_renderer_is_denylisted(renderer)) {
-            spdlog::error("[GCode GLES] GPU '{}' is denylisted (known to fault inside the driver) "
-                          "— disabling GPU rendering, falling back to 2D",
-                          renderer ? renderer : "(null)");
+        if (refused) {
+            spdlog::error("[GCode GLES] GPU '{}' ({}) crashes when a draw's allocation fails and "
+                          "its draws are unbounded — disabling GPU rendering, falling back to 2D",
+                          renderer ? renderer : "(null)", gl_version ? gl_version : "(null)");
             gl_render_failed_ = true;
             cancel_job();
             return {};
+        }
+        if (faults && !draw_batch_.enabled()) {
+            spdlog::warn("[GCode GLES] {}=off: drawing unbounded 3D on '{}' ({}), which crashes "
+                         "the process if a draw's allocation fails; diagnostic use only",
+                         kGpuDenylistEnv, renderer ? renderer : "(null)",
+                         gl_version ? gl_version : "(null)");
         }
     }
 

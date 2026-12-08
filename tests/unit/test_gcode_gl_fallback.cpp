@@ -13,14 +13,18 @@
 // decision predicate `gl_draw_error_is_fatal()` that gates the fallback. These
 // tests FAIL if that predicate is weakened or removed.
 
+#include "gcode_draw_batch.h"
 #include "gcode_gl_fallback.h"
 
+#include <algorithm>
 #include <lvgl.h>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::gcode::gl_draw_error_is_fatal;
-using helix::gcode::gl_renderer_is_denylisted;
+using helix::gcode::gl_renderer_is_panfrost;
 using helix::gcode::kGlErrInvalidOperation;
 using helix::gcode::kGlErrOutOfMemory;
 
@@ -53,33 +57,237 @@ TEST_CASE("gl_draw_error_is_fatal falls back only on errors that leave the drive
 // the predicate is weakened or removed.
 // ---------------------------------------------------------------------------
 
-TEST_CASE("gl_renderer_is_denylisted matches known-bad Panfrost GPUs", "[gcode][gl_fallback]") {
+TEST_CASE("gl_renderer_is_panfrost matches known-bad Panfrost GPUs", "[gcode][gl_fallback]") {
     // The exact GL_RENDERER strings from the crash reports.
-    REQUIRE(gl_renderer_is_denylisted("Mali-G52 (Panfrost)"));
-    REQUIRE(gl_renderer_is_denylisted("Mali-G31 (Panfrost)"));
+    REQUIRE(gl_renderer_is_panfrost("Mali-G52 (Panfrost)"));
+    REQUIRE(gl_renderer_is_panfrost("Mali-G31 (Panfrost)"));
     // Driver casing varies across Mesa versions — the match must not depend on it.
-    REQUIRE(gl_renderer_is_denylisted("PANFROST"));
-    REQUIRE(gl_renderer_is_denylisted("panfrost"));
+    REQUIRE(gl_renderer_is_panfrost("PANFROST"));
+    REQUIRE(gl_renderer_is_panfrost("panfrost"));
 }
 
-TEST_CASE("gl_renderer_is_denylisted allows known-good GPUs", "[gcode][gl_fallback]") {
+TEST_CASE("gl_renderer_is_panfrost allows known-good GPUs", "[gcode][gl_fallback]") {
     // glGetString(GL_RENDERER) can return nullptr on a broken context.
-    REQUIRE_FALSE(gl_renderer_is_denylisted(nullptr));
-    REQUIRE_FALSE(gl_renderer_is_denylisted(""));
+    REQUIRE_FALSE(gl_renderer_is_panfrost(nullptr));
+    REQUIRE_FALSE(gl_renderer_is_panfrost(""));
     // Software rasterizer and desktop GPUs render the 3D preview fine.
-    REQUIRE_FALSE(gl_renderer_is_denylisted("llvmpipe (LLVM 15.0.0, 128 bits)"));
-    REQUIRE_FALSE(gl_renderer_is_denylisted("Mesa Intel(R) UHD Graphics (ADL GT2)"));
-    REQUIRE_FALSE(gl_renderer_is_denylisted("Apple M1"));
+    REQUIRE_FALSE(gl_renderer_is_panfrost("llvmpipe (LLVM 15.0.0, 128 bits)"));
+    REQUIRE_FALSE(gl_renderer_is_panfrost("Mesa Intel(R) UHD Graphics (ADL GT2)"));
+    REQUIRE_FALSE(gl_renderer_is_panfrost("Apple M1"));
 }
 
-TEST_CASE("gl_renderer_is_denylisted does not match bare Mali without Panfrost",
+TEST_CASE("gl_renderer_is_panfrost does not match bare Mali without Panfrost",
           "[gcode][gl_fallback]") {
     // A bare "Mali-G52" (proprietary blob driver, not Panfrost) is intentionally
     // NOT denylisted — some Mali blobs render fine, and over-blocking would
     // needlessly force 2D. The crash-loop breaker (Layer 2) is the backstop for
     // any GPU the denylist misses: it promotes to a persistent block after one
     // real hard-fault, so we don't have to predict every bad string here.
-    REQUIRE_FALSE(gl_renderer_is_denylisted("Mali-G52"));
+    REQUIRE_FALSE(gl_renderer_is_panfrost("Mali-G52"));
+}
+
+TEST_CASE("Only panfrost before Mesa 25.0 with unbounded draws is refused",
+          "[gcode][gl_fallback]") {
+    using helix::gcode::gl_renderer_is_refused;
+
+    struct Row {
+        const char* gl_version;
+        bool faults; // panfrost crashes on a failed allocation with this GL_VERSION
+    };
+    const Row rows[] = {
+        {"OpenGL ES 3.1 Mesa 22.3.6", true},
+        {"OpenGL ES 3.1 Mesa 24.1.7", true},
+        {"OpenGL ES 3.1 Mesa 24.2.0", true},
+        {"OpenGL ES 3.1 Mesa 24.3.4", true},
+        {"OpenGL ES 3.1 Mesa 25.0.0", false},
+        {"OpenGL ES 3.1 Mesa 25.0.7", false},
+        {"OpenGL ES 3.1", true}, // names no Mesa release
+        {nullptr, true},
+    };
+    // Every renderer x GL_VERSION x chunking cell is collected and compared once, so a
+    // wrong cell names itself.
+    std::vector<std::string> wrong;
+    for (const char* renderer : {"Mali-G31 (Panfrost)", "V3D 4.2"}) {
+        const bool panfrost = renderer[0] == 'M';
+        for (const Row& row : rows) {
+            for (bool bounded : {true, false}) {
+                const bool expect = panfrost && row.faults && !bounded;
+                if (gl_renderer_is_refused(renderer, row.gl_version, bounded, nullptr) != expect) {
+                    wrong.push_back(std::string(renderer) + " | " +
+                                    (row.gl_version ? row.gl_version : "(null)") + " | " +
+                                    (bounded ? "chunked" : "unbounded"));
+                }
+            }
+        }
+    }
+    REQUIRE(wrong.empty());
+}
+
+TEST_CASE("HELIX_GPU_DENYLIST=off, exactly, lifts the refusal", "[gcode][gl_fallback]") {
+    using helix::gcode::gl_renderer_is_refused;
+    using helix::gcode::gpu_denylist_disabled;
+    constexpr const char* kPanfrost = "Mali-G31 (Panfrost)";
+    constexpr const char* kBookworm = "OpenGL ES 3.1 Mesa 22.3.6";
+
+    REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, nullptr));
+    REQUIRE_FALSE(gl_renderer_is_refused(kPanfrost, kBookworm, false, "off"));
+    for (const char* near : {"", "OFF", "0", "false", "off ", "of"}) {
+        CAPTURE(near);
+        REQUIRE_FALSE(gpu_denylist_disabled(near));
+        REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, near));
+    }
+}
+
+TEST_CASE("parse_mesa_version reads major.minor from GL_VERSION", "[gcode][gl_fallback]") {
+    using helix::gcode::MesaVersion;
+    using helix::gcode::parse_mesa_version;
+
+    REQUIRE(parse_mesa_version("OpenGL ES 3.1 Mesa 22.3.6") == MesaVersion{22, 3});
+    REQUIRE(parse_mesa_version("OpenGL ES 3.2 Mesa 24.2.0-devel (git-1a2b3c4d)") ==
+            MesaVersion{24, 2});
+    REQUIRE(parse_mesa_version("OpenGL ES 3.1 Mesa 25.0") == MesaVersion{25, 0});
+    REQUIRE(parse_mesa_version("OpenGL ES 3.2 Mesa 26.1.6-1pop0~1787580452~24.04~a5619ea") ==
+            MesaVersion{26, 1});
+
+    for (const char* bad : {static_cast<const char*>(nullptr), "", "OpenGL ES 3.2 NVIDIA 550.54",
+                            "OpenGL ES 3.1 Mesa ", "OpenGL ES 3.1 Mesa 22",
+                            "OpenGL ES 3.1 Mesa 22.", "Mesa x.y", "Mesa 1234567.1"}) {
+        CAPTURE(bad ? bad : "(null)");
+        REQUIRE_FALSE(parse_mesa_version(bad).has_value());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Bounded draws: Mesa panfrost allocates each draw's varyings as one buffer
+// sized by its vertex count and holds them until the batch is submitted, so
+// draws are split at kMaxDrawVertices and flushed every kFlushEveryVertices.
+// ---------------------------------------------------------------------------
+
+TEST_CASE("plan_draw_chunks splits a range at the cap", "[gcode][gl_fallback]") {
+    using helix::gcode::DrawChunk;
+    using helix::gcode::plan_draw_chunks;
+    using V = std::vector<DrawChunk>;
+
+    SECTION("an empty range makes no calls") {
+        REQUIRE(plan_draw_chunks(9, 0, 30).empty());
+    }
+    SECTION("a range under or at the cap is one call") {
+        REQUIRE(plan_draw_chunks(9, 12, 30) == V{{9, 12}});
+        REQUIRE(plan_draw_chunks(9, 30, 30) == V{{9, 30}});
+    }
+    SECTION("an exact multiple of the cap splits evenly") {
+        REQUIRE(plan_draw_chunks(3, 90, 30) == V{{3, 30}, {33, 30}, {63, 30}});
+    }
+    SECTION("a remainder becomes a shorter last call") {
+        REQUIRE(plan_draw_chunks(0, 75, 30) == V{{0, 30}, {30, 30}, {60, 15}});
+    }
+    SECTION("a cap that is not a multiple of 3 rounds down, so no triangle splits") {
+        REQUIRE(plan_draw_chunks(0, 20, 8) == V{{0, 6}, {6, 6}, {12, 6}, {18, 2}});
+    }
+    SECTION("a cap below one triangle leaves the range whole") {
+        REQUIRE(plan_draw_chunks(0, 20, 2) == V{{0, 20}});
+        REQUIRE(plan_draw_chunks(0, 20, 0) == V{{0, 20}});
+    }
+}
+
+TEST_CASE("The production draw caps keep triangles whole and flush after several draws",
+          "[gcode][gl_fallback]") {
+    using namespace helix::gcode;
+    STATIC_REQUIRE(kMaxDrawVertices % 3 == 0);
+    STATIC_REQUIRE(kMaxDrawVertices <= 256 * 1024);
+    STATIC_REQUIRE(kFlushEveryVertices >= kMaxDrawVertices);
+    REQUIRE(plan_draw_chunks(0, 3 * kMaxDrawVertices + 3, kMaxDrawVertices).size() == 4);
+}
+
+TEST_CASE("BoundedDrawBatch splits a range into chunks and flushes only between ranges",
+          "[gcode][gl_fallback]") {
+    using helix::gcode::BoundedDrawBatch;
+    using helix::gcode::DrawChunk;
+
+    std::vector<DrawChunk> calls; // count 0 marks a flush
+    auto draw = [&](size_t f, size_t n) { calls.push_back({f, n}); };
+    auto flush = [&] { calls.push_back({0, 0}); };
+    BoundedDrawBatch batch(30, 60);
+
+    SECTION("flushes before a range that would take the batch past the threshold") {
+        batch.draw(0, 45, draw, flush);   // 30, 15: batch 45
+        batch.draw(100, 45, draw, flush); // 45 + 45 > 60: flush first, then 30, 15
+        REQUIRE(calls == std::vector<DrawChunk>{{0, 30}, {30, 15}, {0, 0}, {100, 30}, {130, 15}});
+        REQUIRE(batch.flushes() == 1);
+    }
+    SECTION("a range larger than the threshold is split but never flushed inside") {
+        batch.draw(0, 15, draw, flush);  // batch 15
+        batch.draw(50, 95, draw, flush); // flush first, then 30, 30, 30, 5 with no flush
+        REQUIRE(calls ==
+                std::vector<DrawChunk>{{0, 15}, {0, 0}, {50, 30}, {80, 30}, {110, 30}, {140, 5}});
+        REQUIRE(batch.flushes() == 1);
+    }
+    SECTION("a batch that reaches the threshold exactly is not flushed early") {
+        batch.draw(0, 60, draw, flush);
+        REQUIRE(batch.flushes() == 0);
+        batch.draw(0, 3, draw, flush);
+        REQUIRE(batch.flushes() == 1);
+    }
+    SECTION("reset starts a new batch") {
+        batch.draw(0, 45, draw, flush);
+        batch.reset();
+        batch.draw(0, 45, draw, flush);
+        REQUIRE(batch.flushes() == 0);
+    }
+    SECTION("disabled, each range is one call and nothing flushes") {
+        batch.set_enabled(false);
+        batch.draw(6, 1000, draw, flush);
+        REQUIRE(calls == std::vector<DrawChunk>{{6, 1000}});
+    }
+}
+
+TEST_CASE("A batch exceeds kFlushEveryVertices only by one range larger than it",
+          "[gcode][gl_fallback]") {
+    using namespace helix::gcode;
+
+    BoundedDrawBatch batch;
+    size_t in_batch = 0;
+    size_t largest_mixed = 0;
+    std::vector<size_t> flushed_inside; // in_batch at a flush that split a range
+    size_t drawn_in_range = 0;
+    size_t range_size = 0;
+    auto draw = [&](size_t, size_t n) {
+        in_batch += n;
+        drawn_in_range += n;
+        if (range_size <= kFlushEveryVertices)
+            largest_mixed = std::max(largest_mixed, in_batch);
+    };
+    auto flush = [&] {
+        if (drawn_in_range != 0 && drawn_in_range != range_size)
+            flushed_inside.push_back(in_batch);
+        in_batch = 0;
+    };
+    // Layers from tiny to beyond the flush threshold, crossing it mid-range and between ranges.
+    const size_t layers[] = {3,
+                             kMaxDrawVertices - 3,
+                             900'000,
+                             kMaxDrawVertices * 3 + 6,
+                             kFlushEveryVertices + 3,
+                             120'000,
+                             kFlushEveryVertices - 3,
+                             6};
+    for (size_t n : layers) {
+        range_size = n;
+        drawn_in_range = 0;
+        batch.draw(0, n, draw, flush);
+    }
+    REQUIRE(flushed_inside.empty());
+    REQUIRE(largest_mixed <= kFlushEveryVertices);
+    REQUIRE(batch.flushes() > 0);
+}
+
+TEST_CASE("HELIX_GPU_DRAW_CHUNKS=off, exactly, switches chunking off", "[gcode][gl_fallback]") {
+    using helix::gcode::gpu_draw_chunks_disabled;
+    REQUIRE(gpu_draw_chunks_disabled("off"));
+    for (const char* other : {static_cast<const char*>(nullptr), "", "OFF", "0", "off "}) {
+        CAPTURE(other ? other : "(null)");
+        REQUIRE_FALSE(gpu_draw_chunks_disabled(other));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -126,18 +334,18 @@ TEST_CASE("Software renderers are refused", "[gcode][gl_fallback][egl]") {
 
 TEST_CASE("Software refusal and the 3D draw denylist are independent",
           "[gcode][gl_fallback][egl]") {
-    using helix::gcode::gl_renderer_is_denylisted;
+    using helix::gcode::gl_renderer_is_panfrost;
     using helix::gcode::gl_renderer_is_software;
 
     // Panfrost faults inside glDrawArrays but presents through EGL correctly:
     // the measured CB1 gain is real. Folding these two questions into one
     // predicate would cost that board the presentation rung.
-    REQUIRE(gl_renderer_is_denylisted("Mali-G31 (Panfrost)"));
+    REQUIRE(gl_renderer_is_panfrost("Mali-G31 (Panfrost)"));
     REQUIRE_FALSE(gl_renderer_is_software("Mali-G31 (Panfrost)"));
 
     // And the inverse: llvmpipe is safe to draw 3D on, but must never be
     // chosen for presentation.
-    REQUIRE_FALSE(gl_renderer_is_denylisted("llvmpipe (LLVM 15.0.6, 128 bits)"));
+    REQUIRE_FALSE(gl_renderer_is_panfrost("llvmpipe (LLVM 15.0.6, 128 bits)"));
     REQUIRE(gl_renderer_is_software("llvmpipe (LLVM 15.0.6, 128 bits)"));
 }
 

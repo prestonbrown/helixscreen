@@ -180,16 +180,21 @@ TEST_CASE("soc_from_dt_compatible takes the last entry of the list",
     CHECK(helix::soc_from_dt_compatible("a\0"s + longest + "\0"s) == std::string(32, 'x'));
 }
 
-TEST_CASE("The recorded GL renderer carries driver, version and denylist verdict",
+TEST_CASE("The recorded GL renderer carries driver, version and the refusal verdict",
           "[telemetry][gl_renderer][hardware]") {
     ScopedTelemetryScreenContext context;
 
-    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6");
+    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6",
+                                              /*refused=*/true);
     auto gl = helix::telemetry_context::gl_renderer();
     CHECK(gl.name == "Mali-T860");
     CHECK(gl.driver == "Panfrost");
     CHECK(gl.version == "OpenGL ES 3.1 Mesa 22.3.6");
     CHECK(gl.denylisted);
+
+    // Panfrost the renderer drew on (bounded draws) is recorded as not refused.
+    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6");
+    CHECK_FALSE(helix::telemetry_context::gl_renderer().denylisted);
 
     helix::telemetry_context::set_gl_renderer("V3D 4.2", nullptr);
     gl = helix::telemetry_context::gl_renderer();
@@ -205,7 +210,8 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
 
-    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6");
+    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6",
+                                              /*refused=*/true);
     helix::telemetry_context::persist_gl_renderer();
     auto* cfg = Config::get_instance();
     REQUIRE(cfg->exists("/display/gl_identity"));

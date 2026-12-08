@@ -47,6 +47,7 @@
     X(PFNGLENABLEPROC, glEnable)                                                                   \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray)                                 \
     X(PFNGLFINISHPROC, glFinish)                                                                   \
+    X(PFNGLFLUSHPROC, glFlush)                                                                     \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer)                                 \
     X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D)                                       \
     X(PFNGLGENBUFFERSPROC, glGenBuffers)                                                           \
