@@ -153,6 +153,12 @@ async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   return sent
 }
 
+/** The weekly report the run stored for the week before MONDAY. */
+async function storedReport(bindings: ReturnType<typeof env>): Promise<Record<string, unknown>> {
+  const obj = await bindings.TELEMETRY_BUCKET.get('reports/2026-W49.json')
+  return JSON.parse(await obj!.text())
+}
+
 describe('loop subrequest budget', () => {
   beforeEach(() => {
     mockExecuteQuery.mockReset()
@@ -177,10 +183,13 @@ describe('loop subrequest budget', () => {
     await subrequestsOf(LOOP_CRON, bindings)
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_SUBREQUEST_CEILING)
+    expect(await storedReport(bindings)).toHaveProperty('friction')
   })
 
   it('keeps the weekly run under its fallback ceiling when the daily run stored nothing that day', async () => {
-    const sent = await subrequestsOf(WEEKLY_LOOP_CRON)
+    const bindings = env()
+    const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests reading everything itself`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
+    expect(await storedReport(bindings)).toHaveProperty('friction_skipped')
   })
 })

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
-import { runLoop, type LoopDeps } from '../loop/run'
+import { FRICTION_SKIPPED, runLoop, type LoopDeps } from '../loop/run'
+import type { FrictionDigest } from '../friction'
 import { loopDeps } from '../loop/wiring'
 import { reportKey, type WeeklyReport } from '../loop/report'
 import { loadState } from '../loop/state'
@@ -356,6 +357,64 @@ describe('the weekly run reuses what the daily run read that day', () => {
     await runLoop('daily', { ...r.deps, releases: { index, compare: async () => { throw new Error('ae down') } } }, false)
     await runLoop('weekly', { ...r.deps, now: HOUR_LATER }, false)
     expect(calls.compare).toBe(1)
+  })
+
+  const FRICTION: FrictionDigest = {
+    days: 7,
+    disabled_taps: [{ key: 'controls:btn_home_all', taps: 30, devices: 4 }],
+    touch_misses: { misses: 12, rate: 0.04 },
+    bounces: [],
+    wizard: { runs: 10, completion: 0.8, top_abandoned: { step: 'wifi', runs: 2 } },
+    first_layer: { prints: 100, rate: 0.05, recent_rate: 0.02, other_rate: 0.08 },
+    alerts: [],
+    camera: { starts: 0, failure_rate: null, worst: null },
+  }
+  const withFriction = (reads: { n: number }, digest: () => Promise<FrictionDigest> = async () => FRICTION) => ({
+    friction: async () => (reads.n++, digest()),
+  })
+
+  it('reads the friction digest, and emails it, when every input came from the daily run', async () => {
+    const reads = { n: 0 }
+    const { r } = counting(withFriction(reads))
+    await runLoop('daily', r.deps, false)
+    const out = await runLoop('weekly', { ...r.deps, now: HOUR_LATER }, false)
+    expect(reads.n).toBe(1)
+    expect(storedReport(r.store).friction).toEqual(FRICTION)
+    expect(out.email!.text).toContain('controls:btn_home_all')
+  })
+
+  it('leaves friction out, and says so in the report and the email, when the weekly run read the inputs itself', async () => {
+    const reads = { n: 0 }
+    const { r } = counting(withFriction(reads))
+    const out = await runLoop('weekly', r.deps, false)
+    expect(reads.n).toBe(0)
+    expect(storedReport(r.store)).not.toHaveProperty('friction')
+    expect(storedReport(r.store).friction_skipped).toBe(FRICTION_SKIPPED)
+    expect(out.email!.text).toContain(`Friction ${FRICTION_SKIPPED}.`)
+  })
+
+  it('leaves friction out when the weekly run had to read the release tags or the comparisons again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const reads = { n: 0 }
+    const tags = counting({ ...withFriction(reads), releasedVersions: async () => Promise.reject(new Error('GitHub 502')) }).r
+    await runLoop('daily', tags.deps, false)
+    await runLoop('weekly', { ...tags.deps, now: HOUR_LATER }, false)
+    const compared = counting(withFriction(reads)).r
+    const index = compared.deps.releases!.index
+    await runLoop('daily', { ...compared.deps, releases: { index, compare: async () => { throw new Error('ae down') } } }, false)
+    await runLoop('weekly', { ...compared.deps, now: HOUR_LATER }, false)
+    expect(reads.n).toBe(0)
+  })
+
+  it('sends the report without friction, and says why, when the digest fails', async () => {
+    const reads = { n: 0 }
+    const { r } = counting(withFriction(reads, async () => Promise.reject(new Error('AE 502'))))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await runLoop('daily', r.deps, false)
+    const out = await runLoop('weekly', { ...r.deps, now: HOUR_LATER }, false)
+    expect(out.skipped).toContain('friction: AE 502')
+    expect(storedReport(r.store).friction_skipped).toBe('not read: AE 502')
+    expect(r.mailer.sent[r.mailer.sent.length - 1].text).toContain('Friction not read: AE 502.')
   })
 
   it('stores nothing from a dry daily run', async () => {

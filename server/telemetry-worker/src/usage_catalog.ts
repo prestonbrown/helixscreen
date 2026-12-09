@@ -9,6 +9,9 @@ export interface CatalogEntry {
   since?: string
 }
 
+/** The first release that counts the keys marked with it, and overlay and dialog quick closes. */
+export const FRICTION_CLIENT = "1.2.0-alpha.8"
+
 export const USAGE_CATALOG: Record<string, CatalogEntry> = {
   coach_run_started: { area: "Calibration", label: "First-Layer Coach run" },
   coach_result_shown: { area: "Calibration", label: "First-Layer Coach result shown" },
@@ -21,9 +24,17 @@ export const USAGE_CATALOG: Record<string, CatalogEntry> = {
   dryer_started_bed: { area: "Filament", label: "Dryer started (bed)" },
   filament_mapping_confirmed: { area: "Filament", label: "Filament mapping confirmed" },
   filament_purge: { area: "Filament", label: "Filament purge" },
+  filament_load_ui: { area: "Filament", label: "Filament load", since: FRICTION_CLIENT },
+  filament_unload_ui: { area: "Filament", label: "Filament unload", since: FRICTION_CLIENT },
+  slot_edit_saved: { area: "Filament", label: "Slot edit saved", since: FRICTION_CLIENT },
   spool_tag_paired: { area: "Spools", label: "Spool tag paired" },
   spool_label_printed: { area: "Spools", label: "Spool label printed" },
   spool_label_failed: { area: "Spools", label: "Spool label failed" },
+  plr_recovery_offered: { area: "Power-loss recovery", label: "Recovery offered", since: FRICTION_CLIENT },
+  plr_recovery_resumed: { area: "Power-loss recovery", label: "Interrupted print resumed", since: FRICTION_CLIENT },
+  plr_recovery_guided_started: { area: "Power-loss recovery", label: "Guided resume opened", since: FRICTION_CLIENT },
+  plr_recovery_guided_resumed: { area: "Power-loss recovery", label: "Guided resume resumed the print", since: FRICTION_CLIENT },
+  plr_recovery_discarded: { area: "Power-loss recovery", label: "Interrupted print discarded", since: FRICTION_CLIENT },
   reprint_from_status: { area: "Printing", label: "Reprint from the status screen" },
   reprint_from_history: { area: "Printing", label: "Reprint from history" },
   job_queue_added: { area: "Printing", label: "Job added to the queue" },
@@ -36,6 +47,8 @@ export const USAGE_CATALOG: Record<string, CatalogEntry> = {
   console_command_sent: { area: "Console and macros", label: "Console command sent" },
   host_terminal_session: { area: "Console and macros", label: "Host terminal session" },
   theme_saved: { area: "Customization", label: "Theme saved" },
+  home_layout_edited: { area: "Customization", label: "Home layout edited", since: FRICTION_CLIENT },
+  printer_switched: { area: "Customization", label: "Printer switched", since: FRICTION_CLIENT },
   helix_plugin_installed: { area: "Customization", label: "Helix plugin installed" },
   web_setup_layout_applied: { area: "Web Setup", label: "Layout applied" },
   web_setup_settings_applied: { area: "Web Setup", label: "Settings applied" },
@@ -57,4 +70,5 @@ export interface Funnel {
 export const FUNNELS: Funnel[] = [
   { id: "coach", label: "First-Layer Coach", steps: ["coach_run_started", "coach_result_shown", "coach_result_saved"] },
   { id: "job_queue", label: "Job queue", steps: ["job_queue_added", "job_queue_started"] },
+  { id: "plr", label: "Power-loss recovery", steps: ["plr_recovery_offered", "plr_recovery_resumed"] },
 ]

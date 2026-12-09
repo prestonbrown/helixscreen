@@ -191,6 +191,7 @@ describe('usageDigest', () => {
     expect(d.funnels).toEqual([
       { label: 'First-Layer Coach', starts: 20, completion: 0.25 },
       { label: 'Job queue', starts: 0, completion: null },
+      { label: 'Power-loss recovery', starts: 0, completion: null },
     ])
   })
 

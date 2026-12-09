@@ -1894,6 +1894,43 @@ describe("Dashboard endpoints", () => {
     });
   });
 
+  describe("friction endpoint", () => {
+    const FRICTION_ROWS: Array<[string, unknown[]]> = [
+      ["n_tap_count", [{ n_tap_count: 400, devices: 5 }]],
+      ["GROUP BY screen, control", [{ screen: "controls", control: "btn_home_all", taps: 12, devices: 3 }]],
+      ["GROUP BY breakpoint", [{ breakpoint: "small", ui_scale: "auto", distance_bucket: "0-8", misses: 20 }]],
+      ["overlay_name as name", [{ name: "camera_fullscreen", version: "1.2.0-alpha.8", opens: 10, n_bounces: 4 }, { name: "camera_fullscreen", version: "1.2.0-alpha.7", opens: 90, n_bounces: 0 }]],
+      ["modal_name as name", []],
+      ["index1 = 'wizard_run'", [{ furthest_step: "summary", abandoned_step: "", completed: 1, runs: 2, repeat_runs: 0, duration_sec: 600 }]],
+      ["index1 = 'print_outcome'", [{ prints: 10, cancels: 2, first_layer: 1 }]],
+      ["GROUP BY alert_id", [{ alert_id: "filament_runout", n_shown: 2, n_acted: 1, n_declined: 0, n_dismissed: 1, devices: 1 }]],
+      ["GROUP BY service", [{ service: "ustreamer", n_starts: 4, n_start_failures: 1, devices: 1 }]],
+    ];
+
+    it("reports each friction view in one round of nine queries", async () => {
+      mockBySql(FRICTION_ROWS);
+      const data = await dashboard("/v1/dashboard/friction?range=7d");
+      expect(mockExecuteQuery).toHaveBeenCalledTimes(9);
+      expect(data.delta_era_devices).toBe(5);
+      expect(data.days).toBe(7);
+      expect(data.disabled_taps).toEqual([{ screen: "controls", control: "btn_home_all", taps: 12, devices: 3 }]);
+      expect(data.touch_misses.rate).toBe(0.05);
+      expect(data.bounces.overlays).toEqual([{ name: "camera_fullscreen", opens: 10, bounces: 4, rate: 0.4 }]);
+      expect(data.wizard).toMatchObject({ runs: 2, completion: 1, avg_completed_sec: 300 });
+      expect(data.first_layer).toMatchObject({ prints: 10, rate: 0.1 });
+      expect(data.alerts[0]).toMatchObject({ alert_id: "filament_runout", acted_share: 0.5 });
+      expect(data.camera.failure_rate).toBe(0.25);
+      expect(data.not_applicable).toEqual({ prints: null, wizard: null });
+    });
+
+    it("names the blocks a model filter leaves unreported, and not the usage kinds that carry the model", async () => {
+      mockBySql([]);
+      const data = await dashboard("/v1/dashboard/friction?model=Voron");
+      expect(data.not_applicable).toEqual({ prints: "model", wizard: "model" });
+      expect(data.filter_not_applicable).toBeNull();
+    });
+  });
+
   describe("a filter the delta kinds do not carry", () => {
     const ENDPOINTS = ["engagement", "ux", "features", "reliability", "stability"];
 

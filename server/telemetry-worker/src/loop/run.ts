@@ -16,6 +16,7 @@ import { runRelease, type ReleaseRunResult, type ReleaseSource } from './release
 import { alertDue, loadState, saveState, type LoopState } from './state'
 import { isoWeek, previousIsoWeek } from './week'
 import type { UsageDigest } from '../usage'
+import type { FrictionDigest } from '../friction'
 import { loadDailyInputs, saveDailyInputs, type DailyInputs } from './daily_inputs'
 
 export interface LoopDeps {
@@ -33,6 +34,11 @@ export interface LoopDeps {
   releases?: ReleaseSource | null
   /** The weekly usage digest. Absent or null in a setup without one; the weekly report then has none. */
   usage?: (() => Promise<UsageDigest>) | null
+  /**
+   * The weekly friction digest. Absent or null in a setup without one. Read only when the daily
+   * run's inputs were there to reuse: a weekly run that reads them itself has no subrequests left.
+   */
+  friction?: (() => Promise<FrictionDigest>) | null
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -139,6 +145,30 @@ async function usageOf(deps: LoopDeps, skipped: string[]): Promise<UsageDigest |
   }
 }
 
+/** True when `cached` holds every input the run reads, so reading them costs no subrequests. */
+function allCached(deps: LoopDeps, cached: DailyInputs | null): boolean {
+  return cached !== null && (!deps.releasedVersions || !!cached.released) && (!deps.releases || !!cached.comparisons)
+}
+
+/** Why a weekly run that read the daily inputs itself leaves the friction digest out. */
+export const FRICTION_SKIPPED = 'left out: the inputs stored earlier today were missing, so this run read them itself and had no subrequests to spare'
+
+/** The friction digest, or none with the reason in `skipped`; read only when `reusedInputs`. */
+async function frictionOf(deps: LoopDeps, skipped: string[], reusedInputs: boolean): Promise<{ friction?: FrictionDigest; friction_skipped?: string }> {
+  if (!deps.friction) return {}
+  if (!reusedInputs) {
+    skipped.push(`friction: ${FRICTION_SKIPPED}`)
+    return { friction_skipped: FRICTION_SKIPPED }
+  }
+  try {
+    return { friction: await deps.friction() }
+  } catch (err) {
+    warn('friction digest failed', err)
+    skipped.push(`friction: ${message(err)}`)
+    return { friction_skipped: `not read: ${message(err)}` }
+  }
+}
+
 /** Sends the email, or says in `skipped` why it was not sent. True only when it was sent. */
 async function deliver(mailer: Mailer | null, email: EmailMessage, skipped: string[]): Promise<boolean> {
   if (!mailer) {
@@ -217,11 +247,13 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
 
   const state = await loadState(deps.store)
   const skipped: string[] = []
-  const { inputs } = await readInputs(deps, skipped, await loadDailyInputs(deps.store, deps.now.toISOString().slice(0, 10)))
+  const cached = await loadDailyInputs(deps.store, deps.now.toISOString().slice(0, 10))
+  const { inputs } = await readInputs(deps, skipped, cached)
   const { health, comparisons: releases } = inputs
   const findings = findingsFromHealth(health, inputs.groups, week, inputs.released, releases)
   const usage = await usageOf(deps, skipped)
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage }
+  const friction = await frictionOf(deps, skipped, allCached(deps, cached))
+  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage, ...friction }
   if (deps.tracker) {
     report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
     const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))

@@ -523,3 +523,26 @@ describe("release update failures", () => {
     expect(sql).toContain(`sumIf(_sample_interval, index1 = 'update_failed' AND ${reason} != 'print_in_progress') as update_failures`);
   });
 });
+
+describe("frictionQueries", () => {
+  const sqls = queries.frictionQueries(7);
+  const prints = sqls.find((s) => s.includes("index1 = 'print_outcome'"))!;
+
+  it("counts a print as after a recent run when the run was 0 to 7 days before, stored as 1 to 8", () => {
+    for (const field of Object.values(queries.CALIBRATION_AGES)) {
+      expect(prints).toContain(`${col("print_outcome", field)} >= 1 AND ${col("print_outcome", field)} <= 8`);
+    }
+  });
+
+  it("reads only prints from clients that report calibration ages", () => {
+    expect(prints).toContain(`${col("print_outcome", "days_since_calibration")} > 0`);
+  });
+
+  it("splits overlay and dialog opens by client version, so older clients drop out of quick-close rates", () => {
+    for (const kind of ["overlay_visit", "modal_open"]) {
+      const sql = sqls.find((s) => s.includes(`'${kind}'`))!;
+      expect(sql).toContain(`${col(kind, "app_version")} as app_version`);
+      expect(sql).toContain("GROUP BY name, version");
+    }
+  });
+});

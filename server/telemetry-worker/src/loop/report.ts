@@ -5,6 +5,7 @@
 import type { HealthPayload } from '../health'
 import type { ReleaseComparison } from '../release_sample'
 import type { UsageDigest } from '../usage'
+import type { FrictionDigest } from '../friction'
 import type { Finding } from './findings'
 import type { IssueOutcome } from './issues'
 
@@ -21,6 +22,9 @@ export interface WeeklyReport {
   releases?: ReleaseComparison[]
   /** Where time went and what was used over the days before the run; absent when it could not be read. */
   usage?: UsageDigest
+  /** Where people hit friction over the same days; absent when not read, and then `friction_skipped` says why. */
+  friction?: FrictionDigest
+  friction_skipped?: string
 }
 
 export const REPORT_PREFIX = 'reports/'

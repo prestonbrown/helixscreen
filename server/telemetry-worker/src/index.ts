@@ -48,6 +48,7 @@ import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, updateFirstSeenS
 import { loadReleaseIndex } from "./release_index";
 import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
 import { loadState, loopHistory } from "./loop/state";
+import { fetchFrictionReport } from "./friction";
 import { eligibleRows, fetchFeatureReport, fetchTimeReport, splitReport, useRows } from "./usage";
 import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop } from "./loop/run";
@@ -1538,6 +1539,18 @@ export default {
             executeQuery(queryConfig, usageEraQuery(days, filters)),
           ]);
           return json({ ...deltaEraFields("usage", deltaEraCount(deltaEraRes), filters), ...time });
+        }
+
+        // GET /v1/dashboard/friction: greyed-out controls tapped, taps on nothing, quick closes,
+        // setup wizard stops, first-layer cancels, system alert outcomes and camera streams.
+        // delta_era_devices counts the devices whose client reports taps.
+        if (url.pathname === "/v1/dashboard/friction") {
+          const report = await fetchFrictionReport(queryConfig, days, filters);
+          return json({
+            ...deltaEraFields("friction", report.touch_misses.tap_devices, filters),
+            not_applicable: notApplicableFor(["prints", "wizard"], filters),
+            ...report,
+          });
         }
 
         // GET /v1/dashboard/ux

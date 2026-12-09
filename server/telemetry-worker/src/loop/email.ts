@@ -144,6 +144,53 @@ function usageSections(report: WeeklyReport): Section[] {
   ]
 }
 
+/**
+ * Where people hit friction over the same days. A run that left the digest out says why in a
+ * one-line section; a setup without one shows none.
+ */
+function frictionSections(report: WeeklyReport): Section[] {
+  const f = report.friction
+  if (!f) return report.friction_skipped ? [{ title: 'Friction', rows: [[`Friction ${report.friction_skipped}.`]] }] : []
+  const span = `last ${f.days} days`
+  const fl = f.first_layer
+  const cam = f.camera
+  return [
+    {
+      title: `Friction, ${span}`,
+      rows: [
+        [`Taps on nothing: ${Math.round(f.touch_misses.misses)} (${pct(f.touch_misses.rate)} of taps)`],
+        [
+          `Setup wizard: ${Math.round(f.wizard.runs)} runs, ${pct(f.wizard.completion)} finished` +
+            (f.wizard.top_abandoned ? `; most left at ${f.wizard.top_abandoned.step} (${f.wizard.top_abandoned.runs})` : ''),
+        ],
+        [`First-layer cancels: ${pct(fl.rate)} of ${Math.round(fl.prints)} prints; ${pct(fl.recent_rate)} after a calibration run in the last 7 days, ${pct(fl.other_rate)} otherwise`],
+        [
+          `Camera: ${Math.round(cam.starts)} stream starts, ${pct(cam.failure_rate)} showed no picture` +
+            (cam.worst ? `; worst ${cam.worst.service} at ${pct(cam.worst.failure_rate)} of ${Math.round(cam.worst.starts)}` : ''),
+        ],
+      ],
+    },
+    {
+      title: `Greyed-out controls tapped, ${span}`,
+      head: ['Control', 'Taps', 'Devices'],
+      rows: f.disabled_taps.map((t) => [t.key, `${Math.round(t.taps)}`, `${t.devices}`]),
+      empty: 'No taps on greyed-out controls.',
+    },
+    {
+      title: `Closed within 3 seconds of opening, ${span}`,
+      head: ['Screen', 'Kind', 'Opens', 'Closed at once'],
+      rows: f.bounces.map((b) => [b.name, b.kind, `${Math.round(b.opens)}`, pct(b.rate)]),
+      empty: 'No overlay or dialog opened often enough to rank.',
+    },
+    {
+      title: `System alerts, ${span}`,
+      head: ['Alert', 'Shown', 'Acted on'],
+      rows: f.alerts.map((a) => [a.alert_id, `${Math.round(a.shown)}`, pct(a.acted_share)]),
+      empty: 'No system alerts shown.',
+    },
+  ]
+}
+
 function releaseComparisonSection(report: WeeklyReport): Section {
   return {
     title: 'Releases against the stable before each, at the same age',
@@ -257,6 +304,7 @@ export function weeklyEmail(report: WeeklyReport, dashboardUrl: string): EmailMe
     [
       headlineSection(report),
       ...usageSections(report),
+      ...frictionSections(report),
       releaseComparisonSection(report),
       releaseSection(report),
       errorSection(report),

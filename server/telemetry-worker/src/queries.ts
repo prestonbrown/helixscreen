@@ -150,6 +150,7 @@ export const BLOCK_KINDS = {
   crashes: ["crash"],
   errors: ["error_encountered"],
   prints: ["print_outcome"],
+  wizard: ["wizard_run"],
   updates: ["update_failed", "update_success"],
   performance: ["performance_snapshot", "memory_snapshot"],
 } as const satisfies Record<string, readonly string[]>;
@@ -349,6 +350,7 @@ export const ENDPOINT_DELTA_KINDS = {
   ux: ["panel_usage"],
   features: PANEL_EVENT_KINDS,
   usage: PANEL_EVENT_KINDS,
+  friction: ["panel_usage", "disabled_tap", "touch_miss", "overlay_visit", "modal_open", "alert_outcome", "camera_stream"],
   reliability: ["connection_stability"],
   stability: ["connection_stability"],
 } as const satisfies Record<string, readonly string[]>;
@@ -1107,6 +1109,65 @@ export function screenTimeQueries(days: number, filters?: FilterParams): string[
 export function usageEraQuery(days: number, filters?: FilterParams): string {
   return deltaEraDevices(ENDPOINT_DELTA_KINDS.usage, days, filters);
 }
+
+/** Recent, as print_outcome stores a days-since field (days + 1): within the last 7 days. */
+const RECENT_DAYS_STORED = 8;
+
+/** Calibration runs whose age print_outcome carries, by their field. */
+export const CALIBRATION_AGES = { coach: "days_since_coach", pa_tower: "days_since_pa_tower", calibration: "days_since_calibration" } as const;
+export type CalibrationAge = keyof typeof CALIBRATION_AGES;
+
+/**
+ * Where people hit friction, in this order:
+ * 0 taps on the screen, as the touch-miss denominator;
+ * 1 taps on greyed-out controls by screen and control;
+ * 2 taps on nothing by screen size, UI scale and miss distance;
+ * 3, 4 overlay and dialog opens and quick closes by name and client version;
+ * 5 setup wizard runs by furthest and abandoned step and whether they finished;
+ * 6 prints on a client that reports calibration ages, first-layer cancels among them,
+ *   each split by a recent run of each calibration;
+ * 7 system alerts and how each was closed;
+ * 8 camera stream starts, failures, frame rates and still-image time by webcam service.
+ */
+export function frictionQueries(days: number, filters?: FilterParams): string[] {
+  const count = wSum(metricAlias("count"), DELTA_WEIGHT);
+  // A metric summed under a name of its own: an alias equal to a column name would
+  // shadow the column in the WHERE clause.
+  const sum = (field: string) => `${wSum(field, DELTA_WEIGHT)} as n_${field}`;
+  const devices = "count(DISTINCT device_id) as devices";
+  const opens = (kind: string, name: string) =>
+    `SELECT ${name} as name, app_version as version, ${count} as opens, ${sum("bounces")} FROM (${deltaSource(kind, [name, "app_version"], days, filters)}) WHERE ${name} != '' GROUP BY name, version`;
+
+  const wizard = colsOf("wizard_run");
+  const prints = colsOf("print_outcome");
+  const firstLayer = `${prints("cancelled_first_layer")} = 2`;
+  const recent = (field: string) => `${prints(field)} >= 1 AND ${prints(field)} <= ${RECENT_DAYS_STORED}`;
+  const anyRecent = `(${Object.values(CALIBRATION_AGES).map((f) => `(${recent(f)})`).join(" OR ")})`;
+  const byAge = Object.entries(CALIBRATION_AGES).flatMap(([key, field]) => [
+    `${wCountIf(recent(field))} as ${key}_recent_prints`,
+    `${wCountIf(`${recent(field)} AND ${firstLayer}`)} as ${key}_recent_first_layer`,
+  ]);
+
+  return [
+    `SELECT ${sum("tap_count")}, ${devices} FROM (${deltaSource("panel_usage", [], days, filters)}) WHERE tap_count > 0`,
+    `SELECT screen, control, ${count} as taps, ${devices} FROM (${deltaSource("disabled_tap", ["screen", "control"], days, filters)}) WHERE screen != '' GROUP BY screen, control ORDER BY taps DESC LIMIT ${FRICTION_TOP_CONTROLS}`,
+    `SELECT breakpoint, ui_scale, distance_bucket, ${count} as misses, ${devices} FROM (${deltaSource("touch_miss", ["breakpoint", "ui_scale", "distance_bucket"], days, filters)}) GROUP BY breakpoint, ui_scale, distance_bucket`,
+    opens("overlay_visit", "overlay_name"),
+    opens("modal_open", "modal_name"),
+    `SELECT ${wizard("furthest_step")} as furthest_step, ${wizard("abandoned_step")} as abandoned_step, ${wizard("completed")} as completed, ${wCount()} as runs, ${wCountIf(`${wizard("attempt")} > 1`)} as repeat_runs, ${wSum(wizard("duration_sec"))} as duration_sec
+    FROM ${DATASET}
+    WHERE ${inRange(days)} AND index1 = 'wizard_run'${filterFor("wizard_run", filters)}
+    GROUP BY furthest_step, abandoned_step, completed`,
+    `SELECT ${wCount()} as prints, ${wCountIf(`${prints("outcome")} = 'cancelled'`)} as cancels, ${wCountIf(firstLayer)} as first_layer, ${wCountIf(anyRecent)} as any_recent_prints, ${wCountIf(`${anyRecent} AND ${firstLayer}`)} as any_recent_first_layer, ${byAge.join(", ")}
+    FROM ${DATASET}
+    WHERE ${inRange(days)} AND index1 = 'print_outcome' AND ${prints("days_since_calibration")} > 0${filterFor("print_outcome", filters)}`,
+    `SELECT alert_id, ${sum("shown")}, ${sum("acted")}, ${sum("declined")}, ${sum("dismissed")}, ${devices} FROM (${deltaSource("alert_outcome", ["alert_id"], days, filters)}) WHERE alert_id != '' GROUP BY alert_id`,
+    `SELECT service, ${["starts", "start_failures", "fps_lt1", "fps_1_5", "fps_5_10", "fps_10_20", "fps_20_plus", "fallback_sec"].map(sum).join(", ")}, ${devices} FROM (${deltaSource("camera_stream", ["service"], days, filters)}) WHERE service != '' GROUP BY service`,
+  ];
+}
+
+/** The most greyed-out controls the friction view lists. */
+export const FRICTION_TOP_CONTROLS = 25;
 
 export function uxInsightsQueries(days: number, filters?: FilterParams): string[] {
   const dataset = "helixscreen_telemetry";

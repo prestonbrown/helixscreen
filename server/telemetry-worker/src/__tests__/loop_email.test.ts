@@ -209,6 +209,59 @@ describe('weeklyEmail usage digest', () => {
   })
 })
 
+describe('weeklyEmail friction digest', () => {
+  const friction = {
+    days: 7,
+    disabled_taps: [{ key: 'controls:btn_home_all', taps: 30.4, devices: 4 }, { key: 'other:other', taps: 2, devices: 1 }],
+    touch_misses: { misses: 50, rate: 0.05 },
+    bounces: [{ name: 'camera_fullscreen', kind: 'overlay' as const, opens: 40, rate: 0.25 }],
+    wizard: { runs: 20, completion: 0.65, top_abandoned: { step: 'connection', runs: 5 } },
+    first_layer: { prints: 200, rate: 0.1, recent_rate: 0.04, other_rate: 0.12 },
+    alerts: [{ alert_id: 'door_open_before_print', shown: 10, acted_share: 0.2 }],
+    camera: { starts: 40, failure_rate: 0.2, worst: { service: 'webrtcgo2rtc', starts: 20, failure_rate: 0.5 } },
+  }
+  const mail = weeklyEmail({ ...report(), friction }, URL)
+  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
+
+  it('reads as the maintainer gets it', () => {
+    expect(section('Friction, last 7 days')).toMatchInlineSnapshot(`
+      "Friction, last 7 days
+      ---------------------
+      - Taps on nothing: 50 (5.0% of taps)
+      - Setup wizard: 20 runs, 65.0% finished; most left at connection (5)
+      - First-layer cancels: 10.0% of 200 prints; 4.0% after a calibration run in the last 7 days, 12.0% otherwise
+      - Camera: 40 stream starts, 20.0% showed no picture; worst webrtcgo2rtc at 50.0% of 20"
+    `)
+    expect(section('Greyed-out controls tapped')).toMatchInlineSnapshot(`
+      "Greyed-out controls tapped, last 7 days
+      ---------------------------------------
+      - controls:btn_home_all, Taps 30, Devices 4
+      - other:other, Taps 2, Devices 1"
+    `)
+    expect(section('Closed within 3 seconds')).toMatchInlineSnapshot(`
+      "Closed within 3 seconds of opening, last 7 days
+      -----------------------------------------------
+      - camera_fullscreen, Kind overlay, Opens 40, Closed at once 25.0%"
+    `)
+    expect(section('System alerts')).toMatchInlineSnapshot(`
+      "System alerts, last 7 days
+      --------------------------
+      - door_open_before_print, Shown 10, Acted on 20.0%"
+    `)
+  })
+
+  it('puts friction after usage and before the releases', () => {
+    const both = weeklyEmail({ ...report(), friction, usage: { days: 7, eligible: 1, idle_share: 0, top_screens: [], top_features: [], movers: { up: [], down: [] }, funnels: [] } }, URL).text
+    expect(both.indexOf('Funnels, last 7 days')).toBeLessThan(both.indexOf('Friction, last 7 days'))
+    expect(both.indexOf('System alerts')).toBeLessThan(both.indexOf('Releases, week over week'))
+  })
+
+  it('says why a report has no friction, and shows nothing for a setup without it', () => {
+    expect(weeklyEmail({ ...report(), friction_skipped: 'left out: why' }, URL).text).toContain('Friction left out: why.')
+    expect(weeklyEmail(report(), URL).text).not.toContain('Friction')
+  })
+})
+
 describe('weeklyEmail without issue sync', () => {
   const mail = weeklyEmail({ ...report(), issues: [], issues_not_synced: 'GitHub is not configured' }, URL)
 

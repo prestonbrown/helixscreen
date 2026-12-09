@@ -4,6 +4,7 @@
 
 import { fetchHealth } from "../health_source";
 import { fetchUsageDigest } from "../usage";
+import { fetchFrictionDigest } from "../friction";
 import { USAGE_DIGEST_DAYS } from "./thresholds";
 import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfig } from "../queries";
 import { num, rowsOf, str } from "../schema";
@@ -54,6 +55,7 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
       };
     })(),
     usage: () => fetchUsageDigest(config, USAGE_DIGEST_DAYS),
+    friction: () => fetchFrictionDigest(config, USAGE_DIGEST_DAYS),
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
