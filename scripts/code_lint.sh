@@ -1847,8 +1847,9 @@ lint_section_returns() {
 # each class deriving from MoonrakerClientMock directly, the helper aside.
 mock_client_direct_subclasses() {
     grep -rnE --include='*.cpp' --include='*.h' \
-        '(public|protected|private)[[:space:]]+(::)?MoonrakerClientMock([^_[:alnum:]:]|$)' "$@" 2>/dev/null |
-        grep -v '^[^:]*mock_client_subclass\.h:' || true
+        '(class|struct)[[:space:]][^;{(]*[:,][[:space:]]*((public|protected|private|virtual)[[:space:]]+)*(::)?MoonrakerClientMock([^_[:alnum:]:]|$)' \
+        "$@" 2>/dev/null |
+        grep -v '^\(\./\)\?tests/test_helpers/mock_client_subclass\.h:' || true
 }
 
 lint_mock_client_subclasses() {

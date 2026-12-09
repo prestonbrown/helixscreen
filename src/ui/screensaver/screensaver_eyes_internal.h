@@ -107,6 +107,9 @@ float spiral_distance(float x, float y, float rad, float turn);
 float gaze_spread_px(const EyesStyle& s, float r);
 float gaze_reach_px(const EyesStyle& s, float r);
 
+/// The lid lines of one eye in its own coordinates: x from the center, positive toward the
+/// nose when multiplied by `inner`. A blink brings both lids to a crease at `meet`: the upper
+/// lid all the way down, the lower lid up from wherever it sits below the crease.
 struct LidGeom {
     float a_u;   ///< the upper lid's height at the center before the blink pulls it down
     float s_u;   ///< its slope toward the nose
