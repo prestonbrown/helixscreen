@@ -3048,6 +3048,7 @@ bool AmsBackendToolChanger::can_cancel_operation() const {
 
 AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& info) {
     std::string physical_tool_name;
+    std::vector<ToolAssignment> assign_plan;
     bool firmware_edit = false;
     std::vector<std::pair<int, std::uint32_t>> palette;
     std::string (*write_gcode)(int, const std::string&, std::uint32_t) = nullptr;
@@ -3112,12 +3113,10 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             } else if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0 &&
                        info.mapped_tool < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
                        slot_index < static_cast<int>(tool_names_.size())) {
-                // One pass for both directions, and it EVICTS: the tool being
-                // moved leaves its old lane unmapped, and whatever tool this
-                // lane previously answered to gives it up. Writing the two
-                // fields by hand left both stale halves in place, so a swap
-                // ended with two lanes claiming one tool number.
-                helix::printer::assign_tool_slot(system_info_, info.mapped_tool, slot_index);
+                // One pass for both directions: writing the two fields by
+                // hand leaves both stale halves in place, so a swap ends with
+                // two lanes claiming one tool number.
+                assign_plan = plan_tool_assignment_locked(info.mapped_tool, slot_index);
                 physical_tool_name = tool_names_[slot_index];
             }
 
@@ -3172,7 +3171,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     if (!physical_tool_name.empty()) {
         spdlog::info("[AMS ToolChanger] Remap via slot edit: T{} -> physical {} (slot {})",
                      info.mapped_tool, physical_tool_name, slot_index);
-        return assign_tool(physical_tool_name, info.mapped_tool);
+        return send_tool_assignments(assign_plan);
     }
 
     return AmsErrorHelper::success();
@@ -3236,9 +3235,10 @@ AmsError AmsBackendToolChanger::set_tool_mapping_impl(int tool_number, int slot_
     // ASSIGN_TOOL command. This makes Klipper's T<tool_number> command activate the
     // physical tool at slot_index instead of tool_number.
     //
-    // Example: set_tool_mapping(0, 2) sends ASSIGN_TOOL TOOL="tool T2" N=0
-    //   → G-code "T0" now activates physical tool T2
+    // Example: set_tool_mapping(0, 2) gives physical T2 number 0 and physical
+    // T0 number 2 (plan_tool_assignment_locked()), so "T0" activates T2.
     std::string physical_tool_name;
+    std::vector<ToolAssignment> plan;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3266,18 +3266,59 @@ AmsError AmsBackendToolChanger::set_tool_mapping_impl(int tool_number, int slot_
 
         // The physical tool to assign (slot_index maps to tool_names_[slot_index])
         physical_tool_name = tool_names_[slot_index];
-
-        // Update internal mapping — both directions, with eviction. The AMS
-        // panel badges a lane from SlotInfo::mapped_tool while the filament
-        // panel's op buttons resolve their lane through tool_to_slot_map;
-        // writing only the forward entry here left the badge on the lane the
-        // tool had just been moved away from.
-        helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
+        plan = plan_tool_assignment_locked(tool_number, slot_index);
     }
 
     spdlog::info("[AMS ToolChanger] Remapping T{} -> physical {} (slot {})", tool_number,
                  physical_tool_name, slot_index);
-    return assign_tool(physical_tool_name, tool_number);
+    return send_tool_assignments(plan);
+}
+
+std::vector<AmsBackendToolChanger::ToolAssignment>
+AmsBackendToolChanger::plan_tool_assignment_locked(int tool_number, int slot_index) {
+    // Both directions of the map move together, with eviction: the AMS panel
+    // badges a lane from SlotInfo::mapped_tool while the filament panel's op
+    // buttons resolve their lane through tool_to_slot_map.
+    const auto& map = system_info_.tool_to_slot_map;
+    const int tool_count = static_cast<int>(tool_names_.size());
+    const std::string& name = tool_names_[static_cast<size_t>(slot_index)];
+    const int holder =
+        tool_number < static_cast<int>(map.size()) ? map[static_cast<size_t>(tool_number)] : -1;
+    int old_number = -1;
+    for (size_t i = 0; i < map.size(); ++i) {
+        if (map[i] == slot_index) {
+            old_number = static_cast<int>(i);
+            break;
+        }
+    }
+    // A free number, the tool's own, or a tool that holds no number to give
+    // away: one ASSIGN_TOOL deletes only the moving tool's own entry.
+    if (holder < 0 || holder >= tool_count || holder == slot_index || old_number < 0) {
+        helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
+        return {{name, tool_number}};
+    }
+    // The holder parks on a number no tool uses, so the moving tool's
+    // ASSIGN_TOOL deletes only its own entry, then takes the moving tool's
+    // old number.
+    int spare = static_cast<int>(map.size());
+    for (const int listed : listed_tool_numbers_.value_or(std::vector<int>{})) {
+        spare = std::max(spare, listed + 1);
+    }
+    const std::string holder_name = tool_names_[static_cast<size_t>(holder)];
+    helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
+    helix::printer::assign_tool_slot(system_info_, old_number, holder);
+    return {{holder_name, spare}, {name, tool_number}, {holder_name, old_number}};
+}
+
+AmsError AmsBackendToolChanger::send_tool_assignments(const std::vector<ToolAssignment>& plan) {
+    AmsError last_error = AmsErrorHelper::success();
+    for (const auto& step : plan) {
+        auto err = assign_tool(step.tool_name, step.number);
+        if (!err.success()) {
+            last_error = err;
+        }
+    }
+    return last_error;
 }
 
 std::vector<int> AmsBackendToolChanger::get_tool_mapping() const {
@@ -3288,66 +3329,55 @@ std::vector<int> AmsBackendToolChanger::get_tool_mapping() const {
 AmsError AmsBackendToolChanger::reset_tool_mappings() {
     // Return every tool to its own number, sending ASSIGN_TOOL for each tool
     // that answers to another one.
-    std::vector<std::pair<int, std::string>> remaps_needed;
-    bool listed = false;
+    std::vector<ToolAssignment> plan;
+    int tools_moved = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         int tool_count = static_cast<int>(tool_names_.size());
         // A printer that lists its tools may number them with gaps (0, 2, 3),
         // so a slot index is not its tool's number: each tool goes back to its
         // configured number, or the one the first listing gave it.
-        listed = !home_tool_numbers_.empty();
-        if (listed) {
-            for (int i = 0; i < tool_count; ++i) {
-                const auto& name = tool_names_[static_cast<size_t>(i)];
-                int home = -1;
-                if (const auto configured =
-                        configured_tool_numbers_.find(helix::text_io::to_lower(name));
-                    configured != configured_tool_numbers_.end()) {
-                    home = configured->second;
-                } else if (const auto first = home_tool_numbers_.find(name);
-                           first != home_tool_numbers_.end()) {
-                    home = first->second;
-                }
-                if (home >= 0 && listed_number_for_slot_locked(i) != home) {
-                    remaps_needed.emplace_back(home, tool_names_[static_cast<size_t>(i)]);
-                }
-            }
+        const bool listed = !home_tool_numbers_.empty();
+        // With no ASSIGN_TOOL the listed badges stay the firmware's.
+        if (listed && tool_commands_.present) {
+            return AmsErrorHelper::not_supported("Tool remapping");
         }
-        for (int i = 0; !listed && i < tool_count; ++i) {
-            if (i < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
-                system_info_.tool_to_slot_map[i] != i) {
-                // Tool i is currently mapped to a different slot — restore to identity
-                remaps_needed.emplace_back(i, tool_names_[i]);
-                system_info_.tool_to_slot_map[i] = i;
+        for (int i = 0; i < tool_count; ++i) {
+            const auto& name = tool_names_[static_cast<size_t>(i)];
+            int home = -1;
+            if (!listed) {
+                home = i;
+            } else if (const auto configured =
+                           configured_tool_numbers_.find(helix::text_io::to_lower(name));
+                       configured != configured_tool_numbers_.end()) {
+                home = configured->second;
+            } else if (const auto first = home_tool_numbers_.find(name);
+                       first != home_tool_numbers_.end()) {
+                home = first->second;
             }
-        }
-        // Unlisted, re-derive every slot's mapped_tool from the identity map
-        // just written: the loop touches only the forward direction, and the
-        // lane badges would keep showing the remap being reset. Listed, the
-        // badges follow the listing Klipper sends once the ASSIGN_TOOLs apply.
-        if (!listed && !remaps_needed.empty()) {
-            helix::printer::sync_tool_map_from_forward(system_info_,
-                                                       /*identity_fallback=*/true);
+            if (home < 0 || (listed && listed_number_for_slot_locked(i) == home)) {
+                continue;
+            }
+            // An earlier tool's swap may have sent this one home already.
+            const auto& map = system_info_.tool_to_slot_map;
+            if (home < static_cast<int>(map.size()) && map[static_cast<size_t>(home)] == i) {
+                continue;
+            }
+            spdlog::info("[AMS ToolChanger] Resetting T{} -> physical {}", home, name);
+            auto steps = plan_tool_assignment_locked(home, i);
+            plan.insert(plan.end(), steps.begin(), steps.end());
+            ++tools_moved;
         }
     }
 
-    if (remaps_needed.empty()) {
+    if (plan.empty()) {
         spdlog::debug("[AMS ToolChanger] All tools already on their own numbers");
         return AmsErrorHelper::success();
     }
 
-    AmsError last_error = AmsErrorHelper::success();
-    for (const auto& [tool_num, tool_name] : remaps_needed) {
-        spdlog::info("[AMS ToolChanger] Resetting T{} -> physical {}", tool_num, tool_name);
-        auto err = assign_tool(tool_name, tool_num);
-        if (err.result != AmsResult::SUCCESS) {
-            last_error = err;
-        }
-    }
-
+    AmsError last_error = send_tool_assignments(plan);
     spdlog::info("[AMS ToolChanger] Reset {} tool mapping(s) to each tool's own number",
-                 remaps_needed.size());
+                 tools_moved);
     return last_error;
 }
 

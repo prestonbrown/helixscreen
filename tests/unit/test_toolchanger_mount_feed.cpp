@@ -2256,7 +2256,8 @@ TEST_CASE("A mounted tool's number names its slot, not its position",
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T0\" N=0"));
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T2\" N=2"));
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T3\" N=3"));
-        CHECK(tc->sent_.size() == 3);
+        // Each number is another tool's: two swaps through the spare 4.
+        CHECK(tc->sent_.size() == 6);
     }
 
     SECTION("a reset uses the configured numbers when the first listing was already remapped") {
@@ -2274,7 +2275,7 @@ TEST_CASE("A mounted tool's number names its slot, not its position",
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T0\" N=0"));
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T2\" N=2"));
         CHECK(sent("ASSIGN_TOOL TOOL=\"tool T3\" N=3"));
-        CHECK(tc.sent_.size() == 3);
+        CHECK(tc.sent_.size() == 6);
     }
 
     SECTION("set_discovery hands the configured numbers to the reset") {
@@ -2290,16 +2291,19 @@ TEST_CASE("A mounted tool's number names its slot, not its position",
                        {"tool_numbers", {0, 2, 3}},
                        {"tool_names", {"tool T3", "tool T0", "tool T2"}}}}});
         REQUIRE(tc.reset_tool_mappings().success());
-        CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=0",
-                                                   "ASSIGN_TOOL TOOL=\"tool T2\" N=2",
-                                                   "ASSIGN_TOOL TOOL=\"tool T3\" N=3"});
+        CHECK(tc.sent_ ==
+              std::vector<std::string>{
+                  "ASSIGN_TOOL TOOL=\"tool T3\" N=4", "ASSIGN_TOOL TOOL=\"tool T0\" N=0",
+                  "ASSIGN_TOOL TOOL=\"tool T3\" N=2", "ASSIGN_TOOL TOOL=\"tool T3\" N=4",
+                  "ASSIGN_TOOL TOOL=\"tool T2\" N=2", "ASSIGN_TOOL TOOL=\"tool T3\" N=3"});
     }
 
-    SECTION("a listed reset of a contiguous swap sends exactly the two ASSIGN_TOOLs") {
+    SECTION("a listed reset of a contiguous swap parks one tool on a spare number") {
         auto tc = numbered_changer({0, 1, 2});
         tc->feed(json{{"toolchanger", {{"tool_names", {"tool T1", "tool T0", "tool T2"}}}}});
         REQUIRE(tc->reset_tool_mappings().success());
-        CHECK(tc->sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=0",
+        CHECK(tc->sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T1\" N=3",
+                                                    "ASSIGN_TOOL TOOL=\"tool T0\" N=0",
                                                     "ASSIGN_TOOL TOOL=\"tool T1\" N=1"});
     }
 
@@ -2359,7 +2363,9 @@ TEST_CASE("A mounted tool's number names its slot, not its position",
         auto tc = numbered_changer({0, 2, 3});
         CHECK(tc->can_set_tool_mapping(3, 0).success());
         REQUIRE(tc->set_tool_mapping(3, 0).success());
-        CHECK(tc->sent_.back() == "ASSIGN_TOOL TOOL=\"tool T0\" N=3");
+        CHECK(tc->sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=4",
+                                                    "ASSIGN_TOOL TOOL=\"tool T0\" N=3",
+                                                    "ASSIGN_TOOL TOOL=\"tool T3\" N=0"});
         // A number nobody lists, past the tool count, is still out of range.
         CHECK_FALSE(tc->can_set_tool_mapping(7, 0).success());
     }
