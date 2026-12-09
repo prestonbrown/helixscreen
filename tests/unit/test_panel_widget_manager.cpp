@@ -1465,3 +1465,64 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(find_tile(container, "retire-plug__tile") != nullptr);
     CHECK(card_count() == native_cards + 1);
 }
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "A widget returning from native retirement yields cells another widget took",
+                 "[panel_widget][manager][plugin]") {
+    helix::init_widget_registrations();
+    lv_xml_register_component_from_data(
+        "panel_widget_retire-plug__tile",
+        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    helix::ScopeExit cleanup([] { helix::unregister_runtime_widget_def("retire-plug__tile"); });
+
+    // The returning widget is listed first, so seating in list order would give it the cells.
+    const std::string panel_id = "test_retired_yields";
+    auto* cfg = Config::get_instance();
+    nlohmann::json widget_cfg = {{"main_page_index", 0},
+                                 {"next_page_id", 2},
+                                 {"pages",
+                                  {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
+                                   {{"id", "p"},
+                                    {"widgets",
+                                     {{{"id", "retire-plug__tile"},
+                                       {"enabled", true},
+                                       {"col", 2},
+                                       {"row", 0},
+                                       {"colspan", 2},
+                                       {"rowspan", 2}},
+                                      {{"id", "clock"},
+                                       {"enabled", true},
+                                       {"col", 2},
+                                       {"row", 0},
+                                       {"colspan", 2},
+                                       {"rowspan", 2}}}}}}}};
+    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel_id, widget_cfg);
+    auto& mgr = PanelWidgetManager::instance();
+    mgr.get_widget_config(panel_id).mark_dirty();
+    mgr.clear_panel_config(panel_id);
+
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 800, 480);
+    process_lvgl(10);
+
+    REQUIRE(helix::register_runtime_widget_def(retired_tile_def("no_such_klipper_object")));
+    auto widgets = mgr.populate_widgets(panel_id, container, 1);
+    lv_obj_t* clock_tile = find_tile(container, "clock");
+    lv_obj_t* returned = find_tile(container, "retire-plug__tile");
+    REQUIRE(clock_tile != nullptr);
+    REQUIRE(returned != nullptr);
+    CHECK(lv_obj_get_style_grid_cell_column_pos(clock_tile, LV_PART_MAIN) == 2);
+    CHECK(lv_obj_get_style_grid_cell_row_pos(clock_tile, LV_PART_MAIN) == 0);
+
+    auto rect = [](lv_obj_t* t) {
+        return std::array<int, 4>{lv_obj_get_style_grid_cell_column_pos(t, LV_PART_MAIN),
+                                  lv_obj_get_style_grid_cell_row_pos(t, LV_PART_MAIN),
+                                  lv_obj_get_style_grid_cell_column_span(t, LV_PART_MAIN),
+                                  lv_obj_get_style_grid_cell_row_span(t, LV_PART_MAIN)};
+    };
+    const auto a = rect(clock_tile);
+    const auto b = rect(returned);
+    const bool disjoint =
+        a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+    CHECK(disjoint);
+}

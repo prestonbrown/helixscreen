@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <numeric>
 #include <optional>
 #include <queue>
 #include <string_view>
@@ -1036,7 +1037,16 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return true;
     };
 
-    for (size_t i = 0; i < enabled_widgets.size(); ++i) {
+    // A widget that native support can retire is seated after the rest: its saved cells may
+    // have been given to another widget while it was hidden, and that placement is the newer.
+    std::vector<size_t> seat_order(enabled_widgets.size());
+    std::iota(seat_order.begin(), seat_order.end(), size_t{0});
+    std::stable_partition(seat_order.begin(), seat_order.end(), [&](size_t i) {
+        const auto* d = find_widget_def(enabled_widgets[i].widget_id);
+        return !(d && d->hidden_when_native);
+    });
+
+    for (const size_t i : seat_order) {
         auto& slot = enabled_widgets[i];
 
         auto entry_it = find_entry(slot.widget_id);
