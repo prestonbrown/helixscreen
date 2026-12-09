@@ -633,9 +633,16 @@ curl -s -X POST -H "X-API-Key: $HELIX_TELEMETRY_ADMIN_KEY" \
   "https://telemetry.helixscreen.org/v1/admin/loop/run?mode=daily&dry=0"   # sends for real
 ```
 
-The response carries `findings`, `issues` (each `created`, `commented`, `reopened`, `unchanged` or `held`), the built `email`, `alertsSent` and `skipped`. `mode` is `daily`, `weekly` or `release` (see Release run for its response).
+The response carries `findings`, `issues` (each `created`, `commented`, `reopened`, `unchanged` or `held`), the built `email`, `alertsSent` and `skipped`. `mode` is `daily`, `weekly`, `sync` or `release` (see Release run for its response).
 
-**First run.** Deploy, then dry-run `weekly` and `daily` and read the issues and email they would produce. Fix thresholds if they are noisy. Set the secrets, run `weekly&dry=0` once, and check the issues, the email and the stored report. Leave `TELEMETRY_PRINTER_ISSUES_LIVE` unset until a manual `workflow_dispatch` dry run of the printer workflow looks right.
+**First run.** Deploy, then dry-run `weekly` and `daily` and read the issues and email they would produce. Fix thresholds if they are noisy. Set the secrets, run `weekly&dry=0` and then `sync&dry=0` once, and check the issues, both emails and the stored report.
+
+**A missed Monday.** Neither run retries itself, and both act on the ISO week before the day they run, so recover before the next Monday:
+- No weekly email: run `mode=weekly&dry=0`, then `mode=sync&dry=0`.
+- Weekly email arrived, no issues email: run `mode=sync&dry=0`. A week that already synced is returned unchanged.
+- No issues email can also mean nothing changed: every finding already had its comment that week.
+
+**Labels.** The first new issue on a repository missing the telemetry labels creates them, and they count against `ISSUE_WRITES_PER_RUN`. A week with enough comments due can hold that create, and the labels with it, every week, so a new repository needs the labels made by hand first. prestonbrown/helixscreen has all five. Leave `TELEMETRY_PRINTER_ISSUES_LIVE` unset until a manual `workflow_dispatch` dry run of the printer workflow looks right.
 
 **Re-running a week.** The weekly run returns a stored report unchanged (`reused: true`) and does not file, comment or email again. To regenerate a week, delete its report first, from `server/telemetry-worker` (the bucket is in the EU jurisdiction): `npx wrangler r2 object delete helixscreen-telemetry/reports/<YYYY-Www>.json --remote -J eu`. Then run `weekly&dry=0`. The week is the ISO week before the run's date. If the weekly run fails to store its report (the run logs `weekly run failed` after its issues were already filed or commented on, and sends no email), nothing scheduled recovers that week: the next Monday's run covers the following week. Recover it by hand with `weekly&dry=0` before that Monday; the issue state was saved, so it does not comment twice.
 
