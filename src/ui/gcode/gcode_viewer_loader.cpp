@@ -134,10 +134,10 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     size_t budget = budget_mgr.calculate_budget(available_kb);
     std::string render_driver = budget_mgr.read_render_driver_name();
     size_t max_tris = helix::gcode::build_triangle_cap(measured_rate, render_driver.c_str());
-    // HELIX_GCODE_WALL_RIBBONS=0 builds a capped still's walls as tubes, to
-    // compare the two.
+    // HELIX_GCODE_WALL_RIBBONS=0 keeps a capped still's walls tubes even where
+    // the planner would pick ribbons, to compare the two.
     const char* ribbons_env = std::getenv("HELIX_GCODE_WALL_RIBBONS");
-    const bool wall_ribbons = !(ribbons_env && std::strcmp(ribbons_env, "0") == 0);
+    const bool ribbons_allowed = !(ribbons_env && std::strcmp(ribbons_env, "0") == 0);
     // A pinned cap shows on a fast GPU what a slower board builds.
     if (const char* pinned = std::getenv("HELIX_GCODE_TRI_CAP"); pinned && *pinned) {
         char* end = nullptr;
@@ -171,6 +171,7 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // A file the triangle cap alone pushed to 2D gets a banded still instead:
     // shells on every n-th layer, n layers tall, skins and the first layer whole.
     helix::gcode::render_schedule::BandPlan still_bands{1, true, false};
+    bool wall_ribbons = false;
     auto banded_still_config = [](const helix::gcode::GeometryBudgetManager::BudgetConfig& from) {
         return helix::gcode::GeometryBudgetManager::BudgetConfig{.tier = 3,
                                                                  .tube_sides = 4,
@@ -181,14 +182,16 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     };
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
-        still_bands = helix::gcode::render_schedule::plan_still_bands(
+        const auto plan = helix::gcode::render_schedule::plan_capped_still(
             counts.shell, counts.surface, max_tris, file.layer_height_mm,
-            wall_ribbons ? counts.ribbon : 0);
+            ribbons_allowed ? counts.ribbon : 0);
+        still_bands = plan.bands;
+        wall_ribbons = plan.wall_ribbons;
         if (still_bands.exterior_only) {
             budget_config = banded_still_config(budget_config);
             spdlog::info("[GCode Viewer] {}: over the triangle cap, banded still with {}-layer "
-                         "bands",
-                         context_tag, still_bands.band_layers);
+                         "bands, {} walls",
+                         context_tag, still_bands.band_layers, wall_ribbons ? "ribbon" : "tube");
         }
     }
 
@@ -225,8 +228,7 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         builder.set_budget_limit(config.budget_bytes);
         builder.set_band_layers(still_bands.band_layers, still_bands.surfaces_every_layer,
                                 still_bands.exterior_only);
-        // A still the cap forced into bands draws its outer walls as ribbons,
-        // as plan_still_bands() costed them.
+        // The wall shape plan_capped_still() costed the bands for.
         builder.set_wall_ribbons(wall_ribbons && still_bands.exterior_only);
         helix::gcode::SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
                                                  .min_segment_length_mm = 0.05f,

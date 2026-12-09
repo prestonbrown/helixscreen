@@ -416,10 +416,11 @@ Bands may grow to 3 mm tall (`kMaxStillBandHeightMm`: 15 layers of 0.2 mm, 30 of
 at fit zoom: at 6 bands of 0.2 mm a tall lattice model still reads, at 17 or more it
 turns into stacked blocks. A plan up to 25% past the limit is built at the limit, since
 the estimate runs high, and the built triangle count decides; further past it, or a build
-still over the cap, the viewer stays 2D. Outer walls in a capped still are flat wall
-ribbons (a wall strip and a one-bead tread, 4 triangles a segment,
-`GeometryBuilder::set_wall_ribbons`), so the same cap
-holds them in thinner bands than tubes.
+still over the cap, the viewer stays 2D. A still that fits with tube walls at bands no
+deeper than 2 layers (`kMaxTubeStillBandLayers`) keeps tubes, which read closest to the
+full render; one that would need deeper bands draws its outer walls as wall ribbons (a
+wall strip and a one-bead tread, 4 triangles a segment, `GeometryBuilder::set_wall_ribbons`),
+so the same cap holds them in thinner bands (`plan_capped_still`).
 
 ## nanovg: why it is unusable
 

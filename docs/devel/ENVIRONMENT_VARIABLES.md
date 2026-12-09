@@ -1067,14 +1067,15 @@ HELIX_GCODE_TRI_CAP=324000 HELIX_GCODE_MODE=3D ./build/bin/helix-screen --test
 
 ### `HELIX_GCODE_WALL_RIBBONS`
 
-Set to `0` to build a capped 3D still's outer walls as 4-sided tubes instead of wall
-ribbons (`GeometryBuilder::set_wall_ribbons`), and to plan its bands at the tube cost. A
-comparison aid for the two wall shapes; any other value, or unset, keeps ribbons.
+Set to `0` to keep a capped 3D still's outer walls 4-sided tubes where the planner
+(`include/gcode_render_schedule.h#plan_capped_still`) would pick wall ribbons, and to plan
+its bands at the tube cost. A comparison aid for the two wall shapes; any other value, or
+unset, lets the planner choose.
 
 | Property | Value |
 |----------|-------|
 | **Values** | `0` (tubes) |
-| **Default** | unset: ribbons |
+| **Default** | unset: the planner chooses |
 | **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
 
 ### `HELIX_GPU_DENYLIST`

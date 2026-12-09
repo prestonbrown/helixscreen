@@ -161,6 +161,36 @@ TEST_CASE("plan_bands costs ribbon walls at the ribbon rate, so they band thinne
     REQUIRE(plan_still_bands(2000000, 0, 1000000, 0.2f, 2000000).band_layers == 8);
 }
 
+TEST_CASE("a capped still keeps tube walls at shallow bands and turns to ribbons past them",
+          "[gcode][render_schedule][ribbons]") {
+    // 1M cap, 0.2 mm layers, every shell segment an outer wall.
+    // 150k segments as tubes are 1.65M triangles: 2-layer bands, so tubes.
+    StillPlan p = plan_capped_still(150000, 0, 1000000, 0.2f, 150000);
+    REQUIRE_FALSE(p.wall_ribbons);
+    REQUIRE(p.bands.band_layers == 2);
+    REQUIRE(p.bands.exterior_only);
+
+    // 250k segments need 3-layer tube bands: ribbons (1M triangles, 1-layer).
+    p = plan_capped_still(250000, 0, 1000000, 0.2f, 250000);
+    REQUIRE(p.wall_ribbons);
+    REQUIRE(p.bands.band_layers == 1);
+
+    // Past the height limit as tubes, ribbons keep it 3D: 2M segments are
+    // 22M triangles as tubes (2D) and 8M as ribbons (8-layer bands).
+    p = plan_capped_still(2000000, 0, 1000000, 0.2f, 2000000);
+    REQUIRE(p.wall_ribbons);
+    REQUIRE(p.bands.band_layers == 8);
+
+    // Neither fits: 6M segments are 24M triangles even as ribbons, 2D.
+    p = plan_capped_still(6000000, 0, 1000000, 0.2f, 6000000);
+    REQUIRE_FALSE(p.bands.exterior_only);
+
+    // A file with no typed outer walls has nothing to ribbon: its tube plan stands.
+    p = plan_capped_still(250000, 0, 1000000, 0.2f, 0);
+    REQUIRE_FALSE(p.wall_ribbons);
+    REQUIRE(p.bands.band_layers == 3);
+}
+
 TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {
     BandPlan p = plan_bands(36000, 2000, 0);
     REQUIRE(p.band_layers == 1);

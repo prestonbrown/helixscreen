@@ -197,6 +197,37 @@ inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
     return p;
 }
 
+/// Deepest band at which a capped still keeps 4-sided tube walls. Tubes with
+/// the lit pass's per-layer band shading read closest to the full render, so
+/// they are worth the triangles while the bands stay this shallow; past it,
+/// wall ribbons buy thinner bands (or 3D at all) for the same cap.
+constexpr int kMaxTubeStillBandLayers = 2;
+
+/// A capped still's band plan and the wall shape it was costed for.
+struct StillPlan {
+    BandPlan bands;
+    bool wall_ribbons = false; ///< outer walls as wall ribbons (false = tubes)
+};
+
+/// Plan a capped still: tube walls when they fit at a band no deeper than
+/// kMaxTubeStillBandLayers, otherwise wall ribbons for its `ribbon_segments`
+/// outer walls, otherwise 2D (bands.exterior_only false).
+inline StillPlan plan_capped_still(size_t shell_segments, size_t surface_segments,
+                                   size_t max_triangles, float layer_height_mm,
+                                   size_t ribbon_segments) {
+    const BandPlan tubes =
+        plan_still_bands(shell_segments, surface_segments, max_triangles, layer_height_mm);
+    if (tubes.exterior_only && tubes.band_layers <= kMaxTubeStillBandLayers) {
+        return {tubes, false};
+    }
+    if (ribbon_segments == 0) {
+        return {tubes, false};
+    }
+    return {plan_still_bands(shell_segments, surface_segments, max_triangles, layer_height_mm,
+                             ribbon_segments),
+            true};
+}
+
 /// Band depth a capped build keeps once its real triangle count is known. The
 /// plans above are estimates from segment counts; the built count is the
 /// authority. Returns `band_layers` when the build fits `max_triangles` (0 =
