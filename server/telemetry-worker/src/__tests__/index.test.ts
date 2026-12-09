@@ -1854,6 +1854,22 @@ describe("Dashboard endpoints", () => {
       expect(data.split).toBeNull();
     });
 
+    it("reports days to first use per feature from one row per device and feature", async () => {
+      mockBySql([
+        ["as stored_days", [
+          { device_id: "a", action: "coach_run_started", stored_days: 4 },
+          { device_id: "a", action: "coach_run_started", stored_days: 8 },
+          { device_id: "b", action: "coach_run_started", stored_days: 2 },
+        ]],
+        ["as delta_era_devices", [{ delta_era_devices: 7 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/first-use?range=30d");
+      expect(data.delta_era_devices).toBe(7);
+      expect(data.features).toHaveLength(1);
+      expect(data.features[0]).toMatchObject({ key: "coach_run_started", devices: 2, median: 2 });
+      expect(mockExecuteQuery).toHaveBeenCalledTimes(2);
+    });
+
     it("compares nothing when the period before the range is past the data kept", async () => {
       mockBySql([
         [at(90, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }]],

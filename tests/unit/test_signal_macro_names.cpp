@@ -22,6 +22,7 @@
 #include "printer_state.h"
 #include "signal_macro_names.h"
 #include "sliced_signal_names.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <memory>
@@ -452,9 +453,9 @@ TEST_CASE("evaluate_status offers an update when a called name has no definition
 namespace {
 
 /// Runs the real discovery sequence over the mock's handlers.
-class ScanDiscoveryClient : public MoonrakerClientMock {
+class ScanDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void discover_printer_real() {
         MoonrakerClient::discover_printer([]() {}, [](const std::string&) {});
@@ -465,7 +466,7 @@ class ScanDiscoveryClient : public MoonrakerClientMock {
 
 TEST_CASE("discovery records which signal names the config calls", "[signal_macros][discovery]") {
     LVGLTestFixture fixture;
-    ScanDiscoveryClient client;
+    helix::testing::ShutdownFirst<ScanDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_config_settings_section("gcode_macro my_start", macro("G28\nHELIX_READY"));
 

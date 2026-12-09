@@ -69,6 +69,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <chrono>
@@ -215,9 +216,9 @@ const json& frame_status(const json& n) {
  * This allows tests to directly call dispatch_status_update() to verify
  * the parse_bed_mesh() behavior without going through the full connection flow.
  */
-class TestableMoonrakerMock : public MoonrakerClientMock {
+class TestableMoonrakerMock : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     // Expose protected method for testing
     using MoonrakerClient::dispatch_status_update;
@@ -1315,7 +1316,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles rectangular mesh (5x7)") {
         // Test that non-square meshes parse correctly
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         MockBehaviorTestFixture fixture;
 
         // Create a 5x7 rectangular mesh (5 columns, 7 rows)
@@ -1352,7 +1354,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles empty probed_matrix") {
         // An empty matrix should result in has_bed_mesh() == false
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // First, verify mock starts with a bed mesh
         mock.connect("ws://mock/websocket", []() {}, []() {});
@@ -1371,7 +1374,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles missing optional fields") {
         // Test that missing fields don't crash or produce incorrect state
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // Minimal bed_mesh: only profile_name and probed_matrix
         json bed_mesh = {
@@ -1396,7 +1400,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles null profile_name") {
         // Real Moonraker can send null profile_name when no mesh is loaded
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         json bed_mesh = {
             {"profile_name", nullptr}, // JSON null
@@ -1412,7 +1417,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh verifies Z heights are numbers") {
         // Test that non-numeric values in probed_matrix are handled gracefully
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // Mixed valid/invalid values
         json bed_mesh = {
@@ -3428,7 +3434,7 @@ TEST_CASE("MoonrakerClientMock gcode_script returns non-zero on error", "[mock][
 }
 
 TEST_CASE("MoonrakerClientMock: M117 sets display_status.message", "[mock][display_message]") {
-    TestableMoonrakerMock mock;
+    helix::testing::ShutdownFirst<TestableMoonrakerMock> mock;
 
     json captured;
     mock.register_notify_update([&captured](const json& notif) {
@@ -3531,7 +3537,8 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona
           "[mock][motor_sync]") {
     SECTION("without it the printer has no motors_sync object") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", nullptr);
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
         CHECK_FALSE(mock.impl().has_motors_sync());
         mock.disconnect();
@@ -3539,7 +3546,8 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona
 
     SECTION("with it the printer reports motors_sync") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", "motors_sync");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
         CHECK(mock.impl().has_motors_sync());
         mock.disconnect();
@@ -3550,20 +3558,23 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
           "[mock][display_message]") {
     SECTION("idle with no knob and no M117 publishes no message") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", nullptr);
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         CHECK(mock.impl().current_display_message().is_null());
     }
 
     SECTION("the knob's text is published while idle") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         REQUIRE(mock.impl().current_display_message().is_string());
         CHECK(mock.impl().current_display_message().get<std::string>() == "Nozzle wiped, ready");
     }
 
     SECTION("an M117 replaces the preset, and a bare M117 clears it") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.gcode_script("M117 Calibrating");
         CHECK(mock.impl().current_display_message().get<std::string>() == "Calibrating");
         mock.gcode_script("M117");
@@ -3572,7 +3583,8 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
 
     SECTION("the subscription snapshot carries the preset message") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         json message;
         bool answered = false;
         mock.send_jsonrpc(
@@ -3589,7 +3601,8 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
 
     SECTION("an empty knob presets nothing") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         CHECK(mock.impl().current_display_message().is_null());
     }
 }

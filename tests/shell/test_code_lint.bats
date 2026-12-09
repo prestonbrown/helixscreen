@@ -2372,6 +2372,19 @@ EOF
     contains "no TestAccess class found" "$output"
 }
 
+@test "the mock-client lint names a direct MoonrakerClientMock subclass and spares the helper" {
+    local d="$BATS_TEST_TMPDIR/mockclients"
+    mkdir -p "$d/test_helpers"
+    printf 'class Direct : public MoonrakerClientMock {\n};\n' > "$d/a.cpp"
+    printf 'class Wrapped : public helix::testing::MockClientSubclass {\n};\n' > "$d/b.cpp"
+    printf 'class Access : public MoonrakerClientMockTestAccess {\n};\n' >> "$d/b.cpp"
+    printf 'class MockClientSubclass : public MoonrakerClientMock {\n};\n' > "$d/test_helpers/mock_client_subclass.h"
+    run mock_client_direct_subclasses "$d"
+    contains "a.cpp:1:" "$output"
+    lacks "b.cpp" "$output"
+    lacks "mock_client_subclass.h" "$output"
+}
+
 @test "the chamber-target lint fires on the raw subject and stays quiet on the effective one" {
     fixture_root
     printf '<temp_display bind_target="chamber_effective_target" bind_mode="chamber_mode"/>\n' | put ui_xml/chamber.xml

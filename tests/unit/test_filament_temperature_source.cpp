@@ -26,6 +26,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <map>
 #include <string>
@@ -534,9 +535,9 @@ namespace {
 
 /// Runs the real discovery sequence over the mock transport and records every
 /// gcode script it sends.
-class ScriptRecordingClient : public MoonrakerClientMock {
+class ScriptRecordingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
 
     helix::RequestId
@@ -570,7 +571,8 @@ TEST_CASE("filament-temps capture: discovering a U1 sends nothing to its console
     // The mock toolchanger advertises the U1's filament_parameters object.
     helix::ScopedEnv ams("HELIX_MOCK_AMS", "toolchanger");
 
-    ScriptRecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ScriptRecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     REQUIRE(client.discover_real());
 

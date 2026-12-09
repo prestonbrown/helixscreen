@@ -23,6 +23,7 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "standalone_dryer.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <optional>
@@ -76,9 +77,9 @@ TEST_CASE("spool_latch_allows passes only commands that cannot move the toolhead
 namespace {
 
 /// Records every JSON-RPC the send layer lets out, then forwards it.
-class RecordingClient : public MoonrakerClientMock {
+class RecordingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<std::pair<std::string, nlohmann::json>> sent;
 
@@ -116,7 +117,7 @@ class SpoolLatchFixture : public LVGLTestFixture {
         };
     }
 
-    RecordingClient mock_client;
+    helix::testing::ShutdownFirst<RecordingClient> mock_client;
     PrinterState state;
     std::unique_ptr<MoonrakerAPI> api;
     bool error_called = false;

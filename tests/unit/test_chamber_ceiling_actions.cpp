@@ -45,7 +45,7 @@
 namespace {
 
 struct ChamberFixture : public LVGLTestFixture {
-    ConfigfileMockClient client;
+    helix::testing::ShutdownFirst<ConfigfileMockClient> client;
     helix::PrinterState state;
     MoonrakerAPI api;
     helix::TemperatureController controller;

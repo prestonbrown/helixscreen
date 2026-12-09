@@ -193,7 +193,8 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: box dryers follow the filament
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: a running bed cycle reports its progress",
                  "[dryer][model][bed]") {
     constexpr long long kNow = 2'000'000;
-    ConfigfileMockClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ConfigfileMockClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, state());
     TemperatureController tc(state(), &api);
 

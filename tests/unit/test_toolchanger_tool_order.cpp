@@ -17,6 +17,7 @@
 #include "fan_heaters.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <optional>
 #include <string>
@@ -109,9 +110,9 @@ namespace {
 
 /// Runs the real discovery sequence over the mock transport, with the
 /// subscription's initial toolchanger status replaced by @p tool_names.
-class ReorderingClient : public MoonrakerClientMock {
+class ReorderingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
 
     helix::RequestId
@@ -163,7 +164,8 @@ TEST_CASE("discovery orders the tools by the numbers in Klipper's first status",
     LVGLTestFixture fixture;
     helix::ScopedEnv ams("HELIX_MOCK_AMS", "toolchanger");
 
-    ReorderingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ReorderingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.tool_names = json::array({"tool T3", "tool T2", "tool T1", "tool T0"});
     ReorderingClient::seen_toolchanger = false;
@@ -181,7 +183,8 @@ TEST_CASE("the mock toolchanger reports every tool in number order, each fan on 
     LVGLTestFixture fixture;
     helix::ScopedEnv ams("HELIX_MOCK_AMS", "toolchanger");
 
-    ReorderingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ReorderingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     ReorderingClient::reported_status = json();
     REQUIRE(client.discover_real());

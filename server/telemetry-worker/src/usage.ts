@@ -2,7 +2,7 @@
 // The Usage page's numbers from its query rows: feature reach among eligible devices, funnels,
 // reach split by platform or model, and where awake time goes.
 
-import { AE_RETENTION_DAYS, executeQuery, screenTimeQueries, usageReachQueries, type FilterParams, type QueryConfig } from "./queries";
+import { AE_RETENTION_DAYS, executeQuery, firstUseQuery, screenTimeQueries, usageReachQueries, type FilterParams, type QueryConfig } from "./queries";
 import { num, rowsOf } from "./schema";
 import { FUNNELS, USAGE_CATALOG, type CatalogEntry } from "./usage_catalog";
 import { compareVersions } from "./versions";
@@ -270,4 +270,57 @@ export function usageDigest(features: FeatureReport, time: TimeReport, days: num
 export async function fetchUsageDigest(config: QueryConfig, days: number): Promise<UsageDigest> {
   const [features, time] = await Promise.all([fetchFeatureReport(config, days), fetchTimeReport(config, days)]);
   return usageDigest(features, time, days);
+}
+
+export interface FirstUseRow {
+  key: string;
+  area: string;
+  label: string;
+  /** Devices whose first use of the feature was reported in the range. */
+  devices: number;
+  /** Days from a device's first telemetry day to its first use of the feature. */
+  p25: number;
+  median: number;
+  p75: number;
+}
+
+export interface FirstUseReport {
+  features: FirstUseRow[];
+}
+
+/** The `q` quantile (0-1) of ascending `sorted`, interpolating between neighbors. */
+function quantile(sorted: number[], q: number): number {
+  const at = (sorted.length - 1) * q;
+  const lo = Math.floor(at);
+  const hi = Math.ceil(at);
+  return (sorted[lo] ?? 0) + ((sorted[hi] ?? 0) - (sorted[lo] ?? 0)) * (at - lo);
+}
+
+/**
+ * Days to first use per feature from one row per device and feature. A device that appears
+ * more than once for a feature counts once, at its smallest value; the stored value is days + 1.
+ */
+export function firstUseReport(res: unknown): FirstUseReport {
+  const best = new Map<string, Map<string, number>>();
+  for (const r of rowsOf<{ device_id: unknown; action: unknown; stored_days: unknown }>(res)) {
+    const stored = num(r.stored_days);
+    if (stored < 1) continue;
+    const perDevice = best.get(String(r.action)) ?? new Map<string, number>();
+    const id = String(r.device_id);
+    perDevice.set(id, Math.min(perDevice.get(id) ?? Infinity, stored - 1));
+    best.set(String(r.action), perDevice);
+  }
+  const areaRank = (area: string) => (AREAS.includes(area) ? AREAS.indexOf(area) : AREAS.length);
+  const features = [...best]
+    .map(([key, perDevice]): FirstUseRow => {
+      const days = [...perDevice.values()].sort((a, b) => a - b);
+      const entry = entryOf(key);
+      return { key, area: entry.area, label: entry.label, devices: days.length, p25: quantile(days, 0.25), median: quantile(days, 0.5), p75: quantile(days, 0.75) };
+    })
+    .sort((a, b) => areaRank(a.area) - areaRank(b.area) || b.devices - a.devices || a.key.localeCompare(b.key));
+  return { features };
+}
+
+export async function fetchFirstUseReport(config: QueryConfig, days: number, filters?: FilterParams): Promise<FirstUseReport> {
+  return firstUseReport(await executeQuery(config, firstUseQuery(days, filters)));
 }

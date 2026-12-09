@@ -25,6 +25,7 @@
 #include "moonraker_error.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_properties.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <any>
 #include <string>
@@ -39,8 +40,8 @@ namespace nozzle = helix::snapmaker::nozzle;
 namespace {
 
 /// The mock, plus every nozzle_properties call sent through it.
-struct RecordingClient : public MoonrakerClientMock {
-    using MoonrakerClientMock::MoonrakerClientMock;
+struct RecordingClient : public helix::testing::MockClientSubclass {
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<json> sent;
 
@@ -74,7 +75,8 @@ json send_to_mock(MoonrakerClientMock& client, const json& params) {
 }
 
 struct NozzleFixture : public LVGLTestFixture {
-    RecordingClient client{MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
     helix::PrinterState state;
     std::unique_ptr<MoonrakerAPIMock> api;
     std::unique_ptr<helix::AmsBackendSnapmaker> backend;
@@ -134,7 +136,8 @@ struct NozzleFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE("mock: nozzle_properties keeps the firmware's checks", "[mock][snapmaker][nozzle]") {
-    RecordingClient client{MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
     REQUIRE(client.impl().nozzle_properties(1) == std::make_pair(0.4, std::string("standard")));
 
     SECTION("a change is stored, reported and answered with success") {

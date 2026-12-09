@@ -43,6 +43,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/usage_actions.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <array>
@@ -59,8 +60,8 @@ using nlohmann::json;
 namespace {
 
 /// The mock, plus every JSON-RPC request sent through it.
-struct RecordingClient : public MoonrakerClientMock {
-    using MoonrakerClientMock::MoonrakerClientMock;
+struct RecordingClient : public helix::testing::MockClientSubclass {
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<std::pair<std::string, json>> sent;
 
@@ -97,7 +98,8 @@ class PlrWizardFixture : public LVGLUITestFixture {
     helix::ScopedEnv tier_env{"HELIX_MOCK_PLR_TIER"};
     helix::ScopedEnv warnings_env{"HELIX_MOCK_PLR_WARNINGS"};
     helix::ScopedEnv fail_env{"HELIX_MOCK_PLR_FAIL"};
-    RecordingClient client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPIMock api{client, get_printer_state()};
 
     PlrWizardFixture() {

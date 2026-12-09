@@ -23,6 +23,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "temperature_controller.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <memory>
 #include <string>
@@ -65,9 +66,9 @@ class HeldExtrusionAPI : public MoonrakerAPI {
 };
 
 /// A printer whose objects query fails, or is held unanswered.
-class QueryGateClient : public MoonrakerClientMock {
+class QueryGateClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
 
     helix::RequestId send_jsonrpc(
@@ -160,7 +161,7 @@ class RunnerFixture : public LVGLTestFixture {
         return false;
     }
 
-    QueryGateClient client;
+    helix::testing::ShutdownFirst<QueryGateClient> client;
     helix::PrinterState state;
     std::unique_ptr<HeldExtrusionAPI> api;
     std::unique_ptr<helix_test::ScopedSharedResource<helix::TemperatureController>> controller;

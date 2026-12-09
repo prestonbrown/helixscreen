@@ -2,15 +2,15 @@
 // The Usage page's reading of the usage endpoints: features grouped by area, and reach cells
 // that grey out when too few devices could have used the feature to say anything.
 
-import type { FeatureRow, SplitReport } from '../../../telemetry-worker/src/usage'
+import type { SplitReport } from '../../../telemetry-worker/src/usage'
 import { formatRate } from './format'
 
 /** Under this many eligible devices a reach is shown greyed, as noise. */
 export const MIN_ELIGIBLE = 10
 
 /** Features in their area groups, keeping the order the worker sent. */
-export function groupByArea(features: FeatureRow[]): { area: string; rows: FeatureRow[] }[] {
-  const groups: { area: string; rows: FeatureRow[] }[] = []
+export function groupByArea<T extends { area: string }>(features: T[]): { area: string; rows: T[] }[] {
+  const groups: { area: string; rows: T[] }[] = []
   for (const f of features) {
     const last = groups[groups.length - 1]
     if (last?.area === f.area) last.rows.push(f)

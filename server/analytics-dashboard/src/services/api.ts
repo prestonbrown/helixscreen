@@ -7,7 +7,7 @@ import type { WeeklyReport } from '../../../telemetry-worker/src/loop/report'
 import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
 import type { CompareView } from '../../../telemetry-worker/src/release_sample'
 import type { LoopHistory } from '../../../telemetry-worker/src/loop/state'
-import type { FeatureReport, SplitReport, TimeReport } from '../../../telemetry-worker/src/usage'
+import type { FeatureReport, FirstUseReport, SplitReport, TimeReport } from '../../../telemetry-worker/src/usage'
 import type { FrictionReport } from '../../../telemetry-worker/src/friction'
 import type { UsageSplit } from '../../../telemetry-worker/src/queries'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
@@ -183,6 +183,8 @@ export interface UsageFeaturesData extends DeltaEra, FeatureReport {
   modal_opens: { modal: string; opens: number; devices: number }[]
   split: (SplitReport & { by: UsageSplit }) | null
 }
+
+export interface UsageFirstUseData extends DeltaEra, FirstUseReport {}
 
 export interface UsageTimeData extends DeltaEra, TimeReport {}
 
@@ -420,6 +422,10 @@ export const api = {
 
   getUsageFeatures(queryString: string): Promise<UsageFeaturesData> {
     return apiFetch(`/v1/dashboard/usage/features?${queryString}`)
+  },
+
+  getUsageFirstUse(queryString: string): Promise<UsageFirstUseData> {
+    return apiFetch(`/v1/dashboard/usage/first-use?${queryString}`)
   },
 
   getUsageTime(queryString: string): Promise<UsageTimeData> {

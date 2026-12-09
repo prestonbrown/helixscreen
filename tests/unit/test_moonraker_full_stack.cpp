@@ -36,6 +36,7 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <atomic>
@@ -343,9 +344,9 @@ TEST_CASE_METHOD(FullStackTestFixture, "Full stack: bed mesh matrices skip non-n
  * MoonrakerClient::emit_event() is protected to prevent external code from
  * emitting fake events. This subclass exposes it for testing purposes.
  */
-class TestableMoonrakerClientMock : public MoonrakerClientMock {
+class TestableMoonrakerClientMock : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void test_emit_event(MoonrakerEventType type, const std::string& message, bool is_error = false,
                          const std::string& details = "") {
@@ -412,7 +413,7 @@ class EventIntegrationFixture : public LVGLTestFixture {
 
   protected:
     std::shared_ptr<MockPrinterState> shared_state_;
-    TestableMoonrakerClientMock client_;
+    helix::testing::ShutdownFirst<TestableMoonrakerClientMock> client_;
     PrinterState printer_state_;
     std::unique_ptr<MoonrakerAPIMock> api_;
     mutable std::mutex mutex_;

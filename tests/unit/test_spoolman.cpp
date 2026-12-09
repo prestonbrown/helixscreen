@@ -11,6 +11,7 @@
 #include "moonraker_spoolman_api.h" // For spoolman_detail::parse_spool_info
 #include "printer_state.h"
 #include "spoolman_types.h" // For SpoolInfo, VendorInfo, FilamentInfo
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <functional>
@@ -181,7 +182,7 @@ TEST_CASE("MoonrakerAPIMock - get_spoolman_status", "[filament][mock]") {
 }
 
 /// Answers the Spoolman status query with the reply a test hands it.
-class StatusReplyClient : public MoonrakerClientMock {
+class StatusReplyClient : public helix::testing::MockClientSubclass {
   public:
     using MoonrakerClientMock::send_jsonrpc;
 
@@ -219,7 +220,7 @@ TEST_CASE("The Spoolman status query answers a reply it cannot read without thro
         {json{{"result", {{"spoolman_connected", true}, {"spool_id", "seven"}}}}, true},
     }));
     CAPTURE(odd.reply.dump());
-    StatusReplyClient client;
+    helix::testing::ShutdownFirst<StatusReplyClient> client;
     client.reply = odd.reply;
     MoonrakerSpoolmanAPI api(client);
 
