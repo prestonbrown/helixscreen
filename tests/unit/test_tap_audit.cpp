@@ -44,11 +44,16 @@ class TapTelemetryFixture : public TapAuditFixture {
     TapTelemetryFixture() {
         auto& tm = TelemetryManager::instance();
         TelemetryManagerTestAccess::disable_network(tm);
-        tm.set_enabled(true);
-        tm.notify_panel_changed("home");
         indev_ = lv_indev_create();
         lv_indev_set_type(indev_, LV_INDEV_TYPE_POINTER);
         lv_indev_set_display(indev_, lv_obj_get_display(test_screen()));
+        // The press tracker is process-wide, and a test that drives the real input
+        // path can leave a press unreleased. Release it with telemetry off so it
+        // counts nothing and the first tap here starts a fresh press.
+        tm.set_enabled(false);
+        on_pointer_sample(indev_, false, {0, 0});
+        tm.set_enabled(true);
+        tm.notify_panel_changed("home");
     }
     ~TapTelemetryFixture() override {
         lv_indev_delete(indev_);
