@@ -156,8 +156,9 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
         as.backend_index = 0;
         as.unit_index = -1;
         as.current_tool_mapping = -1;
-        // Nothing recorded and nothing feeding: no filament anyone knows of.
-        as.is_empty = !spool && !any_bypass_active();
+        // Nothing recorded and this backend's external spool not feeding: no
+        // filament anyone knows of. Another backend's bypass is a different spool.
+        as.is_empty = !spool && !backend->is_bypass_active();
         if (spool) {
             as.color_rgb = spool->color_rgb;
             as.multi_color_hexes = spool->multi_color_hexes;

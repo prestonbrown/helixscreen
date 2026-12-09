@@ -2063,6 +2063,42 @@ TEST_CASE("another backend's bypass leaves the print map on the lanes",
     AmsState::instance().set_backend(nullptr);
 }
 
+// The offered external spool is this backend's: another backend's bypass does
+// not make it read as feeding.
+TEST_CASE("another backend's bypass leaves the offered external spool empty",
+          "[print-start][print_map][multi_backend][2295]") {
+    LVGLTestFixture fx;
+    AmsState::instance().init_subjects(true);
+    auto owned = std::make_unique<helix::test::WiredBackend<CapturingCfsBackend>>();
+    auto* cfs = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+    REQUIRE(cfs->start().success());
+    const auto external_empty = [] {
+        for (const auto& s : AmsState::instance().collect_available_slots()) {
+            if (s.is_external_spool()) {
+                return s.is_empty;
+            }
+        }
+        FAIL("no external spool offered");
+        return false;
+    };
+
+    SECTION("this backend's spool feeding") {
+        cfs->fire_status(fork_external_frame(true));
+        CHECK_FALSE(external_empty());
+    }
+
+    SECTION("only another backend's bypass") {
+        cfs->fire_status(fork_external_frame(false));
+        REQUIRE(AmsState::instance().add_backend(std::make_unique<BypassedMockBackend>()) == 1);
+        REQUIRE(AmsState::instance().any_bypass_active());
+        CHECK(external_empty());
+    }
+
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().set_backend(nullptr);
+}
+
 TEST_CASE("remap send: a pick on a second backend is never sent to the first",
           "[print_start][remap-restore][multi_backend]") {
     LVGLTestFixture fx;
