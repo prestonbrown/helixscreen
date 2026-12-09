@@ -4274,6 +4274,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." de="Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." de="Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam."/>
   <translation tag="Turn the printer&apos;s lights on or off" de="Druckerlicht ein- oder ausschalten"/>
+  <translation tag="Two Tools on One Toolhead" de="Zwei Werkzeuge auf einem Werkzeugkopf"/>
   <translation tag="Type" de="Typ"/>
   <translation tag="Type to preview input field..." de="Tippen Sie zur Vorschau des Eingabefeldes..."/>
   <translation tag="Type:" de="Typ:"/>
@@ -4746,6 +4747,7 @@
   <translation tag="{} Tools" de="{} Werkzeuge"/>
   <translation tag="{} and {}" de="{} und {}"/>
   <translation tag="{} and {} are both mapped here" de="{} und {} sind beide hier zugewiesen"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." de="{} und {} würden beide mit demselben Werkzeugkopf drucken. Dieser Drucker gibt jedem Werkzeugkopf eine Werkzeugnummer, daher würde einer davon mit einem Filament drucken, das Sie nicht gewählt haben. Wählen Sie in der Filament-Zuordnung für einen davon einen anderen Werkzeugkopf."/>
   <translation tag="{} available" de="{} verfügbar"/>
   <translation tag="{} axes homed" de="{}-Achsen referenziert"/>
   <translation tag="{} axis homed" de="{}-Achse referenziert"/>

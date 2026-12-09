@@ -4274,6 +4274,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ja="画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
+  <translation tag="Two Tools on One Toolhead" ja="1つのツールヘッドに2つのツール"/>
   <translation tag="Type" ja="タイプ"/>
   <translation tag="Type to preview input field..." ja="入力フィールドをプレビューするには入力してください..."/>
   <translation tag="Type:" ja="タイプ:"/>
@@ -4746,6 +4747,7 @@
   <translation tag="{} Tools" ja="{} ツール"/>
   <translation tag="{} and {}" ja="{}と{}"/>
   <translation tag="{} and {} are both mapped here" ja="{} と {} の両方がここに割り当てられています"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." ja="{}と{}は同じツールヘッドで印刷されます。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかが選んでいないフィラメントで印刷されます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。"/>
   <translation tag="{} available" ja="{} が利用可能"/>
   <translation tag="{} axes homed" ja="{} 軸がホーミング済み"/>
   <translation tag="{} axis homed" ja="{} 軸がホーミング済み"/>

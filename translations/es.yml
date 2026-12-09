@@ -4697,6 +4697,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Desactiva el código de emparejamiento en la propia pantalla de la impresora.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Gira la imagen para que coincida con el montaje de la pantalla. Se aplica tras reiniciar.
   Turn the printer's lights on or off: Encender o apagar las luces
+  Two Tools on One Toolhead: 'Dos herramientas en un cabezal'
   Type: Tipo
   Type to preview input field...: Escriba para previsualizar campo de entrada...
   'Type:': 'Tipo:'
@@ -5189,6 +5190,8 @@ translations:
   '{} Tools': '{} herramientas'
   '{} and {}': '{} y {}'
   '{} and {} are both mapped here': '{} y {} están asignados aquí'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} y {} imprimirían con el mismo cabezal. Esta impresora asigna a cada cabezal un solo número de herramienta, así que una de ellas imprimiría con un filamento que no elegiste. Elige un cabezal distinto para una de ellas en Mapeo de Filamento.'
   '{} available': '{} disponible'
   '{} axes homed': 'Ejes {} en origen'
   '{} axis homed': Eje {} en origen

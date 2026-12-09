@@ -4599,6 +4599,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
   Turn the printer's lights on or off: Turn the printer's lights on or off
+  Two Tools on One Toolhead: Two Tools on One Toolhead
   Type: Type
   Type to preview input field...: Type to preview input field...
   'Type:': 'Type:'
@@ -5088,6 +5089,8 @@ translations:
   '{} Tools': '{} Tools'
   '{} and {}': '{} and {}'
   '{} and {} are both mapped here': '{} and {} are both mapped here'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
   '{} available': '{} available'
   '{} axes homed': '{} axes homed'
   '{} axis homed': '{} axis homed'
