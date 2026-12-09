@@ -82,3 +82,23 @@ export function priorStable(index: ReleaseIndex, version: string): IndexedReleas
 export function knownVersions(index: ReleaseIndex | null): Set<string> | null {
   return index ? new Set(index.releases.map((r) => r.version)) : null;
 }
+
+/** The longest an index may go unrefreshed and still name the released versions; the 02:10 cron refreshes it daily. */
+export const RELEASE_INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The released versions from the index when it is at most RELEASE_INDEX_MAX_AGE_MS old, else
+ * from `fallback` (the repo's release tags). Reading the index costs one R2 call; the fallback
+ * costs a GitHub App token and a GitHub request.
+ */
+export function indexedReleasedVersions(
+  load: () => Promise<ReleaseIndex | null>,
+  fallback: () => Promise<ReadonlySet<string> | null>,
+  now: Date,
+): () => Promise<ReadonlySet<string> | null> {
+  return async () => {
+    const index = await load();
+    const fresh = index !== null && now.getTime() - Date.parse(index.generated_at) <= RELEASE_INDEX_MAX_AGE_MS;
+    return fresh ? knownVersions(index) : fallback();
+  };
+}

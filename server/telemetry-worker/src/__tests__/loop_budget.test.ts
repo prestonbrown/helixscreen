@@ -96,20 +96,25 @@ beforeAll(async () => {
 })
 
 /**
- * A release index with a stable and a newer beta, so the daily run compares both with their
- * baselines, and the release run has every snapshot of the stable and two of the beta to freeze.
+ * A release index naming every crashing version, with a stable and a newer beta recent enough
+ * that the daily run compares both with their baselines, and the release run has every snapshot
+ * of the stable and two of the beta to freeze.
  */
 const RELEASE_INDEX = JSON.stringify({
   generated_at: '2026-12-07T02:10:00.000Z',
   releases: [
+    ...VERSIONS.slice(0, 13).map((version, i) => ({ version, published_at: `2026-0${1 + Math.floor(i / 2)}-1${i % 2}T00:00:00Z`, prerelease: false })),
     { version: '1.1.13', published_at: '2026-10-25T00:00:00Z', prerelease: false },
     { version: '1.1.14', published_at: '2026-11-20T00:00:00Z', prerelease: false },
     { version: '1.2.0-beta.1', published_at: '2026-12-04T00:00:00Z', prerelease: true },
   ],
 })
 
-function env() {
-  const storage = new Map<string, string>([['releases/index.json', RELEASE_INDEX]])
+/** The same index as the 02:10 cron of two days before left it: too old to name the released versions. */
+const STALE_INDEX = RELEASE_INDEX.replace('2026-12-07T02:10:00.000Z', '2026-12-05T02:10:00.000Z')
+
+function env(index = RELEASE_INDEX) {
+  const storage = new Map<string, string>([['releases/index.json', index]])
   /** R2 binding calls, which count against the internal-services limit. */
   const r2 = { calls: 0 }
   return {
@@ -151,6 +156,9 @@ function wranglerCrons(): string[] {
   return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
 }
 
+/** GitHub requests the last subrequestsOf run sent. */
+let githubCalls = 0
+
 /**
  * Runs one cron's invocation to completion and returns the fetch subrequests it sent (Analytics
  * Engine SQL, GitHub, Resend). Its R2 binding calls, which Cloudflare counts against the separate
@@ -166,6 +174,7 @@ async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   await Promise.allSettled(waits)
   const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
   const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
+  githubCalls = fetchSpy.mock.calls.filter(([input]) => String(input).includes('api.github.com')).length
   fetchSpy.mockRestore()
   expect(tokens, `cron "${cron}" minted ${tokens} installation tokens`).toBeLessThanOrEqual(1)
   const internal = bindings.r2.calls
@@ -211,5 +220,16 @@ describe('loop subrequest budget', () => {
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests reading everything itself`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
     expect(await storedReport(bindings)).toHaveProperty('friction_skipped')
+  })
+
+  it('asks GitHub nothing on the daily run while the release index is fresh', async () => {
+    await subrequestsOf(LOOP_CRON)
+    expect(githubCalls).toBe(0)
+  })
+
+  it('reads the release tags from GitHub on the daily run when the index is stale, and stays within the cap', async () => {
+    const sent = await subrequestsOf(LOOP_CRON, env(STALE_INDEX))
+    expect(githubCalls).toBeGreaterThan(0)
+    expect(sent, `daily run with a stale index sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
   })
 })

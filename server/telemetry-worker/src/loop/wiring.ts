@@ -10,7 +10,7 @@ import { executeQuery, updateFailureGroupsQuery, HEALTH_WINDOWS, type QueryConfi
 import { num, rowsOf, str } from "../schema";
 import type { UpdateFailureGroup } from "./findings";
 import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleasedVersions, githubToken, r2Store, resendMailer, type LoopEnv } from "./ports";
-import { loadReleaseIndex, refreshReleaseIndex } from "../release_index";
+import { indexedReleasedVersions, loadReleaseIndex, refreshReleaseIndex } from "../release_index";
 import { compareRelease } from "../release_sample";
 import { updateFirstSeen } from "../first_seen";
 import { runLoop, type LoopDeps, type LoopMode } from "./run";
@@ -29,6 +29,9 @@ export function queryConfigOf(env: LoopWorkerEnv): QueryConfig | null {
 
 export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): LoopDeps {
   const github = githubConfigured(env) ? { getToken: githubToken(env) } : null;
+  // One read of the release index per run, shared by the released versions and the comparisons.
+  let index: ReturnType<typeof loadReleaseIndex> | null = null;
+  const loadIndex = () => (index ??= loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)));
   return {
     health: () => fetchHealth(config, now.toISOString().slice(0, 10)),
     async updateGroups(): Promise<UpdateFailureGroup[]> {
@@ -42,18 +45,14 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
         devices: num(r.devices),
       }));
     },
-    releasedVersions: github ? githubReleasedVersions(env, github) : null,
-    releases: (() => {
-      let index: ReturnType<typeof loadReleaseIndex> | null = null;
-      const load = () => (index ??= loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)));
-      return {
-        index: load,
-        async compare(release, ageDays) {
-          const idx = await load();
-          return idx ? compareRelease(config, idx, release, now, ageDays) : null;
-        },
-      };
-    })(),
+    releasedVersions: github ? indexedReleasedVersions(loadIndex, githubReleasedVersions(env, github), now) : null,
+    releases: {
+      index: loadIndex,
+      async compare(release, ageDays) {
+        const idx = await loadIndex();
+        return idx ? compareRelease(config, idx, release, now, ageDays) : null;
+      },
+    },
     usage: () => fetchUsageDigest(config, USAGE_DIGEST_DAYS),
     friction: () => fetchFrictionDigest(config, USAGE_DIGEST_DAYS),
     tracker: github ? githubIssueTracker(env, github) : null,
