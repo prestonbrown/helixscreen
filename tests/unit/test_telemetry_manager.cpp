@@ -4089,3 +4089,73 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         CHECK(tm.get_queue_snapshot().empty());
     }
 }
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome: a cancel says whether it stopped on the first layer, when the "
+                 "layer is known",
+                 "[telemetry][print_outcome][usage_history]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto* layer = state.print_state().get_print_layer_current_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+    auto run_job = [&](std::initializer_list<int> layers, PrintJobState end) {
+        set_job(PrintJobState::STANDBY);
+        lv_subject_set_int(layer, 0);
+        set_job(PrintJobState::PRINTING);
+        for (int l : layers) {
+            lv_subject_set_int(layer, l);
+        }
+        set_job(end);
+        return last_print_outcome(tm);
+    };
+    {
+        auto guards = tm.init_print_outcome_observer();
+        set_job(PrintJobState::STANDBY);
+
+        CHECK(run_job({1}, PrintJobState::CANCELLED)["cancelled_first_layer"] == true);
+        // A cancel macro that resets the layer still read as the layer reached.
+        CHECK(run_job({1, 2, 3, 0}, PrintJobState::CANCELLED)["cancelled_first_layer"] == false);
+        CHECK_FALSE(run_job({}, PrintJobState::CANCELLED).contains("cancelled_first_layer"));
+        CHECK_FALSE(run_job({1}, PrintJobState::COMPLETE).contains("cancelled_first_layer"));
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome: days since the last coach, PA tower and calibration run, "
+                 "capped at 31",
+                 "[telemetry][print_outcome][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    using helix::usage::Action;
+    auto outcome = [&]() {
+        tm.record_print_outcome("success", 60, 0, 0.0f, "PLA", 200, 60, {});
+        return last_print_outcome(tm);
+    };
+
+    auto never = outcome();
+    CHECK(never["days_since_coach"] == 31);
+    CHECK(never["days_since_pa_tower"] == 31);
+    CHECK(never["days_since_calibration"] == 31);
+
+    // Counted but not yet reported: it ran today.
+    helix::usage::count(Action::CoachRunStarted);
+    CHECK(outcome()["days_since_coach"] == 0);
+
+    helix::usage::count(Action::CalibrationRunStarted);
+    tm.record_panel_usage();
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 4);
+    auto later = outcome();
+    CHECK(later["days_since_coach"] == 4);
+    CHECK(later["days_since_calibration"] == 4);
+    CHECK(later["days_since_pa_tower"] == 31);
+
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 40);
+    CHECK(outcome()["days_since_coach"] == 31);
+}

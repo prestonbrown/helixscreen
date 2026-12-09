@@ -146,6 +146,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     outcome_detail.progress_pct = 42;
     outcome_detail.cancel_origin = "in_app";
     outcome_detail.failure_class = "none";
+    outcome_detail.cancelled_first_layer = 1;
     tm.record_print_outcome("cancelled", 600, 5, 300.0f, "PLA", 200, 60, outcome_detail);
     collect();
     TelemetryManager::UpdateFailureDetail update_detail;

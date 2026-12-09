@@ -822,9 +822,13 @@ void TelemetryManager::record_print_outcome(const std::string& outcome, int dura
     }
 
     spdlog::debug("[TelemetryManager] Recording print outcome: {} ({}s)", outcome, duration_sec);
+    helix::PrintOutcomeDetail aged = detail;
+    aged.days_since_coach = days_since_run(helix::telemetry::TrackedRun::Coach);
+    aged.days_since_pa_tower = days_since_run(helix::telemetry::TrackedRun::PaTower);
+    aged.days_since_calibration = days_since_run(helix::telemetry::TrackedRun::Calibration);
     auto event =
         build_print_outcome_event(outcome, duration_sec, phases_completed, filament_used_mm,
-                                  filament_type, nozzle_temp, bed_temp, detail);
+                                  filament_type, nozzle_temp, bed_temp, aged);
     enqueue_event(std::move(event));
 }
 
@@ -1551,6 +1555,38 @@ int64_t TelemetryManager::today_day() const {
     return manual_day_ ? *manual_day_ : helix::telemetry::utc_day(std::time(nullptr));
 }
 
+namespace {
+
+/// The feature_actions key that marks a run of @p run.
+helix::usage::Action run_action(helix::telemetry::TrackedRun run) {
+    switch (run) {
+    case helix::telemetry::TrackedRun::Coach:
+        return helix::usage::Action::CoachRunStarted;
+    case helix::telemetry::TrackedRun::PaTower:
+        return helix::usage::Action::PaTowerStarted;
+    case helix::telemetry::TrackedRun::Calibration:
+        return helix::usage::Action::CalibrationRunStarted;
+    }
+    return helix::usage::Action::CoachRunStarted;
+}
+
+constexpr helix::telemetry::TrackedRun kTrackedRuns[] = {helix::telemetry::TrackedRun::Coach,
+                                                         helix::telemetry::TrackedRun::PaTower,
+                                                         helix::telemetry::TrackedRun::Calibration};
+
+} // namespace
+
+int TelemetryManager::days_since_run(helix::telemetry::TrackedRun run) const {
+    // A run counted since the last report ran today; the history has not seen it yet.
+    if (helix::usage::pending(run_action(run)) > 0) {
+        return 0;
+    }
+    if (!usage_history_) {
+        return helix::kRunAgeCapDays;
+    }
+    return usage_history_->days_since(run, today_day(), helix::kRunAgeCapDays);
+}
+
 void TelemetryManager::add_first_use_days(nlohmann::json& delta) {
     if (!usage_history_) {
         return;
@@ -1562,6 +1598,11 @@ void TelemetryManager::add_first_use_days(nlohmann::json& delta) {
         for (const auto& [k, v] : actions->items()) {
             if (const auto days = usage_history_->mark_first_use(k, today)) {
                 first_use[k] = *days;
+            }
+        }
+        for (const auto run : kTrackedRuns) {
+            if (actions->contains(std::string(helix::usage::key(run_action(run))))) {
+                usage_history_->mark_run(run, today);
             }
         }
     }
@@ -2319,6 +2360,17 @@ nlohmann::json TelemetryManager::build_print_outcome_event(
     }
     if (!detail.failure_class.empty()) {
         event["failure_class"] = detail.failure_class;
+    }
+    if (detail.cancelled_first_layer >= 0) {
+        event["cancelled_first_layer"] = detail.cancelled_first_layer == 1;
+    }
+    for (const auto& [key, days] :
+         {std::pair{"days_since_coach", detail.days_since_coach},
+          std::pair{"days_since_pa_tower", detail.days_since_pa_tower},
+          std::pair{"days_since_calibration", detail.days_since_calibration}}) {
+        if (days >= 0) {
+            event[key] = std::min(days, helix::kRunAgeCapDays);
+        }
     }
 
     return event;
@@ -3821,6 +3873,9 @@ void on_target_changed_for_telemetry(lv_observer_t* /*observer*/, lv_subject_t* 
 /// the file position before the printer reports the job over.
 int s_telemetry_peak_progress = 0;
 
+/// Highest layer the job reported; 0 when the slicer sent no layer info.
+int s_telemetry_peak_layer = 0;
+
 /// The loaded filament's material, as the filament database names it, seen
 /// while the job ran: the fallback for a file whose metadata names none. End
 /// gcode often unloads before the job is reported over.
@@ -3852,6 +3907,12 @@ uint32_t cancels_sent() {
 void sample_lane_material() {
     if (s_telemetry_lane_material.empty()) {
         s_telemetry_lane_material = active_material_type();
+    }
+}
+
+void on_layer_changed_for_telemetry(lv_observer_t* /*observer*/, lv_subject_t* subject) {
+    if (s_telemetry_first_update && printer_has_job(s_telemetry_prev_state)) {
+        s_telemetry_peak_layer = std::max(s_telemetry_peak_layer, lv_subject_get_int(subject));
     }
 }
 
@@ -3940,6 +4001,7 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
         // The previous job's progress is still published until this frame's
         // virtual_sdcard update, so the new job starts from zero.
         s_telemetry_peak_progress = 0;
+        s_telemetry_peak_layer = 0;
         s_telemetry_cancels_at_start = cancels_sent();
 
         // Reset filament cache (prevent stale data from previous print)
@@ -4054,6 +4116,12 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
         const bool canceled_in_app = cancels_sent() != s_telemetry_cancels_at_start;
         if (current == PrintJobState::CANCELLED) {
             detail.cancel_origin = canceled_in_app ? "in_app" : "external";
+            const int layer =
+                std::max(s_telemetry_peak_layer,
+                         lv_subject_get_int(ps.print_state().get_print_layer_current_subject()));
+            if (layer > 0) {
+                detail.cancelled_first_layer = layer <= 1 ? 1 : 0;
+            }
         }
         if (current != PrintJobState::COMPLETE) {
             detail.failure_class = print_failure_class(current);
@@ -4143,6 +4211,7 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
     s_telemetry_filament_type.clear();
     s_telemetry_filament_used_mm = 0.0f;
     s_telemetry_peak_progress = 0;
+    s_telemetry_peak_layer = 0;
     s_telemetry_lane_material.clear();
     reset_target_peaks();
 
@@ -4157,5 +4226,7 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
                         on_target_changed_for_telemetry, nullptr);
     guards.emplace_back(ps.print_state().get_print_progress_subject(),
                         on_progress_changed_for_telemetry, nullptr);
+    guards.emplace_back(ps.print_state().get_print_layer_current_subject(),
+                        on_layer_changed_for_telemetry, nullptr);
     return guards;
 }

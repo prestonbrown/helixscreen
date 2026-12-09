@@ -75,6 +75,8 @@ Recorded when a print finishes (success, failure, or cancellation). Helps us tra
 | `progress_pct` | How far the print got, 0 to 100 | `37` |
 | `cancel_origin` | For a cancelled print: whether it was cancelled on this screen (`in_app`) or elsewhere, such as Mainsail, Fluidd or a macro (`external`) | `"in_app"` |
 | `failure_class` | For a failed or cancelled print: why it stopped, as one value from a fixed list (`none`, `thermal_runaway`, `heater`, `mcu_shutdown`, `emergency_stop`, `driver`, `homing_probe`, `move`, `accelerometer`, `config`, `gcode_error`, `runout`, `filament_system`, `timeout`, `klippy_shutdown`, `other`, `unknown`) | `"runout"` |
+| `cancelled_first_layer` | For a cancelled print: whether it stopped on its first layer. Left out when the slicer reports no layers | `true` |
+| `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31. 31 also means never | `4` |
 
 HelixScreen works out `failure_class` on the device from Klipper's message and state. The message itself is never sent.
 

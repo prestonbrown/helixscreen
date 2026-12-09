@@ -227,6 +227,13 @@ const plusOne = (key: string): Reader =>
     return typeof v === "number" && v >= 0 ? v + 1 : undefined;
   });
 
+/** A yes/no field stored as 2 for yes and 1 for no, so that 0 means absent. */
+const yesNoPlusOne = (key: string): Reader =>
+  reads([key], (e) => {
+    const v = e[key];
+    return typeof v === "boolean" ? (v ? 2 : 1) : undefined;
+  });
+
 /** `item[key]`, where the fan-out built the item from the client fields `paths`. */
 const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
@@ -534,6 +541,12 @@ const KINDS: PointKind[] = [
     blob(16, "failure_class", allowlisted(flat("failure_class"), FAILURE_CLASSES)),
     // 0 percent is a real reading, so stored + 1 (0 = absent).
     dbl(9, "progress_pct", plusOne("progress_pct")),
+    // A cancel on the first layer: 2 yes, 1 no, 0 not a cancel or no layer info.
+    dbl(10, "cancelled_first_layer", yesNoPlusOne("cancelled_first_layer")),
+    // Days since the last run, capped at 31 (31 also means never); stored + 1.
+    dbl(11, "days_since_coach", plusOne("days_since_coach")),
+    dbl(12, "days_since_pa_tower", plusOne("days_since_pa_tower")),
+    dbl(13, "days_since_calibration", plusOne("days_since_calibration")),
   ]),
 
   // One point per load, unload or tool change (#2167).

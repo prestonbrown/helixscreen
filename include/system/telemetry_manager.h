@@ -285,12 +285,24 @@ struct PrintOutcomeDetail {
     std::string cancel_origin; ///< "in_app" or "external" for a cancel; empty omits
     /// telemetry::failure_class_name() of why it failed or was canceled; empty omits
     std::string failure_class;
+    /// 1 when a canceled job stopped on its first layer, 0 when later; -1 omits
+    /// (not canceled, or the slicer reported no layers).
+    int cancelled_first_layer = -1;
+    /// Whole days since the last First-Layer Coach, pressure advance tower and
+    /// guided calibration run, capped at kRunAgeCapDays; -1 omits.
+    int days_since_coach = -1;
+    int days_since_pa_tower = -1;
+    int days_since_calibration = -1;
 };
+
+/// A run older than this, or none at all, reports as this many days.
+inline constexpr int kRunAgeCapDays = 31;
 
 } // namespace helix
 
 namespace helix::telemetry {
 class UsageHistory;
+enum class TrackedRun;
 } // namespace helix::telemetry
 
 /**
@@ -1686,6 +1698,8 @@ class TelemetryManager {
     /// Gives each feature_actions key in @p delta that was never used before
     /// its days since the history began, as `feature_first_use_days`.
     void add_first_use_days(nlohmann::json& delta);
+    /// Whole days since @p run last ran, capped at kRunAgeCapDays.
+    int days_since_run(helix::telemetry::TrackedRun run) const;
 
     // =========================================================================
     // PERIODIC SNAPSHOT STATE (LVGL/main thread only)

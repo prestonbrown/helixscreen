@@ -95,6 +95,8 @@ Recorded when a print job reaches a terminal state (completion, failure, or canc
 | `progress_pct` | integer | How far the print got, 0 to 100 |
 | `cancel_origin` | string | For a cancelled print, `"in_app"` or `"external"` |
 | `failure_class` | string | For a failed or cancelled print, one value from a fixed list of reasons (see the [Telemetry documentation](TELEMETRY.md)); Klipper's message text is never sent |
+| `cancelled_first_layer` | boolean | For a cancelled print, whether it stopped on its first layer; left out when the layer is unknown |
+| `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | integer | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31 (31 also means never) |
 
 ### 4.3 Crash Reports
 
