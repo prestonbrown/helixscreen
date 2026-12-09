@@ -49,7 +49,7 @@ import { formatRate, titleCase } from '@/utils/format'
 const PARTS = [
   { key: 'acted', label: 'Acted on' },
   { key: 'declined', label: 'Declined' },
-  { key: 'dismissed', label: 'Dismissed or timed out' },
+  { key: 'dismissed', label: 'Dismissed (backdrop or Esc)' },
   { key: 'other', label: 'Closed some other way' },
 ] as const
 const COLORS: Record<string, string> = {
