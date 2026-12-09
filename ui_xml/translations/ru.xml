@@ -2525,6 +2525,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
   <translation tag="How fast filament is pushed back on eject" ru="Как быстро филамент задвигается обратно при извлечении"/>
   <translation tag="How fast the head moves while changing tools" ru="Скорость головки при смене инструмента"/>
+  <translation tag="How long after the screen sleeps the light goes off" ru="Через сколько после засыпания экрана гаснет свет"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ru="Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)"/>
   <translation tag="How many labels to print" ru="Сколько этикеток напечатать"/>
   <translation tag="How much a load pushes through the nozzle" ru="Сколько филамента загрузка выдавливает через сопло"/>
@@ -2897,6 +2898,8 @@
   <translation tag="Lifting the nozzle clear of the print" ru="Подъём сопла над печатью"/>
   <translation tag="Light" ru="Подсветка"/>
   <translation tag="Light Mode" ru="Светлый режим"/>
+  <translation tag="Light Off Delay" ru="Задержка выключения света"/>
+  <translation tag="Light Off With Screen" ru="Свет гаснет с экраном"/>
   <translation tag="Light will switch when the current operation finishes" ru="Подсветка переключится после завершения текущей операции"/>
   <translation tag="Lights that follow the printer&apos;s state" ru="Подсветка, которая меняется в зависимости от состояния принтера"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." ru="Освещение, которым может управлять принтер. Какие из них использует HelixScreen, выбирается в настройках LED."/>
@@ -6076,6 +6079,7 @@
   <translation tag="Turn off detection" ru="Отключить обнаружение"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ru="Выключите калибровку потока для этой печати или используйте сопло побольше."/>
   <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ru="Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>
   <translation tag="Turn the nozzle heater off first" ru="Сначала выключите нагреватель сопла"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>

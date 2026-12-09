@@ -2606,7 +2606,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): À quelle distance le filament est repoussé dans la boîte lors de l'éjection (mm)
   How fast filament is pushed back on eject: "Vitesse de recul du filament à l'éjection"
   How fast the head moves while changing tools: Vitesse de la tête pendant le changement d'outil
-  How long after the screen sleeps the light goes off: ''
+  How long after the screen sleeps the light goes off: 'Délai après la mise en veille de l''écran avant l''extinction de la lumière'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Durée de maintien avant qu''un appui compte comme un appui long, en ms (augmentez si le mode édition ou d''autres actions se déclenchent par accident)'
   How many labels to print: Combien d'étiquettes imprimer
@@ -3003,8 +3003,8 @@ translations:
   Lifting the nozzle clear of the print: Levée de la buse au-dessus de l'impression
   Light: Clair
   Light Mode: Mode clair
-  Light Off Delay: ''
-  Light Off With Screen: ''
+  Light Off Delay: 'Délai d''extinction de la lumière'
+  Light Off With Screen: 'Lumière éteinte avec l''écran'
   Light will switch when the current operation finishes: La lumière basculera dès que l'opération en cours sera terminée.
   Lights that follow the printer's state: Lumières qui suivent l'état de l'imprimante
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Éclairages que l''imprimante peut commander. Choisissez ceux qu''utilise HelixScreen dans les paramètres LED.'
@@ -6271,7 +6271,7 @@ translations:
   Turn off detection: Désactiver la détection
   Turn off flow calibration for this print, or use a larger nozzle.: 'Désactivez la calibration du débit pour cette impression, ou utilisez une buse plus grande.'
   Turn on the lights your light buttons control: Allume les lumières que vos boutons lumière contrôlent
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Éteint l''éclairage de la chambre quand l''écran se met en veille et le rallume au réveil. Imprimante inactive seulement.'
   Turn the extruder heater off after a load or unload finishes: Éteindre le chauffage de l'extrudeur après un chargement ou un déchargement
   Turn the nozzle heater off first: Éteignez d'abord le chauffage de la buse
   Turn the pairing code off on the printer's own screen.: 'Désactivez le code d''appairage sur l''écran de l''imprimante elle-même.'

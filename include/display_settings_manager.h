@@ -5,6 +5,7 @@
 
 #include "core/observer_guard.h" // SubjectLifetime
 #include "core/subject.h"
+#include "led/chamber_light_sleep.h"
 #include "lvgl/lvgl.h"
 #include "persisted_setting.h"
 #include "region_defaults.h"
@@ -192,12 +193,14 @@ class DisplaySettingsManager {
         settings_.set(Key::ChamberLightSleep, enabled);
     }
 
-    /// That delay, as an index into led::kChamberLightSleepDelaysSec.
+    /// That delay, as an index into helix::led::kChamberLightSleepDelaysSec.
     int get_chamber_light_sleep_delay_index() const {
-        return std::clamp(settings_.get(Key::ChamberLightSleepDelay), 0, 4);
+        return std::clamp(settings_.get(Key::ChamberLightSleepDelay), 0,
+                          helix::led::kChamberLightSleepDelayCount - 1);
     }
     void set_chamber_light_sleep_delay_index(int index) {
-        settings_.set(Key::ChamberLightSleepDelay, std::clamp(index, 0, 4));
+        settings_.set(Key::ChamberLightSleepDelay,
+                      std::clamp(index, 0, helix::led::kChamberLightSleepDelayCount - 1));
     }
 
     // =========================================================================

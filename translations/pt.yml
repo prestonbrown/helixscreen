@@ -2594,7 +2594,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)
   How fast filament is pushed back on eject: "Com que rapidez o filamento é empurrado de volta ao ejetar"
   How fast the head moves while changing tools: Velocidade do cabeçote durante a troca de ferramenta
-  How long after the screen sleeps the light goes off: ''
+  How long after the screen sleeps the light goes off: 'Quanto tempo depois da suspensão da tela a luz se apaga'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Quanto tempo segurar para contar como pressão longa, em ms (aumente se o modo de edição ou outras ações dispararem por acidente)'
   How many labels to print: Quantas etiquetas imprimir
@@ -2991,8 +2991,8 @@ translations:
   Lifting the nozzle clear of the print: Afastando o bico da impressão
   Light: Claro
   Light Mode: Modo Claro
-  Light Off Delay: ''
-  Light Off With Screen: ''
+  Light Off Delay: 'Atraso para apagar a luz'
+  Light Off With Screen: 'Luz apagada com a tela'
   Light will switch when the current operation finishes: A luz será alternada quando a operação atual terminar
   Lights that follow the printer's state: Luzes que seguem o estado da impressora
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Luzes que a impressora pode controlar. Escolha quais o HelixScreen usa nas configurações de LED.'
@@ -6259,7 +6259,7 @@ translations:
   Turn off detection: Desligar detecção
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desligue a calibração de fluxo nesta impressão, ou use um bico maior.'
   Turn on the lights your light buttons control: Liga as luzes que os botões de luz controlam
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa.'
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento
   Turn the nozzle heater off first: Desligue primeiro o aquecedor do bico
   Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'

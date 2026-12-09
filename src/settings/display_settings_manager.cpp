@@ -258,9 +258,10 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     // Off by default; the light follows the screen's sleep only for a printer that has one
     {"settings_chamber_light_sleep", "/display/chamber_light_sleep", Scope::Global, true, 0, 0, 1,
      "chamber_light_sleep"},
-    // Index into led::kChamberLightSleepDelaysSec: how long after the screen sleeps
+    // Index into helix::led::kChamberLightSleepDelaysSec: how long after the screen sleeps
     {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
-     false, 1, 0, 4, "chamber_light_sleep_delay"},
+     false, helix::led::kChamberLightSleepDefaultDelayIndex, 0,
+     helix::led::kChamberLightSleepDelayCount - 1, "chamber_light_sleep_delay"},
 };
 
 DisplaySettingsManager& DisplaySettingsManager::instance() {

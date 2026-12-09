@@ -2477,6 +2477,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" pt="Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)"/>
   <translation tag="How fast filament is pushed back on eject" pt="Com que rapidez o filamento é empurrado de volta ao ejetar"/>
   <translation tag="How fast the head moves while changing tools" pt="Velocidade do cabeçote durante a troca de ferramenta"/>
+  <translation tag="How long after the screen sleeps the light goes off" pt="Quanto tempo depois da suspensão da tela a luz se apaga"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" pt="Quanto tempo segurar para contar como pressão longa, em ms (aumente se o modo de edição ou outras ações dispararem por acidente)"/>
   <translation tag="How many labels to print" pt="Quantas etiquetas imprimir"/>
   <translation tag="How much a load pushes through the nozzle" pt="Quanto um carregamento empurra pelo bico"/>
@@ -2849,6 +2850,8 @@
   <translation tag="Lifting the nozzle clear of the print" pt="Afastando o bico da impressão"/>
   <translation tag="Light" pt="Claro"/>
   <translation tag="Light Mode" pt="Modo Claro"/>
+  <translation tag="Light Off Delay" pt="Atraso para apagar a luz"/>
+  <translation tag="Light Off With Screen" pt="Luz apagada com a tela"/>
   <translation tag="Light will switch when the current operation finishes" pt="A luz será alternada quando a operação atual terminar"/>
   <translation tag="Lights that follow the printer&apos;s state" pt="Luzes que seguem o estado da impressora"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." pt="Luzes que a impressora pode controlar. Escolha quais o HelixScreen usa nas configurações de LED."/>
@@ -6010,6 +6013,7 @@
   <translation tag="Turn off detection" pt="Desligar detecção"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." pt="Desligue a calibração de fluxo nesta impressão, ou use um bico maior."/>
   <translation tag="Turn on the lights your light buttons control" pt="Liga as luzes que os botões de luz controlam"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pt="Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pt="Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento"/>
   <translation tag="Turn the nozzle heater off first" pt="Desligue primeiro o aquecedor do bico"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." pt="Desative o código de pareamento na própria tela da impressora."/>

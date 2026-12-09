@@ -74,7 +74,8 @@
                             label="Sleep While Printing" icon="sleep"
                             description="Allow display to sleep during active prints"
                             subject="settings_sleep_while_printing" callback="on_sleep_while_printing_changed"/>
-        <!-- Chamber light follows the screen's sleep. Hidden on a printer with no chamber light. -->
+        <!-- Chamber light follows the screen's sleep. led_controllable is 1 only while a chamber light
+             resolves (the Home light button's target), so both rows hide without one. -->
         <setting_toggle_row name="row_chamber_light_sleep"
                             label="Light Off With Screen" icon="lightbulb_on_50"
                             description="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."
