@@ -742,6 +742,7 @@ class GeometryBuilder {
     bool band_surfaces_every_layer_ = true;         ///< Skins survive the band stride
     bool wall_ribbons_ = false;                     ///< Outer walls as flat strips
     size_t band_first_layer_ = 0;                   ///< first_print_layer() of the file being built
+    size_t band_last_layer_ = 0;                    ///< Last layer the file prints on (bands)
 
     /// Kept by the moving mesh, and how tall: 0 = dropped, 1 = one layer, n = a band.
     int band_height_layers(const ToolpathSegment& seg) const;

@@ -436,7 +436,10 @@ int GeometryBuilder::band_height_layers(const ToolpathSegment& seg) const {
     }
     const bool band_layer = (li - band_first_layer_) % static_cast<size_t>(band_layers_) == 0;
     if (band_layer && is_band_shell_feature(seg.feature_type)) {
-        return band_layers_;
+        // The last band stops at the model's last printed layer rather than
+        // standing above its top skin.
+        const size_t to_top = band_last_layer_ >= li ? band_last_layer_ - li + 1 : 1;
+        return static_cast<int>(std::min(static_cast<size_t>(band_layers_), to_top));
     }
     if (li == band_first_layer_) {
         return 1;
@@ -501,6 +504,16 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     all_segments.reserve(gcode.drawable_segments > 0 ? gcode.drawable_segments
                                                      : gcode.total_segments);
     band_first_layer_ = (band_filter_ || wall_ribbons_) ? first_print_layer(gcode) : 0;
+    band_last_layer_ = gcode.layers.empty() ? 0 : gcode.layers.size() - 1;
+    while (band_filter_ && band_last_layer_ > band_first_layer_) {
+        const auto& segs = gcode.layers[band_last_layer_].segments;
+        if (std::any_of(segs.begin(), segs.end(), [](const ToolpathSegment& seg) {
+                return seg.is_extrusion && !is_auxiliary_geometry(seg.feature_type);
+            })) {
+            break;
+        }
+        --band_last_layer_;
+    }
     for (size_t li = 0; li < gcode.layers.size(); ++li) {
         if (li % 64 == 0 && cancelled()) {
             spdlog::info("[GCode::Builder] Build cancelled during collection");

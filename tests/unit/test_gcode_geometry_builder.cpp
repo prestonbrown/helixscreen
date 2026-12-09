@@ -1290,6 +1290,23 @@ TEST_CASE("Geometry Builder: a band is n layer heights tall and bands touch",
     REQUIRE(lo3 == Approx(hi0).margin(0.02f));
 }
 
+TEST_CASE("Geometry Builder: the last band stops at the model's last layer",
+          "[gcode][geometry][bands]") {
+    // 8 layers in 3-layer bands: bands start on layers 0, 3 and 6, and the
+    // last has only layers 6 and 7 left. It spans 1.2 mm (one layer under
+    // layer 6's path) to 1.6 mm (layer 7's top), not up to 1.8 mm.
+    for (bool ribbons : {false, true}) {
+        GeometryBuilder builder;
+        builder.set_band_layers(3);
+        builder.set_wall_ribbons(ribbons);
+        RibbonGeometry geometry = builder.build(make_banded_gcode(8), band_options());
+        const auto [lo6, hi6] = layer_z_extent(geometry, 6);
+        INFO("ribbons " << ribbons);
+        CHECK(lo6 == Approx(1.2f).margin(0.02f));
+        CHECK(hi6 == Approx(1.6f).margin(0.02f));
+    }
+}
+
 TEST_CASE("Geometry Builder: bands keep every extrusion when the file names no feature types",
           "[gcode][geometry][bands]") {
     ParsedGCodeFile gcode = make_banded_gcode(4);
