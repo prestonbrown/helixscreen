@@ -564,7 +564,6 @@ class EyesSim {
     std::vector<int8_t> field_;
     int32_t fw_ = 0;
     int32_t fh_ = 0;
-    size_t field_capacity_ = 0;
 
     Drawn drawn_{};
 };
