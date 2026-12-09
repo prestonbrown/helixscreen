@@ -1,4 +1,14 @@
 # Canvas pixel fingerprints; tests/unit/test_screensaver_fingerprint.cpp
+analog_bauhaus c26d5a24f33a9854
+analog_bauhaus_print a99d77e93d357137
+analog_chronograph b8263d7168c5c54a
+analog_chronograph_print 54b1b0cd40e46d9c
+analog_neon a6c5c627859bc840
+analog_neon_print 6a491227d9346593
+analog_orrery a50386dd1f57da5d
+analog_orrery_print 3fc2e2667916d07e
+analog_station 77a95883f21d5714
+analog_station_print 511b12be5be72b99
 aqua 8afa8f2ef4be5be1
 aqua_print a73d62b39a6a0597
 eyes 09a0c2ef43e046ce
