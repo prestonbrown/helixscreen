@@ -88,9 +88,6 @@ float gaze_reach_px(const EyesStyle& s, float r) {
     return s.glossy ? 0.45f * spread + s.highlight_r * r : spread;
 }
 
-/// The lid lines of one eye in its own coordinates: x from the center, positive toward the
-/// nose when multiplied by `inner`. A blink brings both lids to a crease at `meet`: the upper
-
 LidGeom lid_geom(const EyesStyle& s, float r, const EyesPose& pose, float blink, float inner) {
     const float rx = s.rx * r;
     const float ry = s.ry * r;
