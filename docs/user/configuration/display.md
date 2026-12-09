@@ -39,7 +39,7 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"nixie"`, `"analog"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
+| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"nixie"`, `"analog"`, `"eyes"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
 | `screensaver_print_progress` | `true` | `true` or `false` | Whether screensavers without a print display of their own (all but the clocks, Aqua Surface and High Fly) show a small progress card during a print. **Settings > Display > Show Print Progress**. A paused or finished print shows the card either way. |
 | `screensaver_clock_face` | `0` | `0` Chronograph, `1` Station Clock, `2` Neon, `3` Bauhaus, `4` Orrery, `5` Shuffle | Which face the Analog Clock screensaver shows; Shuffle picks a different one each time. **Settings > Display > Clock Face**. |
 | `screensaver_levels` | absent | written by HelixScreen | Do not edit. |

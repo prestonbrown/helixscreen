@@ -32,10 +32,10 @@ namespace {
 constexpr uint32_t kW = 160;
 constexpr uint32_t kH = 96;
 
-/// A sim set up on a `w` x `h` frame, for runs that read its behaviour through advance() and
+/// A sim set up on a `w` x `h` frame, for runs that read its behavior through advance() and
 /// draw nothing.
-struct Behaviour {
-    Behaviour(uint32_t seed, uint32_t w, uint32_t h) : run(seed, w, h) {
+struct Behavior {
+    Behavior(uint32_t seed, uint32_t w, uint32_t h) : run(seed, w, h) {
         run.init(0);
     }
     void advance(uint32_t dt_ms) {
@@ -71,7 +71,7 @@ TEST_CASE("the eyes never show one style twice in a row, and swap only while the
     size_t repeats = 0;
     size_t open_swaps = 0;
     for (uint32_t seed = 1; seed <= 8; seed++) {
-        Behaviour b(seed, kW, kH);
+        Behavior b(seed, kW, kH);
         size_t style = b.sim().style();
         uint32_t seen = 0;
         // 50 ms frames: shorter than the shut left after the swap at its middle, so the frame
@@ -102,7 +102,7 @@ TEST_CASE("blink groups start 2 to 6 s apart, a double blink counting once",
     size_t doubles = 0;
     size_t outside = 0;
     for (uint32_t seed = 1; seed <= 2; seed++) {
-        Behaviour b(seed, kW, kH);
+        Behavior b(seed, kW, kH);
         bool shut_before = false;
         uint64_t last_end = 0;
         uint64_t group_start = 0;
@@ -142,7 +142,7 @@ TEST_CASE("the pair of eyes stays wholly on screen at every frame size",
     size_t off_screen = 0;
     size_t moves = 0;
     for (const auto& [w, h] : sizes) {
-        Behaviour b(4, w, h);
+        Behavior b(4, w, h);
         helix::ui::DirtyRect last = b.sim().pair_box();
         for (int i = 0; i < 1000; i++) {
             b.advance(66);
@@ -187,20 +187,20 @@ TEST_CASE("the drawn pupils stay inside their eyes through a run, cross-eyed bea
     size_t escapes = 0;
     size_t moved = 0;
     for (uint32_t seed = 1; seed <= 2; seed++) {
-        Behaviour b(seed, 800, 480);
-        helix::ui::APt last = b.sim().pupil_centre(0);
+        Behavior b(seed, 800, 480);
+        helix::ui::APt last = b.sim().pupil_center(0);
         for (int i = 0; i < 1800; i++) {
             b.advance(33);
             const EyesSim& sim = b.sim();
             const auto& style = kEyesStyles[sim.style()];
             const float carried = (style.glossy ? style.highlight_r : style.pupil_r) * sim.scale();
             for (size_t e = 0; e < 2; e++) {
-                const helix::ui::APt c = sim.eye_centre(e);
-                const helix::ui::APt p = sim.pupil_centre(e);
+                const helix::ui::APt c = sim.eye_center(e);
+                const helix::ui::APt p = sim.pupil_center(e);
                 escapes +=
                     eye_shape_distance(style, sim.scale(), p.x - c.x, p.y - c.y) > -carried ? 1 : 0;
             }
-            const helix::ui::APt now = sim.pupil_centre(0);
+            const helix::ui::APt now = sim.pupil_center(0);
             moved += (now.x != last.x || now.y != last.y) ? 1 : 0;
             last = now;
         }

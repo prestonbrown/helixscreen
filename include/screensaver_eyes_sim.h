@@ -18,18 +18,18 @@
  * @brief A pair of cartoon eyes that dart about, blink and change style
  *
  * One pair of eyes on a dark background, about two thirds of the screen wide. The pupils make
- * quick saccades and hold, now and then slide into a side-eye, do a double-take, look round in
+ * quick saccades and hold, now and then slide into a side-eye, do a double-take, look around in
  * a circle or, rarely, cross. The lids blink every 2 to 6 s, sometimes twice, and lids and
  * brows pull into expressions (squint, surprise, anger, worry, sleepy, happy) for a beat. Every
  * few blinks the eyes change style during a blink: the lids close, the style swaps and the pair
  * moves, and the lids open on the new eyes. Between swaps the pair drifts slowly, against
- * burn-in. Gold four-point sparkles twinkle round them.
+ * burn-in. Gold four-point sparkles twinkle around them.
  *
  * Styles are data (kEyesStyles): shape, iris, lids, brows, lashes and highlights. Every shape is
  * a signed distance, cached per pixel for the current style and shared by both eyes, since
  * every shape is symmetric left to right.
  *
- * No LVGL. The behaviour advances in fixed kEyesStepMs steps and reads the random sequence only
+ * No LVGL. The behavior advances in fixed kEyesStepMs steps and reads the random sequence only
  * inside one, so it is the same at every frame period and level; the level changes only what is
  * drawn. A frame repaints only what changed: the iris while the gaze moves, an eye while its
  * lids or brows move, a sparkle while it twinkles, and the pair when it moves or swaps.
@@ -40,7 +40,7 @@ namespace helix::ui {
 /// One rung of the eyes ladder.
 struct EyesLevel {
     uint32_t period_ms; ///< frame period in ms
-    bool sparkles;      ///< gold sparkles twinkle round the eyes
+    bool sparkles;      ///< gold sparkles twinkle around the eyes
     /// The pupils follow the gaze and the pair drifts. Off, the pupils rest and the pair holds
     /// still between swaps, so only blinks, expressions and swaps repaint.
     bool moving;
@@ -57,7 +57,7 @@ inline constexpr EyesLevel kEyesLevels[] = {
 
 inline constexpr size_t kEyesLevelCount = std::size(kEyesLevels);
 
-/// Fixed behaviour step, ms.
+/// Fixed behavior step, ms.
 inline constexpr uint32_t kEyesStepMs = 10;
 
 /// A blink group (one blink, or a double blink) starts 2 to 6 s after the last one started.
@@ -89,7 +89,7 @@ inline constexpr size_t kEyesSparkles = 5;
 /// The outline of an eye's shape.
 enum class EyeShape : uint8_t {
     ELLIPSE, ///< an oval with semi-axes rx and ry
-    PILL,    ///< a horizontal capsule rx long and ry tall either side of the centre
+    PILL,    ///< a horizontal capsule rx long and ry tall either side of the center
     ALMOND,  ///< two arcs meeting in points at the ends (rx > ry)
     CUP,     ///< a flat top and a round bottom
 };
@@ -127,7 +127,7 @@ struct EyesStyle {
     EyeShape shape;
     float rx;
     float ry;
-    float sep; ///< centre to centre
+    float sep; ///< center to center
     Rgb iris;
     float iris_r;
     float pupil_r;
@@ -181,13 +181,13 @@ float eyes_outline_px(float r);
 /**
  * @brief Signed distance, in px, from (x, y) to `style`'s eye shape at scale `r`
  *
- * (x, y) is relative to the eye's centre; negative inside. Every shape is symmetric left to
+ * (x, y) is relative to the eye's center; negative inside. Every shape is symmetric left to
  * right, so one field serves both eyes.
  */
 float eye_shape_distance(const EyesStyle& style, float r, float x, float y);
 
 /**
- * @brief Where the pupil sits, relative to the eye's centre, for the gaze (gx, gy)
+ * @brief Where the pupil sits, relative to the eye's center, for the gaze (gx, gy)
  *
  * The gaze is a direction with length up to 1 (longer reads as 1); 1 looks as far as the eye
  * allows, which keeps the pupil (most of the iris, or a glossy eye's highlights) and the
@@ -195,7 +195,7 @@ float eye_shape_distance(const EyesStyle& style, float r, float x, float y);
  */
 APt eyes_pupil_offset(const EyesStyle& style, float r, float gx, float gy);
 
-/// Radius, in px, kept inside the shape round the point eyes_pupil_offset() returns.
+/// Radius, in px, kept inside the shape around the point eyes_pupil_offset() returns.
 float eyes_pupil_keep_px(const EyesStyle& style, float r);
 
 /// Expressions the lids and brows pull into for a beat, on top of the style's own pose.
@@ -219,14 +219,14 @@ class EyesSim {
     /**
      * @brief Advances the eyes by `dt_ms` and repaints what changed
      *
-     * The behaviour moves in whole kEyesStepMs steps; the remainder carries to the next call.
+     * The behavior moves in whole kEyesStepMs steps; the remainder carries to the next call.
      * `dirty` is replaced with the boxes repainted: the whole frame on the first step and after
      * a level change, otherwise the parts that changed.
      */
     void step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
               std::vector<DirtyRect>& dirty);
 
-    /// Advances the behaviour by `dt_ms` without drawing: step() less the repaint. What step()
+    /// Advances the behavior by `dt_ms` without drawing: step() less the repaint. What step()
     /// would draw next follows from the state this leaves.
     void advance(uint32_t dt_ms, std::minstd_rand& rng);
 
@@ -245,7 +245,7 @@ class EyesSim {
     }
     /// How far the blink has closed the lids, 0 open to 1 shut.
     float blink_closure() const;
-    /// Behaviour time, ms.
+    /// Behavior time, ms.
     uint64_t elapsed_ms() const {
         return now_ms_;
     }
@@ -257,10 +257,10 @@ class EyesSim {
     DirtyRect eye_box(size_t eye) const;
     /// Both eyes' boxes.
     DirtyRect pair_box() const;
-    /// Centre of eye `eye`, px.
-    APt eye_centre(size_t eye) const;
-    /// Centre of eye `eye`'s pupil, px, as drawn at the current level.
-    APt pupil_centre(size_t eye) const;
+    /// Center of eye `eye`, px.
+    APt eye_center(size_t eye) const;
+    /// Center of eye `eye`'s pupil, px, as drawn at the current level.
+    APt pupil_center(size_t eye) const;
     /// The expression the lids and brows are moving to or holding.
     EyesExpression expression() const {
         return expr_to_;
@@ -274,7 +274,7 @@ class EyesSim {
   private:
     enum class MoveKind : uint8_t { SACCADE, SMOOTH, CIRCLE };
 
-    /// One leg of the gaze: move to (x, y), then hold. A circle sweeps once round from where it
+    /// One leg of the gaze: move to (x, y), then hold. A circle sweeps once around from where it
     /// starts, `turn` +1 clockwise or -1, and ends where it began.
     struct GazeMove {
         float x = 0.0f;
@@ -287,7 +287,7 @@ class EyesSim {
     };
 
     struct Sparkle {
-        float dx = 0.0f; ///< offset from the pair's centre, px
+        float dx = 0.0f; ///< offset from the pair's center, px
         float dy = 0.0f;
         float size = 0.0f; ///< arm length at full twinkle, px
         uint64_t start_ms = 0;
@@ -310,7 +310,7 @@ class EyesSim {
     /// The drawn picture's state, kept to compare the next frame against.
     struct Drawn {
         size_t style = 0;
-        int32_t px = 0; ///< the pair's centre
+        int32_t px = 0; ///< the pair's center
         int32_t py = 0;
         std::array<EyeLook, 2> eyes{};
         std::array<DirtyRect, 2> eye_box{};
@@ -319,9 +319,9 @@ class EyesSim {
         std::array<float, kEyesSparkles> sparkle_len{}; ///< arm length drawn, 0 for none
     };
 
-    // Behaviour, one kEyesStepMs step.
+    // Behavior, one kEyesStepMs step.
     void advance_one(std::minstd_rand& rng);
-    void plan_behaviour(std::minstd_rand& rng);
+    void plan_behavior(std::minstd_rand& rng);
     void push_move(const GazeMove& m);
     void begin_next_move();
     void start_expression(EyesExpression e, uint32_t hold_ms);
@@ -340,7 +340,7 @@ class EyesSim {
     EyesPose pose_of(size_t eye) const;
     float sparkle_scale(const Sparkle& s) const;
     Drawn drawn_now() const;
-    APt centre_of(const Drawn& d, size_t eye) const;
+    APt center_of(const Drawn& d, size_t eye) const;
 
     // Drawing.
     void build_field();
@@ -363,24 +363,24 @@ class EyesSim {
     float side_ = 1.0f; ///< which way the style's sideways gaze bias points
     uint64_t swap_due_ms_ = 0;
 
-    // Placement: the pair's centre and drift, and where the last swap put it.
+    // Placement: the pair's center and drift, and where the last swap put it.
     float pos_x_ = 0.0f;
     float pos_y_ = 0.0f;
     float vel_x_ = 0.0f;
     float vel_y_ = 0.0f;
     float rest_x_ = 0.0f;
     float rest_y_ = 0.0f;
-    // Range of the pair's centre for the current style.
+    // Range of the pair's center for the current style.
     float min_x_ = 0.0f;
     float max_x_ = 0.0f;
     float min_y_ = 0.0f;
     float max_y_ = 0.0f;
-    // Extents of one eye's box round its centre, px, and half the centre-to-centre distance.
+    // Extents of one eye's box around its center, px, and half the center-to-center distance.
     int32_t ex_ = 0;
     int32_t et_ = 0;
     int32_t eb_ = 0;
     int32_t half_sep_ = 0;
-    /// Height of the shape's top edge under each lash, px from the centre.
+    /// Height of the shape's top edge under each lash, px from the center.
     std::array<float, 3> lash_top_{};
 
     // Gaze: the move under way, from where it started, and the moves queued after it.
@@ -414,7 +414,7 @@ class EyesSim {
     std::array<Sparkle, kEyesSparkles> sparkles_{};
 
     // The eye shape's signed distance per pixel, in eighths of a px, over a box 2 fw_ by 2 fh_
-    // round the centre.
+    // around the center.
     std::vector<int8_t> field_;
     int32_t fw_ = 0;
     int32_t fh_ = 0;

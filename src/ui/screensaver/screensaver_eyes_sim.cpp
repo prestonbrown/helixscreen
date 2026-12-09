@@ -36,10 +36,10 @@ constexpr uint64_t kNever = std::numeric_limits<uint64_t>::max();
 /// Room, in style units, the brows and the lashes take above the shape's top.
 constexpr float kBrowRoom = 0.8f;
 constexpr float kLashRoom = 0.4f;
-/// Room, in style units, the outline takes round the shape in the scale's fit.
+/// Room, in style units, the outline takes around the shape in the scale's fit.
 constexpr float kOutlineRoom = 0.08f;
 
-/// Most behaviour steps one frame runs; a longer stall drops the rest.
+/// Most behavior steps one frame runs; a longer stall drops the rest.
 constexpr uint32_t kMaxStepsPerFrame = 200;
 /// An expression eases in over this long.
 constexpr uint32_t kExpressionEaseMs = 250;
@@ -84,20 +84,20 @@ float gaze_spread_px(const EyesStyle& s, float r) {
     return s.glossy ? 0.55f * s.rx * r : std::max(s.iris_r, s.pupil_r) * r;
 }
 
-/// Reach, in px, of the gaze-carried drawing round the pupil centre.
+/// Reach, in px, of the gaze-carried drawing around the pupil center.
 float gaze_reach_px(const EyesStyle& s, float r) {
     const float spread = gaze_spread_px(s, r);
     return s.glossy ? 0.45f * spread + s.highlight_r * r : spread;
 }
 
-/// The lid lines of one eye in its own coordinates: x from the centre, positive toward the
+/// The lid lines of one eye in its own coordinates: x from the center, positive toward the
 /// nose when multiplied by `inner`. A blink brings both lids to a crease at `meet`: the upper
 /// lid all the way down, the lower lid up from wherever it sits below the crease.
 struct LidGeom {
-    float a_u;   ///< the upper lid's height at the centre before the blink pulls it down
+    float a_u;   ///< the upper lid's height at the center before the blink pulls it down
     float s_u;   ///< its slope toward the nose
     float b;     ///< the blink, 0 open to 1 shut
-    float yl0;   ///< the lower lid's height at the centre before the blink
+    float yl0;   ///< the lower lid's height at the center before the blink
     float c_l;   ///< the lower lid's bow
     float meet;  ///< height of the crease the lids close on
     float inner; ///< +1 when +x points at the nose, -1 otherwise
@@ -413,7 +413,7 @@ void EyesSim::clear() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Behaviour
+// Behavior
 
 float EyesSim::style_bias_x() const {
     return kEyesStyles[style_].gaze_x * side_;
@@ -448,7 +448,7 @@ void EyesSim::start_expression(EyesExpression e, uint32_t hold_ms) {
     expr_end_ms_ = e == EyesExpression::NEUTRAL ? kNever : now_ms_ + kExpressionEaseMs + hold_ms;
 }
 
-void EyesSim::plan_behaviour(std::minstd_rand& rng) {
+void EyesSim::plan_behavior(std::minstd_rand& rng) {
     const float bx = style_bias_x();
     const float by = kEyesStyles[style_].gaze_y;
     // A random point of the gaze disc, pulled toward the style's bias.
@@ -499,7 +499,7 @@ void EyesSim::plan_behaviour(std::minstd_rand& rng) {
         push_move({a.x, a.y, 0.0f, 70, 1100, MoveKind::SACCADE, 1.0f});
         start_expression(EyesExpression::SURPRISE, 1500);
     } else if (roll < 97) {
-        // Look round in a circle, from wherever it starts.
+        // Look around in a circle, from wherever it starts.
         const float a0 = random_between(rng, 0.0f, kTwoPi);
         const APt start{0.9f * std::cos(a0), 0.9f * std::sin(a0)};
         push_move({start.x, start.y, 0.0f, saccade_ms(start), 120, MoveKind::SACCADE, 1.0f});
@@ -599,7 +599,7 @@ void EyesSim::advance_one(std::minstd_rand& rng) {
     // Gaze: the next move once this one has held.
     if (now_ms_ >= move_start_ms_ + move_.move_ms + move_.hold_ms) {
         if (move_count_ == 0) {
-            plan_behaviour(rng);
+            plan_behavior(rng);
         }
         if (move_count_ > 0) {
             begin_next_move();
@@ -724,7 +724,7 @@ EyesSim::Drawn EyesSim::drawn_now() const {
     for (size_t e = 0; e < 2; e++) {
         const float inward = e == 0 ? 1.0f : -1.0f;
         const APt off = eyes_pupil_offset(s, r_, g.x + inward * cross * kCrossReach, g.y);
-        const APt c = centre_of(d, e);
+        const APt c = center_of(d, e);
         d.eyes[e].pupil = {c.x + off.x, c.y + off.y};
         d.eyes[e].pose = pose_of(e);
         d.eyes[e].blink = blink;
@@ -751,7 +751,7 @@ EyesSim::Drawn EyesSim::drawn_now() const {
     return d;
 }
 
-APt EyesSim::centre_of(const Drawn& d, size_t eye) const {
+APt EyesSim::center_of(const Drawn& d, size_t eye) const {
     const int32_t cx = eye == 0 ? d.px - half_sep_ : d.px + half_sep_;
     return {static_cast<float>(cx), static_cast<float>(d.py)};
 }
@@ -767,11 +767,11 @@ DirtyRect EyesSim::pair_box() const {
     return box;
 }
 
-APt EyesSim::eye_centre(size_t eye) const {
-    return centre_of(drawn_now(), eye);
+APt EyesSim::eye_center(size_t eye) const {
+    return center_of(drawn_now(), eye);
 }
 
-APt EyesSim::pupil_centre(size_t eye) const {
+APt EyesSim::pupil_center(size_t eye) const {
     return drawn_now().eyes[eye].pupil;
 }
 
@@ -888,7 +888,7 @@ void EyesSim::paint(FrameTarget& frame, const DirtyRect& clip, const Drawn& d) c
 void EyesSim::paint_eye(APainter& p, const Drawn& d, size_t eye) const {
     const EyesStyle& s = kEyesStyles[style_];
     const float r = r_;
-    const APt c = centre_of(d, eye);
+    const APt c = center_of(d, eye);
     const EyeLook& look = d.eyes[eye];
     const float ow = eyes_outline_px(r);
     const float rx = s.rx * r;
