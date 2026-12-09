@@ -4193,7 +4193,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "Wizard funnel: a run that opts in reports how far it got and how long it took",
                  "[telemetry][wizard_run]") {
     auto& tm = TelemetryManager::instance();
-    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
 
     at(1000);
     tm.notify_wizard_step("touch_calibration", 0);
@@ -4222,7 +4228,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "[telemetry][wizard_run]") {
     ScopedWizardCompleted not_done(false);
     auto& tm = TelemetryManager::instance();
-    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
 
     at(100);
     tm.notify_wizard_step("language", 1);

@@ -271,6 +271,14 @@ bool is_touch_miss_key(const std::string& key) {
                                    [&](const char* b) { return parts[2] == b; });
 }
 
+/// A wizard event's time: wall seconds, monotonic seconds and this process's boot id.
+helix::telemetry::UsageHistory::WizardTime
+wizard_time(int64_t wall_sec, std::chrono::steady_clock::time_point mono, const std::string& boot) {
+    return {wall_sec,
+            std::chrono::duration_cast<std::chrono::seconds>(mono.time_since_epoch()).count(),
+            boot};
+}
+
 /// "<service>:<field>": a plain identifier and a field from camera_telemetry::kFieldKeys.
 bool is_camera_stream_key(const std::string& key) {
     const auto parts = split_key(key, 2);
@@ -1768,7 +1776,7 @@ void TelemetryManager::notify_wizard_step(const std::string& step, int order) {
         !is_telemetry_identifier(step)) {
         return;
     }
-    usage_history_->wizard_step(step, order, wall_now_sec());
+    usage_history_->wizard_step(step, order, wizard_time(wall_now_sec(), tracker_now(), boot_id_));
     persist_usage_history();
 }
 
@@ -1776,7 +1784,8 @@ void TelemetryManager::notify_wizard_finished() {
     if (shutting_down_.load() || !initialized_.load() || !usage_history_) {
         return;
     }
-    auto reports = usage_history_->wizard_finish(wall_now_sec());
+    auto reports =
+        usage_history_->wizard_finish(wizard_time(wall_now_sec(), tracker_now(), boot_id_));
     if (!enabled_.load()) {
         // Declined: nothing about this setup leaves the device or stays on it.
         usage_history_->erase();
