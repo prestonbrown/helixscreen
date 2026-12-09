@@ -1375,8 +1375,10 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     // A gentle bend shares the previous segment's end edge and smooths it; a
     // corner sharper than kRibbonSmoothAngleDeg starts a new edge so it stays
     // hard, as the printed corner is.
+    const float length = glm::length(along);
     const bool smooth =
-        prev && glm::dot(prev->normal, normal) >= std::cos(glm::radians(kRibbonSmoothAngleDeg));
+        prev && prev->length <= kRibbonSmoothMaxSegmentMm && length <= kRibbonSmoothMaxSegmentMm &&
+        glm::dot(prev->normal, normal) >= std::cos(glm::radians(kRibbonSmoothAngleDeg));
 
     uint32_t start_bottom;
     uint32_t start_top;
@@ -1447,7 +1449,7 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     geometry.strip_color_index.push_back(strip_color);
     geometry.extrusion_triangle_count += GeometryBudgetManager::kTrisPerSegRibbon;
 
-    return {end_bottom, end_top, end_tread_a, end_tread_b, normal};
+    return {end_bottom, end_top, end_tread_a, end_tread_b, normal, length};
 }
 
 glm::vec3 GeometryBuilder::compute_perpendicular(const glm::vec3& direction, float width) const {

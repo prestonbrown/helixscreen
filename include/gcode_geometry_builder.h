@@ -678,6 +678,7 @@ class GeometryBuilder {
         uint32_t tread_a = 0; ///< tread edge on the -normal side
         uint32_t tread_b = 0; ///< tread edge on the +normal side
         glm::vec3 normal{0.0f};
+        float length = 0.0f; ///< XY length of the segment that ended here
     };
 
     /// A bend between two wall segments gentler than this is smoothed (shared
@@ -685,10 +686,16 @@ class GeometryBuilder {
     /// writes as short chords turn a few degrees a segment; a square corner, or
     /// a low-poly facet edge, is meant to be seen.
     static constexpr float kRibbonSmoothAngleDeg = 30.0f;
+    /// Only chords this short on both sides of a bend are smoothed. An averaged
+    /// normal is interpolated along the whole segment, so on a long flat wall
+    /// that ends in a slight bend it shades the entire face as if it curved: a
+    /// dark or light streak across the wall at that layer.
+    static constexpr float kRibbonSmoothMaxSegmentMm = 3.0f;
 
     /// Emit one outer-wall segment as a wall ribbon: a vertical strip plus a
     /// flat tread one bead wide on its top edge. A segment that continues
-    /// `prev` at a bend under kRibbonSmoothAngleDeg shares its end edge, whose
+    /// `prev` at a bend under kRibbonSmoothAngleDeg, between chords no longer than
+    /// kRibbonSmoothMaxSegmentMm, shares its end edge, whose
     /// normal becomes the average of both sides so a curved wall shades
     /// smoothly.
     RibbonEnd generate_wall_ribbon(const ToolpathSegment& segment, RibbonGeometry& geometry,

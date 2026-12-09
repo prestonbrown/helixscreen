@@ -1478,15 +1478,17 @@ TEST_CASE("Geometry Builder: a ribbon band spans the same height as a tube band"
 }
 
 namespace {
-/// Two connected outer-wall segments on the second layer, turning by `turn_deg`.
-RibbonGeometry ribbon_bend(float turn_deg) {
+/// Two connected outer-wall segments on the second layer, each `length` mm,
+/// turning by `turn_deg`.
+RibbonGeometry ribbon_bend(float turn_deg, float length = 2.0f) {
     const float t = glm::radians(turn_deg);
     const glm::vec3 corner{60, 10, 0.4f};
-    const glm::vec3 next = corner + 50.0f * glm::vec3(std::cos(t), std::sin(t), 0.0f);
+    const glm::vec3 start = corner - glm::vec3(length, 0, 0);
+    const glm::vec3 next = corner + length * glm::vec3(std::cos(t), std::sin(t), 0.0f);
     ParsedGCodeFile gcode =
         file_of({{0.2f, {extrusion({10, 10, 0.2f}, {60, 10, 0.2f}, FeatureType::OuterWall)}},
                  {0.4f,
-                  {extrusion({10, 10, 0.4f}, corner, FeatureType::OuterWall),
+                  {extrusion(start, corner, FeatureType::OuterWall),
                    extrusion(corner, next, FeatureType::OuterWall)}}},
                 std::pair{glm::vec3{0, 0, 0}, glm::vec3{150, 150, 4}});
     GeometryBuilder builder;
@@ -1521,6 +1523,18 @@ TEST_CASE("Geometry Builder: a ribbon smooths a gentle bend and keeps a square c
             side_normal(glm::vec3(1, 0, 0) + glm::vec3(std::cos(t), std::sin(t), 0));
         REQUIRE(geometry.vertices[tread_a[1]].normal[0] == expected[0]);
         REQUIRE(geometry.vertices[tread_a[1]].normal[1] == expected[1]);
+    }
+    SECTION("a gentle bend between long segments stays hard, not a streak across the wall") {
+        RibbonGeometry geometry = ribbon_bend(10.0f, 50.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4);
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        REQUIRE(b[0] != a[1]);
+        const auto& tread_a = geometry.strips[first + 1];
+        const auto side_a = side_normal(glm::vec3(1, 0, 0));
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == side_a[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == side_a[1]);
     }
     SECTION("a 90 degree corner starts a new edge, each side keeping its own normal") {
         RibbonGeometry geometry = ribbon_bend(90.0f);
