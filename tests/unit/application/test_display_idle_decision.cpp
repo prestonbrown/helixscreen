@@ -207,6 +207,21 @@ TEST_CASE("decide_idle truth table", "[display][idle_decision]") {
                   i.print_started = true;
               }),
          IdleAction::Wake},
+        // --- HELIX_SCREENSAVER_NOW ---
+        {"awake, saver forced, startup activity",
+         with(make(A, 100, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::None},
+        {"awake, saver forced, past the activity window, no timeouts",
+         with(make(A, 500, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::StartSaver},
+        {"awake, saver forced while sleep entry is inhibited",
+         with(make(A, 600, 60, 120),
+              [](auto& i) {
+                  i.saver_forced = true;
+                  i.inhibit_entry = true;
+              }),
+         IdleAction::StartSaver},
+        {"awake, saver forced, sleep already due",
+         with(make(A, 999999, 60, 120), [](auto& i) { i.saver_forced = true; }),
+         IdleAction::StartSaver},
     };
 
     REQUIRE(rows.size() >= 40);

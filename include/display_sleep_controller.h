@@ -213,6 +213,9 @@ class DisplaySleepController {
 #if HELIX_ENABLE_SCREENSAVER
     bool m_screensaver_active = false;
     bool m_screensaver_is_preview = false;
+    /// The ScreensaverType HELIX_SCREENSAVER_NOW asked for, as an int, until it starts; 0
+    /// (OFF) when none is owed.
+    int m_forced_saver_type = 0;
     /// Tick the preview started at, so the click that launched it cannot dismiss it.
     uint32_t m_preview_start_tick_ms = 0;
     /// True while a lifecycle suspend this controller requested is outstanding.
