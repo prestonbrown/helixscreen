@@ -6,6 +6,7 @@
 #include "filament_slot_override_store.h"
 
 #include <chrono>
+#include <vector>
 
 namespace helix {
 
@@ -73,6 +74,21 @@ class AmsStateTestAccess {
     /// End the primary backend's startup grace, as its timer does.
     static void end_unclaimed_toolhead_grace(AmsState& ams) {
         ams.unclaimed_toolhead_grace_over_ = true;
+    }
+
+    /// The lanes waiting out the lane-empty settle.
+    static std::vector<int> lanes_emptying(const AmsState& ams) {
+        return ams.lanes_emptying_;
+    }
+
+    /// The Klipper state AmsState last saw, set without its observer running.
+    static void set_last_klippy_state(AmsState& ams, int state) {
+        ams.last_klippy_state_ = state;
+    }
+
+    /// The timer that ends the lane-empty settle, null while none is armed.
+    static lv_timer_t* lanes_emptied_timer(const AmsState& ams) {
+        return ams.lanes_emptied_timer_.get();
     }
 
     /// Drop the cached system_info() readings, as a backend event does, for a

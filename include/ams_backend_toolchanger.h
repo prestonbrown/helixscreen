@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ams_feeder_control.h"
+#include "ams_lane_empty_settle.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
@@ -66,7 +67,8 @@ class ToolChangerTestAccess;
 class AmsBackendToolChanger : public AmsSubscriptionBackend,
                               public helix::IFeederControl,
                               public helix::IStepOperation,
-                              public helix::IToolPark {
+                              public helix::IToolPark,
+                              public helix::ILaneEmptySettle {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IFeederControl>()) {
@@ -77,6 +79,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneEmptySettle>()) {
+            return static_cast<helix::ILaneEmptySettle*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -509,6 +514,17 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] bool lane_record_is_only_identity() const override {
         return true;
     }
+    /// Z-Mod's Creator 5 IFS reads its slots empty for a few seconds after
+    /// Klipper starts; Z-Mod itself waits 30 s before it drops a slot's spool.
+    [[nodiscard]] uint32_t lane_empty_settle_ms() const override {
+        return zmod_c5_row_active() ? kZmodLaneEmptySettleMs : 0;
+    }
+    static constexpr uint32_t kZmodLaneEmptySettleMs = 30'000;
+    void lane_reads_empty(int slot_index) override {
+        forget_edit_awaiting_echo(slot_index);
+    }
+    void remember_lane_spool(int slot_index) override;
+    [[nodiscard]] bool lane_holds_another_spool(int slot_index) const override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;
@@ -956,6 +972,10 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// holds filament; what on_lane_records_read_locked() copies into the
     /// record. Under mutex_.
     std::vector<std::optional<std::pair<std::string, std::uint32_t>>> firmware_identity_;
+    /// Per head, the material and 24-bit colour its record named at
+    /// remember_lane_spool(), or the edit that assigned it another spool;
+    /// absent where the record named neither. Under mutex_.
+    std::unordered_map<int, std::pair<std::string, std::uint32_t>> remembered_spool_;
     /// Each afclite lane's spool_id as last published, by lane name.
     std::unordered_map<std::string, int> afc_lane_spool_seen_;
     /// Latest per-dock occupancy from the dock sensors, indexed by slot: true
