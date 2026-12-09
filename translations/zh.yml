@@ -4449,6 +4449,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 旋转画面以匹配屏幕的安装方向。重启后生效。
   Turn the printer's lights on or off: 开启或关闭打印机灯光
+  Two Tools on One Toolhead: '两个工具使用同一个工具头'
   Type: 类型
   Type to preview input field...: 输入以预览输入框...
   'Type:': '类型:'
@@ -4924,6 +4925,8 @@ translations:
   '{} Tools': '{} 个工具'
   '{} and {}': '{} 和 {}'
   '{} and {} are both mapped here': '{} 和 {} 都映射到这里'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{}和{}将使用同一个工具头打印。此打印机为每个工具头只分配一个工具编号，因此其中一个会使用与显示不同的工具头打印。请在耗材映射中为其中一个选择其他工具头。'
   '{} available': '{} 可用'
   '{} axes homed': '{} 轴已归位'
   '{} axis homed': '{} 轴已归位'

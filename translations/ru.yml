@@ -4741,6 +4741,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
   Turn the printer's lights on or off: Включить или выключить подсветку
+  Two Tools on One Toolhead: 'Два инструмента на одной печатающей головке'
   Type: Тип
   Type to preview input field...: Введите для предпросмотра поля ввода...
   'Type:': 'Тип:'
@@ -5234,6 +5235,8 @@ translations:
   '{} Tools': 'Инструментов: {}'
   '{} and {}': '{} и {}'
   '{} and {} are both mapped here': '{} и {} оба назначены сюда'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы не той печатающей головкой, что показана. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента».'
   '{} available': Доступна версия {}
   '{} axes homed': 'Оси {} запаркованы'
   '{} axis homed': Ось {} запаркована

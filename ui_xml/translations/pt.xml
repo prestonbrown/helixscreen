@@ -4274,6 +4274,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." pt="Desative o código de pareamento na própria tela da impressora."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." pt="Gira a imagem para corresponder à montagem da tela. Aplicado após reiniciar."/>
   <translation tag="Turn the printer&apos;s lights on or off" pt="Ligar ou desligar as luzes"/>
+  <translation tag="Two Tools on One Toolhead" pt="Duas ferramentas em um cabeçote"/>
   <translation tag="Type" pt="Tipo"/>
   <translation tag="Type to preview input field..." pt="Digite para visualizar o campo de entrada..."/>
   <translation tag="Type:" pt="Tipo:"/>
@@ -4746,6 +4747,7 @@
   <translation tag="{} Tools" pt="{} ferramentas"/>
   <translation tag="{} and {}" pt="{} e {}"/>
   <translation tag="{} and {} are both mapped here" pt="{} e {} estão ambos atribuídos aqui"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." pt="{} e {} imprimiriam com o mesmo cabeçote. Esta impressora dá a cada cabeçote um único número de ferramenta, então uma delas imprimiria com um cabeçote diferente do mostrado. Escolha um cabeçote diferente para uma delas em Mapeamento de Filamento."/>
   <translation tag="{} available" pt="{} disponível"/>
   <translation tag="{} axes homed" pt="Eixos {} referenciados"/>
   <translation tag="{} axis homed" pt="Eixo {} referenciado"/>

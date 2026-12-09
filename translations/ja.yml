@@ -4458,6 +4458,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
+  Two Tools on One Toolhead: '1つのツールヘッドに2つのツール'
   Type: タイプ
   Type to preview input field...: 入力フィールドをプレビューするには入力してください...
   'Type:': 'タイプ:'
@@ -4934,6 +4935,8 @@ translations:
   '{} Tools': '{} ツール'
   '{} and {}': '{}と{}'
   '{} and {} are both mapped here': '{} と {} の両方がここに割り当てられています'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{}と{}は同じツールヘッドで印刷することになります。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかは表示とは別のツールヘッドで印刷されてしまいます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。'
   '{} available': '{} が利用可能'
   '{} axes homed': '{} 軸がホーミング済み'
   '{} axis homed': '{} 軸がホーミング済み'

@@ -152,6 +152,18 @@ struct PrintStartContext {
     /// The firmware picks each tool's lane at print time
     /// (AmsState::collect_firmware_routing().chosen_at_print).
     bool lanes_picked_at_print = false;
+    /// The backend's lanes each answer to one tool number
+    /// (AmsBackend::lane_answers_to_one_tool()).
+    bool lane_answers_to_one_tool = false;
+    /// The backend's tool -> lane table as it stands, before this print's
+    /// remap (AmsBackend::get_tool_mapping()).
+    std::vector<int> routed_tool_lanes;
+    /// The pending restore record's tool -> lane map, empty when none
+    /// (AmsState::pending_tool_map_restore()); print_start_lane_sent() reads it.
+    std::vector<int> pending_tool_lanes;
+    /// This start writes the mapping rows into the backend's table
+    /// (apply_filament_remaps()). A reprint does not.
+    bool start_sends_tool_table = true;
     /// Per-backend answer to toolhead_filament_unaccounted(), indexed like
     /// AmsState backends. nullopt = backend cannot determine.
     std::vector<std::optional<bool>> toolhead_unaccounted;
@@ -203,6 +215,10 @@ struct PrintStartGate {
 /// warning with Start Anyway for a nozzle or model mismatch alone.
 [[nodiscard]] CheckResult gate_fit_check(const PrintStartContext& ctx);
 
+/// A hard stop when two of the file's tools would print from one lane on a
+/// backend whose lanes each answer to one tool number. Pass otherwise.
+[[nodiscard]] CheckResult gate_shared_lane_remap(const PrintStartContext& ctx);
+
 /// The dialog for a door or cover that reads open while the door check is on
 /// and the print has a material that needs a warm enclosure: a warning with
 /// Start Anyway naming that material. Pass otherwise.
@@ -229,6 +245,20 @@ struct MaterialMismatchDetail {
 };
 
 // ---- pure rules (each is the testable half of one gate) ----
+
+/// Two of the file's tools that would print from one lane: each tool's lane is
+/// the one its mapping row sends (print_start_lane_sent()), or the lane the
+/// backend routes it to now.
+struct SharedLane {
+    int lane = -1;
+    int first_tool = -1;
+    int second_tool = -1;
+};
+
+/// The first SharedLane, on a backend whose lanes each answer to one tool
+/// number and a start that writes its table; nullopt otherwise, or when every
+/// used tool has a lane of its own.
+std::optional<SharedLane> shared_lane_in(const PrintStartContext& ctx);
 
 /// Tools with no matching AMS slot. Single-color prints need no mapping;
 /// bypass feeds without passing any slot (guaranteed noise); no mappings means

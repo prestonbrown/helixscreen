@@ -426,13 +426,16 @@ TEST_CASE("ToolChanger set_tool_mapping moves the lane badge with the map",
     auto info = backend.get_system_info();
     CHECK(slot_of_tool(info, 0) == 2);
     CHECK(mapped_tool_of(info, 2) == 0); // the half that was never written
-    CHECK(mapped_tool_of(info, 0) == -1);
-    CHECK(slot_of_tool(info, 2) == -1);
+    // Lane 0's tool takes the number lane 2's tool gave up.
+    CHECK(mapped_tool_of(info, 0) == 2);
+    CHECK(slot_of_tool(info, 2) == 0);
     CHECK(resolve_op_button_slot(info, /*selected_tool=*/0, /*tool_count=*/4) == 2);
     require_symmetric(info);
 
-    REQUIRE_FALSE(backend.captured.empty());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T2\" N=0");
+    // One script: T0 parks on the spare 1000 while T2 takes 0, then takes 2.
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T2\" N=0\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T0\" N=2"});
 }
 
 TEST_CASE("ToolChanger apply_user_edit remap moves the lane badge with the map",
@@ -449,13 +452,14 @@ TEST_CASE("ToolChanger apply_user_edit remap moves the lane badge with the map",
     auto info = backend.get_system_info();
     CHECK(mapped_tool_of(info, 1) == 3);
     CHECK(slot_of_tool(info, 3) == 1);
-    // Lane 3 lost T3, and T1 lost lane 1.
-    CHECK(mapped_tool_of(info, 3) == -1);
-    CHECK(slot_of_tool(info, 1) == -1);
+    // Lane 3's tool takes lane 1's old number.
+    CHECK(mapped_tool_of(info, 3) == 1);
+    CHECK(slot_of_tool(info, 1) == 3);
     require_symmetric(info);
 
-    REQUIRE_FALSE(backend.captured.empty());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T1\" N=3");
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T3\" N=1"});
 }
 
 TEST_CASE("ToolChanger reset_tool_mappings restores identity in both directions",
@@ -520,7 +524,9 @@ TEST_CASE("ToolChanger with klipper-toolchanger keeps its remap route",
 
     backend.captured.clear();
     REQUIRE(backend.set_tool_mapping(/*tool_number=*/2, /*slot_index=*/4).success());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T4\" N=2");
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T2\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T4\" N=2\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T2\" N=4"});
 }
 
 TEST_CASE("ToolChanger change_tool takes a SLOT and bypasses the remap",
