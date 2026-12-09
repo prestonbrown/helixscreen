@@ -6269,6 +6269,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: "关闭打印机，等待十秒，然后重新开机。"
   Turn the printer's lights on or off: 开启或关闭打印机灯光
   Turn the screws, then probe again until the bed is level: '拧动螺丝，再次探测，直到热床调平'
+  Two Tools on One Toolhead: '两个工具使用同一个工具头'
   Two belt paths: 两条皮带路径
   Two configuration sections define the same command.: '两个配置段定义了同一个命令。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。
@@ -6985,6 +6986,8 @@ translations:
   '{} accelerometers': '{} 个加速度传感器'
   '{} and {}': '{} 和 {}'
   '{} and {} are both mapped here': '{} 和 {} 都映射到这里'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{}和{}将使用同一个工具头打印。此打印机为每个工具头只分配一个工具编号，因此其中一个会使用您未选择的耗材打印。请在耗材映射中为其中一个选择其他工具头。'
   '{} at {:.1f} mm': "{}（{:.1f} mm）"
   '{} auto-feed setting not applied': '{} 自动送料设置未应用'
   '{} available': '{} 可用'

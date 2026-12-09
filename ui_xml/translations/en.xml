@@ -6023,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." en="Turn the printer off, wait ten seconds, then turn it back on."/>
   <translation tag="Turn the printer&apos;s lights on or off" en="Turn the printer&apos;s lights on or off"/>
   <translation tag="Turn the screws, then probe again until the bed is level" en="Turn the screws, then probe again until the bed is level"/>
+  <translation tag="Two Tools on One Toolhead" en="Two Tools on One Toolhead"/>
   <translation tag="Two belt paths" en="Two belt paths"/>
   <translation tag="Two configuration sections define the same command." en="Two configuration sections define the same command."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." en="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin."/>
@@ -6742,6 +6743,7 @@
   <translation tag="{} accelerometers" en="{} accelerometers"/>
   <translation tag="{} and {}" en="{} and {}"/>
   <translation tag="{} and {} are both mapped here" en="{} and {} are both mapped here"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." en="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping."/>
   <translation tag="{} at {:.1f} mm" en="{} at {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" en="{} auto-feed setting not applied"/>
   <translation tag="{} available" en="{} available"/>

@@ -6269,6 +6269,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: "Apaga la impresora, espera diez segundos y vuelve a encenderla."
   Turn the printer's lights on or off: Encender o apagar las luces
   Turn the screws, then probe again until the bed is level: 'Gire los tornillos y vuelva a medir hasta que la cama esté nivelada'
+  Two Tools on One Toolhead: 'Dos herramientas en un cabezal'
   Two belt paths: Dos recorridos de correa
   Two configuration sections define the same command.: 'Dos secciones de la configuración definen el mismo comando.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Dos funciones usan el mismo pin, o un pin está escrito de una forma que Klipper no acepta. El mensaje de Klipper indica el pin.
@@ -6985,6 +6986,8 @@ translations:
   '{} accelerometers': '{} acelerómetros'
   '{} and {}': '{} y {}'
   '{} and {} are both mapped here': '{} y {} están asignados aquí'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} y {} imprimirían con el mismo cabezal. Esta impresora asigna a cada cabezal un solo número de herramienta, así que una de ellas imprimiría con un filamento que no elegiste. Elige un cabezal distinto para una de ellas en Mapeo de Filamento.'
   '{} at {:.1f} mm': "{} a {:.1f} mm"
   '{} auto-feed setting not applied': '{}: ajuste de alimentación automática no aplicado'
   '{} available': '{} disponible'

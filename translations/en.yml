@@ -6230,6 +6230,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Turn the screws, then probe again until the bed is level: Turn the screws, then probe again until the bed is level
+  Two Tools on One Toolhead: Two Tools on One Toolhead
   Two belt paths: Two belt paths
   Two configuration sections define the same command.: Two configuration sections define the same command.
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.
@@ -6946,6 +6947,8 @@ translations:
   '{} accelerometers': '{} accelerometers'
   '{} and {}': '{} and {}'
   '{} and {} are both mapped here': '{} and {} are both mapped here'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
   '{} at {:.1f} mm': '{} at {:.1f} mm'
   '{} auto-feed setting not applied': '{} auto-feed setting not applied'
   '{} available': '{} available'

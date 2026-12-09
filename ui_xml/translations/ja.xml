@@ -6023,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." ja="プリンターの電源を切り、10秒待ってから再び電源を入れてください。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
   <translation tag="Turn the screws, then probe again until the bed is level" ja="ネジを回し、ベッドが水平になるまで再測定"/>
+  <translation tag="Two Tools on One Toolhead" ja="1つのツールヘッドに2つのツール"/>
   <translation tag="Two belt paths" ja="2つのベルト経路"/>
   <translation tag="Two configuration sections define the same command." ja="2つの設定セクションが同じコマンドを定義しています。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ja="2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。"/>
@@ -6742,6 +6743,7 @@
   <translation tag="{} accelerometers" ja="加速度センサー {} 個"/>
   <translation tag="{} and {}" ja="{}と{}"/>
   <translation tag="{} and {} are both mapped here" ja="{} と {} の両方がここに割り当てられています"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." ja="{}と{}は同じツールヘッドで印刷されます。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかが選んでいないフィラメントで印刷されます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。"/>
   <translation tag="{} at {:.1f} mm" ja="{}（{:.1f} mm）"/>
   <translation tag="{} auto-feed setting not applied" ja="{} の自動供給設定が適用されませんでした"/>
   <translation tag="{} available" ja="{} が利用可能"/>

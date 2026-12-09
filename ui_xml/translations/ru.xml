@@ -6089,6 +6089,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." ru="Выключите принтер, подождите десять секунд и снова включите его."/>
   <translation tag="Turn the printer&apos;s lights on or off" ru="Включить или выключить подсветку"/>
   <translation tag="Turn the screws, then probe again until the bed is level" ru="Поверните винты и измеряйте снова, пока стол не станет ровным"/>
+  <translation tag="Two Tools on One Toolhead" ru="Два инструмента на одной печатающей головке"/>
   <translation tag="Two belt paths" ru="Два пути ремней"/>
   <translation tag="Two configuration sections define the same command." ru="Две секции конфигурации определяют одну и ту же команду."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ru="Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper."/>
@@ -6811,6 +6812,7 @@
   <translation tag="{} accelerometers" ru="Акселерометров: {}"/>
   <translation tag="{} and {}" ru="{} и {}"/>
   <translation tag="{} and {} are both mapped here" ru="{} и {} оба назначены сюда"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." ru="{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы филаментом, который вы не выбирали. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента»."/>
   <translation tag="{} at {:.1f} mm" ru="{} на {:.1f} мм"/>
   <translation tag="{} auto-feed setting not applied" ru="{}: настройка автоподачи не применена"/>
   <translation tag="{} available" ru="Доступна версия {}"/>
