@@ -79,14 +79,10 @@ TEST_CASE("AmsBackendToolChanger: apply_user_edit emits ASSIGN_TOOL on mapped_to
     info.mapped_tool = 2;
     REQUIRE(helix::test::apply_edit(backend, 0, info).result == helix::AmsResult::SUCCESS);
 
-    bool emitted = false;
-    for (const auto& g : backend.captured) {
-        if (g == "ASSIGN_TOOL TOOL=\"tool tool0\" N=2") {
-            emitted = true;
-            break;
-        }
-    }
-    REQUIRE(emitted);
+    // One script: tool2 parks on the spare 1000 while tool0 takes 2, then takes 0.
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool tool2\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool tool0\" N=2\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool tool2\" N=0"});
     REQUIRE(backend.get_slot_info(0).mapped_tool == 2);
 }
 

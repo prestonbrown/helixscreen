@@ -3425,6 +3425,19 @@ class AmsBackend {
     }
 
     /**
+     * @brief Does each lane answer to at most one G-code tool number?
+     *
+     * True where the routing table gives a lane a single number, so two of a
+     * file's tools routed to one lane cannot both print from it: one of them
+     * would run on whatever lane the table moves it to. A print start refuses
+     * such a map (gate_shared_lane_remap()). Default false: a lane-multiplexing
+     * system feeds one lane to any number of tools.
+     */
+    [[nodiscard]] virtual bool lane_answers_to_one_tool() const {
+        return false;
+    }
+
+    /**
      * @brief Whether a tool number names a lane rather than a head.
      *
      * Where it does, T<n> loads the lane its map names, on whichever head that

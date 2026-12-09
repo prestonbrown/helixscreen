@@ -1029,6 +1029,11 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
             if (backend->auto_unloads_after_print()) {
                 ctx.any_auto_unload_backend = true;
             }
+            // The primary backend is the one a print's remap is sent to.
+            if (i == 0) {
+                ctx.lane_answers_to_one_tool = backend->lane_answers_to_one_tool();
+                ctx.routed_tool_lanes = backend->get_tool_mapping();
+            }
             ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
             ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
         } else {

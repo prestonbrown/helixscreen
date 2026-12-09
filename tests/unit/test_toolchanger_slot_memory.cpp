@@ -337,9 +337,11 @@ TEST_CASE("An edit that also remaps a tool keeps both", "[ams][toolchanger][slot
     helix::test::edit_slot_as_user(h, 1, info);
     helix::test::spool_states(h, 1, blue_petg_spool());
 
-    // T3 parks on a spare number while T1 takes 3, then takes T1's old 1.
-    REQUIRE(h.sent().size() == 3);
-    CHECK(h.sent()[1] == "ASSIGN_TOOL TOOL=\"tool T1\" N=3");
+    // One script: T3 parks on the spare 1000 while T1 takes 3, then takes 1.
+    REQUIRE(h.sent().size() == 1);
+    CHECK(h.sent()[0] == "ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
+                         "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
+                         "ASSIGN_TOOL TOOL=\"tool T3\" N=1");
 
     h.set_tools(4);
     CHECK(h.get_slot_info(1).color_rgb == 0x1E5AA8);
@@ -443,7 +445,7 @@ TEST_CASE_METHOD(PublishedToolChanger,
         helix::SlotInfo remapped = blue_petg();
         remapped.mapped_tool = 3;
         helix::test::edit_slot_as_user(h, 1, remapped);
-        REQUIRE(h.sent().size() == 3);
+        REQUIRE(h.sent().size() == 1);
     }
     REQUIRE(h.get_slot_info(1).color_rgb == 0x1E5AA8);
 
