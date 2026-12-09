@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
+import { ALL_ISSUE_LABELS } from '../loop/issues'
 import {
   INTERNAL_SUBREQUESTS_PER_INVOCATION,
   ISSUE_WRITES_PER_RUN,
@@ -56,6 +57,9 @@ function aeResponse(sql: string): unknown {
 const jsonResponse = (body: unknown, init: ResponseInit = {}): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' }, ...init })
 
+/** The labels the repo has. A first run's repo has none of the telemetry labels, so each is created. */
+let repoLabels: readonly string[] = ['bug']
+
 /** GitHub and Resend, enough of each for a full run to succeed. */
 function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -67,8 +71,7 @@ function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
   if (path.includes('/git/matching-refs/tags/')) {
     return jsonResponse(VERSIONS.map((v) => ({ ref: `refs/tags/v${v}` })))
   }
-  // A first run: the repo has none of the telemetry labels, so each is created.
-  if (path.endsWith('/labels') && method === 'GET') return jsonResponse([{ name: 'bug' }])
+  if (path.endsWith('/labels') && method === 'GET') return jsonResponse(repoLabels.map((name) => ({ name })))
   if (path.endsWith('/labels')) return jsonResponse({}, { status: 201 })
   if (path.endsWith(`/repos/${REPO}/issues`) && method === 'GET') {
     return jsonResponse(
@@ -200,6 +203,7 @@ describe('loop subrequest budget', () => {
   beforeEach(() => {
     mockExecuteQuery.mockReset()
     mockExecuteQuery.mockImplementation(async (_config, sql) => aeResponse(sql))
+    repoLabels = ['bug']
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -239,16 +243,29 @@ describe('loop subrequest budget', () => {
     expect(sent, `weekly run with a stale index sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
   })
 
-  it("fills the issue sync's write cap from the stored report and stays within the cap", async () => {
+  /** Runs the weekly run, then the issue sync on the report it stored; returns the sync's subrequests. */
+  async function syncAfterWeekly(): Promise<{ sent: number; bindings: ReturnType<typeof env> }> {
     const bindings = env()
     await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     mockExecuteQuery.mockClear()
     const sent = await subrequestsOf(ISSUE_SYNC_CRON, bindings)
     expect(sent, `issue sync sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
     expect(mockExecuteQuery).not.toHaveBeenCalled()
-    // The fixture's week files and comments up to the cap; a week that files nothing measures nothing.
-    expect(githubWrites, 'GitHub writes of the issue sync').toBeGreaterThanOrEqual(ISSUE_WRITES_PER_RUN)
+    return { sent, bindings }
+  }
+
+  it("fills the issue sync's write cap from the stored report on a repo that has every label", async () => {
+    repoLabels = ['bug', ...ALL_ISSUE_LABELS]
+    const { bindings } = await syncAfterWeekly()
+    // The fixture's week comments and files past the cap; a week that files nothing measures nothing.
+    expect(githubWrites, 'GitHub writes of the issue sync').toBe(ISSUE_WRITES_PER_RUN)
     expect(await storedReport(bindings)).toHaveProperty('issues_synced_at')
+  })
+
+  it('counts the labels a repo missing every telemetry label needs against the write cap, and still comments', async () => {
+    await syncAfterWeekly()
+    expect(githubWrites, 'GitHub writes of the issue sync, label creates included').toBeLessThanOrEqual(ISSUE_WRITES_PER_RUN)
+    expect(githubWrites, 'GitHub writes of the issue sync').toBeGreaterThanOrEqual(FILED.length)
   })
 
   it('sends nothing from the issue sync when no weekly report is stored', async () => {

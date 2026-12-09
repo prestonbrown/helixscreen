@@ -24,8 +24,11 @@ export interface IssueTracker {
   create(title: string, body: string, labels: string[]): Promise<IssueRef>
   comment(issue: number, body: string): Promise<void>
   reopen(issue: number): Promise<void>
-  /** Label creations this tracker has sent so far, each a GitHub write of its own. */
-  labelWrites(): number
+  /**
+   * Labels the repository lacks, which the next create sends first, each a GitHub write of
+   * its own; 0 once they exist.
+   */
+  missingLabels(): Promise<number>
 }
 
 export interface Mailer {
