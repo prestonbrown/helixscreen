@@ -202,29 +202,21 @@ describe('usageDigest', () => {
 })
 
 describe('firstUseReport', () => {
-  const row = (device_id: string, stored_days: number, action = 'coach_run_started', reported_at = '2026-12-01 00:00:00') => ({ device_id, action, stored_days, reported_at });
+  const row = (action: string, devices: number, p25 = 1, median = 2, p75 = 3) => ({ action, devices: String(devices), p25: String(p25), median: String(median), p75: String(p75) });
 
-  it('counts a device once, at its earliest report', () => {
-    // Stored values are days + 1: 21 is day 20. The later report of day 0 follows a Clear All Data.
-    const later = row('a', 1, 'coach_run_started', '2026-12-05 00:00:00');
-    const earlier = row('a', 21, 'coach_run_started', '2026-12-02 00:00:00');
-    for (const data of [[later, earlier], [earlier, later]]) {
-      const [f] = firstUseReport({ data }).features;
-      expect(f).toMatchObject({ key: 'coach_run_started', devices: 1, median: 20, p25: 20, p75: 20 });
-    }
+  it('reads the quartiles and device count AE returns for each feature', () => {
+    const [f] = firstUseReport({ data: [row('coach_run_started', 12, 3, 7, 20)] }).features;
+    expect(f).toMatchObject({ key: 'coach_run_started', area: 'Calibration', devices: 12, p25: 3, median: 7, p75: 20 });
   });
 
-  it('takes the median and quartiles over devices, interpolating between neighbors', () => {
-    const days = [0, 1, 2, 3, 10];
-    const [f] = firstUseReport({ data: days.map((d, i) => row(`d${i}`, d + 1)) }).features;
-    expect(f).toMatchObject({ devices: 5, p25: 1, median: 2, p75: 3 });
-    const [g] = firstUseReport({ data: [row('a', 1), row('b', 5)] }).features;
-    expect(g).toMatchObject({ devices: 2, median: 2 });
+  it('orders features by catalog area, then by devices', () => {
+    const { features } = firstUseReport({ data: [row('dryer_started_ams', 9), row('coach_run_started', 2), row('pa_tower_started', 5)] });
+    expect(features.map((f) => f.key)).toEqual(['pa_tower_started', 'coach_run_started', 'dryer_started_ams']);
   });
 
-  it('keeps features apart and ignores rows with no first use', () => {
-    const { features } = firstUseReport({ data: [row('a', 3), row('a', 9, 'pa_tower_started'), row('b', 0)] });
-    expect(features.map((f) => [f.key, f.devices])).toEqual([['coach_run_started', 1], ['pa_tower_started', 1]]);
+  it('drops rows with no action or no devices', () => {
+    const { features } = firstUseReport({ data: [row('', 4), row('coach_run_started', 0), row('pa_tower_started', 1)] });
+    expect(features.map((f) => f.key)).toEqual(['pa_tower_started']);
   });
 
   it('is empty without rows', () => {

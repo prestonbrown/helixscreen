@@ -288,37 +288,15 @@ export interface FirstUseReport {
   features: FirstUseRow[];
 }
 
-/** The `q` quantile (0-1) of ascending `sorted`, interpolating between neighbors. */
-function quantile(sorted: number[], q: number): number {
-  const at = (sorted.length - 1) * q;
-  const lo = Math.floor(at);
-  const hi = Math.ceil(at);
-  return (sorted[lo] ?? 0) + ((sorted[hi] ?? 0) - (sorted[lo] ?? 0)) * (at - lo);
-}
-
-/**
- * Days to first use per feature from one row per device and feature. A device that appears
- * more than once for a feature counts once, at its earliest report: Clear All Data restarts
- * its day count. The stored value is days + 1.
- */
+/** Days to first use per feature, from the aggregate rows of `firstUseQuery`, in catalog order. */
 export function firstUseReport(res: unknown): FirstUseReport {
-  const best = new Map<string, Map<string, { at: number; days: number }>>();
-  for (const r of rowsOf<{ device_id: unknown; action: unknown; stored_days: unknown; reported_at: unknown }>(res)) {
-    const stored = num(r.stored_days);
-    if (stored < 1) continue;
-    const perDevice = best.get(String(r.action)) ?? new Map<string, { at: number; days: number }>();
-    const id = String(r.device_id);
-    const at = Date.parse(String(r.reported_at));
-    const seen = perDevice.get(id);
-    if (!seen || at < seen.at) perDevice.set(id, { at, days: stored - 1 });
-    best.set(String(r.action), perDevice);
-  }
   const areaRank = (area: string) => (AREAS.includes(area) ? AREAS.indexOf(area) : AREAS.length);
-  const features = [...best]
-    .map(([key, perDevice]): FirstUseRow => {
-      const days = [...perDevice.values()].map((v) => v.days).sort((a, b) => a - b);
+  const features = rowsOf<{ action: unknown; devices: unknown; p25: unknown; median: unknown; p75: unknown }>(res)
+    .filter((r) => String(r.action) !== "" && num(r.devices) > 0)
+    .map((r): FirstUseRow => {
+      const key = String(r.action);
       const entry = entryOf(key);
-      return { key, area: entry.area, label: entry.label, devices: days.length, p25: quantile(days, 0.25), median: quantile(days, 0.5), p75: quantile(days, 0.75) };
+      return { key, area: entry.area, label: entry.label, devices: num(r.devices), p25: num(r.p25), median: num(r.median), p75: num(r.p75) };
     })
     .sort((a, b) => areaRank(a.area) - areaRank(b.area) || b.devices - a.devices || a.key.localeCompare(b.key));
   return { features };

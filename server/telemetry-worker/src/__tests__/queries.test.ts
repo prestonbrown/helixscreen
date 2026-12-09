@@ -446,7 +446,8 @@ describe("queries over delta kinds", () => {
           if (!sql.includes(`'${kind}'`)) continue;
           checked++;
           expect(sql, `${name}: ${sql}`).toContain(`${col(kind, "schema_version")} >= 3`);
-          if (!sql.includes("as delta_era_devices")) {
+          // A distinct count and the first-use argMin come out the same over a resent copy.
+          if (!sql.includes("as delta_era_devices") && !sql.includes("as days_to_first_use")) {
             const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col(kind, f)).join(", ");
             expect(sql, `${name}: ${sql}`).toContain(`GROUP BY ${key}`);
             expect(sql, `${name}: ${sql}`).toMatch(/FROM \(\s*SELECT/);
