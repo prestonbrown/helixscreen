@@ -222,8 +222,6 @@ bool is_telemetry_identifier(const std::string& value, size_t max_len = 32) {
 /// Longest screen, dialog or widget id sent; XML component names stay well under it.
 constexpr size_t kMaxScreenIdLen = 48;
 
-/// @p id when it is a plain identifier, else "other": a screen, dialog or
-/// widget id never carries free text.
 /// Sets printer["detected_model"] to the printer type from the printer database
 /// (a generic model name, not PII); leaves it unset when no type is known.
 void add_detected_model(json& printer) {
@@ -233,6 +231,8 @@ void add_detected_model(json& printer) {
     }
 }
 
+/// @p id when it is a plain identifier, else "other": a screen, dialog or
+/// widget id never carries free text.
 std::string screen_key(const std::string& id) {
     return is_telemetry_identifier(id, kMaxScreenIdLen) ? id : std::string("other");
 }
