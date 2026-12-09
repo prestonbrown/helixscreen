@@ -169,6 +169,9 @@ CompletionStats build_completion_stats(int duration_secs, int estimated_secs, in
  * Deletes all files in every staging directory on Moonraker
  * (gcode::staging_dirs(): .helix_temp and helix_staging).
  * These are temp files created when modifying G-code for prints.
+ * While the HelixPrint plugin's link directory holds a live link, nothing is
+ * deleted: the link may be the running print, and Moonraker does not say
+ * which copy it points at.
  * Should be called after Moonraker connection is established.
  *
  * @param api IMoonrakerAPI instance to use for file operations
