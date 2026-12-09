@@ -62,6 +62,33 @@ TEST_CASE("a printer with no calibration hardware still offers its heaters and p
           std::vector<std::string>{"heaters", "pa_tuning", "first_layer_coach"});
 }
 
+TEST_CASE("the Z offset step is offered for a probe or an endstop strategy, not firmware-managed",
+          "[calibration_catalog]") {
+    struct Case {
+        bool has_probe;
+        ZOffsetCalibrationStrategy strategy;
+        bool offered;
+    };
+    const Case cases[] = {
+        {false, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, false},
+        {false, ZOffsetCalibrationStrategy::ENDSTOP, true},
+        {false, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, false},
+        {true, ZOffsetCalibrationStrategy::ENDSTOP, true},
+        {true, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, true},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.has_probe, static_cast<int>(c.strategy));
+        CatalogInputs in;
+        in.has_probe = c.has_probe;
+        in.z_strategy = c.strategy;
+        CHECK((step_named(applicable_steps(in), "z_offset") != nullptr) == c.offered);
+    }
+    CatalogInputs per_head;
+    per_head.z_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
+    per_head.z_offset_reapplied_per_head = true;
+    CHECK(step_named(applicable_steps(per_head), "z_offset") == nullptr);
+}
+
 TEST_CASE("each step appears only with the capability that runs it", "[calibration_catalog]") {
     struct Case {
         void (*enable)(CatalogInputs&);
