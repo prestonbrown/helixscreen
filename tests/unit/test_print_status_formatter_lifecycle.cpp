@@ -19,6 +19,7 @@
 #include "app_globals.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 

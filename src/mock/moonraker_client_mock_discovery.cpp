@@ -932,6 +932,11 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
         }
     }
 
+    // HELIX_MOCK_FF_VDS: the ff-vds Klipper module's status object.
+    if (ff_vds_enabled()) {
+        mock_objects.push_back("ff_vds");
+    }
+
     append_skip_wrapper_objects(mock_objects);
     const std::vector<std::string> all_objects = first_listed(mock_objects);
 
@@ -1077,6 +1082,10 @@ void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     }
     for (const auto& obj : additional_objects_) {
         objects.push_back(obj);
+    }
+    // The ff-vds module is not part of any discovery list, so a rebuild keeps it here.
+    if (ff_vds_enabled()) {
+        objects.push_back("ff_vds");
     }
 
     // Chamber-backend surfaces (bare diagnostics object, filter-fan pin) are

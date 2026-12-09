@@ -2,8 +2,8 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "helix_shared_callback.h"
-#include "printer_state.h" // ZOffsetCalibrationStrategy
 
 #include <cstddef>
 #include <functional>
@@ -23,6 +23,7 @@ class SaveConfigWatch;
 
 namespace helix {
 class PrinterState;
+enum class ZOffsetCalibrationStrategy; // printer_profile_state.h
 } // namespace helix
 
 namespace helix::zoffset {
@@ -284,6 +285,33 @@ constexpr SaveRoute save_route(bool available, bool per_material, bool macro_app
     return motion_blocked ? SaveRoute::Refused : SaveRoute::MachineWide;
 }
 
+/// When a calibration that ends in a test print (the First-Layer Coach) may
+/// save the offset it chose.
+enum class SaveTiming {
+    Nothing,    ///< applying it was the whole save (the firmware keeps it), or it is zero
+    Now,        ///< save now through save_dirty_offsets_shared()
+    AfterPrint, ///< the save restarts Klipper: wait for the test print to end
+};
+
+/// save_route(), asked once the chosen offset is applied, mapped to when to
+/// save. A machine-wide save runs SAVE_CONFIG, which restarts the firmware, so
+/// it waits for the routine's own test print to end even where the route would
+/// allow it; a per-material save writes a value and never waits.
+constexpr SaveTiming save_timing(SaveRoute route, bool test_print_running) {
+    switch (route) {
+    case SaveRoute::None:
+        return SaveTiming::Nothing;
+    case SaveRoute::Refused:
+        return SaveTiming::AfterPrint;
+    case SaveRoute::MachineWide:
+        return test_print_running ? SaveTiming::AfterPrint : SaveTiming::Now;
+    case SaveRoute::PerMaterial:
+    case SaveRoute::MacroOwnsOffset:
+    default:
+        return SaveTiming::Now;
+    }
+}
+
 /// Whether a save may fold the machine-wide offset into the probe or endstop:
 /// saves_global(facts), and neither Z offset by material nor a start macro that
 /// applies per-material offsets owns the gcode offset. Every caller that can
@@ -440,6 +468,9 @@ lv_subject_t* get_save_motion_blocked_subject();
 /// lv_deinit(): a process-lifetime static would run ~SaveConfigWatch (and its
 /// ObserverGuard::reset()) after LVGL was gone (#705).
 void save_dirty_offsets_shared();
+
+/// save_route() asked of live state: the route save_dirty_offsets_shared() takes.
+[[nodiscard]] SaveRoute current_save_route();
 
 /// True while a save started by save_dirty_offsets_shared() is running, for at
 /// most a bounded window: SAVE_CONFIG's restart drops the rpc, so a bare flag

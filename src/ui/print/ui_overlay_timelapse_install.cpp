@@ -23,6 +23,9 @@
 #include "lvgl.h"
 #include "moonraker_config_manager.h"
 #include "moonraker_types.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
 

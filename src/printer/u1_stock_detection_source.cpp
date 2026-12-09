@@ -8,6 +8,7 @@
 #include "core/observer_factory.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

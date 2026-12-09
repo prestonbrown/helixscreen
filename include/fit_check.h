@@ -70,6 +70,10 @@ struct FitFile {
     /// change): a manual-swap file prints two filaments through one tool and
     /// sends no T1. Otherwise, or unset, `tools` is judged.
     std::optional<gcode::ToolsSent> sent;
+    /// No read of the file's lines can say what it sends (a .3mf keeps its
+    /// G-code inside the archive). Without `sent`, too many tools then only
+    /// asks: a manual filament change prints those filaments through one tool.
+    bool sent_unreadable = false;
     std::vector<double> nozzle_diameters; ///< the slicer's, by extruder
     /// The slicer's, by extruder, normalised (fit_nozzle_volume_type()); "" when unknown.
     std::vector<std::string> nozzle_volume_types;

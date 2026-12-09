@@ -484,7 +484,29 @@ std::string PrinterFanState::resolve_display_name(const std::string& object_name
     const std::string english = disambiguate_chamber_fan_name(
         object_name, type,
         role_name.empty() ? get_display_name(object_name, DeviceType::FAN) : role_name);
-    return lv_tr(english.c_str());
+    std::string shown = lv_tr(english.c_str());
+    if (!role_name.empty() && name_held_by_unassigned_fan(object_name, shown)) {
+        // The role fan also names its own hardware, so the two rows read apart.
+        const std::string own = lv_tr(get_display_name(object_name, DeviceType::FAN).c_str());
+        if (own != shown) {
+            shown += " (" + own + ")";
+        }
+    }
+    return shown;
+}
+
+bool PrinterFanState::name_held_by_unassigned_fan(const std::string& object_name,
+                                                  const std::string& shown) const {
+    for (const auto& other : discovered_objects_) {
+        if (other == object_name || !get_role_display_name(other).empty()) {
+            continue;
+        }
+        // A fan with no role never reaches this check, so resolving it cannot recurse.
+        if (resolve_display_name(other, classify_fan_type(other)) == shown) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void PrinterFanState::refresh_display_names() {
@@ -762,19 +784,13 @@ void PrinterFanState::rename_fan(const std::string& object_name, const std::stri
                       object_name);
     }
 
-    bool matched = false;
-    for (auto& fan : fans_) {
-        if (fan.object_name == object_name) {
-            matched = true;
-            if (new_name.empty()) {
-                // Revert to role name or auto-generated name
-                fan.display_name = resolve_display_name(object_name, fan.type);
-            } else {
-                fan.display_name = new_name;
-            }
-            spdlog::info("[PrinterFanState] Renamed '{}' -> '{}'", object_name, fan.display_name);
-            break;
-        }
+    // Every fan re-resolves: a role fan's name depends on what the other fans show.
+    refresh_display_names();
+    const auto fan = std::find_if(fans_.begin(), fans_.end(),
+                                  [&](const FanInfo& f) { return f.object_name == object_name; });
+    const bool matched = fan != fans_.end();
+    if (matched) {
+        spdlog::info("[PrinterFanState] Renamed '{}' -> '{}'", object_name, fan->display_name);
     }
 
     // Discovery can drop a fan between the rename modal opening and the confirm — a
@@ -785,9 +801,6 @@ void PrinterFanState::rename_fan(const std::string& object_name, const std::stri
                      "name applies when it returns",
                      object_name);
     }
-
-    // Bump version so UI rebuilds
-    lv_subject_set_int(&fans_version_, lv_subject_get_int(&fans_version_) + 1);
 }
 
 void PrinterFanState::set_heater_fans(fan_heaters::HeaterFanMap map) {

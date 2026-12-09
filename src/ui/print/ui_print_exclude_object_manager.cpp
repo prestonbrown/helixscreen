@@ -13,6 +13,8 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
+#include "printer_excluded_objects_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>

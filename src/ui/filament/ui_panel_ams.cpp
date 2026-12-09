@@ -5,6 +5,7 @@
 
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
+#include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
@@ -46,6 +47,7 @@
 #include "lvgl.h"
 #include "overlay_base.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
@@ -123,6 +125,7 @@ void ensure_ams_widgets_registered() {
     // Register AMS overlay callbacks BEFORE XML parsing
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_environment_overlay().register_callbacks();
+    helix::ui::ams_dryer_entry_register_callbacks();
 
     // Context menu callbacks registered by helix::ui::AmsContextMenu class
     // Slot editor and color picker callbacks registered by helix::ui::AmsEditOverlay class

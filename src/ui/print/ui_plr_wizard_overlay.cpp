@@ -23,7 +23,10 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "plr_plugin_rpc.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "unit_conversions.h"
 

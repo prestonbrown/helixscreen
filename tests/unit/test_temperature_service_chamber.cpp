@@ -15,6 +15,7 @@
 #include "app_globals.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temp_graph_controller.h"
 #include "temperature_sensor_manager.h"

@@ -38,6 +38,7 @@
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "moonraker_api_mock.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <chrono>

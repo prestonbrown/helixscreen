@@ -55,6 +55,7 @@
 #include "material_z_offset_state.h"
 #include "moonraker_error.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "system/subject_registry.h"

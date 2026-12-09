@@ -87,18 +87,6 @@ void ui_endless_spool_arrows_set_slot_overlap(lv_obj_t* obj, int32_t overlap);
 void ui_endless_spool_arrows_set_slot_offset(lv_obj_t* obj, int32_t offset);
 
 /**
- * @brief Anchor each lane to a drawing of the unit below the widget
- *
- * Lane i's marks stand in screen column @p x[i] and its ticks run down to screen row
- * @p y[i] (its label's top, or its spool's), reaching below the widget. Both are read against
- * where the widget stands now and kept relative to it, so they move with the panel. A count of 0
- * returns every lane to the slot row's columns, the ticks ending at the widget's foot.
- */
-// NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_endless_spool_arrows_set_lane_anchors(lv_obj_t* obj, const int32_t* x, const int32_t* y,
-                                              int count);
-
-/**
  * @brief Clear all endless spool connections, hiding the widget
  *
  * @param obj The endless_spool_arrows widget
@@ -211,6 +199,22 @@ struct EndlessSpoolMarkLimits {
 [[nodiscard]] std::vector<EndlessSpoolMark>
 endless_spool_marks(const helix::printer::EndlessSpoolConfig& config, int slot_count,
                     const EndlessSpoolMarkLimits& limits = {});
+
+/**
+ * @brief Anchor each lane's marks to the row of slots below the widget
+ *
+ * Lane i's ticks run down to @p drop[i] below @p frame's top, in the column @p x[i] right of
+ * @p frame's left edge, or with @p x null in the slot row's own column, which follows the row's
+ * offset as it scrolls. Both are read where @p frame stands when drawn, so the ticks follow the
+ * row however the panel lays it out, the widget shown or hidden above it. A count of 0, or no
+ * frame, returns every lane to the slot row's columns, the ticks ending at the widget's foot.
+ */
+void endless_spool_arrows_set_lane_anchors(lv_obj_t* obj, lv_obj_t* frame, const int32_t* x,
+                                           const int32_t* drop, int count);
+
+/// Where lane @p slot's marks meet it, in screen coordinates: the column its verticals drop in
+/// (before an arrow end's sideways lane) and the row its tick runs down to.
+lv_point_t endless_spool_lane_foot(lv_obj_t* obj, int slot);
 
 } // namespace helix::ui
 #endif

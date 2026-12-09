@@ -9,7 +9,9 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 
 | File | Role |
 |------|------|
-| `include/pa_tuning.h`, `src/printer/pa_tuning.cpp` | Pure logic: tower geometry, gcode generator, ramp, `BandLog`, `TuningSession` state machine, Moonraker record merge |
+| `include/pa_tuning.h`, `src/printer/pa_tuning.cpp` | Pure logic: tower geometry, gcode generator, ramp, `TuningSession` (the shared session with layers as positions and K as the value), Moonraker record merge |
+| `include/banded_tuning.h`, `src/printer/banded_tuning.cpp` | The banded session every by-eye tuner shares (also the First-Layer Coach): states, ramp versus manual, `BandLog`, `fit_bands`, pick, abandon restores the original |
+| `include/tuning_test_print.h`, `src/printer/tuning_test_print.cpp` | Test-print plumbing with no K in it: start and end macros, printable area, machine ready and finish lines, flow hold, prime line, `is_tuner_print` |
 | `include/ui_overlay_pa_tuning.h`, `src/ui/calibration/ui_overlay_pa_tuning.cpp`, `ui_xml/pa_tuning_overlay.xml` | The tuner: setup, running dial, band picker, result |
 | `src/print/tune_controller.cpp#set_pressure_advance` | The one send path, shared by the tuner, the Tune overlay row and spool activation |
 | `ui_xml/components/tune_pa_row.xml` | The Tune overlay's live K row, both orientations |

@@ -196,3 +196,11 @@ TEST_CASE_METHOD(NotificationRowFixture,
         CHECK(clicks_run(row, cb));
     }
 }
+
+TEST_CASE_METHOD(NotificationRowFixture,
+                 "The calibration screen's First-layer coach tile has its callback registered",
+                 "[advanced][first_layer_coach]") {
+    // The tile lives on the calibration hub, whose XML names this callback;
+    // the Advanced panel registers it.
+    CHECK(lv_xml_get_event_cb(nullptr, "on_first_layer_coach_clicked") != nullptr);
+}

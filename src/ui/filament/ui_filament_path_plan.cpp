@@ -1190,11 +1190,13 @@ ParallelRows parallel_rows(const FilamentPathData& data, const BaseGeometry& g) 
 }
 
 namespace {
-/// The space a row of per-lane heads at @p scale keeps between neighbors' columns. Under a row
-/// of lanes that scrolls it is no more than the lanes' own pitch: they stand a usable pitch
-/// apart already, and a wider row of heads would drift off its lanes along the row.
+/// The space a row of per-lane heads at @p scale keeps between neighbors' columns: a head's
+/// width and gap, and no less than its tool tag needs to stand clear of the next. Under a row
+/// of lanes that scrolls it is no more than the lanes' own pitch: they stand far enough apart
+/// already (calculate_ams_staggered_spool_row()), and a wider row of heads would drift off its
+/// lanes along the row.
 int32_t head_step(const FilamentPathData& data, const BaseGeometry& g, int32_t scale) {
-    const int32_t step = head_row_width(data, scale);
+    const int32_t step = std::max(head_row_width(data, scale), data.theme.tool_tag_step);
     return g.scroll_pitch > 0 ? LV_MIN(step, g.scroll_pitch) : step;
 }
 
@@ -2070,7 +2072,16 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
                 add_band(out, BandKind::Lane, {x, start}, {-k / norm, 1.0f / norm}, state,
                          lane.color, false);
             }
-        } else if (data.slot_has_prep_sensor[i]) {
+        } else {
+            // A staggered back row's lane leaves its spool above the front row's and runs
+            // straight down between two front spools to their row.
+            if (const int32_t rise = std::max<int32_t>(0, data.lane_entry_rise[i]); rise > 0)
+                append_line(*r, x, (float)(entry_y - rise), x, top,
+                            lane.style(PathSegment::SPOOL, data.slot_has_prep_sensor[i]
+                                                               ? PathSegment::PREP
+                                                               : kParallelRunUntil));
+        }
+        if (!data.art_sensors && data.slot_has_prep_sensor[i]) {
             // Filament the entry sensor alone sees fills the tube to its band.
             append_line(*r, x, (float)entry_y, x, (float)rows.prep_y,
                         lane.style(PathSegment::SPOOL, PathSegment::PREP));

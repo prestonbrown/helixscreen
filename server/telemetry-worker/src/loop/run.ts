@@ -7,7 +7,7 @@
 import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
 import { alertEmail, weeklyEmail } from './email'
-import { findingsFromHealth, type Finding, type UpdateFailureGroup } from './findings'
+import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
 import type { IssueTracker, Mailer, ObjectStore } from './types'
 import { reportKey, type WeeklyReport } from './report'
@@ -17,6 +17,11 @@ import { isoWeek, previousIsoWeek } from './week'
 export interface LoopDeps {
   health(): Promise<HealthPayload>
   updateGroups(): Promise<UpdateFailureGroup[]>
+  /**
+   * The versions with a release tag; findings on any other version are reported but never
+   * alert or file. Null when GitHub is not configured, and then every version counts.
+   */
+  releasedVersions: (() => Promise<ReleasedVersions>) | null
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -51,6 +56,18 @@ function warn(what: string, err: unknown): void {
   console.warn(`[loop] ${new Date().toISOString()} ${what}: ${message(err)}`)
 }
 
+/** The released versions, or null (every version counts) with the reason in `skipped` when they could not be read. */
+async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<ReleasedVersions> {
+  if (!deps.releasedVersions) return null
+  try {
+    return await deps.releasedVersions()
+  } catch (err) {
+    warn('release tags failed', err)
+    skipped.push(`releases: ${message(err)}; findings count every version`)
+    return null
+  }
+}
+
 /** Sends the email, or says in `skipped` why it was not sent. True only when it was sent. */
 async function deliver(mailer: Mailer | null, email: EmailMessage, skipped: string[]): Promise<boolean> {
   if (!mailer) {
@@ -82,8 +99,10 @@ async function persist(store: ObjectStore, state: LoopState, skipped: string[]):
 async function runDaily(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const today = deps.now.toISOString().slice(0, 10)
   const state = await loadState(deps.store)
-  const findings = findingsFromHealth(await deps.health(), await deps.updateGroups(), isoWeek(deps.now))
-  const result: LoopResult = { mode: 'daily', findings, alertsSent: [], issues: [], skipped: [] }
+  const skipped: string[] = []
+  const released = await releasedOf(deps, skipped)
+  const findings = findingsFromHealth(await deps.health(), await deps.updateGroups(), isoWeek(deps.now), released)
+  const result: LoopResult = { mode: 'daily', findings, alertsSent: [], issues: [], skipped }
 
   const due = findings.filter((f) => f.actions.includes('alert') && alertDue(state, f.fingerprint, today))
   if (!due.length) return result
@@ -118,10 +137,11 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   }
 
   const state = await loadState(deps.store)
-  const health = await deps.health()
-  const findings = findingsFromHealth(health, await deps.updateGroups(), week)
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [] }
   const skipped: string[] = []
+  const released = await releasedOf(deps, skipped)
+  const health = await deps.health()
+  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released)
+  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [] }
   if (deps.tracker) {
     report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
     const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))

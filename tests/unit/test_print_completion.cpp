@@ -21,6 +21,7 @@
 #include "../ui_test_utils.h"
 #include "display_format.h"
 #include "print_completion.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

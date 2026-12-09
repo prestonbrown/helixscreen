@@ -39,7 +39,9 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "safety_settings_manager.h"
 #include "tool_state.h"
 

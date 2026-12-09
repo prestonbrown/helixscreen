@@ -27,8 +27,15 @@ namespace {
 // draws land in the buffer instead of being clipped.
 constexpr float kCanvasTopOverhangRatio = 0.15f;
 
-int32_t layered_overhang(int32_t widget_h) {
-    return LV_MAX(50, static_cast<int32_t>(widget_h * kCanvasTopOverhangRatio));
+// A staggered back row's lanes leave their spools higher still, as high as they rise (a drawn
+// unit's lanes reach up by the widget's own negative margin instead).
+int32_t layered_overhang(const FilamentPathData* data, int32_t widget_h) {
+    int32_t rise = 0;
+    if (data && !data->art_sensors) {
+        for (int32_t r : data->lane_entry_rise)
+            rise = LV_MAX(rise, r);
+    }
+    return LV_MAX(50, static_cast<int32_t>(widget_h * kCanvasTopOverhangRatio)) + rise;
 }
 
 // A 1x1 transparent buffer the canvas points at while it owns no real one, so
@@ -128,7 +135,7 @@ void layered_render_overlay(lv_obj_t* obj, FilamentPathData* data) {
     refresh_theme_colors(data);
     lv_canvas_fill_bg(data->layers.overlay_canvas, lv_color_black(), LV_OPA_TRANSP);
 
-    int32_t overhang = layered_overhang(lv_obj_get_height(obj));
+    int32_t overhang = layered_overhang(data, lv_obj_get_height(obj));
     lv_area_t buf_area = layered_compute_buf_area(obj, overhang);
 
     lv_layer_t layer;
@@ -169,7 +176,7 @@ void layered_refresh(lv_obj_t* obj) {
     if (w <= 0 || h <= 0)
         return; // layout not finished yet — SIZE_CHANGED will retry
 
-    int32_t overhang = layered_overhang(h);
+    int32_t overhang = layered_overhang(data, h);
     int32_t total_h = h + overhang;
 
     if (w != data->layers.canvas_w || total_h != data->layers.canvas_h) {
@@ -266,7 +273,7 @@ void overhang_ext_draw_cb(lv_event_t* e) {
     // container too, and its container must let it draw there.
     const int32_t margin = lv_obj_get_style_margin_top(widget, LV_PART_MAIN);
     const bool container = lv_event_get_current_target_obj(e) != widget;
-    lv_event_set_ext_draw_size(e, layered_overhang(lv_obj_get_height(widget)) +
+    lv_event_set_ext_draw_size(e, layered_overhang(get_data(widget), lv_obj_get_height(widget)) +
                                       (container ? std::max<int32_t>(0, -margin) : 0));
 }
 
@@ -279,7 +286,7 @@ bool layered_setup_canvases(lv_obj_t* obj, FilamentPathData* data) {
         w = kDefaultWidth;
     if (h <= 0)
         h = kDefaultHeight;
-    int32_t overhang = layered_overhang(h);
+    int32_t overhang = layered_overhang(data, h);
     int32_t total_h = h + overhang;
 
     // Canvases extend above the widget, into the spool box above it: LVGL

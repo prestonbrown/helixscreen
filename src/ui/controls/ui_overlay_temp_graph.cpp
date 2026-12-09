@@ -26,6 +26,8 @@
 #include "observe_language.h"
 #include "panel_widget_manager.h"
 #include "preset_materials.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "settings_manager.h"

@@ -7,6 +7,8 @@
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/timer_guard.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

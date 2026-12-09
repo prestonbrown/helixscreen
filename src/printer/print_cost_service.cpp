@@ -11,6 +11,7 @@
 #include "i_moonraker_sub_apis.h"
 #include "moonraker_types.h"
 #include "print_start_inputs.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_types.h"

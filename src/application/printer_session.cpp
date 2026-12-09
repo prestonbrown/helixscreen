@@ -72,6 +72,7 @@
 #include "sound_manager.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_catalog_search.h"
+#include "standalone_dryer.h"
 #include "subject_initializer.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
@@ -483,8 +484,10 @@ bool PrinterSession::connect_moonraker() {
 
     std::string moonraker_url;
     std::string http_base_url;
+    moonraker_auth::Credential credential;
 
     if (has_cli_url) {
+        credential = helix::active_printer_credential();
         moonraker_url = m_host.args.moonraker_url;
         std::string host_port = moonraker_url.substr(5);
         auto ws_pos = host_port.find("/websocket");
@@ -497,8 +500,9 @@ bool PrinterSession::connect_moonraker() {
         // local Moonraker.
         const std::string default_host =
             get_runtime_config()->should_mock_moonraker() ? "" : "localhost";
-        moonraker_url = helix::active_printer_ws_url(default_host);
-        http_base_url = helix::active_printer_http_url(default_host);
+        credential = helix::active_printer_credential(default_host);
+        moonraker_url = helix::ws_url_for(credential);
+        http_base_url = helix::http_url_for(credential);
     }
 
     // Discovery callbacks are already registered (setup_discovery_callbacks in init_moonraker).
@@ -508,7 +512,7 @@ bool PrinterSession::connect_moonraker() {
 
     // The manager's connect sets the API's HTTP base URL; discovery starts on its own once
     // the socket is up.
-    if (!helix::connect_printer(*m_moonraker, moonraker_url, http_base_url)) {
+    if (!helix::connect_printer(*m_moonraker, credential, moonraker_url, http_base_url)) {
         return false;
     }
 
@@ -756,6 +760,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // A save or file search still waiting on the old printer must never reach
     // the next one, nor the api about to be destroyed.
     helix::material_zoffset::MaterialZOffsetState::instance().reset_printer_scope();
+    helix::standalone_dryer::StandaloneDryerRegistry::instance().reset_printer_scope();
     if (m_moonraker && m_moonraker->api()) {
         helix::PowerDeviceState::instance().unsubscribe(*m_moonraker->api());
         helix::SensorState::instance().unsubscribe(*m_moonraker->api());

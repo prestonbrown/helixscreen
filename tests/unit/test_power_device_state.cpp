@@ -11,6 +11,7 @@
 #include "moonraker_types.h"
 #include "notice.h"
 #include "power_device_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

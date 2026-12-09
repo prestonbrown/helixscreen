@@ -449,7 +449,8 @@ const KINDS: PointKind[] = [
     blob(13, "install_source", allowlisted(nested("app", "install_source"), INSTALL_SOURCES)),
     blob(14, "host_mod", allowlisted(nested("app", "host_mod"), HOST_MODS)),
     // The 3D G-code preview's inputs, so a software-GL draw stall can be told
-    // from other hangs. gl_renderer is absent until a GL context has existed.
+    // from other hangs. gl_renderer is this launch's (absent until a GL context has existed), or
+    // the previous launch's when app.gl_identity_prior_run is set.
     blob(15, "gl_renderer", nested("app", "gl_renderer")),
     blob(16, "gl_software", triState(nested("app", "gl_software"))),
     blob(17, "gcode_render_mode", allowlisted(nested("app", "gcode_render_mode"), GCODE_RENDER_MODES)),
@@ -959,6 +960,21 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "plugins.helix_plugin_installed",
     ],
   },
+  // Hardware identity for GPU and board cohorts, queried from R2: the board and SoC from the
+  // device tree, the GPU kernel driver, and the GL driver tag, version and denylist verdict.
+  {
+    session: [
+      "host.board_model",
+      "host.soc",
+      "host.gpu_driver",
+      "app.gl_driver",
+      "app.gl_version",
+      "app.gpu_denylisted",
+      "app.gl_identity_prior_run",
+    ],
+    error_encountered: ["gl_driver", "gl_version", "gpu_denylisted"],
+    performance_snapshot: ["gl_driver", "gl_version", "gpu_denylisted"],
+  },
   // Process memory breakdown for one-off investigations; the kinds store the RSS and VM series.
   {
     memory_snapshot: [
@@ -974,6 +990,14 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "malloc_fordblks_kb",
       "malloc_hblks",
       "malloc_hblkhd_kb",
+      // Candidate leak causes for #2215: link, Klipper and display state, fds, threads.
+      "conn_state",
+      "conn_state_sec",
+      "klippy_state",
+      "display_sleep",
+      "display_sleep_sec",
+      "fd_count",
+      "thread_count",
     ],
     memory_warning: [
       "vm_hwm_kb",

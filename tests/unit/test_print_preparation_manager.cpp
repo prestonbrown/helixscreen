@@ -41,9 +41,14 @@
 #include "print_start_checks.h"
 #include "print_start_collector.h"
 #include "print_start_phase_label.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "storage_report.h"
 
 #include <spdlog/sinks/null_sink.h>

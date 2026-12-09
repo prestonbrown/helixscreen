@@ -17,6 +17,7 @@
 #include "filament_op_heater.h"
 #include "printer_cache_registry.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <map>
 #include <memory>

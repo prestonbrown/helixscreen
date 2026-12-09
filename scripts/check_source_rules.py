@@ -27,6 +27,8 @@ script; each keeps its own section below with its scope, marker and message.
                                 ui_xml/, and a FILE may be a directory)
     xml-create-registered       an lv_xml_create() name that nothing can register
                                 (no marker; scans src/)
+    nss-lookup                  a host name or account lookup through glibc's NSS outside
+                                include/safe_resolve.h (// NSS_OK: <reason>)
     lvgl-subject-api            a subject set up through the API LVGL 9.6 deprecates, or
                                 an lv_subject_t held by value (// SUBJECT_API_OK: <reason>;
                                 scans src/, include/, tests/ and firmware/)
@@ -407,6 +409,55 @@ def json_dump_utf8(root: Path, files: Files, max_allowed: int) -> int:
 
 
 # ====================================================================
+# nss-lookup
+# ====================================================================
+# The armv7 build (AD5M, CC1) links glibc statically. A getaddrinfo() of a name, a
+# getpwuid() or any other NSS lookup then dlopens the HOST's libnss_*.so, which
+# loads the host's own libc beside the static one; on a host glibc that differs
+# from the toolchain's, dlopen asserts and the process aborts (CC1-build SIGABRT,
+# libnss_files-2.28 in the crash map). include/safe_resolve.h is the one place that
+# decides which builds may ask NSS; everything else resolves through it.
+NSS_OK = "NSS_OK:"
+NSS_ALLOWED = {"include/safe_resolve.h"}
+NSS_CALL = re.compile(
+    r"(?<![\w.>])(?:::)?(getaddrinfo|gethostbyname2?(?:_r)?|gethostbyaddr(?:_r)?|"
+    r"getpw(?:uid|nam)(?:_r)?|getgr(?:gid|nam)(?:_r)?|getservby(?:name|port)(?:_r)?|"
+    r"getprotobyname(?:_r)?|getgrouplist|initgroups)\s*\("
+)
+
+
+def nss_lookup(root: Path, files: Files, max_allowed: int) -> int:
+    files = files if files is not None else scope_files(root, SRC_SCOPE)
+    hits = []
+    for f in files:
+        rel = rel_path(root, f)
+        if rel in NSS_ALLOWED:
+            continue
+        lines = read_lines(f)
+        if lines is None or not any("get" in line or "initgroups" in line for line in lines):
+            continue
+        for i, (raw, code) in enumerate(zip(lines, code_lines(lines, strings="blank")), 1):
+            m = NSS_CALL.search(code)
+            if m and not marked(lines, i, NSS_OK, above=2):
+                hits.append(f"{rel}:{i}: {m.group(1)}: {raw.strip()}")
+
+    if len(hits) > max_allowed:
+        print("NSS lookup outside include/safe_resolve.h: a static glibc build aborts on it:")
+        for h in hits:
+            print("  " + h)
+        print()
+        print('  Resolve through #include "safe_resolve.h":')
+        print("    helix::safe_resolve(host, port, addr);   // one IPv4 address")
+        print("    helix::safe_resolve_ips(host);           // every address, numeric")
+        print("  The user name comes from the environment, not getpwuid().")
+        print(f"  Genuinely needed? Annotate with // {NSS_OK} <reason>")
+        return 1
+
+    print(f"✅ NSS lookups: {len(hits)} outside safe_resolve.h ({len(files)} files scanned)")
+    return 0
+
+
+# ====================================================================
 # raw-print-state
 # ====================================================================
 # `helix::PrintJobState` is what `print_stats.state` said. It cannot express a
@@ -448,6 +499,7 @@ RAW_PRINT_STATE_ALLOWLIST = {
     "src/printer/print_lifecycle_state.cpp",
     "src/printer/printer_state.cpp",
     "include/printer_state.h",
+    "include/print_job_state.h",
     # The test drivers exist precisely to spell the wire states out.
     "tests/test_helpers/print_state_test_drivers.h",
 }
@@ -1500,6 +1552,7 @@ RULES = {
         ),
     ),
     "lvgl-subject-api": Rule(lvgl_subject_api),
+    "nss-lookup": Rule(nss_lookup),
     "touch-rotation-source": Rule(touch_rotation_source, pinned=True),
     "grid-metrics-single-source": Rule(grid_metrics_single_source, pinned=True),
     "filament-ops-neutral": Rule(filament_ops_neutral, pinned=True),

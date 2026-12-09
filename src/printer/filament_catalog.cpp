@@ -78,7 +78,9 @@ EffectiveFilament to_effective(const nlohmann::json& p) {
     e.nozzle_max = get_int(p, "nozzle_max", type_max);
     e.nozzle_recommended = get_int(p, "nozzle", base ? base->nozzle_recommended() : 0);
     e.bed_temp = get_int(p, "bed", base ? base->bed_temp : 0);
-    e.chamber_temp_c = base ? base->chamber_temp_c : 0;
+    const auto chamber = helix::json_util::read_field<int>(p, "chamber");
+    e.chamber_temp_c = chamber.value_or(base ? base->chamber_temp_c : 0);
+    e.chamber_set = chamber.has_value();
     e.dry_temp_c = base ? base->dry_temp_c : 0;
     e.dry_time_min = base ? base->dry_time_min : 0;
     e.density_g_cm3 = helix::json_util::read_field<float>(p, "density")

@@ -84,6 +84,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_size.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "system_settings_manager.h"

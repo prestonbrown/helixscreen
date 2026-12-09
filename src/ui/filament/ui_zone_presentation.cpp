@@ -5,6 +5,7 @@
 
 #include "ams_environment_zone.h"
 #include "display_numbering.h"
+#include "zone_host.h"
 
 #include <string>
 #include <vector>
@@ -58,9 +59,9 @@ bool zones_span_units(const std::vector<helix::printer::EnvironmentZone>& zones)
     if (zones.size() < 2) {
         return false;
     }
-    const int first = zones.front().unit_index;
+    const auto& first = zones.front();
     for (const auto& z : zones) {
-        if (z.unit_index != first) {
+        if (!helix::same_device(first, z)) {
             return true;
         }
     }

@@ -12,6 +12,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/tool_switcher_rig.h"
 #include "core/update_queue.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "target_tool.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"

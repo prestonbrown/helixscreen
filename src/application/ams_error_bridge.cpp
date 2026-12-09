@@ -10,6 +10,7 @@
 #include "fault_surface_correlation.h"
 #include "lvgl.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

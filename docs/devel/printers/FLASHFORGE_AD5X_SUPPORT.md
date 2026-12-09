@@ -120,7 +120,12 @@ reports the list as `sliced_plates` and the plate it describes as `plate_index`
 ([components/file_manager/metadata.py](https://github.com/ghzserg/zmod_moonraker/blob/main/components/file_manager/metadata.py)). HelixScreen reads `sliced_plates` as a printer that
 starts plates by number (`include/print_3mf.h#printer_reads`), offers only the plates listed
 there, and starts the chosen plate natively instead of extracting it
-(`src/print/print_3mf.cpp#classify`).
+(`src/print/print_3mf.cpp#classify`). Its `filament_colors` and `filament_type` list the
+plate's filaments in order with their ids dropped, where the plate's G-code numbers its tools
+by id (filament N is T(N-1)); HelixScreen takes a plate's palette from the archive's
+slice_info by id instead (`src/ui/print/ui_print_select_archive.cpp#take_archive_palette`),
+and a .3mf start whose palette did not come from there sends no `tools`
+(`src/printer/print_start_params.cpp#palette_numbers_tools`).
 
 **`printer.print.start` takes `plateindex` and `tools`.** The handler reads both beside
 `filename` and passes them to `klippy_apis.start_print()` ([components/klippy_apis.py](https://github.com/ghzserg/zmod_moonraker/blob/main/components/klippy_apis.py)). For

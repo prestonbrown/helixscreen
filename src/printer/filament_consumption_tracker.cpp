@@ -8,7 +8,9 @@
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "system/crash_handler.h"
 
 #include <spdlog/spdlog.h>

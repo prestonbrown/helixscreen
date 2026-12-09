@@ -4,7 +4,7 @@
 // Token minting and the API fetch wrapper live in server/shared/github.ts.
 
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
-import { githubFetch } from "../../shared/github";
+import { githubFetch, releaseTagVersions } from "../../shared/github";
 import { oomFingerprint, oomKill, oomKillSummary } from "./oom-kill";
 
 /** Minimal shape of a GitHub issue from the search API. */
@@ -16,11 +16,6 @@ interface GitHubSearchIssue {
 interface GitHubSearchResponse {
   total_count: number;
   items: GitHubSearchIssue[];
-}
-
-/** Entry from the git/matching-refs API. */
-interface GitHubRef {
-  ref: string;
 }
 
 /**
@@ -41,18 +36,9 @@ export async function isKnownRelease(
   repo: string,
   version: string
 ): Promise<boolean> {
-  const tag = `v${version}`;
   try {
-    const res = await githubFetch(
-      `/repos/${owner}/${repo}/git/matching-refs/tags/${encodeURIComponent(tag)}`,
-      token
-    );
-    if (!res.ok) return true;
-
-    const refs = await res.json();
-    if (!Array.isArray(refs)) return true;
-
-    return refs.some((r) => (r as GitHubRef)?.ref === `refs/tags/${tag}`);
+    const versions = await releaseTagVersions(token, owner, repo, version);
+    return versions === null || versions.has(version);
   } catch {
     return true;
   }

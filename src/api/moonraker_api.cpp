@@ -8,6 +8,7 @@
 #include "core/update_queue.h"
 #include "json_utils.h"
 #include "moonraker_api_internal.h"
+#include "printer_state.h"
 #include "runtime_config.h"
 #include "spdlog/spdlog.h"
 
@@ -22,6 +23,10 @@ using namespace moonraker_internal;
 // ============================================================================
 // MoonrakerAPI Implementation
 // ============================================================================
+
+const PrinterDiscovery& MoonrakerAPI::hardware() const {
+    return state_.get_discovery();
+}
 
 MoonrakerAPI::MoonrakerAPI(IMoonrakerClient& client, PrinterState& state)
     : client_(client), state_(state) {

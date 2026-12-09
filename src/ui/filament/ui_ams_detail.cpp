@@ -37,6 +37,7 @@
 #include "filament_tube_stroker.h"
 #include "notice.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h" // PrinterState, complete for get_print_lifecycle()
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "theme_manager.h"
@@ -102,6 +103,8 @@ const tray::UnitShell* view_shell(int unit_index, bool has_dryer) {
 namespace {
 /// The unit the detail view lays out (ams_detail_create_slots()); -1 for a whole backend.
 int s_view_unit = -1;
+/// The rows its spools stand in (AmsSlotLayout::spool_rows).
+int s_spool_rows = 1;
 } // namespace
 
 bool unit_has_physical_tray(int unit_index) {
@@ -315,12 +318,67 @@ void size_lane_row(const AmsDetailWidgets& w, const AmsSlotLayout& layout) {
 }
 } // namespace
 
+namespace {
+/// Two spool rows stand the front lanes (ams_slot_back_row()) a back slot's height below the
+/// back lanes, each label in its own slot (ui_ams_slot_set_layout_info()) over its @p spool and
+/// no wider, clear of the back lanes' tubes running down past it. A tap on a back lane's tube there
+/// reaches its own slot: the front slots give up their edges beside their spools, and each back
+/// slot takes the strip under it down the front row. The slots are new: one row leaves them as
+/// made.
+void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const AmsSlotLayout& layout,
+                        int32_t spool) {
+    if (layout.spool_rows < 2 || count <= 0 || !slot_widgets[0])
+        return;
+    const int32_t inset = std::max<int32_t>(0, (layout.slot_width - spool) / 2);
+    for (int i = 0; i < count; ++i) {
+        if (lv_obj_t* slot = slot_widgets[i]) {
+            // DECLARATIVE_OK: measured layout; the staggered rows come from the lane count
+            lv_obj_set_style_pad_left(slot, inset, LV_PART_MAIN);
+            lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
+        }
+    }
+    // Measured once, as the slots are made: a back slot that grew afterwards would overlap the
+    // front row and leave its tube strip short until the row is laid out again.
+    lv_obj_update_layout(lv_obj_get_parent(slot_widgets[0]));
+    int32_t back_h = 0;
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i] && helix::ui::ams_slot_back_row(layout, i))
+            back_h = std::max(back_h, lv_obj_get_height(slot_widgets[i]));
+    }
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i] && !helix::ui::ams_slot_back_row(layout, i))
+            // DECLARATIVE_OK: as above
+            lv_obj_set_style_margin_top(slot_widgets[i], back_h, LV_PART_MAIN);
+    }
+    lv_obj_update_layout(lv_obj_get_parent(slot_widgets[0]));
+    int32_t front_h = 0;
+    for (int i = 0; i < count; ++i) {
+        if (slot_widgets[i] && !helix::ui::ams_slot_back_row(layout, i))
+            front_h = std::max(front_h, lv_obj_get_height(slot_widgets[i]));
+    }
+    for (int i = 0; i < count; ++i) {
+        if (!slot_widgets[i])
+            continue;
+        helix::ui::AmsSlotHitBand band;
+        if (helix::ui::ams_slot_back_row(layout, i)) {
+            band.tube_drop = front_h;
+            band.tube_half = inset;
+        } else {
+            band.left_inset = i > 0 ? inset : 0;
+            band.right_inset = i < count - 1 ? inset : 0;
+        }
+        helix::ui::ams_slot_set_hit_band(slot_widgets[i], band);
+    }
+}
+} // namespace
+
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             helix::ui::WidgetRef slot_widgets[], int max_slots,
                                             int unit_index, lv_event_cb_t click_cb,
                                             void* user_data) {
     AmsDetailSlotResult result;
     s_view_unit = unit_index;
+    s_spool_rows = 1;
 
     if (!w.slot_grid)
         return result;
@@ -348,6 +406,19 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
         count = max_slots;
     }
 
+    // The row's layout comes from the slot container's width alone, so each slot is made for
+    // it: a staggered row's labels stand in their slots from the start.
+    // A tray-drawn unit whose selector the path draws (either of its drawings, open or
+    // enclosed: the lid is settled with the tray) leaves the path that drawing's room.
+    const tray::UnitShell* shell = view_shell(info, unit_index, false);
+    const bool drawn = unit_view_draws_art(info, unit_index, count);
+    set_layout_unit(unit_index, w.slot_grid,
+                    !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
+    lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
+    lv_obj_update_layout(slot_area);
+    int32_t available_width = lv_obj_get_content_width(slot_area);
+    result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
+
     // ams_slot_view.xml wires these to each slot's press, release and lost press.
     lv_xml_register_event_cb(nullptr, "on_ams_detail_slot_pressed", slot_pressed_cb);
     lv_xml_register_event_cb(nullptr, "on_ams_detail_slot_released", slot_released_cb);
@@ -361,7 +432,7 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
         int global_index = i + slot_offset;
         ui_ams_slot_set_index(slot, global_index);
-        ui_ams_slot_set_layout_info(slot, i, count);
+        ui_ams_slot_set_layout_info(slot, i, count, 0, result.layout.spool_rows);
 
         slot_widgets[i] = slot;
         lv_obj_set_user_data(slot, reinterpret_cast<void*>(static_cast<intptr_t>(global_index)));
@@ -370,18 +441,6 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
     result.slot_count = count;
     helix::ui::ams_detail_sync_slot_states(slot_widgets, count);
-
-    // Calculate and apply slot sizing
-    // A tray-drawn unit whose selector the path draws (either of its drawings, open or
-    // enclosed: the lid is settled with the tray) leaves the path that drawing's room.
-    const tray::UnitShell* shell = view_shell(info, unit_index, false);
-    const bool drawn = unit_view_draws_art(info, unit_index, count);
-    set_layout_unit(unit_index, w.slot_grid,
-                    !drawn && shell && tray::unit_shell_face_art(*shell, count) != nullptr);
-    lv_obj_t* slot_area = lv_obj_get_parent(w.slot_grid);
-    lv_obj_update_layout(slot_area);
-    int32_t available_width = lv_obj_get_content_width(slot_area);
-    result.layout = helix::ui::ams_detail_slot_layout(available_width, count);
 
     lv_obj_set_style_pad_column(w.slot_grid, result.layout.overlap > 0 ? -result.layout.overlap : 0,
                                 LV_PART_MAIN);
@@ -424,6 +483,9 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                              helix::ui::ams_slot_hit_band(result.layout, i, count));
         }
     }
+    s_spool_rows = result.layout.spool_rows;
+    stagger_spool_rows(slot_widgets, count, result.layout,
+                       helix::ui::ams_detail_spool_size(available_width, count));
 
     spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
                   "scrolling width={})",
@@ -751,16 +813,21 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
     }
 }
 
+/// The linked-lanes bracket in the column the unit view @p container stands in; null where
+/// that column has none. Another panel's bracket on the same screen is never this view's.
+lv_obj_t* linked_lanes_bracket(lv_obj_t* container) {
+    lv_obj_t* column = helix::ui::ams_detail_layout::view_column(container);
+    return column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
+}
+
 /// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
 /// label's top. A lane with no label stops at the labels' row, so its tick never runs down over
 /// the unit; with no label on any lane, at its spool's top. With no drawing, or a unit whose
-/// lanes are not the system's first, the bracket keeps the slot row.
+/// lanes are not the system's first, the bracket keeps the slot row. Measured from
+/// @p container, whose top left is @p origin, so the ticks follow the unit.
 void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n,
                          lv_point_t origin, const UnitViewArt* art) {
-    lv_obj_t* column = container;
-    while (column && !lv_obj_find_by_name(column, "endless_arrows"))
-        column = lv_obj_get_parent(column);
-    lv_obj_t* bracket = column ? lv_obj_find_by_name(column, "endless_arrows") : nullptr;
+    lv_obj_t* bracket = linked_lanes_bracket(container);
     if (!bracket)
         return;
     int32_t x[kAmsDetailMaxSlots] = {}, y[kAmsDetailMaxSlots] = {};
@@ -773,13 +840,13 @@ void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
             count = 0;
             break;
         }
-        x[i] = origin.x + (int32_t)std::lround(s_tray.label_x[i]);
+        x[i] = (int32_t)std::lround(s_tray.label_x[i]);
         y[i] = INT32_MIN;
         lv_obj_t* label = ui_ams_slot_get_material_label(slot_widgets[i]);
         if (label && s_tray.label_shown[i] && !lv_obj_is_hidden(label)) {
             lv_area_t la;
             lv_obj_get_coords(label, &la);
-            y[i] = la.y1 - 1;
+            y[i] = la.y1 - 1 - origin.y;
         }
     }
     // The labels' nearest row: the lowest label top.
@@ -788,8 +855,30 @@ void anchor_linked_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
         row = std::max(row, y[i]);
     for (int i = 0; i < count; ++i)
         if (y[i] == INT32_MIN)
-            y[i] = row != INT32_MIN ? row : origin.y + art->lane[i].y1;
-    ui_endless_spool_arrows_set_lane_anchors(bracket, x, y, count);
+            y[i] = row != INT32_MIN ? row : art->lane[i].y1;
+    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, x, y, count);
+}
+
+/// Anchors the linked-lanes bracket over loose spools. Over two staggered rows each lane's tick
+/// runs down its slot row column to its own slot's top, a front lane's between two back spools,
+/// measured from @p container so it follows the row; one row ends every tick at the bracket's
+/// foot.
+void anchor_loose_lanes(lv_obj_t* container, const helix::ui::WidgetRef slot_widgets[], int n) {
+    lv_obj_t* bracket = linked_lanes_bracket(container);
+    if (!bracket)
+        return;
+    int32_t drop[kAmsDetailMaxSlots] = {};
+    const int count = s_spool_rows > 1 ? std::min(n, kAmsDetailMaxSlots) : 0;
+    lv_area_t c;
+    lv_obj_get_coords(container, &c);
+    for (int i = 0; i < count; ++i) {
+        if (lv_obj_t* slot = slot_widgets[i]) {
+            lv_area_t a;
+            lv_obj_get_coords(slot, &a);
+            drop[i] = a.y1 - c.y1 + lv_obj_get_style_pad_top(slot, LV_PART_MAIN) - 1;
+        }
+    }
+    helix::ui::endless_spool_arrows_set_lane_anchors(bracket, container, nullptr, drop, count);
 }
 
 } // namespace
@@ -1144,6 +1233,7 @@ void lay_out_tray(AmsDetailWidgets& w, const helix::ui::WidgetRef slot_widgets[]
         show_lane_humidity(slot_widgets, n, unit_lid_mode(unit_index));
         lv_obj_update_layout(container);
         place_env_pill_beside_spools(w.env_indicator, container, slot_widgets, n);
+        anchor_loose_lanes(container, slot_widgets, n);
         return;
     }
     lv_obj_set_hidden(w.slot_tray, false); // DECLARATIVE_OK: as above

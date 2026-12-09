@@ -121,6 +121,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// backend that treats material as a free-form label.
     [[nodiscard]] std::optional<std::vector<std::string>> get_supported_materials() const override;
 
+    /// How long a swap a Z-Mod marker opened may run while Klipper never
+    /// reads "Printing" before it counts as over: a real swap moves the
+    /// toolhead within seconds, which turns idle_timeout to Printing.
+    static constexpr std::chrono::seconds kMarkerSwapQuietGrace{30};
+
     /// Constant capability answers; see BackendTraits.
     static constexpr BackendTraits kTraits = [] {
         BackendTraits t;
@@ -788,7 +793,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// When the watchdog last advanced the wait: each tick hands the run only
     /// the time since the one before.
     std::chrono::steady_clock::time_point feed_wait_last_tick_{};
-    /// The watchdog's clock; a test steps it by hand.
+    /// The clock the operator-wait watchdog and the marker swap's grace read;
+    /// a test steps it by hand.
     std::function<std::chrono::steady_clock::time_point()> feed_clock_ = [] {
         return std::chrono::steady_clock::now();
     };
@@ -990,6 +996,26 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// last_operation_word_ can be trusted to end. Z-Mod's markers name only
     /// the direction and never say idle. Guarded by mutex_.
     bool operation_idle_reported_ = false;
+    /// Klipper's idle_timeout.state as the latest frame naming it read it: true
+    /// for "Printing". nullopt until a frame names it, and again from a lost
+    /// connection. Guarded by mutex_.
+    std::optional<bool> klipper_printing_;
+    /// A swap a Z-Mod marker opened with no dispatch of ours behind it: an
+    /// _T_IN from the console, or the pick a print's start sequence makes.
+    /// Z-Mod never says idle and no ack of ours resolves it, so Klipper
+    /// leaving "Printing" is what ends it (end_marker_swap_on_idle_locked()).
+    /// Guarded by mutex_.
+    bool marker_swap_open_ = false;
+    /// Klipper has read "Printing" since that swap opened, or no frame had
+    /// named its state when it did. Guarded by mutex_.
+    bool marker_swap_saw_printing_ = false;
+    /// When that swap opened, on feed_clock_. Guarded by mutex_.
+    std::chrono::steady_clock::time_point marker_swap_opened_at_{};
+    /// Fold a frame's idle_timeout.state in, ending an open marker swap once
+    /// Klipper stops executing, or once kMarkerSwapQuietGrace has passed with
+    /// Klipper not reading "Printing". Every frame runs it, so the grace needs
+    /// no timer. True when the action changed. Caller holds mutex_.
+    bool end_marker_swap_on_idle_locked(const nlohmann::json& params);
     /// The controller's current or last operation is a park, not a swap: it
     /// opened on `dropping` with no `changing` before it (MHC_DROP), or it is
     /// a park this backend dispatched. Its target_tool is then the tool being
@@ -1168,7 +1194,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     // on the carriage ("Tool tool T4 already selected") without touching
     // `status`, so a no-op produces no frame at all and the action never leaves
     // SELECTING — the filament panel spins and is_busy() locks out every later
-    // operation until restart. Same defect and same fix as AFC (#1183): set the
+    // operation until restart. Same approach as AFC (#1183): set the
     // action optimistically so there is a transition to complete, and resolve it
     // on the macro's own gcode ack when the toolchanger never claimed the op.
 

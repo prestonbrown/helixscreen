@@ -112,6 +112,7 @@
   <translation tag="Parts printed in the accent color" en-GB="Parts printed in the accent colour"/>
   <translation tag="Parts printed in the main color" en-GB="Parts printed in the main colour"/>
   <translation tag="Pick Color" en-GB="Pick Colour"/>
+  <translation tag="Plugin: %s" en-GB="Plugin: %s"/>
   <translation tag="Preheat canceled" en-GB="Preheat cancelled"/>
   <translation tag="Price per kWh" en-GB="Price per kWh"/>
   <translation tag="Print Behavior" en-GB="Print Behaviour"/>
@@ -147,6 +148,7 @@
   <translation tag="That toolhead can no longer take over the print" en-GB="That toolhead can no longer take over the print"/>
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
+  <translation tag="The print is canceled and you judge the strips printed so far." en-GB="The print is cancelled and you judge the strips printed so far."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." en-GB="The print is cancelled and you pick the best band from what has printed so far."/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." en-GB="The printable size in millimetres (X × Y × Z), from the axis limits in the printer&apos;s Klipper config."/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." en-GB="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting."/>

@@ -27,6 +27,7 @@
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
 #include "temperature_controller.h"

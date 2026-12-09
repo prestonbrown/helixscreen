@@ -16,6 +16,12 @@
 #include "gcode_help.h"
 #include "i_moonraker_api.h"
 #include "material_z_offset_state.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
+#include "printer_state.h"
 #include "save_config_restart.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
@@ -1017,6 +1023,13 @@ void run_material_save(const std::string& material, int microns) {
 
 } // namespace
 
+SaveRoute current_save_route() {
+    const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
+    return save_route(save_available(current_save_availability()),
+                      by_material.save_target().has_value(), by_material.start_macro_applies(),
+                      machine_motion_blocked_now());
+}
+
 void save_dirty_offsets_shared() {
     PrinterState& ps = get_printer_state();
     const SaveAvailability facts = current_save_availability();
@@ -1025,9 +1038,7 @@ void save_dirty_offsets_shared() {
     const auto target = by_material.save_target();
     // The rule both surfaces' buttons bind to, so a click that got through
     // cannot mean something different from what the button offered.
-    const SaveRoute route =
-        save_route(save_available(facts), target.has_value(), by_material.start_macro_applies(),
-                   machine_motion_blocked_now());
+    const SaveRoute route = current_save_route();
     if (route == SaveRoute::None) {
         spdlog::debug("[ZOffsetUtils] No Z-offset adjustment to save");
         return;

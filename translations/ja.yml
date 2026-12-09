@@ -351,6 +351,7 @@ translations:
   Aborting AFC operation...: AFC操作を中止中...
   Aborting...: 中止中...
   About: バージョン情報
+  About right: ほぼ適正
   About {} min. You are needed for the first {} min.: '約{}分。最初の{}分は操作が必要です。'
   Above target: 目標より高い
   Accel to Decel: 加速から減速
@@ -516,6 +517,7 @@ translations:
   : '{}に適用しました。Klipperは再起動で忘れます: スライサーのフィラメントプロファイルでPressure Advanceに{}を入力するか、スプールに保存してください。'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
+  'Applied: the next print uses it. Save it to keep it after a restart.': '適用しました: 次の印刷で使われます。再起動後も残すには保存してください。'
   Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象
   Apply: 適用
@@ -607,6 +609,8 @@ translations:
   BLUETOOTH PRINTERS: Bluetooth プリンター
   BLUETOOTH SCANNERS: Bluetooth スキャナー
   Back: 戻る
+  Back to start height: 開始の高さに戻す
+  Back up one step: 1段戻す
   'Backtrace: {} frames': 'バックトレース: {} フレーム'
   Backup Feeder: 予備フィーダー
   Backup Gate: 予備ゲート
@@ -697,6 +701,7 @@ translations:
   Big steps first, then 0.01.: "まず大きなステップ、その後 0.01。"
   Big steps first, then 0.01. Never force the nozzle into the bed.: "まず大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
+  'Big steps: keep a finger on Back up one step.': ステップが大きいため、「1段戻す」に指を添えておいてください。
   Black: ブラック
   Blade change and parking: 'ブレード交換とパーキング'
   Blob: 'かたまり'
@@ -945,6 +950,8 @@ translations:
   Center QR code in frame: QR コードをフレームの中央に合わせてください
   'Chamb:': 'チャンバ:'
   Chamber: チャンバー
+  Chamber A: 'チャンバー A'
+  Chamber B: 'チャンバー B'
   Chamber Cooling Fan: チャンバー冷却ファン
   Chamber Dryer: 'チャンバー乾燥機'
   Chamber Fan: チャンバーファン
@@ -1160,6 +1167,7 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: ベッドとノズルの周りを片付けてから、ファームウェアを再起動してください。
   Clear the bed and the nozzle, then try again.: ベッドとノズルの周りを片付けてから、もう一度お試しください。
   "Clear the bed first.": "先にベッドの上を片付けてください。"
+  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': ベッドを空にしてください。プリンターのそばで各ストリップの印刷を見守ってください。いつでも戻せます。
   Clear the clog in head T{1} (a cold pull works), then resume.: ヘッド T{1} の詰まりを取り除いてから（コールドプルが有効です）、再開してください。
   Clear the extruder?: 'エクストルーダーを空にしますか？'
   Clear the nozzle and the part, then restart the firmware.: ノズルと造形物の周りを片付けてから、ファームウェアを再起動してください。
@@ -1307,6 +1315,7 @@ translations:
   Connection failed. Check credentials.: 接続に失敗しました。認証情報を確認してください。
   Connection failed. Check password.: 接続に失敗しました。パスワードを確認してください。
   'Connection failed: %s': '接続に失敗しました: %s'
+  Connection lost: '接続が切れました'
   Connection lost — probe accuracy result unavailable: '接続が切断されました — プローブ精度テストの結果が利用できません'
   Connection must be tested successfully to continue: 続行するには接続テストに成功する必要があります
   Connection restored: 接続が回復しました
@@ -1687,7 +1696,10 @@ translations:
   Dry spools on the heated bed: 加熱ベッドでスプールを乾燥
 
   Dryer already running: '乾燥機はすでに動作中です'
+  Dryer command failed: 'ドライヤーのコマンドに失敗しました'
+  Dryer fault: 'ドライヤーの異常'
   Dryer is not running: '乾燥機は動作していません'
+  Dryers: ドライヤー
   Drying: 乾燥中
   Drying is already running: 乾燥はすでに実行中です
 
@@ -2210,6 +2222,7 @@ translations:
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
   Fine-tune: "微調整"
+  Fine-tune it: さらに微調整
   Finish: 完了
   Finish or cancel the print before loading, unloading, or changing filament: フィラメントの装填・排出・交換の前に、印刷を完了またはキャンセルしてください
   Finish or cancel the print first: 先に印刷を完了またはキャンセルしてください
@@ -2224,7 +2237,10 @@ translations:
   'Firmware restart failed: {}': 'ファームウェア再起動に失敗しました: {}'
   Firmware restarting...: ファームウェア再起動中...
   Firmware saved X = Y's value; the measured X result was discarded: ファームウェアは X の値として Y の値を保存しました。測定された X の結果は破棄されました。
+  First it heats and homes, about {}: まず加熱とホーミング、約 {}
   First pull: '最初の引き抜き'
+  First-Layer Coach: 1層目コーチ
+  First-layer coach: 1層目コーチ
   Fit how the part fan cools the nozzle: パーツファンによるノズルの冷却を測定
   Fit the heater model with the part fan off: パーツファンをオフにしてヒーターモデルを測定
   Fit the induction heater's safety model: 誘導ヒーターの安全モデルを測定
@@ -2239,6 +2255,8 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: 'Flashforge VDS'
+  Flat, lines fused, smooth: 平ら、線が融合、なめらか
   Flip: 反転
   Flip Clock: パタパタ時計
   Flip the spools: スプールを裏返す
@@ -2462,6 +2480,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: ノズルを{}に加熱します。このプリンターの上限は{}です。
   Heatsink height: 'ヒートシンクの高さ'
   Heightmap and flatness of the active bed mesh: '有効なベッドメッシュの高さマップと平面度'
+  Held at {}: '{} で保持'
   HelixPrint Plugin: 'HelixPrintプラグイン'
   HelixPrint plugin updated.: 'HelixPrintプラグインを更新しました。'
   HelixScreen: HelixScreen
@@ -2499,6 +2518,7 @@ translations:
   Hold to stop: 長押しで停止
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: '{}をヘッドにしっかり押し当ててください。ラッチがロックし、装着中のツールになります。'
   Holding nozzle at {} to purge previous filament.: 前のフィラメントをパージするためノズルを {} に保持しています。
+  'Holding {}: the rest print at this height': '{} を保持: 残りはこの高さで印刷します'
   Holds temperature better when the fan changes · +3 min: ファンが変わっても温度を保ちやすくなります · +3分
   Home: ホーム
   Home & Continue: ホーミングして続行
@@ -2779,6 +2799,9 @@ translations:
   Keep clear of the printer while the toolhead is moving: ツールヘッドが動いている間はプリンターから離れてください
   Keep current: 現状維持
   Keep current ({}): 現在の値を維持 ({})
+  Keep dry: '乾燥を維持'
+  Keep dry cannot turn on while the dryer is offline or faulted.: 'ドライヤーがオフラインまたは異常の間は乾燥維持をオンにできません。'
+  Keep dry change failed: '乾燥維持の変更に失敗しました'
   Keep for Now: "今は保持"
   Keep hands clear: '手を近づけないでください'
   Keep hands clear except when asked. The printer moves on its own.: 指示があるとき以外は手を近づけないでください。プリンターは自動で動きます。
@@ -2894,6 +2917,7 @@ translations:
   Last print canceled: 前回の印刷がキャンセルされました
   Last print failed: 前回の印刷が失敗しました
   Last run {}: "前回の実行 {}"
+  Last strip: 最後のストリップ
   Last tuned {}: '最終調整: {}'
   Later: 後で
   Layer: レイヤー
@@ -3395,6 +3419,8 @@ translations:
   Next Zone: "次のゾーン"
   Next Zone (~{} min): "次のゾーン(約{}分)"
   Next Layer: '次のレイヤー'
+  'Next strip: {} higher': '次のストリップ: {} 高く'
+  'Next strip: {} lower': '次のストリップ: {} 低く'
   Next {} in {:.1f} mm: "次は {}、{:.1f} mm 先"
   Next, review the results and save them once: 次に結果を確認して一度に保存します
   Next, see what finished and why the rest did not: "次に、完了したものと残りが完了しなかった理由を確認します"
@@ -3585,6 +3611,7 @@ translations:
   Not in your spools? Set it up: スプールにない？登録する
   Not loaded by its feeder: 'フィーダーで装填されていません'
   Not now: 後で
+  Not sure: わからない
   Not turned: '未回転'
   Not run: '未実行'
   'Not saved: {}. Try again.': "保存されていません: {}。もう一度お試しください。"
@@ -3767,6 +3794,7 @@ translations:
   Output Pin: 出力ピン
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。'
   'Over {}: prints at {}.': "{}超過: {}で印刷します。"
+  Over-temperature: '過昇温'
   Overheating: 過熱
   'Overlay Visits: ': 'オーバーレイ表示回数: '
   Overlays Opened: 開いたオーバーレイ数
@@ -3927,6 +3955,7 @@ translations:
   : "再起動後にプラグインが応答しません。\n読み込みに時間がかかる場合があります。"
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: プラグインを削除しました。設定ファイルに対応が必要です。詳細は HelixScreen のログを確認してください。
   Plugin uninstalled successfully.: プラグインが正常にアンインストールされました。
+  'Plugin: %s': 'プラグイン: %s'
   Plugins: プラグイン
   Point camera at QR code on spool: スプールの QR コードにカメラを向けてください
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'
@@ -4077,6 +4106,7 @@ translations:
   Print setup failed: 印刷のセットアップに失敗しました
   'Print setup failed: internal error': '印刷のセットアップに失敗しました: 内部エラー'
   Print status: 印刷ステータス
+  Print the first-layer test?: 1層目テストを印刷しますか？
   Print the test tower?: テストタワーを印刷しますか?
   Print timed out waiting for completion: 印刷の完了待ちでタイムアウトしました
   'Printed %d time': '%d 回印刷済み'
@@ -4556,6 +4586,7 @@ translations:
   Review your configuration below, then click Finish to save: 以下の設定を確認し、「完了」をクリックして保存してください
   Rewinding: 巻き戻し中
   Ribs mean the cooling strokes run too low, or too much was rammed.: '段は冷却ストロークが低すぎるか、ラミングが多すぎることを示します。'
+  Ridges, rough, see-through: 盛り上がり、ざらざら、透ける
   Right: '右'
   Right belt: "右ベルト"
   'Role:': '役割:'
@@ -4563,6 +4594,7 @@ translations:
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
   'Rotation: %d° - %ds remaining (or wait to retry)': '回転: %d° - %ds残り (待つと再試行)'
+  Round lines with gaps; peels off: 丸い線にすき間、はがれる
   Round {}: "ラウンド {}"
   Rounded: ラウンド
   Run: 実行
@@ -4577,6 +4609,7 @@ translations:
   Run a Klipper macro when preheating this material: この素材の予熱時に Klipper マクロを実行
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: ベッドメッシュのキャリブレーションを実行して保存するか、開始 G-code のプロファイル名を修正してください。
   Run a cold pull or replace the nozzle: コールドプルを行うか、ノズルを交換してください
+  Run a fingernail across the strip and look at it closely, then compare.: ストリップを爪でなぞり、よく見て比べてください。
   Run a macro you choose, in one tap: 選んだマクロをワンタップで実行
   Run brush cleaning sequence: 'ブラシ清掃シーケンスを実行'
   Run everything again · about {} min: 'すべてもう一度実行 · 約{}分'
@@ -4714,6 +4747,7 @@ translations:
   Saving calibration...: 校正を保存中...
   Saving config... Klipper will restart.: 設定を保存中... Klipper が再起動します。
   Saving offsets...: オフセットを保存中...
+  Saving restarts Klipper, so it runs once the printer is idle.: 保存するとKlipperが再起動するため、プリンターが空いてから行います。
   Saving the configuration: "設定を保存中"
   Saving the configuration failed.: "設定の保存に失敗しました。"
   Saving the configuration...: "設定を保存中..."
@@ -4834,6 +4868,7 @@ translations:
   Sensor Response: センサー応答
   Sensor Source: センサーソース
   Sensor Temperature: センサー温度
+  Sensor fault: 'センサー異常'
   Sensor mismatch — check extruder and CFS sensors: センサーの不一致です。エクストルーダーと CFS のセンサーを確認してください
   Sensor to Nozzle: 'センサーからノズルまで'
   Sensors: センサー
@@ -5120,6 +5155,7 @@ translations:
   Starting...: 開始中...
   Starts after the current print: 現在の印刷が終わったら開始します
   Starts automatically: '自動で開始'
+  Starts drying on its own when the box gets humid: 'ボックスが湿ると自動で乾燥を開始します'
   Startup Brightness: 起動時の明るさ
   Startup, auto-control, and macro devices: 起動、自動制御、マクロデバイス
   State: 状態
@@ -5127,6 +5163,7 @@ translations:
   Station: 'ステーション'
   Station Clock: '駅の時計'
   Status: ステータス
+  Status for companion displays: 'コンパニオンディスプレイ用のステータス'
   Status icons: ステータスアイコン
   Stay at the printer.: プリンターのそばにいてください。
   Stays on MPC: MPC のまま
@@ -5190,6 +5227,7 @@ translations:
   Stow: 格納
   Straighten the PTFE tube for that slot and read the tag again.: そのスロットの PTFE チューブをまっすぐにして、タグをもう一度読み取ってください。
   'Stretched thin: pull a little colder. Snapped: pull a little warmer. The pull temperature is on the setup step.': "細く伸びた場合: 少し低い温度で引いてください。切れた場合: 少し高い温度で引いてください。引く温度は設定ステップにあります。"
+  Strip {} of {}: ストリップ {} / {}
   Subnet mask: 'サブネットマスク'
   Subtle: サトル
   Success: 成功
@@ -5408,6 +5446,7 @@ translations:
   The bed is too far out of level for automatic compensation.: 'ベッドの傾きが大きすぎて自動補正できません。'
   The bed is too small for settling laps.: 'ベッドが小さすぎて、なじませ周回ができません。'
   The bed heater. Set its temperature and watch its graph on the bed temperature screen.: 'ベッドヒーター。温度の設定とグラフの確認はベッド温度画面で行えます。'
+  The bed is too small for the test strips, or its size is unknown.: ベッドがテストストリップには小さすぎるか、サイズが不明です。
   The bed is too small for the test tower, or its size is unknown.: ベッドがテストタワーには小さすぎるか、サイズが不明です。
   The bed mesh profile '{1}' was never saved on this printer.: ベッドメッシュのプロファイル '{1}' はこのプリンターに保存されていません。
   The bed no longer matches the saved mesh: ベッドが保存されたメッシュと一致しません
@@ -5440,6 +5479,8 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : 変更は Klipper の再起動後に反映されます。Klipperファームウェアを再起動します。実行中の操作は中断されます。
   'The change was not applied: the current settings could not be saved for a revert.': '変更は適用されませんでした: 復元用に現在の設定を保存できませんでした。'
+  ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
+  : 'コーチは各ストリップの開始時にプリンターが送るメッセージを待ちますが、このプリンターの設定はそれを送るモジュールを読み込んでいません。printer.cfg にこの行を追加し、Klipperを再起動してからもう一度お試しください: [respond]'
   The colors this head was printed in: 'このツールヘッドを印刷した色'
   The colors this unit was printed in: 'このユニットを印刷した色'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
@@ -5461,6 +5502,9 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': '{1} のドライバーがモーター配線のショートを検出しました: モーターケーブル、コネクター、モーターの損傷、またはドライバーの故障です。'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'ボードの動作中に {1} のドライバーのモーター電源が低下またはリセットされました: モーター電源がオフ、緊急停止リレーが開いている、または電源コネクターが緩んでいます。'
+  The dryer did not take the command.: 'ドライヤーがコマンドを受け付けませんでした。'
+  The dryer is no longer reported by the printer.: 'このドライヤーはプリンターから報告されなくなりました。'
+  'The dryer is not answering. Set up ff-vds: {}': 'ドライヤーが応答しません。ff-vds を設定してください: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : 正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。
@@ -5567,6 +5611,7 @@ translations:
   The loaded slot is not known yet: "装填済みのスロットはまだ不明です"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : 装填中のスプールは {} ですが、このファイルは {} 用にスライスされています。充填材入りフィラメントはフローレートが低くなり、硬化ノズルが必要です。
+  'The lowest strip you can pick: the one before you backed off.': '選べる最も低いストリップ: 戻す前のストリップです。'
   ? The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.
   : 実行中にマクロが失敗しました。スライサーが渡していないパラメーターや、プリンターにないオブジェクトを使うと、マクロはこのように失敗することがよくあります。
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
@@ -5619,7 +5664,9 @@ translations:
   The print already moved to another toolhead: '印刷はすでに別のツールヘッドに移っています'
   The print can no longer resume from here: 'ここからは印刷を再開できなくなりました'
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
+  The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
+  The print is canceled and you judge the strips printed so far.: 印刷をキャンセルし、ここまで印刷されたストリップを判定します。
   The print is canceled and you judge what has printed so far.: "印刷はキャンセルされ、ここまでに印刷された部分で判断します。"
   The print is canceled and you pick the best band from what has printed so far.: 印刷をキャンセルし、ここまで印刷された中から最適な区間を選びます。
   The print is no longer paused: '印刷はもう一時停止していません'
@@ -5659,6 +5706,8 @@ translations:
   The printer finishes this measurement on its own.: 'この測定はプリンターが最後まで行います。'
   The printer halted this print and cannot resume it. Restart from the beginning?: プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: プリンターが変更を確認していません。ノズルが低すぎる場合は非常停止を使ってください。
+  The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: プリンターがまだZオフセットを報告していないため、コーチは開始位置を決められません。接続後にもう一度お試しください。
   The printer has not reported its axis limits yet.: 'プリンターがまだ軸の範囲を報告していません。'
   The printer has not reported its maximum velocity yet.: 'プリンターがまだ最大速度を報告していません。'
   The printer has not reported whether Auto-Replenish is on: 'プリンターは自動補充がオンかどうかを報告していません'
@@ -5737,6 +5786,7 @@ translations:
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "残りのステップは実行されません。プリンターは実行中のコマンドを先に終え、それまでヒーターはオンのままです。"
   The requested position is outside the printer's bounds: '指定された位置はプリンターの可動範囲外です'
+  The rest of the strips print at the start height.: 残りのストリップは開始の高さで印刷します。
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "結果は失われました。保存前に Klipper が再起動しました。もう一度キャリブレーションを実行してください。"
   The results say why.: "理由は結果に表示されます。"
   The right RFID reader in this CFS unit may need service: この CFS ユニットの右側 RFID リーダーは修理が必要な可能性があります
@@ -5851,6 +5901,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'プリンターの状態がまだわかりません。印刷中の可能性があります。'
   The probe was used before the printer was homed.: プリンターのホーミング前にプローブが使用されました。
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'キューはこの .3mf のデフォルトのプレートを印刷します。このプレートはここから印刷してください。'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'このドライヤーを制御するプラグインが停止しました。実行中のサイクルはドライヤー側で続行されます。'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'オフにした印刷前の手順はこの .3mf に適用できません。印刷するにはオンに戻してください。'
   Filament Mapping at print start: '印刷開始時のフィラメントマッピング'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'フィラメントのマッピングはこの .3mf を書き換えられません。マッピングせずに印刷してください。'
@@ -5860,6 +5911,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'この CFS ファームウェアには外部スプール用スロットがありません'
   This Happy Hare system does not support bypass mode: 'この Happy Hare システムはバイパスモードに対応していません'
   Needs a newer Moonraker to hold uploads.: "アップロードを保留するには新しいMoonrakerが必要です。"
+  This also stops the running cycle.: '実行中のサイクルも停止します。'
   This applies now. Klipper's extrusion limit follows at its next restart.: "すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"
   This button controls: このボタンの制御対象
   This calibration cannot run on this printer.: "このキャリブレーションはこのプリンターでは実行できません。"
@@ -5920,6 +5972,8 @@ translations:
   This may take up to 30 seconds: 最大30秒かかる場合があります
   Needs file analysis, which isn't running.: "ファイル解析が必要ですが、実行されていません。"
   This nozzle size can't be changed here: "このノズルサイズはここでは変更できません"
+  This one is best: これが一番良い
+  'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': この作業には立ち会いが必要です。プリンターのそばで各ストリップの印刷を見守り、低すぎるものがあればすぐに戻してください。
   This pass will: 'このパスで行うこと'
   This plugin asks for no special permissions.: 'このプラグインは特別な権限を要求しません。'
   This plugin lets HelixScreen control print start options like bed mesh and QGL.: 'このプラグインにより、HelixScreen がベッドメッシュや QGL などの印刷開始オプションを制御できます。'
@@ -5942,6 +5996,7 @@ translations:
   This printer has no such toolhead: "このプリンターにそのツールヘッドはありません"
   This printer has no timezone, so its clock reads UTC. Pick yours.: "このプリンターにはタイムゾーンがないため、時計は UTC を表示しています。お住まいの地域を選んでください。"
   'This printer has no {} command, so the Z-offset cannot be saved.': 'このプリンターには {} コマンドがないため、Zオフセットを保存できません。'
+  'This printer keeps the Z offset on its own: nothing to save.': 'このプリンターはZオフセットを自身で保持します: 保存は不要です。'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : このプリンターは {} のようです（信頼度 {}%）が、{} として設定されています。誤ったタイプでは不正確な印刷前オプションとプリセットが適用されます。
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
@@ -5949,6 +6004,7 @@ translations:
   "This printer's INDX macros are missing: {}": "このプリンターのINDXマクロに不足があります: {}"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'このプリンターのMoonrakerがAPIキーを拒否しました。設定 > 接続 でキーを確認してください。'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'このプリンターのMoonrakerはログインを要求しています。設定 > 接続 でAPIキーを追加してください。'
+  This printer's Z limits leave no room for the test strips.: このプリンターのZ範囲ではテストストリップを印刷する余地がありません。
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: 'このプリンターの加速度センサーは {0:.0f} Hz までしか測定できないため、それより速いリップルは表示されません。'
   This printer's firmware has its own power-loss recovery.: "このプリンターのファームウェアには独自の停電からの復帰機能があります。"
   This printer's firmware offers updates by itself when one is available.: 'このプリンターのファームウェアは、更新があるときに自ら更新を提示します。'
@@ -5979,6 +6035,7 @@ translations:
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
+  This strip did not print.: このストリップは印刷されませんでした。
   This system does not support bypass mode: 'このシステムはバイパスモードに対応していません'
   This theme: このテーマ
   'This tool has no number with a T command: assign it one first': 'このツールには T コマンドの番号がありません: 先に番号を割り当ててください'
@@ -6075,8 +6132,12 @@ translations:
   Toggle this tool's toolhead LED: "このツールのツールヘッドLEDを切り替え"
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
+  Too high: 高すぎ
+  'Too high: lines not sticking': '高すぎ: 線が定着しない'
   Too humid: 湿度が高すぎます
   Too little: "少なすぎ"
+  Too low: 低すぎ
+  'Too low: scraped, see-through': '低すぎ: 削れている、透ける'
   ? "Too many wrong PINs.\nTry again in {}"
   : "PIN の誤りが多すぎます。\n{} 後に再試行してください"
   Too much: "多すぎ"
@@ -6157,6 +6218,8 @@ translations:
   Try again: '再試行'
   Try again in a moment.: 'しばらくしてから再試行してください。'
   Try again. If it keeps happening, reseat the accelerometer cable.: もう一度お試しください。繰り返し起きる場合は、加速度センサーのケーブルを差し直してください。
+  Try higher: 高めで試す
+  Try lower: 低めで試す
   Try the operation again. If it persists, check for mechanical issues.: もう一度お試しください。解決しない場合は機械的な問題がないか確認してください。
   Try the setting again, and restart the printer if it keeps failing.: 'もう一度設定し、失敗が続く場合はプリンターを再起動してください。'
   Try {0} mm/s: '{0} mm/s を試す'
@@ -6184,6 +6247,8 @@ translations:
   Turn On Toolhead LED: "ツールヘッドLEDを点灯"
   Turn it off in the slicer: "スライサーでオフにする"
   Turn it on: 'オンにする'
+  Turn off: 'オフにする'
+  'Turn off Keep dry?': '乾燥維持をオフにしますか？'
   Turn off arc fitting in the slicer and slice the file again.: スライサーで円弧フィッティングをオフにして、ファイルをスライスし直してください。
   Turn off arc fitting in the slicer, then slice the file again.: 'スライサーでアークフィッティングをオフにしてから、ファイルを再スライスしてください。'
   Turn off bed check: 'ベッドチェックをオフにする'
@@ -6566,6 +6631,7 @@ translations:
   'Yes': はい
   You are needed for the first {} min: 最初の{}分は操作が必要です
   You are needed for the first {} min, then it runs on its own: 最初の{}分は操作が必要で、その後は自動で進みます
+  'You backed off while this strip printed: it is the too-low one. Pick from the strips before it.': 'このストリップの印刷中に戻しました: これが低すぎるものです。それより前のストリップから選んでください。'
   You can skip this and calibrate later in Settings.: スキップして後で設定でキャリブレーションできます。
   You have unsaved changes. Discard them?: 保存されていない変更があります。破棄しますか？
   You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: '前側の各ベルトを弾くと、加速度センサーがその音を拾います。張りが揃ったベルトは同じ音程で鳴ります。'
@@ -6578,6 +6644,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。'
   Your files: 'あなたのファイル'
+  Your first layer today: 今日の1層目
   Your icons: 'あなたのアイコン'
   Your print keeps running.: '印刷は続行されます。'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: '印刷開始または終了マクロもLEDを設定しています。マクロと自動LED制御が互いに上書きする可能性があります。'
@@ -6619,6 +6686,7 @@ translations:
   Z offset by material: "素材別 Z-Offset"
   "Z offset found": "Zオフセットを検出しました"
   Z offset not set: 'Zオフセット未設定'
+  Z offset now: 現在のZオフセット
   Z probes for bed leveling and mesh generation: ベッドレベリングとメッシュ生成用 Z プローブ
   Z tilt: Zチルト
   Z {:.2f} mm: Z {:.2f} mm
@@ -6868,6 +6936,7 @@ translations:
   waiting for the printer: "プリンター待ち"
   was {:.0f}%: '以前は {:.0f}%'
   was {}: "変更前 {}"
+  watch each strip, then judge: 各ストリップを見守り、判定します
   what you turned: "回した量"
   within one bin: "1ビン以内"
   wpa_supplicant is not running. WiFi features unavailable.: wpa_supplicant が動作していません。WiFi 機能は利用できません。
@@ -7055,6 +7124,7 @@ translations:
   '{} steps · about {} min': '{}ステップ · 約{}分'
   '{} steps · {} min': '{}ステップ · {}分'
   '{} stopped': "{}を停止しました"
+  '{} is no longer connected. A cycle already running continues on the dryer.': '{} は接続されていません。実行中のサイクルはドライヤー側で続行されます。'
   '{} target set to {}°C': '{} 目標温度を {}°C に設定しました'
   '{} temperature reading failed': '{} の温度を読み取れません'
   '{} things left to confirm': 確認があと{}件

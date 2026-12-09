@@ -104,6 +104,9 @@ struct PrintStartContext {
     std::vector<std::string> filament_materials;
     std::set<int> tools_used;
     std::map<int, int> effective_remap;
+    /// The palette's index is the G-code tool number, so the mappings name
+    /// the file's tools (print_start::palette_numbers_tools()).
+    bool palette_numbers_tools = true;
 
     /// Per-tool grams from the G-code footer, slot-aligned with tool index.
     /// Empty when the slicer emitted no per-tool line - which must read as

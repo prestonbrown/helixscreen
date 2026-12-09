@@ -3,6 +3,7 @@
 #include "camera_config_modal.h"
 
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #if HELIX_HAS_CAMERA
 

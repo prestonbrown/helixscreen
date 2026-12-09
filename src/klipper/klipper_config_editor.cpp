@@ -15,6 +15,7 @@
 #include "moonraker_error.h"
 #include "notice.h"
 #include "platform_info.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "src/api/moonraker_gcode_guards.h"
 

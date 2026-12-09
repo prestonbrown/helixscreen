@@ -122,11 +122,20 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
 
     // The renderer and the top overlay are process-wide; set here so the session
     // and hang events show every field they can carry, and forgotten at the end.
-    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)");
+    // The session event is sent before a first 3D preview, so it carries the identity
+    // the previous run stored; the hang and performance events carry this run's.
+    helix::telemetry_context::GlRenderer prior;
+    prior.name = "llvmpipe";
+    prior.software = true;
+    prior.driver = "LLVM 15.0.6";
+    prior.version = "OpenGL ES 3.2 Mesa 22.3.6";
+    helix::telemetry_context::seed_persisted_gl_renderer(prior);
     helix::telemetry_context::set_top_overlay("print_file_detail");
 
     tm.record_session();
     collect();
+    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)",
+                                              "OpenGL ES 3.2 Mesa 22.3.6");
     helix::PrintOutcomeDetail outcome_detail;
     outcome_detail.progress_pct = 42;
     outcome_detail.cancel_origin = "in_app";
@@ -242,6 +251,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     collect();
 
     helix::telemetry_context::set_gl_renderer(nullptr);
+    helix::telemetry_context::seed_persisted_gl_renderer({});
     helix::telemetry_context::set_top_overlay("");
     return by_name;
 }

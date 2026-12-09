@@ -13,6 +13,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "test_helpers/printer_state_test_access.h"
 

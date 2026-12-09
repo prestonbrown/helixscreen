@@ -9,6 +9,10 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/debug_bundle_collector.h"
 

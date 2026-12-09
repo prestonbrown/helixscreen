@@ -11,6 +11,8 @@
 #include "filament_mapper.h"
 #include "helix_plugin_features.h"
 #include "moonraker_job_api.h"
+#include "print_start_checks.h"
+#include "print_start_inputs.h"
 #include "print_start_params.h"
 #include "printer_discovery.h"
 
@@ -202,4 +204,22 @@ TEST_CASE("the start request names a plate only for a printer-started .3mf plate
     route.kind = helix::print_3mf::RouteKind::ExtractPlate;
     CHECK(start_request_params(route, {{"tools", "1"}}) == PrintStartParams{{"tools", "1"}});
     CHECK(start_request_params({}, {}).empty());
+}
+
+TEST_CASE("a .3mf's palette numbers its tools only when it came from the archive",
+          "[print_start_params]") {
+    CHECK(palette_numbers_tools("cube.gcode", false));
+    CHECK_FALSE(palette_numbers_tools("sub/Card.gcode.3mf", false));
+    CHECK(palette_numbers_tools("sub/Card.gcode.3mf", true));
+
+    // A queued or reprinted start reads the printer's metadata palette.
+    helix::FileStartFacts facts;
+    facts.filename = "Card.gcode.3mf";
+    helix::PrintStartContext ctx;
+    helix::fill_file_context(ctx, facts);
+    CHECK_FALSE(ctx.palette_numbers_tools);
+    facts.filename = "cube.gcode";
+    helix::PrintStartContext gcode_ctx;
+    helix::fill_file_context(gcode_ctx, facts);
+    CHECK(gcode_ctx.palette_numbers_tools);
 }

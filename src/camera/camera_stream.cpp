@@ -4,6 +4,7 @@
 
 #include "helix_thread.h"
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #if HELIX_HAS_CAMERA
 

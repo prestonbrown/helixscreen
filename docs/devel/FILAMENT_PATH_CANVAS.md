@@ -708,11 +708,44 @@ them through `draw_offpage_chips()` just after the hub box.
 ## A lane row that scrolls
 
 A unit view's row of loose spools (no drawn unit around them: tool changers, the INDX)
-keeps its lanes at least `kAmsUsableSpoolPx` apart (`include/ui_ams_slot_layout.h`). More
-lanes than fit at that pitch stand at it from the left, and `AmsSlotLayout::content_width`
-is the row's width: `ams_detail_create_slots()` gives the slot grid and the layers over it
-(labels, tray, badges) that width, and `slot_container` (`ams_unit_detail.xml`) scrolls it
-sideways. A row that fits leaves `slot_container` nothing to scroll.
+stands in one row while one row holds every spool at full size: the view scale's spool, no
+larger than a row of four leaves each, nor smaller than the theme's
+(`loose_staggered_row()` in `ui_ams_detail_labels.cpp`). Past that it staggers into two rows
+(`calculate_ams_staggered_spool_row()`, `include/ui_ams_slot_layout.h`;
+`AmsSlotLayout::spool_rows`): even lanes in front, odd lanes behind
+(`helix::ui::ams_slot_back_row()`). Each slot is two pitches wide and overlaps each neighbour by
+one, so the lanes stand a pitch apart in tool order and each back lane midway between the two
+front lanes either side. Two pitches hold a front spool and a back lane's tube, a box's gap
+from the spools either side, so the spools grow toward full size only as far as that room
+allows. `ams_detail_create_slots()` stands the front slots a back slot's height lower and keeps
+each label in its own slot over its spool and no wider. Every spool takes a tap where it is
+drawn, and a back lane's tube where it passes the front row takes its own lane's: the front
+slots give up their edges beside their spools, and each back slot takes the strip under it
+(`AmsSlotHitBand::tube_drop`, `helix::ui::ams_slot_takes_tap()`), as a tube tap on the canvas
+below does. The linked-lanes bracket over the row drops each lane's tick to its own slot's
+top, a front lane's between two back spools (`anchor_loose_lanes()`,
+`helix::ui::endless_spool_arrows_set_lane_anchors()`), measured from the row so the ticks follow
+it as the panel lays it out and scrolls.
+
+The canvas reads each lane's spool where the grid stands it: `ams_detail_sync_lane_entry()`
+measures every spool's flange, the lanes enter at the lowest, and each back lane's
+`lane_entry_rise` is how much higher its own spool stands. `plan_parallel()` runs that rise
+straight down between the front spools before the lane's usual run to its head, and the
+overlay canvas's overhang grows by the highest rise (`layered_overhang()`), so the back tubes
+draw over the front row without the widget's tap area reaching it. The heads stay one row in
+tool order, each at least its width and gap from the next and no closer than its tool tag needs
+to stand a gap clear of the next tag (`tool_badge_row_step()`, read by `head_step()`); where
+that is wider than the lanes' pitch (nine tools at 480x272) they spread and the tubes lean out
+to them below the front row.
+
+One rule decides whether the two rows fit: every spool at least `kAmsUsableSpoolPx` and every
+head a `tool_badge_row_step()` from the next across the row's width (ten tools at 800x480, nine
+at 480x272). Where either fails, the lanes stand far enough apart for both, never closer than a
+usable spool, so each head stands under its own lane, and they start at the left, as a row
+that never staggers (no view scale) does. `AmsSlotLayout::content_width` is then the row's width: `ams_detail_create_slots()` gives the slot
+grid and the layers over it (labels, tray, badges) that width, and `slot_container`
+(`ams_unit_detail.xml`) scrolls it sideways. A row that fits leaves `slot_container` nothing
+to scroll.
 
 The canvas stays the width of its container; only its layout runs wider.
 `compute_base_geometry()` asks `lane_row_overflow()` how far the row runs past its container
@@ -773,6 +806,7 @@ use the LVGL test fixture.
 | `tests/unit/test_system_path_plan.cpp` | `[system_path]` | The overview's plan: continuous unit routes, hub bands in all four states, dumb hubs, idle trunk, bypass merge, toolchanger routes, hub boxes only at junctions (`nozzle_feed()`), and on the mock rigs at 800x480 and 480x272 no two routes crossing or closer than a haloed tube (`[route_spacing]`) |
 | `tests/unit/test_filament_path_canvas.cpp` | `[canvas][hit_test]`, `[filament-path][canvas]` | Hit-rect tests (hub box dead-center / argument order), SIZE_CHANGED handler |
 | `tests/unit/test_filament_path_parallel_tap.cpp` | `[filament-path][hit_test][toolhead_tap]` | A rendered PARALLEL canvas: a head tap reaches the toolhead callback (the slot callback when none is set), a tube tap the slot callback |
+| `tests/unit/test_ams_detail_tray_layout.cpp` | `[stagger_spools]` | A tool changer's loose row: one row up to four at 800x480, two staggered rows past that, nothing scrolling up to nine; each lane under its spool a pitch from the next, each tube from its own flange to its own head, back tubes a haloed tube and a box gap clear of the front spools, badges and labels, every spool tappable where drawn and every back tube's tap reaching its own lane, the linked-lanes bracket's ticks down to each lane's own slot (`test_ams_tray_projection.cpp`: the layout decision and the tube strip alone) |
 | `tests/unit/test_ams_panel_toolhead_tap.cpp` | `[ams][path][hit_test]`, `[ams][path][toolhead_tap]` | `parallel_tap_at()` (glyph edges, tube above the glyph and sensor row, between columns, nearest column on overlap); the AMS panel's head tap asks or mounts, the mounted head opens the slot menu, busy is ignored, printing and spools on the bed refuse |
 
 ```bash

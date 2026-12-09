@@ -29,6 +29,7 @@
 #include "overlay_class.h"
 #include "page_scroll_auto_inject.h"
 #include "platform_capabilities.h"
+#include "printer_network_state.h"
 #include "printer_state.h" // For KlippyState enum
 #include "sound_manager.h"
 #include "system/crash_handler.h"

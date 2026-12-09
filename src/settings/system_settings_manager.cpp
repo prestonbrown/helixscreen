@@ -11,6 +11,7 @@
 #include "locale_formats.h"
 #include "logging_init.h"
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"

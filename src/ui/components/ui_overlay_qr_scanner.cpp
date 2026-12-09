@@ -18,6 +18,8 @@
 #include "display_settings_manager.h"
 #include "helix_thread.h"
 #include "i_moonraker_api.h"
+#include "printer_capabilities_state.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "sound_manager.h"
 #include "ui/ui_widget_helpers.h"

@@ -17,6 +17,7 @@
 #include "filament_slot_override_store.h"
 #include "lane_apply.h"
 #include "lane_source_store.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "test_helpers/armed_timers.h"
 #include "test_helpers/process_async_timers.h"

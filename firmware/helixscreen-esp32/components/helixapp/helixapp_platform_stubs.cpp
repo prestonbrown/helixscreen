@@ -18,7 +18,9 @@
 // The real src/app_globals.cpp is the Linux app-lifecycle hub (includes
 // <SDL.h>, MoonrakerAPI wiring, signal handling). The slice needs only the
 // PrinterState singleton accessor; definition copied from its pattern.
-// ~13KB: PSRAM keeps it out of internal DRAM. App state, constructed on first
+// PSRAM keeps it out of internal DRAM; the domain components it owns are
+// heap-allocated, and malloc places them in PSRAM too
+// (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0). App state, constructed on first
 // call, never touched by DMA or an ISR.
 helix::PrinterState& get_printer_state() {
     static HELIX_PSRAM_BSS helix::PrinterState instance;

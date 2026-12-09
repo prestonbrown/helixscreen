@@ -25,6 +25,7 @@
 #include "../../include/printer_state.h"
 #include "../lvgl_test_fixture.h"
 #include "hv/EventLoopThread.h"
+#include "printer_network_state.h"
 
 #include <atomic>
 #include <memory>

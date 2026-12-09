@@ -30,6 +30,7 @@
 #include "moonraker_auth.h"
 #include "moonraker_auth_http.h"
 #include "moonraker_status_notification.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/telemetry_manager.h"
 #include "translation_loader.h"
@@ -127,17 +128,19 @@ void MoonrakerClient::start_health_timer() {
             return;
         }
 
-        on_health_tick();
+        on_health_tick(std::chrono::steady_clock::now());
     });
     spdlog::debug("[Moonraker Client] Health check timer started ({}ms interval)",
                   kHealthCheckIntervalMs);
 }
 
-void MoonrakerClient::on_health_tick() {
+void MoonrakerClient::on_health_tick(std::chrono::steady_clock::time_point now) {
     // Check pending request timeouts
     process_timeouts();
 
     poll_klippy_state();
+
+    discovery_.restart_if_stalled(now, discovery_stall_limit());
 
     // Check for stalled reconnection
     ConnectionState state = connection_state_.load();
@@ -317,6 +320,7 @@ void MoonrakerClient::set_last_url(const std::string& url) {
 
 void MoonrakerClient::set_connection_state(ConnectionState new_state) {
     ConnectionState old_state = connection_state_.exchange(new_state);
+    helix::telemetry_context::conn_state.publish(static_cast<int>(new_state));
 
     if (old_state != new_state) {
         const char* state_names[] = {"DISCONNECTED", "CONNECTING", "CONNECTED", "RECONNECTING",
@@ -720,14 +724,14 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
         }
 
         // Route responses with request IDs through the tracker
-        if (j.contains("id")) {
+        if (helix::json_util::has_member(j, "id")) {
             tracker_.route_response(
                 j, [this](const MoonrakerEvent& evt) { emit_event(evt); },
                 []() { return AbortManager::instance().is_handling_shutdown(); });
         }
 
         // Handle notifications (no request ID)
-        if (j.contains("method")) {
+        if (helix::json_util::has_member(j, "method")) {
             // Validate 'method' field type
             if (!j["method"].is_string()) {
                 LOG_ERROR_INTERNAL("[Moonraker Client] Invalid 'method' type in notification: {}",
@@ -762,7 +766,7 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             } // Release lock
 
             // Parse bed mesh updates before invoking user callbacks
-            if (method == "notify_status_update" && j.contains("params") &&
+            if (method == "notify_status_update" && helix::json_util::has_member(j, "params") &&
                 j["params"].is_array() && !j["params"].empty()) {
                 const json& params = j["params"][0];
                 if (const json* bed_mesh = helix::json_util::find_object(params, "bed_mesh")) {
@@ -871,6 +875,7 @@ void MoonrakerClient::on_ws_close() {
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.
         snapshot_freshness_.stop();
+        discovery_.end_pass();
 
         if (was_connected_) {
             spdlog::warn("[Moonraker Client] WebSocket connection closed");
@@ -1150,7 +1155,7 @@ void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapsh
 
     spdlog::trace(
         "[Moonraker Client] Dispatched status update to {} callbacks (has print_stats: {})",
-        callbacks_copy.size(), status.contains("print_stats"));
+        callbacks_copy.size(), helix::json_util::has_member(status, "print_stats"));
 }
 
 void MoonrakerClient::register_method_callback(const std::string& method,
@@ -1318,13 +1323,10 @@ TemperatureStore MoonrakerClient::parse_temperature_store(const json& result) {
 
     // Each entry is a sensor name → {temperatures:[], targets:[], powers:[]}.
     // Any array may be absent (a temperature_sensor has no targets/powers).
-    for (const auto& [key, series_json_binding] : result.items()) {
-        if (!series_json_binding.is_object()) {
-            continue;
+    json_util::for_each_member(result, [&](const std::string& key, const json& series_json) {
+        if (!series_json.is_object()) {
+            return;
         }
-        // Alias the structured binding to a real local; C++17 forbids capturing
-        // a structured binding directly in a lambda (allowed only from C++20).
-        const json& series_json = series_json_binding;
         TemperatureStoreSeries series;
         auto load_array = [&series_json](const char* field, std::vector<float>& out) {
             if (const json* found = json_util::find_array(series_json, field)) {
@@ -1341,7 +1343,7 @@ TemperatureStore MoonrakerClient::parse_temperature_store(const json& result) {
         load_array("targets", series.targets);
         load_array("powers", series.powers);
         store.emplace(key, std::move(series));
-    }
+    });
 
     return store;
 }

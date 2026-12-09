@@ -3,7 +3,10 @@
 
 #include "ui_filament_motion_glyph.h"
 
+#include "ui_filament_path_canvas.h"
+#include "ui_settings_toolhead.h"
 #include "ui_toolhead_badge.h"
+#include "ui_utils.h"
 
 #include "ams_types.h"
 #include "display_settings_manager.h"
@@ -127,6 +130,24 @@ void draw_cb(lv_event_t* e) {
                        chevron_color, opa);
 }
 
+// A hold on the head opens the Colors row of the active tool's head, the one the glyph draws.
+// A hold that opens it is not also a press on the glyph's parent.
+void long_press_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!indev)
+        return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
+    lv_area_t box;
+    lv_obj_get_content_coords(obj, &box);
+    const ToolheadStyle style = SettingsManager::instance().get_effective_toolhead_style();
+    const MotionGlyphLayout L = filament_motion_glyph_layout(style, box);
+    if (toolhead_hit(style, point, L.head_x, L.nozzle_y, L.scale, kToolheadTapMarginPx) &&
+        helix::settings::open_head_colors(""))
+        end_press(e);
+}
+
 void delete_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     lv_anim_delete(obj, phase_anim_cb);
@@ -149,11 +170,12 @@ void* xml_create(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_t* obj = lv_obj_create(parent);
     lv_obj_remove_style_all(obj);
     lv_obj_set_scrollable(obj, false);
-    lv_obj_set_clickable(obj, false);
+    lv_obj_set_clickable(obj, true); // takes the hold on its head
     lv_obj_set_user_data(obj, new GlyphData{});
 
     // DECLARATIVE_OK: a custom widget's own draw and teardown hooks.
     lv_obj_add_event_cb(obj, draw_cb, LV_EVENT_DRAW_MAIN, nullptr);
+    lv_obj_add_event_cb(obj, long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_add_event_cb(obj, delete_cb, LV_EVENT_DELETE, nullptr);
     return obj;
 }

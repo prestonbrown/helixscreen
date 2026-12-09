@@ -50,6 +50,8 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "print_lifecycle_state.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

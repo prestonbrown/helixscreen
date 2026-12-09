@@ -9,6 +9,9 @@ struct SubjectInitializerTestAccess {
     static void init_core_subjects(SubjectInitializer& si) {
         si.init_core_subjects();
     }
+    static void init_core_and_state(SubjectInitializer& si) {
+        si.init_core_and_state();
+    }
     static void init_temperature_control(SubjectInitializer& si, helix::IMoonrakerAPI* api) {
         si.init_temperature_control(api);
     }

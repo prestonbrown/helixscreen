@@ -44,6 +44,8 @@
 #include "label_printer_settings.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "spool_assign.h"
 #include "spool_remaining_format.h"
 #include "spoolman_manager.h"

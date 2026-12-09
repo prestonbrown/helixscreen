@@ -1521,6 +1521,9 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     if ((r = gcode_u1_purifier(g))) {
         return *r;
     }
+    if ((r = gcode_ff_vds(g))) {
+        return *r;
+    }
 
     // Heater and pin targets: the first match wins.
     if (has_token(g, "SET_HEATER_TEMPERATURE")) {

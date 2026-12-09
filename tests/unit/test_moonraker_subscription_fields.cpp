@@ -1066,3 +1066,24 @@ TEST_CASE("Subscription: layer-pause state macro subscribed only with the macros
         REQUIRE(subs["gcode_macro SET_PRINT_STATS_INFO"].size() == 2);
     }
 }
+
+TEST_CASE("Subscription: a printer with a native standalone dryer subscribes its field list",
+          "[moonraker][subscription][standalone_dryer]") {
+    SECTION("absent without the object") {
+        DiscoveryFixture fx;
+        fx.add("extruder");
+        REQUIRE_FALSE(fx.build().contains("ff_vds"));
+    }
+
+    SECTION("the status fields the registry reads, and none of the per-poll ones") {
+        DiscoveryFixture fx;
+        fx.add("ff_vds");
+        const json subs = fx.build();
+        for (const char* field : {"connected", "error", "bootloader", "comm_fault", "max_temp",
+                                  "max_minutes", "config", "chamber_a", "chamber_b"}) {
+            INFO(field);
+            REQUIRE(has_field(subs, "ff_vds", field));
+        }
+        REQUIRE(subs["ff_vds"].size() == 9);
+    }
+}

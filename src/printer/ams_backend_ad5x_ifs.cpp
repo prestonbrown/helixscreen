@@ -33,7 +33,9 @@
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h"
 #include "print_start_params.h"
+#include "printer_calibration_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "temperature_rules.h"
@@ -693,7 +695,7 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
         // During a purge, ifs_motion_sensor activity means filament is still
         // moving — the purge is progressing, not stalled. Reset the timeout
         // clock so a long-but-healthy purge isn't falsely failed; the PURGING
-        // budget then measures time since the last motion (#1065 Bug 2).
+        // budget then measures time since the last motion (#1065).
         if (system_info_.action == AmsAction::PURGING && detected) {
             action_start_time_ = std::chrono::steady_clock::now();
         }
@@ -5454,7 +5456,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // after ejecting cold lane 1 while lane 2 stayed seated at the head.
             // Adopting that as the seated channel moves "seated" onto an empty lane
             // and reclassifies the genuinely-seated lane as a cold eject, grinding
-            // its un-cut filament (#1065 Bug 3). The same IFS_STATUS frame carries
+            // its un-cut filament (#1065). The same IFS_STATUS frame carries
             // the silk-sensor Ports presence, so reject a non-zero Chan that THIS
             // frame shows as an empty lane. Chan==0 (nothing engaged) and frames
             // without a Ports reading apply unchanged — the seated channel only
@@ -5472,7 +5474,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
                 return port_presence_[static_cast<size_t>(slot0)];
             };
 
-            // Eject-stale rejection (#1065 Bug 3) trusts ONLY this frame's Ports
+            // Eject-stale rejection (#1065) trusts ONLY this frame's Ports
             // snapshot — never the last-known port_presence_, which lags and would
             // wrongly reject a freshly-seated Chan on a frame that carried no Ports
             // reading (the plugin path applies Chan without Ports).
@@ -5505,7 +5507,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             // _IFS_REMOVE_CURRENT_PRUTOK unload macro resolves from. It stays put
             // while idle, unlike IFS_STATUS "Chan", which tracks the LAST lane the
             // switching mechanism referenced — including a zmod COLOR-menu slot
-            // SELECTION that moves no filament (#1065 Bug 3: editing lane 3's
+            // SELECTION that moves no filament (#1065: editing lane 3's
             // colour makes Chan=3 while FFMInfo.channel stays 2, and adopting
             // Chan would wrongly move current_slot onto lane 3). So a
             // known FFMInfo.channel is the seated authority and a divergent Chan is
@@ -5714,12 +5716,12 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
                 }
             }
 
-            // Belt-and-suspenders head-loaded derivation (BUG-B). Run it HERE in
+            // Belt-and-suspenders head-loaded derivation. Run it HERE in
             // Phase 1 — after seated_chan_/port_presence_ were updated above but
             // before the slot-state refresh below — so a frame carrying BOTH the
             // IFS_STATUS Chan and the GET_ZCOLOR Extruder summary doesn't first
             // emit a slot update with a stale head_filament_ and only correct it
-            // in Phase 2 (BUG-2, transient spurious LOADED to sync observers).
+            // in Phase 2, which briefly shows a spurious LOADED to sync observers.
             // For a frame with no Extruder summary this is a no-op; the Phase 2
             // call covers GET_ZCOLOR-only frames.
             if (derive_head_loaded_from_summary_locked(result)) {
@@ -5883,7 +5885,7 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             }
         }
 
-        // Head-loaded state from GET_ZCOLOR's "Extruder:" summary (BUG-B). For
+        // Head-loaded state from GET_ZCOLOR's "Extruder:" summary. For
         // frames that also carried IFS_STATUS Chan this already ran in Phase 1
         // (so it is a no-op here); this call covers GET_ZCOLOR-only frames. The
         // C1/C2 presence corroboration lives in the helper.
@@ -5913,7 +5915,7 @@ void AmsBackendAd5xIfs::clear_head_loaded_after_unload_locked() {
 bool AmsBackendAd5xIfs::derive_head_loaded_from_summary_locked(const ZColorSilentResult& result) {
     // Native Z-Mod's head switch/motion sensors don't reliably push under the
     // stock filament_*_sensor sections, so head_filament_ can be unwritten even
-    // with filament at the toolhead (BUG-B, #1065). GET_ZCOLOR's "Extruder: N"
+    // with filament at the toolhead (#1065). GET_ZCOLOR's "Extruder: N"
     // summary is zmod's live at-extruder view and the belt-and-suspenders head
     // signal. Gated on saw_extruder_summary so a frame without the summary line
     // (IFS_STATUS-only, or slot-lines-only) can't act on a coincidentally-absent
@@ -6094,7 +6096,7 @@ void AmsBackendAd5xIfs::parse_adventurer_json(const std::string& content) {
         }
 
         // FFMInfo.channel is the firmware's own record of the seated toolhead lane
-        // (1-based; 0 = none). It is the seated-lane authority (#1065 Bug 3) — see
+        // (1-based; 0 = none). It is the seated-lane authority (#1065) — see
         // the override in apply_zcolor_result, where it beats a dialog-tracked
         // IFS_STATUS Chan. Read it here so a file poll updates the seated lane
         // promptly (and remembers it for the post-reboot floor) without waiting for
@@ -6898,10 +6900,9 @@ void AmsBackendAd5xIfs::check_action_timeout(bool zmod_change_ending) {
 
     // HEATING from cold legitimately takes ~158s (longer for high-temp
     // materials), so it gets a longer dedicated budget. PURGING likewise runs
-    // well past 90s and its clock is reset on motion-sensor activity (#1065
-    // Bug 2). LOADING with swap_expected gets the extended swap budget so the
-    // implicit unload before the load doesn't blow the 90s default. Every
-    // other phase has its clock reset on transition (see
+    // well past 90s and its clock is reset on motion-sensor activity (#1065). LOADING with
+    // swap_expected gets the extended swap budget so the implicit unload before the load doesn't
+    // blow the 90s default. Every other phase has its clock reset on transition (see
     // apply_phase_action_locked) and keeps the short 90s window.
     int limit = kActionTimeoutSeconds;
     if (a == AmsAction::HEATING) {

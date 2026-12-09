@@ -34,7 +34,7 @@ setup() {
     export HELIX_HOME_ROOT="$BATS_TEST_TMPDIR/home"
     export HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/no-proc"
     export _HELIX_KNOWN_INSTALL_DIRS="$BATS_TEST_TMPDIR/opt/helixscreen"
-    export HELIX_TTY_DEVICE=/nonexistent
+    export HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     export HELIX_INSTALL_TTY=0
     export SUDO=""
     mkdir -p "$HELIX_SYSTEMD_UNIT_DIR" "$HELIX_INIT_D_DIR"

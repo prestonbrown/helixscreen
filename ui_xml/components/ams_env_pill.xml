@@ -23,6 +23,8 @@
     <prop name="visible" type="subject" default="ams_env_ind_0_visible"/>
     <prop name="drying_active" type="subject" default="ams_env_ind_0_drying_active"/>
     <prop name="drying_text" type="subject" default="ams_env_ind_0_drying_text"/>
+    <!-- Event callback for a tap; the default opens the environment overlay for the pill's unit. -->
+    <prop name="callback" type="string" default="on_env_indicator_clicked"/>
   </api>
   <view name="ams_env_pill"
         extends="lv_obj" width="content" height="content" style_pad_top="#space_xs" style_pad_bottom="#space_xs"
@@ -32,7 +34,7 @@
         style_radius="#border_radius" hidden="true">
     <style name="styles.press_wash" selector="pressed"/>
     <bind_flag_if_eq subject="$visible" flag="hidden" ref_value="0"/>
-    <event_cb trigger="clicked" callback="on_env_indicator_clicked"/>
+    <event_cb trigger="clicked" callback="$callback"/>
 
     <!-- Temperature: thermometer and reading, or while the unit dries the heat icon
          and the dryer's short status (time left), in the warning color. Each

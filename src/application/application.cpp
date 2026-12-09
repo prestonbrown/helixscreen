@@ -53,6 +53,7 @@
 #include "power_device_state.h"
 #include "print_history_manager.h"
 #include "printer_cache_registry.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
 #include "printer_session.h"
 #include "process_guards.h"

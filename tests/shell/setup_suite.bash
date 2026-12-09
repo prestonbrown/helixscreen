@@ -40,6 +40,21 @@
 HELIX_SANDBOX_COMMANDS="killall pkill pidof reboot shutdown halt poweroff telinit launchctl crontab mount umount diskutil mkfs addr2line systemctl jobpool"
 
 setup_suite() {
+    # bats builds every test's scratch directory under its run directory
+    # (--tempdir, or a new one under TMPDIR). A relative one makes them
+    # relative, and the tests that cd elsewhere or build an install root or
+    # $HOME under them then fail on paths that no longer resolve, or that the
+    # installer refuses as not absolute.
+    case "${BATS_RUN_TMPDIR:-/}" in
+        /*) ;;
+        *)
+            printf 'helix suite: bats is building its scratch directories under a relative path (%s).\n' "$BATS_RUN_TMPDIR"
+            printf '  The tests change directory, so every path under it breaks.\n'
+            printf '  Give --tempdir an absolute path, or set TMPDIR to one (or leave it unset).\n'
+            return 1
+            ;;
+    esac
+
     # The tests in a file share that file's state (a scratch tree, stubs under
     # its build/) and run one at a time. Given -j without
     # --no-parallelize-within-files, bats runs them together, and one test's

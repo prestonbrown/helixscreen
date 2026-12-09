@@ -34,6 +34,7 @@
 #include "print_lifecycle_state.h" // PrintState, job_holds_machine
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h" // get_print_lifecycle_subject: the insert-probe gate
 #include "system/telemetry_manager.h"
 #include "temperature_rules.h"

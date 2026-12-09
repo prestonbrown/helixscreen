@@ -51,6 +51,7 @@
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "remote_screen_settings_manager.h"
 #include "src/ui/panel_widgets/nozzle_layout.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"

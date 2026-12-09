@@ -9,6 +9,7 @@
 #include "webcam_selection.h"
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -111,6 +112,33 @@ class MoonrakerDiscoverySequence {
     [[nodiscard]] bool is_completed() const {
         return discovery_completed_.load();
     }
+
+    /**
+     * @brief Start a pass again when it has stopped moving without a result.
+     *
+     * Every step of a pass either sends the next request or ends the pass (complete,
+     * deferred, failed, socket closed), and every request is answered or timed out
+     * within the request timeout. A pass that has sent nothing for longer than
+     * @p limit is therefore waiting on a reply that was dropped or a step that never
+     * continued, and without a subscription the screen shows nothing live
+     * (prestonbrown/helixscreen#2273). It is started again with the callbacks it was
+     * started with, and the step it was waiting on is logged.
+     *
+     * Each restart doubles the wait before the next one. A pass still stuck after
+     * kMaxStallRestarts restarts fails through the usual error path
+     * (DISCOVERY_FAILED and its on_error). A pass started from outside (connect,
+     * notify_klippy_*, the wizard) begins the count again.
+     *
+     * WebSocket thread (the health tick); safe against start() on any thread.
+     *
+     * @return true when it started a pass again
+     */
+    bool restart_if_stalled(std::chrono::steady_clock::time_point now,
+                            std::chrono::milliseconds limit);
+
+    /// The pass has its result, or its socket closed: nothing is waited on. A close
+    /// ends the pass, and the next connection runs discovery from its open.
+    void end_pass();
 
     /** @brief Clear all cached discovery data (vectors + hardware) */
     void clear_cache();
@@ -231,10 +259,12 @@ class MoonrakerDiscoverySequence {
     /// The identify failed because Moonraker refused the login: every later request would
     /// fail the same way, so discovery stops and the refusal is reported once. False for
     /// any other error, which discovery carries on past.
-    bool stop_for_refused_login(const MoonrakerError& err);
+    bool stop_for_refused_login(uint64_t seq, const MoonrakerError& err);
 
-    /// Hand @p reason to the stored on_error callback, once, and drop on_complete with it.
-    void report_discovery_error(const std::string& reason);
+    /// End pass @p seq and hand @p reason to its on_error, once, dropping on_complete with
+    /// it. A pass started since owns the callbacks and the step marker, so a stale @p seq
+    /// does nothing.
+    void report_discovery_error(uint64_t seq, const std::string& reason);
 
     // The identify reply: a refused login stops discovery, anything else carries on to the
     // Klippy gate.
@@ -350,7 +380,7 @@ class MoonrakerDiscoverySequence {
     // a reply from a superseded pass or a recycled connection before touching anything.
     void on_objects_listed(uint64_t seq, const json& response);
     void on_objects_list_failed(uint64_t seq, const MoonrakerError& err);
-    void report_objects_list_failure(const std::string& reason);
+    void report_objects_list_failure(uint64_t seq, const std::string& reason);
     void query_status_claims(uint64_t seq, const json& claim_query);
     void on_status_claims(uint64_t seq, const json& status);
     void on_server_info(uint64_t seq, const json& info_response);
@@ -428,11 +458,33 @@ class MoonrakerDiscoverySequence {
   private:
     MoonrakerClient& client_;
 
-    // Discovery sequence callbacks (stored once in start(), used by chained methods)
+    // start() runs on the main thread (the wizard) and on the WebSocket thread
+    // (connect, notify_klippy_*, a stall restart), and the chain consumes the callbacks
+    // on the WebSocket thread, so the callbacks and the restart count are held under
+    // pass_mutex_. Callbacks are invoked outside it: one may start discovery again.
+    std::mutex pass_mutex_;
     helix::SharedCallback<void()> on_complete_discovery_;
     helix::SharedCallback<void(const std::string&)> on_error_discovery_;
-    uint64_t discovery_generation_{0};
-    uint64_t discovery_sequence_{0}; // Monotonic counter to invalidate prior discoveries
+    int consecutive_restarts_{0};
+    static constexpr int kMaxStallRestarts = 3;
+    std::atomic<uint64_t> discovery_generation_{0};
+    std::atomic<uint64_t> discovery_sequence_{
+        0}; // Moves on with every pass; older replies are stale
+
+    /// Install a pass's callbacks and take its sequence number. Caller holds pass_mutex_.
+    uint64_t begin_pass_locked(helix::SharedCallback<void()> on_complete,
+                               helix::SharedCallback<void(const std::string&)> on_error);
+    /// Send the first request of pass @p seq. Caller does not hold pass_mutex_.
+    void run_pass(uint64_t seq);
+
+    /// The current pass's progress: the request it is waiting on, and when that was
+    /// sent as a steady_clock tick count (0 = no pass in flight). Written by the steps,
+    /// read by restart_if_stalled().
+    std::atomic<std::chrono::steady_clock::rep> step_sent_at_{0};
+    std::atomic<const char*> step_{""};
+
+    /// The pass has sent @p request and waits on its reply.
+    void mark_step(const char* request);
     /// Bumped by each webcam detection and by clear_cache(): an HTTP worker's probe
     /// result publishes only while it still matches the value it started under.
     /// Shared so the worker can outlive this object.

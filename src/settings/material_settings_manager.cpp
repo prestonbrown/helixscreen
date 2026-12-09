@@ -290,6 +290,7 @@ void MaterialSettingsManager::load_presets_from_config() {
             pf.name = json_util::read_field<std::string>(v, "name").value_or(pf.name);
             pf.nozzle = json_util::read_integer_field(v, "nozzle").value_or(pf.nozzle);
             pf.bed = json_util::read_integer_field(v, "bed").value_or(pf.bed);
+            pf.chamber = json_util::read_integer_field(v, "chamber").value_or(pf.chamber);
             preset_filaments_[i] = pf;
         }
     }
@@ -308,6 +309,8 @@ void MaterialSettingsManager::save_presets_to_config() {
             entry["name"] = pf.name;
             entry["nozzle"] = pf.nozzle;
             entry["bed"] = pf.bed;
+            if (pf.chamber >= 0)
+                entry["chamber"] = pf.chamber;
         }
         arr.push_back(entry);
     }
@@ -353,6 +356,7 @@ void MaterialSettingsManager::set_preset_filament(int index,
     pf.name = ef.name;
     pf.nozzle = ef.nozzle_recommended;
     pf.bed = ef.bed_temp;
+    pf.chamber = ef.chamber_set ? ef.chamber_temp_c : -1;
     preset_filaments_[index] = pf;
     if (!ef.type.empty()) {
         preset_materials_[index] = ef.type; // type kept in lockstep

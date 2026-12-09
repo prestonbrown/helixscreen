@@ -35,6 +35,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_temperature_state.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/ams_state_test_access.h"

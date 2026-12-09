@@ -16,6 +16,8 @@
 #include "app_globals.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"

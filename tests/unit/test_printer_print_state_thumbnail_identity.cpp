@@ -18,6 +18,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <string>

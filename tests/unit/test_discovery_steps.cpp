@@ -30,7 +30,11 @@
 #include "hardware_setup_prompter.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_calibration_state.h"
 #include "printer_detector.h"
+#include "printer_fan_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "thermal_rate_model.h"
 #include "wizard_config_paths.h"
@@ -129,11 +133,12 @@ TEST_CASE("the core discovery steps run in this order", "[discovery_steps]") {
         core.emplace_back(step.name);
     }
     const std::vector<std::string> expected = {
-        "set_hardware",           "zoffset_persistence",    "material_zoffset",
-        "pa_run_recovery",        "temp_graph_seed",        "status_dispatch",
-        "software_versions",      "auto_detect_printer",    "heal_heater_roles",
-        "safety_limits",          "helix_plugin_check",     "job_queue_fetch",
-        "pending_remap_recovery", "timelapse_mode_restore", "settle_light_buttons",
+        "set_hardware",         "zoffset_persistence",    "material_zoffset",
+        "standalone_dryers",    "pa_run_recovery",        "temp_graph_seed",
+        "status_dispatch",      "software_versions",      "auto_detect_printer",
+        "heal_heater_roles",    "safety_limits",          "helix_plugin_check",
+        "job_queue_fetch",      "pending_remap_recovery", "timelapse_mode_restore",
+        "settle_light_buttons",
     };
     CHECK(core == expected);
 }

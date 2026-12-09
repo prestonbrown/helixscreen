@@ -830,6 +830,21 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     /// `result`); a null @p result forgets it, and such a file answers pending.
     void set_mock_file_analysis(const std::string& filename, const json& result);
 
+    /// The mock plugin's companion_status relay, as helix_companion.py keeps it:
+    /// the last status posted, in memory, with when it arrived and was last
+    /// broadcast. @p clock gives seconds on a clock that does not run backward;
+    /// a test replaces it.
+    struct CompanionRelay {
+        json status;
+        double received_s = 0;
+        double broadcast_s = 0;
+        bool broadcast_any = false;
+        std::function<double()> clock;
+    };
+    CompanionRelay& companion_relay() {
+        return companion_relay_;
+    }
+
     /// Test helper: the Moonraker database the server.database.* handlers serve.
     /// Keys are dotted the way Moonraker's are ("a.b" is member b of record a).
     void mock_db_set(const std::string& ns, const std::string& key, const json& value);
@@ -898,6 +913,7 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
   private:
     friend class helix::MoonrakerClientMockTestAccess;
     std::unique_ptr<Impl> impl_;
+    CompanionRelay companion_relay_;
 };
 
 // ============================================================================

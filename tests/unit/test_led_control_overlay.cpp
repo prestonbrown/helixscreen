@@ -29,6 +29,7 @@
 #include "lvgl/src/widgets/label/lv_label_private.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "subject_initializer.h"
 

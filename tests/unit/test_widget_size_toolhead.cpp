@@ -18,6 +18,9 @@
 
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/toolhead_widget_fixtures.h"
+#include "printer_capabilities_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 
 #include "../catch_amalgamated.hpp"

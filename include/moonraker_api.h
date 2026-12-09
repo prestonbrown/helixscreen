@@ -64,8 +64,6 @@
 #include "moonraker_timelapse_api.h"
 #include "moonraker_types.h"
 #include "print_history_data.h"
-#include "printer_discovery.h"
-#include "printer_state.h"
 
 #include <atomic>
 #include <functional>
@@ -75,6 +73,10 @@
 #include <optional>
 #include <thread>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 struct SensorInfo; // Forward declaration for get_sensors()
@@ -607,9 +609,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      *
      * @return Const reference to PrinterDiscovery
      */
-    [[nodiscard]] const helix::PrinterDiscovery& hardware() const override {
-        return state_.get_discovery();
-    }
+    [[nodiscard]] const helix::PrinterDiscovery& hardware() const override;
 
     /**
      * @brief Get build volume version subject for change notifications

@@ -12,6 +12,7 @@
 #include "env_knobs.h"
 #include "hv/requests.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "system/child_process.h"

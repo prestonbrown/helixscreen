@@ -12,6 +12,7 @@
 #include "../mocks/mock_websocket_server.h"
 #include "../test_helpers/loopback_http_server.h"
 #include "config.h"
+#include "host_identity.h"
 #include "hv/EventLoopThread.h"
 #include "hv/requests.h"
 #include "moonraker_auth.h"
@@ -20,11 +21,15 @@
 #include "printer_retarget.h"
 #include "utils/network_validation.h"
 
+#include <arpa/inet.h>
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <netinet/in.h>
 #include <string>
+#include <sys/socket.h>
 #include <thread>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -61,6 +66,40 @@ TEST_CASE("moonraker auth: the key goes only to its own printer", "[moonraker-au
 
     set_credential({"printer.lan", 7125, ""});
     CHECK(key_for("printer.lan", 7125).empty());
+}
+
+TEST_CASE("moonraker auth: a printer reached over loopback keeps its key at its saved name",
+          "[moonraker-auth]") {
+    CredentialGuard guard;
+    set_credential({"127.0.0.1", 7125, "k", "Printer.LAN"});
+
+    CHECK(key_for("127.0.0.1", 7125) == "k");
+    CHECK(key_for("printer.lan", 7125) == "k");
+    CHECK(key_for("printer.lan", 7126).empty());
+    CHECK(key_for("other.lan", 7125).empty());
+    CHECK(header_action("printer.lan", 7125, "").action == HeaderAction::Set);
+}
+
+TEST_CASE("moonraker auth: a refused login over loopback goes back to the saved address",
+          "[moonraker-auth]") {
+    const Credential mapped{"127.0.0.1", 7125, "", "192.168.1.5"};
+    CHECK(should_leave_loopback(mapped, LoopbackRefusal::Login, {}));
+    CHECK(should_leave_loopback(mapped, LoopbackRefusal::Login, {"0.0.0.0:7125"}));
+    // Only a connection that was mapped to loopback has a saved address to go back to.
+    CHECK_FALSE(should_leave_loopback({"127.0.0.1", 7125, "", ""}, LoopbackRefusal::Login, {}));
+    CHECK_FALSE(
+        should_leave_loopback({"192.168.1.5", 7125, "", "printer"}, LoopbackRefusal::Login, {}));
+}
+
+TEST_CASE("moonraker auth: a refused connect over loopback goes back only to a LAN-bound Moonraker",
+          "[moonraker-auth]") {
+    const Credential mapped{"127.0.0.1", 7125, "", "192.168.1.5"};
+    CHECK(should_leave_loopback(mapped, LoopbackRefusal::Connect, {"192.168.1.5:7125"}));
+    // Nothing listening yet, or listening where loopback reaches: starting or restarting.
+    CHECK_FALSE(should_leave_loopback(mapped, LoopbackRefusal::Connect, {}));
+    CHECK_FALSE(should_leave_loopback(mapped, LoopbackRefusal::Connect, {"0.0.0.0:7125"}));
+    CHECK_FALSE(should_leave_loopback({"127.0.0.1", 7125, "", ""}, LoopbackRefusal::Connect,
+                                      {"192.168.1.5:7125"}));
 }
 
 TEST_CASE("moonraker auth: what a request does with its header", "[moonraker-auth]") {
@@ -180,6 +219,77 @@ TEST_CASE("moonraker auth: the active printer's saved key", "[moonraker-auth]") 
         CHECK(c.port == helix::kDefaultMoonrakerPort);
         CHECK(active_printer_ws_url() ==
               "ws://printer.lan:" + std::to_string(helix::kDefaultMoonrakerPort) + "/websocket");
+    }
+    SECTION("this machine saved by its own name connects over loopback; its key goes to both") {
+        char own[256] = {};
+        REQUIRE(gethostname(own, sizeof(own) - 1) == 0);
+        printer["moonraker_host"] = own;
+        // No listener on this port: a Moonraker still starting, on its default wildcard.
+        printer["moonraker_port"] = 1;
+        printer["moonraker_api_key"] = "k";
+        const Credential c = active_printer_credential();
+        CHECK(c.host == "127.0.0.1");
+        CHECK(c.saved_host == own);
+        CHECK(active_printer_ws_url() == "ws://127.0.0.1:1/websocket");
+        CHECK(active_printer_http_url() == "http://127.0.0.1:1");
+        CredentialGuard guard;
+        set_credential(c);
+        CHECK(key_for(own, 1) == "k");
+        CHECK(key_for("127.0.0.1", 1) == "k");
+    }
+    SECTION("a refused login keeps this machine at its saved name for the session") {
+        char own[256] = {};
+        REQUIRE(gethostname(own, sizeof(own) - 1) == 0);
+        printer["moonraker_host"] = own;
+        printer["moonraker_port"] = 1;
+        CredentialGuard guard;
+        set_credential(active_printer_credential());
+        REQUIRE(recorded_credential().host == "127.0.0.1");
+
+        CHECK(leave_loopback_if_refused(LoopbackRefusal::Login));
+        CHECK(active_printer_credential().host == own);
+        CHECK(active_printer_ws_url() == "ws://" + std::string(own) + ":1/websocket");
+        forget_loopback_refusals();
+        CHECK(active_printer_credential().host == "127.0.0.1");
+    }
+    SECTION("a refused connect leaves loopback only for a Moonraker bound to the LAN address") {
+        char own[256] = {};
+        REQUIRE(gethostname(own, sizeof(own) - 1) == 0);
+        const std::string lan = select_lan_ipv4(local_interface_ips());
+        if (lan.empty()) {
+            SKIP("no LAN address to bind a listener to");
+        }
+        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        REQUIRE(fd >= 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        REQUIRE(inet_pton(AF_INET, lan.c_str(), &addr.sin_addr) == 1);
+        REQUIRE(::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+        socklen_t len = sizeof(addr);
+        REQUIRE(::getsockname(fd, reinterpret_cast<sockaddr*>(&addr), &len) == 0);
+        const int port = ntohs(addr.sin_port);
+        printer["moonraker_host"] = own;
+        printer["moonraker_port"] = port;
+        CredentialGuard guard;
+        // Recorded before Moonraker listened: nothing on the port, so loopback.
+        set_credential(active_printer_credential());
+        REQUIRE(recorded_credential().host == "127.0.0.1");
+        CHECK_FALSE(leave_loopback_if_refused(LoopbackRefusal::Connect));
+
+        REQUIRE(::listen(fd, 1) == 0);
+        CHECK(leave_loopback_if_refused(LoopbackRefusal::Connect));
+        ::close(fd);
+        // Remembered: with nothing listening again, it still is not mapped.
+        CHECK(active_printer_credential().host == own);
+        forget_loopback_refusals();
+    }
+    SECTION("another machine's address is connected to as saved") {
+        printer["moonraker_host"] = "192.0.2.1";
+        const Credential c = active_printer_credential();
+        CHECK(c.host == "192.0.2.1");
+        CHECK(c.saved_host.empty());
+        CHECK(active_printer_ws_url() ==
+              "ws://192.0.2.1:" + std::to_string(helix::kDefaultMoonrakerPort) + "/websocket");
     }
     SECTION("false, absent and blank all mean no key") {
         printer["moonraker_api_key"] = false;

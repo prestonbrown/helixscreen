@@ -10,6 +10,7 @@
 #pragma once
 
 #include "filament_database.h" // filament::get_drying_presets_by_group
+#include "heater_fault.h"
 
 #include <algorithm>
 #include <cmath>
@@ -117,6 +118,33 @@ struct DryerInfo {
     /// the spool itself, and an explicit gate selection to say which ones.
     bool supports_rotation = false;
 
+    /// Shortest cycle the dryer accepts, in minutes; 0 means one duration step.
+    int min_duration_min = 0;
+
+    /// Can the dryer hold its box dry on its own, starting a cycle whenever the box's
+    /// humidity passes a limit the dryer keeps? keep_dry is whether that is on now.
+    bool supports_keep_dry = false;
+    bool keep_dry = false;
+    /// Turning keep-dry off also stops a cycle that is running, so the surface asks first.
+    bool keep_dry_off_stops_cycle = false;
+
+    /// The dryer does not answer: readings are stale and nothing can be sent.
+    bool offline = false;
+
+    /// Faults the dryer reports now, one entry per kind, empty when all is well.
+    std::vector<HeaterFault> faults;
+
+    /// Whether a start must be refused: the dryer is offline, or reports a fault that
+    /// makes heating unsafe (over-temperature or a sensor it regulates on).
+    [[nodiscard]] bool start_blocked() const {
+        if (offline) {
+            return true;
+        }
+        return std::any_of(faults.begin(), faults.end(), [](HeaterFault f) {
+            return f == HeaterFault::Overtemp || f == HeaterFault::SensorFault;
+        });
+    }
+
     /// Highest humidity target, in %RH, a surface offers.
     static constexpr float kMaxHumidityTargetPct = 99.0f;
 
@@ -147,7 +175,7 @@ struct DryerInfo {
     /// time than it names.
     [[nodiscard]] int clamp_duration(int minutes) const {
         const int step = duration_step_min > 0 ? duration_step_min : 1;
-        int steps = (std::max(minutes, 0) + step - 1) / step;
+        int steps = (std::max(minutes, min_duration_min) + step - 1) / step;
         steps = std::max(steps, 1);
         int clamped = steps * step;
         if (max_duration_min > 0 && clamped > max_duration_min) {

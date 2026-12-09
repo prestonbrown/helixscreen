@@ -29,6 +29,7 @@
 #include "panel_widget_registry.h"
 #include "power_device_icon.h"
 #include "power_device_state.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "sensor_state.h"
 #include "theme_manager.h"

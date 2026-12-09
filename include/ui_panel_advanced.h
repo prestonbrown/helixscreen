@@ -126,6 +126,8 @@ class AdvancedPanel : public PanelBase {
     void handle_history_clicked();
     void handle_pid_tuning_clicked();
     void handle_pa_tuning_clicked();
+    /// The calibration hub's First-layer coach tile: opens the coach.
+    void handle_first_layer_coach_clicked();
     void handle_timelapse_setup_clicked();
     void handle_helix_plugin_uninstall_clicked();
 

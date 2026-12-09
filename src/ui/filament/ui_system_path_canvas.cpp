@@ -6,8 +6,10 @@
 #include "ui_filament_path_canvas.h"
 #include "ui_filament_path_plan.h"
 #include "ui_fonts.h"
+#include "ui_settings_toolhead.h"
 #include "ui_system_path_plan.h"
 #include "ui_toolhead_badge.h"
+#include "ui_utils.h"
 
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
@@ -358,6 +360,47 @@ static void system_path_click_cb(lv_event_t* e) {
     }
 }
 
+// A hold on a head opens that head's Colors row. The tool row's heads each name their extruder;
+// the single nozzle is the active tool's. A hold that opens the colors is not also a tap.
+static void system_path_long_press_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    SystemPathData* data = get_data(obj);
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!data || !indev || data->unit_count <= 0)
+        return;
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    const SysLayout L = compute_sys_layout(*data, coords);
+
+    std::string extruder;
+    bool on_head = false;
+    if (L.multi_tool) {
+        const int tools = LV_MIN(data->total_tools, SystemPathData::kMaxTools);
+        for (int t = 0; t < tools && !on_head; ++t) {
+            const int32_t head_x =
+                calc_tool_x(t, data->total_tools, L.x_off, L.width) +
+                helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, L.tool_scale).dx;
+            if (helix::ui::toolhead_hit(data->toolhead_style, p, head_x, L.tools_y, L.tool_scale,
+                                        helix::ui::kToolheadTapMarginPx)) {
+                // A head whose extruder is unknown is not the active tool's.
+                extruder = data->tool_extruders[t];
+                on_head = !extruder.empty();
+                break;
+            }
+        }
+    } else {
+        const int32_t head_x =
+            L.center_x +
+            helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
+        on_head = helix::ui::toolhead_hit(data->toolhead_style, p, head_x, L.nozzle_y, L.head_scale,
+                                          helix::ui::kToolheadTapMarginPx);
+    }
+    if (on_head && helix::settings::open_head_colors(extruder))
+        helix::ui::end_press(e);
+}
+
 static void system_path_draw_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     lv_layer_t* layer = lv_event_get_layer(e);
@@ -456,6 +499,7 @@ static void* system_path_xml_create(lv_xml_parser_state_t* state, const char** a
     // The canvas takes taps only for its "+N units" chips; bypass taps land on the
     // BypassSpoolWidgets overlay the panel places on top.
     lv_obj_add_event_cb(obj, system_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, system_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
 
     spdlog::debug("[SystemPath] Created widget via XML");
     return obj;
@@ -538,6 +582,7 @@ lv_obj_t* ui_system_path_canvas_create(lv_obj_t* parent) {
     // The canvas takes taps only for its "+N units" chips; bypass taps land on the
     // BypassSpoolWidgets overlay the panel places on top.
     lv_obj_add_event_cb(obj, system_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, system_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
 
     spdlog::debug("[SystemPath] Created widget programmatically");
     return obj;

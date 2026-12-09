@@ -94,18 +94,75 @@ extern std::atomic<int> print_state_int;
 extern std::atomic<int> active_panel_int;
 /// True while a GCodeViewer holds parser data + renderer geometry.
 extern std::atomic<bool> gcode_renderer_loaded;
+/// KlippyState enum value (cast to int). -1 = no state reported yet.
+extern std::atomic<int> klippy_state_int;
+
+/// A state code plus the steady-clock time it last changed, so a snapshot can say how
+/// long the process has been in it. Written by any thread, read by the telemetry thread.
+struct TimedState {
+    std::atomic<int> code;
+    std::atomic<int64_t> since_ms{0}; ///< steady_clock ms of the last change; 0 = never set
+    explicit constexpr TimedState(int initial) : code(initial) {}
+    /// Stores `value`; the clock restarts only when the value differs.
+    void publish(int value) {
+        if (code.exchange(value, std::memory_order_relaxed) != value ||
+            since_ms.load(std::memory_order_relaxed) == 0) {
+            since_ms.store(now_ms(), std::memory_order_relaxed);
+        }
+    }
+    /// Whole seconds since the last change, or -1 when the state was never published.
+    int seconds_in_state() const {
+        const int64_t since = since_ms.load(std::memory_order_relaxed);
+        if (since == 0) {
+            return -1;
+        }
+        const int64_t elapsed_ms = now_ms() - since;
+        return elapsed_ms > 0 ? static_cast<int>(elapsed_ms / 1000) : 0;
+    }
+
+  private:
+    /// +1 keeps a clock reading of exactly 0 distinct from "never set".
+    static int64_t now_ms() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+                   .count() +
+               1;
+    }
+};
+/// ConnectionState enum value (cast to int). -1 = no connection attempt yet.
+extern TimedState conn_state;
+/// What the display is doing: 0 awake, then one value per mechanism
+/// (`helix::display_sleep_code()`).
+extern TimedState display_sleep;
 
 /// The GL renderer this process drew with, as telemetry sends it.
 struct GlRenderer {
-    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context yet
+    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context this run
     bool software = false; ///< gl_renderer_is_software() of the raw string
+    std::string driver;    ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
+    std::string version;   ///< normalize_gl_version() of GL_VERSION; "" when not recorded
+    bool denylisted = false; ///< gl_renderer_is_denylisted() of the raw string
 };
 
-/// Record the raw GL_RENDERER string once a GL context is current. Any thread.
-/// Null or empty forgets it.
-void set_gl_renderer(const char* raw_renderer);
-/// The renderer recorded by set_gl_renderer(). Any thread.
+/// Record the raw GL_RENDERER and GL_VERSION strings once a GL context is
+/// current. Any thread. A null or empty renderer forgets the recording; a null
+/// version leaves `version` empty.
+void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr);
+/// The renderer this process recorded with set_gl_renderer(); empty name when
+/// no GL context has existed this run. Any thread.
 GlRenderer gl_renderer();
+/// The identity the previous run stored (see load_persisted_gl_renderer()); an
+/// empty name when none was stored. It describes an earlier run, possibly an
+/// older Mesa or another board, so only the session event reports it. Any thread.
+GlRenderer prior_run_gl_renderer();
+/// Seed the identity of the previous run (main thread, at startup).
+void seed_persisted_gl_renderer(GlRenderer persisted);
+/// Store this process's recorded renderer at /display/gl_identity so the next
+/// boot's events carry it (main thread). No-op when none is recorded or the
+/// stored copy already matches.
+void persist_gl_renderer();
+/// Seed prior_run_gl_renderer() from /display/gl_identity (main thread, at startup).
+void load_persisted_gl_renderer();
 
 /// The telemetry id (overlay_telemetry_id()) of the overlay on top of the
 /// panel stack, "" when only a main panel shows. NavigationManager writes it on
@@ -126,6 +183,39 @@ std::string top_overlay();
  * cut to 40 characters. Null, empty or all-detail yields "".
  */
 std::string normalize_gl_renderer(const char* renderer);
+
+/**
+ * @brief The driver tag a GL_RENDERER string carries in parentheses
+ *
+ * "Mali-G52 (Panfrost)" gives "Panfrost", "llvmpipe (LLVM 15.0.6, 128 bits)"
+ * gives "LLVM 15.0.6": the first parenthesized group, "(R)" and "(TM)" marks
+ * excluded, cut at its first comma, sanitized like normalize_gl_renderer() and
+ * limited to 32 characters. No group yields "".
+ */
+std::string normalize_gl_driver_tag(const char* renderer);
+
+/// A GL_VERSION string ("OpenGL ES 3.1 Mesa 22.3.6") sanitized like
+/// normalize_gl_renderer() and limited to 48 characters, Mesa version digits
+/// kept. Null or empty yields "".
+std::string normalize_gl_version(const char* version);
+
+/// Hardware model from the bytes of /proc/device-tree/model ("Xunlong Orange
+/// Pi 4 LTS\0"): cut at the first NUL, sanitized like normalize_gl_renderer(),
+/// limited to 48 characters. Empty input yields "".
+std::string normalize_dt_model(const std::string& bytes);
+
+/// SoC from the bytes of /proc/device-tree/compatible, a NUL-separated list
+/// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
+/// allowed, limited to 32 characters. Empty input yields "".
+std::string soc_from_dt_compatible(const std::string& bytes);
+
+/// Adds host.board_model (the `model` property), host.soc (the `compatible`
+/// property) and host.gpu_driver to @p host. The device-tree properties come from
+/// the first of @p dt_roots that holds them (e.g. "/proc/device-tree"), the driver
+/// from the DRM render node under @p drm_class_dir (e.g. "/sys/class/drm"). A
+/// field whose source is missing or unreadable is left out.
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir);
 
 /// Telemetry token for a gcode_render_mode setting value (0=Auto, 1=3D, 2=2D,
 /// 3=Thumbnail Only): "auto", "3d", "2d", "thumbnail", else "unknown".
@@ -553,13 +643,12 @@ class TelemetryManager {
      * An error_encountered event (category "ui", code "main_loop_hang",
      * context "stalled_<N>s") carrying what was on screen, the GL renderer and
      * the memory state: active_panel, active_overlay (when one is open),
-     * gl_renderer and gl_software (once a GL context has been created),
-     * mem_available_mb, pressure_level and major_faults. main_state and
-     * main_wchan are added only when the caller read them, and main_wchan not
-     * when the main thread was running. Rate-limited with the
-     * "ui" category. Thread-safe; it is called from the memory monitor thread
-     * while the main thread is wedged, so it reads only telemetry_context and
-     * what the caller passes.
+     * the GL identity fields of add_gl_renderer() (this run's recording only,
+     * absent until a GL context has been created), mem_available_mb, pressure_level and
+     * major_faults. main_state and main_wchan are added only when the caller read them, and
+     * main_wchan not when the main thread was running. Rate-limited with the "ui" category.
+     * Thread-safe; it is called from the memory monitor thread while the main thread is wedged, so
+     * it reads only telemetry_context and what the caller passes.
      *
      * @param stalled_ms How long the main loop has not advanced
      * @param memory     Memory state the caller read at the stall
@@ -1288,9 +1377,12 @@ class TelemetryManager {
     /// limit. True when an error event of that category may be enqueued now.
     bool admit_error(const std::string& category);
 
-    /// gl_renderer and gl_software into @p section, once a GL context has
-    /// recorded a renderer (telemetry_context::set_gl_renderer()).
-    static void add_gl_renderer(nlohmann::json& section);
+    /// gl_renderer, gl_software, gl_driver, gl_version and gpu_denylisted into
+    /// @p section from this run's recording (telemetry_context::set_gl_renderer()),
+    /// nothing before a GL context has recorded one. With @p allow_prior_run, the
+    /// identity the previous run stored stands in, and the section also gets
+    /// gl_identity_prior_run = true.
+    static void add_gl_renderer(nlohmann::json& section, bool allow_prior_run = false);
 
     /// Bucket a file size in bytes into a human-readable range string
     static std::string bucket_file_size(int64_t bytes);

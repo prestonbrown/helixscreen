@@ -11,7 +11,7 @@ load helpers
 
 RULES="python3 scripts/check_source_rules.py"
 # Every rule --staged-only applies to.
-FILE_SET_RULES="print-state-cast json-dump-utf8 raw-print-state xml-create-then-hide section-returns init-list-ternary getenv-setenv lvgl-subject-api"
+FILE_SET_RULES="print-state-cast json-dump-utf8 raw-print-state xml-create-then-hide section-returns init-list-ternary getenv-setenv lvgl-subject-api nss-lookup"
 # getenv-setenv's scan roots. A root the index holds no file under fails the rule, so a
 # repo that runs it needs a file in each.
 GETENV_ROOTS="tests src include tools firmware android server moonraker-plugin ui_xml"
@@ -73,6 +73,7 @@ site_tree() {
     if (original) {}
 }'
     stage src/subject.cpp "$STORAGE"
+    stage src/nss.cpp 'int f(const char* h, addrinfo** o) { return getaddrinfo(h, nullptr, nullptr, o); }'
     git -C "$REPO" commit -qm sites
 }
 

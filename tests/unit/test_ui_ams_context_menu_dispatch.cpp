@@ -29,6 +29,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "filament_op_slot_resolver.h"
+#include "printer_print_state.h"
 
 #include <cstddef>
 #include <memory>

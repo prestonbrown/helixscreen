@@ -27,6 +27,7 @@
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "subject_debug_registry.h"
 #include "subject_managed_panel.h"
 

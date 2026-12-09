@@ -3398,6 +3398,19 @@ Happy Hare's filament dryer is driven by the `MMU_HEATER` command and configured
 
 > Note: the per-gate paths are unit-tested against synthetic status frames (scalar + 2-unit per-gate) and unverified on real hardware - we own no EMU rig. The QIDI Box (the common Happy-Hare-on-a-box case) is a single shared sensor.
 
+### Standalone dryers, keep-dry, faults and offline
+
+`DryerInfo` carries what a dryer outside the filament system needs (a zone host, see
+[FILAMENT_ENVIRONMENT_ZONES.md](FILAMENT_ENVIRONMENT_ZONES.md) § Zone hosts and standalone dryers):
+
+- `min_duration_min`: the shortest cycle accepted; `clamp_duration()` rounds up to at least it.
+- `supports_keep_dry` / `keep_dry` / `keep_dry_off_stops_cycle`: a dryer that starts cycles on
+  its own when the box passes a humidity limit. `IDryer::set_keep_dry(unit, on)` toggles it, and a
+  surface asks before turning it off while a cycle runs when `keep_dry_off_stops_cycle`.
+- `offline` and `faults` (`HeaterFault`, shared with the chamber heater): `start_blocked()` is
+  true while offline or while an over-temperature or sensor fault is reported. Other kinds
+  (`CommsLoss`, `Other`) show but do not block a start.
+
 ### Adding Dryer Support to a New Backend
 
 Inherit `IDryer` and return it from `capability()`. Implement `get_dryer_info()`, the UI polls this to drive the display, and `start_drying()` and `stop_drying()`, which make the controls functional. `update_drying()` and `get_drying_presets()` are optional enhancements.

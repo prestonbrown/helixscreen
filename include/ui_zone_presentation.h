@@ -85,7 +85,8 @@ struct ZoneStatus {
                                              const std::string& unit_word, LaneNoun slot_noun,
                                              const std::string& type_name);
 
-/// Whether a set of zones covers more than one unit, which is when grouping headers earn
+/// Whether a set of zones covers more than one device (filament-system unit or standalone
+/// dryer, see same_device), which is when grouping headers earn
 /// their space.
 [[nodiscard]] bool zones_span_units(const std::vector<helix::printer::EnvironmentZone>& zones);
 

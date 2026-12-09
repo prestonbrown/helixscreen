@@ -1013,6 +1013,25 @@ JSON-RPC: `server.helix.signal_migration`. The last result, kept in Moonraker's 
 
 Paths in `planned`, `edited`, `skipped` and `failed` are relative to the config directory.
 
+### Companion Status
+
+Feature `companion_status` (`helix_companion.py`): HelixScreen posts the print status it shows
+(the PRINT_START phase, progress, ETA, layers) and the plugin rebroadcasts it, since Moonraker
+sends no notification for a database write. For companion displays such as helix-knomi.
+
+```
+POST /server/helix/companion_status
+{"status": {"version": 1, "phase": "HEATING_BED", "phase_progress": 40,
+            "phase_message": "Heating bed", "preprint_remaining_s": 90, "progress": 12,
+            "eta_s": 3600, "layer": null, "layers": null}}
+```
+
+JSON-RPC: `server.helix.companion_status`. A status that is not an object with `version` 1, or
+over 2048 bytes, is refused with 400. A valid one is kept in memory and broadcast as
+`notify_helix_companion_status` with params `[status]` when it differs from the last one
+broadcast. A request with no `status` answers `{"status": <the last copy, null when none or older than 60 s>}`. Keys and
+values: `docs/devel/HELIXPRINT_PLUGIN.md` § Companion Status.
+
 ## Visible symlink directory
 
 A print started through `print_modified` runs `SDCARD_PRINT_FILE` on the link

@@ -20,6 +20,7 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "hardware_validator.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 

@@ -17,6 +17,7 @@
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 

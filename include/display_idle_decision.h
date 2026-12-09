@@ -170,6 +170,29 @@ inline const char* sleep_mechanism_name(SleepMechanism m) {
     return "software overlay";
 }
 
+/**
+ * @brief The display's state as telemetry sends it: 0 awake, 1 dimmed (backlight or
+ *        screensaver), then one value per sleep mechanism. Sleeping outranks dimmed.
+ *
+ * The numbers are the wire format; never renumber one.
+ */
+inline int display_sleep_code(bool sleeping, bool dimmed, SleepMechanism mechanism) {
+    if (sleeping) {
+        switch (mechanism) {
+        case SleepMechanism::HardwareBlank:
+            return 2;
+        case SleepMechanism::PanelPowerOff:
+            return 3;
+        case SleepMechanism::HostSleep:
+            return 4;
+        case SleepMechanism::SoftwareOverlay:
+            break;
+        }
+        return 5;
+    }
+    return dimmed ? 1 : 0;
+}
+
 /** @brief True when this binary was built for Android. Compile-time constant. */
 constexpr bool platform_is_android() {
 #ifdef __ANDROID__

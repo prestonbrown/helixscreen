@@ -6,6 +6,7 @@
 #include "../test_helpers/print_state_test_drivers.h"
 #include "print_start_profile.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "simulated_clock.h"
 #include "thermal_rate_model.h"
 

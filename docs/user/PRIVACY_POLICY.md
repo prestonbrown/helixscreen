@@ -61,8 +61,15 @@ Recorded once per application launch.
 | `app.host_mod` | string | Firmware mod on the printer, one word from a fixed list (e.g., `"forge_x"`, `"none"`) |
 | `app.gcode_render_mode` | string | G-code preview setting, one word from a fixed list (`"auto"`, `"3d"`, `"2d"`, `"thumbnail"`) |
 | `app.gpu_3d_blocked` | boolean | Whether the 3D preview is turned off after a graphics driver crash |
-| `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown |
+| `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown; HelixScreen stores the last value on the device and sends it again on later launches until a new preview replaces it |
 | `app.gl_software` | boolean | Whether that renderer draws on the CPU rather than a GPU |
+| `app.gl_identity_prior_run` | boolean | `true` when the graphics fields were stored by the previous launch rather than measured in this one |
+| `app.gl_driver` | string | Graphics driver name from the renderer string (e.g., `"Panfrost"`) |
+| `app.gl_version` | string | Graphics API and driver version (e.g., `"OpenGL ES 3.1 Mesa 22.3.6"`) |
+| `app.gpu_denylisted` | boolean | Whether 3D preview was refused on this GPU because its driver is known to crash |
+| `host.board_model` | string | Board model from the device tree, set by the board's maker (e.g., `"Xunlong Orange Pi 4 LTS"`); never a serial number |
+| `host.soc` | string | Chip named by the device tree (e.g., `"rockchip,rk3399"`) |
+| `host.gpu_driver` | string | Kernel driver behind the graphics render device (e.g., `"panfrost"`) |
 
 ### 4.2 Print Outcome Events
 
@@ -123,7 +130,7 @@ In addition to the three categories above, HelixScreen records the following dia
 | Event | When recorded | What it contains |
 |-------|---------------|------------------|
 | Update events | When the in-app updater runs | Whether an update attempt succeeded or failed, and version/platform context |
-| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime (for leak detection) |
+| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime, plus print, connection, Klipper and display-sleep state as small numbers and how many files and threads the app has open (for leak detection) |
 | Memory warnings | When memory pressure is detected | The same memory-usage figures at the moment of a warning; at the warning and critical levels, the names and memory use of the three largest programs, each a name from a fixed list of known programs and printer services, or "other" for any program not on it (never arguments, paths, or a program's own name when it is not on the list) |
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |

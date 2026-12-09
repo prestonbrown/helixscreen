@@ -26,6 +26,7 @@
 #include "../test_helpers/history_call_counting_api.h"
 #include "../test_helpers/print_history_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "printer_network_state.h"
 
 #include <atomic>
 #include <chrono>

@@ -37,8 +37,13 @@
 #include "platform_capabilities.h"
 #include "platform_table.h"
 #include "print_stop_reason.h"
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "random_bytes.h"
 #include "runtime_config.h"
@@ -48,6 +53,7 @@
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
 #include "system/device_identity.h"
+#include "system/drm_render_driver.h"
 #include "system/ingest_client.h"
 #include "system/sha256_util.h"
 #include "system/telemetry_outcomes.h"
@@ -69,6 +75,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iomanip>
 #include <random>
 #include <sstream>
@@ -197,6 +204,71 @@ bool is_telemetry_identifier(const std::string& value) {
            });
 }
 
+/// Keeps [A-Za-z0-9 .+_-] (and ',' when allowed), drops everything else, collapses
+/// runs of spaces, cuts to @p max_len and trims trailing spaces.
+std::string sanitize_hardware_text(const std::string& text, size_t max_len, bool allow_comma) {
+    std::string out;
+    for (char c : text) {
+        const bool keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '_' || c == '-' ||
+                          c == ' ' || (allow_comma && c == ',');
+        if (!keep) {
+            continue;
+        }
+        if (c == ' ' && (out.empty() || out.back() == ' ')) {
+            continue;
+        }
+        out.push_back(c);
+    }
+    if (out.size() > max_len) {
+        out.resize(max_len);
+    }
+    while (!out.empty() && out.back() == ' ') {
+        out.pop_back();
+    }
+    return out;
+}
+
+/// Longest device-tree property read whole; a `compatible` list runs to a few hundred bytes.
+constexpr size_t kMaxDeviceTreeProperty = 4096;
+
+/// Property @p name from the first of @p roots that holds it; "" when none does,
+/// when it is longer than kMaxDeviceTreeProperty (a cut list would name a middle
+/// entry) or off Linux.
+std::string read_device_tree_property(const std::vector<std::string>& roots, const char* name) {
+#if defined(__linux__)
+    for (const auto& root : roots) {
+        std::ifstream in(root + "/" + name, std::ios::binary);
+        if (!in.good()) {
+            continue;
+        }
+        std::string bytes(kMaxDeviceTreeProperty, '\0');
+        in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        const auto got = static_cast<size_t>(in.gcount());
+        if (got == bytes.size()) {
+            return {};
+        }
+        bytes.resize(got);
+        return bytes;
+    }
+#else
+    (void)roots;
+    (void)name;
+#endif
+    return {};
+}
+
+/// @p renderer without its "(R)" and "(TM)" marks.
+std::string strip_trademark_marks(const char* renderer) {
+    std::string text(renderer);
+    for (const char* mark : {"(R)", "(TM)"}) {
+        for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark)) {
+            text.erase(at, std::char_traits<char>::length(mark));
+        }
+    }
+    return text;
+}
+
 } // namespace
 
 namespace helix {
@@ -204,6 +276,9 @@ namespace telemetry_context {
 std::atomic<int> print_state_int{-1};
 std::atomic<int> active_panel_int{-1};
 std::atomic<bool> gcode_renderer_loaded{false};
+std::atomic<int> klippy_state_int{-1};
+TimedState conn_state{-1};
+TimedState display_sleep{0};
 
 namespace {
 // Strings cannot be atomics; one lock guards both. Writers hold it for a
@@ -213,6 +288,7 @@ namespace {
 struct ScreenContext {
     std::mutex mutex;
     GlRenderer gl_renderer;
+    GlRenderer persisted_gl_renderer; ///< previous run's, for the session event only
     std::string top_overlay;
 };
 
@@ -222,9 +298,13 @@ ScreenContext& screen_context() {
 }
 } // namespace
 
-void set_gl_renderer(const char* raw_renderer) {
-    GlRenderer recorded{normalize_gl_renderer(raw_renderer),
-                        gcode::gl_renderer_is_software(raw_renderer)};
+void set_gl_renderer(const char* raw_renderer, const char* raw_version) {
+    GlRenderer recorded;
+    recorded.name = normalize_gl_renderer(raw_renderer);
+    recorded.software = gcode::gl_renderer_is_software(raw_renderer);
+    recorded.driver = normalize_gl_driver_tag(raw_renderer);
+    recorded.version = normalize_gl_version(raw_version);
+    recorded.denylisted = gcode::gl_renderer_is_denylisted(raw_renderer);
     auto& ctx = screen_context();
     std::lock_guard<std::mutex> lock(ctx.mutex);
     ctx.gl_renderer = std::move(recorded);
@@ -234,6 +314,76 @@ GlRenderer gl_renderer() {
     auto& ctx = screen_context();
     std::lock_guard<std::mutex> lock(ctx.mutex);
     return ctx.gl_renderer;
+}
+
+GlRenderer prior_run_gl_renderer() {
+    auto& ctx = screen_context();
+    std::lock_guard<std::mutex> lock(ctx.mutex);
+    return ctx.persisted_gl_renderer;
+}
+
+void seed_persisted_gl_renderer(GlRenderer persisted) {
+    auto& ctx = screen_context();
+    std::lock_guard<std::mutex> lock(ctx.mutex);
+    ctx.persisted_gl_renderer = std::move(persisted);
+}
+
+namespace {
+constexpr const char* kGlIdentityPath = "/display/gl_identity";
+} // namespace
+
+void persist_gl_renderer() {
+    auto* cfg = Config::get_instance();
+    if (cfg == nullptr) {
+        return;
+    }
+    GlRenderer current;
+    {
+        auto& ctx = screen_context();
+        std::lock_guard<std::mutex> lock(ctx.mutex);
+        current = ctx.gl_renderer;
+    }
+    if (current.name.empty()) {
+        return;
+    }
+    json identity = {{"renderer", current.name},
+                     {"driver", current.driver},
+                     {"version", current.version},
+                     {"denylisted", current.denylisted},
+                     {"software", current.software}};
+    const json* stored = cfg->try_get_json(kGlIdentityPath);
+    if (stored != nullptr && *stored == identity) {
+        return;
+    }
+    cfg->set<json>(kGlIdentityPath, identity);
+    cfg->save();
+}
+
+void load_persisted_gl_renderer() {
+    auto* cfg = Config::get_instance();
+    if (cfg == nullptr) {
+        return;
+    }
+    const json* node = cfg->try_get_json(kGlIdentityPath);
+    GlRenderer persisted;
+    if (node != nullptr && node->is_object()) {
+        const json& stored = *node;
+        // Every value is re-sanitized: the file is user-writable.
+        auto text = [&](const char* key) {
+            const auto it = stored.find(key);
+            return it != stored.end() && it->is_string() ? it->get<std::string>() : std::string();
+        };
+        auto flag = [&](const char* key) {
+            const auto it = stored.find(key);
+            return it != stored.end() && it->is_boolean() && it->get<bool>();
+        };
+        persisted.name = normalize_gl_renderer(text("renderer").c_str());
+        persisted.driver = sanitize_hardware_text(text("driver"), 32, false);
+        persisted.version = normalize_gl_version(text("version").c_str());
+        persisted.denylisted = flag("denylisted");
+        persisted.software = flag("software");
+    }
+    seed_persisted_gl_renderer(std::move(persisted));
 }
 
 void set_top_overlay(std::string overlay_id) {
@@ -254,37 +404,63 @@ std::string normalize_gl_renderer(const char* renderer) {
     if (renderer == nullptr) {
         return {};
     }
-    std::string text(renderer);
-    for (const char* mark : {"(R)", "(TM)"}) {
-        for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark)) {
-            text.erase(at, std::char_traits<char>::length(mark));
-        }
-    }
+    std::string text = strip_trademark_marks(renderer);
     const auto detail = text.find('(');
     if (detail != std::string::npos) {
         text.erase(detail);
     }
+    return sanitize_hardware_text(text, kMaxLen, false);
+}
 
-    std::string out;
-    for (char c : text) {
-        const bool keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                          (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '_' || c == '-' ||
-                          c == ' ';
-        if (!keep) {
-            continue;
-        }
-        if (c == ' ' && (out.empty() || out.back() == ' ')) {
-            continue;
-        }
-        out.push_back(c);
+std::string normalize_gl_driver_tag(const char* renderer) {
+    constexpr size_t kMaxLen = 32;
+    if (renderer == nullptr) {
+        return {};
     }
-    if (out.size() > kMaxLen) {
-        out.resize(kMaxLen);
+    const std::string text = strip_trademark_marks(renderer);
+    const auto open = text.find('(');
+    if (open == std::string::npos) {
+        return {};
     }
-    while (!out.empty() && out.back() == ' ') {
-        out.pop_back();
+    auto tag = text.substr(open + 1);
+    tag = tag.substr(0, tag.find_first_of("),"));
+    return sanitize_hardware_text(tag, kMaxLen, false);
+}
+
+std::string normalize_gl_version(const char* version) {
+    constexpr size_t kMaxLen = 48;
+    return version == nullptr ? std::string() : sanitize_hardware_text(version, kMaxLen, false);
+}
+
+std::string normalize_dt_model(const std::string& bytes) {
+    constexpr size_t kMaxLen = 48;
+    return sanitize_hardware_text(bytes.substr(0, bytes.find('\0')), kMaxLen, false);
+}
+
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir) {
+    const std::string model = normalize_dt_model(read_device_tree_property(dt_roots, "model"));
+    if (!model.empty()) {
+        host["board_model"] = model;
     }
-    return out;
+    const std::string soc =
+        soc_from_dt_compatible(read_device_tree_property(dt_roots, "compatible"));
+    if (!soc.empty()) {
+        host["soc"] = soc;
+    }
+    const std::string gpu_driver =
+        sanitize_hardware_text(drm_render_driver_name_at(drm_class_dir), 32, false);
+    if (!gpu_driver.empty()) {
+        host["gpu_driver"] = gpu_driver;
+    }
+}
+
+std::string soc_from_dt_compatible(const std::string& bytes) {
+    constexpr size_t kMaxLen = 32;
+    const std::string list = bytes.substr(0, bytes.find_last_not_of('\0') + 1);
+    const auto last_separator = list.rfind('\0');
+    const size_t from = last_separator == std::string::npos ? 0 : last_separator + 1;
+    return sanitize_hardware_text(list.substr(from), kMaxLen, true);
 }
 
 const char* gcode_render_mode_name(int mode) {
@@ -341,6 +517,7 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     spdlog::info("[TelemetryManager] Initializing with config dir: {}", config_dir);
 
     config_dir_ = config_dir;
+    helix::telemetry_context::load_persisted_gl_renderer();
     identity_dir_ = identity_dir.empty() ? config_dir : identity_dir;
 
     // Reset in-memory state for clean initialization
@@ -1641,7 +1818,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
     if (auto* cfg = Config::get_instance()) {
         app["gpu_3d_blocked"] = cfg->get<bool>("/display/gpu_3d_blocked", false);
     }
-    add_gl_renderer(app);
+    add_gl_renderer(app, /*allow_prior_run=*/true);
 
     app["install_source"] = helix::install_provenance::read_install_source(config_dir_);
     app["host_mod"] = helix::install_provenance::detect_host_mod();
@@ -1676,6 +1853,12 @@ nlohmann::json TelemetryManager::build_session_event() const {
             }
         }
     }
+
+    // Board and SoC from the device tree, GPU kernel driver from the DRM render
+    // node: the device tree names the hardware on mainline arm64 boards, where
+    // /proc/cpuinfo names neither. Each is absent when unreadable.
+    add_host_hardware_identity(host, {"/proc/device-tree", "/sys/firmware/devicetree/base"},
+                               "/sys/class/drm");
 
     // RAM and CPU cores from PlatformCapabilities
     {
@@ -1963,6 +2146,29 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
     // print. The PrintJobState value as an int, as memory_warning sends it.
     event["print_state"] =
         helix::telemetry_context::print_state_int.load(std::memory_order_relaxed);
+
+    // Candidate causes for a heap that grows on one device class (#2215): what the
+    // Moonraker link, Klipper and the display were doing, and how many descriptors and
+    // threads the process holds. The state fields are -1 / 0 until first published; the
+    // "_sec" companions are left out when no state was ever published.
+    {
+        namespace tc = helix::telemetry_context;
+        event["conn_state"] = tc::conn_state.code.load(std::memory_order_relaxed);
+        if (const int sec = tc::conn_state.seconds_in_state(); sec >= 0) {
+            event["conn_state_sec"] = sec;
+        }
+        event["klippy_state"] = tc::klippy_state_int.load(std::memory_order_relaxed);
+        event["display_sleep"] = tc::display_sleep.code.load(std::memory_order_relaxed);
+        if (const int sec = tc::display_sleep.seconds_in_state(); sec >= 0) {
+            event["display_sleep_sec"] = sec;
+        }
+    }
+    if (const auto fds = helix::read_open_fd_count()) {
+        event["fd_count"] = *fds;
+    }
+    if (const auto threads = helix::read_thread_count()) {
+        event["thread_count"] = *threads;
+    }
 
     return event;
 }
@@ -2441,13 +2647,26 @@ void TelemetryManager::record_main_loop_hang(uint32_t stalled_ms,
     enqueue_event(std::move(event));
 }
 
-void TelemetryManager::add_gl_renderer(nlohmann::json& section) {
-    const auto renderer = helix::telemetry_context::gl_renderer();
+void TelemetryManager::add_gl_renderer(nlohmann::json& section, bool allow_prior_run) {
+    auto renderer = helix::telemetry_context::gl_renderer();
+    if (renderer.name.empty() && allow_prior_run) {
+        renderer = helix::telemetry_context::prior_run_gl_renderer();
+        if (!renderer.name.empty()) {
+            section["gl_identity_prior_run"] = true;
+        }
+    }
     if (renderer.name.empty()) {
         return;
     }
     section["gl_renderer"] = renderer.name;
     section["gl_software"] = renderer.software;
+    if (!renderer.driver.empty()) {
+        section["gl_driver"] = renderer.driver;
+    }
+    if (!renderer.version.empty()) {
+        section["gl_version"] = renderer.version;
+    }
+    section["gpu_denylisted"] = renderer.denylisted;
 }
 
 bool TelemetryManager::admit_error(const std::string& category) {

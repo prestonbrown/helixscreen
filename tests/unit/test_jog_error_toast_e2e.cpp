@@ -47,6 +47,7 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "gcode_error_router.h"
+#include "printer_print_state.h"
 #include "recovery_modal_presenter.h"
 
 #include <string>

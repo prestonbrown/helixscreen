@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The First-Layer Coach's strips, as they lie on the bed: the first printed
+     (highest offset) at the top, which is the back of the bed. One row per
+     strip up to flc_strip_count, each showing its Z offset (flc_strip_offset_N)
+     and looking as flc_strip_state_N says: 0 planned, 1 printing (lit), 2 printed,
+     3 backed off (the too-low witness), 4 the strip the judging is on, 5 held:
+     printed after a back-off, at the height the descent stopped at. -->
+<component>
+  <styles>
+    <style name="strip_planned" bg_opa="0" border_width="1" border_color="#border" text_color="#text_muted"/>
+    <style name="strip_printing" bg_color="#primary" bg_opa="255" border_width="0" text_color="#text_on_primary"/>
+    <style name="strip_printed"
+           bg_color="#card_bg" bg_opa="255" border_width="1" border_color="#border" text_color="#text"/>
+    <style name="strip_backed_off"
+           bg_color="#warning" bg_opa="60" border_width="1" border_color="#warning" text_color="#warning"/>
+    <style name="strip_held" bg_opa="0" border_width="1" border_color="#warning" text_color="#text_muted"/>
+    <style name="strip_judged"
+           bg_color="#card_bg" bg_opa="255" border_width="2" border_color="#primary" text_color="#text"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+        style_pad_gap="#space_xs" scrollable="false" clickable="false">
+    <repeat count="6">
+      <lv_obj name="flc_strip_${i}"
+              width="100%" height="0" flex_grow="1" style_radius="#border_radius_small" style_pad_hor="#space_sm"
+              style_pad_ver="0" flex_flow="row" style_flex_cross_place="center" style_flex_main_place="end"
+              scrollable="false" clickable="false">
+        <style name="strip_planned"/>
+        <bind_style_if_eq name="strip_printing" subject="flc_strip_state_${i}" ref_value="1"/>
+        <bind_style_if_eq name="strip_printed" subject="flc_strip_state_${i}" ref_value="2"/>
+        <bind_style_if_eq name="strip_backed_off" subject="flc_strip_state_${i}" ref_value="3"/>
+        <bind_style_if_eq name="strip_judged" subject="flc_strip_state_${i}" ref_value="4"/>
+        <bind_style_if_eq name="strip_held" subject="flc_strip_state_${i}" ref_value="5"/>
+        <bind_flag_if cond="flc_strip_count le ${i}" flag="hidden"/>
+        <!-- No color of its own: it takes the row state's. -->
+        <lv_label name="flc_strip_offset_${i}"
+                  width="100%" bind_text="flc_strip_offset_${i}" style_text_font="#font_small" style_text_align="right"
+                  long_mode="dots"/>
+      </lv_obj>
+    </repeat>
+  </view>
+</component>

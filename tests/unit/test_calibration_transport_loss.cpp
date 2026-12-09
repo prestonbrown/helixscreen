@@ -23,6 +23,8 @@
 #include "moonraker_advanced_api.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_calibration_state.h"
+#include "printer_network_state.h"
 // timer_can_still_fire() reads lv_timer_t::timer_cb/repeat_count, which the
 // public header keeps opaque.
 #include "lib/lvgl/src/misc/lv_timer_private.h"

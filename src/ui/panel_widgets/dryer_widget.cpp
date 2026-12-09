@@ -219,7 +219,10 @@ TextSet compose_single(const helix::DryerSummary& summary, helix::SizeRung rung,
             rung == SizeRung::Strip || rung == SizeRung::Cell || rung == SizeRung::Wide;
         t.rh = rh_text(summary.highest_rh_pct, long_form);
         if (rung == SizeRung::Cell || rung == SizeRung::Wide)
-            t.status = lv_tr("Not drying");
+            t.status =
+                helix::all_sources_offline(summary) ? lv_tr("Not connected") : lv_tr("Not drying");
+        else if (rung == SizeRung::Column && helix::all_sources_offline(summary))
+            t.status = lv_tr("Not connected");
         else if (rung == SizeRung::Column && !t.rh.empty())
             t.status = lv_tr("RH"); // the caption the value has no room for inline
         return t;
@@ -301,7 +304,8 @@ DropGlyphs measure_drop_glyphs() {
 /// The widest idle text a single-block rung draws beside or under the drop, in that rung's
 /// faces. Mirrors panel_widget_dryer.xml: a stack spaces its children by space_xxs, a row
 /// by space_xs.
-helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWidgetFonts& f) {
+helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWidgetFonts& f,
+                                     bool offline) {
     using helix::SizeRung;
     const int row_gap = theme_manager_get_spacing("space_xxs");
     const int col_gap = theme_manager_get_spacing("space_xs");
@@ -311,13 +315,17 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
     const int tight = std::max<int>(2, theme_manager_get_spacing("space_xxs") / 2);
     const std::string rh_short = "100%";
     const std::string rh_long = fmt::format("100% {}", lv_tr("RH"));
-    const std::string not_drying = lv_tr("Not drying");
+    // Sized by the phrase the tile shows.
+    const std::string not_drying = offline ? lv_tr("Not connected") : lv_tr("Not drying");
     const int xs_h = line_px(f.xs);
 
     switch (rung) {
     case SizeRung::Strip:
         return {measure_text_px(rh_long, f.xs), xs_h, true, col_gap, tight};
     case SizeRung::Column:
+        // An offline dryer has no reading: the one line is the word.
+        if (offline)
+            return {measure_text_px(not_drying, f.xs), xs_h, false, row_gap, tight};
         return {widest({measure_text_px(rh_short, f.xs), measure_text_px(lv_tr("RH"), f.xs)}),
                 2 * xs_h + row_gap, false, row_gap, tight};
     case SizeRung::Cell:
@@ -333,7 +341,7 @@ helix::DropTextBlock idle_text_block(helix::SizeRung rung, const helix::PanelWid
 
 /// The minimum content box each rung draws in for the state being decided. Mirrors
 /// panel_widget_dryer.xml: a stack spaces its children by space_xxs, a row by space_xs.
-helix::RungNeeds measure_needs(DState state) {
+helix::RungNeeds measure_needs(DState state, bool offline) {
     using helix::rung_box;
     const helix::PanelWidgetFonts f = helix::load_panel_widget_fonts();
     const int row_gap = theme_manager_get_spacing("space_xxs");
@@ -369,7 +377,7 @@ helix::RungNeeds measure_needs(DState state) {
         // At the smallest drop; decide() grows it into whatever room the rung leaves.
         const DropGlyphs drop = measure_drop_glyphs();
         const auto idle = [&](helix::SizeRung rung) {
-            return helix::drop_block_box(drop.w[0], drop.h[0], idle_text_block(rung, f));
+            return helix::drop_block_box(drop.w[0], drop.h[0], idle_text_block(rung, f, offline));
         };
         needs.glance = idle(helix::SizeRung::Glance);
         needs.strip = idle(helix::SizeRung::Strip);
@@ -422,7 +430,7 @@ void open_source(const helix::DryerTap& tap) {
     }
     switch (tap.target) {
     case helix::DryerTapTarget::Environment:
-        helix::ui::open_environment_for_unit(tap.unit_index);
+        helix::ui::open_environment_for_unit(tap.unit_index, tap.host);
         break;
     case helix::DryerTapTarget::ChamberModal:
         helix::ui::ChamberDryerModal::show_owned();
@@ -444,6 +452,7 @@ struct DryerWidget::SummaryState {
     bool multi = false;
     bool progress_known = false;
     int sources = 0;
+    bool offline = false; ///< every source is a dryer that does not answer
 };
 
 DryerWidget::~DryerWidget() {
@@ -467,7 +476,7 @@ DryerVerdict DryerWidget::decide(int width_px, int height_px, const SummaryState
     in.multi = state.multi;
     in.progress_known = state.progress_known;
     in.source_count = state.sources;
-    in.needs = measure_needs(dstate);
+    in.needs = measure_needs(dstate, state.offline);
     in.row_h = rows.row_h;
     in.row_gap = rows.row_gap;
     in.max_rows = kMaxRows;
@@ -481,7 +490,7 @@ DryerVerdict DryerWidget::decide(int width_px, int height_px, const SummaryState
     if (dstate == DState::Idle && verdict.rung != SizeRung::Full) {
         const DropGlyphs drop = measure_drop_glyphs();
         verdict.drop_rung = choose_drop_rung(in.content_w, in.content_h, drop.w, drop.h,
-                                             idle_text_block(verdict.rung, f));
+                                             idle_text_block(verdict.rung, f, state.offline));
     }
     return verdict;
 }
@@ -494,6 +503,7 @@ DryerWidget::SummaryState DryerWidget::read_state() {
     const DryerSource* primary = primary_source(summary);
     state.progress_known = primary && primary->progress_pct >= 0;
     state.sources = static_cast<int>(summary.sources.size());
+    state.offline = all_sources_offline(summary);
     return state;
 }
 
@@ -649,12 +659,14 @@ void DryerWidget::publish_texts() {
         }
         const DryerSource& s = summary.sources[static_cast<size_t>(i)];
         helix::ui::copy_string_if_changed(&row.name.subject, std::string(source_name(s)).c_str());
+        // A dryer that does not answer has no reading to list, only the fact.
         helix::ui::copy_string_if_changed(
-            &row.time.subject,
-            std::string(s.drying ? format_time_left(s.remaining_min) : std::string(lv_tr("Idle")))
-                .c_str());
-        std::string detail = temp_text(s, !s.drying);
-        const std::string rh = rh_text(s.humidity_pct, true);
+            &row.time.subject, std::string(s.offline  ? std::string(lv_tr("Not connected"))
+                                           : s.drying ? format_time_left(s.remaining_min)
+                                                      : std::string(lv_tr("Idle")))
+                                   .c_str());
+        std::string detail = s.offline ? std::string{} : temp_text(s, !s.drying);
+        const std::string rh = s.offline ? std::string{} : rh_text(s.humidity_pct, true);
         if (!rh.empty())
             detail += detail.empty() ? rh : "  " + rh;
         helix::ui::copy_string_if_changed(&row.detail.subject, detail.c_str());

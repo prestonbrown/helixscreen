@@ -30,6 +30,7 @@
 
 #include "../test_fixtures.h"
 #include "../ui_test_utils.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_state.h"
 #include "temperature_service.h"
 #include "theme_manager.h"

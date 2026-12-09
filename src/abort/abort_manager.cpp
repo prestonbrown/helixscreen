@@ -13,6 +13,8 @@
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "moonraker_request_tracker.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"

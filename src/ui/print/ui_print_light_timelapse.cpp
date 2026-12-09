@@ -14,6 +14,7 @@
 #include "light_button_config.h"
 #include "lvgl.h"
 #include "observe_language.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

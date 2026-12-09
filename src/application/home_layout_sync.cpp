@@ -14,6 +14,7 @@
 #include "moonraker_error.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

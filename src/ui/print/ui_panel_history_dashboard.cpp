@@ -17,6 +17,7 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "lvgl.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "sort_small.h"
 #include "theme_manager.h"

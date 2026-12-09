@@ -18,6 +18,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
 

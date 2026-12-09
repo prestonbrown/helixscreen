@@ -30,8 +30,11 @@
 #include "print_start_collector.h"
 #include "print_stop_reason.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "sound_manager.h"
 
 #include <filesystem>

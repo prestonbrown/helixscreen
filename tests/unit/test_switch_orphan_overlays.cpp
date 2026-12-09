@@ -41,6 +41,7 @@
 #include "core/update_queue.h"
 #include "overlay_base.h"
 #include "printer_cache_registry.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include <array>

@@ -11,6 +11,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_db_item.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "standing_print_options.h"

@@ -7,6 +7,8 @@
 #include "ui_debug_bundle_modal.h"
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
+
+#include "printer_hardware_validation_state.h"
 #if HELIX_HAS_PLUGINS
 #include "plugins_overlay.h"
 #endif

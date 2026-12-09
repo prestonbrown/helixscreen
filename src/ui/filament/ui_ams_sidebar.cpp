@@ -45,6 +45,7 @@
 #include "moonraker_api.h"
 #include "panel_widget_size.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"

@@ -34,6 +34,7 @@
 #include "lvgl.h"
 #include "platform_info.h"
 #include "platform_table.h"
+#include "printer_print_state.h"
 #include "runtime_config.h"
 #include "system/update_rollback.h"
 #include "version.h"

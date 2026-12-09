@@ -3,6 +3,7 @@
 #include "geometry_budget_manager.h"
 
 #include "memory_utils.h"
+#include "system/drm_render_driver.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -28,25 +29,8 @@ bool GeometryBudgetManager::is_system_memory_critical() const {
     return read_system_available_kb() < kCriticalMemoryKb;
 }
 
-std::string GeometryBudgetManager::render_driver_name_at(const std::string& drm_class_dir) {
-    std::error_code ec;
-    for (std::filesystem::directory_iterator it(drm_class_dir, ec), end; it != end && !ec;
-         it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (name.rfind("renderD", 0) != 0) {
-            continue;
-        }
-        auto driver = std::filesystem::read_symlink(it->path() / "device" / "driver", ec);
-        if (ec) {
-            return "";
-        }
-        return driver.filename().string();
-    }
-    return "";
-}
-
 std::string GeometryBudgetManager::read_render_driver_name() const {
-    return render_driver_name_at("/sys/class/drm");
+    return helix::drm_render_driver_name_at("/sys/class/drm");
 }
 
 GeometryBudgetManager::BudgetConfig

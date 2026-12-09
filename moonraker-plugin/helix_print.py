@@ -179,6 +179,8 @@ helix_vendor_ace = _load_sibling("helix_vendor_ace")
 # Dependencies first: helix_signal_migration imports strip_phase_tracking by name.
 strip_phase_tracking = _load_sibling("strip_phase_tracking")
 helix_signal_migration = _load_sibling("helix_signal_migration")
+# Dependencies first: helix_companion imports helix_vendor_push by name.
+helix_companion = _load_sibling("helix_companion")
 
 
 # ============================================================================
@@ -513,6 +515,7 @@ class HelixPrint:
         self.filament: Optional[Any] = None
         self.photos: Optional[Any] = None
         self.signal_migration: Optional[Any] = None
+        self.companion: Optional[Any] = None
         self._history_rewrite_lock: Optional[asyncio.Lock] = None
         self.vendor_pushes: List[Any] = []
         self._link_lock: Optional[asyncio.Lock] = None
@@ -847,6 +850,7 @@ class HelixPrint:
         await self._start_isolated("fit_check_blocks_autostart", True, self._start_fit_check)
         await self._start_isolated("vendor_ad5x", False, self._start_vendor_ad5x)
         await self._start_isolated("vendor_ace", False, self._start_vendor_ace)
+        await self._start_isolated("companion_status", False, self._start_companion)
         await self._start_isolated(
             "signal_macro_migration", True, self._start_signal_migration
         )
@@ -1176,6 +1180,24 @@ class HelixPrint:
             acts=True, switch=self.signal_migration.switch,
         )
         await self.signal_migration.load()
+
+    def _start_companion(self) -> None:
+        """The app's print status, held and rebroadcast for companion displays
+        (helix_companion.py). It only relays, so it has no switch."""
+        if helix_companion is None:
+            self.register_feature(
+                "companion_status", 1, acts=False, available=False,
+                reason=SIBLING_LOAD_ERRORS.get("helix_companion")
+                or SIBLING_LOAD_ERRORS.get("helix_vendor_push", "module_missing"),
+            )
+            return
+        self.companion = helix_companion.HelixCompanion(self)
+        self.companion.start()
+        self.register_feature(
+            helix_companion.COMPANION_FEATURE,
+            helix_companion.COMPANION_FEATURE_VERSION,
+            acts=False, switch=always_on,
+        )
 
     def _start_vendor_push(
         self, name: str, module_name: str, version: int, factory: Optional[Callable[[Any], Any]]

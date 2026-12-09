@@ -27,6 +27,8 @@
 #include "panel_widget_registry.h"
 #include "print_lifecycle_state.h"
 #include "printer_capabilities_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/live_tile_owner.h"

@@ -341,8 +341,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 TEST_CASE("a done tile repeats its result only for a one-reading step", "[calibration_history]") {
     using helix::ui::tile_shows_reading;
-    for (StepKind k : {StepKind::Firmware, StepKind::ZOffset, StepKind::Heaters, StepKind::BedMesh,
-                       StepKind::PressureAdvance, StepKind::PressureAdvanceTuning}) {
+    for (StepKind k :
+         {StepKind::Firmware, StepKind::ZOffset, StepKind::Heaters, StepKind::BedMesh,
+          StepKind::PressureAdvance, StepKind::PressureAdvanceTuning, StepKind::FirstLayerCoach}) {
         CHECK(tile_shows_reading(k));
     }
     for (StepKind k :

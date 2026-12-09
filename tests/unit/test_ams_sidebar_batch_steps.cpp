@@ -24,6 +24,7 @@
 #include "filament_action_set.h"
 #include "mount_feed_sequence.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "toolchanger_addon.h"
 

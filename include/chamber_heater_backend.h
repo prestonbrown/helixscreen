@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ams_drying_types.h"
+#include "heater_fault.h" // chamber::FaultReason aliases helix::HeaterFault
 #include "json_fwd.h"
 
 #include <cmath>
@@ -12,11 +13,6 @@
 #include <vector>
 
 namespace helix::chamber {
-
-/// Generic fault classification. Vendor codes map to one of these at the
-/// backend border; the raw vendor string is kept for logging only and never
-/// reaches the UI.
-enum class FaultReason { None, Overtemp, SensorFault, CommsLoss, Other };
 
 /// Who is driving the filtration fan right now. The filter-fan output_pin is
 /// a REQUEST; a device may also run the fan on its own (heater warmup,

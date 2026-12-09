@@ -89,9 +89,12 @@ float ui_ams_slot_get_fill_level(lv_obj_t* obj);
  * @param label_rows  Rows the row's labels stand in above the unit, alternating
  *                    lane by lane; 0 decides from @p total_count and keeps up to
  *                    four labels in their slots
+ * @param spool_rows  Rows the spools stand in (AmsSlotLayout::spool_rows). With two, every
+ *                    label stands in its own slot over its spool: a spool row holds only
+ *                    every other lane, so its labels have the room
  */
-void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count,
-                                 int label_rows = 0);
+void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows = 0,
+                                 int spool_rows = 1);
 
 namespace helix::ui {
 struct AmsSlotHitBand;

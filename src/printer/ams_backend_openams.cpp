@@ -98,9 +98,7 @@ AmsBackendOpenAms::AmsBackendOpenAms(IMoonrakerAPI* api, IMoonrakerClient* clien
     system_info_.supports_bypass = false;
 }
 
-// ============================================================================
 // Lifecycle and status
-// ============================================================================
 
 void AmsBackendOpenAms::on_started() {
     if (!api_) {
@@ -363,9 +361,7 @@ void AmsBackendOpenAms::parse_snapshot_locked() {
     }
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendOpenAms::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -446,9 +442,7 @@ bool AmsBackendOpenAms::can_unload_from_toolhead(int slot_index) const {
     return AmsSubscriptionBackend::can_unload_from_toolhead(slot_index);
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 AmsError AmsBackendOpenAms::manager_accepts_locked() const {
     if (!api_supported_) {
@@ -737,9 +731,7 @@ AmsError AmsBackendOpenAms::do_change_tool(int tool_number) {
     return begin_operation(AmsAction::LOADING, slot, gcode, kEventLoadComplete);
 }
 
-// ============================================================================
 // Recovery
-// ============================================================================
 
 std::string AmsBackendOpenAms::clear_script_locked() const {
     std::string script;
@@ -890,13 +882,9 @@ AmsError AmsBackendOpenAms::clear_fault(int slot_index) {
     return AmsErrorHelper::success();
 }
 
-// ============================================================================
 // Slot identity
-// ============================================================================
 
-// ============================================================================
 // Dryer
-// ============================================================================
 
 DryerInfo AmsBackendOpenAms::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1190,9 +1178,7 @@ void AmsBackendOpenAms::clear_override_fields(SlotInfo& slot) const {
     slot.color_mode.clear();
 }
 
-// ============================================================================
 // Tool mapping and bypass
-// ============================================================================
 
 AmsError AmsBackendOpenAms::can_set_tool_mapping(int /*tool_number*/, int /*slot_index*/) const {
     return AmsErrorHelper::not_supported("OpenAMS tool mapping");

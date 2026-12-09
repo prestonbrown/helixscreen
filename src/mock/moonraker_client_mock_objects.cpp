@@ -543,6 +543,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         {"screw4_name", "rear_left"},
                         {"speed", 50.0},
                         {"horizontal_move_z", 10.0}}},
+                      // [respond]: the mock answers RESPOND as Klipper's module does.
+                      {"respond", {{"default_type", "echo"}, {"default_prefix", "echo:"}}},
                       {"heater_bed",
                        {{"min_temp", 0.0},
                         {"max_temp", 120.0},
@@ -729,6 +731,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("defect_detection")) {
                 if (auto dd = self->impl().defect_detection_status(); !dd.empty()) {
                     status_obj["defect_detection"] = dd;
+                }
+            }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.
@@ -1112,6 +1120,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("defect_detection")) {
                 if (auto dd = self->impl().defect_detection_status(); !dd.empty()) {
                     status_obj["defect_detection"] = dd;
+                }
+            }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.

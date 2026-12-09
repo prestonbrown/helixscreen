@@ -32,6 +32,7 @@
 #include "grid_layout.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
+#include "printer_network_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
 #include "src/ui/panel_widgets/heater_temp_widget.h"

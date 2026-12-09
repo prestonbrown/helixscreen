@@ -11,6 +11,7 @@
 #include "../test_helpers/print_status_panel_fixture.h"
 #include "app_globals.h"
 #include "print_progress_text.h"
+#include "printer_print_state.h"
 #include "tune_controller.h"
 
 #include <string>

@@ -48,8 +48,15 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | `app.host_mod` | Firmware mod running on the printer, from a fixed list (`forge_x`, `zmod`, `klipper_mod`, `cosmos`, `paxx`, `simple_af`, `rinkhals`, `none`) | `"none"` |
 | `app.gcode_render_mode` | G-code preview setting, from a fixed list (`auto`, `3d`, `2d`, `thumbnail`) | `"auto"` |
 | `app.gpu_3d_blocked` | Whether the 3D preview is turned off after a graphics driver crash | `false` |
-| `app.gl_renderer` | Graphics renderer name, with driver and version detail removed; only once a 3D preview has been shown | `"V3D 4.2"` |
+| `app.gl_renderer` | Graphics renderer name, with driver and version detail removed; once a 3D preview has been shown, and from then on on every launch (the last known value is kept in the config folder) | `"V3D 4.2"` |
 | `app.gl_software` | Whether that renderer draws on the CPU instead of a GPU | `false` |
+| `app.gl_identity_prior_run` | Present and `true` when the graphics fields above were stored by the previous launch rather than measured this launch | `true` |
+| `app.gl_driver` | The driver name a renderer string carries in parentheses (first part only, 32 characters at most) | `"Panfrost"` |
+| `app.gl_version` | Graphics API and driver version (48 characters at most) | `"OpenGL ES 3.1 Mesa 22.3.6"` |
+| `app.gpu_denylisted` | Whether HelixScreen refused to draw 3D on this GPU because its driver is known to crash | `true` |
+| `host.board_model` | Board model the device tree names, set by the board's maker (48 characters at most); absent where the system has none | `"Xunlong Orange Pi 4 LTS"` |
+| `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
+| `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |
 | `printer.detected_model` | Auto-detected printer model | `"Voron 2.4"` |
 
 ### Print Outcome Events
@@ -104,6 +111,14 @@ Recorded periodically (hourly) and at startup. Helps detect memory leaks on diff
 | `uptime_sec` | Seconds since app started | `7200` |
 | `rss_kb` | Physical memory used (KB) | `48320` |
 | `vm_size_kb` | Virtual memory mapped (KB) | `142000` |
+| `print_state` | What the printer was doing, as a number (0 idle, 1 printing, 2 paused, 3 complete, 4 cancelled, 5 error) | `1` |
+| `conn_state` | State of the connection to your printer's Moonraker, as a number (0 disconnected, 1 connecting, 2 connected, 3 reconnecting, 4 failed) | `2` |
+| `conn_state_sec` | Seconds the connection has been in that state | `5400` |
+| `klippy_state` | State Klipper reported, as a number (0 ready, 1 startup, 2 shutdown, 3 error; -1 none yet) | `0` |
+| `display_sleep` | What the display is doing, as a number (0 awake, 1 dimmed, 2 to 5 asleep by one of four methods) | `0` |
+| `display_sleep_sec` | Seconds the display has been in that state | `120` |
+| `fd_count` | Number of files and sockets HelixScreen has open (Linux only) | `41` |
+| `thread_count` | Number of threads HelixScreen is running (Linux only) | `18` |
 
 ### Memory Warnings
 
@@ -196,7 +211,7 @@ Recorded every hour, and once more when HelixScreen closes. Measures UI responsi
 | `dropped_frame_count` | Frames slower than 33ms | `42` |
 | `total_frame_count` | Frames sampled in the same window as the dropped count | `1024` |
 | `worst_panel` | Panel with highest frame times | `"temperature"` |
-| `gl_renderer`, `gl_software` | The graphics renderer, as in session events, once a 3D preview has been shown (session events are usually sent before that) | `"V3D 4.2"`, `false` |
+| `gl_renderer`, `gl_software`, `gl_driver`, `gl_version`, `gpu_denylisted` | The graphics renderer, as in session events, once a 3D preview has been shown in this launch (never the stored value from an earlier launch) | `"V3D 4.2"`, `false` |
 
 No user content is included — just timing data about how smoothly the UI renders.
 
@@ -290,7 +305,7 @@ When the screen freezes (`ui` / `main_loop_hang`), the event also says what was 
 |-------|-------------|---------|
 | `active_panel` | The main panel shown, as a number | `3` |
 | `active_overlay` | The screen open on top of it, if any, by its internal name | `"print_file_detail"` |
-| `gl_renderer` | Graphics renderer name, as in session events, once one has been used | `"llvmpipe"` |
+| `gl_renderer` | Graphics renderer name, as in session events, once one has been used in this launch | `"llvmpipe"` |
 | `gl_software` | Whether that renderer draws on the CPU | `true` |
 | `mem_available_mb` | Memory the system had free (MB) | `19` |
 | `pressure_level` | HelixScreen's memory pressure level (`none`, `elevated`, `warning`, `critical`) | `"critical"` |

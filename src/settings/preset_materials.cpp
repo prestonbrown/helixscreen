@@ -116,11 +116,13 @@ std::optional<SlotTemps> slot_temps(int slot) {
     if (!slot_valid(slot)) {
         return std::nullopt;
     }
-    // The chamber always follows the slot's material: a branded product
-    // carries no chamber temperature of its own.
+    // The chamber follows the slot's material unless the branded product
+    // names its own (0 there is a deliberate "no chamber heat").
     auto mat = filament::find_material(name(slot));
-    const int chamber = mat ? mat->chamber_temp_c : 0;
     auto branded = MaterialSettingsManager::instance().get_preset_filament(slot);
+    const int chamber = (branded && branded->is_branded() && branded->chamber >= 0)
+                            ? branded->chamber
+                            : (mat ? mat->chamber_temp_c : 0);
     if (branded && branded->is_branded()) {
         // The branded product's temps (whole °C, the same unit as MaterialInfo).
         // A product saved without one reads 0 there, and the material's stands in.

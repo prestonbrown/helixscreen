@@ -27,6 +27,7 @@
 #include "moonraker_api.h"
 #include "print_history_manager.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "session_wiring.h"
 #include "standard_macros.h"
 #include "tool_state.h"

@@ -451,6 +451,12 @@ int libhv_level_for(spdlog::level::level_enum level);
  *
  * Without it libhv writes its own file in the working directory. libhv calls
  * the handler from its own threads, so it touches nothing but spdlog.
+ *
+ * Its first hlog call also creates libhv's default logger, which libhv creates
+ * lazily on first use with no lock, so it runs before any libhv thread starts:
+ * init_early() calls it, and init_early() is the first statement of
+ * Application::run(). The test binary creates the logger in a static
+ * initializer in tests/helix_test_fixture.cpp (#2177).
  */
 void route_libhv_to_spdlog();
 #endif

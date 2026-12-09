@@ -3,10 +3,12 @@
 
 #pragma once
 
-#include "printer_discovery.h"
-
 #include <map>
 #include <string>
+
+namespace helix {
+class PrinterDiscovery;
+}
 
 /**
  * @brief Override state for a printer capability
@@ -231,9 +233,7 @@ class CapabilityOverrides {
      * which is set during the discovery sequence when Kalico-specific
      * objects are detected.
      */
-    [[nodiscard]] bool is_kalico() const {
-        return hardware_ != nullptr && hardware_->is_kalico();
-    }
+    [[nodiscard]] bool is_kalico() const;
 
     /**
      * @brief Whether the firmware accepts the HEATER_INTERRUPT gcode command

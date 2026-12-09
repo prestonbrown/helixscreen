@@ -2,7 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/printer_state_test_access.h"
+#include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
+#include "printer_composite_visibility_state.h"
+#include "printer_excluded_objects_state.h"
+#include "printer_fan_state.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "printer_versions_state.h"
 
 #include "../catch_amalgamated.hpp"
 

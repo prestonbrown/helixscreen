@@ -12,6 +12,7 @@
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "locale_formats.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "tip_forming_runner.h"
@@ -34,6 +35,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::BedMesh:
     case StepKind::PressureAdvance:
     case StepKind::PressureAdvanceTuning:
+    case StepKind::FirstLayerCoach:
         return true;
     // A result per axis, belt, screw, tool or band: the step's own screen shows it.
     case StepKind::InputShaper:

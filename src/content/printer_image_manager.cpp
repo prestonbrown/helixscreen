@@ -14,6 +14,7 @@
 #include "helix_fs.h"
 #include "lvgl_image_writer.h"
 #include "prerendered_images.h"
+#include "printer_capabilities_state.h"
 #include "printer_image_regions.h"
 #include "printer_image_variants.h"
 #include "printer_images.h"

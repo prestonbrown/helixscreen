@@ -49,7 +49,13 @@
 #include "pre_start_exclude.h"
 #include "print_cost_service.h"
 #include "print_detail_layout.h"
+#include "print_start_params.h"
 #include "print_status_preview_decision.h"
+#include "printer_capabilities_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
+#include "printer_state.h"
+#include "printer_versions_state.h"
 #include "queued_job_start.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
@@ -504,6 +510,7 @@ void PrintSelectDetailView::set_file_palette(const std::vector<std::string>& fil
                                              const std::vector<std::string>& filament_materials) {
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     palette_settled_ = !current_filament_colors_.empty();
     filament_mapping_card_.update(filament_colors, filament_materials);
     publish_card_visibility();
@@ -576,6 +583,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     current_filament_type_ = filament_type;
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     current_file_version_ = {static_cast<uint64_t>(file_size_bytes), modified_timestamp};
     current_gcode_end_byte_ = gcode_end_byte;
 
@@ -1742,6 +1750,17 @@ std::set<int> PrintSelectDetailView::get_tools_used() const {
     return tools_used_effective();
 }
 
+void PrintSelectDetailView::set_archive_plate_tools(std::set<int> tools) {
+    palette_from_archive_ = true;
+    if (!tools.empty()) {
+        apply_scan_result(std::move(tools));
+    }
+}
+
+bool PrintSelectDetailView::palette_numbers_tools() const {
+    return helix::print_start::palette_numbers_tools(current_filename_, palette_from_archive_);
+}
+
 std::map<int, int> PrintSelectDetailView::get_effective_remap() const {
     // Source the mappings from effective_mappings() — the SAME toggle-aware match
     // the render, swatches, and pre-flight use. On editable backends this is the
@@ -2075,9 +2094,11 @@ helix::FitFile PrintSelectDetailView::get_fit_file() const {
     if (gcode_viewer_ && viewer_file_ == current_filename_) {
         preview = helix::ui::gcode_viewer_get_model_bounds(gcode_viewer_);
     }
-    return helix::fit_file_from_sources(fit_record_, scan ? &scan->fit_head : nullptr,
-                                        cached_file_metadata_, preview, tools_used_effective(),
-                                        tools_sent_);
+    helix::FitFile file = helix::fit_file_from_sources(
+        fit_record_, scan ? &scan->fit_head : nullptr, cached_file_metadata_, preview,
+        tools_used_effective(), tools_sent_);
+    file.sent_unreadable = helix::gcode::is_3mf(current_filename_);
+    return file;
 }
 
 void PrintSelectDetailView::read_tools_sent_if_wanted() {

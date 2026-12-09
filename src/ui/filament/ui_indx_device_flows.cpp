@@ -18,6 +18,7 @@
 #include "indx_contract.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "save_config_restart.h"
 #include "widget_subjects.h"

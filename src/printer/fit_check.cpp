@@ -280,8 +280,10 @@ namespace {
 // any one-tool file, and only a file needing more tools than the printer
 // has blocks; a number past the last otherwise asks. The tools judged are
 // the ones the file sends, where known: a manual filament change swaps
-// through M600 on the one tool and never sends the next T.
-std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::set<int>& tools) {
+// through M600 on the one tool and never sends the next T, so a file whose
+// lines cannot be read only asks (@p sent_unreadable).
+std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::set<int>& tools,
+                                         bool sent_unreadable) {
     if (!machine.tool_count || tools.empty()) {
         return std::nullopt;
     }
@@ -291,7 +293,8 @@ std::optional<FitFinding> too_many_tools(const FitMachine& machine, const std::s
     if (highest < *machine.tool_count || one_on_one) {
         return std::nullopt;
     }
-    const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;
+    const bool blocks =
+        machine.tool_count_confirmed && needed > *machine.tool_count && !sent_unreadable;
     FitFinding f = finding(FitKind::TooManyTools, blocks ? FitSeverity::Block : FitSeverity::Warn);
     f.tool = highest;
     f.limit = *machine.tool_count;
@@ -330,7 +333,7 @@ const std::set<int>& tools_judged(const FitFile& file) {
 } // namespace
 
 bool fit_wants_tools_sent(const FitMachine& machine, const FitFile& file) {
-    return !file.sent && too_many_tools(machine, file.tools).has_value();
+    return !file.sent && too_many_tools(machine, file.tools, file.sent_unreadable).has_value();
 }
 
 std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file) {
@@ -398,7 +401,7 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
         }
     }
 
-    if (auto f = too_many_tools(machine, tools_judged(file))) {
+    if (auto f = too_many_tools(machine, tools_judged(file), !file.sent && file.sent_unreadable)) {
         out.push_back(std::move(*f));
     }
 

@@ -7,6 +7,7 @@
 #include "../test_helpers/part_on_bed.h"
 #include "bed_occupancy_state.h"
 #include "bed_plate_context.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

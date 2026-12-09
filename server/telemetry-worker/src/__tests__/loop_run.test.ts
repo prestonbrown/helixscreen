@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { runLoop, type LoopDeps } from '../loop/run'
 import { loopDeps } from '../loop/wiring'
 import { reportKey, type WeeklyReport } from '../loop/report'
@@ -52,6 +52,7 @@ function rig(over: Partial<LoopDeps> = {}): Rig {
   const deps: LoopDeps = {
     health: async () => health(),
     updateGroups: async (): Promise<UpdateFailureGroup[]> => [],
+    releasedVersions: null,
     tracker,
     mailer,
     store,
@@ -63,6 +64,38 @@ function rig(over: Partial<LoopDeps> = {}): Rig {
 }
 
 const storedReport = (store: FakeStore): WeeklyReport => JSON.parse(store.data.get(reportKey(WEEK))!)
+
+describe('runLoop released versions', () => {
+  const clusterVersions = (): string[] => [...new Set(health().crash_clusters.map((c) => c.version))]
+
+  it('alerts and files nothing for a crash on a version without a release tag, and still reports it', async () => {
+    const r = rig({ releasedVersions: async () => new Set(['0.0.1']) })
+    const daily = await runLoop('daily', r.deps, false)
+    expect(r.mailer.sent).toHaveLength(0)
+    expect(daily.findings.length).toBeGreaterThan(0)
+    expect(daily.findings.every((f) => f.actions.join() === 'report' && f.title.endsWith('(not a release)'))).toBe(true)
+    const weekly = await runLoop('weekly', r.deps, false)
+    expect(weekly.issues).toEqual([])
+    expect(r.tracker.calls).toEqual([])
+  })
+
+  it('alerts on a crash on a tagged version as before', async () => {
+    const r = rig({ releasedVersions: async () => new Set(clusterVersions()) })
+    expect((await runLoop('daily', r.deps, false)).alertsSent).toHaveLength(2)
+  })
+
+  it('counts every version and says so when the release tags cannot be read', async () => {
+    const r = rig({
+      releasedVersions: async () => {
+        throw new Error('GitHub did not list the release tags')
+      },
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const out = await runLoop('daily', r.deps, false)
+    expect(out.alertsSent).toHaveLength(2)
+    expect(out.skipped).toEqual(['releases: GitHub did not list the release tags; findings count every version'])
+  })
+})
 
 describe('runLoop daily', () => {
   it('sends one email for two due alerts and records both', async () => {
@@ -275,11 +308,13 @@ describe('loopDeps', () => {
   const base = { TELEMETRY_BUCKET: {} as R2Bucket, CLOUDFLARE_ACCOUNT_ID: 'a' }
   const github = { GITHUB_REPO: 'acme/widgets', GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: 'pem' }
 
-  it('has no tracker when any GitHub App setting is missing', () => {
+  it('has no tracker and no release tags when any GitHub App setting is missing', () => {
     for (const missing of Object.keys(github)) {
       const env = { ...base, ...github, [missing]: '' }
       expect(loopDeps(env, config, MONDAY).tracker).toBeNull()
+      expect(loopDeps(env, config, MONDAY).releasedVersions).toBeNull()
     }
+    expect(loopDeps({ ...base, ...github }, config, MONDAY).releasedVersions).not.toBeNull()
   })
 
   it('has a tracker for the configured repo when all are set', () => {

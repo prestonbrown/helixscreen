@@ -28,6 +28,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

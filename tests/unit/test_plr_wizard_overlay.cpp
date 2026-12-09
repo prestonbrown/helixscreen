@@ -37,6 +37,10 @@
 #include "moonraker_client_mock.h"
 #include "plr_backend.h"
 #include "plr_offer_controller.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

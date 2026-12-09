@@ -706,6 +706,79 @@ fire-and-forget: nothing calls back, so unloading the plugin leaves nothing pend
 helix.ui.on("job_done", function() helix.sound.play("print_complete", "event") end)
 ```
 
+### helix.dryer (`src/plugin/lua_bind_dryer.cpp`)
+
+A plugin registers a filament dryer that is not part of the printer's filament system. It
+appears on the Dryer home widget, in the box list and on the box screen, beside the
+printer's own boxes and marked "Plugin: <your manifest name>" (the host sets that line; a
+plugin cannot). No permission is needed: registering puts rows on HelixScreen's own
+screens and commands nothing. Commands reach the hardware only through your own
+callbacks, which run under your own permissions (`helix.gcode` needs `gcode`).
+
+| Call | Returns | Notes |
+|---|---|---|
+| `helix.dryer.native(object)` | boolean | `true` when HelixScreen reads that Klipper object itself, on any printer, before or after discovery. `object` is 1-64 printable ASCII bytes |
+| `helix.dryer.register(spec)` | handle | raises with the refusal reason; registering an id again replaces that dryer; at most 4 dryers per plugin |
+| `d:update(t)` | | merges a reading; raises on an invalid one and merges nothing |
+| `d:remove()` | | the dryer leaves every screen and its callbacks are released |
+
+```lua
+local d = helix.dryer.register({
+    id = "vds",                       -- [a-z0-9_-], 1-48 bytes, unique in this plugin
+    name = "VDS Dryer",               -- 1-48 bytes, shown as the device name
+    limits = { min_temp = 45, max_temp = 85, min_minutes = 60, max_minutes = 2880 },
+    zones = { { id = "a", label = "Chamber A" }, { id = "b", label = "Chamber B" } }, -- 1-4
+    presets = { { name = "PLA", temp = 55, minutes = 480 } },  -- optional, at most 8
+    keep_dry = { off_stops_cycle = true },                     -- optional: claims keep-dry
+    start = function(zone, temp_c, minutes) end,               -- required
+    stop = function(zone) end,                                 -- required
+    set_keep_dry = function(zone, on) end,                     -- required with keep_dry
+})
+```
+
+Every key above is required unless marked optional, and an unknown key raises. The
+limits must sit inside the host ceiling of 120 C and 48 hours.
+
+```lua
+d:update({
+    offline = false, hint = "Check the USB adapter",    -- hint: at most 160 bytes
+    max_temp = 80, max_minutes = 1440,                  -- narrow the limits, never widen
+    presets = { { name = "PETG", temp = 65, minutes = 480 } },
+    zones = {
+        a = { temperature = 52.1, humidity = 18, target = 55, remaining = 300,
+              duration = 480, state = "drying", keep_dry = true, faults = { "sensor" } },
+    },
+})
+```
+
+Every field is optional and keeps its last value when omitted; `false` clears a reading
+(or the hint, or the faults) to "not reported". `state` is `"idle"`, `"heating"` (drying,
+climbing), `"holding"` (drying, at target) or `"drying"` (drying, phase unknown). `faults`
+names are `"overtemp"`, `"sensor"`, `"comms"` and `"other"`. Temperature must be -40 to
+150, humidity 0 to 100, the target inside the limits, minutes 0 to 2880; anything else
+raises.
+
+The callbacks receive the zone's id; `start` also gets a whole number of degrees and whole
+minutes, after the host has refused anything outside the limits (or any start while the
+dryer is offline or reports an over-temperature or sensor fault). Each runs as its own
+entry under your time budget, so it may call `helix.gcode`. The return value is ignored:
+the screen reports "Drying started" once the call is handed on, and your next `d:update`
+is what it shows. A callback that raises counts toward the plugin's error limit; to tell
+the user a command failed, call `helix.ui.toast` yourself.
+
+When the plugin unloads, faults or hot-reloads, its dryers leave the home widget and the
+box list; an open box screen keeps the zone, marked offline with its controls disabled.
+HelixScreen sends the dryer nothing: a cycle already running continues on the dryer.
+Register and update raise inside a menu check.
+
+A plugin that wraps a dryer HelixScreen may already read skips registering:
+
+```lua
+if not (helix.dryer and helix.dryer.native("ff_vds")) then register_vds() end
+```
+
+Guard on `helix.dryer` itself so the plugin keeps loading on a build without it.
+
 ### helix.widget (`src/plugin/lua_bind_widget.cpp`)
 
 `helix.widget(id, hooks)` registers hooks for one declared widget; `id` is the short name
@@ -841,7 +914,9 @@ end)
 Read-only methods callable through `helix.moonraker.call` without any permission
 (`src/plugin/plugin_permissions.cpp#is_readonly_moonraker_method`):
 `printer.objects.query`, `printer.objects.list`, `server.info`, `server.files.list`,
-`server.files.metadata`, `server.temperature_store`, `machine.system_info`, and the
+`server.files.metadata`, `server.temperature_store`, `machine.system_info`, the print
+history reads `server.history.list`, `server.history.get_job` and `server.history.totals`
+(deleting a job or resetting totals needs `moonraker_write`), and the
 HelixPrint plugin's reads: `server.helix.status`, `server.helix.3mf_conversions`,
 `server.helix.analysis`, `server.helix.journal`, `server.helix.config`,
 `server.helix.filament_usage`, `server.helix.storage`, `server.helix.plr.status`.
@@ -1018,6 +1093,8 @@ approval* instead of loading; enabling it again approves only the new lines.
 | Custom icons | at most 16 per plugin; a PNG of at most 64 KB and 256 x 256 pixels, else its fallback draws | `include/plugin_manifest.h#kMaxIconsPerPlugin`, `include/ui_icon_image.h#kMaxImageIconFileBytes` |
 | Menu items | at most 4 per menu per plugin, 16 per manifest; a label is one line of at most 48 bytes | `include/plugin_manifest.h#kMaxMenuItemsPerMenu` |
 | Plugin rows per menu | across every plugin, per opening: print details 8, filament slot 5, spool 6, a tile 4; rows past it are left out in load order | `src/plugin/plugin_menu.cpp#row_cap` |
+| Dryers | 4 per plugin, 4 zones per dryer, 8 presets, 8 faults per zone; ids 1-48 bytes of `[a-z0-9_-]`, names and labels 1-48 bytes, hint 160 bytes; limits inside 120 C and 48 h | `include/standalone_dryer.h#kMaxDryersPerOwner` |
+| Dryer updates | not rate-limited: each is validated inside the entry budget, and the screens refresh once per main-loop drain however many updates landed | `src/printer/standalone_dryer_registry.cpp#notify_changed` |
 | Menu checks | 10 ms of CPU or 100 ms in all, separate from the entry budget; an overrun is an error (it counts toward the error limit), never a fault by itself | `include/lua_runtime.h#LuaRuntime/CheckLimits` |
 
 A fault (time budget, memory, error count, or `main.lua` failing to load) unloads the
@@ -1184,6 +1261,17 @@ and `on_size` adapts the tile to its width in whole cells:
 
 ```lua
 helix.widget("tile", { on_size = function(cols) wide:set(cols >= 2 and 1 or 0) end })
+```
+
+**demo-dryer** (`examples/plugins/demo-dryer`) - no permissions, and the `helix.dryer`
+worked example: one simulated dryer whose callbacks change a simulated chamber and report
+it, with a timer standing in for the hardware's own readings:
+
+```lua
+d = helix.dryer.register({ id = "demo", name = "Demo Dryer", limits = {...}, zones = {...},
+    start = function(zone, temp_c, minutes) chamber.target = temp_c; ...; report() end,
+    stop = function(zone) ...; report() end })
+ticker = helix.timer.every(1000, tick)
 ```
 
 The maintainer's view of the same system - the sync pipeline, the sandbox internals, the

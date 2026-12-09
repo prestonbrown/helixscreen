@@ -13,6 +13,7 @@
 #include "ams_backend_ad5x_ifs.h"
 #include "app_globals.h"
 #include "helix_plugin_features.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "vendor_state_push.h"

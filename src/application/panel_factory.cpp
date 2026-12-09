@@ -21,6 +21,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

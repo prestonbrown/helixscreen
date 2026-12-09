@@ -30,6 +30,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "printer_fan_state.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -938,6 +939,75 @@ TEST_CASE("Fan role config: display name overrides from configured roles",
     SECTION("unconfigured fan uses auto-generated display name") {
         // "controller_fan driver_fan" not in any role config -> auto-generated
         REQUIRE(fans[4].display_name == "Driver Fan");
+    }
+}
+
+TEST_CASE(
+    "Fan role config: a role name another fan already shows also names the role fan's hardware",
+    "[fan][role_config][display_name]") {
+    PrinterState& state = fresh_state();
+
+    // The exhaust role sits on bento_mini while a fan named exhaust_fan has no role (#2245).
+    helix::FanRoleConfig roles;
+    roles.exhaust_fan = "fan_generic bento_mini";
+    state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+    CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+
+    SECTION("renaming the other fan gives the role fan its plain role name back") {
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "Rear Exhaust");
+        CHECK(name_of("fan_generic exhaust_fan") == "Rear Exhaust");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+    }
+}
+
+TEST_CASE("Fan role config: a role fan is compared with the name the other fan actually shows",
+          "[fan][role_config][display_name]") {
+    PrinterState& state = fresh_state();
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    SECTION("an unassigned chamber_fan shows its refined name, which no role label matches") {
+        helix::FanRoleConfig roles;
+        roles.chamber_fan = "fan_generic nevermore";
+        state.fan_state().init_fans({"temperature_fan chamber_fan", "fan_generic nevermore"},
+                                    roles);
+        REQUIRE(name_of("temperature_fan chamber_fan") == "Chamber Cooling Fan");
+        CHECK(name_of("fan_generic nevermore") == "Chamber Fan");
+    }
+
+    SECTION("a role fan whose own name is its role label gets no suffix repeating it") {
+        auto* config = Config::get_instance();
+        const std::string key = config->df() + "fans/names/fan_generic bento_mini";
+        const std::string orig = config->get<std::string>(key, "");
+        config->set(key, std::string("Exhaust Fan"));
+
+        helix::FanRoleConfig roles;
+        roles.exhaust_fan = "fan_generic exhaust_fan";
+        state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+        REQUIRE(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+
+        config->set(key, orig);
     }
 }
 

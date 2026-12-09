@@ -28,6 +28,7 @@
 #include "pa_calibration_run.h"
 #include "pa_tuning.h"
 #include "preset_materials.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "temperature_controller.h"
 #include "theme_manager.h"

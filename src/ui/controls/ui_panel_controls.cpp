@@ -37,6 +37,8 @@
 #include "i18n_plural.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
+#include "printer_fan_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "quick_action_slots.h"
 #include "sort_small.h"

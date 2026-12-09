@@ -17,6 +17,7 @@
 #include "filament_sensor_manager.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

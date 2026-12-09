@@ -26,6 +26,7 @@
 #include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_fan_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "wizard_config_paths.h"

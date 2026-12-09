@@ -11,6 +11,7 @@
 #include "calibration_owned_heat.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "subject_initializer.h"
 

@@ -52,6 +52,42 @@ namespace helix {
 static int64_t g_macos_peak_rss_kb = 0;
 #endif
 
+std::optional<int> read_open_fd_count() {
+#if defined(__linux__)
+    DIR* dir = opendir("/proc/self/fd");
+    if (!dir) {
+        return std::nullopt;
+    }
+    int count = 0;
+    while (const dirent* entry = readdir(dir)) {
+        if (entry->d_name[0] != '.') {
+            ++count;
+        }
+    }
+    closedir(dir);
+    // The directory stream's own descriptor is listed while it is open.
+    return std::max(0, count - 1);
+#else
+    return std::nullopt;
+#endif
+}
+
+std::optional<int> read_thread_count() {
+#if defined(__linux__)
+    tio::LineReader status("/proc/self/status");
+    if (!status) {
+        return std::nullopt;
+    }
+    std::string line;
+    while (status.next(line)) {
+        if (line.compare(0, 8, "Threads:") == 0) {
+            return tio::parse_leading<int>(line.substr(8));
+        }
+    }
+#endif
+    return std::nullopt;
+}
+
 bool read_memory_stats(int64_t& rss_kb, int64_t& hwm_kb) {
     rss_kb = 0;
     hwm_kb = 0;

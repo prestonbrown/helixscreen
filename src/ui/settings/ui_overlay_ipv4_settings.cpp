@@ -16,6 +16,7 @@
 #include "core/static_panel_registry.h"
 #include "ethernet_manager.h"
 #include "ipv4_config_system.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
 #include "wifi_manager.h"

@@ -12,6 +12,7 @@
 #include "klipper_extruder_naming.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "wizard_config_paths.h"
 

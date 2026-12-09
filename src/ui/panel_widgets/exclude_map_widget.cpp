@@ -21,6 +21,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_excluded_objects_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/live_tile_owner.h"

@@ -339,6 +339,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
             service_ace_dryer(effective_dt);
         }
         service_purifier(effective_dt);
+        service_ff_vds(effective_dt);
         service_update_job(effective_dt);
 
         double ext_temp = extruder_temp_.load();

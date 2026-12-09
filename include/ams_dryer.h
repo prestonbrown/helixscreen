@@ -132,6 +132,17 @@ class IDryer {
     }
 
     /**
+     * @brief Turn the dryer's own keep-dry mode on or off for @p unit
+     *
+     * Only a dryer whose get_dryer_info(unit).supports_keep_dry is true implements this.
+     */
+    virtual AmsError set_keep_dry(int unit, bool on) {
+        (void)unit;
+        (void)on;
+        return AmsErrorHelper::not_supported("Keep dry");
+    }
+
+    /**
      * @brief Get available drying presets
      *
      * Preset profiles for common filament materials. A backend overrides this to

@@ -12,6 +12,7 @@
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
 #include "print_preview_controller.h"
+#include "printer_print_state.h"
 
 #include <filesystem>
 #include <fstream>

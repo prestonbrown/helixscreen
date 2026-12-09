@@ -15,6 +15,7 @@
 #include "filament_sensor_manager.h"
 #include "i_moonraker_client.h"
 #include "lvgl/lvgl.h"
+#include "printer_discovery.h"
 #include "printer_hardware.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"

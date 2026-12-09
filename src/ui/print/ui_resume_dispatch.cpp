@@ -18,6 +18,7 @@
 #include "lvgl.h"
 #include "moonraker_job_api.h"
 #include "print_start_checks.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "standard_macros.h"
