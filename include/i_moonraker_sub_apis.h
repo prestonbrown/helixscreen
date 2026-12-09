@@ -493,8 +493,8 @@ class IAdvancedAPI {
     /// progress against it. Completes on Klipper's "Resonances data written to" line; there is no
     /// overall deadline (the caller owns stall detection and cancels).
     /// `on_script_answered` fires when the printer answers the TEST_RESONANCES request (finished,
-    /// refused or timed out), even after the returned handle cancelled the run: it is how a caller
-    /// learns the head is no longer sweeping.
+    /// refused, timed out or the connection dropped), even after the returned handle cancelled the
+    /// run: it is how a caller learns the head is no longer sweeping.
     [[nodiscard]] virtual BeltRunCancel
     test_belt_resonance(const std::string& axis_param, const std::string& output_name,
                         BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
