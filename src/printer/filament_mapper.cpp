@@ -13,9 +13,13 @@
 
 namespace helix {
 
+std::string FilamentMapper::external_spool_name() {
+    return lv_tr("External Spool");
+}
+
 std::string FilamentMapper::slot_name(const AvailableSlot& slot) {
     return slot.is_external_spool()
-               ? std::string(lv_tr("External Spool"))
+               ? external_spool_name()
                : helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
 }
 

@@ -273,6 +273,9 @@ std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping
     // No AvailableSlot here to carry a noun, so the active printer answers for
     // it. lane_label() spells the whole label, so there is no buffer here for a
     // translated noun to overrun.
+    if (mapping.mapped_slot == helix::ui::kExternalSpoolSlot) {
+        return helix::FilamentMapper::external_spool_name();
+    }
     return helix::ui::active_tool_lane_label(helix::ui::active_lane_noun(), mapping.mapped_slot);
 }
 

@@ -74,6 +74,9 @@ std::string lane_text_for(const std::vector<helix::AvailableSlot>& slots, int sl
             return helix::FilamentMapper::slot_name(slot);
         }
     }
+    if (slot_index == helix::ui::kExternalSpoolSlot) {
+        return helix::FilamentMapper::external_spool_name();
+    }
     return helix::ui::lane_label(helix::ui::LaneNoun::Slot, slot_index);
 }
 
@@ -192,12 +195,10 @@ void PreflightCheckModal::on_show() {
                     // unit-local number, which agree with the mapping chip
                     // and remap modal; the global mapped_slot does not on a
                     // multi-unit backend. No seated slot to name means no
-                    // AvailableSlot at all, so the generic Slot label from
-                    // the global index is the best answer left.
-                    const std::string lane_text =
-                        seated
-                            ? helix::FilamentMapper::slot_name(*seated)
-                            : helix::ui::lane_label(helix::ui::LaneNoun::Slot, check.mapped_slot);
+                    // AvailableSlot at all, so lane_text_for() names it from
+                    // the global index, the best answer left.
+                    const std::string lane_text = seated ? helix::FilamentMapper::slot_name(*seated)
+                                                         : lane_text_for(slots, check.mapped_slot);
                     snprintf(buf, sizeof(buf),
                              lv_tr("%s needs filament in %s, which is empty — "
                                    "this print will run out."),

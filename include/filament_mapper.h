@@ -440,6 +440,10 @@ class FilamentMapper {
     /// "External Spool".
     static std::string slot_name(const AvailableSlot& slot);
 
+    /// The external spool's name, for a pick of helix::ui::kExternalSpoolSlot
+    /// whose AvailableSlot is gone.
+    static std::string external_spool_name();
+
     /// The lane number to print on a mapped chip, 1-based, or -1 when the tool
     /// is unmapped or points at a lane that is no longer present.
     ///
