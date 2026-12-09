@@ -1016,6 +1016,9 @@ void TelemetryManager::notify_panel_changed(const std::string& panel_name) {
 }
 
 void TelemetryManager::notify_overlay_opened(const std::string& overlay_name) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     overlay_open_count_++;
     const std::string key = screen_key(overlay_name);
     const int visits = ++overlay_visits_[key];
@@ -1034,6 +1037,9 @@ void TelemetryManager::notify_widget_interaction(const std::string& widget_id) {
 }
 
 void TelemetryManager::notify_top_overlay_changed(const std::string& overlay_id) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     const std::string key = overlay_id.empty() ? std::string() : screen_key(overlay_id);
     if (key == top_overlay_) {
         return;
@@ -1043,6 +1049,9 @@ void TelemetryManager::notify_top_overlay_changed(const std::string& overlay_id)
 }
 
 void TelemetryManager::notify_screen_idle(bool idle) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     if (idle == screen_idle_) {
         return;
     }
@@ -1051,6 +1060,9 @@ void TelemetryManager::notify_screen_idle(bool idle) {
 }
 
 void TelemetryManager::notify_modal_opened(const std::string& component_name) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     const std::string key = screen_key(component_name);
     modal_opens_[key]++;
     modal_opened_at_[key] = tracker_now();
@@ -1108,10 +1120,16 @@ void TelemetryManager::notify_camera_session(const std::string& service,
 }
 
 void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
 }
 
 void TelemetryManager::notify_modal_closed(const std::string& component_name, bool by_user) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     note_close(modal_opened_at_, modal_bounces_, screen_key(component_name), by_user);
 }
 
