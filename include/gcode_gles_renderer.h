@@ -62,6 +62,13 @@ constexpr float kLiftStrength = 0.12f;
 constexpr float kOuterWallRimStrength = 0.45f;
 constexpr float kOuterWallRimPower = 5.0f;
 
+/// The lit pass's fragment shader sources to try, in order. With highp in the
+/// fragment stage the first carries the per-layer band shading
+/// (HELIX_FS_HIGHP); the plain source follows it, so a driver that advertises
+/// highp but rejects that variant still gets a 3D preview, without the band
+/// shading.
+std::vector<std::string> lit_fragment_shader_sources(bool fragment_highp);
+
 // Still and incremental frames render into an FBO this many times the widget
 // size and come back down through a 2x2 box filter (read_frame); moving
 // frames keep their own plan resolution.

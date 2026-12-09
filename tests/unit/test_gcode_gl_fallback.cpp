@@ -440,6 +440,19 @@ TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallb
 
 #include <SDL.h>
 
+TEST_CASE("the lit shader falls back to the plain source when the highp variant fails",
+          "[gcode][gl_fallback]") {
+    using helix::gcode::lit_fragment_shader_sources;
+    const auto with_highp = lit_fragment_shader_sources(true);
+    REQUIRE(with_highp.size() == 2);
+    CHECK(with_highp[0].find("#define HELIX_FS_HIGHP") != std::string::npos);
+    CHECK(with_highp[1].find("#define HELIX_FS_HIGHP") == std::string::npos);
+
+    const auto without = lit_fragment_shader_sources(false);
+    REQUIRE(without.size() == 1);
+    CHECK(without[0] == with_highp[1]);
+}
+
 TEST_CASE("GLES init failure surfaces through render_failed", "[gcode][gl_fallback][1555]") {
     const Uint32 video_before = SDL_WasInit(SDL_INIT_VIDEO);
     helix::gcode::GCodeGLESRenderer renderer;

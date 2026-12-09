@@ -485,6 +485,15 @@ bool GCodeGLESRenderer::init_gl() {
     return true;
 }
 
+std::vector<std::string> lit_fragment_shader_sources(bool fragment_highp) {
+    std::vector<std::string> sources;
+    if (fragment_highp) {
+        sources.push_back(std::string("#define HELIX_FS_HIGHP 1\n") + kFragmentShaderSource);
+    }
+    sources.emplace_back(kFragmentShaderSource);
+    return sources;
+}
+
 GLuint compile_shader(GLenum type, const char* source) {
     GLuint shader = glCreateShader(type);
     glShaderSource(shader, 1, &source, nullptr);
@@ -515,40 +524,42 @@ bool GCodeGLESRenderer::compile_shaders() {
     const std::string vertex_src =
         std::string(kVertexShaderDecls) + kOctDecodeGlsl + kVertexShaderMain;
     GLuint vs = compile_shader(GL_VERTEX_SHADER, vertex_src.c_str());
+    if (!vs) {
+        return false;
+    }
     // The per-layer band shading counts layers from the bed, which needs
-    // highp in the fragment stage; a GPU without it draws bands unshaded.
+    // highp in the fragment stage; a GPU without it, or a driver that rejects
+    // that variant, draws bands unshaded.
     GLint range[2] = {0, 0};
     GLint precision = 0;
     glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
-    const std::string fragment_src =
-        std::string(precision > 0 ? "#define HELIX_FS_HIGHP 1\n" : "") + kFragmentShaderSource;
-    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fragment_src.c_str());
-    if (!vs || !fs) {
-        if (vs)
-            glDeleteShader(vs);
-        if (fs)
-            glDeleteShader(fs);
-        return false;
+    const std::vector<std::string> fragment_sources = lit_fragment_shader_sources(precision > 0);
+    for (size_t i = 0; i < fragment_sources.size() && !program_; ++i) {
+        if (i > 0) {
+            spdlog::warn("[GCode GLES] Band-shading shader variant failed; retrying without it");
+        }
+        GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fragment_sources[i].c_str());
+        if (!fs) {
+            continue;
+        }
+        program_ = glCreateProgram();
+        glAttachShader(program_, vs);
+        glAttachShader(program_, fs);
+        glLinkProgram(program_);
+        check_gl_error("glLinkProgram");
+
+        GLint ok = 0;
+        glGetProgramiv(program_, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char log[512];
+            glGetProgramInfoLog(program_, sizeof(log), nullptr, log);
+            spdlog::error("[GCode GLES] Program link error: {}", log);
+            glDeleteProgram(program_);
+            program_ = 0;
+        }
+        glDeleteShader(fs);
     }
-
-    program_ = glCreateProgram();
-    glAttachShader(program_, vs);
-    glAttachShader(program_, fs);
-    glLinkProgram(program_);
-    check_gl_error("glLinkProgram");
-
-    GLint ok = 0;
-    glGetProgramiv(program_, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[512];
-        glGetProgramInfoLog(program_, sizeof(log), nullptr, log);
-        spdlog::error("[GCode GLES] Program link error: {}", log);
-        glDeleteProgram(program_);
-        program_ = 0;
-    }
-
     glDeleteShader(vs);
-    glDeleteShader(fs);
 
     if (!program_)
         return false;
