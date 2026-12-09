@@ -470,8 +470,6 @@ class PrintInfo:
         self.start_time = start_time
         self.job_id: Optional[str] = None
         self.db_id: Optional[int] = None
-        # Read back from the database at startup rather than started this run
-        self.restored = False
 
 
 class HelixPrint:
@@ -1671,7 +1669,9 @@ class HelixPrint:
     async def _on_klippy_ready(self) -> None:
         """Release what prints that ended unseen left behind: a print cut off
         by a firmware restart, a crash or power loss, or one that ended while
-        Moonraker was down, never reports an end."""
+        Moonraker was down, never reports an end. No print starts while
+        Klipper is down, so a tracked print that is not the one printing now
+        has ended."""
         if self.gc_path is None:
             return
         try:
@@ -1696,11 +1696,11 @@ class HelixPrint:
             logging.info(f"HelixPrint: Removed {removed} print links no print owns")
 
     async def _release_unfinished_prints(self, current: Optional[str]) -> None:
-        """Schedule the cleanup of each print read back at startup that is not
-        the one printing now and that power-loss recovery does not need."""
+        """Schedule the cleanup of each tracked print that is not the one
+        printing now and that power-loss recovery does not need."""
         stale = [
             info for link, info in self.active_prints.items()
-            if info.restored and link != current and not self.recovery_protects(
+            if link != current and not self.recovery_protects(
                 self.gc_path / link, self.gc_path / info.temp_filename)
         ]
         for info in stale:
@@ -2117,7 +2117,6 @@ class HelixPrint:
             )
             if isinstance(record.get("id"), int):
                 print_info.db_id = record["id"]
-            print_info.restored = True
             self.active_prints[symlink_filename] = print_info
             logging.info(f"HelixPrint: Tracking {symlink_filename} again after a restart")
 
