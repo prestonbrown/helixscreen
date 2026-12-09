@@ -6,6 +6,7 @@
 #include "filament_slot_override_store.h"
 
 #include <chrono>
+#include <vector>
 
 namespace helix {
 
@@ -68,6 +69,21 @@ class AmsStateTestAccess {
     static void set_current_slot_header(AmsState& ams, AmsBackend& backend,
                                         const AmsSystemInfo& info, int slot) {
         ams.set_current_slot_header(backend, info, slot);
+    }
+
+    /// The lanes waiting out the lane-empty settle.
+    static std::vector<int> lanes_emptying(const AmsState& ams) {
+        return ams.lanes_emptying_;
+    }
+
+    /// The Klipper state AmsState last saw, set without its observer running.
+    static void set_last_klippy_state(AmsState& ams, int state) {
+        ams.last_klippy_state_ = state;
+    }
+
+    /// The timer that ends the lane-empty settle, null while none is armed.
+    static lv_timer_t* lanes_emptied_timer(const AmsState& ams) {
+        return ams.lanes_emptied_timer_.get();
     }
 
     /// Drop the cached system_info() readings, as a backend event does, for a

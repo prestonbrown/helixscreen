@@ -14,6 +14,34 @@ inline bool timer_is_live(const lv_timer_t* timer) {
     return false;
 }
 
+namespace helix::test {
+
+/// Run @p timer once the way lv_timer_exec() does: spend one repeat, run its
+/// callback, then, once its count is spent and the callback has not deleted it,
+/// delete it if it auto-deletes or pause it if its owner keeps it
+/// (lib/lvgl/src/misc/lv_timer.c#lv_timer_exec). A paused timer, one with no
+/// callback and one with no repeats left are not run. Returns whether it ran.
+inline bool fire_timer_once(lv_timer_t* timer) {
+    if (timer->paused || !timer->timer_cb || timer->repeat_count == 0) {
+        return false;
+    }
+    if (timer->repeat_count > 0) {
+        timer->repeat_count--;
+    }
+    timer->last_run = lv_tick_get();
+    timer->timer_cb(timer);
+    if (timer_is_live(timer) && timer->repeat_count == 0) {
+        if (timer->auto_delete) {
+            lv_timer_delete(timer);
+        } else {
+            lv_timer_pause(timer);
+        }
+    }
+    return true;
+}
+
+} // namespace helix::test
+
 /// Process pending lv_async_call / lv_obj_delete_async one-shot timers.
 /// Unlike lv_timer_handler(), this only fires one-shot timers and avoids the
 /// infinite-loop problem with display refresh timers in the test fixture:

@@ -37,6 +37,7 @@ class IMoonrakerAPI;
 class AmsBackendMock;
 #endif
 class AmsState;
+class ILaneEmptySettle;
 class IMoonrakerClient;
 class PrinterDiscovery;
 } // namespace helix
@@ -3963,6 +3964,11 @@ class AmsBackend {
     virtual void lane_emptied(int slot_index, bool keep_identity) {
         (void)slot_index;
         (void)keep_identity;
+    }
+
+    /// This backend's ILaneEmptySettle (ams_lane_empty_settle.h), or nullptr.
+    [[nodiscard]] virtual ILaneEmptySettle* lane_empty_settle() {
+        return nullptr;
     }
 
     /// Write the firmware's own spool-retention setting on every lane.
