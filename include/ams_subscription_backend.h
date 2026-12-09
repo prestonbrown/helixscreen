@@ -659,7 +659,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// loaded = false on @p slot_index's record, its identity cleared unless
     /// @p keep_identity, saved. Nothing without a record. Takes mutex_.
     void lane_emptied(int slot_index, bool keep_identity) override;
-    void lane_reads_empty(int slot_index) override;
+    /// Forget an edit on @p slot_index still waiting for its echo: its spool
+    /// left. Takes mutex_.
+    void forget_edit_awaiting_echo(int slot_index);
 
     /// Copy the firmware's colour and material for @p slot_index into its
     /// record and save it, for the lane_data readers (OrcaSlicer, another

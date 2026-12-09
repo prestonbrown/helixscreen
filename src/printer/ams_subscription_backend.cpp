@@ -619,10 +619,8 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     }
 }
 
-void AmsSubscriptionBackend::lane_reads_empty(int slot_index) {
+void AmsSubscriptionBackend::forget_edit_awaiting_echo(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    // A spool that leaves takes any edit still waiting for its echo with it,
-    // even when the next spool goes in before the lane-emptied grace ends.
     translucency_awaiting_echo_.erase(slot_index);
 }
 

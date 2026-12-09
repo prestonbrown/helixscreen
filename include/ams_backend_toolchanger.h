@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ams_feeder_control.h"
+#include "ams_lane_empty_settle.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
@@ -66,7 +67,8 @@ class ToolChangerTestAccess;
 class AmsBackendToolChanger : public AmsSubscriptionBackend,
                               public helix::IFeederControl,
                               public helix::IStepOperation,
-                              public helix::IToolPark {
+                              public helix::IToolPark,
+                              public helix::ILaneEmptySettle {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IFeederControl>()) {
@@ -77,6 +79,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneEmptySettle>()) {
+            return static_cast<helix::ILaneEmptySettle*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -515,6 +520,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         return zmod_c5_row_active() ? kZmodLaneEmptySettleMs : 0;
     }
     static constexpr uint32_t kZmodLaneEmptySettleMs = 30'000;
+    void lane_reads_empty(int slot_index) override {
+        forget_edit_awaiting_echo(slot_index);
+    }
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;

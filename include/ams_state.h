@@ -2446,9 +2446,9 @@ class AmsState {
     void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
     /// a lane goes from holding filament to empty, with the Keep Spool Info on
-    /// Eject setting (AmsBackend::lane_emptied()). A backend with a
-    /// lane_empty_settle_ms() hears of it once the lane has read empty for that
-    /// long with Klipper ready; readings while Klipper is not ready are no edge.
+    /// Eject setting (AmsBackend::lane_emptied()). A backend with an active
+    /// ILaneEmptySettle hears of it once the lane has read empty for the whole
+    /// settle with Klipper ready; readings while Klipper is not ready are no edge.
     void sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info);
     /// The settle ended: tell the backend about each lane that still reads
     /// empty. With Klipper not ready, re-arms the lanes instead.
@@ -2684,8 +2684,8 @@ class AmsState {
     /// (unset until a status states it): the edge sync_lanes_emptied() acts on.
     std::vector<std::optional<bool>> lane_presence_seen_;
     /// Lanes that went from holding filament to empty, waiting out the
-    /// backend's lane_empty_settle_ms() before it hears of it. A lane that
-    /// reads filament again inside the settle never emptied.
+    /// backend's ILaneEmptySettle before it hears of it. A lane that reads
+    /// filament again inside the settle never emptied.
     std::vector<int> lanes_emptying_;
     /// One-shot: fires finish_lanes_emptied() when the settle ends.
     helix::ui::LvglTimerGuard lanes_emptied_timer_;

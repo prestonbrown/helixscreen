@@ -17,6 +17,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
+#include "ams_lane_empty_settle.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_state.h"
@@ -1066,8 +1067,9 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
         return;
     }
     lane_presence_seen_.resize(static_cast<size_t>(std::max(info.total_slots, 0)));
-    const uint32_t settle_ms = backend->lane_empty_settle_ms();
-    if (settle_ms == 0) {
+    ILaneEmptySettle* settle = active_lane_empty_settle(backend);
+    const uint32_t settle_ms = settle ? settle->lane_empty_settle_ms() : 0;
+    if (!settle) {
         rearm_lanes_emptying();
     } else if (!klippy_reads_ready(last_klippy_state_)) {
         rearm_lanes_emptying();
@@ -1088,7 +1090,7 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
         auto& seen = lane_presence_seen_[static_cast<size_t>(i)];
         const bool edge = seen == std::optional<bool>(true) && !*present;
         seen = *present;
-        if (settle_ms == 0) {
+        if (!settle) {
             if (edge) {
                 spdlog::info("[AMS State] lane {} emptied; {} its record's spool", i,
                              keep ? "keeping" : "clearing");
@@ -1104,7 +1106,7 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
         } else if (edge && pending == lanes_emptying_.end()) {
             spdlog::info("[AMS State] lane {} reads empty; its record waits {} ms", i, settle_ms);
             lanes_emptying_.push_back(i);
-            backend->lane_reads_empty(i);
+            settle->lane_reads_empty(i);
             armed = true;
         }
     }
