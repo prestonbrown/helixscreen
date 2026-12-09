@@ -44,6 +44,7 @@ components/firmware_update_image_row.xml
 components/first_layer_samples.xml
 components/first_layer_strip_map.xml
 components/heater_mpc_switch_steps.xml
+components/ipp_print_modal.xml
 components/pa_reference.xml
 components/panel_widget_camera.xml
 components/panel_widget_gcode_console.xml
