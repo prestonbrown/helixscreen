@@ -259,6 +259,8 @@ describe('loop subrequest budget', () => {
     const { bindings } = await syncAfterWeekly()
     // The fixture's week comments and files past the cap; a week that files nothing measures nothing.
     expect(githubWrites, 'GitHub writes of the issue sync').toBe(ISSUE_WRITES_PER_RUN)
+    const logged = vi.mocked(console.log).mock.calls.map((c) => c.join(' '))
+    expect(logged.filter((l) => l.includes('sync run:'))).toEqual([expect.stringContaining('issues={"commented":8,"created":2,"held":5}')])
     expect(await storedReport(bindings)).toHaveProperty('issues_synced_at')
   })
 

@@ -63,10 +63,18 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
   };
 }
 
+/** How many outcomes of each action an issue sync had, e.g. {"created":2,"held":1}. */
+function issueCounts(issues: readonly { action: string }[]): string {
+  const counts: Record<string, number> = {};
+  for (const o of issues) counts[o.action] = (counts[o.action] ?? 0) + 1;
+  return JSON.stringify(counts);
+}
+
 /**
- * One scheduled loop run: the daily one at 13:00 UTC, the release one at 14:00 UTC, and the
- * weekly one at 14:00 UTC on Mondays. Each runs in its own invocation, the two at 14:00
- * included, because together they send more subrequests than one invocation may. A failure is logged and never rejects.
+ * One scheduled loop run: the daily one at 13:00 UTC, the release one at 14:00 UTC, the weekly
+ * one at 14:00 UTC on Mondays and its issue sync at 14:30. Each runs in its own invocation, the
+ * two at 14:00 included, because together they send more subrequests than one invocation may.
+ * A failure is logged and never rejects.
  */
 export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: LoopMode): Promise<void> {
   const config = queryConfigOf(env);
@@ -76,7 +84,12 @@ export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: Loop
   }
   try {
     const result = await runLoop(mode, loopDeps(env, config, now), false);
-    const sent = result.mode === "release" ? `snapshots=${JSON.stringify(result.snapshots)} emails=${result.emails.length}` : `alertsSent=${JSON.stringify(result.alertsSent)}`;
+    const sent =
+      result.mode === "release"
+        ? `snapshots=${JSON.stringify(result.snapshots)} emails=${result.emails.length}`
+        : result.mode === "sync"
+          ? `issues=${issueCounts(result.issues)}`
+          : `alertsSent=${JSON.stringify(result.alertsSent)}`;
     const line = `[loop] ${new Date().toISOString()} ${mode} run: ${sent} skipped=${JSON.stringify(result.skipped)}`;
     if (result.skipped.length) console.error(line);
     else console.log(line);
