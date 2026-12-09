@@ -237,7 +237,7 @@ position. Two things read it, so they cannot disagree about where a field lives:
 - Queries name columns with `server/telemetry-worker/src/schema.ts#"export function col"` (`col(kind, field)`), never a literal `blobN`.
 
 `server/telemetry-worker/src/schema.ts#"export const EVENT_FANOUT"` lists the point kinds each event type writes (`panel_usage` fans out to
-`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open`, `feature_action`, `disabled_tap` and `touch_miss`; `screensaver_usage` to one
+`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open`, `feature_action`, `disabled_tap`, `touch_miss` and `alert_outcome`; `screensaver_usage` to one
 `screensaver_usage` point per saver and one `screensaver_level` point per saver and settled
 level; `settings_snapshot` to `settings_snapshot` and `widget_placement`; `settings_changes`
 to one `settings_change` point per change). `server/telemetry-worker/src/schema.ts#"export const R2_ONLY"` lists fields kept out of Analytics Engine on purpose.
@@ -768,7 +768,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
-| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), printer.detected_model (written as `printer_model` on every usage kind) |
+| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), alert_outcomes.* (alert_outcome: one point per alert, blob4 alert_id, double2 shown, double3 acted, double4 declined, double5 dismissed), printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
@@ -828,6 +828,18 @@ leaves the device. A tap on nothing that reacts counts in `touch_misses` under
 control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control outside
 `[a-z0-9_]{1,48}` as `other` and a breakpoint or bucket off its list as `unknown`; tests hold
 `UI_BREAKPOINTS` and `MISS_BUCKETS` equal to the client's lists.
+
+`alert_outcomes` counts the system alerts in `include/system/alert_outcomes.h`
+(`HELIX_ALERT_IDS`; the worker's `ALERT_IDS` mirrors it and a test holds them equal) under
+`<alert>:<outcome>`. A showing counts once as `shown` and at most once more: `acted` (the
+confirm or action button, or any button that goes ahead), `declined` (the cancel or second
+button, or a toast's X), or `dismissed` (backdrop tap, ESC, a system sweep, a toast timing
+out or pushed off the stack). A dialog the app withdraws itself counts as shown only. The
+outcome is recorded in shared code: `Modal`'s button hooks, backdrop and ESC (a dialog
+whose buttons mean otherwise overrides `Modal::alert_outcome`), `ConfirmOptions::alert`,
+`AlertOptions::alert`, `CheckResult::alert` for print-start gates, and `show_with_action`'s
+`alert`. A dialog shown through `ComponentModal::show_owned` with XML button callbacks tags
+itself with `Modal::set_alert(dialog, ...)` and reports each answer with `Modal::answer_alert`.
 
 ### settings_snapshot adoption flags
 

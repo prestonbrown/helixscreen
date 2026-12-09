@@ -619,6 +619,10 @@ void EmergencyStopOverlay::show_recovery_dialog() {
         return;
     }
 
+    if (recovery_reason_ == RecoveryReason::SHUTDOWN) {
+        Modal::set_alert(recovery_dialog_, helix::alerts::Alert::KlippyShutdown);
+    }
+
     // XML <view name="..."> is not applied by lv_xml_create — set explicitly for lookups
     lv_obj_set_name(recovery_dialog_, "klipper_recovery_card");
 }
@@ -1250,6 +1254,7 @@ void EmergencyStopOverlay::recovery_restart_klipper_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.restart_klipper();
 }
@@ -1262,6 +1267,7 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.firmware_restart();
 }
@@ -1269,7 +1275,9 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
 void EmergencyStopOverlay::recovery_dismiss_clicked(lv_event_t* e) {
     LV_UNUSED(e);
     spdlog::debug("[KlipperRecovery] Dismiss clicked");
-    EmergencyStopOverlay::instance().dismiss_recovery_dialog();
+    auto& instance = EmergencyStopOverlay::instance();
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Declined);
+    instance.dismiss_recovery_dialog();
 }
 
 // Advanced panel button callbacks

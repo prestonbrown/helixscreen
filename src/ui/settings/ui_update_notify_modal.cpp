@@ -26,6 +26,7 @@ WidgetRef s_notify_modal;
 void on_update_notify_install(lv_event_t* /*e*/) {
     LVGL_SAFE_EVENT_CB_BEGIN("[UpdateChecker] on_update_notify_install");
     spdlog::info("[UpdateChecker] User chose to install update");
+    Modal::answer_alert(s_notify_modal, helix::alerts::Outcome::Acted);
     hide_update_notification();
     helix::settings::get_updates_settings_overlay().show_update_download_modal(
         /*start_immediately=*/true);
@@ -36,6 +37,7 @@ void on_update_notify_ignore(lv_event_t* /*e*/) {
     LVGL_SAFE_EVENT_CB_BEGIN("[UpdateChecker] on_update_notify_ignore");
     spdlog::info("[UpdateChecker] User chose to ignore update");
     UpdateChecker::instance().dismiss_current_version();
+    Modal::answer_alert(s_notify_modal, helix::alerts::Outcome::Declined);
     hide_update_notification();
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -43,6 +45,7 @@ void on_update_notify_ignore(lv_event_t* /*e*/) {
 void on_update_notify_close(lv_event_t* /*e*/) {
     LVGL_SAFE_EVENT_CB_BEGIN("[UpdateChecker] on_update_notify_close");
     spdlog::info("[UpdateChecker] User closed update notification (remind later)");
+    Modal::answer_alert(s_notify_modal, helix::alerts::Outcome::Dismissed);
     hide_update_notification();
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -78,6 +81,7 @@ void show_update_notification() {
     register_notify_callbacks();
     if (!s_notify_modal) {
         s_notify_modal = ComponentModal::show_owned("update_notify_modal");
+        Modal::set_alert(s_notify_modal, helix::alerts::Alert::UpdateAvailable);
     }
 }
 

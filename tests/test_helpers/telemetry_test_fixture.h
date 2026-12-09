@@ -7,6 +7,7 @@
 #include "json_fwd.h"
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
+#include "system/alert_outcomes.h"
 #include "system/telemetry_manager.h"
 #include "system/usage_actions.h"
 #include "telemetry_manager_test_access.h"
@@ -186,6 +187,8 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     tm.notify_tap();
     tm.notify_disabled_tap("back_button");
     tm.notify_touch_miss("medium:auto:8-24");
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Shown);
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Acted);
     tm.notify_overlay_closed("fan_control_overlay", true);
     helix::usage::count(helix::usage::Action::CoachRunStarted);
     TelemetryManagerTestAccess::advance_clock(tm, 10s);

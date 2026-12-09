@@ -799,6 +799,7 @@ TEST_CASE("gate required_filament_present: a single empty lane takes the one-lin
     });
     auto r = gate_named("required_filament_present").evaluate(ctx);
     REQUIRE(r.verdict == CheckResult::Verdict::Warn);
+    CHECK(r.alert == helix::alerts::Alert::EmptySlotBlock);
     CHECK(r.body.find("T3") != std::string::npos);
     CHECK(r.body.find("Slot 5") != std::string::npos);
     CHECK(r.body.find("Tool 3") == std::string::npos);
@@ -912,6 +913,7 @@ TEST_CASE("gate unresolved_tools: warns with Start Anyway and verbatim title",
     REQUIRE(r.verdict == CheckResult::Verdict::Warn);
     CHECK(r.title == "Color Mismatch");
     CHECK(r.proceed_label == "Start Anyway");
+    CHECK(r.alert == helix::alerts::Alert::ColorMismatch);
 }
 
 TEST_CASE("gate material_compatibility: warns with a title and a body in the display unit",
@@ -1539,6 +1541,8 @@ TEST_CASE("gate door_open: warns only when the print needs a warm enclosure",
     CHECK(gate.evaluate(door_file({"PLA"}, {"frontDoor"})).verdict == V::Pass);
     CHECK(gate.evaluate(door_file({"PETG"}, {"frontDoor"})).verdict == V::Pass);
     CHECK(gate.evaluate(door_file({"ABS"}, {"frontDoor"})).verdict == V::Warn);
+    CHECK(gate.evaluate(door_file({"ABS"}, {"frontDoor"})).alert ==
+          helix::alerts::Alert::DoorOpenBeforePrint);
     CHECK(gate.evaluate(door_file({"PLA", "ASA"}, {"frontDoor"})).verdict == V::Warn);
     CHECK(gate.evaluate(door_file({"Unobtainium"}, {"frontDoor"})).verdict == V::Pass);
     auto no_facts = door_file({"ABS"}, {"frontDoor"});

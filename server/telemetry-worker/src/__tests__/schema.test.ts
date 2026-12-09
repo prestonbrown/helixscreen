@@ -53,6 +53,22 @@ describe("POINT_KINDS table", () => {
     }
     expect(slots).toMatchInlineSnapshot(`
       {
+        "alert_outcome": {
+          "acted": "double3",
+          "alert_id": "blob4",
+          "app_board": "blob14",
+          "app_platform": "blob3",
+          "app_version": "blob2",
+          "boot_id": "blob13",
+          "declined": "double4",
+          "device_id": "blob1",
+          "dismissed": "double5",
+          "printer_model": "blob15",
+          "schema_version": "double9",
+          "session_duration_sec": "double1",
+          "shown": "double2",
+          "snapshot_seq": "double10",
+        },
         "async_lifetime_skips": {
           "app_platform": "blob3",
           "app_version": "blob2",

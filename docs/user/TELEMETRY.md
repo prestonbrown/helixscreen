@@ -188,6 +188,7 @@ Each report covers only the time since the previous one, not a running total, so
 | `overlay_time_sec` | Time each pop-up screen was on top with the display on (seconds) | `{"camera_fullscreen": 900}` |
 | `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
 | `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
+| `alert_outcomes` | For each warning on a fixed list (door open at print start, no timelapse frames, file does not fit, color mismatch, empty filament slot, filament runout, spaghetti detected, print finished, update available, Klipper shutdown, chamber heater stalled): how often it appeared, and whether you went ahead with it, declined it (its cancel button, or closing a pop-up notice with its X), or dismissed it (tapping outside it, Escape, or a notice timing out) | `{"door_open_before_print:shown": 2, "door_open_before_print:declined": 1}` |
 | `tap_count` | How many short taps the screen took (no scrolls or drags) | `412` |
 | `disabled_taps` | Taps on buttons that were greyed out at the time, by screen and HelixScreen's internal button name. A button name the app builds at run time is sent as `other` | `{"controls:btn_home_all": 2}` |
 | `touch_misses` | Taps that landed on nothing tappable, by screen size class, display scale setting and how far the nearest button was (under 8, 8 to 24, 24 to 48 or over 48 display units, or none on screen). No touch positions are sent | `{"medium:auto:8-24": 3}` |

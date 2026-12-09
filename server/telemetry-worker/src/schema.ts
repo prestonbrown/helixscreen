@@ -81,6 +81,21 @@ const FAILURE_CLASSES = [
 ];
 const CANCEL_ORIGINS = ["in_app", "external"];
 
+/** helix::alerts::Alert keys in order (HELIX_ALERT_IDS, include/system/alert_outcomes.h). */
+export const ALERT_IDS = [
+  "door_open_before_print",
+  "no_timelapse_frames",
+  "file_does_not_fit",
+  "color_mismatch",
+  "empty_slot_block",
+  "filament_runout",
+  "spaghetti_detected",
+  "print_complete",
+  "update_available",
+  "klippy_shutdown",
+  "chamber_stall",
+];
+
 /** helix::UiBreakpoint names in order (kBreakpointNames, include/core/breakpoint.h). */
 export const UI_BREAKPOINTS = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"];
 /** Distance ranges a touch miss is reported under (kMissBuckets, include/system/tap_telemetry_keys.h). */
@@ -860,6 +875,23 @@ const KINDS: PointKind[] = [
     dbl(2, "count", fromItem("count", "touch_misses.*")),
   ]),
 
+  // One point per alert from the fixed list seen in the window, with what closed it.
+  kind("alert_outcome", [
+    device,
+    ...versionPlatform,
+    blob(4, "alert_id", allowlisted(fromItem("alert_id", "alert_outcomes.*"), ALERT_IDS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "shown", fromItem("shown", "alert_outcomes.*")),
+    // The primary or action button: went ahead with what the alert offered.
+    dbl(3, "acted", fromItem("acted", "alert_outcomes.*")),
+    // The cancel or second button, or a toast's close button.
+    dbl(4, "declined", fromItem("declined", "alert_outcomes.*")),
+    // Backdrop tap, ESC, a toast timing out or pushed off the stack.
+    dbl(5, "dismissed", fromItem("dismissed", "alert_outcomes.*")),
+  ]),
+
   // One point per feature action used in the window; the key comes from a fixed list.
   kind("feature_action", [
     device,
@@ -1038,6 +1070,7 @@ export const EVENT_FANOUT: Record<string, string[]> = {
     "feature_action",
     "disabled_tap",
     "touch_miss",
+    "alert_outcome",
   ],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],

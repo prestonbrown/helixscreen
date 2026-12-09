@@ -1181,6 +1181,7 @@ void PrintStartController::run_gates_from(size_t index) {
             config.on_second = guarded([this, second] { on_gate_choice(second); });
             config.on_proceed = guarded([this] { on_gate_proceed(); });
             config.on_cancel = guarded(cancel);
+            config.alert = result.alert;
             print_gate_modal_ = helix::ui::PrintGateChoiceModal::show_owned(std::move(config));
             if (!print_gate_modal_) {
                 spdlog::error("[PrintStartController] Failed to create gate dialog for '{}'",
@@ -1200,6 +1201,7 @@ void PrintStartController::run_gates_from(size_t index) {
             helix::ui::AlertOptions alert_opts;
             alert_opts.on_dismiss = cancel;
             alert_opts.owner_token = lifetime_.token();
+            alert_opts.alert = result.alert;
             print_gate_modal_ =
                 helix::ui::modal_alert(result.title.c_str(), result.body.c_str(),
                                        ModalSeverity::Error, lv_tr("OK"), cancel, alert_opts);
@@ -1215,6 +1217,7 @@ void PrintStartController::run_gates_from(size_t index) {
         opts.on_cancel = cancel;
         opts.on_dismiss = cancel;
         opts.owner_token = lifetime_.token();
+        opts.alert = result.alert;
         print_gate_modal_ = helix::ui::modal_confirm(
             result.title.c_str(), result.body.c_str(),
             result.severity == helix::GateSeverity::Error  ? ModalSeverity::Error

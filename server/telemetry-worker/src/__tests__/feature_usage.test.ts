@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mapEventToDataPoints } from "../analytics";
 import {
+  ALERT_IDS,
   MISS_BUCKETS,
   UI_BREAKPOINTS,
   USAGE_ACTIONS,
@@ -38,6 +39,13 @@ const event: EventRecord = {
     "home:print_button": 2,
     "controls:Living Room": 1,
     "settings:fan:x": 1,
+  },
+  alert_outcomes: {
+    "update_available:shown": 3,
+    "update_available:acted": 1,
+    "update_available:dismissed": 2,
+    "spaghetti_detected:shown": 1,
+    "my_macro:shown": 1,
   },
   touch_misses: { "medium:auto:8-24": 5, "huge:999:7cm": 1, "medium:auto": 1 },
   feature_actions: { coach_run_started: 1, "my_file.gcode": 4 },
@@ -91,6 +99,27 @@ describe("panel_usage modal opens and feature actions", () => {
     expect(actions).toContainEqual(["coach_run_started", 1]);
     expect(actions).toContainEqual(["unknown", 4]);
     expect(actions.map(([a]) => a)).not.toContain("my_file.gcode");
+  });
+});
+
+describe("panel_usage alert outcomes", () => {
+  it("writes one row per alert with each outcome's count, an id off the list as unknown", () => {
+    expect(rows("alert_outcome").map((r) => [r.alert_id, r.shown, r.acted, r.declined, r.dismissed])).toEqual([
+      ["update_available", 3, 1, 0, 2],
+      ["spaghetti_detected", 1, 0, 0, 0],
+      ["unknown", 1, 0, 0, 0],
+    ]);
+  });
+
+  it("ALERT_IDS is the client's alert list, in order", () => {
+    const header = readFileSync(
+      fileURLToPath(new URL("../../../../include/system/alert_outcomes.h", import.meta.url)),
+      "utf8",
+    );
+    const define = header.slice(header.indexOf("#define HELIX_ALERT_IDS"));
+    const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(ALERT_IDS).toEqual(keys);
   });
 });
 

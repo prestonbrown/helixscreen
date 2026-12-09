@@ -782,6 +782,7 @@ TEST_CASE("a blocking finding stops the start and names only what blocks", "[plu
     CHECK(r.verdict == CheckResult::Verdict::Block);
     CHECK(r.severity == GateSeverity::Error);
     CHECK(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("230") != std::string::npos);
     CHECK(r.body.find("nozzle") == std::string::npos);
 }
@@ -792,6 +793,7 @@ TEST_CASE("warnings alone ask before starting", "[plugin_fitcheck]") {
     const CheckResult r = gate_fit_check(ctx_for(file));
     CHECK(r.verdict == CheckResult::Verdict::Warn);
     CHECK_FALSE(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("0.6") != std::string::npos);
 }
 

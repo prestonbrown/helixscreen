@@ -1,4 +1,8 @@
 {
+  "alert_outcomes": {
+    "update_available:acted": 1,
+    "update_available:shown": 1
+  },
   "app_board": "<build>",
   "app_platform": "<build>",
   "app_version": "<build>",

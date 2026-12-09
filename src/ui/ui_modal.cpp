@@ -1394,6 +1394,12 @@ void Modal::hide(ModalCloseReason reason) {
     // read the owner after this point.
     ModalStack::instance().reassign_owner(backdrop_, nullptr);
 
+    // A backdrop tap, a system sweep or a rebuild closes an alert unanswered.
+    if (reason == ModalCloseReason::BackdropTap || reason == ModalCloseReason::External ||
+        reason == ModalCloseReason::HotReload) {
+        resolve_alert(helix::alerts::Outcome::Dismissed);
+    }
+
     // Call hook before destruction
     on_hide();
     if (reason != ModalCloseReason::ButtonPress) {
@@ -1424,6 +1430,18 @@ void Modal::hide(ModalCloseReason reason) {
     raise_top_modal_to_foreground(ModalStack::instance());
 
     spdlog::debug("[{}] Modal hidden", get_name());
+}
+
+void Modal::set_alert(lv_obj_t* dialog, helix::alerts::Alert alert) {
+    if (Modal* owner = dialog ? ModalStack::instance().owner_for(dialog) : nullptr) {
+        owner->set_alert(alert);
+    }
+}
+
+void Modal::answer_alert(lv_obj_t* dialog, helix::alerts::Outcome outcome) {
+    if (Modal* owner = dialog ? ModalStack::instance().owner_for(dialog) : nullptr) {
+        owner->resolve_alert(outcome);
+    }
 }
 
 // ============================================================================
@@ -1541,12 +1559,13 @@ void Modal::destroy() {
 // per-callback user_data and call the appropriate virtual method.
 // Uses lv_event_get_user_data (per-callback) not lv_obj_get_user_data
 // (per-object) to avoid colliding with ui_button's internal UiButtonData.
-#define MODAL_BUTTON_CB_IMPL(cb_name, method_name, button_label)                                   \
+#define MODAL_BUTTON_CB_IMPL(cb_name, method_name, button_label, button)                           \
     void Modal::cb_name(lv_event_t* e) {                                                           \
         LVGL_SAFE_EVENT_CB_BEGIN("[Modal] " #cb_name);                                             \
         auto* self = static_cast<Modal*>(lv_event_get_user_data(e));                               \
         if (self) {                                                                                \
             spdlog::debug("[{}] " button_label " button clicked", self->get_name());               \
+            self->resolve_alert(self->alert_outcome(button));                                      \
             self->method_name();                                                                   \
         }                                                                                          \
         LVGL_SAFE_EVENT_CB_END();                                                                  \
@@ -1597,6 +1616,7 @@ void Modal::esc_key_cb(lv_event_t* e) {
     if (self) {
         spdlog::debug("[{}] ESC key pressed - closing", self->get_name());
         ModalStack::instance().mark_user_dismiss();
+        self->resolve_alert(helix::alerts::Outcome::Dismissed);
         self->on_escape();
     } else {
         // Static modal - hide topmost
@@ -1614,12 +1634,12 @@ void Modal::esc_key_cb(lv_event_t* e) {
 // Generate all button callbacks using the macro
 // Note: lv_event_get_user_data returns NULL for XML-registered callbacks,
 // so we use lv_obj_get_user_data on the target button instead (set by wire_*_button)
-MODAL_BUTTON_CB_IMPL(ok_button_cb, on_ok, "Ok")
-MODAL_BUTTON_CB_IMPL(cancel_button_cb, on_cancel, "Cancel")
-MODAL_BUTTON_CB_IMPL(tertiary_button_cb, on_tertiary, "Tertiary")
-MODAL_BUTTON_CB_IMPL(quaternary_button_cb, on_quaternary, "Quaternary")
-MODAL_BUTTON_CB_IMPL(quinary_button_cb, on_quinary, "Quinary")
-MODAL_BUTTON_CB_IMPL(senary_button_cb, on_senary, "Senary")
+MODAL_BUTTON_CB_IMPL(ok_button_cb, on_ok, "Ok", Button::Ok)
+MODAL_BUTTON_CB_IMPL(cancel_button_cb, on_cancel, "Cancel", Button::Cancel)
+MODAL_BUTTON_CB_IMPL(tertiary_button_cb, on_tertiary, "Tertiary", Button::Tertiary)
+MODAL_BUTTON_CB_IMPL(quaternary_button_cb, on_quaternary, "Quaternary", Button::Quaternary)
+MODAL_BUTTON_CB_IMPL(quinary_button_cb, on_quinary, "Quinary", Button::Quinary)
+MODAL_BUTTON_CB_IMPL(senary_button_cb, on_senary, "Senary", Button::Senary)
 
 #undef MODAL_BUTTON_CB_IMPL
 
@@ -1633,6 +1653,7 @@ static void static_modal_close_cb(lv_event_t* e) {
     (void)e;
     lv_obj_t* top = Modal::get_top();
     if (top) {
+        Modal::answer_alert(top, helix::alerts::Outcome::Acted);
         Modal::hide(top);
     }
 }
@@ -1833,6 +1854,7 @@ class ConfirmationModal : public Modal {
     static void primary_clicked(lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[Confirmation] primary_clicked");
         if (auto* self = static_cast<ConfirmationModal*>(lv_event_get_user_data(e))) {
+            self->resolve_alert(helix::alerts::Outcome::Acted);
             // Only an press that actually reaches a caller callback resolves
             // anything. With no callback on this side the caller learns nothing
             // from the press, so leave answered_ false and let on_hide() report
@@ -1854,6 +1876,7 @@ class ConfirmationModal : public Modal {
     static void secondary_clicked(lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[Confirmation] secondary_clicked");
         if (auto* self = static_cast<ConfirmationModal*>(lv_event_get_user_data(e))) {
+            self->resolve_alert(helix::alerts::Outcome::Declined);
             // Only an press that actually reaches a caller callback resolves
             // anything. With no callback on this side the caller learns nothing
             // from the press, so leave answered_ false and let on_hide() report
@@ -1886,6 +1909,7 @@ lv_obj_t* build_confirmation(const char* title, const char* message, ModalSeveri
                              const char* primary_text, const char* cancel_text, bool has_cancel,
                              helix::SharedCallback<void()> on_dismiss,
                              std::optional<helix::LifetimeToken> owner_token,
+                             std::optional<helix::alerts::Alert> alert,
                              const std::function<void(ConfirmationModal&)>& setup) {
     if (!title || !message) {
         spdlog::error("[Modal] title and message are required");
@@ -1901,6 +1925,9 @@ lv_obj_t* build_confirmation(const char* title, const char* message, ModalSeveri
     if (!owner->show_dialog()) {
         spdlog::error("[Modal] Failed to create dialog: '{}'", title);
         return nullptr; // the unique_ptr frees the never-shown instance
+    }
+    if (alert) {
+        owner->set_alert(*alert);
     }
     // The stack owns the instance from here: freed when its entry goes, by
     // whichever path that is (#1382). Grab the widgets before the move: the
@@ -1920,7 +1947,7 @@ lv_obj_t* helix::ui::modal_confirm(const char* title, const char* message, Modal
                                    const ConfirmOptions& options) {
     return build_confirmation(title, message, severity, confirm_text, options.cancel_text,
                               /*has_cancel=*/true, options.on_dismiss, options.owner_token,
-                              [&](ConfirmationModal& m) {
+                              options.alert, [&](ConfirmationModal& m) {
                                   m.set_callbacks(std::move(on_confirm), options.on_cancel,
                                                   /*has_cancel=*/true);
                                   m.set_destructive(options.destructive);
@@ -1954,7 +1981,8 @@ lv_obj_t* helix::ui::modal_alert(const char* title, const char* message, ModalSe
                                  const char* ok_text, helix::SharedCallback<void()> on_ok,
                                  const AlertOptions& options) {
     return build_confirmation(title, message, severity, ok_text, nullptr, /*has_cancel=*/false,
-                              options.on_dismiss, options.owner_token, [&](ConfirmationModal& m) {
+                              options.on_dismiss, options.owner_token, options.alert,
+                              [&](ConfirmationModal& m) {
                                   m.set_callbacks(std::move(on_ok), nullptr,
                                                   /*has_cancel=*/false);
                               });

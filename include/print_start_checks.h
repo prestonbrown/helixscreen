@@ -17,6 +17,7 @@
 #include "moonraker_types.h"
 #include "motor_ripple_types.h"
 #include "state/timelapse_frame_calls.h"
+#include "system/alert_outcomes.h"
 
 #include <cstdint>
 #include <map>
@@ -192,6 +193,8 @@ struct CheckResult {
     GateSeverity severity = GateSeverity::Warning;
     /// Further answers a Warn offers beside proceed_label and Cancel.
     std::vector<GateAlternative> alternatives;
+    /// Set when the dialog is a system alert from the fixed list.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 struct PrintStartGate {

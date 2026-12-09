@@ -356,8 +356,9 @@ describe("excludedBy", () => {
 describe("deltaSource", () => {
   const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col("panel_usage", f));
 
-  it("names the ten delta point kinds", () => {
+  it("names the eleven delta point kinds", () => {
     expect([...DELTA_KINDS].sort()).toEqual([
+      "alert_outcome",
       "connection_stability",
       "disabled_tap",
       "feature_action",

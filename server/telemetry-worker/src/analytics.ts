@@ -169,6 +169,18 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
       if (panelNames(event).size === 0) return [];
       return keyedItems(event.touch_misses, ["breakpoint", "ui_scale", "distance_bucket"]);
 
+    case "alert_outcome": {
+      if (panelNames(event).size === 0) return [];
+      const byAlert = new Map<string, EventRecord>();
+      for (const item of keyedItems(event.alert_outcomes, ["alert_id", "outcome"])) {
+        const id = String(item?.alert_id);
+        const row = byAlert.get(id) ?? { alert_id: id };
+        row[String(item?.outcome)] = item?.count;
+        byAlert.set(id, row);
+      }
+      return [...byAlert.values()];
+    }
+
     case "feature_action": {
       if (panelNames(event).size === 0) return [];
       const firstUse = (event.feature_first_use_days ?? {}) as Record<string, unknown>;

@@ -52,6 +52,7 @@
 #include "screen_locality.h"
 #include "screensaver_registry.h"
 #include "sensor_manager.h"
+#include "system/alert_outcomes.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
 #include "system/device_identity.h"
@@ -132,7 +133,7 @@ constexpr const char* kDeltaSummedMaps[] = {
     "panel_active_sec",       "overlay_time_sec",    "modal_opens",         "feature_actions",
     "feature_first_use_days", "overlay_bounces",     "modal_bounces",       "saver_shown_sec",
     "saver_starts",           "saver_woke_by_touch", "saver_stopped_other", "saver_too_heavy",
-    "saver_settled_levels",   "disabled_taps",       "touch_misses"};
+    "saver_settled_levels",   "disabled_taps",       "touch_misses",        "alert_outcomes"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
     "panel_time_sec",   "panel_visits", "widget_interactions", "overlay_visits", "panel_active_sec",
@@ -282,6 +283,22 @@ std::string home_widget_key(const std::string& base_id) {
 }
 
 /// The unreported feature-use counts, nonzero ones only.
+/// The unreported alert outcome counts, nonzero ones only, keyed "<alert>:<outcome>".
+json alert_outcomes_json() {
+    json out = json::object();
+    for (size_t a = 0; a < helix::alerts::kAlertCount; ++a) {
+        for (size_t o = 0; o < helix::alerts::kOutcomeCount; ++o) {
+            const auto alert = static_cast<helix::alerts::Alert>(a);
+            const auto outcome = static_cast<helix::alerts::Outcome>(o);
+            if (const uint32_t n = helix::alerts::pending(alert, outcome); n > 0) {
+                out[std::string(helix::alerts::key(alert)) + ":" +
+                    std::string(helix::alerts::key(outcome))] = n;
+            }
+        }
+    }
+    return out;
+}
+
 json feature_actions_json() {
     json out = json::object();
     for (size_t i = 0; i < helix::usage::kActionCount; ++i) {
@@ -293,9 +310,6 @@ json feature_actions_json() {
     return out;
 }
 
-/// Drop from a panel_usage payload every feature_actions key not on the fixed
-/// list and every id-map key that is not a plain identifier. The payload read
-/// back from disk is the one place such keys can come from.
 /// Keeps the keys of @p payload[@p map] that @p valid accepts.
 template <typename Valid> void keep_valid_keys(json& payload, const char* map, Valid valid) {
     if (auto* ids = helix::json_util::find_object(payload, map)) {
@@ -309,6 +323,9 @@ template <typename Valid> void keep_valid_keys(json& payload, const char* map, V
     }
 }
 
+/// Drop from a panel_usage payload every feature_actions or alert_outcomes key not on its fixed
+/// list and every id-map key that is not a plain identifier. The payload read
+/// back from disk is the one place such keys can come from.
 void sanitize_panel_usage(json& payload) {
     if (auto* actions = helix::json_util::find_object(payload, "feature_actions")) {
         json kept = json::object();
@@ -326,6 +343,8 @@ void sanitize_panel_usage(json& payload) {
     }
     keep_valid_keys(payload, "disabled_taps", is_disabled_tap_key);
     keep_valid_keys(payload, "touch_misses", is_touch_miss_key);
+    keep_valid_keys(payload, "alert_outcomes",
+                    [](const std::string& k) { return helix::alerts::parse_key(k).has_value(); });
 }
 
 /// Keeps [A-Za-z0-9 .+_-] (and ',' when allowed), drops everything else, collapses
@@ -679,6 +698,11 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     tap_count_ = 0;
     for (auto& counter : helix::usage::counters()) {
         counter.store(0, std::memory_order_relaxed);
+    }
+    for (auto& per_alert : helix::alerts::counters()) {
+        for (auto& counter : per_alert) {
+            counter.store(0, std::memory_order_relaxed);
+        }
     }
     connect_count_ = 0;
     disconnect_count_ = 0;
@@ -1157,6 +1181,7 @@ TelemetryManager::panel_usage_delta(std::chrono::steady_clock::time_point now) c
     delta["touch_misses"] = json(touch_misses_);
     delta["tap_count"] = tap_count_;
     delta["feature_actions"] = feature_actions_json();
+    delta["alert_outcomes"] = alert_outcomes_json();
     return delta;
 }
 
@@ -1187,6 +1212,14 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
             if (const auto action = helix::usage::action_for_key(k)) {
                 helix::usage::consume(*action,
                                       static_cast<uint32_t>(helix::json_util::as_int64(v)));
+            }
+        }
+    }
+    if (const auto* alerts = helix::json_util::find_object(reported, "alert_outcomes")) {
+        for (const auto& [k, v] : alerts->items()) {
+            if (const auto parsed = helix::alerts::parse_key(k)) {
+                helix::alerts::consume(parsed->first, parsed->second,
+                                       static_cast<uint32_t>(helix::json_util::as_int64(v)));
             }
         }
     }
