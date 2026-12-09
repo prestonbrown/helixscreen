@@ -94,7 +94,7 @@ TEST_CASE("plural_category follows CLDR integer rules for Polish", "[i18n][plura
 
 TEST_CASE("plural_category for the one/other languages", "[i18n][plural]") {
     using C = PluralCategory;
-    for (const char* lang : {"en", "de"}) {
+    for (const char* lang : {"en", "de", "tr"}) {
         check_rows(
             lang, {{0, C::Other}, {1, C::One}, {2, C::Other}, {21, C::Other}, {1000000, C::Other}});
     }
