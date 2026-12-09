@@ -74,6 +74,17 @@ struct QuantizedVertex {
     int16_t z; ///< Z coordinate in quantized units
 };
 
+/// A tube is drawn 10% wider than its bead, so neighbouring lines close up.
+constexpr float kTubeWidthMargin = 1.1f;
+
+/// How steeply a 4-sided tube's corner normals lean from its side toward its
+/// top: half its drawn width over half its height. A wall ribbon's tilted
+/// normals and the lit pass's per-layer band shading use the same ratio, so
+/// both shade as the tube would.
+constexpr float bead_tilt_ratio(float bead_width_mm, float height_mm) {
+    return height_mm > 0.0f ? (bead_width_mm * kTubeWidthMargin) / height_mm : 0.0f;
+}
+
 /**
  * @brief Quantization parameters for coordinate conversion
  */
@@ -288,7 +299,7 @@ struct RibbonGeometry {
     std::vector<uint8_t> strip_color_index;
 
     // Palette-based compression (colors stored once, indexed per strip)
-    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max 256)
+    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max kStripColorMask + 1)
 
     /// Maps tool_index → color_palette index. Allows recoloring VBOs by tool
     /// (e.g., AMS slot colors) without rebuilding geometry.
@@ -319,6 +330,17 @@ struct RibbonGeometry {
     size_t travel_triangle_count;    ///< Triangles for travel moves
     QuantizationParams quantization; ///< Quantization params for dequantization
     float layer_height_mm{0.2f};     ///< Layer height for Z-offset calculations during LOD
+    /// How far the lit pass tilts a band-tall wall's normal up toward the
+    /// crown of each printed layer it stands for, as the top of a one-layer
+    /// tube's side does (its bead's half width over half its layer height). A
+    /// band n layers tall is one shape, tube or ribbon, so without this it
+    /// shades as one fat bead with one broad highlight; with it, as n stacked
+    /// layers with a thin highlight each. 0 when the build has no multi-layer
+    /// bands (each layer is its own geometry).
+    float band_layer_tilt{0.0f};
+    /// Z of the first printed layer's top: where the per-layer band shading
+    /// starts counting layers.
+    float layer_phase_origin_z{0.0f};
 
     /// The weak-GPU moving mesh: the same file rebanded to every n-th layer,
     /// exterior features only, each band n layers tall. Null when the main
@@ -351,14 +373,21 @@ struct RibbonGeometry {
      * the index is stale relative to the palette.
      */
     /// Top bit of a strip_color_index entry: the strip belongs to an outer
-    /// wall. The palette stops at kStripColorMask + 1 entries so the bit never
-    /// collides with an index.
+    /// wall. The palette stops at kStripColorMask + 1 entries so neither flag
+    /// ever collides with an index.
     static constexpr uint8_t kOuterWallStripFlag = 0x80;
-    static constexpr uint8_t kStripColorMask = 0x7F;
+    /// The strip is a flat wall ribbon with no back face of its own, so it is
+    /// shaded from whichever side the viewer sees.
+    static constexpr uint8_t kTwoSidedStripFlag = 0x40;
+    static constexpr uint8_t kStripColorMask = 0x3F;
 
     [[nodiscard]] bool strip_is_outer_wall(size_t strip_idx) const {
         return strip_idx < strip_color_index.size() &&
                (strip_color_index[strip_idx] & kOuterWallStripFlag) != 0;
+    }
+    [[nodiscard]] bool strip_is_two_sided(size_t strip_idx) const {
+        return strip_idx < strip_color_index.size() &&
+               (strip_color_index[strip_idx] & kTwoSidedStripFlag) != 0;
     }
 
     uint32_t strip_color(size_t strip_idx) const {
@@ -582,6 +611,20 @@ class GeometryBuilder {
     }
 
     /**
+     * @brief Draw outer walls as flat wall ribbons instead of tubes
+     *
+     * Each outer-wall path becomes a vertical strip, one layer tall or band-tall
+     * when banded, with a flat tread one bead wide on its top edge:
+     * kTrisPerSegRibbon triangles a segment where a 4-sided tube
+     * takes about kTrisPerSegN4. A wall seen at fit zoom is a surface, not a
+     * bead, so the strip reads the same while the GPU draws a fraction of it.
+     * Every other feature stays a tube.
+     */
+    void set_wall_ribbons(bool enable) {
+        wall_ribbons_ = enable;
+    }
+
+    /**
      * @brief Enable/disable per-face debug coloring
      * @param enable true to assign distinct colors to each face for debugging
      *
@@ -649,6 +692,41 @@ class GeometryBuilder {
                                      const QuantizationParams& quant,
                                      std::optional<TubeCap> prev_start_cap = std::nullopt);
 
+    /// The end edge of the last wall ribbon: its bottom and top vertices and the
+    /// side normal they carry, for the next connected segment to continue from.
+    struct RibbonEnd {
+        uint32_t bottom = 0;
+        uint32_t top = 0;
+        uint32_t tread_a = 0; ///< tread edge on the -normal side
+        uint32_t tread_b = 0; ///< tread edge on the +normal side
+        glm::vec3 normal{0.0f};
+        float length = 0.0f; ///< XY length of the segment that ended here
+    };
+
+    /// A bend between two wall segments gentler than this is smoothed (shared
+    /// edge, averaged normal); a sharper one stays a hard corner. Arcs a slicer
+    /// writes as short chords turn a few degrees a segment; a square corner, or
+    /// a low-poly facet edge, is meant to be seen.
+    static constexpr float kRibbonSmoothAngleDeg = 30.0f;
+    /// Only chords this short on both sides of a bend are smoothed. An averaged
+    /// normal is interpolated along the whole segment, so on a long flat wall
+    /// that ends in a slight bend it shades the entire face as if it curved: a
+    /// dark or light streak across the wall at that layer.
+    static constexpr float kRibbonSmoothMaxSegmentMm = 3.0f;
+
+    /// Is this segment drawn as a wall ribbon (an outer wall above the first
+    /// layer, with ribbons on)?
+    bool draws_as_ribbon(const ToolpathSegment& segment) const;
+
+    /// Emit one outer-wall segment as a wall ribbon: a vertical strip plus a
+    /// flat tread one bead wide on its top edge. A segment that continues
+    /// `prev` at a bend under kRibbonSmoothAngleDeg, between chords no longer than
+    /// kRibbonSmoothMaxSegmentMm, shares its end edge, whose
+    /// normal becomes the average of both sides so a curved wall shades
+    /// smoothly.
+    RibbonEnd generate_wall_ribbon(const ToolpathSegment& segment, RibbonGeometry& geometry,
+                                   const QuantizationParams& quant, std::optional<RibbonEnd> prev);
+
     glm::vec3 compute_perpendicular(const glm::vec3& direction, float width) const;
 
     /**
@@ -680,7 +758,9 @@ class GeometryBuilder {
     int band_layers_ = 1;                           ///< Moving-mesh band depth
     bool band_filter_ = false;                      ///< Keep only band features (bands are on)
     bool band_surfaces_every_layer_ = true;         ///< Skins survive the band stride
+    bool wall_ribbons_ = false;                     ///< Outer walls as flat strips
     size_t band_first_layer_ = 0;                   ///< first_print_layer() of the file being built
+    size_t band_last_layer_ = 0;                    ///< Last layer the file prints on (bands)
 
     /// Kept by the moving mesh, and how tall: 0 = dropped, 1 = one layer, n = a band.
     int band_height_layers(const ToolpathSegment& seg) const;

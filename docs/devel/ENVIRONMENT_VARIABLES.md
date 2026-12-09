@@ -1045,6 +1045,41 @@ that works everywhere), not to Auto; unset is the only path to Auto.
 HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 ```
 
+### `HELIX_GCODE_TRI_CAP`
+
+Lower the triangle cap a 3D G-code build plans against, below the one derived from the
+GPU's measured draw rate (`/display/gcode_3d_rate`) or its driver's budget. A development
+and screenshot aid: it shows on a fast desktop GPU which tier, band depth or 2D fallback a
+slower board would get for the same file. It can only lower the cap: a value above the
+derived cap is ignored, so no setting lifts the cap that keeps a vc4 or panfrost GPU from
+hanging on a large draw.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a positive whole number of triangles |
+| **Default** | unset: the derived cap |
+| **Files** | `include/gcode_gl_fallback.h#pinned_triangle_cap`, `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
+`0`, an empty value or anything that is not a whole number leaves the derived cap.
+
+```bash
+# What a BTT CB1 (about 1.3k triangles/ms, 250 ms build frame) gets
+HELIX_GCODE_TRI_CAP=324000 HELIX_GCODE_MODE=3D ./build/bin/helix-screen --test
+```
+
+### `HELIX_GCODE_WALL_RIBBONS`
+
+Set to `0` to keep a capped 3D still's outer walls 4-sided tubes where the planner
+(`include/gcode_render_schedule.h#plan_capped_still`) would pick wall ribbons, and to plan
+its bands at the tube cost. A comparison aid for the two wall shapes; any other value, or
+unset, lets the planner choose.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `0` (tubes) |
+| **Default** | unset: the planner chooses |
+| **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
 ### `HELIX_GPU_DENYLIST`
 
 Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 25.0 with its draws

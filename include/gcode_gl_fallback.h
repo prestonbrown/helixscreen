@@ -5,6 +5,7 @@
 
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -244,6 +245,28 @@ inline size_t build_triangle_cap(float measured_rate, const char* render_driver)
         return static_cast<size_t>(measured_rate * kBuildFrameMs);
     }
     return gpu_triangle_budget(render_driver);
+}
+
+/// The cap after a pin (HELIX_GCODE_TRI_CAP): a whole number that can only
+/// LOWER @p derived, so a desktop can show what a slower board builds but no
+/// setting can lift the cap that keeps a vc4 or panfrost GPU from hanging on
+/// a large draw. A derived 0 (uncapped) takes the pin. A missing, empty, zero
+/// or non-numeric pin leaves @p derived as it is.
+inline size_t pinned_triangle_cap(size_t derived, const char* pin) {
+    if (!pin || !*pin) {
+        return derived;
+    }
+    size_t value = 0;
+    for (const char* c = pin; *c; ++c) {
+        if (*c < '0' || *c > '9' || value > (SIZE_MAX - 9) / 10) {
+            return derived;
+        }
+        value = value * 10 + static_cast<size_t>(*c - '0');
+    }
+    if (value == 0) {
+        return derived;
+    }
+    return (derived == 0 || value < derived) ? value : derived;
 }
 
 /// Decide whether a GL_RENDERER string names a software rasterizer rather than

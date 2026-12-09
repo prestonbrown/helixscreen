@@ -815,19 +815,47 @@ TEST_CASE("thumbnail_parity::LIFT matches the #preview_offset_y design token",
 // DEPTH SHADING: dark filaments
 // ============================================================================
 
+namespace {
+/// apply_shading on a grey: every channel is `c`, and stays equal.
+uint8_t shade_grey(uint8_t c, float brightness, float rim = 0.0f) {
+    uint8_t r = c, g = c, b = c;
+    apply_shading(r, g, b, brightness, rim);
+    return r;
+}
+} // namespace
+
 TEST_CASE("apply_shading keeps a black filament dark at the model's brightest point",
           "[projection][depth_shading]") {
     // Brightness 1.0 is the top front of the model, where the lift is largest.
-    const uint8_t top = apply_shading(0, 1.0f);
+    const uint8_t top = shade_grey(0, 1.0f);
     CHECK(top > 0);   // still lifted, so the depth gradient reads
     CHECK(top <= 51); // but no lighter than 20% grey
 }
 
 TEST_CASE("apply_shading barely moves a light filament", "[projection][depth_shading]") {
-    CHECK(apply_shading(230, 1.0f) - 230 <= 4);
+    CHECK(shade_grey(230, 1.0f) - 230 <= 4);
     // A full edge-on rim adds at most three quarters of its 25 levels of headroom.
-    CHECK(apply_shading(230, 1.0f, outer_wall_rim(1.0f, 1.0f)) - 230 <= 20);
-    CHECK(apply_shading(255, 1.0f, outer_wall_rim(1.0f, 1.0f)) == 255);
+    CHECK(shade_grey(230, 1.0f, outer_wall_rim(1.0f, 1.0f)) - 230 <= 20);
+    CHECK(shade_grey(255, 1.0f, outer_wall_rim(1.0f, 1.0f)) == 255);
+}
+
+TEST_CASE("apply_shading keeps a saturated filament's hue on its shaded side and rim",
+          "[projection][depth_shading]") {
+    // Red (#ED1C24) on its darkest face with a full edge-on rim: the added
+    // light is white and scaled by the 18 levels red has left, so green and
+    // blue rise by the same small amount and red stays on top.
+    uint8_t r = 237, g = 28, b = 36;
+    apply_shading(r, g, b, depth_shading::kBrightnessFloor, outer_wall_rim(1.0f, 1.0f));
+    CHECK(r > g + 60);
+    CHECK(b > g); // blue still a little over green: (36 - 28) * the floor
+    CHECK(b - g <= 3);
+    CHECK(g <= 28 + 18);
+
+    // Teal (#26DCD9): red is its weakest channel and must not overtake.
+    uint8_t tr = 0x26, tg = 0xDC, tb = 0xD9;
+    apply_shading(tr, tg, tb, depth_shading::kBrightnessFloor, outer_wall_rim(1.0f, 1.0f));
+    CHECK(tg > tr + 50);
+    CHECK(tb > tr + 50);
 }
 
 TEST_CASE("outer_wall_rim lights a wall seen edge-on, not one facing the camera",
@@ -843,5 +871,5 @@ TEST_CASE("outer_wall_rim lights a wall seen edge-on, not one facing the camera"
     CHECK(outer_wall_rim(0.0f, 0.0f) == 0.0f);
 
     // On a black filament the edge-on rim is what makes the wall stand out.
-    CHECK(apply_shading(0, 1.0f, edge_on) >= apply_shading(0, 1.0f) + 80);
+    CHECK(shade_grey(0, 1.0f, edge_on) >= shade_grey(0, 1.0f) + 80);
 }
