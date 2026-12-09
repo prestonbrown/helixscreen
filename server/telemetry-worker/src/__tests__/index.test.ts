@@ -1833,13 +1833,16 @@ describe("Dashboard endpoints", () => {
 
   describe("usage endpoints", () => {
     const at = (days: number, op: string, tail: string) => `${op} NOW() - INTERVAL '${days}' DAY GROUP BY ${tail}`;
+    /** The eligibility query's rows: one per device, with the version it ran last. */
+    const devicesOn = (n: number, version: string, grp?: string) =>
+      Array.from({ length: n }, (_, i) => ({ device_id: `${version}-${grp ?? ""}-${i}`, version, ...(grp ? { grp } : {}) }));
 
     it("reports feature reach among eligible devices against the period before, with funnels and dialogs", async () => {
       mockBySql([
         [at(30, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }, { action: "coach_result_saved", devices: 4, uses: 4 }]],
         [at(30, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
-        [at(30, ">=", "device_id"), [{ version: "1.2.0", devices: 40 }, { version: "1.1.4", devices: 10 }]],
-        [at(30, "<", "device_id"), [{ version: "1.2.0", devices: 25 }]],
+        [at(30, ">=", "device_id"), [...devicesOn(40, "1.2.0"), ...devicesOn(10, "1.1.4")]],
+        [at(30, "<", "device_id"), devicesOn(25, "1.2.0")],
         ["as opens", [{ modal: "job_queue_modal", opens: 3, devices: 1 }]],
       ]);
       const data = await dashboard("/v1/dashboard/usage/features?range=30d");
@@ -1855,8 +1858,8 @@ describe("Dashboard endpoints", () => {
       mockBySql([
         [at(90, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }]],
         [at(90, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
-        [at(90, ">=", "device_id"), [{ version: "1.2.0", devices: 40 }]],
-        [at(90, "<", "device_id"), [{ version: "1.2.0", devices: 25 }]],
+        [at(90, ">=", "device_id"), devicesOn(40, "1.2.0")],
+        [at(90, "<", "device_id"), devicesOn(25, "1.2.0")],
       ]);
       const data = await dashboard("/v1/dashboard/usage/features?range=90d");
       expect(data.features[0]).toMatchObject({ reach: 0.25, prev_reach: null });
@@ -1865,7 +1868,7 @@ describe("Dashboard endpoints", () => {
     it("splits reach by model when asked, reading the model column", async () => {
       mockBySql([
         ["GROUP BY action, grp", [{ action: "pa_tower_started", grp: "Voron 2.4", devices: 3, uses: 3 }]],
-        ["GROUP BY version, grp", [{ version: "1.2.0", grp: "Voron 2.4", devices: 12 }]],
+        ["as grp FROM", devicesOn(12, "1.2.0", "Voron 2.4")],
       ]);
       const data = await dashboard("/v1/dashboard/usage/features?split=model");
       expect(data.split).toEqual({ by: "model", groups: [{ name: "Voron 2.4", eligible: 12 }], devices: { pa_tower_started: { "Voron 2.4": 3 } } });

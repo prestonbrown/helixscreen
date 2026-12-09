@@ -214,6 +214,14 @@ describe("query builders", () => {
     expect(builders.length).toBeGreaterThan(14);
   });
 
+  it("never nest a subquery inside a subquery, which the Analytics Engine SQL API refuses with a 422", () => {
+    for (const [name, fn] of builders) {
+      for (const f of [undefined, { platform: "pi", model: "Voron 2.4" }] as (FilterParams | undefined)[]) {
+        for (const sql of run(name, fn, f)) expect(subqueryDepth(sql), `${name}: ${sql}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   it("weight every count, sum and avg by the sample interval under every filter", () => {
     for (const [name, fn] of builders) {
       for (const filters of SINGLE_FILTERS) {
@@ -544,5 +552,26 @@ describe("frictionQueries", () => {
       expect(sql).toContain(`${col(kind, "app_version")} as app_version`);
       expect(sql).toContain("GROUP BY name, version");
     }
+  });
+});
+
+/** How deep SELECTs sit inside parenthesized subqueries: 0 for a flat query, 1 for FROM (SELECT ...). */
+function subqueryDepth(sql: string): number {
+  const open: boolean[] = [];
+  let max = 0;
+  for (let i = 0; i < sql.length; i++) {
+    if (sql[i] === "(") {
+      open.push(/^\(\s*SELECT\b/i.test(sql.slice(i, i + 40)));
+      max = Math.max(max, open.filter(Boolean).length);
+    } else if (sql[i] === ")") open.pop();
+  }
+  return max;
+}
+
+describe("Analytics Engine subquery depth", () => {
+  it("measures nesting", () => {
+    expect(subqueryDepth("SELECT a FROM t WHERE b IN (1, 2)")).toBe(0);
+    expect(subqueryDepth("SELECT a FROM (SELECT a FROM t) GROUP BY a")).toBe(1);
+    expect(subqueryDepth("SELECT a FROM (SELECT a FROM (SELECT a FROM t))")).toBe(2);
   });
 });

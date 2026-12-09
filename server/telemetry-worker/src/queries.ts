@@ -1050,16 +1050,17 @@ const period = (days: number, which: "current" | "previous") =>
   `${WRITTEN_AT} ${which === "current" ? ">=" : "<"} NOW() - INTERVAL '${days}' DAY`;
 
 /**
- * Devices on a client that counts feature actions, by the version (and split value) each ran
- * last in the period. Such a client reports awake time per panel, so any panel row with
- * active_sec marks one; a device that never woke the display in the period is not eligible.
+ * One row per device on a client that counts feature actions, with the version (and split
+ * value) it ran last in the period. Such a client reports awake time per panel, so any panel
+ * row with active_sec marks one; a device that never woke the display in the period is not
+ * eligible. Analytics Engine refuses a subquery inside a subquery, so the count per version
+ * happens in the worker (`usage.ts#eligibleRows`), not in an outer SELECT.
  */
 function eligibleDevices(days: number, which: "current" | "previous", filters?: FilterParams, split?: UsageSplit): string {
   const col = split ? USAGE_SPLITS[split] : null;
   const dims = ["panel_name", "app_version", ...(col ? [col] : [])];
   const src = deltaSource("panel_usage", dims, days * 2, filters);
-  const inner = `SELECT device_id, argMax(app_version, ${WRITTEN_AT}) as version${col ? `, argMax(${col}, ${WRITTEN_AT}) as grp` : ""} FROM (${src}) WHERE active_sec > 0 AND ${period(days, which)} GROUP BY device_id`;
-  return `SELECT version${col ? ", grp" : ""}, count(DISTINCT device_id) as devices FROM (${inner}) GROUP BY version${col ? ", grp" : ""}`;
+  return `SELECT device_id, argMax(app_version, ${WRITTEN_AT}) as version${col ? `, argMax(${col}, ${WRITTEN_AT}) as grp` : ""} FROM (${src}) WHERE active_sec > 0 AND ${period(days, which)} GROUP BY device_id`;
 }
 
 /** Devices and uses per feature action key in the period, optionally per split value. */

@@ -754,7 +754,7 @@ token (or a staging worker). A failure shows as a 502 on that endpoint.
 10. `HAVING total > 0 AND dropped / total > 0.05` where both are weighted-sum aliases (performance query 5).
 11. `double9 >= 3` on rows that never wrote double9, and reads of blob13-15 on rows written with 12 blobs: expect 0 / `''`, not an error or a NULL that breaks `!= ''`.
 12. `server/telemetry-worker/scripts/smoke.ts` (see [Smoke test](#smoke-test)): every dashboard endpoint across ranges and filters returns 200.
-13. Usage queries: `argMax(blob2, written_at)` over a `deltaSource` subquery inside a per-device subquery, and `written_at < NOW() - INTERVAL 'N' DAY` on its alias (`usage/features`).
+13. Usage queries: a per-device `argMax(blob2, written_at)` over a `deltaSource` subquery, and `written_at < NOW() - INTERVAL 'N' DAY` on its alias (`usage/features`). The SQL API refuses a subquery inside a subquery (422), so eligible devices come back one row per device and the worker counts them per version; `queries.test.ts` holds every builder to one level.
     Friction queries (`friction`): `sumIf(_sample_interval, a >= 1 AND a <= 8 OR ...)` with compound conditions, `GROUP BY` on a double alias (`completed`), and outer `WHERE` on a `deltaSource` column summed under an `n_` alias.
 14. Ingest round trip with a throwaway device id: post one schema-3 `panel_usage` and `connection_stability`, then read back `blob13, double9, double10` for that device; post the same batch again and confirm the engagement numbers for that device do not double. This writes two test rows into production AE; use staging if that is not acceptable.
 15. Deploy worker and dashboard Pages together (see above); `/health` `git_sha` matches.

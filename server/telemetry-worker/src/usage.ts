@@ -189,8 +189,18 @@ const opt = (v: unknown): string | undefined => (v === undefined ? undefined : S
 export const useRows = (res: unknown): UseRow[] =>
   rowsOf<UseRow>(res).map((r) => ({ action: String(r.action), devices: num(r.devices), uses: num(r.uses), grp: opt(r.grp) }));
 
-export const eligibleRows = (res: unknown): EligibleRow[] =>
-  rowsOf<EligibleRow>(res).map((r) => ({ version: String(r.version), devices: num(r.devices), grp: opt(r.grp) }));
+/** Eligible devices per version (and split value), counted from the one-row-per-device eligibility query. */
+export function eligibleRows(res: unknown): EligibleRow[] {
+  const counts = new Map<string, EligibleRow>();
+  for (const r of rowsOf<{ version: unknown; grp?: unknown }>(res)) {
+    const row = { version: String(r.version), grp: opt(r.grp) };
+    const key = JSON.stringify([row.version, row.grp ?? null]);
+    const seen = counts.get(key);
+    if (seen) seen.devices++;
+    else counts.set(key, { ...row, devices: 1 });
+  }
+  return [...counts.values()];
+}
 
 const screenRows = (res: unknown): ScreenRow[] =>
   rowsOf<ScreenRow>(res).map((r) => ({ screen: String(r.screen), awake_sec: num(r.awake_sec), devices: num(r.devices) }));
