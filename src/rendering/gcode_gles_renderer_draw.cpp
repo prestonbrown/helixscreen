@@ -141,7 +141,8 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
         const float layer =
             active_geometry_->layer_height_mm > 0.0f ? active_geometry_->layer_height_mm : 0.2f;
         const float inv = (q.scale_factor != 0.0f) ? (1.0f / q.scale_factor) : 1.0f;
-        glUniform2f(u_layer_coord_, inv / layer, q.min_bounds.z / layer);
+        glUniform2f(u_layer_coord_, inv / layer,
+                    (q.min_bounds.z - active_geometry_->layer_phase_origin_z) / layer);
     }
 
     // Per-tool AMS overrides are written into the palette in place, so vertex

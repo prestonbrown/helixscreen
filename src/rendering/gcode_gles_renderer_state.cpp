@@ -173,7 +173,7 @@ void GCodeGLESRenderer::set_tool_color_overrides(const std::vector<uint32_t>& am
     // indexes into it, so there is nowhere else to put an override. Snapshot it
     // the first time, because that copy becomes the only surviving record of
     // what the slicer said and clear_tool_color_overrides() restores from it.
-    // At most 256 uint32_t (RibbonGeometry caps the palette), so ~1KB: cheaper
+    // At most 64 uint32_t (RibbonGeometry caps the palette), so 256 bytes: cheaper
     // than re-deriving the file palette and re-running the tool->palette map on
     // the way back out, and it cannot disagree with what was actually baked.
     if (baked_color_palette_.empty()) {

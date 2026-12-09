@@ -74,6 +74,17 @@ struct QuantizedVertex {
     int16_t z; ///< Z coordinate in quantized units
 };
 
+/// A tube is drawn 10% wider than its bead, so neighbouring lines close up.
+constexpr float kTubeWidthMargin = 1.1f;
+
+/// How steeply a 4-sided tube's corner normals lean from its side toward its
+/// top: half its drawn width over half its height. A wall ribbon's tilted
+/// normals and the lit pass's per-layer band shading use the same ratio, so
+/// both shade as the tube would.
+constexpr float bead_tilt_ratio(float bead_width_mm, float height_mm) {
+    return height_mm > 0.0f ? (bead_width_mm * kTubeWidthMargin) / height_mm : 0.0f;
+}
+
 /**
  * @brief Quantization parameters for coordinate conversion
  */
@@ -288,7 +299,7 @@ struct RibbonGeometry {
     std::vector<uint8_t> strip_color_index;
 
     // Palette-based compression (colors stored once, indexed per strip)
-    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max 256)
+    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max kStripColorMask + 1)
 
     /// Maps tool_index → color_palette index. Allows recoloring VBOs by tool
     /// (e.g., AMS slot colors) without rebuilding geometry.
@@ -327,6 +338,9 @@ struct RibbonGeometry {
     /// layers with a thin highlight each. 0 when the build has no multi-layer
     /// bands (each layer is its own geometry).
     float band_layer_tilt{0.0f};
+    /// Z of the first printed layer's top: where the per-layer band shading
+    /// starts counting layers.
+    float layer_phase_origin_z{0.0f};
 
     /// The weak-GPU moving mesh: the same file rebanded to every n-th layer,
     /// exterior features only, each band n layers tall. Null when the main
@@ -699,6 +713,10 @@ class GeometryBuilder {
     /// that ends in a slight bend it shades the entire face as if it curved: a
     /// dark or light streak across the wall at that layer.
     static constexpr float kRibbonSmoothMaxSegmentMm = 3.0f;
+
+    /// Is this segment drawn as a wall ribbon (an outer wall above the first
+    /// layer, with ribbons on)?
+    bool draws_as_ribbon(const ToolpathSegment& segment) const;
 
     /// Emit one outer-wall segment as a wall ribbon: a vertical strip plus a
     /// flat tread one bead wide on its top edge. A segment that continues

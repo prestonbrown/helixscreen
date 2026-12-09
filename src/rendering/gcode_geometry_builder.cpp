@@ -149,7 +149,7 @@ RibbonGeometry::RibbonGeometry(RibbonGeometry&& other) noexcept
       extrusion_triangle_count(other.extrusion_triangle_count),
       travel_triangle_count(other.travel_triangle_count), quantization(other.quantization),
       layer_height_mm(other.layer_height_mm), band_layer_tilt(other.band_layer_tilt),
-      moving_mesh(std::move(other.moving_mesh)) {}
+      layer_phase_origin_z(other.layer_phase_origin_z), moving_mesh(std::move(other.moving_mesh)) {}
 
 RibbonGeometry& RibbonGeometry::operator=(RibbonGeometry&& other) noexcept {
     if (this != &other) {
@@ -171,6 +171,7 @@ RibbonGeometry& RibbonGeometry::operator=(RibbonGeometry&& other) noexcept {
         quantization = other.quantization;
         layer_height_mm = other.layer_height_mm;
         band_layer_tilt = other.band_layer_tilt;
+        layer_phase_origin_z = other.layer_phase_origin_z;
         moving_mesh = std::move(other.moving_mesh);
     }
     return *this;
@@ -615,9 +616,15 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         const size_t extrusion_segments = static_cast<size_t>(
             std::count_if(simplified.begin(), simplified.end(),
                           [](const ToolpathSegment& s) { return s.is_extrusion; }));
+        // A wall ribbon emits at most 8 vertices (wall and tread, both ends) and 2 strips.
+        const size_t ribbon_segments = static_cast<size_t>(
+            std::count_if(simplified.begin(), simplified.end(), [this](const ToolpathSegment& s) {
+                return s.is_extrusion && draws_as_ribbon(s);
+            }));
+        const size_t tube_segments = extrusion_segments - ribbon_segments;
         const size_t n = static_cast<size_t>(tube_sides_);
-        const size_t vertex_count = extrusion_segments * 5 * n;
-        const size_t strip_count = extrusion_segments * (2 * n - 2);
+        const size_t vertex_count = tube_segments * 5 * n + ribbon_segments * 8;
+        const size_t strip_count = tube_segments * (2 * n - 2) + ribbon_segments * 2;
         const size_t projected_bytes = vertex_count * sizeof(RibbonVertex) +
                                        strip_count * sizeof(decltype(geometry.strips)::value_type) +
                                        strip_count * sizeof(uint16_t) + // strip_layer_index
@@ -731,10 +738,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
 
         size_t strips_before = geometry.strips.size();
 
-        // The first print layer keeps its tubes, like every skin: it is the
-        // model's footprint, seen from above.
-        const bool as_ribbon = wall_ribbons_ && is_outer_wall(segment.feature_type) &&
-                               segment.layer_index != band_first_layer_;
+        const bool as_ribbon = draws_as_ribbon(segment);
         if (as_ribbon) {
             // A ribbon continues only a ribbon of the same layer and height whose
             // end it starts exactly on (the merge tolerance, 0.01 mm): it reuses
@@ -932,11 +936,14 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     geometry.quantization = quant_params_;
 
     geometry.layer_height_mm = layer_height_mm_;
-    // Same ratio a one-layer tube's corner normals carry (generate_ribbon_vertices:
-    // the bead's half width, with its 10% margin, over half a layer).
+    // Same ratio a one-layer tube's corner normals carry.
     geometry.band_layer_tilt = (band_filter_ && band_layers_ > 1 && layer_height_mm_ > 0.0f)
-                                   ? (extrusion_width_mm_ * 1.1f * 0.5f) / (layer_height_mm_ * 0.5f)
+                                   ? bead_tilt_ratio(extrusion_width_mm_, layer_height_mm_)
                                    : 0.0f;
+    // The per-layer shading counts layers from the first printed layer's top,
+    // which need not sit at a whole number of layer heights.
+    geometry.layer_phase_origin_z =
+        band_first_layer_ < gcode.layers.size() ? gcode.layers[band_first_layer_].z_height : 0.0f;
 
     stats_.vertices_generated = geometry.vertices.size();
     // Each TriangleStrip has 4 indices forming 2 triangles
@@ -1076,7 +1083,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     } else {
         width = segment.is_extrusion ? extrusion_width_mm_ : travel_width_mm_;
     }
-    width = width * 1.1f; // 10% safety margin
+    width = width * kTubeWidthMargin;
 
     const float half_width = width * 0.5f;
     // A band tube is band_layers_ layer heights tall; every other tube one.
@@ -1361,6 +1368,13 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
     return end_cap;
 }
 
+bool GeometryBuilder::draws_as_ribbon(const ToolpathSegment& segment) const {
+    // The first print layer keeps its tubes, like every skin: it is the
+    // model's footprint, seen from above.
+    return wall_ribbons_ && is_outer_wall(segment.feature_type) &&
+           segment.layer_index != band_first_layer_;
+}
+
 GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathSegment& segment,
                                                                  RibbonGeometry& geometry,
                                                                  const QuantizationParams& quant,
@@ -1412,10 +1426,10 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     // wall carries the same per-layer light and dark bands and the specular
     // breaks into thin highlights instead of one broad sheen. The tread is the
     // tube's top face (see below).
-    const float half_width = width * 1.1f * 0.5f;
-    const float half_height = layer_height_mm_ * 0.5f * static_cast<float>(height_layers);
+    const float ratio =
+        bead_tilt_ratio(width, layer_height_mm_ * static_cast<float>(height_layers));
     auto tilt = [&](const glm::vec3& side, float sign) {
-        return glm::normalize(side / half_width + up * (sign / half_height));
+        return glm::normalize(side + up * (sign * ratio));
     };
 
     if (smooth) {
