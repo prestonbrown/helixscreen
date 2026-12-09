@@ -138,17 +138,13 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // the planner would pick ribbons, to compare the two.
     const char* ribbons_env = std::getenv("HELIX_GCODE_WALL_RIBBONS");
     const bool ribbons_allowed = !(ribbons_env && std::strcmp(ribbons_env, "0") == 0);
-    // A pinned cap shows on a fast GPU what a slower board builds.
+    // A pinned cap shows on a fast GPU what a slower board builds; it can only
+    // lower the derived cap, never lift a GPU-hang guard.
     if (const char* pinned = std::getenv("HELIX_GCODE_TRI_CAP"); pinned && *pinned) {
-        char* end = nullptr;
-        const unsigned long long cap = std::strtoull(pinned, &end, 10);
-        if (end != pinned && *end == '\0') {
-            max_tris = static_cast<size_t>(cap);
-            spdlog::info("[GCode Viewer] {}: HELIX_GCODE_TRI_CAP pins the triangle cap at {}",
-                         context_tag, max_tris);
-        } else {
-            spdlog::warn("[GCode Viewer] Ignoring HELIX_GCODE_TRI_CAP='{}': not a number", pinned);
-        }
+        const size_t derived = max_tris;
+        max_tris = helix::gcode::pinned_triangle_cap(derived, pinned);
+        spdlog::info("[GCode Viewer] {}: HELIX_GCODE_TRI_CAP='{}' -> triangle cap {} (derived {})",
+                     context_tag, pinned, max_tris, derived);
     }
     // Size the tier on what the builder will actually build. GeometryBuilder
     // drops auxiliary (purge / prime tower) segments, so estimating from

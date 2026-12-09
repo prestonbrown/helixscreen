@@ -1047,18 +1047,20 @@ HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 
 ### `HELIX_GCODE_TRI_CAP`
 
-Pin the triangle cap a 3D G-code build plans against, in place of the one derived from
-the GPU's measured draw rate (`/display/gcode_3d_rate`). A development and screenshot
-aid: it shows on a fast desktop GPU which tier, band depth or 2D fallback a slower board
-would get for the same file.
+Lower the triangle cap a 3D G-code build plans against, below the one derived from the
+GPU's measured draw rate (`/display/gcode_3d_rate`) or its driver's budget. A development
+and screenshot aid: it shows on a fast desktop GPU which tier, band depth or 2D fallback a
+slower board would get for the same file. It can only lower the cap: a value above the
+derived cap is ignored, so no setting lifts the cap that keeps a vc4 or panfrost GPU from
+hanging on a large draw.
 
 | Property | Value |
 |----------|-------|
-| **Values** | a non-negative integer; `0` means uncapped |
-| **Default** | unset: the cap comes from the measured rate, or the driver's default budget |
-| **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+| **Values** | a positive whole number of triangles |
+| **Default** | unset: the derived cap |
+| **Files** | `include/gcode_gl_fallback.h#pinned_triangle_cap`, `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
 
-A value that is not a whole number is ignored with a warning.
+`0`, an empty value or anything that is not a whole number leaves the derived cap.
 
 ```bash
 # What a BTT CB1 (about 1.3k triangles/ms, 250 ms build frame) gets
