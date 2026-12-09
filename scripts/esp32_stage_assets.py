@@ -52,6 +52,12 @@ UI_XML_OVERRIDES_DIR = REPO_ROOT / "firmware" / "helixscreen-esp32" / "ui_xml_ov
 # build that ships the font.
 CJK_LOCALES = ("ja", "zh")
 
+# Languages the firmware leaves out to fit the storage partition (partitions.csv),
+# on top of the CJK ones. They sit at the tail of kLanguageCodes in
+# src/settings/system_settings_manager.cpp, after the last language the firmware
+# keeps, so the Settings and wizard language lists end before them.
+FIRMWARE_OMITTED_LOCALES = ("tr",)
+
 
 def strip_xml_comments(text: str) -> str:
     """Remove <!-- ... --> comments (including multiline)."""
@@ -192,7 +198,7 @@ def stage_ui_xml_overrides(overrides_dir: Path, out_dir: Path) -> int:
 def stage_translations(ui_xml_dir: Path, out_dir: Path,
                        with_cjk: bool = False) -> tuple[int, list[str]]:
     """Minify and stage the per-language translation files, all but en.xml and,
-    unless with_cjk, the CJK_LOCALES. en.xml maps every tag to itself and the
+    the FIRMWARE_OMITTED_LOCALES, and unless with_cjk, the CJK_LOCALES. en.xml maps every tag to itself and the
     runtime never loads it: English lookups fall back to the tag
     (src/core/translation_loader.cpp#ensure_translation_loaded), so on the
     firmware it would be flash spent on nothing. Returns (raw bytes written,
@@ -205,6 +211,8 @@ def stage_translations(ui_xml_dir: Path, out_dir: Path,
     total = 0
     for src in sorted(translations_dir.glob("*.xml")):
         if src.name in UNLOADED_TRANSLATION_FILES:
+            continue
+        if src.stem in FIRMWARE_OMITTED_LOCALES:
             continue
         if src.stem in CJK_LOCALES and not with_cjk:
             continue

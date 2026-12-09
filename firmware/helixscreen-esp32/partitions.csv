@@ -1,9 +1,10 @@
 # 16MB flash. OTA A/B: 2x 6.5MB app slots + a 2.75MB packed frogfs asset
 # container (`storage`) + NVS. `cfg` is a separate 128KB LittleFS partition
 # for mutable settings - asset reflashes (storage) never wipe it. The app
-# builds without exceptions at about 5.4MB; storage holds the XML, translation
-# packs, printer pictures and every font face except LVGL's built-in
-# montserrat_14, and packs to about 1.8MB. The table ends exactly at 0x1000000.
+# builds without exceptions at about 6.34MB (0x657360, 2% free in its slot);
+# storage holds the XML, the translation packs of every language the firmware
+# offers (not tr, ja or zh), printer pictures and every font face except LVGL's
+# built-in montserrat_14, and packs to about 2.8MB (14KB under the pack budget). The table ends exactly at 0x1000000.
 # A partition table cannot change over OTA: changing an offset takes a full USB
 # reflash (idf.py flash writes the table, otadata and both images). nvs and cfg
 # keep their offsets, so WiFi credentials and settings survive it.

@@ -330,7 +330,7 @@ Moonraker's HTTP `Date` header on a LAN with no internet (`wall_clock_esp.h`).
 ### Storage, settings and printers
 
 `storage_mount()` mounts two filesystems. `/assets` is the read-only `storage` partition, a packed frogfs container
-mmapped from flash: minified `ui_xml/` for every language, config JSON, a curated set of printer pictures at 200px
+mmapped from flash: minified `ui_xml/` for every language but `tr`, `ja` and `zh` (`FIRMWARE_OMITTED_LOCALES` and `CJK_LOCALES` in `scripts/esp32_stage_assets.py`; the Settings and wizard language lists end before them), config JSON, a curated set of printer pictures at 200px
 (`scripts/esp32_printer_images.py`), and every font face except LVGL's built-in `montserrat_14`. `/config` is the
 128KB `cfg` LittleFS partition, formatted on a failed mount. `app_boot_ui()` points `set_asset_root()`,
 `HELIX_DATA_DIR` and `HELIX_CONFIG_DIR` at them and injects Config storage with `ConfigFootprint::Small`
