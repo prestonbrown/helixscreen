@@ -4504,6 +4504,7 @@ translations:
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Il Moonraker di questa stampante ha rifiutato la sua chiave API. Controlla la chiave in Impostazioni > Connessione.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Il Moonraker di questa stampante richiede l''accesso. Aggiungi la sua chiave API in Impostazioni > Connessione.'
   This printer's firmware has its own power-loss recovery.: "Il firmware di questa stampante ha la sua ripresa dopo interruzione di corrente."
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Il firmware di questa stampante mantiene Moonraker in sola lettura, quindi il plugin HelixPrint non può essere installato.'
   This printer's gantry drops when the power is cut, so a print can't be resumed.: "Il portale di questa stampante cade quando manca la corrente, quindi una stampa non può essere ripresa."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "L'homing override di questa stampante esegue l'homing di Z insieme a X e Y, quindi una stampa non può essere ripresa."
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "L'homing override di questa stampante imposta la posizione Z quando esegue l'homing di X e Y, quindi una stampa non può essere ripresa."

@@ -4408,6 +4408,7 @@ translations:
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: This printer's Moonraker rejected its API key. Check the key in Settings > Connection.
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: This printer's Moonraker requires a login. Add its API key in Settings > Connection.
   This printer's firmware has its own power-loss recovery.: This printer's firmware has its own power-loss recovery.
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.
   This printer's gantry drops when the power is cut, so a print can't be resumed.: This printer's gantry drops when the power is cut, so a print can't be resumed.
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "This printer's homing override homes Z along with X and Y, so a print can't be resumed."
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed."
