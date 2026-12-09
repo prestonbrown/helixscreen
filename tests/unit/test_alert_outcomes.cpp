@@ -19,6 +19,7 @@
 #include "display_settings_manager.h"
 #include "system/alert_outcomes.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -233,5 +234,48 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
     REQUIRE(recovered.contains("alert_outcomes"));
     CHECK(recovered["alert_outcomes"] == json{{"chamber_stall:shown", 1}});
+    zero_alert_counts();
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Telemetry off: nothing done while it is off reaches a report",
+                 "[telemetry][alert_outcomes][usage_off]") {
+    zero_alert_counts();
+    auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    auto use_while_off = [&] {
+        helix::usage::count(helix::usage::Action::CoachRunStarted);
+        helix::alerts::record(Alert::DoorOpenBeforePrint, Outcome::Shown);
+        tm.notify_modal_opened("job_queue_modal");
+        tm.notify_modal_closed("job_queue_modal", true);
+        tm.notify_overlay_opened("fan_control_overlay");
+        tm.notify_overlay_closed("fan_control_overlay", true);
+    };
+    auto reported = [&](const char* map) {
+        json total = json::object();
+        for (const auto& e : tm.get_queue_snapshot()) {
+            if (e.value("event", "") == "panel_usage" && e.contains(map)) {
+                total.update(e[map]);
+            }
+        }
+        return total;
+    };
+
+    SECTION("before the first turn-on") {
+        use_while_off();
+    }
+    SECTION("between a turn-off and a turn-on") {
+        tm.set_enabled(true);
+        tm.set_enabled(false);
+        use_while_off();
+    }
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    tm.record_panel_usage();
+    CHECK(reported("feature_actions").empty());
+    CHECK(reported("alert_outcomes").empty());
+    CHECK(reported("modal_opens").empty());
+    CHECK(reported("modal_bounces").empty());
+    CHECK(reported("overlay_bounces").empty());
     zero_alert_counts();
 }

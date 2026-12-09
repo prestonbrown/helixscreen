@@ -419,7 +419,7 @@ This double-hash design means:
 
 ## Default State
 
-Telemetry is **OFF by default**. No data is collected, queued, or transmitted until you explicitly enable it through the Settings panel.
+Telemetry is **OFF by default**. Nothing is queued or transmitted until you explicitly enable it through the Settings panel, and nothing you do while it is off is counted in a later report. The one record kept on your device while it is off is the setup wizard run in progress, described under Setup Wizard Runs above: it is deleted if you finish setup without turning telemetry on.
 
 ---
 

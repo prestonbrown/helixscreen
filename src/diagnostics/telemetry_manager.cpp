@@ -689,34 +689,10 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     }
 
     // Reset session trackers
-    panel_time_sec_.clear();
-    panel_visits_.clear();
     current_panel_.clear();
-    overlay_open_count_ = 0;
-    overlay_visits_.clear();
-    widget_interactions_.clear();
-    panel_active_sec_.clear();
-    overlay_time_sec_.clear();
-    screen_idle_sec_ = 0;
     top_overlay_.clear();
     screen_idle_ = false;
-    modal_opens_.clear();
-    overlay_opened_at_.clear();
-    modal_opened_at_.clear();
-    overlay_bounces_.clear();
-    modal_bounces_.clear();
-    disabled_taps_.clear();
-    touch_misses_.clear();
-    camera_streams_.clear();
-    tap_count_ = 0;
-    for (auto& counter : helix::usage::counters()) {
-        counter.store(0, std::memory_order_relaxed);
-    }
-    for (auto& per_alert : helix::alerts::counters()) {
-        for (auto& counter : per_alert) {
-            counter.store(0, std::memory_order_relaxed);
-        }
-    }
+    discard_usage_counts(tracker_now());
     connect_count_ = 0;
     disconnect_count_ = 0;
     total_connected_sec_ = 0;
@@ -727,8 +703,6 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     connection_tracking_connected_ = false;
     connection_state_start_time_ = {};
     outage_start_time_ = {};
-    panel_window_start_ = tracker_now();
-    screen_segment_start_ = panel_window_start_;
     connection_window_start_ = panel_window_start_;
     error_rate_limit_.clear();
     filament_op_failures_ = 0;
@@ -889,6 +863,11 @@ void TelemetryManager::set_enabled(bool enabled) {
     // of an already-off setting is no turn-off.
     if (was_active && !active && usage_history_) {
         usage_history_->erase();
+    }
+    // Nothing done while telemetry is off is reported: what was counted before
+    // either edge is dropped, so a window starts at the turn-on.
+    if (was_active != active) {
+        discard_usage_counts(tracker_now());
     }
 
     // NOTE: set_enabled() must be called from the LVGL thread since it
@@ -1223,22 +1202,8 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
         advance_by_reported(panel_start_time_, now);
     }
     advance_by_reported(panel_window_start_, now);
-    panel_time_sec_.clear();
-    panel_visits_.clear();
-    widget_interactions_.clear();
-    overlay_open_count_ = 0;
-    overlay_visits_.clear();
     advance_by_reported(screen_segment_start_, now);
-    panel_active_sec_.clear();
-    overlay_time_sec_.clear();
-    screen_idle_sec_ = 0;
-    modal_opens_.clear();
-    overlay_bounces_.clear();
-    modal_bounces_.clear();
-    disabled_taps_.clear();
-    touch_misses_.clear();
-    camera_streams_.clear();
-    tap_count_ = 0;
+    clear_panel_accumulators();
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {
         for (const auto& [k, v] : actions->items()) {
@@ -1256,6 +1221,41 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
             }
         }
     }
+}
+
+void TelemetryManager::clear_panel_accumulators() {
+    panel_time_sec_.clear();
+    panel_visits_.clear();
+    widget_interactions_.clear();
+    overlay_open_count_ = 0;
+    overlay_visits_.clear();
+    panel_active_sec_.clear();
+    overlay_time_sec_.clear();
+    screen_idle_sec_ = 0;
+    modal_opens_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    camera_streams_.clear();
+    tap_count_ = 0;
+}
+
+void TelemetryManager::discard_usage_counts(std::chrono::steady_clock::time_point now) {
+    clear_panel_accumulators();
+    overlay_opened_at_.clear();
+    modal_opened_at_.clear();
+    for (auto& counter : helix::usage::counters()) {
+        counter.store(0, std::memory_order_relaxed);
+    }
+    for (auto& per_alert : helix::alerts::counters()) {
+        for (auto& counter : per_alert) {
+            counter.store(0, std::memory_order_relaxed);
+        }
+    }
+    panel_start_time_ = now;
+    panel_window_start_ = now;
+    screen_segment_start_ = now;
 }
 
 void TelemetryManager::set_screensaver_usage(helix::SaverUsage* usage) {
