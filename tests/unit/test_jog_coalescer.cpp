@@ -425,3 +425,44 @@ TEST_CASE("JogCoalescer: a new target starts where the in-flight move ends, not 
     CHECK_FALSE(d.on_tap({0.0, 0.0, 7.0}).has_value()); // pending delta, discarded by a target
     CHECK(d.target_start_z(3.0) == 5.0);
 }
+
+TEST_CASE("z_jog_below_floor: a downward jog ending below Z 0 is refused whole",
+          "[jog_coalescer][z-floor]") {
+    CHECK(helix::z_jog_below_floor(0.0, -10.0));
+    CHECK(helix::z_jog_below_floor(0.5, -1.0));
+    CHECK(helix::z_jog_below_floor(0.05, -0.1));
+    // A head already below 0 (left there by Z-offset calibration) goes no lower.
+    CHECK(helix::z_jog_below_floor(-0.1, -0.01));
+}
+
+TEST_CASE("z_jog_below_floor: a downward jog ending at or above Z 0 moves",
+          "[jog_coalescer][z-floor]") {
+    CHECK_FALSE(helix::z_jog_below_floor(1.0, -1.0));
+    CHECK_FALSE(helix::z_jog_below_floor(10.0, -1.0));
+    // Float residue a hair under the floor is still the floor.
+    CHECK_FALSE(helix::z_jog_below_floor(0.3, -0.1 - 0.1 - 0.1));
+}
+
+TEST_CASE("z_jog_below_floor: an upward jog is never refused", "[jog_coalescer][z-floor]") {
+    CHECK_FALSE(helix::z_jog_below_floor(0.0, 10.0));
+    CHECK_FALSE(helix::z_jog_below_floor(-5.0, 0.1));
+    CHECK_FALSE(helix::z_jog_below_floor(-5.0, 0.0));
+}
+
+TEST_CASE("z_jog_below_floor: queued taps cannot sum past Z 0", "[jog_coalescer][z-floor]") {
+    // From Z 1, taps of -0.3 are judged from the predicted Z, in flight and
+    // pending travel included: three fit, the fourth would end at -0.2.
+    JogCoalescer c;
+    const double current = 1.0;
+    int sent = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (helix::z_jog_below_floor(c.predicted_z(current), -0.3)) {
+            continue;
+        }
+        c.on_tap({0.0, 0.0, -0.3});
+        ++sent;
+    }
+    CHECK(sent == 3);
+    CHECK(c.predicted_z(current) == Catch::Approx(0.1));
+    CHECK_FALSE(helix::z_jog_below_floor(c.predicted_z(current), 0.3));
+}

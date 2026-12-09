@@ -1142,7 +1142,12 @@ void ToolheadWidget::park() {
 
 void ToolheadWidget::step_z(double delta_mm) {
     const double current = current_z_mm();
-    double z = move_sender_.target_start_z(current) + delta_mm;
+    const double start = move_sender_.target_start_z(current);
+    if (z_jog_below_floor(start, delta_mm)) {
+        MotionPanel::notify_z_jog_floor();
+        return;
+    }
+    double z = start + delta_mm;
     if (delta_mm < 0.0)
         z = clamp_z_down_to_current_floor(z);
     const AxisBounds bounds = move_clamp_bounds(printer_state_);

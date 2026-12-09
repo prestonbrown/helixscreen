@@ -197,6 +197,18 @@ inline JogClampResult clamp_jog_with_warn(double current, double uncommitted, do
     return {0.0, !already_warned, true};
 }
 
+/// The lowest Z a Z jog may end at, whatever the printer's position_min allows.
+/// Z 0 is the nozzle at the bed; going below it is the Z-offset screen's job.
+inline constexpr double kZJogFloorMm = 0.0;
+
+/// Whether a Z jog of G-code `delta` from `predicted_z` (the commanded Z plus
+/// any travel still queued) must be refused whole for ending below
+/// kZJogFloorMm. Such a press is never trimmed to the floor, and an upward
+/// move is never refused.
+inline bool z_jog_below_floor(double predicted_z, double delta) {
+    return delta < 0.0 && predicted_z + delta < kZJogFloorMm - AxisMove::kEpsilonMm;
+}
+
 /// Whether a jog must be refused because it cannot be clamped: with no known
 /// envelope or no known live position there is nothing to clamp against, and
 /// sending the jog unclamped would trust exactly the values that are missing.

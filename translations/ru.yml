@@ -6681,6 +6681,7 @@ translations:
   Z Range: Диапазон Z
   Z Tilt Adjust...: Регулировка наклона Z...
   Z axis: "Ось Z"
+  Z can't jog below 0mm: Z нельзя опустить ниже 0mm
   Z homed before X and Y: 'Z запаркована раньше X и Y'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z паркуется в безопасной точке над столом, поэтому сначала нужно выполнить парковку X и Y.
   Z homing was asked for before X and Y were homed.: 'Парковка Z запрошена до парковки X и Y.'

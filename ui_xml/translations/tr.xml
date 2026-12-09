@@ -6447,6 +6447,7 @@
   <translation tag="Z Range" tr="Z Aralığı"/>
   <translation tag="Z Tilt Adjust..." tr="Z Eğim Ayarı..."/>
   <translation tag="Z axis" tr="Z ekseni"/>
+  <translation tag="Z can&apos;t jog below 0mm" tr="Z 0 mm&apos;nin altına indirilemez"/>
   <translation tag="Z homed before X and Y" tr="X ve Y&apos;den önce Z referanslandı"/>
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." tr="Z ekseni tablanın üzerindeki güvenli bir noktada referanslanır; bu nedenle önce X ve Y eksenleri referanslanmalıdır."/>
   <translation tag="Z homing was asked for before X and Y were homed." tr="X ve Y referanslanmadan Z referanslama istendi."/>

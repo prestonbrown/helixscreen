@@ -11,6 +11,7 @@
 
 #include "../test_helpers/afc_wire.h"
 #include "../test_helpers/toolhead_widget_fixtures.h"
+#include "../ui_test_utils.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 #include "toolhead_preset_config_modal.h"
 
@@ -125,6 +126,32 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z down never ends below a par
     INFO(all_scripts());
     CHECK(all_scripts().find("Z43") != std::string::npos);
     CHECK(xy_moves() == 0);
+}
+
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z down that would end below Z 0 is refused",
+                 "[widget_size][toolhead][presets][z-floor]") {
+    PanelWidgetHarness<ToolheadWidget> h(
+        test_screen(), HarnessConfig{slots_config({json{{"kind", "z_down"}}})}, state());
+    // position_min -5: Klipper would take the nozzle 5mm into the bed.
+    state().update_from_status(
+        {{"toolhead", {{"axis_minimum", {0, 0, -5, 0}}, {"axis_maximum", {250, 250, 200, 0}}}}});
+    set_position(10000, 10000, 500);
+    build_tall(h);
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& msg) { warnings.push_back(msg); });
+
+    tap_slot(h, 0);
+    helix::ui::set_test_notification_warning_hook(nullptr);
+    INFO(all_scripts());
+    CHECK(all_scripts().find(" Z") == std::string::npos);
+    REQUIRE(warnings.size() == 1);
+    CHECK(warnings[0].find("below 0") != std::string::npos);
+
+    // From Z 15 the same step lands at Z 5.
+    set_position(10000, 10000, 1500);
+    tap_slot(h, 0);
+    CHECK(all_scripts().find("Z5") != std::string::npos);
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z up adds the step to the current height",

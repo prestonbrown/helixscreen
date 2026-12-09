@@ -6681,6 +6681,7 @@ translations:
   Z Range: Z-Bereich
   Z Tilt Adjust...: Z-Neigung anpassen...
   Z axis: "Z-Achse"
+  Z can't jog below 0mm: Z kann nicht unter 0mm verfahren
   Z homed before X and Y: 'Z vor X und Y referenziert'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z referenziert an einer sicheren Stelle über dem Bett, daher müssen X und Y zuerst referenziert werden.
   Z homing was asked for before X and Y were homed.: 'Z-Referenzieren wurde angefordert, bevor X und Y referenziert waren.'

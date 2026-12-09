@@ -302,6 +302,10 @@ class MotionPanel : public OverlayBase {
     /// widget's plate raises it too.
     static void notify_part_too_tall();
 
+    /// The notice for a Z jog refused for ending below Z 0 (helix::z_jog_below_floor).
+    /// The home Toolhead widget's Z step raises it too.
+    static void notify_z_jog_floor();
+
     /// Bed tab: one pointer event at @p screen_point on the touch surface
     /// @p area. A tap moves on release to the press point; travel past a few
     /// px makes it a drag, and the head follows the finger (latest target

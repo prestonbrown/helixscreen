@@ -35,6 +35,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
@@ -1249,4 +1250,132 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: the header title stays on one line",
     lv_obj_update_layout(title);
     CHECK(lv_obj_get_height(title) ==
           lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
+}
+
+// ============================================================================
+// The Z jog floor: a Z jog never ends below Z 0, whatever position_min allows
+// ============================================================================
+
+namespace {
+
+/// An Ender-3 V3 Plus style envelope: position_min -5 lets Klipper go 5mm into
+/// the bed. The head sits at @p z.
+void reach_below_bed_at(double z) {
+    get_printer_state().update_from_status(
+        {{"toolhead",
+          {{"homed_axes", "xyz"},
+           {"axis_minimum", {-175.0, -175.0, -5.0, 0.0}},
+           {"axis_maximum", {175.0, 175.0, 275.0, 0.0}}}},
+         {"gcode_move", {{"gcode_position", {10.0, 10.0, z, 0.0}}}}});
+    MoveTabFixture::drain();
+}
+
+struct WarningLog {
+    WarningLog() {
+        helix::ui::set_test_notification_warning_hook(
+            [this](const std::string& msg) { warnings.push_back(msg); });
+    }
+    ~WarningLog() {
+        helix::ui::set_test_notification_warning_hook(nullptr);
+    }
+    bool floor_warned() const {
+        for (const auto& w : warnings) {
+            if (w.find("below 0") != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    }
+    std::vector<std::string> warnings;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: Z down at Z 0 is refused whole with a warning",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(0.0);
+    WarningLog log;
+
+    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK(motion.held_relative.empty());
+    CHECK(log.floor_warned());
+    // The buttons show it: down is disabled at the floor, up is not.
+    CHECK(lv_obj_has_state(panel_widget("z_down_large"), LV_STATE_DISABLED));
+    CHECK_FALSE(lv_obj_has_state(panel_widget("z_up_large"), LV_STATE_DISABLED));
+
+    // Up from the floor moves the full step.
+    REQUIRE(panel.handle_jog_button("z_up_large"));
+    REQUIRE(motion.held_relative.size() == 1);
+    CHECK(motion.held_relative[0].dz > 0.0);
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: Z down that would cross Z 0 is not trimmed to it",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(5.0);
+    WarningLog log;
+
+    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK(motion.held_relative.empty());
+    CHECK(log.floor_warned());
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: a Z jog in flight counts toward the floor",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(10.0);
+    WarningLog log;
+
+    // The first press ends at Z 0 and stays unacked; the second would end at -10.
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 1);
+    REQUIRE(motion.held_relative[0].dz == Catch::Approx(-10.0));
+    CHECK(log.warnings.empty());
+    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK(log.floor_warned());
+
+    // Nothing was queued behind the in-flight move: its ack flushes nothing.
+    motion.held_relative[0].on_success();
+    drain();
+    CHECK(motion.held_relative.size() == 1);
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: on a bed-moves printer the floor guards the up arrow",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 1);
+    reach_below_bed_at(0.0);
+    WarningLog log;
+
+    // Screen-up raises the bed toward the nozzle: G-code Z-, refused at Z 0.
+    CHECK_FALSE(panel.handle_jog_button("z_up_large"));
+    CHECK(motion.held_relative.empty());
+    CHECK(log.floor_warned());
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 1);
+    CHECK(motion.held_relative[0].dz > 0.0);
+
+    lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 0);
+    drain();
+    set_moonraker_api(&api_);
 }

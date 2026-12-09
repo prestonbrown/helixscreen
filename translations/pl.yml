@@ -6794,6 +6794,7 @@ translations:
   Z Range: Zakres Z
   Z Tilt Adjust...: Z Tilt Adjust...
   Z axis: Oś Z
+  Z can't jog below 0mm: Z nie może zjechać poniżej 0mm
   Z homed before X and Y: Z zbazowano przed X i Y
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z bazuje w bezpiecznym miejscu nad stołem, więc X i Y muszą być zbazowane najpierw.
   Z homing was asked for before X and Y were homed.: Zażądano bazowania Z przed zbazowaniem X i Y.
