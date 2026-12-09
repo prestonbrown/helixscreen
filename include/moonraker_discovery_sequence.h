@@ -390,6 +390,7 @@ class MoonrakerDiscoverySequence {
     void query_spoolman_status(uint64_t seq);
     void query_timelapse_settings(uint64_t seq);
     void query_system_info(uint64_t seq);
+    void query_printer_info(uint64_t seq);
     void on_printer_info(uint64_t seq, const json& printer_response);
     void publish_printer_info(const json& result);
     void query_configfile(uint64_t seq);
