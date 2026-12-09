@@ -8,10 +8,12 @@
           <summary>How to read this</summary>
           <p>Median days from a device's first telemetry day to its first use of a feature.</p>
           <ul>
-            <li>Days is the median; the spread is the 25th to 75th percentile.</li>
+            <li>Days is the median.</li>
+            <li>Spread is the 25th to 75th percentile.</li>
             <li>Each device counts once per feature, at its earliest first use.</li>
             <li>Only first uses reported in the range appear, so the longest waits are undercounted.</li>
-            <li>Rows under {{ MIN_ELIGIBLE }} devices are greyed; a feature nobody first used here is missing.</li>
+            <li>Rows under {{ MIN_ELIGIBLE }} devices are grayed out.</li>
+            <li>A feature nobody first used in the range is missing.</li>
             <li>Blank until clients that report first use have sent data.</li>
           </ul>
         </details>
