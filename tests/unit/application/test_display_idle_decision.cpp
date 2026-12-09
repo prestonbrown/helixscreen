@@ -212,13 +212,14 @@ TEST_CASE("decide_idle truth table", "[display][idle_decision]") {
          with(make(A, 100, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::None},
         {"awake, saver forced, past the activity window, no timeouts",
          with(make(A, 500, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::StartSaver},
+        // The controller restarts the idle clock on every tick that inhibits sleep entry.
         {"awake, saver forced while sleep entry is inhibited",
-         with(make(A, 600, 60, 120),
+         with(make(A, 0, 60, 120),
               [](auto& i) {
                   i.saver_forced = true;
                   i.inhibit_entry = true;
               }),
-         IdleAction::StartSaver},
+         IdleAction::None},
         {"awake, saver forced, sleep already due",
          with(make(A, 999999, 60, 120), [](auto& i) { i.saver_forced = true; }),
          IdleAction::StartSaver},

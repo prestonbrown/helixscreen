@@ -584,7 +584,7 @@ HELIX_REMOTE_SCREEN_FB0=/dev/fb0 ./build/bin/helix-screen
 
 ### `HELIX_SCREENSAVER_NOW`
 
-Force the screensaver to start immediately instead of waiting for the idle timeout. Read once, on the first `check_display_sleep()` tick; the saver starts on the first tick past the 500 ms activity window (`kIdleActivityWindowMs`), about half a second after startup, so startup's own activity cannot dismiss it. The fast path for iterating on screensaver rendering.
+Force the screensaver to start immediately instead of waiting for the idle timeout. Read once, on the first `check_display_sleep()` tick; the saver starts on the first tick past the 500 ms activity window (`kIdleActivityWindowMs`), about half a second after startup, so startup's own activity cannot dismiss it. The fast path for iterating on screensaver rendering. It never starts while sleep entry is held off: a job holding the machine with Sleep While Printing off, or `display_awake_hold()` held. Those restart the idle clock every tick, so the activity window never ends.
 
 | Property | Value |
 |----------|-------|
