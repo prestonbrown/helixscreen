@@ -584,13 +584,13 @@ HELIX_REMOTE_SCREEN_FB0=/dev/fb0 ./build/bin/helix-screen
 
 ### `HELIX_SCREENSAVER_NOW`
 
-Force the screensaver to start immediately instead of waiting for the idle timeout. Checked once, on the first `check_display_sleep()` tick, so the screensaver comes up within a frame or two of startup — the fast path for iterating on screensaver rendering.
+Force the screensaver to start immediately instead of waiting for the idle timeout. Read once, on the first `check_display_sleep()` tick; the saver starts on the first tick past the 500 ms activity window (`kIdleActivityWindowMs`), about half a second after startup, so startup's own activity cannot dismiss it. The fast path for iterating on screensaver rendering. It never starts while sleep entry is held off: a job holding the machine with Sleep While Printing off, or `display_awake_hold()` held. Those restart the idle clock every tick, so the activity window never ends.
 
 | Property | Value |
 |----------|-------|
-| **Values** | A saver name from `include/screensaver_registry.h#"kScreensavers[]"` (`toasters`, `starfield`, `pipes`, `bounce`, `fireworks`, `logo`, `maze`, `hyperspace`, `flipclock`, `fireflies`, `aqua`, `highfly`), `random` (a random saver the board can run), or `1` / any other value (uses the configured type, falling back to flying toasters). A saver stored as too heavy for the board runs its fallback, as the idle screen would (`docs/devel/SCREENSAVERS.md` § "The gate") |
+| **Values** | A saver name from `include/screensaver_registry.h#"kScreensavers[]"` (`toasters`, `starfield`, `pipes`, `bounce`, `fireworks`, `logo`, `maze`, `hyperspace`, `flipclock`, `fireflies`, `aqua`, `highfly`, `nixie`, `analog`, `eyes`), `random` (a random saver the board can run), or `1` / any other value (uses the configured type, falling back to flying toasters). A saver stored as too heavy for the board runs its fallback, as the idle screen would (`docs/devel/SCREENSAVERS.md` § "The gate") |
 | **Default** | Unset — normal idle-timeout behavior |
-| **File** | `src/application/display_manager.cpp`, names in `include/screensaver_registry.h` |
+| **File** | `src/application/display_sleep_controller.cpp#tick_decide_and_act`, the start in `include/display_idle_decision.h#decide_idle`, names in `include/screensaver_registry.h` |
 
 ```bash
 # Jump straight into the starfield screensaver

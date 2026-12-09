@@ -41,6 +41,10 @@ struct IdleInputs {
     /// A job took the machine this tick (the lifecycle left a state without a job). Wakes a
     /// sleeping or dimmed display whatever sleep-while-printing says.
     bool print_started = false;
+    /// HELIX_SCREENSAVER_NOW asked for a saver that has not started yet. It starts from an
+    /// awake display at the first tick past the activity window, whatever the timeouts say, so
+    /// startup's own activity cannot wake it the tick after.
+    bool saver_forced = false;
 };
 
 struct IdleDecision {
@@ -87,6 +91,9 @@ inline IdleDecision decide_idle(const IdleInputs& in) {
         return {IdleAction::None, sleep_held};
     }
 
+    if (in.saver_forced) {
+        return {activity ? IdleAction::None : IdleAction::StartSaver};
+    }
     if (in.inhibit_entry) {
         return {IdleAction::None};
     }

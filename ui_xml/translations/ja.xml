@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." ja="プライムラインを押し出し中..."/>
   <translation tag="Extruding..." ja="押し出し中..."/>
   <translation tag="Extrusion too large for {}" ja="{} の押し出し量が大きすぎます"/>
+  <translation tag="Eyes" ja="目"/>
   <translation tag="FAILED" ja="失敗"/>
   <translation tag="FILAMENT" ja="フィラメント"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" ja="フィラメントとツールヘッド"/>

@@ -6,6 +6,7 @@
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_analog_clock_sim.h"
 #include "screensaver_aqua_sim.h"
+#include "screensaver_eyes_sim.h"
 #include "screensaver_fireflies_sim.h"
 #include "screensaver_fireworks_sim.h"
 #include "screensaver_flip_clock_sim.h"
@@ -42,6 +43,7 @@ using helix::ui::AnalogClockSim;
 using helix::ui::AquaSim;
 using helix::ui::ClockMode;
 using helix::ui::ClockReading;
+using helix::ui::EyesSim;
 using helix::ui::FirefliesSim;
 using helix::ui::FireworksSim;
 using helix::ui::FlipClockSim;
@@ -251,7 +253,7 @@ template <typename Sim> void check_heap_contract(ClockMode mode) {
 
 #define HELIX_EVERY_SIM                                                                            \
     StarfieldSim, PipesSim, FireworksSim, MazeSim, HyperspaceSim, FlipClockSim, FirefliesSim,      \
-        AquaSim, HighFlySim, NixieClockSim, AnalogClockSim
+        AquaSim, HighFlySim, NixieClockSim, AnalogClockSim, EyesSim
 
 /// The sims whose init() and step() take a ClockReading, run again on a print counting down.
 #define HELIX_EVERY_PRINT_SIM                                                                      \

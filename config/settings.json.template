@@ -89,7 +89,7 @@
     "dim_brightness": 30,
     "_dim_brightness_comment": "Brightness percentage when dimmed (1-100). Default: 30%.",
     "screensaver_type": "flipclock",
-    "_screensaver_type_comment": "Screensaver shown when the display dims, by name (any case): off, toasters, starfield, pipes, bounce (Bouncing Printer), fireworks, logo (Bouncing Logo), maze (3D Maze), hyperspace, flipclock (default), fireflies, aqua, highfly. An old type number is still read as the saver it stood for; an unknown value reads as the default. Replaces legacy screensaver_enabled boolean.",
+    "_screensaver_type_comment": "Screensaver shown when the display dims, by name (any case): off, toasters, starfield, pipes, bounce (Bouncing Printer), fireworks, logo (Bouncing Logo), maze (3D Maze), hyperspace, flipclock (default), fireflies, aqua, highfly, nixie, analog, eyes. An old type number is still read as the saver it stood for; an unknown value reads as the default. Replaces legacy screensaver_enabled boolean.",
     "drm_device": "",
     "_drm_device_comment": "Override DRM device path (e.g., '/dev/dri/card1'). Empty string enables auto-detection. Pi 5 has multiple DRM cards: card0 (v3d, 3D only), card1 (DSI touchscreen), card2 (vc4/HDMI). Auto-detection finds the first with dumb buffer support and a connected display.",
     "gcode_render_mode": 2,
