@@ -3764,7 +3764,7 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         // than a second opinion about which head a tool defaults to.
         const helix::FirmwareRouting routing = AmsState::instance().collect_firmware_routing();
         for (const auto& m : updated) {
-            if (m.tool_index >= 0 && m.mapped_slot >= 0 &&
+            if (m.tool_index >= 0 && m.names_source() &&
                 m.mapped_slot != routing.head(m.tool_index)) {
                 spdlog::debug("[{}] pre-print remap applied: tool {} -> slot {}", get_name(),
                               m.tool_index, m.mapped_slot);

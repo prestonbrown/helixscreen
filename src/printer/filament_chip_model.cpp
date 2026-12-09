@@ -51,6 +51,9 @@ namespace {
 std::vector<std::pair<int, int>> units_of(const std::vector<AvailableSlot>& all_slots) {
     std::vector<std::pair<int, int>> units;
     for (const auto& s : all_slots) {
+        if (s.is_external_spool()) {
+            continue;
+        }
         const std::pair<int, int> unit{s.backend_index, s.unit_index};
         if (std::find(units.begin(), units.end(), unit) == units.end()) {
             units.push_back(unit);
@@ -73,6 +76,9 @@ int chip_unit_number(const AvailableSlot& slot, const std::vector<AvailableSlot>
 
 std::string chip_slot_label(const AvailableSlot& slot,
                             const std::vector<AvailableSlot>& all_slots) {
+    if (slot.is_external_spool()) {
+        return {};
+    }
     const std::string number = helix::ui::lane_number_text(slot.local_slot_index);
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
@@ -82,6 +88,9 @@ std::string chip_slot_label(const AvailableSlot& slot,
 }
 
 std::string slot_row_label(const AvailableSlot& slot, const std::vector<AvailableSlot>& all_slots) {
+    if (slot.is_external_spool()) {
+        return FilamentMapper::slot_name(slot);
+    }
     const int unit = chip_unit_number(slot, all_slots);
     if (unit <= 0) {
         return helix::ui::lane_label(slot.noun, slot.local_slot_index);

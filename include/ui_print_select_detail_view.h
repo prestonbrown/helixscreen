@@ -622,7 +622,8 @@ class PrintSelectDetailView : public OverlayBase {
      *
      * Built from the mapping card's current mappings. Contains ONLY real
      * remaps: an entry tool_index → mapped_slot is included only when
-     * mapped_slot >= 0 AND mapped_slot != the head the backend's FirmwareRouting
+     * the mapping names a source (a lane, or kExternalSpoolSlot for the
+     * external spool) AND mapped_slot != the head the backend's FirmwareRouting
      * gives that tool. Tools mapped to their identity
      * head are omitted (the firmware default already routes them).
      *

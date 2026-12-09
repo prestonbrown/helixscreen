@@ -2192,6 +2192,17 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual bool is_bypass_active() const = 0;
 
+    /**
+     * @brief What the firmware itself reports about its external spool holder.
+     *
+     * Presence (SlotInfo::status) and any spool data the firmware keeps for the
+     * holder. nullopt when the firmware reports nothing about it, which is
+     * not the same as an empty holder: then nothing is known. Default: nullopt.
+     */
+    [[nodiscard]] virtual std::optional<SlotInfo> external_spool_reading() const {
+        return std::nullopt;
+    }
+
     // Environment zones
 
     /**

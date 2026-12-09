@@ -101,8 +101,9 @@ PreflightResult PreflightValidator::validate(const std::vector<GcodeToolInfo>& t
         } else {
             c.mapped_slot = m != nullptr ? m->mapped_slot : -1;
             c.mapped_backend = m != nullptr ? m->mapped_backend : 0;
-            slot =
-                c.mapped_slot >= 0 ? find_slot(c.mapped_slot, m->mapped_backend, slots) : nullptr;
+            slot = slot_names_source(c.mapped_slot)
+                       ? find_slot(c.mapped_slot, m->mapped_backend, slots)
+                       : nullptr;
         }
         if (slot == nullptr || slot->is_empty) {
             c.slot_present = false;
