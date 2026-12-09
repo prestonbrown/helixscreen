@@ -2594,6 +2594,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
   How fast filament is pushed back on eject: "取り出し時にフィラメントを押し戻す速度"
   How fast the head moves while changing tools: ツール交換中のヘッドの移動速度
+  How long after the screen sleeps the light goes off: '画面がスリープしてからライトが消えるまでの時間'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : '長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください'
   How many labels to print: 印刷するラベル枚数
@@ -2990,6 +2991,8 @@ translations:
   Lifting the nozzle clear of the print: ノズルを印刷物から持ち上げています
   Light: ライト
   Light Mode: ライトモード
+  Light Off Delay: 'ライト消灯までの時間'
+  Light Off With Screen: '画面と連動してライトを消す'
   Light will switch when the current operation finishes: 現在の操作が完了したらライトを切り替えます
   Lights that follow the printer's state: プリンターの状態に応じて変わるライト
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'プリンターが制御できるライト。HelixScreenが使うものはLED設定で選べます。'
@@ -6256,6 +6259,7 @@ translations:
   Turn off detection: 検出をオフにする
   Turn off flow calibration for this print, or use a larger nozzle.: 'この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。'
   Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします
   Turn the nozzle heater off first: 先にノズルヒーターをオフにしてください
   Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'

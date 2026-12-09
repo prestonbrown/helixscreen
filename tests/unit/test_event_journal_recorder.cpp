@@ -11,6 +11,7 @@
 #include "gcode_response_routing.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "pause_descriptor.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
 #include "printer_plugin_status_state.h"
@@ -173,6 +174,33 @@ TEST_CASE_METHOD(RecorderFixture, "recorder records a pause with its cause",
 
     REQUIRE(kinds() == std::vector<std::string>{"gcode_error", "pause"});
     CHECK(journal_.snapshot()[1].detail == "error");
+}
+
+TEST_CASE_METHOD(RecorderFixture, "recorder keeps the firmware's pause descriptor with the pause",
+                 "[plugin_event_journal][event_journal_recorder]") {
+    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    settle();
+    const json descriptor = {{"id", 523}, {"index", 1}, {"code", 0}, {"level", 2}};
+    get_printer_state().update_from_status(json{{"print_stats", {{"exception", descriptor}}}});
+    test::set_wire_state(get_printer_state(), PrintJobState::PAUSED);
+    settle();
+
+    REQUIRE(kinds() == std::vector<std::string>{"pause"});
+    const JournalEntry pause = journal_.snapshot()[0];
+    CHECK(json::parse(pause.exception_json) == descriptor);
+    CHECK(describe_journal_entry(pause).message == pause_descriptor::reason_of(descriptor));
+    CHECK_FALSE(describe_journal_entry(pause).message.empty());
+}
+
+TEST_CASE_METHOD(RecorderFixture, "recorder records a plain pause without a descriptor",
+                 "[plugin_event_journal][event_journal_recorder]") {
+    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    settle();
+    test::set_wire_state(get_printer_state(), PrintJobState::PAUSED);
+    settle();
+
+    REQUIRE(kinds() == std::vector<std::string>{"pause"});
+    CHECK(journal_.snapshot()[0].exception_json.empty());
 }
 
 TEST_CASE_METHOD(RecorderFixture, "recorder stands down while the plugin's journal is ready",

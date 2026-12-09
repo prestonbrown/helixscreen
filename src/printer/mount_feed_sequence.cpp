@@ -5,6 +5,7 @@
 
 #include "gcode_wait_line.h"
 #include "klipper_extruder_naming.h"
+#include "max_flow.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -15,6 +16,9 @@
 namespace helix::mount_feed {
 
 namespace {
+
+/// The load's feed and purge speed before any flow limit: 5 mm/s.
+constexpr int kMeltFeedMmMin = 300;
 
 constexpr std::string_view kContinueMarker = "HELIX_MOUNT_FEED_CONTINUE";
 constexpr std::string_view kCancelMarker = "HELIX_MOUNT_FEED_CANCEL";
@@ -76,12 +80,16 @@ std::string with_heater_off(std::string gcode, int head) {
 /// tip to the nozzle, the purge and a retract; or the full retract. Always
 /// these, never a printer's LOAD_FILAMENT / UNLOAD_FILAMENT: those are
 /// per-printer customizations with no shared contract to call into.
-std::string feed_or_retract_gcode(const Request& r) {
+std::string feed_or_retract_gcode(const Request& r, const HeadRequest& head) {
     if (r.load) {
         const int purge = std::clamp(r.purge_mm, 0, kMaxPurgeMm);
-        std::string gcode = "M83\nG1 E5 F60\nG1 E50 F300";
+        // The feed into the melt zone and the purge both melt filament, so both
+        // run within the head's flow limit.
+        const int melt_f = max_flow::hold_feed_rate_mm_min(kMeltFeedMmMin, head.max_flow_mm3_s,
+                                                           r.filament_diameter_mm);
+        std::string gcode = fmt::format("M83\nG1 E5 F60\nG1 E50 F{}", melt_f);
         if (purge > 0) {
-            gcode += fmt::format("\nG1 E{} F300", purge);
+            gcode += fmt::format("\nG1 E{} F{}", purge, melt_f);
         }
         return gcode + "\nG1 E-10 F1800";
     }
@@ -224,7 +232,7 @@ std::vector<Stage> plan(const Request& r) {
         }
         push_stage(Step::Heat, std::move(heat), false, tool);
         push_stage(r.load ? Step::Purge : Step::Retract,
-                   with_heater_off(feed_or_retract_gcode(r), head.head), false, tool);
+                   with_heater_off(feed_or_retract_gcode(r, head), head.head), false, tool);
     }
     if (!r.restore_gcode.empty()) {
         push_stage(Step::Restore, r.restore_gcode, false, static_cast<int>(r.heads.size()) - 1);

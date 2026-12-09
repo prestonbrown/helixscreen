@@ -474,7 +474,8 @@ failed twice; a change retries, a restart does not: namespace `helix_analysis_fa
 `.gcode/.g/.gco`, 404 for a missing file. Record shape (schema 1: tools with per-field
 `sources`, bounds, header, objects, layers, pauses, thumbnail): README § File Analysis and the
 `helix_analysis.py` docstring. `thumbnail` is set only when the plugin published one (the
-largest embedded PNG, else a generated top-down render) because Moonraker's metadata had none;
+largest embedded PNG, else a generated shaded isometric view of the extrusion height map,
+transparent background, at most `ISO_MAX_COLUMNS` columns a side) because Moonraker's metadata had none;
 listing it in Moonraker's metadata is best effort across versions. `objects` keeps label-only
 objects (`; printing object`, `M486`) that Klipper cannot exclude.
 
@@ -936,6 +937,8 @@ it the screen keeps its own and backfills gaps on reconnect. Observer: `always_o
 | `include/event_journal_recorder.h`, `src/application/event_journal_recorder.cpp` | `EventJournalRecorder` (the fallback recorder and reconnect backfill) and `LocalEventJournal` |
 | `src/ui/printers/ui_printer_events_overlay.cpp`, `ui_xml/printer_events_overlay.xml` | The Printer Events view, opened from the notification history header |
 | `src/diagnostics/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
+
+**Pause descriptor.** A pause whose job-state frame (else a `print_stats.exception` query) carries a non-empty descriptor records it raw as `exception` beside the usual `detail`. The screen words it with `pause_descriptor::reason_of` (the print status's wording, else the descriptor's message) and falls back to `detail`; its own recorder keeps the latched descriptor the same way. A reader that ignores `exception` shows the `detail` row, and an entry without it reads as before.
 
 **Endpoint.** `server.helix.journal {since=0, limit=100}` (limit capped at 500) returns
 `{entries, truncated, latest_id, enabled}`, oldest first; `latest_id` is the next `since`. Each

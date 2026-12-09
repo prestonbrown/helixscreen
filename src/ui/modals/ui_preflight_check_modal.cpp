@@ -54,7 +54,7 @@ SeverityVisual severity_visual(helix::ToolCheck::Severity sev) {
 // Returns nullptr when the tool maps to no slot or the slot isn't present.
 const helix::AvailableSlot* find_seated_slot(const std::vector<helix::AvailableSlot>& slots,
                                              const helix::ToolCheck& check) {
-    if (check.mapped_slot < 0) {
+    if (!helix::slot_names_source(check.mapped_slot)) {
         return nullptr;
     }
     for (const auto& slot : slots) {
@@ -71,8 +71,11 @@ const helix::AvailableSlot* find_seated_slot(const std::vector<helix::AvailableS
 std::string lane_text_for(const std::vector<helix::AvailableSlot>& slots, int slot_index) {
     for (const auto& slot : slots) {
         if (slot.slot_index == slot_index) {
-            return helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+            return helix::FilamentMapper::slot_name(slot);
         }
+    }
+    if (slot_index == helix::ui::kExternalSpoolSlot) {
+        return helix::FilamentMapper::external_spool_name();
     }
     return helix::ui::lane_label(helix::ui::LaneNoun::Slot, slot_index);
 }
@@ -179,7 +182,7 @@ void PreflightCheckModal::on_show() {
             }
             if (check.severity == helix::ToolCheck::Severity::EmptySlot) {
                 char buf[160];
-                if (check.mapped_slot < 0) {
+                if (!helix::slot_names_source(check.mapped_slot)) {
                     // No lane feeds the tool at all: the printer's table assigns
                     // it none, or auto matching found no compatible loaded lane.
                     // Either way the missing piece is the assignment.
@@ -192,13 +195,10 @@ void PreflightCheckModal::on_show() {
                     // unit-local number, which agree with the mapping chip
                     // and remap modal; the global mapped_slot does not on a
                     // multi-unit backend. No seated slot to name means no
-                    // AvailableSlot at all, so the generic Slot label from
-                    // the global index is the best answer left.
-                    const std::string lane_text =
-                        seated
-                            ? helix::ui::lane_label(seated->noun, seated->unit_display_name,
-                                                    seated->local_slot_index)
-                            : helix::ui::lane_label(helix::ui::LaneNoun::Slot, check.mapped_slot);
+                    // AvailableSlot at all, so lane_text_for() names it from
+                    // the global index, the best answer left.
+                    const std::string lane_text = seated ? helix::FilamentMapper::slot_name(*seated)
+                                                         : lane_text_for(slots, check.mapped_slot);
                     snprintf(buf, sizeof(buf),
                              lv_tr("%s needs filament in %s, which is empty — "
                                    "this print will run out."),

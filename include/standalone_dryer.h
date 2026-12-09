@@ -103,6 +103,19 @@ struct DryerControl {
     std::function<AmsError(const std::string& zone_id, bool on)> set_keep_dry;
 };
 
+/// A Klipper object name a plugin may ask about (`helix.dryer.native`, a widget's
+/// `hidden_when_native`): 1 to 64 printable ASCII bytes.
+inline constexpr size_t kMaxNativeObjectBytes = 64;
+[[nodiscard]] inline bool is_valid_native_object(std::string_view object) {
+    if (object.empty() || object.size() > kMaxNativeObjectBytes)
+        return false;
+    for (unsigned char c : object) {
+        if (c < 0x20 || c >= 0x7f)
+            return false;
+    }
+    return true;
+}
+
 /// Why @p spec cannot be stored, or empty when it can. The one rule every owner's
 /// registration passes through.
 [[nodiscard]] std::string validate_spec(const DryerSpec& spec);

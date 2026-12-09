@@ -134,6 +134,7 @@ src/application/ui_perf_report.cpp  # read only by ctl and the debug bundle, bot
 src/application/android_asset_extractor.cpp  # not in the v1 Core+AMS cut
 src/application/application.cpp  # not in the v1 Core+AMS cut
 src/application/asleep_status_wiring.cpp  # wires DisplayManager, which the firmware does not build
+src/application/chamber_light_sleep_wiring.cpp  # wires DisplayManager, which the firmware does not build
 src/application/application_sdl_shortcuts.cpp  # not in the v1 Core+AMS cut
 src/application/application_bootstrap.cpp  # Application members; application.cpp is excluded
 src/application/application_display.cpp  # Application members; application.cpp is excluded
@@ -268,6 +269,7 @@ src/rendering/geometry_budget_manager.cpp  # not in the v1 Core+AMS cut
 src/rendering/gl_entry_points.cpp  # not in the v1 Core+AMS cut
 src/rendering/gles2_loader.cpp  # not in the v1 Core+AMS cut
 src/rendering/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
+src/rendering/part_thumbnail.cpp  # generated test prints come from calibration overlays the firmware leaves out
 src/spoolman/spoolman_slot_saver.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/sound/alsa_sound_backend.cpp  # not in the v1 Core+AMS cut
 src/update/android_update_source.cpp  # Android only

@@ -80,6 +80,18 @@ void BeltTensionCalibrator::detect_hardware(BeltHardwareDetectCallback on_comple
                         }));
 }
 
+namespace {
+
+/// Ends one counted motion when its answer's handler returns, after the state it stores.
+struct MotionEnd {
+    std::function<void()> end;
+    ~MotionEnd() {
+        end();
+    }
+};
+
+} // namespace
+
 // ============================================================================
 // measure_path() — home, then sweep one belt diagonal
 // ============================================================================
@@ -101,6 +113,10 @@ void BeltTensionCalibrator::measure_path(
     const uint32_t generation = ++run_generation_;
 
     state_.store(State::HOMING);
+    // One counted motion spans the homing and the sweep: it ends when the printer answers the
+    // TEST_RESONANCES request, or earlier when homing fails or the run was cancelled before
+    // the sweep was sent.
+    motion_begin();
     spdlog::info("[BeltTension] Measuring belt path {}", output_name(path));
 
     ensure_homed_then(
@@ -108,6 +124,7 @@ void BeltTensionCalibrator::measure_path(
         [this, generation, path, window, on_progress, on_complete, on_error]() {
             if (generation != run_generation_) {
                 spdlog::debug("[BeltTension] Cancelled while homing; not starting the sweep");
+                motion_end();
                 return;
             }
             state_.store(State::MEASURING);
@@ -137,9 +154,12 @@ void BeltTensionCalibrator::measure_path(
                                     if (on_error)
                                         on_error(err.message);
                                 }),
-                window);
+                window, lifetime_.bg_cb("BeltTensionCalibrator::sweep_answered", [this]() {
+                    motion_end();
+                }));
         },
         [this, generation, on_error](const MoonrakerError& err) {
+            const MotionEnd end{[this]() { motion_end(); }};
             if (generation != run_generation_)
                 return;
             state_.store(State::ERROR);
@@ -152,18 +172,6 @@ void BeltTensionCalibrator::measure_path(
 // ============================================================================
 // settle() - home, then run the settling laps
 // ============================================================================
-
-namespace {
-
-/// Ends one counted motion when its answer's handler returns, after the state it stores.
-struct MotionEnd {
-    std::function<void()> end;
-    ~MotionEnd() {
-        end();
-    }
-};
-
-} // namespace
 
 void BeltTensionCalibrator::motion_begin() {
     motion_in_flight_.fetch_add(1);

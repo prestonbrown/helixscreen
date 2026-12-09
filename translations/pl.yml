@@ -2675,6 +2675,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
   How fast filament is pushed back on eject: Jak szybko filament jest cofany przy wysuwaniu
   How fast the head moves while changing tools: Jak szybko głowica porusza się przy zmianie narzędzi
+  How long after the screen sleeps the light goes off: 'Po jakim czasie od uśpienia ekranu gaśnie światło'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)
   How many labels to print: Ile etykiet wydrukować
@@ -3080,6 +3081,8 @@ translations:
   Lifting the nozzle clear of the print: Unoszenie dyszy nad wydruk
   Light: Jasny
   Light Mode: Tryb jasny
+  Light Off Delay: 'Opóźnienie zgaszenia światła'
+  Light Off With Screen: 'Światło gaśnie z ekranem'
   Light will switch when the current operation finishes: Światło przełączy się po zakończeniu bieżącej operacji
   Lights that follow the printer's state: Światła reagujące na stan drukarki
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: Światła, którymi drukarka może sterować. Które z nich używa HelixScreen, wybierzesz w ustawieniach LED.
@@ -6443,6 +6446,7 @@ translations:
   Turn off detection: Wyłącz wykrywanie
   Turn off flow calibration for this print, or use a larger nozzle.: Wyłącz kalibrację przepływu dla tego wydruku albo użyj większej dyszy.
   Turn on the lights your light buttons control: Włącz oświetlenie sterowane przyciskami światła
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Gasi światło komory po uśpieniu ekranu i zapala je po wybudzeniu. Tylko przy bezczynnej drukarce.'
   Turn the extruder heater off after a load or unload finishes: Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania
   Turn the nozzle heater off first: Najpierw wyłącz grzałkę dyszy
   Turn the pairing code off on the printer's own screen.: 'Wyłącz kod parowania na ekranie samej drukarki.'

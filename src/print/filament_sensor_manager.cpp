@@ -9,6 +9,7 @@
 #include "config.h"
 #include "core/error_reporting.h"
 #include "core/text_io.h"
+#include "filament_mapper.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "print_lifecycle_state.h"
@@ -750,7 +751,9 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
 
 namespace {
 // Resolve the AMS slot a logical tool routes to, honoring an explicit remap and
-// otherwise the backend's own firmware default map.
+// otherwise the backend's own firmware default map. A tool remapped onto the
+// external spool resolves to helix::ui::kExternalSpoolSlot, a negative index the
+// scan below treats as no lane, so no lane's state is read for it.
 //
 // @p routing must be the SAME map PrintSelectDetailView::get_effective_remap()
 // filtered against, or the lanes scanned here are not the lanes routed to: a
@@ -758,7 +761,7 @@ namespace {
 int slot_for_tool(int tool, const std::map<int, int>& remap,
                   const helix::FirmwareRouting& routing) {
     auto it = remap.find(tool);
-    if (it != remap.end() && it->second >= 0) {
+    if (it != remap.end() && helix::slot_names_source(it->second)) {
         return it->second;
     }
     return routing.head(tool);

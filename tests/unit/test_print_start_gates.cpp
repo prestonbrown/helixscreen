@@ -1324,6 +1324,18 @@ TEST_CASE("gate_insufficient_lane_weight: multi-unit lane names the unit-local p
     CHECK(result.body.find("Lane 6") == std::string::npos);
 }
 
+TEST_CASE("gate_insufficient_lane_weight: a tool on the external spool names that spool",
+          "[print-start][gate-pipeline][2295]") {
+    auto ctx = orca_ctx(/*slot=*/helix::ui::kExternalSpoolSlot, /*remaining=*/65.0f);
+    const auto shortfalls = insufficient_lane_weights_in(ctx);
+    REQUIRE(shortfalls.size() == 1);
+    CHECK(shortfalls[0].lane_name == "External Spool");
+    auto result = gate_named("insufficient_lane_weight").evaluate(ctx);
+    REQUIRE(result.verdict == CheckResult::Verdict::Warn);
+    CHECK(result.body.find("External Spool") != std::string::npos);
+    CHECK(result.body.find("Slot") == std::string::npos);
+}
+
 // unaccounted_toolhead_filament: the remedy follows the hardware
 //
 // Detection is right (a K2 Plus reported filament_detected=true at the toolhead

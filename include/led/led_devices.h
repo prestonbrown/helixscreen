@@ -92,6 +92,14 @@ std::string macro_device_note(const LedMacroInfo& macro);
 
 enum class PowerState : int { Off = 0, On = 1, Unknown = 2 };
 
+/// How a light looked just before something switched it off, enough to bring it back as
+/// it was: the strip's own color channels (0.0-1.0) and the effects that were running on it.
+struct LightLook {
+    bool has_color = false; ///< a native strip with a known color; r, g, b, w hold it
+    double r = 0.0, g = 0.0, b = 0.0, w = 0.0;
+    std::vector<std::string> effects; ///< LED effects that were enabled on the strip
+};
+
 /// What the UI can say about one device right now.
 struct DeviceState {
     PowerState power = PowerState::Unknown;

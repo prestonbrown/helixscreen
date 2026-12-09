@@ -20,6 +20,7 @@
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_mapping_plan.h"
+#include "filament_op_dispatch.h"
 #include "filament_variants.h"
 #include "gcode_ops_detector.h"
 #include "macro_param_cache.h"
@@ -116,7 +117,10 @@ const AvailableSlot* resolve_slot_for_display(const std::vector<AvailableSlot>& 
 std::string lane_display_label(const std::vector<AvailableSlot>& available_slots, int slot_index,
                                int backend_index) {
     if (const auto* slot = resolve_slot_for_display(available_slots, slot_index, backend_index)) {
-        return helix::ui::lane_label(slot->noun, slot->unit_display_name, slot->local_slot_index);
+        return FilamentMapper::slot_name(*slot);
+    }
+    if (slot_index == helix::ui::kExternalSpoolSlot) {
+        return FilamentMapper::external_spool_name();
     }
     return helix::ui::lane_label(helix::ui::LaneNoun::Slot, slot_index);
 }
@@ -177,22 +181,19 @@ CheckResult gate_insufficient_lane_weight(const PrintStartContext& ctx) {
     char body[512];
     if (shortfalls.size() == 1) {
         const auto& sf = shortfalls.front();
-        std::snprintf(
-            body, sizeof(body),
-            lv_tr("%s has about %.0fg but %s needs about %.0fg. "
-                  "Start anyway?"),
-            helix::ui::lane_label(sf.noun, sf.unit_display_name, sf.local_slot_index).c_str(),
-            sf.remaining_g, helix::ui::tool_label(sf.tool_index).c_str(), sf.needed_g);
+        std::snprintf(body, sizeof(body),
+                      lv_tr("%s has about %.0fg but %s needs about %.0fg. "
+                            "Start anyway?"),
+                      sf.lane_name.c_str(), sf.remaining_g,
+                      helix::ui::tool_label(sf.tool_index).c_str(), sf.needed_g);
     } else {
         // Name every short lane: the user's next move is to remap one of them,
         // and a count alone would not say which.
         std::string list;
         for (const auto& sf : shortfalls) {
             char one[128];
-            std::snprintf(
-                one, sizeof(one), lv_tr("%s: %.0fg of %.0fg needed"),
-                helix::ui::lane_label(sf.noun, sf.unit_display_name, sf.local_slot_index).c_str(),
-                sf.remaining_g, sf.needed_g);
+            std::snprintf(one, sizeof(one), lv_tr("%s: %.0fg of %.0fg needed"),
+                          sf.lane_name.c_str(), sf.remaining_g, sf.needed_g);
             if (!list.empty()) {
                 list += "\n";
             }
@@ -711,6 +712,14 @@ size_t print_lane_requirement(const std::set<int>& tools_used, size_t filament_c
     return filament_color_count;
 }
 
+std::map<int, int> external_spool_print_remap(const std::set<int>& tools_used, bool bypass_active,
+                                              bool map_reaches_external, std::map<int, int> remap) {
+    if (bypass_active && map_reaches_external && tools_used.size() == 1) {
+        remap[*tools_used.begin()] = helix::ui::kExternalSpoolSlot;
+    }
+    return remap;
+}
+
 std::vector<int> unresolved_tools_in(const PrintStartContext& ctx) {
     // Single-color prints need no mapping.
     if (ctx.filament_color_count <= 1) {
@@ -805,7 +814,7 @@ std::vector<LaneWeightShortfall> insufficient_lane_weights_in(const PrintStartCo
     const double file_total_g = ctx.metadata->filament_weight_total;
 
     for (const auto& m : ctx.mappings) {
-        if (m.tool_index < 0 || m.mapped_slot < 0) {
+        if (m.tool_index < 0 || !m.names_source()) {
             continue;
         }
         // Only tools the file actually prints with. tools_used is the slicer's
@@ -853,12 +862,10 @@ std::vector<LaneWeightShortfall> insufficient_lane_weights_in(const PrintStartCo
             sf.mapped_backend = m.mapped_backend;
             sf.needed_g = static_cast<float>(needed_g);
             sf.remaining_g = lane->remaining_weight_g;
-            // Carry the lane's display identity forward so the gate dialog
-            // labels it within its own unit instead of re-deriving from the
-            // global mapped_slot.
-            sf.noun = lane->noun;
-            sf.unit_display_name = lane->unit_display_name;
-            sf.local_slot_index = lane->local_slot_index;
+            // Carry the source's name forward so the gate dialog labels it
+            // within its own unit instead of re-deriving from the global
+            // mapped_slot.
+            sf.lane_name = FilamentMapper::slot_name(*lane);
             shortfalls.push_back(sf);
             spdlog::info("[PrintStartController] Lane short: tool {} -> slot {} needs {:.0f} g, "
                          "has {:.0f} g",

@@ -207,8 +207,8 @@ std::string generate_test_gcode(const TestPrintParams& p) {
     // macro that purged already left one on the plate.
     if (!p.skip_prime) {
         const tuning::PrintArea bed{p.bed_x_min, p.bed_x_max, p.bed_y_min, p.bed_y_max};
-        for (const auto& l :
-             tuning::prime_line_lines(bed, g.first_layer_mm, w, p.filament_diameter_mm)) {
+        for (const auto& l : tuning::prime_line_lines(bed, g.first_layer_mm, w,
+                                                      p.filament_diameter_mm, p.max_flow_mm3_s)) {
             line(l);
         }
     } else {
@@ -267,6 +267,20 @@ std::string generate_test_gcode(const TestPrintParams& p) {
         line(l);
     }
     return out;
+}
+
+std::vector<shape::Box> tower_shape(const TestPrintParams& p) {
+    const TowerGeometry& g = p.geometry;
+    const float w = static_cast<float>(line_width(p));
+    const float cx = (p.bed_x_min + p.bed_x_max) / 2.0f;
+    const float cy = (p.bed_y_min + p.bed_y_max) / 2.0f;
+    const float outer = g.size_mm / 2.0f;
+    std::vector<shape::Box> boxes;
+    shape::add_square_ring(boxes, cx, cy, outer, outer - static_cast<float>(g.perimeters) * w, 0.0f,
+                           layer_z(g, layer_count(g, p.bands)));
+    shape::add_square_ring(boxes, cx, cy, outer + static_cast<float>(kBrimLoops) * w, outer, 0.0f,
+                           g.first_layer_mm);
+    return boxes;
 }
 
 TuningSession::TuningSession(SendK send)

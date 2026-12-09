@@ -229,3 +229,94 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC lane edit: an AFC without the commands is
     CHECK(afc.sent_starting("SET_FILAMENT_INFO LANE=lane1 VENDOR=\"Overture's\""));
     CHECK(afc.record(0).brand.empty());
 }
+
+namespace {
+
+SlotInfo catalog_pick_lane() {
+    SlotInfo info;
+    info.material = "PETG";
+    info.color_rgb = 0x112233;
+    info.brand = "Aliz";
+    info.catalog_id = "aliz-petg";
+    info.product_name = "PETG";
+    return info;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC lane edit: the Orca filament id goes to AFC when AFC has SET_FILAMENT_ID",
+                 "[afc][afc_lane_info]") {
+    helix::test::RegisteredBackend<AfcLaneInfoHelper> reg{
+        std::vector<std::string>{"lane1", "lane2"}};
+    AfcLaneInfoHelper& afc = *reg;
+
+    SECTION("a catalog pick sends its Orca id") {
+        afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_ID"});
+        REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
+        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
+                         "SET_FILAMENT_ID LANE=lane1 FILAMENT_ID=OFocyw69") == 1);
+
+        afc.gcodes.clear();
+        REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
+        CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
+    }
+    SECTION("a linked spool's own Orca id wins over the catalog's") {
+        afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_ID"});
+        SlotInfo info = catalog_pick_lane();
+        info.spoolman_id = 7;
+        info.spoolman_orca_filament_id = "OFspool01";
+        REQUIRE(afc.apply_user_edit(0, info).success());
+        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
+                         "SET_FILAMENT_ID LANE=lane1 FILAMENT_ID=OFspool01") == 1);
+    }
+    SECTION("a pick that no longer names a product clears the id") {
+        afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_ID"});
+        REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
+        afc.gcodes.clear();
+        SlotInfo plain = catalog_pick_lane();
+        plain.catalog_id.clear();
+        plain.product_name.clear();
+        plain.material = "Unobtainium";
+        REQUIRE(afc.apply_user_edit(0, plain).success());
+        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
+                         "SET_FILAMENT_ID LANE=lane1 FILAMENT_ID=") == 1);
+    }
+    SECTION("a family's Generic preset is not sent: AFC's lane names its own for the type") {
+        afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_ID"});
+        SlotInfo generic = catalog_pick_lane();
+        generic.catalog_id.clear();
+        generic.product_name.clear();
+        REQUIRE(afc.apply_user_edit(0, generic).success());
+        CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
+    }
+    SECTION("an unlink resends the id AFC's clear_values() wiped") {
+        afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_ID"});
+        SlotInfo linked = catalog_pick_lane();
+        linked.spoolman_id = 7;
+        linked.spoolman_orca_filament_id = "OFocyw69";
+        REQUIRE(afc.apply_user_edit(0, linked).success());
+        afc.gcodes.clear();
+        SlotInfo unlinked = catalog_pick_lane();
+        unlinked.spoolman_id = 0;
+        REQUIRE(afc.apply_user_edit(0, unlinked).success());
+        const auto unlink =
+            std::find(afc.gcodes.begin(), afc.gcodes.end(), "SET_SPOOL_ID LANE=lane1 SPOOL_ID=");
+        const auto sent = std::find(afc.gcodes.begin(), afc.gcodes.end(),
+                                    "SET_FILAMENT_ID LANE=lane1 FILAMENT_ID=OFocyw69");
+        REQUIRE(unlink != afc.gcodes.end());
+        REQUIRE(sent != afc.gcodes.end());
+        CHECK(unlink < sent);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC lane edit: an AFC without SET_FILAMENT_ID is sent no id",
+                 "[afc][afc_lane_info]") {
+    helix::test::RegisteredBackend<AfcLaneInfoHelper> reg{std::vector<std::string>{"lane1"}};
+    AfcLaneInfoHelper& afc = *reg;
+    afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_INFO"});
+
+    REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
+    CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
+    CHECK(afc.sent_starting("SET_FILAMENT_INFO LANE=lane1"));
+}

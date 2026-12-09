@@ -70,7 +70,7 @@ std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings) {
     std::map<int, int> slots;
     for (const auto& m : mappings) {
         // A slot number names a lane only within its own backend.
-        if (m.is_auto || m.mapped_slot < 0 || m.tool_index < 0 || m.mapped_backend > 0) {
+        if (m.is_auto || !m.names_lane() || m.tool_index < 0 || m.mapped_backend > 0) {
             continue;
         }
         slots[m.tool_index] = m.mapped_slot;

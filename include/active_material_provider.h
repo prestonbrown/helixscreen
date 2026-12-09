@@ -22,6 +22,7 @@ struct ActiveMaterial {
     std::string brand;                    ///< Brand name (Spoolman or manual entry)
     std::string display_name;             ///< Human-readable: "PA-CF" or "Polymaker PA-CF"
     std::string material_name;            ///< Raw material name for DB lookups
+    std::string catalog_id;               ///< Picked catalog product ("" for none)
 
     /// Operation temperatures (load / unload / clean-nozzle) the firmware
     /// itself publishes for this exact vendor/type/sub-type. Tier-2 vendor
@@ -60,6 +61,12 @@ std::optional<ActiveMaterial> get_active_material();
  * whose tools are not heads). nullopt when nothing says what that tool holds.
  */
 std::optional<ActiveMaterial> get_material_for_tool(int tool);
+
+/**
+ * @brief The spool color @p material declares, or nullopt when there is no
+ * material or its color is the slot's "no color" default
+ */
+std::optional<uint32_t> declared_color(const std::optional<ActiveMaterial>& material);
 
 /**
  * @brief Build ActiveMaterial from a SlotInfo

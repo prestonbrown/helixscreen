@@ -395,6 +395,23 @@ TEST_CASE("A measured render rate caps the build, whatever the driver", "[gcode]
     CHECK(build_triangle_cap(0.0f, "v3d") == 0);
 }
 
+TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallback]") {
+    using helix::gcode::kVc4TriangleBudget;
+    using helix::gcode::pinned_triangle_cap;
+
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "324000") == 324'000);
+    // Above the vc4 hang guard: ignored, the guard stands.
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "9000000") == kVc4TriangleBudget);
+    // 0 does not mean uncapped any more.
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "0") == kVc4TriangleBudget);
+    // An uncapped GPU takes the pin.
+    CHECK(pinned_triangle_cap(0, "100000") == 100'000);
+    // Not a whole number, empty, unset: the derived cap.
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "1e5") == kVc4TriangleBudget);
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "") == kVc4TriangleBudget);
+    CHECK(pinned_triangle_cap(kVc4TriangleBudget, nullptr) == kVc4TriangleBudget);
+}
+
 // ---------------------------------------------------------------------------
 // Init-failure fallback: "no GL at all" must reach the viewer (issue #1555)
 //
@@ -422,6 +439,19 @@ TEST_CASE("A measured render rate caps the build, whatever the driver", "[gcode]
 #include "gcode_parser.h"
 
 #include <SDL.h>
+
+TEST_CASE("the lit shader falls back to the plain source when the highp variant fails",
+          "[gcode][gl_fallback]") {
+    using helix::gcode::lit_fragment_shader_sources;
+    const auto with_highp = lit_fragment_shader_sources(true);
+    REQUIRE(with_highp.size() == 2);
+    CHECK(with_highp[0].find("#define HELIX_FS_HIGHP") != std::string::npos);
+    CHECK(with_highp[1].find("#define HELIX_FS_HIGHP") == std::string::npos);
+
+    const auto without = lit_fragment_shader_sources(false);
+    REQUIRE(without.size() == 1);
+    CHECK(without[0] == with_highp[1]);
+}
 
 TEST_CASE("GLES init failure surfaces through render_failed", "[gcode][gl_fallback][1555]") {
     const Uint32 video_before = SDL_WasInit(SDL_INIT_VIDEO);

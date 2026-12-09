@@ -37,6 +37,7 @@
 #include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "panel_widget_size.h"
+#include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_start_analyzer.h"
 #include "printer_discovery.h"
@@ -996,7 +997,21 @@ void PaTuningOverlay::begin_upload() {
     set_stage(STARTING);
     refresh_running();
 
-    const std::string gcode = helix::pa::generate_test_gcode(params);
+    // The thumbnail renders off the UI thread; the upload starts once it is in
+    // the file, unless this run was given up or replaced meanwhile.
+    const unsigned run = ++upload_run_;
+    helix::thumbs::with_thumbnails_async(
+        helix::pa::generate_test_gcode(params), helix::pa::tower_shape(params),
+        helix::declared_color(helix::get_material_for_tool(params.tool)),
+        object_lifetime_.bg_cb("PaTuningOverlay::thumbnailed",
+                               [this, run](const std::string& gcode) {
+                                   if (stage_ == STARTING && run == upload_run_) {
+                                       upload_tower(gcode);
+                                   }
+                               }));
+}
+
+void PaTuningOverlay::upload_tower(const std::string& gcode) {
     spdlog::info("[{}] Uploading {} ({} bytes) for {}, K {} -> {}", get_name(), TEST_FILENAME,
                  gcode.size(), extruder_, helix::pa::format_k(ramp_.start_k),
                  helix::pa::format_k(ramp_.end_k));

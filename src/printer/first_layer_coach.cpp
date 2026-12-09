@@ -330,8 +330,8 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
 
     bool retracted = false;
     if (!p.skip_prime) {
-        for (const auto& l :
-             tuning::prime_line_lines(p.area, static_cast<float>(h), w, p.filament_diameter_mm)) {
+        for (const auto& l : tuning::prime_line_lines(p.area, static_cast<float>(h), w,
+                                                      p.filament_diameter_mm, p.max_flow_mm3_s)) {
             line(l);
         }
         retracted = true;
@@ -393,6 +393,16 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
         line(l);
     }
     return out;
+}
+
+std::vector<shape::Box> strips_shape(const PrintParams& p, const StripLayout& layout) {
+    const float top = 2.0f * layer_height_mm(p);
+    std::vector<shape::Box> boxes;
+    boxes.reserve(layout.strips.size());
+    for (const StripRect& r : layout.strips) {
+        boxes.push_back({r.x_min, r.y_min, 0.0f, r.x_max, r.y_max, top});
+    }
+    return boxes;
 }
 
 // ============================================================================

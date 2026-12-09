@@ -61,6 +61,7 @@
     X(PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog)                                             \
     X(PFNGLGETPROGRAMIVPROC, glGetProgramiv)                                                       \
     X(PFNGLGETSHADERINFOLOGPROC, glGetShaderInfoLog)                                               \
+    X(PFNGLGETSHADERPRECISIONFORMATPROC, glGetShaderPrecisionFormat)                               \
     X(PFNGLGETSHADERIVPROC, glGetShaderiv)                                                         \
     X(PFNGLGETSTRINGPROC, glGetString)                                                             \
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)                                           \

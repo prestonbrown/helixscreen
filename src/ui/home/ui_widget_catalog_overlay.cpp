@@ -57,11 +57,12 @@ struct DefRowIdentity {
     int colspan = 0;
     int rowspan = 0;
     bool gated = false;
+    bool hidden = false; ///< retired by the app's native support (hidden_when_native)
 
     bool operator==(const DefRowIdentity& other) const {
-        return gated == other.gated && colspan == other.colspan && rowspan == other.rowspan &&
-               id == other.id && display_name == other.display_name && icon == other.icon &&
-               description == other.description;
+        return gated == other.gated && hidden == other.hidden && colspan == other.colspan &&
+               rowspan == other.rowspan && id == other.id && display_name == other.display_name &&
+               icon == other.icon && description == other.description;
     }
 };
 
@@ -385,7 +386,8 @@ static std::vector<const PanelWidgetDef*> all_widget_def_ptrs() {
 static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory category) {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (def.category == category && !helix::widget_hardware_gated(def)) {
+        if (def.category == category && !helix::widget_hidden_when_native(def) &&
+            !helix::widget_hardware_gated(def)) {
             out.push_back(&def);
         }
     }
@@ -397,7 +399,7 @@ static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory c
 static std::vector<const PanelWidgetDef*> gated_widget_defs() {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (helix::widget_hardware_gated(def)) {
+        if (helix::widget_hardware_gated(def) && !helix::widget_hidden_when_native(def)) {
             out.push_back(&def);
         }
     }
@@ -423,7 +425,7 @@ static std::vector<DefRowIdentity> def_row_snapshot() {
     for (const auto& def : defs) {
         out.push_back({def.id, def.display_name ? def.display_name : "", def.icon ? def.icon : "",
                        def.description ? def.description : "", def.colspan, def.rowspan,
-                       helix::widget_hardware_gated(def)});
+                       helix::widget_hardware_gated(def), helix::widget_hidden_when_native(def)});
     }
     return out;
 }
@@ -491,7 +493,9 @@ void WidgetCatalogOverlay::apply_search(const std::string& query) {
         if (!row) {
             continue;
         }
-        if (ui::selector_entry_matches(g_catalog_state.entries[i], query)) {
+        const auto& defs = get_all_widget_defs();
+        if (ui::selector_entry_matches(g_catalog_state.entries[i], query) &&
+            !(i < defs.size() && helix::widget_hidden_when_native(defs[i]))) {
             lv_obj_set_hidden(row, false);
             ++visible;
         } else {
@@ -521,7 +525,7 @@ std::vector<const PanelWidgetDef*>
 WidgetCatalogOverlay::widgets_in_category(WidgetCategory category) {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (def.category == category) {
+        if (def.category == category && !helix::widget_hidden_when_native(def)) {
             out.push_back(&def);
         }
     }

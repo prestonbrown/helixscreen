@@ -833,7 +833,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The purge fallback sends the backend's chut
 
     TA::execute_purge(*h.panel);
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(h.client.last_send_script() == "TEST_CHUTE_PURGE E50 F600");
+    // The feed rate follows the loaded material's flow limit; [purge_flow] pins it.
+    CHECK(h.client.last_send_script().rfind("TEST_CHUTE_PURGE E50 F", 0) == 0);
     CHECK_FALSE(sent_any(h, "M83"));
 }
 
@@ -845,7 +846,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The purge fallback extrudes in place with n
 
     TA::execute_purge(*h.panel);
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(h.client.last_send_script() == "M83\nG1 E50 F600");
+    CHECK(h.client.last_send_script().rfind("M83\nG1 E50 F", 0) == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A purge macro wins over the backend's chute purge",

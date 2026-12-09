@@ -22,6 +22,7 @@
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl.h"
+#include "max_flow.h"
 #include "print_start_params.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -2040,6 +2041,8 @@ helix::mount_feed::Request AmsBackendToolChanger::build_feed_request(const std::
                             .value_or(helix::ui::PreheatTarget{
                                 app_constants::ams::kDefaultLoadPreheatTemp, ""})
                             .temp_c;
+            hr.max_flow_mm3_s =
+                helix::max_flow::limit_for(slot.material, slot.catalog_id, head).mm3_s;
             const auto target = targets.find(mf::heater_name(head));
             hr.heater_target_c = target != targets.end() ? static_cast<int>(target->second) : 0;
             req.heads.push_back(std::move(hr));
@@ -2055,6 +2058,7 @@ helix::mount_feed::Request AmsBackendToolChanger::build_feed_request(const std::
         req.restore_head = mounted;
         req.purge_mm = purge_mm_;
     }
+    req.filament_diameter_mm = get_printer_state().get_discovery().filament_diameter_mm();
     // The prompt is the one part of the run every client of the printer sees,
     // so it is English whatever this screen's language is.
     // The prompt comes before any mount, so a tool it names is still in its

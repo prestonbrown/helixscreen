@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -26,7 +27,55 @@ bool MoonrakerClientMock::Impl::is_mock_cfs() const {
     return ams_type == "cfs" || ams_type == "cfs-k1";
 }
 
+namespace {
+
+// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
+// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
+// external spool holder the firmware numbers past the last bay. Box 1 is always
+// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
+nlohmann::json cfs_fork_box_status_json(const char* boxes) {
+    static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
+    static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
+    nlohmann::json slots = nlohmann::json::array();
+    int highest = -1;
+    std::string addresses = "1";
+    for (const char* c = boxes; c && *c; ++c) {
+        if (*c >= '2' && *c <= '4') {
+            addresses += *c;
+        }
+    }
+    for (const char a : addresses) {
+        const int address = a - '0';
+        for (int local = 0; local < 4; ++local) {
+            const int index = (address - 1) * 4 + local;
+            highest = std::max(highest, index);
+            slots.push_back({{"index", index},
+                             {"external", false},
+                             {"present", address == 1},
+                             {"loaded", false},
+                             {"material", address == 1 ? kMaterials[local] : ""},
+                             {"color", address == 1 ? kColors[local] : ""},
+                             {"brand", "Creality"},
+                             {"name", ""}});
+        }
+    }
+    slots.push_back({{"index", highest + 1},
+                     {"external", true},
+                     {"present", false},
+                     {"loaded", false},
+                     {"material", ""},
+                     {"color", ""}});
+    return {{"api_version", 1},  {"api_revision", 4}, {"data_ready", true}, {"driver_ready", true},
+            {"loaded_slot", -1}, {"state", "IDLE"},   {"status", "OK"},     {"slots", slots}};
+}
+
+} // namespace
+
 nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
+    if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+        fork && std::string_view(fork) == "1") {
+        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"));
+    }
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape
     // the unit-test fixtures feed parse_stock_box_status().

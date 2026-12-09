@@ -106,6 +106,7 @@ class PrinterPrintState {
         print_exception_id_ = -1;
         print_exception_code_ = -1;
         print_exception_message_.clear();
+        print_exception_json_.clear();
         print_exception_runout_lane_ = -1;
         // A console error is evidence about this printer's next stop only.
         last_gcode_error_.clear();
@@ -868,6 +869,12 @@ class PrinterPrintState {
     /// pauses and the text lives here.
     [[nodiscard]] const std::string& get_print_exception_message() const {
         return print_exception_message_;
+    }
+
+    /// The latched descriptor exactly as the firmware sent it, as JSON text;
+    /// empty when none is latched. Main-thread only.
+    [[nodiscard]] const std::string& get_print_exception_json() const {
+        return print_exception_json_;
     }
 
     /// The latched pause cause in a user's words (pause_descriptor's reason),
@@ -1648,6 +1655,7 @@ class PrinterPrintState {
     int print_exception_code_ = -1;
     std::string print_exception_message_;
     std::string print_exception_reason_;
+    std::string print_exception_json_;
     int print_exception_runout_lane_ = -1;
     /// print_stats frames parsed, and the one the latched exception arrived
     /// in: a pause takes an exception from its own frame, a later one, or the

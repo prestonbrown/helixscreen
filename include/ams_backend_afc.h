@@ -1512,6 +1512,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// SET_FILAMENT_INFO is registered (AFC DEV): AFC holds a lane's vendor and
     /// filament name. Guarded by mutex_.
     bool has_filament_info_command_{false};
+    /// SET_FILAMENT_ID is registered: AFC holds the Orca filament id a lane's slicer
+    /// preset is matched by. Guarded by mutex_.
+    bool has_filament_id_command_{false};
 
     /// "AFC_stepper " or "AFC_lane ", learned from the first status frame that
     /// carries a lane. Only the prefix is learnable from a frame; the fields are

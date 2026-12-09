@@ -455,6 +455,13 @@ class LedController {
     /// What is known about one device's power, brightness and hue right now.
     [[nodiscard]] DeviceState device_state(const std::string& id) const;
 
+    /// How @p id looks now: a native strip's color channels and the effects running on it.
+    [[nodiscard]] LightLook capture_look(const std::string& id) const;
+
+    /// Bring @p id back to @p look: the strip's own color, then each of its effects. A device
+    /// with no captured color is switched on as set_power(true) does.
+    void restore_look(const std::string& id, const LightLook& look, bool silent = false);
+
     /// Switch exactly @p ids on or off.
     void set_power(const std::vector<std::string>& ids, bool on, bool silent = false);
 

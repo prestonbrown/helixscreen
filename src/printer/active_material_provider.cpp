@@ -5,6 +5,7 @@
 #include "app_constants.h"
 #include "filament_catalog.h"
 #include "filament_temperature_source.h"
+#include "lane_translation.h"
 #include "tool_state.h"
 
 namespace helix {
@@ -61,11 +62,19 @@ int loaded_print_temp(const SlotInfo& slot, TempLimits limits) {
 
 } // namespace
 
+std::optional<uint32_t> declared_color(const std::optional<ActiveMaterial>& material) {
+    if (!material || !ams::is_declarable_color(material->color_rgb)) {
+        return std::nullopt;
+    }
+    return material->color_rgb;
+}
+
 ActiveMaterial build_active_material(const SlotInfo& slot) {
     ActiveMaterial result;
     result.color_rgb = slot.color_rgb;
     result.brand = slot.brand;
     result.material_name = slot.material;
+    result.catalog_id = slot.catalog_id;
     result.spoolman_id = slot.spoolman_id;
     result.spoolman_filament_id = slot.spoolman_filament_id;
     result.spoolman_vendor_id = slot.spoolman_vendor_id;

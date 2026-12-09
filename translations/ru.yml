@@ -2658,6 +2658,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
   How fast filament is pushed back on eject: "Как быстро филамент задвигается обратно при извлечении"
   How fast the head moves while changing tools: Скорость головки при смене инструмента
+  How long after the screen sleeps the light goes off: 'Через сколько после засыпания экрана гаснет свет'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
@@ -3054,6 +3055,8 @@ translations:
   Lifting the nozzle clear of the print: Подъём сопла над печатью
   Light: Подсветка
   Light Mode: Светлый режим
+  Light Off Delay: 'Задержка выключения света'
+  Light Off With Screen: 'Свет гаснет с экраном'
   Light will switch when the current operation finishes: Подсветка переключится после завершения текущей операции
   Lights that follow the printer's state: Подсветка, которая меняется в зависимости от состояния принтера
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Освещение, которым может управлять принтер. Какие из них использует HelixScreen, выбирается в настройках LED.'
@@ -6344,6 +6347,7 @@ translations:
   Turn off detection: Отключить обнаружение
   Turn off flow calibration for this print, or use a larger nozzle.: 'Выключите калибровку потока для этой печати или используйте сопло побольше.'
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
