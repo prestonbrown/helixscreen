@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
-import { SUBREQUESTS_PER_INVOCATION, WEEKLY_SUBREQUEST_CEILING } from '../loop/thresholds'
+import { SUBREQUESTS_PER_INVOCATION, WEEKLY_FALLBACK_SUBREQUEST_CEILING, WEEKLY_SUBREQUEST_CEILING } from '../loop/thresholds'
 import { LOOP_CRON, WEEKLY_LOOP_CRON } from '../index'
 
 vi.mock('../queries', async (importOriginal) => {
@@ -177,5 +177,10 @@ describe('loop subrequest budget', () => {
     await subrequestsOf(LOOP_CRON, bindings)
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_SUBREQUEST_CEILING)
+  })
+
+  it('keeps the weekly run under its fallback ceiling when the daily run stored nothing that day', async () => {
+    const sent = await subrequestsOf(WEEKLY_LOOP_CRON)
+    expect(sent, `weekly run sent ${sent} subrequests reading everything itself`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
   })
 })

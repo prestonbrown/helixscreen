@@ -36,6 +36,13 @@ export const USAGE_DIGEST_DAYS = 7
  * leaving room under SUBREQUESTS_PER_INVOCATION for the signals still to come.
  */
 export const WEEKLY_SUBREQUEST_CEILING = 35
+
+/**
+ * Subrequests the weekly run may send when it reads everything itself, the daily run having
+ * stored nothing that day. Two under SUBREQUESTS_PER_INVOCATION, for the issue writes of a
+ * week busier than the budget test's.
+ */
+export const WEEKLY_FALLBACK_SUBREQUEST_CEILING = 48
 /** A main_loop_hang with less host memory than this (MB available) is the host running out, not the app blocking. */
 export const HANG_HOST_MEMORY_LOW_MB = 64
 /**
