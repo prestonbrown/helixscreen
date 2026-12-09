@@ -789,24 +789,28 @@ const KINDS: PointKind[] = [
   kind("overlay_visit", [
     device,
     ...versionPlatform,
-    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*")),
+    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*", "overlay_bounces.*")),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "overlay_visits.*")),
     // Seconds the overlay was on top with the display awake.
     dbl(11, "time_sec", fromItem("time_sec", "overlay_time_sec.*")),
+    // Closes the user made (back button or backdrop) within 3 s of the open.
+    dbl(12, "bounces", fromItem("bounces", "overlay_bounces.*")),
   ]),
 
   // One point per modal dialog opened in the window.
   kind("modal_open", [
     device,
     ...versionPlatform,
-    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*")),
+    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*", "modal_bounces.*")),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "modal_opens.*")),
+    // Backdrop taps or ESC within 3 s of the open.
+    dbl(11, "bounces", fromItem("bounces", "modal_bounces.*")),
   ]),
 
   // One point per feature action used in the window; the key comes from a fixed list.

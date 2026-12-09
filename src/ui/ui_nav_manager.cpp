@@ -23,6 +23,7 @@
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "layout_manager.h"
 #include "lvgl.h"
 #include "overlay_base.h"
@@ -435,6 +436,7 @@ void NavigationManager::backdrop_click_event_cb(lv_event_t* e) {
 
     // Regular backdrop click - close topmost overlay
     spdlog::trace("[NavigationManager] Backdrop clicked, closing topmost overlay");
+    mgr.mark_user_back();
     mgr.go_back();
 }
 
@@ -1077,14 +1079,7 @@ void NavigationManager::publish_top_overlay() const {
     std::string id;
     if (panel_stack_.size() > 1 && panel_stack_.back()) {
         lv_obj_t* top = panel_stack_.back();
-        const IPanelLifecycle* lc = nullptr;
-        if (auto it = overlay_instances_.find(top); it != overlay_instances_.end()) {
-            lc = it->second;
-        } else if (auto pit = persistent_overlay_instances_.find(top);
-                   pit != persistent_overlay_instances_.end()) {
-            lc = pit->second;
-        }
-        id = overlay_usage_id(top, lc);
+        id = overlay_usage_id(top, lifecycle_of(top));
     }
     // An empty stack is navigation teardown, which can run after the telemetry
     // singleton is gone; nothing shows then, so there is no screen time to move.
@@ -1092,6 +1087,17 @@ void NavigationManager::publish_top_overlay() const {
         TelemetryManager::instance().notify_top_overlay_changed(id);
     }
     helix::telemetry_context::set_top_overlay(std::move(id));
+}
+
+const IPanelLifecycle* NavigationManager::lifecycle_of(lv_obj_t* overlay) const {
+    if (auto it = overlay_instances_.find(overlay); it != overlay_instances_.end()) {
+        return it->second;
+    }
+    if (auto it = persistent_overlay_instances_.find(overlay);
+        it != persistent_overlay_instances_.end()) {
+        return it->second;
+    }
+    return nullptr;
 }
 
 std::string NavigationManager::overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc) {
@@ -1535,6 +1541,15 @@ void NavigationManager::unregister_overlay_close_callback(lv_obj_t* overlay_pane
     }
 }
 
+void NavigationManager::mark_user_back() {
+    user_back_at_ = std::chrono::steady_clock::now();
+}
+
+bool NavigationManager::take_user_back() {
+    const auto at = std::exchange(user_back_at_, std::nullopt);
+    return at && std::chrono::steady_clock::now() - *at <= kUserBackWindow;
+}
+
 bool NavigationManager::go_back() {
     // In queue order the newest pending push lands first and this pops it, so
     // that pair cancels out. A duplicate push of a stacked overlay is a no-op
@@ -1623,6 +1638,12 @@ void NavigationManager::go_back_now() {
 
         // Check if current top is an overlay
         const bool is_overlay = current_top && !mgr.panels_.is_main_panel(current_top);
+
+        const bool by_user = mgr.take_user_back();
+        if (is_overlay) {
+            TelemetryManager::instance().notify_overlay_closed(
+                overlay_usage_id(current_top, mgr.lifecycle_of(current_top)), by_user);
+        }
 
         // Lifecycle: Deactivate the closing overlay before animation
         if (is_overlay && current_top) {
@@ -1904,6 +1925,11 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous) {
 
 bool go_back() {
     return NavigationManager::instance().go_back();
+}
+
+void register_user_back_callback() {
+    lv_xml_register_event_cb(nullptr, "on_header_back_user_input",
+                             [](lv_event_t*) { NavigationManager::instance().mark_user_back(); });
 }
 
 void close_overlay(lv_obj_t* overlay) {

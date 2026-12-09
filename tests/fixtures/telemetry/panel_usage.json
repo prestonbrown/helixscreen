@@ -12,8 +12,14 @@
     "coach_run_started": 0
   },
   "is_shutdown": false,
+  "modal_bounces": {
+    "job_queue_modal": 1
+  },
   "modal_opens": {
     "job_queue_modal": 1
+  },
+  "overlay_bounces": {
+    "fan_control_overlay": 1
   },
   "overlay_open_count": 1,
   "overlay_time_sec": {

@@ -19,6 +19,7 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -325,6 +326,8 @@ class NavigationManager {
     /// The id panel_usage reports @p overlay under: the lifecycle's telemetry_id()
     /// when it fixes one, else overlay_telemetry_id() of its root name.
     static std::string overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc);
+    /// The lifecycle paired with @p overlay, persistent or not; nullptr when none.
+    const IPanelLifecycle* lifecycle_of(lv_obj_t* overlay) const;
 
     /**
      * @brief Register C++ overlay instance for lifecycle callbacks
@@ -521,6 +524,12 @@ class NavigationManager {
      * @return true if navigation occurred, false if history empty
      */
     bool go_back();
+
+    /// The user pressed a back control (the header's back button). The next
+    /// pop, if it comes within kUserBackWindow, is recorded as a close the user
+    /// made; any other pop is the app's own.
+    void mark_user_back();
+    static constexpr std::chrono::milliseconds kUserBackWindow{2000};
 
     /**
      * @brief Pop a specific overlay, decided in queue order
@@ -920,6 +929,11 @@ class NavigationManager {
     // Exactly-once latch for the restored panel/overlay activation of one
     // overlay close. See activate_restored_target().
     bool restore_activation_pending_ = false;
+
+    /// When mark_user_back() last ran; cleared by the pop that reads it.
+    std::optional<std::chrono::steady_clock::time_point> user_back_at_;
+    /// True when a mark_user_back() is waiting and fresh; clears it either way.
+    bool take_user_back();
 
     // True while the active main panel sits deactivated underneath an overlay.
     // Set when the first overlay covers it, cleared by whoever activates a main

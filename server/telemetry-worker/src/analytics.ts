@@ -125,16 +125,27 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
       if (panelNames(event).size === 0) return [];
       const visitMap = (event.overlay_visits ?? {}) as Record<string, unknown>;
       const timeMap = (event.overlay_time_sec ?? {}) as Record<string, unknown>;
-      const names = new Set([...Object.keys(visitMap), ...Object.keys(timeMap)]);
+      const bounceMap = (event.overlay_bounces ?? {}) as Record<string, unknown>;
+      const names = new Set([...Object.keys(visitMap), ...Object.keys(timeMap), ...Object.keys(bounceMap)]);
       return [...names].map((overlay_name) => ({
         overlay_name,
         count: visitMap[overlay_name],
         time_sec: timeMap[overlay_name],
+        bounces: bounceMap[overlay_name],
       }));
     }
 
-    case "modal_open":
-      return panelNames(event).size > 0 ? countedItems(event.modal_opens, "modal_name") : [];
+    case "modal_open": {
+      if (panelNames(event).size === 0) return [];
+      const openMap = (event.modal_opens ?? {}) as Record<string, unknown>;
+      const bounceMap = (event.modal_bounces ?? {}) as Record<string, unknown>;
+      const names = new Set([...Object.keys(openMap), ...Object.keys(bounceMap)]);
+      return [...names].map((modal_name) => ({
+        modal_name,
+        count: openMap[modal_name],
+        bounces: bounceMap[modal_name],
+      }));
+    }
 
     case "feature_action": {
       if (panelNames(event).size === 0) return [];

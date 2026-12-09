@@ -24,6 +24,8 @@ const event: EventRecord = {
   overlay_time_sec: { camera_fullscreen: 900, first_layer_coach: 120 },
   screen_idle_sec: 1680,
   modal_opens: { job_queue_modal: 3 },
+  overlay_bounces: { camera_fullscreen: 1 },
+  modal_bounces: { job_queue_modal: 2 },
   feature_actions: { coach_run_started: 1, "my_file.gcode": 4 },
   feature_first_use_days: { coach_run_started: 0 },
   widget_interactions: { temperature: 2 },
@@ -73,6 +75,15 @@ describe("panel_usage modal opens and feature actions", () => {
     expect(actions).toContainEqual(["coach_run_started", 1]);
     expect(actions).toContainEqual(["unknown", 4]);
     expect(actions.map(([a]) => a)).not.toContain("my_file.gcode");
+  });
+});
+
+describe("panel_usage bounces", () => {
+  it("writes each overlay's and modal's quick closes beside its opens", () => {
+    const overlays = byName(rows("overlay_visit"), "overlay_name");
+    expect(overlays.camera_fullscreen.bounces).toBe(1);
+    expect(overlays.first_layer_coach.bounces).toBe(0);
+    expect(rows("modal_open").map((r) => [r.modal_name, r.count, r.bounces])).toEqual([["job_queue_modal", 3, 2]]);
   });
 });
 

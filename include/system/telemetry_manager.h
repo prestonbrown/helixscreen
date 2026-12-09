@@ -606,6 +606,14 @@ class TelemetryManager {
      */
     void notify_modal_opened(const std::string& component_name);
 
+    /// Overlay @p overlay_name left the stack; @p by_user when the user's back
+    /// control or a backdrop tap closed it. A close the user made within
+    /// kBounceTime of the open counts as a bounce. Main thread only.
+    void notify_overlay_closed(const std::string& overlay_name, bool by_user);
+    /// The modal counterpart: @p by_user for a backdrop tap or ESC.
+    void notify_modal_closed(const std::string& component_name, bool by_user);
+    static constexpr std::chrono::milliseconds kBounceTime{3000};
+
     /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
     /// the @p order-th step. Kept on the device even while telemetry is off, so
     /// a run can be reported once the user opts in. Main thread only.
@@ -1656,6 +1664,17 @@ class TelemetryManager {
     bool screen_idle_{false};
     std::chrono::steady_clock::time_point screen_segment_start_;
     std::unordered_map<std::string, int> modal_opens_;
+    /// When each overlay or modal id last opened, for the bounce check.
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> overlay_opened_at_;
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> modal_opened_at_;
+    /// Closes the user made within kBounceTime of the open, per id.
+    std::unordered_map<std::string, int> overlay_bounces_;
+    std::unordered_map<std::string, int> modal_bounces_;
+    /// Counts a bounce of @p key into @p bounces when @p opened_at says it
+    /// opened within kBounceTime; forgets the open either way.
+    void
+    note_close(std::unordered_map<std::string, std::chrono::steady_clock::time_point>& opened_at,
+               std::unordered_map<std::string, int>& bounces, const std::string& key, bool by_user);
 
     // Screensaver runs, accumulated by ScreensaverManager.
     helix::SaverUsage* saver_usage_ = nullptr;

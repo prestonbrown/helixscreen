@@ -125,14 +125,15 @@ constexpr const char* kDeltaSummedFields[] = {
     "disconnect_count",     "total_connected_sec",   "total_disconnected_sec",
     "klippy_error_count",   "klippy_shutdown_count", "screen_idle_sec"};
 constexpr const char* kDeltaSummedMaps[] = {
-    "panel_time_sec",         "panel_visits",     "widget_interactions", "overlay_visits",
-    "panel_active_sec",       "overlay_time_sec", "modal_opens",         "feature_actions",
-    "feature_first_use_days", "saver_shown_sec",  "saver_starts",        "saver_woke_by_touch",
-    "saver_stopped_other",    "saver_too_heavy",  "saver_settled_levels"};
+    "panel_time_sec",         "panel_visits",        "widget_interactions", "overlay_visits",
+    "panel_active_sec",       "overlay_time_sec",    "modal_opens",         "feature_actions",
+    "feature_first_use_days", "overlay_bounces",     "modal_bounces",       "saver_shown_sec",
+    "saver_starts",           "saver_woke_by_touch", "saver_stopped_other", "saver_too_heavy",
+    "saver_settled_levels"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
-    "panel_time_sec",   "panel_visits",     "widget_interactions", "overlay_visits",
-    "panel_active_sec", "overlay_time_sec", "modal_opens"};
+    "panel_time_sec",   "panel_visits", "widget_interactions", "overlay_visits", "panel_active_sec",
+    "overlay_time_sec", "modal_opens",  "overlay_bounces",     "modal_bounces"};
 constexpr const char* kDeltaMaxField = "longest_disconnect_sec";
 
 bool is_delta_event(const json& event) {
@@ -623,6 +624,10 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     top_overlay_.clear();
     screen_idle_ = false;
     modal_opens_.clear();
+    overlay_opened_at_.clear();
+    modal_opened_at_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
     for (auto& counter : helix::usage::counters()) {
         counter.store(0, std::memory_order_relaxed);
     }
@@ -941,6 +946,7 @@ void TelemetryManager::notify_overlay_opened(const std::string& overlay_name) {
     overlay_open_count_++;
     const std::string key = screen_key(overlay_name);
     const int visits = ++overlay_visits_[key];
+    overlay_opened_at_[key] = tracker_now();
     spdlog::trace("[TelemetryManager] Overlay '{}' opened (total={}, visits={})", key,
                   overlay_open_count_, visits);
 }
@@ -972,7 +978,30 @@ void TelemetryManager::notify_screen_idle(bool idle) {
 }
 
 void TelemetryManager::notify_modal_opened(const std::string& component_name) {
-    modal_opens_[screen_key(component_name)]++;
+    const std::string key = screen_key(component_name);
+    modal_opens_[key]++;
+    modal_opened_at_[key] = tracker_now();
+}
+
+void TelemetryManager::note_close(
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point>& opened_at,
+    std::unordered_map<std::string, int>& bounces, const std::string& key, bool by_user) {
+    auto it = opened_at.find(key);
+    if (it == opened_at.end()) {
+        return;
+    }
+    if (by_user && tracker_now() - it->second < kBounceTime) {
+        bounces[key]++;
+    }
+    opened_at.erase(it);
+}
+
+void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
+    note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
+}
+
+void TelemetryManager::notify_modal_closed(const std::string& component_name, bool by_user) {
+    note_close(modal_opened_at_, modal_bounces_, screen_key(component_name), by_user);
 }
 
 int* TelemetryManager::screen_time_bucket(std::unordered_map<std::string, int>& panel_active,
@@ -1053,6 +1082,8 @@ TelemetryManager::panel_usage_delta(std::chrono::steady_clock::time_point now) c
     delta["overlay_time_sec"] = json(overlay_time);
     delta["screen_idle_sec"] = idle;
     delta["modal_opens"] = json(modal_opens_);
+    delta["overlay_bounces"] = json(overlay_bounces_);
+    delta["modal_bounces"] = json(modal_bounces_);
     delta["feature_actions"] = feature_actions_json();
     return delta;
 }
@@ -1073,6 +1104,8 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
     overlay_time_sec_.clear();
     screen_idle_sec_ = 0;
     modal_opens_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {
         for (const auto& [k, v] : actions->items()) {

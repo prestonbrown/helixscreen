@@ -188,6 +188,7 @@ Each report covers only the time since the previous one, not a running total, so
 | `overlay_time_sec` | Time each pop-up screen was on top with the display on (seconds) | `{"camera_fullscreen": 900}` |
 | `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
 | `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
+| `overlay_bounces`, `modal_bounces` | How many times each pop-up screen or dialog was closed within 3 seconds of opening, by the back button, a tap outside it or the Escape key. A close the app makes itself, or a button choice in a dialog, is not counted | `{"camera_fullscreen": 1}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
 | `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature | `{"coach_run_started": 12}` |
 

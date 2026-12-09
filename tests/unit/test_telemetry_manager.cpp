@@ -22,6 +22,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_mock_ams.h"
@@ -4264,4 +4265,122 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK_FALSE(std::filesystem::exists(file));
     tm.set_enabled(true);
     CHECK(queued_events(tm, "wizard_run").empty());
+}
+
+// ============================================================================
+// Bounces: a pop-up the user closed within 3 s [telemetry][panel_usage][bounce]
+// ============================================================================
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Bounces: only a close the user made within 3 s of the open counts",
+                 "[telemetry][panel_usage][bounce]") {
+    using namespace std::chrono_literals;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+
+    tm.notify_overlay_opened("camera_fullscreen");
+    TelemetryManagerTestAccess::advance_clock(tm, 2900ms);
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    tm.notify_overlay_opened("camera_fullscreen");
+    TelemetryManagerTestAccess::advance_clock(tm, 3000ms);
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    // The app closing it is no bounce, however soon.
+    tm.notify_overlay_opened("camera_fullscreen");
+    tm.notify_overlay_closed("camera_fullscreen", false);
+
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", true);
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", false);
+    // A close with no open on record is ignored.
+    tm.notify_modal_closed("never_opened_modal", true);
+
+    tm.record_panel_usage();
+    tm.notify_overlay_opened("camera_fullscreen");
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 2);
+    CHECK(panels[0]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
+    CHECK(panels[0]["modal_bounces"] == json{{"job_queue_modal", 1}});
+    CHECK(panels[1]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
+    CHECK(panels[1]["modal_bounces"].empty());
+}
+
+TEST_CASE_METHOD(TelemetryModalFixture,
+                 "Bounces: a backdrop tap on a modal is the user's close; hiding it in code is not",
+                 "[telemetry][panel_usage][bounce]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    auto& stack = ModalStack::instance();
+
+    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
+    lv_obj_t* dialog = stack.top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(stack.backdrop_for(dialog), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+    REQUIRE(stack.top_dialog() == nullptr);
+
+    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
+    Modal::hide(stack.top_dialog());
+    process_lvgl(50);
+
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["modal_opens"] == json{{"spaghetti_detection_modal", 2}});
+    CHECK(panels[0]["modal_bounces"] == json{{"spaghetti_detection_modal", 1}});
+}
+
+TEST_CASE_METHOD(TelemetryModalFixture,
+                 "Bounces: the header back button marks the next pop as the user's",
+                 "[telemetry][panel_usage][bounce]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    auto& nav = NavigationManager::instance();
+    auto& settings = DisplaySettingsManager::instance();
+    const bool animations_were_enabled = settings.get_animations_enabled();
+    settings.set_animations_enabled(false);
+
+    lv_obj_t* home = lv_obj_create(test_screen());
+    lv_obj_t* panels_by_id[kUiPanelCount] = {nullptr};
+    panels_by_id[static_cast<int>(PanelId::Home)] = home;
+    nav.set_panels(panels_by_id);
+    NavigationManagerTestAccess::set_panel_stack(nav, {home});
+    lv_obj_t* root = lv_obj_create(test_screen());
+    lv_obj_set_name(root, "acme_overlay");
+    nav.register_overlay_instance(root, nullptr);
+    lv_obj_t* header = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "header_bar", nullptr));
+    REQUIRE(header != nullptr);
+    lv_obj_t* back = lv_obj_find_by_name(header, "back_button");
+    REQUIRE(back != nullptr);
+
+    auto open_and_close = [&](bool by_back_button) {
+        nav.push_overlay(root);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(nav.is_panel_on_top(root));
+        if (by_back_button) {
+            lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
+            REQUIRE(NavigationManagerTestAccess::user_back_marked(nav));
+        }
+        nav.go_back();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_lvgl(50);
+    };
+    open_and_close(true);
+    open_and_close(false);
+    lv_obj_delete(header);
+    nav.unregister_overlay_instance(root);
+    settings.set_animations_enabled(animations_were_enabled);
+
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["overlay_visits"] == json{{"acme_overlay", 2}});
+    CHECK(panels[0]["overlay_bounces"] == json{{"acme_overlay", 1}});
+    CHECK_FALSE(NavigationManagerTestAccess::user_back_marked(nav));
 }

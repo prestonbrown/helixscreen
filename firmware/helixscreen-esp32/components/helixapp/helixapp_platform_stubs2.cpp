@@ -72,6 +72,8 @@ void TelemetryManager::notify_overlay_opened(const std::string&) {}
 void TelemetryManager::notify_top_overlay_changed(const std::string&) {}
 void TelemetryManager::notify_screen_idle(bool) {}
 void TelemetryManager::notify_modal_opened(const std::string&) {}
+void TelemetryManager::notify_overlay_closed(const std::string&, bool) {}
+void TelemetryManager::notify_modal_closed(const std::string&, bool) {}
 void TelemetryManager::notify_wizard_step(const std::string&, int) {}
 void TelemetryManager::notify_wizard_finished() {}
 void TelemetryManager::notify_connection_state_changed(int) {}

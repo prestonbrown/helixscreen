@@ -21,6 +21,7 @@
 #include "lvgl/lvgl.h"
 #include "subject_managed_panel.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -509,6 +510,12 @@ class ModalStack {
     // frame is still on the stack).
     void remove(lv_obj_t* backdrop, bool free_owned_now = false);
 
+    /// The user dismissed the top modal without a button (a backdrop tap or
+    /// ESC). The next remove(), if it comes within kUserDismissWindow, is
+    /// recorded as the user's close; any other is the app's own or a choice.
+    void mark_user_dismiss();
+    static constexpr std::chrono::milliseconds kUserDismissWindow{2000};
+
     /// Return the Modal instance that owns this dialog, or nullptr when the
     /// dialog is untracked or was created through the static factory.
     Modal* owner_for(lv_obj_t* dialog) const;
@@ -649,7 +656,12 @@ class ModalStack {
         /// What held the input group's focus outside the dialog when it opened: closing
         /// the dialog gives the focus back to it (return_focus).
         helix::ui::WeakWidget focus_before;
+        /// The id panel_usage counts this dialog under.
+        std::string usage_id;
     };
+
+    /// When mark_user_dismiss() last ran; cleared by the remove() that reads it.
+    std::optional<std::chrono::steady_clock::time_point> user_dismiss_at_;
 
     std::vector<ModalEntry> stack_;
     int external_covers_ = 0;

@@ -288,8 +288,12 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
     crash_handler::breadcrumb::note("modal+", component_name.c_str(),
                                     static_cast<long>(stack_.size()));
     const char* usage_id = owner ? owner->telemetry_id() : nullptr;
-    TelemetryManager::instance().notify_modal_opened(usage_id ? std::string(usage_id)
-                                                              : component_name);
+    stack_.back().usage_id = usage_id ? std::string(usage_id) : component_name;
+    TelemetryManager::instance().notify_modal_opened(stack_.back().usage_id);
+}
+
+void ModalStack::mark_user_dismiss() {
+    user_dismiss_at_ = std::chrono::steady_clock::now();
 }
 
 /// Delete a stack-owned instance, refusing if it managed to re-show itself.
@@ -316,6 +320,10 @@ void ModalStack::remove(lv_obj_t* backdrop, bool free_owned_now) {
                       stack_.size() - 1);
         crash_handler::breadcrumb::note("modal-", it->component_name.c_str(),
                                         static_cast<long>(stack_.size() - 1));
+        const auto dismissed_at = std::exchange(user_dismiss_at_, std::nullopt);
+        TelemetryManager::instance().notify_modal_closed(
+            it->usage_id,
+            dismissed_at && std::chrono::steady_clock::now() - *dismissed_at <= kUserDismissWindow);
         std::unique_ptr<Modal> owned = std::move(it->owned_instance);
         stack_.erase(it);
         sync_chrome_cover(*this);
@@ -1559,6 +1567,7 @@ void Modal::backdrop_click_cb(lv_event_t* e) {
     if (self) {
         // Instance modal
         spdlog::debug("[{}] Backdrop clicked", self->get_name());
+        ModalStack::instance().mark_user_dismiss();
         self->on_backdrop_tap();
     } else {
         // Static modal - find in stack and close topmost
@@ -1568,6 +1577,7 @@ void Modal::backdrop_click_cb(lv_event_t* e) {
 
         if (top_backdrop == current_target) {
             spdlog::debug("[Modal] Backdrop clicked on topmost modal - closing");
+            stack.mark_user_dismiss();
             Modal::hide(top_dialog, ModalCloseReason::BackdropTap);
         }
     }
@@ -1586,12 +1596,14 @@ void Modal::esc_key_cb(lv_event_t* e) {
     auto* self = static_cast<Modal*>(lv_event_get_user_data(e));
     if (self) {
         spdlog::debug("[{}] ESC key pressed - closing", self->get_name());
+        ModalStack::instance().mark_user_dismiss();
         self->on_escape();
     } else {
         // Static modal - hide topmost
         lv_obj_t* top = ModalStack::instance().top_dialog();
         if (top) {
             spdlog::debug("[Modal] ESC key pressed - closing topmost modal");
+            ModalStack::instance().mark_user_dismiss();
             Modal::hide(top, ModalCloseReason::EscKey);
         }
     }
