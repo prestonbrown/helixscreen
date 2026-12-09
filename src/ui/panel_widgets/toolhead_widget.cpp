@@ -642,6 +642,16 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
             self->publish_lift_text();
         },
         lifetime);
+    // An offset change shifts every reported Z, so the moves counted so far no longer
+    // say where the head is.
+    gcode_z_offset_observer_ = ui::observe<int>(
+        motion.get_gcode_z_offset_subject(), this,
+        [token](ToolheadWidget* self, int) {
+            if (token.expired())
+                return;
+            self->move_sender_.forget_commanded_z();
+        },
+        lifetime);
     homed_observer_ = ui::observe<const char*>(
         motion.get_homed_axes_subject(), this,
         [token](ToolheadWidget* self, const char*) {
@@ -777,6 +787,7 @@ void ToolheadWidget::detach() {
     for (auto& guard : position_observers_)
         guard.reset();
     gcode_z_observer_.reset();
+    gcode_z_offset_observer_.reset();
     velocity_observer_.reset();
     bed_moves_observer_.reset();
     build_volume_observer_.reset();
@@ -1154,6 +1165,20 @@ void ToolheadWidget::park() {
 void ToolheadWidget::step_z(double delta_mm) {
     const double current = current_z_mm();
     const double start = move_sender_.target_start_z(current);
+    const AxisBounds bounds = move_clamp_bounds(printer_state_);
+    if (delta_mm > 0.0) {
+        // Up goes relative: an absolute target from a stale-low start would descend.
+        if (!bounds.has_z) {
+            NOTIFY_INFO(lv_tr("Axis limits unknown"));
+            return;
+        }
+        const double up = clamp_jog_delta(start, 0.0, delta_mm, bounds.z_min, bounds.z_max);
+        if (up <= AxisMove::kEpsilonMm)
+            return;
+        spdlog::info("[ToolheadWidget] Z step {:+.1f} (sent {:+.2f})", delta_mm, up);
+        move_sender_.send_delta(get_moonraker_api(), AxisMove{0.0, 0.0, up}, current);
+        return;
+    }
     if (z_jog_below_floor(start, delta_mm)) {
         MotionPanel::notify_z_jog_floor();
         return;
@@ -1161,7 +1186,6 @@ void ToolheadWidget::step_z(double delta_mm) {
     double z = start + delta_mm;
     if (delta_mm < 0.0)
         z = clamp_z_down_to_current_floor(z);
-    const AxisBounds bounds = move_clamp_bounds(printer_state_);
     if (bounds.has_z)
         z = std::clamp(z, static_cast<double>(bounds.z_min), static_cast<double>(bounds.z_max));
     AxisTarget target;

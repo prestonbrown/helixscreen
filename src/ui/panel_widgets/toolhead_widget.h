@@ -165,6 +165,7 @@ class ToolheadWidget : public PanelWidget {
     ObserverGuard print_active_observer_;
     ObserverGuard position_observers_[6];
     ObserverGuard gcode_z_observer_;
+    ObserverGuard gcode_z_offset_observer_;
     ObserverGuard velocity_observer_;
     ObserverGuard bed_moves_observer_;
     ObserverGuard build_volume_observer_;

@@ -259,16 +259,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
     lv_obj_send_event(z_up_small, LV_EVENT_RELEASED, nullptr);
     lv_obj_send_event(z_up_small, LV_EVENT_CLICKED, nullptr);
 
-    // The dispatched move ends at the clamped Z, sent absolute: the mock
+    // The dispatched relative move carries the clamped travel: the mock
     // records one history entry per gcode line, so join before matching.
     std::string all_scripts;
     for (const auto& script : client.gcode_script_history()) {
         all_scripts += script;
         all_scripts += "\n";
     }
-    CHECK(all_scripts.find("G91") == std::string::npos);
-    CHECK(all_scripts.find("Z274.92") != std::string::npos); // the edge margin short of 274.94
-    CHECK(all_scripts.find("Z275.5") == std::string::npos);
+    CHECK(all_scripts.find("G91") != std::string::npos);
+    CHECK(all_scripts.find("Z0.42") != std::string::npos); // stops the edge margin short of 0.44
+    CHECK(all_scripts.find("Z1") == std::string::npos);
 
     set_moonraker_api(previous_api);
     helix::ui::UpdateQueue::instance().drain();

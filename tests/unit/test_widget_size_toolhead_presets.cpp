@@ -182,6 +182,25 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z down judges the floor in G-
     CHECK(warnings[0].find("below 0") != std::string::npos);
 }
 
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: a G-code offset change drops the counted Z",
+                 "[widget_size][toolhead][presets][z-floor]") {
+    PanelWidgetHarness<ToolheadWidget> h(
+        test_screen(), HarnessConfig{slots_config({json{{"kind", "z_down"}}})}, state());
+    set_position(10000, 10000, 1500);
+    build_tall(h);
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& msg) { warnings.push_back(msg); });
+    tap_slot(h, 0); // to Z 5, not yet reported
+    // The offset moves every reported Z: the next step starts from the report, 15.
+    lv_subject_set_int(motion().get_gcode_z_offset_subject(), 50);
+    drain();
+    tap_slot(h, 0);
+    helix::ui::set_test_notification_warning_hook(nullptr);
+    INFO(all_scripts());
+    CHECK(warnings.empty());
+}
+
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z up adds the step to the current height",
                  "[widget_size][toolhead][presets]") {
     PanelWidgetHarness<ToolheadWidget> h(
@@ -190,7 +209,9 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: Z up adds the step to the cur
     build_tall(h);
     tap_slot(h, 0);
     INFO(all_scripts());
-    CHECK(all_scripts().find("Z30") != std::string::npos);
+    // Relative: an absolute target from a stale-low Z would descend.
+    CHECK(all_scripts().find("G91") != std::string::npos);
+    CHECK(all_scripts().find("Z10") != std::string::npos);
 }
 
 TEST_CASE_METHOD(PresetFixture, "toolhead presets: unhomed, the moving slots are inert",

@@ -257,3 +257,34 @@ TEST_CASE_METHOD(SenderFixture, "move sender: reset drops the commanded Z with t
     // Its ack may never arrive: the next move starts from the report.
     CHECK(sender_.target_start_z(10.0) == Catch::Approx(10.0));
 }
+
+TEST_CASE_METHOD(SenderFixture, "move sender: Z up stays relative after a stale lower report",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, 50.0}, 10.0)); // 10 -> 60
+    REQUIRE(api_.holding_.held_relative.size() == 1);
+    api_.holding_.held_relative[0].on_success();
+    drain();
+    // A status sampled before that move, drained after its ack.
+    sender_.report_z(10.0);
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, 10.0}, 10.0));
+    CHECK(held().empty());
+    REQUIRE(api_.holding_.held_relative.size() == 2);
+    CHECK(api_.holding_.held_relative[1].dz == Catch::Approx(10.0));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a refused X half drops the Z queued behind it",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 10.0)); // Z in flight
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 10.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{4.0, 0.0, 0.0}, 10.0));
+    ack(0);
+    REQUIRE(api_.holding_.held_relative.size() == 1); // X now, Z deferred
+    MoonrakerError err;
+    err.message = "Move out of range";
+    api_.holding_.held_relative[0].on_error(err);
+    drain();
+    CHECK(errors_ == 1);
+    CHECK_FALSE(sender_.coalescer().in_flight());
+    CHECK(held().size() == 1);
+    CHECK(api_.holding_.held_relative.size() == 1);
+}

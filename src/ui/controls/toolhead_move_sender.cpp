@@ -111,7 +111,9 @@ JogCoalescer::CoalescedMove ToolheadMoveSender::wire_move(const JogCoalescer::Co
         return target;
     }
     const auto& delta = std::get<AxisMove>(move);
-    if (std::abs(delta.dz) <= AxisMove::kEpsilonMm) {
+    // Up stays relative: it cannot cross the floor, while an absolute target built
+    // from a stale-low estimate would send the head down instead.
+    if (delta.dz >= -AxisMove::kEpsilonMm) {
         return delta;
     }
     if (std::abs(delta.dx) > AxisMove::kEpsilonMm || std::abs(delta.dy) > AxisMove::kEpsilonMm) {

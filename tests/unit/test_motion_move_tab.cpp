@@ -1310,8 +1310,8 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: Z down at Z 0 is refused whole with a 
 
     // Up from the floor moves the full step.
     REQUIRE(panel.handle_jog_button("z_up_large"));
-    REQUIRE(motion.held.size() == 1);
-    CHECK(*motion.held[0].target.z > 0.0);
+    REQUIRE(motion.held_relative.size() == 1);
+    CHECK(motion.held_relative[0].dz > 0.0);
     set_moonraker_api(&api_);
 }
 
@@ -1372,8 +1372,8 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: on a bed-moves printer the floor guard
     CHECK(motion.held.empty());
     CHECK(log.floor_warned());
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held.size() == 1);
-    CHECK(*motion.held[0].target.z > 0.0);
+    REQUIRE(motion.held_relative.size() == 1);
+    CHECK(motion.held_relative[0].dz > 0.0);
 
     lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 0);
     drain();

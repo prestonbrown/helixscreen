@@ -82,10 +82,11 @@ class ToolheadMoveSender {
   private:
     bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& queued);
 
-    /// The move as it goes out. Z always travels as an absolute target no lower than
-    /// kZJogFloorMm: a Z delta becomes one from the commanded Z, and a delta also carrying
-    /// X/Y sends those now and queues its Z behind (JogCoalescer::defer_z). X/Y deltas stay
-    /// relative. @p start_z is the Z the move starts from, for move_to().
+    /// The move as it goes out. Z never travels below kZJogFloorMm: a downward Z delta
+    /// becomes an absolute target from the commanded Z, raised to the floor, and one also
+    /// carrying X/Y sends those now and queues its Z behind (JogCoalescer::defer_z). An
+    /// upward or X/Y-only delta stays relative; every target's Z is raised to the floor.
+    /// @p start_z is the Z the move starts from, for move_to().
     JogCoalescer::CoalescedMove wire_move(const JogCoalescer::CoalescedMove& move, double& start_z);
 
     AsyncLifetimeGuard& lifetime_;
