@@ -5,6 +5,69 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-09
+
+HelixScreen 1.1.3 is a fix release for the stable line. It fixes "Tool #n is not assigned" after remapping tools on a klipper-toolchanger printer, and a leftover print link that could stop every later print from starting. It brings the 3D G-code preview back to Mali boards that use the panfrost driver, trims memory on boards that slowly grow, and ports a set of fixes for pressure advance, AFC, the K2 and Spoolman. It also adds a 2 second hold to the lock screen E-Stop.
+
+### Added
+
+- **Hold to fire the lock screen E-Stop** (#2258) - the E-Stop on the lock screen now fires only after a 2 second hold, with a ring that fills while your finger stays down. A tap on a locked screen can no longer stop a print. If the print ends while the button is held, the hold is dropped.
+- **Moonraker is down** - when Moonraker isn't running on the printer the screen runs on, the connection prompt says so and offers Restart Moonraker where you are allowed to restart it.
+- **External spool on the K2 Plus community firmware** (#2295) - on Jacobean's community firmware, a single-tool print running from the engaged external spool is mapped onto it on a normal start, a reprint and a restart from the beginning. Stock CFS firmware is unchanged.
+
+### Fixed
+
+**Printing and tool changes**
+
+- **"Tool #n is not assigned" on klipper-toolchanger printers** (#2297) - remapping a tool, the restore at the end of the print, or a mapping reset could leave a tool without a number, so the next pickup failed until Klipper restarted. Tools are now swapped through a spare number in one command, so every tool keeps its own number. A remap that would put two of the file's tools on one toolhead is stopped before the print starts.
+- **A leftover print link no longer blocks every print** (#2298) - after a print from modified G-code that spanned a Moonraker restart, a link to a deleted temporary file could stay behind, and every later print then failed to start until the link was deleted by hand. HelixScreen no longer deletes a temporary file a print still uses, and the HelixScreen plugin (1.4.4) cleans up prints that ended while it wasn't watching and removes dangling links before each print.
+- **Gapped tool numbers** - on a klipper-toolchanger printer whose tool numbers skip, the right tool is selected.
+- **Creator 5 Pro tool changes after a printer-started swap** (#2278) - a swap the printer started itself no longer leaves the screen reading "filament system busy".
+- **.3mf plates** - a plate whose filaments aren't numbered from 1 starts from the screen, a .3mf whose palette is the printer's own sends no tool map, and the file's colors and tools reach the detail view even when its summary is read after the view opened.
+- **Power loss recovery on QIDI** - an empty saved file withdraws the recovery offer instead of showing it at every boot.
+
+**3D preview**
+
+- **3D preview back on panfrost Mali boards** (#966) - boards such as the Orange Pi 4 and BTT CB1 that use Mesa's panfrost driver were limited to the 2D preview after driver crashes. Draws are now kept small enough that the driver's allocation can't fail, so these boards draw 3D again.
+
+**Calibration**
+
+- **Pressure advance** - the calibration screen's tool row serves all eight heads, and a previous tower's end marker no longer starts or ends a new run.
+- **Kalico PID tuning** - a PID run that keeps reporting cycles is never cut off by the backstop.
+- **Probe and bed screws** (#2263, #2272) - the Z offset reads the active probe, and bed screws re-probing homes Z alone only where the config says where Z homes, once the printer is homed.
+- **Input Shaper** - a calibrator rebuilt mid-sweep never receives the old run's result.
+
+**Filament systems**
+
+- **AFC** - the current lane is kept when units are reordered, and the fields the screen reads are subscribed. Resetting the mapping now sends AFC_RESET_MAPPING.
+- **Spoolman** - a transport error no longer trips the Spoolman breaker.
+- **Happy Hare** - Alert and Warning lines show as brief warnings instead of a Printer Error dialog.
+
+**Connection and recovery**
+
+- **K2 discovery stalls** (#2273) - a startup step whose reply never came is started again, waits longer each time, and reports a failed connection after three tries.
+- **On-printer screens survive Wi-Fi drops** - a screen running on the printer talks to Moonraker over loopback, falling back to the saved address if Moonraker refuses it.
+- **Klipper fault dialogs** - a held fault shows the state Klipper is in now, and a restart into a fault shows the recovery dialog at once.
+- **Recovery helper survives a Moonraker web update.**
+
+**Display, sound and memory**
+
+- **Memory trims on slowly growing boards** (#2215) - the memory monitor returns stranded free heap to the system every 30 seconds and trims when memory rises, with a growth budget of 3% of RAM on small boards.
+- **Backlight** - a backlight the screen can't write is no longer treated as available, so the screen no longer tries to sleep it.
+- **Sound** - a printer switch keeps the speaker setting, and updates keep your own sound themes.
+- **K2 jog** - a head parked past the Y limit jogs back by the step you tapped.
+- **Fan labels** (#2245) - a fan role no longer clashes with a name another fan already shows.
+- **Dropdowns** (#2260) - a dropdown keeps its label on the current options, fixing a crash.
+
+**Installer and plugins**
+
+- **Uninstall** (#2279) - `install.sh --uninstall` starts the screen UI it puts back, and puts back only one.
+- **Plugins read print history** (#2289) - plugins can read Moonraker's print history without write permission.
+
+### Changed
+
+- **Telemetry** - when you have turned telemetry on, session reports also name the board, SoC and GPU driver, and hourly memory reports add connection, Klipper and display-sleep state and the number of open files and threads, to help track down memory growth. These are hardware names, states and counts only. The privacy policy lists every field.
+
 ## [1.1.2] - 2026-12-03
 
 HelixScreen 1.1.2 is a large fix release for the stable line. The biggest changes are in Wi-Fi (saved networks join without the password, and a mistyped password can no longer replace a working one), multiACE on the Snapmaker U1, AFC and CFS filament handling, and the print status screen on small displays. It also hardens security: the screen lock PIN is stored salted with a wait after wrong tries, a malformed network message can no longer crash HelixScreen, and debug bundles and crash reports leave out more private details. One default changed: remote control from a browser no longer needs a pairing code unless you ask for one.
@@ -10901,6 +10964,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.3]: https://github.com/prestonbrown/helixscreen/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/prestonbrown/helixscreen/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0-rc.6...v1.1.0
