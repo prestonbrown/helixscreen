@@ -25,6 +25,9 @@ constexpr const char* kNozzleParams[] = {
 /// Spellings a start macro reads the print's material under: what a material
 /// Z offset or a vendor's per-material start sequence keys on.
 constexpr const char* kMaterialParams[] = {"MATERIAL", "FILAMENT_TYPE"};
+/// Spellings a start macro reads the chamber target under. A test print heats
+/// no chamber, but a macro that reads one with no default fails without it.
+constexpr const char* kChamberParams[] = {"CHAMBER_TEMP", "CHAMBER", "CHAMBER_TEMPERATURE"};
 
 /// Whether @p material can travel as a gcode parameter value: Klipper splits
 /// parameters on whitespace and cuts a line at '#' or ';'.
@@ -66,6 +69,7 @@ MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidat
             m.start_bed_param = first_known(*params, kBedParams);
             m.start_nozzle_param = first_known(*params, kNozzleParams);
             m.start_material_param = first_known(*params, kMaterialParams);
+            m.start_chamber_param = first_known(*params, kChamberParams);
             break;
         }
     }
@@ -89,6 +93,9 @@ std::string start_macro_call(const MachineMacros& m, int bed_temp, int nozzle_te
     }
     if (!m.start_nozzle_param.empty()) {
         call += fmt::format(" {}={}", m.start_nozzle_param, nozzle_temp);
+    }
+    if (!m.start_chamber_param.empty()) {
+        call += fmt::format(" {}=0", m.start_chamber_param);
     }
     if (!m.start_material_param.empty() && material_is_param_safe(material)) {
         call += fmt::format(" {}={}", m.start_material_param, material);

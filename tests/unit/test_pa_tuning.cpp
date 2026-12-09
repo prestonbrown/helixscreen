@@ -455,7 +455,7 @@ TEST_CASE("the printer's own start and end macros are picked with their temperat
     CHECK(m.start_bed_param == "BED");
     CHECK(m.start_nozzle_param == "EXTRUDER");
     CHECK(m.end == "END_PRINT");
-    CHECK(start_macro_call(m, 60, 215) == "START_PRINT BED=60 EXTRUDER=215");
+    CHECK(start_macro_call(m, 60, 215) == "START_PRINT BED=60 EXTRUDER=215 CHAMBER=0");
 
     SECTION("the explicit spelling wins when a macro takes both") {
         auto both = pick_machine_macros(

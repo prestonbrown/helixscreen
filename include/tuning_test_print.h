@@ -39,6 +39,9 @@ struct MachineMacros {
     /// The parameter the start macro reads the print's material from; empty
     /// when it reads none.
     std::string start_material_param;
+    /// The parameter the start macro reads the chamber target from; the call
+    /// passes 0 under it. Empty when it reads none.
+    std::string start_chamber_param;
 };
 
 /// The parameters a macro takes (upper case), or nullopt when the printer has
