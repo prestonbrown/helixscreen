@@ -51,6 +51,7 @@ const TABS = [
   { path: '/performance', label: 'Performance' },
   { path: '/fleet', label: 'Fleet' },
   { path: '/usage', label: 'Usage' },
+  { path: '/friction', label: 'Friction' },
   { path: '/prints', label: 'Prints' },
   { path: '/reports', label: 'Reports' },
   { path: '/ops', label: 'Ops' }

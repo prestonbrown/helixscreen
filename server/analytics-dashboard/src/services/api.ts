@@ -8,6 +8,7 @@ import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
 import type { CompareView } from '../../../telemetry-worker/src/release_sample'
 import type { LoopHistory } from '../../../telemetry-worker/src/loop/state'
 import type { FeatureReport, SplitReport, TimeReport } from '../../../telemetry-worker/src/usage'
+import type { FrictionReport } from '../../../telemetry-worker/src/friction'
 import type { UsageSplit } from '../../../telemetry-worker/src/queries'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
 import { withNotApplicable, type WireNotApplicable } from '@/utils/notApplicable'
@@ -185,6 +186,11 @@ export interface UsageFeaturesData extends DeltaEra, FeatureReport {
 
 export interface UsageTimeData extends DeltaEra, TimeReport {}
 
+/** The friction views; `delta_era_devices` counts the devices whose client reports taps. */
+export interface FrictionData extends DeltaEra, FrictionReport {
+  not_applicable: NotApplicable<'prints' | 'wizard'>
+}
+
 export interface ReliabilityData extends DeltaEra {
   uptime_trend: { date: string; avg_uptime_pct: number }[]
   disconnect_trend: { date: string; avg_disconnects: number }[]
@@ -300,6 +306,7 @@ async function apiFetch<T>(path: string, params?: Record<string, string>): Promi
 
 // Each endpoint's not_applicable blocks; the normalized return types require every one.
 const PRINTS_BLOCKS = ['prints'] as const
+const FRICTION_BLOCKS = ['prints', 'wizard'] as const
 const RELEASES_BLOCKS = ['crashes', 'prints', 'updates', 'performance'] as const
 const HEALTH_BLOCKS = ['crashes', 'errors', 'prints', 'updates'] as const
 const STABILITY_BLOCKS = ['crashes', 'errors'] as const
@@ -417,6 +424,11 @@ export const api = {
 
   getUsageTime(queryString: string): Promise<UsageTimeData> {
     return apiFetch(`/v1/dashboard/usage/time?${queryString}`)
+  },
+
+  async getFriction(queryString: string): Promise<FrictionData> {
+    const wire = await apiFetch<WireNotApplicable<FrictionData>>(`/v1/dashboard/friction?${queryString}`)
+    return withNotApplicable(wire, FRICTION_BLOCKS)
   },
 
   getUxInsights(queryString: string): Promise<UxInsightsData> {

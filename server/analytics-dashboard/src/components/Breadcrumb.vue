@@ -40,6 +40,7 @@ const TAB_LABELS: Record<string, string> = {
   performance: 'Performance',
   fleet: 'Fleet',
   usage: 'Usage',
+  friction: 'Friction',
   prints: 'Prints',
   devices: 'Devices',
   reports: 'Reports'

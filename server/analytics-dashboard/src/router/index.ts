@@ -54,6 +54,12 @@ export const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/friction',
+      name: 'friction',
+      component: () => import('@/views/FrictionView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/prints',
       name: 'prints',
       component: PrintsView,

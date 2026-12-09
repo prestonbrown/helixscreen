@@ -18,6 +18,8 @@ const rows = (names: string[]) => names.map((name, i) => ({ name, count: i + 1 }
 const LIVE = ['1.1.0-beta.9', '1.1.0-beta.8', '1.0.5', '1.0.4', '1.0.0', '0.99.118', '0.99.30']
 
 import { groupByArea, reachCell, MIN_ELIGIBLE } from '../../../analytics-dashboard/src/utils/usage'
+import { bounceRows, segments } from '../../../analytics-dashboard/src/utils/friction'
+import { FRICTION_MIN_VOLUME } from '../friction'
 
 describe('groupVersions', () => {
   it('collapses betas of an absent release and old lines', () => {
@@ -572,5 +574,33 @@ describe('usage page', () => {
     expect(reachCell(split, 'pa_tower_started', 'ad5x')).toEqual({ text: '50%', muted: false, strength: 0.5 })
     expect(reachCell(split, 'theme_saved', 'rpi')).toEqual({ text: '0%', muted: false, strength: 0 })
     expect(reachCell(split, 'pa_tower_started', 'none')).toEqual({ text: '-', muted: true, strength: 0 })
+  })
+})
+
+describe('friction page', () => {
+  it('shares out the parts with a value, and has no bar for an empty total', () => {
+    expect(segments([{ key: 'a', label: 'A', value: 3 }, { key: 'b', label: 'B', value: 0 }, { key: 'c', label: 'C', value: 1 }])).toEqual([
+      { key: 'a', label: 'A', value: 3, share: 0.75 },
+      { key: 'c', label: 'C', value: 1, share: 0.25 },
+    ])
+    expect(segments([{ key: 'a', label: 'A', value: 0 }])).toEqual([])
+  })
+
+  it('ranks quick-close rates with enough opens first, then the rest by opens', () => {
+    const n = FRICTION_MIN_VOLUME
+    const rows = bounceRows({
+      overlays: [
+        { name: 'tune', opens: n - 1, bounces: n - 1, rate: 1 },
+        { name: 'camera_fullscreen', opens: n, bounces: n / 4, rate: 0.25 },
+        { name: 'rare', opens: 2, bounces: 0, rate: 0 },
+      ],
+      dialogs: [{ name: 'job_queue_modal', opens: n * 2, bounces: n, rate: 0.5 }],
+    })
+    expect(rows.map((r) => [r.name, r.kind, r.ranked])).toEqual([
+      ['job_queue_modal', 'Dialog', true],
+      ['camera_fullscreen', 'Overlay', true],
+      ['tune', 'Overlay', false],
+      ['rare', 'Overlay', false],
+    ])
   })
 })
