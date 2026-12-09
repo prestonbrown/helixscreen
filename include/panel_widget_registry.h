@@ -121,6 +121,11 @@ struct PanelWidgetDef {
     /// two fields above it.
     WidgetScope scope = WidgetScope::Printer;
 
+    /// Klipper object whose native support retires this widget: while the app reads it
+    /// natively the widget is out of the catalog and home does not draw it, and the saved
+    /// placement stays. nullptr = never retired.
+    const char* hidden_when_native = nullptr;
+
     // Resolved accessors (0 = "use default colspan/rowspan")
     int effective_min_colspan() const {
         return min_colspan > 0 ? min_colspan : colspan;
@@ -171,6 +176,8 @@ struct RuntimeWidgetDef {
     std::string display_name;
     std::string icon;
     std::string description;
+    /// Klipper object whose native support retires this widget; empty = never.
+    std::string hidden_when_native;
     int colspan = 2, rowspan = 2, max_colspan = 0, max_rowspan = 0;
     bool supports_half_col = false, supports_half_row = false;
     WidgetFactory factory;

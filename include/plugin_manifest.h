@@ -48,6 +48,9 @@ struct WidgetDecl {
     int max_colspan = 0; ///< 0: not resizable on this axis
     int max_rowspan = 0;
     bool half_cells = false; ///< resizes and may be authored in half cells
+    /// A Klipper object the app reads natively (e.g. "ff_vds"). While it does, the widget is
+    /// out of the catalog and is not drawn; empty when absent.
+    std::string hidden_when_native;
 };
 
 constexpr size_t kMaxIconsPerPlugin = 16;

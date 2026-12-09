@@ -806,6 +806,10 @@ GridLayout GridEditMode::page_occupancy(const std::string& exclude_id, Occupants
         if (!entry.is_placed() || entry.id == exclude_id) {
             continue;
         }
+        // A widget the app provides natively draws nothing, so its saved cells are free.
+        if (const auto* def = find_widget_def(entry.id); def && widget_hidden_when_native(*def)) {
+            continue;
+        }
         if (occupants == Occupants::OnScreen && on_screen.count(entry.id) == 0) {
             continue;
         }

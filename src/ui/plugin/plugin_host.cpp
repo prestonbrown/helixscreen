@@ -508,6 +508,7 @@ bool PluginHost::load(PluginInfo& info) {
         def.display_name = d.name;
         def.icon = d.icon.empty() ? kDefaultPluginIcon : d.icon;
         def.description = d.description;
+        def.hidden_when_native = d.hidden_when_native;
         def.colspan = d.colspan;
         def.rowspan = d.rowspan;
         def.max_colspan = d.max_colspan;
