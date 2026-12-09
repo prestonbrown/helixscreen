@@ -421,7 +421,7 @@ A pair of cartoon eyes on a dark background, about two thirds of the screen wide
 of stock cartoon eyes (drawn procedurally, nothing traced), with a small clock in a corner. The
 eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock there.
 
-- **Styles are data.** `kEyesStyles` has 25 rows: shape (`EyeShape`: oval, pill, almond, cup,
+- **Styles are data.** `kEyesStyles` has 24 rows: shape (`EyeShape`: oval, pill, almond, cup,
   or a glyph, the closed smiling arc or the X, which has no pupil or lids), size and spacing, iris
   color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a turning spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
   highlight, glossy or not, lashes, brows, the resting lid and brow pose (`EyesPose`), a gaze
@@ -464,7 +464,7 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 - **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
   changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
   lids or brows move, the iris while a spiral turns, and the pair when it moves; a hold repaints
-  nothing. The field is the only allocation, one byte a pixel over the largest style's eye, the
+  nothing but a teary eye's wobbling lid. The field is the only allocation, one byte a pixel over the largest style's eye, the
   same at every rung: 65 KB at 800x480, 165 KB at 1280x720.
 
 ## Flip clock
