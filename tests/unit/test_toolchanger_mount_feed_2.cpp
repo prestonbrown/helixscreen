@@ -979,9 +979,12 @@ TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps an
     };
     const json in_order = {"tool T0", "tool T2", "tool T3"};
     const json rotated = {"tool T3", "tool T0", "tool T2"};
-    const std::vector<std::string> homes{"ASSIGN_TOOL TOOL=\"tool T0\" N=0",
-                                         "ASSIGN_TOOL TOOL=\"tool T2\" N=2",
-                                         "ASSIGN_TOOL TOOL=\"tool T3\" N=3"};
+    // Rotated, each tool's number is held by another: the holder parks on
+    // the spare 4 and takes the moving tool's old number.
+    const std::vector<std::string> homes{
+        "ASSIGN_TOOL TOOL=\"tool T3\" N=4", "ASSIGN_TOOL TOOL=\"tool T0\" N=0",
+        "ASSIGN_TOOL TOOL=\"tool T3\" N=2", "ASSIGN_TOOL TOOL=\"tool T3\" N=4",
+        "ASSIGN_TOOL TOOL=\"tool T2\" N=2", "ASSIGN_TOOL TOOL=\"tool T3\" N=3"};
 
     SECTION("each head is badged with its tool's number, and a remap moves it") {
         listing({0, 2, 3}, in_order);
@@ -999,7 +1002,9 @@ TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps an
     SECTION("a listed number past the tool count can be remapped") {
         listing({0, 2, 3}, in_order);
         REQUIRE(tc.set_tool_mapping(3, 0).success());
-        CHECK(tc.sent_.back() == "ASSIGN_TOOL TOOL=\"tool T0\" N=3");
+        CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=4",
+                                                   "ASSIGN_TOOL TOOL=\"tool T0\" N=3",
+                                                   "ASSIGN_TOOL TOOL=\"tool T3\" N=0"});
         CHECK_FALSE(tc.can_set_tool_mapping(7, 0).success());
     }
     SECTION("a frame that carries no listing leaves a remap where the user put it") {
@@ -1011,7 +1016,7 @@ TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps an
         tc.feed(json{{"toolchanger", {{"status", "ready"}}}});
 
         CHECK(tc.get_slot_info(0).mapped_tool == 3);
-        CHECK(tc.get_slot_info(2).mapped_tool == -1);
+        CHECK(tc.get_slot_info(2).mapped_tool == 0);
     }
     SECTION("a reset returns each tool to its own number, gaps included") {
         listing({0, 2, 3}, in_order);
@@ -1058,7 +1063,8 @@ TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps an
         REQUIRE(tc.get_slot_info(1).mapped_tool == -1);
 
         REQUIRE(tc.reset_tool_mappings().success());
-        CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=2",
+        CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=3",
+                                                   "ASSIGN_TOOL TOOL=\"tool T0\" N=2",
                                                    "ASSIGN_TOOL TOOL=\"tool T3\" N=0"});
         // Klipper's next listing is what badges the tools again: no number is
         // invented for T2 in the meantime.
@@ -1075,7 +1081,7 @@ TEST_CASE("toolchanger: tool numbers come from the listing for badges, remaps an
     }
 }
 
-TEST_CASE("toolchanger: a listed reset of a contiguous swap sends exactly two ASSIGN_TOOLs",
+TEST_CASE("toolchanger: a listed reset of a contiguous swap parks one tool on a spare number",
           "[toolchanger][tool-number]") {
     helix::test::ToolChangerHelper tc(3);
     tc.feed(
@@ -1083,6 +1089,7 @@ TEST_CASE("toolchanger: a listed reset of a contiguous swap sends exactly two AS
               {{"tool_numbers", {0, 1, 2}}, {"tool_names", {"tool T0", "tool T1", "tool T2"}}}}});
     tc.feed(json{{"toolchanger", {{"tool_names", {"tool T1", "tool T0", "tool T2"}}}}});
     REQUIRE(tc.reset_tool_mappings().success());
-    CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=0",
+    CHECK(tc.sent_ == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T1\" N=3",
+                                               "ASSIGN_TOOL TOOL=\"tool T0\" N=0",
                                                "ASSIGN_TOOL TOOL=\"tool T1\" N=1"});
 }

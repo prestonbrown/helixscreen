@@ -519,6 +519,25 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// The one emitter, so the refusal cannot be reached around.
     AmsError assign_tool(const std::string& physical_tool_name, int tool_number);
 
+    /// One ASSIGN_TOOL: tool @p tool_name takes G-code number @p number.
+    struct ToolAssignment {
+        std::string tool_name;
+        int number = -1;
+    };
+
+    /// The ASSIGN_TOOLs that give slot @p slot_index's tool G-code number
+    /// @p tool_number, and the tool map updated to match. klipper-toolchanger's
+    /// assign_tool() deletes the lookup entry under the tool's previous number
+    /// whichever tool holds it, so a number taken from a tool that keeps its own
+    /// leaves that tool unselectable ("Tool #n is not assigned"). The tool
+    /// holding @p tool_number therefore swaps onto the moving tool's old number
+    /// through a spare one, and every tool keeps a number of its own. Caller
+    /// holds mutex_.
+    std::vector<ToolAssignment> plan_tool_assignment_locked(int tool_number, int slot_index);
+
+    /// Send @p plan in order; the last refusal, or success.
+    AmsError send_tool_assignments(const std::vector<ToolAssignment>& plan);
+
     // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
     AmsError reset_tool_mappings() override;
 
