@@ -248,34 +248,42 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     };
     // The tier and band plans size the build from segment-count estimates; the
     // built triangle count is what the GPU will draw, so it is checked against
-    // the cap. One over it rebuilds once at the deeper band the overshoot asks
-    // for, and a rebuild still over it (or a band past the height limit) is 2D.
+    // the cap (check_build_against_cap). A banded still over it rebuilds once
+    // at the deeper band the overshoot asks for, and is 2D if it is still
+    // over; a full build over it steps through the coarser tiers.
     const auto built_triangles = [&geometry] {
         return geometry->extrusion_triangle_count + geometry->travel_triangle_count;
     };
-    const auto verified_band = [&] {
-        return helix::gcode::render_schedule::band_layers_after_build(
-            built_triangles(), max_tris, still_bands.band_layers, file.layer_height_mm);
-    };
+    const auto cancelled = [&should_cancel] { return should_cancel && should_cancel(); };
     budget_config = budget_mgr.settle_tier(budget_config, moving_budget, build_rung);
     bool over_cap = false;
-    if (budget_config.tier <= 3 && !(should_cancel && should_cancel())) {
-        const int band = verified_band();
-        if (band != still_bands.band_layers) {
-            spdlog::info("[GCode Viewer] {}: built {} triangles over the {} cap at {}-layer "
-                         "bands; {}",
-                         context_tag, built_triangles(), max_tris, still_bands.band_layers,
-                         band > 0 ? fmt::format("rebuilding at {}-layer bands", band)
-                                  : std::string("no band within the height limit fits"));
-            over_cap = band == 0;
-            if (band > 0) {
-                still_bands.band_layers = band;
-                still_bands.exterior_only = true;
-                budget_config = budget_mgr.settle_tier(banded_still_config(budget_config),
-                                                       moving_budget, build_rung);
-                over_cap = budget_config.tier <= 3 && !(should_cancel && should_cancel()) &&
-                           verified_band() != band;
-            }
+    bool deepened = false;
+    while (budget_config.tier <= 3 && !cancelled()) {
+        using helix::gcode::render_schedule::CapStep;
+        const auto check = helix::gcode::render_schedule::check_build_against_cap(
+            built_triangles(), max_tris, still_bands.exterior_only, still_bands.band_layers,
+            file.layer_height_mm);
+        if (check.step == CapStep::Fits) {
+            break;
+        }
+        spdlog::info("[GCode Viewer] {}: built {} triangles over the {} cap (tier {}, {}-layer "
+                     "bands)",
+                     context_tag, built_triangles(), max_tris, budget_config.tier,
+                     still_bands.band_layers);
+        if (check.step == CapStep::TwoD || (check.step == CapStep::DeeperBands && deepened)) {
+            over_cap = true;
+            break;
+        }
+        if (check.step == CapStep::DeeperBands) {
+            deepened = true;
+            still_bands.band_layers = check.band_layers;
+            budget_config = budget_mgr.settle_tier(banded_still_config(budget_config),
+                                                   moving_budget, build_rung);
+        } else {
+            budget_config = budget_mgr.settle_tier(
+                helix::gcode::GeometryBudgetManager::next_tier(budget_config), moving_budget,
+                build_rung);
+            over_cap = budget_config.tier > 3;
         }
     }
 

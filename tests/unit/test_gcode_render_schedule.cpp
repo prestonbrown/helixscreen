@@ -191,6 +191,24 @@ TEST_CASE("a capped still keeps tube walls at shallow bands and turns to ribbons
     REQUIRE(p.bands.band_layers == 3);
 }
 
+TEST_CASE("a full build over the cap steps to a coarser tier; only a banded still deepens",
+          "[gcode][render_schedule]") {
+    // Under the cap, or uncapped: keep it.
+    REQUIRE(check_build_against_cap(300000, 324000, false, 1, 0.2f).step == CapStep::Fits);
+    REQUIRE(check_build_against_cap(9000000, 0, true, 6, 0.2f).step == CapStep::Fits);
+
+    // A full (unbanded) build 10% over a fast GPU's cap keeps its infill: it
+    // goes to the next tier, never to an exterior-only banded still.
+    REQUIRE(check_build_against_cap(1100000, 1000000, false, 1, 0.2f).step == CapStep::CoarserTier);
+
+    // A banded still over the cap rebuilds deeper, within the height limit.
+    CapCheck c = check_build_against_cap(356400, 324000, true, 6, 0.2f);
+    REQUIRE(c.step == CapStep::DeeperBands);
+    REQUIRE(c.band_layers == 7);
+    // Past the limit it is 2D.
+    REQUIRE(check_build_against_cap(151, 100, true, 10, 0.2f).step == CapStep::TwoD);
+}
+
 TEST_CASE("plan_bands with no budget is off", "[gcode][render_schedule]") {
     BandPlan p = plan_bands(36000, 2000, 0);
     REQUIRE(p.band_layers == 1);

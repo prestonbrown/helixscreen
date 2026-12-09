@@ -253,6 +253,36 @@ inline int band_layers_after_build(size_t built_triangles, size_t max_triangles,
     return static_cast<int>(deeper);
 }
 
+/// What a capped 3D build does once its real triangle count is known.
+enum class CapStep {
+    Fits,        ///< keep the build
+    DeeperBands, ///< a banded still over the cap: rebuild at `band_layers`
+    CoarserTier, ///< a full build over the cap: rebuild at the next coarser tier
+    TwoD,        ///< no 3D still fits: show the 2D view
+};
+struct CapCheck {
+    CapStep step;
+    int band_layers; ///< the band to rebuild at for DeeperBands, else unchanged
+};
+
+/// Check a built 3D model against the triangle cap (0 = uncapped). Only a
+/// banded still deepens its bands; a full build that came in over the cap
+/// steps to a coarser tier instead, so a fast GPU's model keeps its infill
+/// where a cheaper tier still fits.
+inline CapCheck check_build_against_cap(size_t built_triangles, size_t max_triangles,
+                                        bool banded_still, int band_layers, float layer_height_mm) {
+    if (max_triangles == 0 || built_triangles <= max_triangles) {
+        return {CapStep::Fits, band_layers};
+    }
+    if (!banded_still) {
+        return {CapStep::CoarserTier, band_layers};
+    }
+    const int deeper =
+        band_layers_after_build(built_triangles, max_triangles, band_layers, layer_height_mm);
+    return deeper > 0 ? CapCheck{CapStep::DeeperBands, deeper}
+                      : CapCheck{CapStep::TwoD, band_layers};
+}
+
 /// What the renderer does with its time-sliced job after a state change.
 enum class JobAction {
     Keep,        ///< keep going (or keep showing the cached image)
