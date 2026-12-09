@@ -47,6 +47,7 @@ TRANS_DIR = REPO_ROOT / "translations"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from translations.extractor import TR_PLURAL_RUN_RE, resolve_cpp_literal_run  # noqa: E402
+from translations.plural_forms import load_plural_forms, with_plural_forms  # noqa: E402
 
 # A single C/printf conversion specifier (handles flags, width, precision,
 # length modifiers, and positional %N$ args). %% is excluded by the caller.
@@ -178,7 +179,7 @@ def _iter_locales(trans_dir):
         data = _load_catalog(yml)
         trans = data.get("translations", data)
         if isinstance(trans, dict):
-            yield locale, trans
+            yield locale, with_plural_forms(trans, load_plural_forms(trans_dir, locale))
 
 
 # A C escape sequence surviving into a stored translation string. The extractor
@@ -204,6 +205,7 @@ def check_unresolved_escapes(trans_dir) -> list:
         trans = data.get("translations", data)
         if not isinstance(trans, dict):
             continue
+        trans = with_plural_forms(trans, load_plural_forms(trans_dir, yml.stem))
         for key, val in trans.items():
             if UNRESOLVED_ESCAPE_RE.search(key):
                 problems.append((yml.stem, "key", key))

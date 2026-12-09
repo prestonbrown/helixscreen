@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 pytest.importorskip("ruamel.yaml")
 
 import check_translation_files as files_gate  # noqa: E402
+from translations.plural_forms import plural_dir  # noqa: E402
 import check_weblate_component as component  # noqa: E402
 from translations.yaml_manager import canonical_text  # noqa: E402
 
@@ -26,6 +27,7 @@ def copy_tree(tmp_path: Path) -> Path:
     (root / "docs/devel").mkdir(parents=True)
     for p in (ROOT / "translations").glob("*.yml"):
         shutil.copy(p, root / "translations" / p.name)
+    shutil.copytree(plural_dir(ROOT / "translations"), plural_dir(root / "translations"))
     shutil.copy(ROOT / component.COMPONENT, root / component.COMPONENT)
     shutil.copy(ROOT / component.DOC, root / component.DOC)
     return root
@@ -42,6 +44,16 @@ def test_a_mask_that_misses_a_locale_is_reported(tmp_path):
     cfg["component"]["filemask"] = "translations/??.yml"
     path.write_text(json.dumps(cfg))
     assert any("misses" in m for m in component.check(root))
+
+
+def test_a_mask_that_reaches_the_plural_files_is_reported(tmp_path):
+    root = copy_tree(tmp_path)
+    path = root / component.COMPONENT
+    cfg = json.loads(path.read_text())
+    cfg["component"]["filemask"] = "translations/*/*.yml"
+    path.write_text(json.dumps(cfg))
+    found = component.check(root)
+    assert any("plural files" in m and "translations/plurals/ru.yml" in m for m in found)
 
 
 def test_a_filter_that_shows_a_variant_is_reported(tmp_path):
@@ -96,21 +108,20 @@ def test_drift_ignores_live_settings_the_file_does_not_name():
     assert component.drift(wanted, live) == []
 
 
-def plural_count(tmp_path):
-    root = copy_tree(tmp_path)
-    keys = files_gate.plural_keys(sorted((root / "translations").glob("*.yml")))
-    return root, len(keys) + 1
+def readonly_count(tmp_path):
+    # Only the `locale` unit is read-only: plural forms are not in Weblate's files.
+    return copy_tree(tmp_path), 1
 
 
 def test_live_extras_accepts_the_expected_project(tmp_path):
-    root, want = plural_count(tmp_path)
+    root, want = readonly_count(tmp_path)
     cfg = json.loads((root / component.COMPONENT).read_text())["component"]
     stats = [{"code": "en", "readonly": 999}, {"code": "de", "readonly": want}]
     assert component.live_extras(root, cfg, {"addons": []}, [{"code": "de"}, {"code": "zh_Hans"}], stats) == []
 
 
 def test_live_extras_names_an_addon_a_hidden_language_and_a_readonly_miscount(tmp_path):
-    root, want = plural_count(tmp_path)
+    root, want = readonly_count(tmp_path)
     cfg = json.loads((root / component.COMPONENT).read_text())["component"]
     live = {"addons": [{"name": "weblate.cleanup.generic"}]}
     stats = [{"code": "de", "readonly": want - 1}]

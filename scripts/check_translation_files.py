@@ -13,12 +13,16 @@ re-serializes a whole file on every commit (docs/devel/TRANSLATION_SYSTEM.md,
 2. Locale field. ``locale:`` equals the file name. Weblate shows the field as an
    ordinary string, and translation-sync decides from it whether a new key gets
    its English text or a blank.
-3. Plural entries. Weblate's YAML format has no plural support: a plural
-   mapping in a locale file (``one:``/``few:``/``other:``) has no unit matching
-   the flat English source, and translating that string in Weblate replaces the
-   whole mapping with one flat string. Measured against the branch's fork point
-   (scripts/diff_base.py), a key that was a plural mapping and is now a flat
-   string fails.
+3. Plural forms. Weblate's YAML format reads a mapping value (``one:``/``few:``/
+   ``other:``) as one unit per category, none of which matches the flat English
+   source, so any write of that string replaces the mapping with ''. A locale
+   file therefore holds only flat strings, and a count string's other forms live
+   in plurals/<locale>.yml, which Weblate's file mask never reaches
+   (translations/plural_forms.py). A mapping in a locale file fails, and
+   ``--fix`` moves it out; a plural file entry must name a key its locale file
+   has and categories other than ``other``. Measured against the branch's fork
+   point (scripts/diff_base.py), a key that had plural forms and still exists
+   but lost them fails.
 
 Exit status: 0 = all good, 1 = a finding, 2 = usage error.
 """
@@ -33,7 +37,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from translations.yaml_manager import canonical_text  # noqa: E402
+from translations.plural_forms import (  # noqa: E402
+    plural_dir,
+    plural_file,
+    plural_file_findings,
+    split_plural_entries,
+)
+from translations.yaml_manager import canonical_text, get_yaml_instance  # noqa: E402
 
 try:
     import yaml as pyyaml
@@ -44,6 +54,11 @@ except ImportError:  # the gate runs from .venv, which always has it
 def _safe_load(text: str):
     loader = getattr(pyyaml, "CSafeLoader", pyyaml.SafeLoader)
     return pyyaml.load(text, Loader=loader) or {}
+
+
+def _label(path: Path) -> str:
+    """The file's name as messages show it: ``ru.yml`` or ``plurals/ru.yml``."""
+    return f"{path.parent.name}/{path.name}" if path.parent.name == "plurals" else path.name
 
 
 def _shape_finding(path_str: str):
@@ -75,11 +90,11 @@ def check_shape(files, fix: bool) -> list:
         path = Path(path_str)
         if fix:
             path.write_text(canon, encoding="utf-8")
-            print(f"rewrote {path.name} in Weblate's shape")
+            print(f"rewrote {_label(path)} in Weblate's shape")
             continue
         line = first_difference(path.read_text(encoding="utf-8"), canon)
         messages.append(
-            f"{path.name}:{line}: not in the shape Weblate writes (first difference "
+            f"{_label(path)}:{line}: not in the shape Weblate writes (first difference "
             f"here); its next commit would reflow this file"
         )
     return messages
@@ -92,7 +107,7 @@ def check_locale_field(files) -> list:
         locale = data.get("locale")
         if locale != path.stem:
             messages.append(
-                f"{path.name}: locale is {locale!r}, but the file name says "
+                f"{_label(path)}: locale is {locale!r}, but the file name says "
                 f"{path.stem!r}; restore 'locale: {path.stem}'"
             )
     return messages
@@ -105,11 +120,87 @@ def _git(root: Path, *args) -> subprocess.CompletedProcess:
     )
 
 
-def collapsed_plurals(base_translations: dict, translations: dict) -> list:
-    """Keys whose value was a plural mapping and is now a flat string."""
+def _translations(text: str) -> dict:
+    return _safe_load(text).get("translations") or {}
+
+
+def plural_mappings(files) -> list:
+    """Messages for each locale file value that is a mapping."""
+    messages = []
+    for path in files:
+        for key, value in _translations(path.read_text(encoding="utf-8")).items():
+            if isinstance(value, dict):
+                messages.append(
+                    f"{path.name}: {key!r} is a plural mapping; Weblate cannot keep one in "
+                    f"a locale file. Run make translation-normalize to move its forms to "
+                    f"plurals/{path.name}"
+                )
+    return messages
+
+
+def check_plural_files(files, plural_files) -> list:
+    """Messages for plural files that do not fit their locale file."""
+    locales = {p.stem: p for p in files}
+    messages = []
+    for path in plural_files:
+        main = locales.get(path.stem)
+        if main is None:
+            messages.append(f"plurals/{path.name}: there is no {path.name} for it to extend")
+            continue
+        messages += plural_file_findings(
+            path.stem, _translations(path.read_text(encoding="utf-8")),
+            _translations(main.read_text(encoding="utf-8")))
+    return messages
+
+
+def split_plural_files(files) -> None:
+    """Move every mapping out of each locale file into its plural file."""
+    yaml = get_yaml_instance()
+    for path in files:
+        data = yaml.load(path.read_text(encoding="utf-8"))
+        translations = (data or {}).get("translations")
+        if not translations:
+            continue
+        taken = split_plural_entries(translations)
+        if not taken:
+            continue
+        target = plural_file(path.parent, path.stem)
+        if target.is_file():
+            forms_doc = yaml.load(target.read_text(encoding="utf-8"))
+        else:
+            forms_doc = {"locale": path.stem, "translations": {}}
+        forms = dict(forms_doc.get("translations") or {})
+        forms.update(taken)
+        order = list(translations)
+        forms_doc["translations"] = {
+            k: forms[k] for k in sorted(forms, key=lambda k: order.index(k) if k in order else len(order))
+        }
+        target.parent.mkdir(exist_ok=True)
+        with open(target, "w", encoding="utf-8") as out:
+            yaml.dump(forms_doc, out)
+        with open(path, "w", encoding="utf-8") as out:
+            yaml.dump(data, out)
+        print(f"moved {len(taken)} plural mapping(s) from {path.name} to plurals/{path.name}")
+
+
+def _forms_at(root: Path, base: str, rel: str) -> dict:
+    """{key: plural forms} a locale had at ``base``: its plural file's entries, plus
+    any mapping its locale file still held then."""
+    forms = {}
+    main = _git(root, "show", f"{base}:{rel}")
+    if main.returncode == 0:
+        forms.update({k: v for k, v in _translations(main.stdout).items() if isinstance(v, dict)})
+    side = _git(root, "show", f"{base}:{Path(rel).parent.as_posix()}/plurals/{Path(rel).name}")
+    if side.returncode == 0:
+        forms.update(_translations(side.stdout))
+    return forms
+
+
+def lost_plurals(base_forms: dict, forms: dict, translations: dict) -> list:
+    """Keys that had plural forms, are still translated, and have none now."""
     return sorted(
-        key for key, old in base_translations.items()
-        if isinstance(old, dict) and isinstance(translations.get(key), str)
+        key for key in base_forms
+        if key in translations and not isinstance(translations[key], dict) and key not in forms
     )
 
 
@@ -117,28 +208,15 @@ def check_plurals(files, root: Path, base: str) -> list:
     messages = []
     for path in files:
         rel = path.resolve().relative_to(root.resolve()).as_posix()
-        shown = _git(root, "show", f"{base}:{rel}")
-        if shown.returncode != 0:
-            continue  # a locale the base does not have yet
-        old = (_safe_load(shown.stdout).get("translations") or {})
-        new = (_safe_load(path.read_text(encoding="utf-8")).get("translations") or {})
-        for key in collapsed_plurals(old, new):
+        side = plural_file(path.parent, path.stem)
+        forms = _translations(side.read_text(encoding="utf-8")) if side.is_file() else {}
+        translations = _translations(path.read_text(encoding="utf-8"))
+        for key in lost_plurals(_forms_at(root, base, rel), forms, translations):
             messages.append(
-                f"{path.name}: plural entry {key!r} became a flat string. Weblate's "
-                f"YAML format cannot edit plural forms; restore the mapping from "
-                f"{base[:12]} and put the new text in the form it belongs to"
+                f"{path.name}: {key!r} lost its plural forms. Restore them in "
+                f"plurals/{path.name} from {base[:12]}"
             )
     return messages
-
-
-def plural_keys(files) -> list:
-    """Every key some locale writes as a plural mapping: the strings Weblate's
-    component marks read-only (TRANSLATION_SYSTEM.md, "Weblate")."""
-    keys = set()
-    for path in files:
-        translations = _safe_load(path.read_text(encoding="utf-8")).get("translations") or {}
-        keys.update(k for k, v in translations.items() if isinstance(v, dict))
-    return sorted(keys)
 
 
 def resolve_base(root: Path, explicit: str):
@@ -161,9 +239,8 @@ def main(argv=None) -> int:
                     help="REV the plural check compares against; 'auto' = the fork "
                          "point scripts/diff_base.py picks; 'none' skips the check")
     ap.add_argument("--fix", action="store_true",
-                    help="rewrite files that are not in Weblate's shape")
-    ap.add_argument("--list-plural-keys", action="store_true",
-                    help="print every key a locale writes as a plural mapping, then exit")
+                    help="move plural mappings to the plural files, and rewrite files "
+                         "that are not in Weblate's shape")
     args = ap.parse_args(argv)
 
     if pyyaml is None:
@@ -175,13 +252,15 @@ def main(argv=None) -> int:
         print(f"no locale files in {args.dir}")
         return 2
 
-    if args.list_plural_keys:
-        for key in plural_keys(files):
-            print(key)
-        return 0
+    plural_files = sorted(plural_dir(args.dir).glob("*.yml"))
+    if args.fix:
+        split_plural_files(files)
+        plural_files = sorted(plural_dir(args.dir).glob("*.yml"))
 
-    messages = check_shape(files, args.fix)
-    messages += check_locale_field(files)
+    messages = plural_mappings(files)
+    messages += check_shape(files + plural_files, args.fix)
+    messages += check_locale_field(files + plural_files)
+    messages += check_plural_files(files, plural_files)
     if args.base != "none":
         base, why = resolve_base(args.root, args.base)
         if base is None:

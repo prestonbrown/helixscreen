@@ -1,0 +1,126 @@
+locale: pl
+translations:
+  '%d additional fans':
+    one: '%d dodatkowy wentylator'
+    few: '%d dodatkowe wentylatory'
+    many: '%d dodatkowych wentylatorów'
+  '%d feeders':
+    one: '%d podajnik'
+    few: '%d podajniki'
+    many: '%d podajników'
+  '%d gates':
+    one: '%d gate'
+    few: '%d gate''y'
+    many: '%d gate''ów'
+  '%d lanes':
+    one: '%d tor'
+    few: '%d tory'
+    many: '%d torów'
+  '%d more sensors':
+    one: Jeszcze %d czujnik
+    few: Jeszcze %d czujniki
+    many: Jeszcze %d czujników
+  '%d slots':
+    one: '%d slot'
+    few: '%d sloty'
+    many: '%d slotów'
+  '%d toolheads':
+    one: '%d głowica'
+    few: '%d głowice'
+    many: '%d głowic'
+  '%d tools':
+    one: '%d narzędzie'
+    few: '%d narzędzia'
+    many: '%d narzędzi'
+  '%lu days ago':
+    one: '%lu dzień temu'
+    few: '%lu dni temu'
+    many: '%lu dni temu'
+  '%u layers':
+    one: '%u warstwa'
+    few: '%u warstwy'
+    many: '%u warstw'
+  '%zu events queued':
+    one: '%zu zdarzenie w kolejce'
+    few: '%zu zdarzenia w kolejce'
+    many: '%zu zdarzeń w kolejce'
+  +{} tools:
+    one: +{} narzędzie
+    few: +{} narzędzia
+    many: +{} narzędzi
+  At {}, about {} minutes.:
+    one: Przy {} około {} minuty.
+    few: Przy {} około {} minut.
+    many: Przy {} około {} minut.
+  'Backtrace: {} frames':
+    one: 'Ślad stosu: {} ramka'
+    few: 'Ślad stosu: {} ramki'
+    many: 'Ślad stosu: {} ramek'
+  Completed in %d probes:
+    one: Ukończono w %d pomiarze
+    few: Ukończono w %d pomiarach
+    many: Ukończono w %d pomiarach
+  Found %zu printers:
+    one: Znaleziono %zu drukarkę
+    few: Znaleziono %zu drukarki
+    many: Znaleziono %zu drukarek
+  'Preheat: all {} tools + bed set':
+    one: 'Podgrzewanie: ustawiono {} narzędzie + stół'
+    few: 'Podgrzewanie: ustawiono wszystkie {} narzędzia + stół'
+    many: 'Podgrzewanie: ustawiono wszystkie {} narzędzi + stół'
+  'Preheat: all {} tools set':
+    one: 'Podgrzewanie: ustawiono {} narzędzie'
+    few: 'Podgrzewanie: ustawiono wszystkie {} narzędzia'
+    many: 'Podgrzewanie: ustawiono wszystkie {} narzędzi'
+  Printed %d times:
+    one: Wydrukowano %d raz
+    few: Wydrukowano %d razy
+    many: Wydrukowano %d razy
+  Probing... ({} points):
+    one: Pomiar... ({} punkt)
+    few: Pomiar... ({} punkty)
+    many: Pomiar... ({} punktów)
+  'Spoolman: %zu Spools':
+    one: 'Spoolman: %zu szpula'
+    few: 'Spoolman: %zu szpule'
+    many: 'Spoolman: %zu szpul'
+  'Spoolman: %zu/%zu Spools':
+    one: 'Spoolman: %zu/%zu szpula'
+    few: 'Spoolman: %zu/%zu szpule'
+    many: 'Spoolman: %zu/%zu szpul'
+  extruders:
+    one: ekstruder
+    few: ekstrudery
+    many: ekstruderów
+  '{} configured items not found':
+    one: Nie znaleziono {} skonfigurowanego elementu
+    few: Nie znaleziono {} skonfigurowanych elementów
+    many: Nie znaleziono {} skonfigurowanych elementów
+  '{} critical hardware issues':
+    one: '{} krytyczny problem sprzętowy'
+    few: '{} krytyczne problemy sprzętowe'
+    many: '{} krytycznych problemów sprzętowych'
+  '{} more taps to {} beta features':
+    one: Jeszcze {} dotknięcie, aby {} funkcje beta
+    few: Jeszcze {} dotknięcia, aby {} funkcje beta
+    many: Jeszcze {} dotknięć, aby {} funkcje beta
+  '{} new items':
+    one: '{} nowy element'
+    few: '{} nowe elementy'
+    many: '{} nowych elementów'
+  '{} new items found':
+    one: 'Znaleziono {} nowy element'
+    few: 'Znaleziono {} nowe elementy'
+    many: 'Znaleziono {} nowych elementów'
+  '{} presets':
+    one: '{} ustawienie'
+    few: '{} ustawienia'
+    many: '{} ustawień'
+  '{} prints':
+    one: '{} wydruk'
+    few: '{} wydruki'
+    many: '{} wydruków'
+  '{} slots':
+    one: '{} slot'
+    few: '{} sloty'
+    many: '{} slotów'

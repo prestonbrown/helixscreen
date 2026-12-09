@@ -75,7 +75,7 @@ HelixScreen is moving to a hosted [Weblate](https://weblate.org/) project, where
 
 Two kinds of string stay outside Weblate and are edited on GitHub instead:
 
-- **Plural forms.** A string whose value in your language is a `one:` / `few:` / `many:` / `other:` block is read-only on Weblate, because Weblate's YAML support would flatten the block into a single form. Fix those in the file as described below.
+- **Plural forms.** Weblate shows a count string's general (`other`) form like any other string. Its `one:` / `few:` / `many:` forms live in `translations/plurals/<lang>.yml`, which Weblate never sees; fix those in the file as described below.
 - **British English** (`en-GB`) and any other regional variant. In a variant an empty value means "use the base language's text", which Weblate cannot express. See [Adding a regional variant](#adding-a-regional-variant).
 
 ### The fast path: fix one string on github.com
@@ -110,7 +110,7 @@ Two kinds of string stay outside Weblate and are edited on GitHub instead:
    - Keep the surrounding `"` quotes and the `:` separator.
    - Keep any format placeholders - `%d`, `%s`, `%u`, `%lu`, `%.2f`, `{count}`, `{0}` - exactly as they appear. You can *move* them in the string to fit your language's grammar, but don't rename or remove them.
    - Keep leading/trailing spaces inside the quotes if they're already there. They're usually deliberate (alignment, punctuation spacing).
-   - If the value is split across multiple lines (a `one:` / `few:` / `many:` / `other:` block), it's a plural form - see [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules).
+   - A count string's `one:` / `few:` / `many:` forms are in `translations/plurals/<lang>.yml`, under the same key - see [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules).
 
 5. **Scroll to the bottom** and find the "Commit changes" box. Fill it in:
    - **Commit title:** `i18n(<lang>): fix <short description>` - for example, `i18n(de): fix Print Time wording`.
@@ -173,18 +173,21 @@ This is a significant undertaking - realistically 10–20 hours for a solo trans
 
 Most entries are flat `"key": "value"` pairs. But for entries that describe a count of something, some languages need plural variants. HelixScreen asks for four of the [CLDR plural categories](https://cldr.unicode.org/index/cldr-spec/plural-rules): `one`, `few`, `many` and `other`. A `zero:` or `two:` form a language file carries is generated but never shown.
 
-Count strings come as an English pair: a singular key (`"1 print"`) used for exactly one, and a plural key (`"{} prints"`) for every other count. Russian example from `translations/ru.yml`:
+Count strings come as an English pair: a singular key (`"1 print"`) used for exactly one, and a plural key (`"{} prints"`) for every other count. In `translations/ru.yml` the plural key holds the `other` form, and `translations/plurals/ru.yml` holds the rest:
 
 ```yaml
+# translations/ru.yml
 "1 print": "1 печать"
+"{} prints": "{} печати"   # other: used for any category you leave out
+
+# translations/plurals/ru.yml
 "{} prints":
   one: "{} печать"     # 21, 31, 101...
   few: "{} печати"     # 2-4, 22-24...
   many: "{} печатей"   # 0, 5-20, 25-30...
-  other: "{} печати"   # required: used for any category you leave out
 ```
 
-If your language has plural variation and the string is count-dependent, convert the plural key's value from a flat string to the nested form above. Only keys the code passes to `helix::ui::tr_plural()` read the nested forms; ask in your PR if a count string you need is still a plain `lv_tr()`. See [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules) for which categories apply to your language.
+If your language has plural variation and the string is count-dependent, add the plural key with its extra forms to `translations/plurals/<lang>.yml` (start the file with `locale: <lang>` and `translations:`, like the locale file). Writing the whole `one:`/`other:` block into the locale file also works: `make translation-normalize` moves it there for you. Only keys the code passes to `helix::ui::tr_plural()` read the nested forms; ask in your PR if a count string you need is still a plain `lv_tr()`. See [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules) for which categories apply to your language.
 
 Languages that need this most heavily: Russian, Polish, Arabic, Czech, and most Slavic languages. English, German, Spanish, French, and Italian get away with `one`/`other` only. Japanese and Chinese have no plural inflection at all - flat strings are fine.
 

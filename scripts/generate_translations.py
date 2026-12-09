@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from translations.locale_variants import resolve_variants
+from translations.plural_forms import PLURAL_CATEGORIES, load_plural_forms, with_plural_forms
 
 
 # =============================================================================
@@ -54,10 +55,6 @@ def is_plural_entry(value: Any) -> bool:
         True if value is a dict (plural form), False otherwise
     """
     return isinstance(value, dict)
-
-
-# CLDR plural categories a YAML plural mapping may name.
-PLURAL_CATEGORIES = ("zero", "one", "two", "few", "many", "other")
 
 
 def plural_variant_tag(key: str, category: str) -> str:
@@ -288,6 +285,10 @@ def load_translations_from_directory(path: Path) -> dict[str, dict[str, Any]]:
     """
     Load all YAML translation files from a directory.
 
+    A key with plural forms in ``plurals/<locale>.yml`` comes back as the full
+    mapping of CLDR categories, the locale file's value as ``other``
+    (translations/plural_forms.py).
+
     Args:
         path: Path to directory containing .yml files
 
@@ -301,7 +302,7 @@ def load_translations_from_directory(path: Path) -> dict[str, dict[str, Any]]:
         content = yaml_file.read_text(encoding="utf-8")
         parsed = parse_yaml_content(content)
         locale = parsed["locale"]
-        result[locale] = parsed["translations"]
+        result[locale] = with_plural_forms(parsed["translations"], load_plural_forms(path, locale))
 
     return result
 

@@ -13,6 +13,7 @@ from .extractor import (
     extract_strings_from_cpp_directory,
     I18N_SKIP_FILE_RE,
 )
+from .plural_forms import plural_dir
 from .yaml_manager import (
     load_yaml_file,
     load_yaml_file_readonly,
@@ -283,7 +284,9 @@ def delete_obsolete_keys(
 
     deleted = 0
 
-    for yaml_path in yaml_dir.glob("*.yml"):
+    # A plural file's entries go with their key; only the locale files' entries count.
+    for yaml_path in [*yaml_dir.glob("*.yml"), *plural_dir(yaml_dir).glob("*.yml")]:
+        counts = yaml_path.parent == yaml_dir
         data = load_yaml_file(yaml_path)
         translations = data.get("translations")
 
@@ -295,7 +298,7 @@ def delete_obsolete_keys(
             continue
 
         if dry_run:
-            deleted += len(to_delete)
+            deleted += len(to_delete) if counts else 0
             continue
 
         raw = yaml_path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -329,7 +332,7 @@ def delete_obsolete_keys(
             while end - 1 > start and raw[end - 1].lstrip().startswith("#"):
                 end -= 1
             drop.update(range(start, end))
-            deleted += 1
+            deleted += 1 if counts else 0
         if drop:
             raw = [line for i, line in enumerate(raw) if i not in drop]
         yaml_path.write_text("".join(raw), encoding="utf-8")

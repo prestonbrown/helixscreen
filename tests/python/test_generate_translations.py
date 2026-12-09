@@ -531,6 +531,45 @@ class TestPluralVariantTags:
         assert any("lots" in e for e in result.errors)
 
 
+    def test_plural_file_forms_join_the_locale_files_other_form(self, tmp_path):
+        from generate_translations import generate_all
+
+        yaml_dir = self._write(tmp_path, """\
+              "%d gadgets": "%d штуковины"
+              "Home": Главная
+        """)
+        (yaml_dir / "plurals").mkdir()
+        (yaml_dir / "plurals" / "ru.yml").write_text(dedent("""\
+            locale: ru
+            translations:
+              "%d gadgets":
+                one: "%d штуковина"
+                many: "%d штуковин"
+        """), encoding="utf-8")
+        xml_dir = tmp_path / "xml"
+        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=xml_dir)
+        assert result.success, result.errors
+        ru = (xml_dir / "ru.xml").read_text(encoding="utf-8")
+        assert '<translation tag="%d gadgets" ru="%d штуковины"/>' in ru
+        assert '<translation tag="%d gadgets_one" ru="%d штуковина"/>' in ru
+        assert '<translation tag="%d gadgets_many" ru="%d штуковин"/>' in ru
+
+    def test_plural_forms_under_a_blank_locale_value_fail(self, tmp_path):
+        from generate_translations import generate_all
+
+        yaml_dir = self._write(tmp_path, """\
+              "%d gadgets": ""
+              "Home": Главная
+        """)
+        (yaml_dir / "plurals").mkdir()
+        (yaml_dir / "plurals" / "ru.yml").write_text(
+            'locale: ru\ntranslations:\n  "%d gadgets":\n    one: "%d штуковина"\n',
+            encoding="utf-8")
+        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
+        assert not result.success
+        assert any("'%d gadgets'" in e and "other" in e for e in result.errors)
+
+
 # =============================================================================
 # Per-Locale XML Output (for runtime lazy loading)
 # =============================================================================

@@ -4,9 +4,9 @@
 # Meta-tests for scripts/check_translation_files.py, the gate that keeps
 # translations/*.yml in the shape Weblate writes (TRANSLATION_SYSTEM.md,
 # "Weblate"). A file in another shape is reflowed wholesale by Weblate's next
-# commit; a wrong locale: field misroutes translation-sync. The plural-collapse
-# rule needs a git base and is covered in
-# tests/python/test_check_translation_files.py.
+# commit; a wrong locale: field misroutes translation-sync; a plural mapping in a
+# locale file is wiped by Weblate's next write of it. The lost-plural rule needs
+# a git base and is covered in tests/python/test_check_translation_files.py.
 
 load helpers
 
@@ -52,14 +52,30 @@ run_gate() {
     contains "locale is 'en'" "$output"
 }
 
-@test "accepts canonical files, blanks, comments and plural mappings" {
+@test "accepts canonical files, blanks, comments and a plural file" {
     printf '%s\n' '# British English.' 'locale: en-GB' 'translations:' \
         "  Cancel: ''" '  Colour: Colour' > "$DIR/en-GB.yml"
+    printf '%s\n' 'locale: ru' 'translations:' "  '%d gates': '%d шлюзов'" > "$DIR/ru.yml"
+    mkdir -p "$DIR/plurals"
     printf '%s\n' 'locale: ru' 'translations:' "  '%d gates':" \
-        "    one: '%d шлюз'" "    few: '%d шлюза'" "    other: '%d шлюзов'" > "$DIR/ru.yml"
+        "    one: '%d шлюз'" "    few: '%d шлюза'" > "$DIR/plurals/ru.yml"
     run_gate
     [ "$status" -eq 0 ]
     [ -z "$output" ]
+}
+
+@test "flags a plural mapping in a locale file, and --fix moves it to the plural file" {
+    printf '%s\n' 'locale: ru' 'translations:' "  '%d gates':" \
+        "    one: '%d шлюз'" "    other: '%d шлюзов'" "  Cancel: Отмена" > "$DIR/ru.yml"
+    run_gate
+    [ "$status" -eq 1 ]
+    contains "'%d gates' is a plural mapping" "$output"
+    run_gate --fix
+    [ "$status" -eq 0 ]
+    grep -qx "  '%d gates': '%d шлюзов'" "$DIR/ru.yml"
+    grep -qx "    one: '%d шлюз'" "$DIR/plurals/ru.yml"
+    run_gate
+    [ "$status" -eq 0 ]
 }
 
 @test "quality-checks runs it when a locale file or the writer changes" {
@@ -67,15 +83,6 @@ run_gate() {
     trigger="$(qc_trigger translation_files)"
     echo translations/de.yml | grep -qE "$trigger"
     echo scripts/translations/yaml_manager.py | grep -qE "$trigger"
+    echo scripts/translations/plural_forms.py | grep -qE "$trigger"
     [[ ! src/main.cpp =~ $trigger ]]
-}
-
-@test "--list-plural-keys names each key some locale writes as a mapping, once" {
-    printf '%s\n' 'locale: ru' 'translations:' "  '%d gates':" \
-        "    one: '%d шлюз'" "    other: '%d шлюзов'" "  Cancel: Отмена" > "$DIR/ru.yml"
-    printf '%s\n' 'locale: fr' 'translations:' "  '%d gates':" \
-        "    one: '%d Gate'" "    other: '%d Gates'" "  Cancel: Annuler" > "$DIR/fr.yml"
-    run "$PY" "$GATE" --dir "$DIR" --list-plural-keys
-    [ "$status" -eq 0 ]
-    [ "$output" = "%d gates" ]
 }

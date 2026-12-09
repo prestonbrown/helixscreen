@@ -93,3 +93,14 @@ plural_fixture() {
     run python3 "$GATE" --src "$d/src" --trans "$d/trans"
     [ "$status" -eq 0 ]
 }
+
+@test "a placeholder-swapped form in the plural file fails" {
+    local d
+    d="$(plural_fixture "  '%d lanes': '%d канала'")"
+    mkdir -p "$d/trans/plurals"
+    printf '%s\n' 'translations:' "  '%d lanes':" "    one: '%d канал'" "    few: '%s канала'" \
+        > "$d/trans/plurals/ru.yml"
+    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"%s канала"* ]]
+}

@@ -79,25 +79,36 @@ translations:
 
 - **Keys are English text** - The translation key is the English version of the string
 - **Singular translations** - Direct string-to-string mapping
-- **Plural translations** - A locale whose count words inflect beyond one/other turns the
-  plural key's value into a dictionary of CLDR categories (see [Plural Rules](#plural-rules))
+- **Plural translations** - A locale file holds every value flat. For a count string that
+  is the `other` form; a locale whose count words inflect beyond that adds its other CLDR
+  categories in `translations/plurals/<locale>.yml` (see [Plural Rules](#plural-rules))
 - **One line per entry** - `key: value` on one line, never folded, in the shape Weblate
   writes (see [Weblate](#weblate)); `make translation-normalize` fixes a file that drifted
 
 ### Example: Russian with Complex Plurals
 
-Russian uses one/few/many categories for whole numbers:
+Russian uses one/few/many categories for whole numbers. The locale file carries the
+`other` form, the plural file the rest:
 
 ```yaml
+# translations/ru.yml
 locale: ru
 translations:
   "1 print": "1 печать"            # the singular key, used for exactly 1
+  "{} prints": "{} печати"         # other: the fallback for any category without a form
+
+# translations/plurals/ru.yml
+locale: ru
+translations:
   "{} prints":
     one: "{} печать"                # 21, 31, 101...
     few: "{} печати"                # 2-4, 22-24...
     many: "{} печатей"              # 0, 5-20, 25-30...
-    other: "{} печати"              # required: the fallback for any missing category
 ```
+
+A mapping written straight into `ru.yml` (`"{} prints": {one: ..., other: ...}`) is what
+`make translation-normalize` splits into the two files; `qc_translation_files` refuses it
+in the locale file, for the reason under [Weblate](#weblate).
 
 ## Regional Variants
 
@@ -166,13 +177,18 @@ instead of in git. Weblate never touches the build: it commits translation chang
 a pull request, and that pull request runs the same Code Quality checks as any other, so the
 format-specifier, coverage, CJK font and locale-file gates still decide what lands.
 
-**Never press "Reset and reapply translations" or "Force synchronization" on this component.**
-Weblate's YAML format has no plural support, so it stores `''` for every plural key, a nested
-`one`/`few`/`many`/`other` mapping in a locale file, and keeps it read-only. A normal Weblate
-commit writes only the units translators edited, so the stored `''` never reaches git. Both of
-those buttons write every unit, read-only ones included, and replace each plural mapping with
-`''`. Pull request #2241 was exactly that. To clear a stuck repository, use plain **Reset**,
-which resets Weblate's copy to main and re-reads main's files.
+**Plural forms stay out of the files Weblate reads.** Weblate's YAML format (translate-toolkit's
+`YAMLFile`) reads a mapping value as one unit per category (`translations->{} prints->one`),
+and its template-driven view ignores units the English file lacks. The string `{} prints`
+itself then has no unit in the locale file, so Weblate shows it untranslated, and any write of
+that string (an edit, a flag or state change, "Reset and reapply translations") adds it as
+`''` in place of the whole mapping. Pull requests #2241 and #2247 were exactly that. So a
+locale file holds only flat strings, a count string's `other` form among them, and the other
+categories live in `translations/plurals/<locale>.yml`, which the file mask
+`translations/*.yml` does not reach (Weblate expands it as a glob, where `*` stops at `/`).
+The generator joins the two (`scripts/translations/plural_forms.py`). Translators edit the
+`other` form on Weblate; `one`/`few`/`many` are edited in git. translate-toolkit's writer, run
+over every locale file with every template unit set, gives each file back byte for byte.
 
 ### How our Weblate component is set up
 
@@ -236,20 +252,18 @@ live component, not from the documentation.
 translate-toolkit flattens nested keys with `->`, so the string for `Cancel` has the ID
 `translations->Cancel`, and the top-level `locale` field shows up as a string of its own
 with the ID `locale` (it is not nested under `translations`).
-Two kinds of string need the `read-only` flag, set on the source string (Weblate's
-"Edit string flags" on the English string, or Bulk edit with a `key:` search):
+One string needs the `read-only` flag, set on the source string (Weblate's
+"Edit string flags" on the English string):
 
 - **`locale`.** Weblate would offer it for translation. A changed value would make
   `make translation-sync` treat that file as the wrong language; `scripts/check_translation_files.py`
   fails one that no longer matches its file name.
-- **Plural keys.** Weblate's YAML format has no plural support. A locale that writes a
-  key as a mapping of CLDR categories (`one:`/`few:`/`many:`/`other:`, see
-  [Plural Rules](#plural-rules)) has no unit matching the flat English source, so Weblate
-  lists the string as untranslated, and translating it there replaces the whole mapping with
-  one flat string. `scripts/check_translation_files.py --list-plural-keys` prints the current
-  set; mark those read-only and edit their plural forms in git. The gate also compares each
-  locale with the branch's fork point and fails a pull request in which a plural mapping
-  became a flat string.
+
+Plural keys need no flag: their locale-file value is a flat `other` form like any other
+string (see [Weblate](#weblate)). `scripts/check_translation_files.py` fails a mapping in a
+locale file, a plural file entry whose key its locale file lacks or that names `other`, and,
+measured against the branch's fork point, a key that is still translated but lost its plural
+forms.
 
 ### The file shape Weblate writes
 
@@ -338,7 +352,7 @@ would not rerun the pull request's checks without a personal token. Decide once 
 Weblate pull request shows its branch; until then the manual step above is the process.
 
 Every other gate runs on the pull request as on any other, with no configuration:
-`qc_translation_files` (shape, `locale:` field, collapsed plurals), `qc_translation_fmt`
+`qc_translation_files` (shape, `locale:` field, plural files), `qc_translation_fmt`
 (format specifiers), `qc_translation_coverage`, `qc_base_locale` and `qc_cjk_fonts` all run
 in the Code Quality workflow on every pull request to `main`. Whether Weblate's own
 serialization stays inside the shape gate was measured, not assumed: a one-value edit
@@ -350,18 +364,14 @@ the table above.
 
 Steps that remain with the maintainer, in order. `scripts/check_weblate_component.py --live`
 also fails on a cleanup add-on, a language the filter hides (`en-GB`) and a read-only string
-count that differs from `locale` plus the plural keys; run it after each step and expect
-only the checkmark.
+count other than one (`locale`); run it after each step and expect only the checkmark.
 
 1. Upload the glossary TBX to the `glossary` component (see [Glossary](#glossary)); it
    holds no strings today. Its description links to `translations/GLOSSARY.md`.
-2. After a plural key is added, set the `read-only` flag on its English unit (`locale` and
-   each key from `scripts/check_translation_files.py --list-plural-keys` carry it today;
-   `--live` compares the counts, not which units).
-3. Put the project URL in the "On Weblate" paragraph of
+2. Put the project URL in the "On Weblate" paragraph of
    [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md#on-weblate) and the README
    when the project is ready to announce.
-4. Merge the first Weblate pull request only after the packs commit above and a green Code
+3. Merge the first Weblate pull request only after the packs commit above and a green Code
    Quality run.
 
 ## Build Pipeline
@@ -615,7 +625,8 @@ fmt::format(fmt::runtime(helix::ui::tr_plural(nullptr, "{} critical issues", n))
    language, when that language's pack carries one;
 3. otherwise `lv_tr(other_key)`.
 
-The generator flattens a YAML plural dictionary into those tags: `other` becomes the plain
+The generator joins each locale file with its plural file (`plural_forms.with_plural_forms()`)
+and flattens every resulting plural dictionary into those tags: `other` becomes the plain
 `other_key` tag, and every other category becomes `<other_key>_<category>` (`"{} prints_few"`).
 A dictionary without `other`, or with a category outside `zero one two few many other`, fails
 generation. Locales with flat strings get no variant tags and keep their one/other behaviour.
@@ -760,9 +771,10 @@ The setup wizard's Appearance & Region step (`src/ui/wizard/ui_wizard_appearance
 | File | Purpose |
 |------|---------|
 | `translations/*.yml` | Source translation files (one per language or regional variant) |
+| `translations/plurals/*.yml`, `scripts/translations/plural_forms.py` | Plural forms other than `other`, kept out of Weblate's file mask |
 | `scripts/translations/locale_variants.py`, `include/core/locale_code.h` | Regional variants: base language, pack merge, coverage inheritance |
 | `translations/GLOSSARY.md` | Canonical per-language renderings of recurring terms (generated) |
-| `scripts/check_translation_files.py` | Locale files in Weblate's shape, `locale:` matching the file name, no collapsed plural entry |
+| `scripts/check_translation_files.py` | Locale files in Weblate's shape, `locale:` matching the file name, no plural mapping in a locale file, plural files that fit their locale file |
 | `scripts/generate_translations.py` | Main pack generator |
 | `scripts/translation_sync.py` | String extraction, sync, and glossary tool |
 | `scripts/translations/` | Support modules for sync tool |
@@ -803,6 +815,7 @@ Print filenames are user text, so they get a second, larger set whatever the UI 
 ### Plural form not working
 
 1. Verify the call site uses `helix::ui::tr_plural()` with the plural key as a literal
-2. Verify the dictionary sits on the plural (`other_key`) entry and has an `other` form
+2. Verify the forms sit under the plural (`other_key`) entry in `translations/plurals/<lang>.yml`
+   and the locale file's value for that key (the `other` form) is not blank
 3. Check the language has a rule in `helix::ui::plural_category()` (`src/core/i18n_plural.cpp`)
 4. Check the regenerated `ui_xml/translations/<lang>.xml` carries the `<key>_<category>` tags

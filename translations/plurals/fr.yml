@@ -1,0 +1,14 @@
+locale: fr
+translations:
+  '%d feeders':
+    one: '%d alimentateur'
+  '%d gates':
+    one: '%d Gate'
+  '%d lanes':
+    one: '%d voie'
+  '%d slots':
+    one: '%d emplacement'
+  '%d toolheads':
+    one: '%d tête d''outil'
+  '%d tools':
+    one: '%d outil'

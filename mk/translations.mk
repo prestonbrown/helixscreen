@@ -12,9 +12,9 @@ TRANS_GEN_DIR := src/generated
 TRANS_XML := ui_xml/translations/translations.xml
 
 # Source files for translations
-TRANS_YAML := $(wildcard translations/*.yml)
+TRANS_YAML := $(wildcard translations/*.yml translations/plurals/*.yml)
 TRANS_SCRIPT := scripts/generate_translations.py
-TRANS_VARIANTS := scripts/translations/locale_variants.py
+TRANS_VARIANTS := scripts/translations/locale_variants.py scripts/translations/plural_forms.py
 
 # HELIX_LANG: optional comma-separated locale whitelist (e.g. "en" or "en,zh")
 # When set, generate_translations.py emits only those locales' packs. Base
@@ -120,8 +120,9 @@ translation-coverage:
 	fi
 
 # Rewrite translations/*.yml into the shape Weblate writes them in, so its next
-# commit touches only the strings a translator changed (TRANSLATION_SYSTEM.md,
-# "Weblate"). qc_translation_files fails a file in any other shape.
+# commit touches only the strings a translator changed, and move any plural
+# mapping into translations/plurals/ (TRANSLATION_SYSTEM.md, "Weblate").
+# qc_translation_files fails a file in any other shape.
 .PHONY: translation-normalize
 translation-normalize:
 	$(ECHO) "$(CYAN)Normalizing locale files to Weblate's YAML shape...$(RESET)"

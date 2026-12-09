@@ -37,8 +37,7 @@
     }
   ],
   "read_only_units": {
-    "locale_unit": "locale",
-    "plural_keys_command": ".venv/bin/python scripts/check_translation_files.py --list-plural-keys"
+    "locale_unit": "locale"
   },
   "live_snapshot": {
     "_read": "2026-12-01, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/, .../languages/ and .../statistics/",

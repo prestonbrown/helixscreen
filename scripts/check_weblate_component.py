@@ -16,6 +16,7 @@ component is a finding).
 
 import argparse
 import fnmatch
+import glob
 import json
 import re
 import sys
@@ -23,6 +24,10 @@ import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from translations.plural_forms import plural_dir  # noqa: E402
+
 COMPONENT = Path("translations/weblate/component.json")
 DOC = Path("docs/devel/TRANSLATION_SYSTEM.md")
 API = "https://hosted.weblate.org/api"
@@ -59,6 +64,12 @@ def check(root: Path) -> list:
     matched = [n for n in locales if fnmatch.fnmatch(f"translations/{n}", mask)]
     if matched != locales:
         messages.append(f"filemask {mask!r} misses {sorted(set(locales) - set(matched))}")
+    # Weblate expands the mask as a glob, where '*' stops at '/'.
+    reached = sorted(set(glob.glob(mask, root_dir=root)) & {
+        p.relative_to(root).as_posix() for p in plural_dir(root / "translations").glob("*.yml")})
+    if reached:
+        messages.append(f"filemask {mask!r} reaches the plural files {reached}; Weblate "
+                        f"would offer each as a language")
     if not (root / cfg["template"]).is_file():
         messages.append(f"template {cfg['template']!r} does not exist")
     if cfg["template"] not in [f"translations/{n}" for n in locales]:
@@ -111,7 +122,9 @@ def drift(wanted: dict, live: dict) -> list:
 
 def live_extras(root: Path, cfg: dict, live: dict, languages: list, statistics: list) -> list:
     """Findings the component object alone cannot show: add-ons, the language list, and
-    the read-only flags (the statistics count read-only units per language)."""
+    the read-only flags (the statistics count read-only units per language). Only
+    `locale` is read-only: a count string's locale-file value is its plain `other`
+    form, which translators may edit, and its other forms are not in Weblate's files."""
     messages = []
     for addon in live.get("addons") or []:
         name = addon.get("name") if isinstance(addon, dict) else addon
@@ -125,14 +138,12 @@ def live_extras(root: Path, cfg: dict, live: dict, languages: list, statistics: 
             messages.append(f"live project lists {language['code']}, which language_regex hides; "
                             f"remove it from the project's languages")
 
-    from check_translation_files import plural_keys
-
-    want = len(plural_keys(sorted((root / "translations").glob("*.yml")))) + 1  # + the locale unit
+    want = 1  # the `locale` unit
     template = Path(cfg["template"]).stem
     for row in statistics:
         if row["code"] != template and row["readonly"] != want:
             messages.append(f"live {row['code']} has {row['readonly']} read-only strings, "
-                            f"the repository needs {want} (`locale` and each plural key)")
+                            f"the repository needs {want} (`locale` only)")
     return messages
 
 

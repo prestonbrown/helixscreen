@@ -85,6 +85,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `translation_sync.py` | Sync keys (XML/C++ → YAML); also `coverage`, `obsolete`, `glossary` (`--tbx` for Weblate) subcommands |
 | `translations/cjk_filename_fonts.py` | CJK glyphs and pixel sizes a print filename can need, for the filename font bins |
 | `translations/locale_variants.py` | Regional variants (`en-GB`): base language, the merged pack, inherited coverage |
+| `translations/plural_forms.py` | `translations/plurals/<locale>.yml`: the plural forms beside each locale file's `other` form, out of Weblate's reach |
 | `translations/yaml_manager.py` | Edits locale YAMLs by line splice, never a re-dump; refuses duplicate keys |
 | `translations/` | Python package: extractor, YAML manager, coverage, glossary, CLI |
 
@@ -130,7 +131,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `doc_anchors.py` | Resolves `path#scope` doc citations to today's line; `--check` itself always exits 0. Gated as `qc_doc_anchors`: strict, over the docs a change touches (staged at commit, changed since the fork point otherwise); `make check-doc-anchors` sweeps the whole tree |
 | `check_translation_format_specifiers.py` | Fail on translated format strings whose placeholders differ from English |
 | `check_translation_packs_fresh.py` | Fail if the packs in the index are not what the index's `translations/*.yml` generates (`make translations`); also run by `pre-merge-commit` |
-| `check_translation_files.py` | Locale files in Weblate's shape (`--fix`), `locale:` matching the file name, no plural mapping collapsed. Also `tests/python/test_check_translation_files.py` |
+| `check_translation_files.py` | Locale files in Weblate's shape (`--fix`), `locale:` matching the file name, plural forms only in `translations/plurals/` (`--fix` moves them). Also `tests/python/test_check_translation_files.py` |
 | `check_weblate_component.py` | `translations/weblate/component.json` matches the locale files and TRANSLATION_SYSTEM.md; `--live` lists where the hosted component differs. Tests in `tests/python/test_check_weblate_component.py` |
 | `check_cjk_font_staleness.sh` + `check_cjk_font_coverage.py` | Fail if the runtime CJK fonts miss a codepoint translations or filenames need |
 | `check_update_queue_leaks.py` | Ratchet on cross-test UpdateQueue leaks vs a baseline |

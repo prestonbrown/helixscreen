@@ -53,7 +53,8 @@ def needed_codepoints(root: Path, paths: list[str] | None = None) -> list[int]:
             chars.update(re.findall(pattern, content))
 
     if paths is None:
-        for path in sorted(glob.glob(str(root / 'translations' / '*.yml'))):
+        for path in sorted(glob.glob(str(root / 'translations' / '*.yml'))
+                           + glob.glob(str(root / 'translations' / 'plurals' / '*.yml'))):
             extract(Path(path).read_text(encoding='utf-8'))
 
     for pattern in paths if paths is not None else SOURCE_GLOBS:

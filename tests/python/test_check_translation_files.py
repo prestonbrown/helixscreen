@@ -22,6 +22,11 @@ sys.path.insert(0, str(SCRIPTS))
 pytest.importorskip("ruamel.yaml")
 
 import check_translation_files as gate  # noqa: E402
+from translations.plural_forms import (  # noqa: E402
+    load_plural_forms,
+    plural_file,
+    with_plural_forms,
+)
 from translations.yaml_manager import (  # noqa: E402
     canonical_text,
     merge_new_keys_with_sources,
@@ -89,24 +94,82 @@ def test_matches_translate_toolkit_with_weblates_parameters():
     assert out.getvalue().decode("utf-8") == canonical_text(folded)
 
 
-def test_collapsed_plural_is_reported_and_others_are_not():
-    base = {
-        "%d gates": {"one": "%d Gate", "other": "%d Gates"},
-        "%d lanes": {"one": "%d voie", "other": "%d voies"},
-        "Cancel": "Annuler",
-    }
-    head = {
-        "%d gates": "%d Gates",                                   # collapsed
-        "%d lanes": {"one": "%d voie", "few": "x", "other": "y"},  # still a mapping
-        "Cancel": "Abandonner",                                    # flat stays flat
-    }
-    assert gate.collapsed_plurals(base, head) == ["%d gates"]
+RU_MAPPING = dedent("""\
+    locale: ru
+    translations:
+      '%d gates':
+        one: '%d шлюз'
+        few: '%d шлюза'
+        many: '%d шлюзов'
+        other: '%d шлюза'
+      Cancel: Отмена
+""")
 
 
-def test_removed_plural_key_is_not_a_collapse():
-    assert gate.collapsed_plurals({"%d gates": {"other": "x"}}, {}) == []
+def test_a_mapping_in_a_locale_file_is_reported(tmp_path):
+    ru = tmp_path / "ru.yml"
+    ru.write_text(RU_MAPPING, encoding="utf-8")
+    messages = gate.plural_mappings([ru])
+    assert len(messages) == 1 and "'%d gates'" in messages[0]
 
 
+def test_fix_moves_the_mapping_to_the_plural_file_and_keeps_other(tmp_path):
+    ru = tmp_path / "ru.yml"
+    ru.write_text(RU_MAPPING, encoding="utf-8")
+    gate.split_plural_files([ru])
+    assert ru.read_text(encoding="utf-8") == dedent("""\
+        locale: ru
+        translations:
+          '%d gates': '%d шлюза'
+          Cancel: Отмена
+    """)
+    assert plural_file(tmp_path, "ru").read_text(encoding="utf-8") == dedent("""\
+        locale: ru
+        translations:
+          '%d gates':
+            one: '%d шлюз'
+            few: '%d шлюза'
+            many: '%d шлюзов'
+    """)
+    assert gate.plural_mappings([ru]) == []
+    assert gate.check_plural_files([ru], [plural_file(tmp_path, "ru")]) == []
+    merged = with_plural_forms({"%d gates": "%d шлюза"}, load_plural_forms(tmp_path, "ru"))
+    assert merged["%d gates"] == {"one": "%d шлюз", "few": "%d шлюза",
+                                  "many": "%d шлюзов", "other": "%d шлюза"}
+
+
+def test_a_plural_file_must_fit_its_locale_file(tmp_path):
+    ru = tmp_path / "ru.yml"
+    ru.write_text("locale: ru\ntranslations:\n  '%d gates': x\n  '%d lanes': y\n  '%d tools': z\n")
+    side = plural_file(tmp_path, "ru")
+    side.parent.mkdir()
+    side.write_text(dedent("""\
+        locale: ru
+        translations:
+          '%d gates':
+            other: a
+          '%d lanes':
+            dual: b
+          '%d tools':
+            one: c
+          '%d slots':
+            one: d
+    """))
+    orphan = plural_file(tmp_path, "pl")
+    orphan.write_text("locale: pl\ntranslations: {}\n")
+    found = gate.check_plural_files([ru], [orphan, side])
+    assert len(found) == 4
+    assert any("pl.yml" in m and "there is no" in m for m in found)
+    assert any("'%d gates'" in m and "'other'" in m for m in found)
+    assert any("'%d lanes'" in m and "dual" in m for m in found)
+    assert any("'%d slots'" in m and "not a key" in m for m in found)
+
+
+def test_lost_plurals_names_a_key_that_kept_its_text_but_lost_its_forms():
+    base = {"%d gates": {"one": "a"}, "%d lanes": {"one": "b"}, "%d tools": {"one": "c"}}
+    forms = {"%d lanes": {"one": "b"}}
+    translations = {"%d gates": "x", "%d lanes": "y"}   # %d tools was removed
+    assert gate.lost_plurals(base, forms, translations) == ["%d gates"]
 def test_locale_field_must_match_file_name(tmp_path):
     good = tmp_path / "fr.yml"
     good.write_text("locale: fr\ntranslations: {}\n")
@@ -139,7 +202,10 @@ def test_plural_check_reads_the_base_commit(tmp_path):
     _git(tmp_path, "commit", "-q", "-m", "base")
     assert gate.check_plurals([fr], tmp_path, "HEAD") == []
 
-    fr.write_text("locale: fr\ntranslations:\n  '%d gates': '%d Gates (weblate)'\n")
+    gate.split_plural_files([fr])
+    assert gate.check_plurals([fr], tmp_path, "HEAD") == []
+
+    plural_file(d, "fr").unlink()
     messages = gate.check_plurals([fr], tmp_path, "HEAD")
     assert len(messages) == 1 and "'%d gates'" in messages[0]
 
