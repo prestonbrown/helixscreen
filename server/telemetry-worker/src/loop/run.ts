@@ -16,6 +16,7 @@ import { runRelease, type ReleaseRunResult, type ReleaseSource } from './release
 import { alertDue, loadState, saveState, type LoopState } from './state'
 import { isoWeek, previousIsoWeek } from './week'
 import type { UsageDigest } from '../usage'
+import { loadDailyInputs, saveDailyInputs, type DailyInputs } from './daily_inputs'
 
 export interface LoopDeps {
   health(): Promise<HealthPayload>
@@ -67,30 +68,62 @@ function warn(what: string, err: unknown): void {
 }
 
 /** The released versions, or null (every version counts) with the reason in `skipped` when they could not be read. */
-async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<ReleasedVersions> {
-  if (!deps.releasedVersions) return null
+async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<{ released: ReleasedVersions; ok: boolean }> {
+  if (!deps.releasedVersions) return { released: null, ok: false }
   try {
-    return await deps.releasedVersions()
+    return { released: await deps.releasedVersions(), ok: true }
   } catch (err) {
     warn('release tags failed', err)
     skipped.push(`releases: ${message(err)}; findings count every version`)
-    return null
+    return { released: null, ok: false }
   }
 }
 
 /** The release comparisons, or none with the reason in `skipped` when they could not be read. */
-async function comparisonsOf(deps: LoopDeps, skipped: string[]): Promise<ReleaseComparison[]> {
+async function comparisonsOf(deps: LoopDeps, skipped: string[]): Promise<{ comparisons: ReleaseComparison[]; ok: boolean }> {
   const source = deps.releases
-  if (!source) return []
+  if (!source) return { comparisons: [], ok: true }
   try {
     const index = await source.index()
-    if (!index) return []
+    if (!index) return { comparisons: [], ok: true }
     const out = await Promise.all(releasesToCheck(index).map((r) => source.compare(r)))
-    return out.filter((c): c is ReleaseComparison => c !== null)
+    return { comparisons: out.filter((c): c is ReleaseComparison => c !== null), ok: true }
   } catch (err) {
     warn('release comparisons failed', err)
     skipped.push(`release comparisons: ${message(err)}`)
-    return []
+    return { comparisons: [], ok: false }
+  }
+}
+
+interface Inputs {
+  health: HealthPayload
+  groups: UpdateFailureGroup[]
+  released: ReleasedVersions
+  comparisons: ReleaseComparison[]
+}
+
+/**
+ * What a run judges: the Health payload, update failure groups, release tags and release
+ * comparisons. Parts the daily run stored for today come from `cached`; the rest are read.
+ * Returns the parts read without error, for the daily run to store.
+ */
+async function readInputs(deps: LoopDeps, skipped: string[], cached: DailyInputs | null): Promise<{ inputs: Inputs; fresh: DailyInputs }> {
+  const today = deps.now.toISOString().slice(0, 10)
+  const [health, groups, tags, compared] = await Promise.all([
+    cached ? cached.health : deps.health(),
+    cached ? cached.update_groups : deps.updateGroups(),
+    cached?.released ? { released: new Set(cached.released), ok: true } : releasedOf(deps, skipped),
+    cached?.comparisons ? { comparisons: cached.comparisons, ok: true } : comparisonsOf(deps, skipped),
+  ])
+  return {
+    inputs: { health, groups, released: tags.released, comparisons: compared.comparisons },
+    fresh: {
+      date: today,
+      health,
+      update_groups: groups,
+      ...(tags.ok && tags.released ? { released: [...tags.released] } : {}),
+      ...(compared.ok ? { comparisons: compared.comparisons } : {}),
+    },
   }
 }
 
@@ -138,9 +171,17 @@ async function runDaily(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const today = deps.now.toISOString().slice(0, 10)
   const state = await loadState(deps.store)
   const skipped: string[] = []
-  const released = await releasedOf(deps, skipped)
-  const findings = findingsFromHealth(await deps.health(), await deps.updateGroups(), isoWeek(deps.now), released, await comparisonsOf(deps, skipped))
+  const { inputs, fresh } = await readInputs(deps, skipped, null)
+  const findings = findingsFromHealth(inputs.health, inputs.groups, isoWeek(deps.now), inputs.released, inputs.comparisons)
   const result: LoopResult = { mode: 'daily', findings, alertsSent: [], issues: [], skipped }
+  if (!dryRun) {
+    try {
+      await saveDailyInputs(deps.store, fresh)
+    } catch (err) {
+      warn('daily inputs save failed', err)
+      skipped.push(`daily inputs: ${message(err)}`)
+    }
+  }
 
   const due = findings.filter((f) => f.actions.includes('alert') && alertDue(state, f.fingerprint, today))
   if (!due.length) return result
@@ -176,10 +217,9 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
 
   const state = await loadState(deps.store)
   const skipped: string[] = []
-  const released = await releasedOf(deps, skipped)
-  const health = await deps.health()
-  const releases = await comparisonsOf(deps, skipped)
-  const findings = findingsFromHealth(health, await deps.updateGroups(), week, released, releases)
+  const { inputs } = await readInputs(deps, skipped, await loadDailyInputs(deps.store, deps.now.toISOString().slice(0, 10)))
+  const { health, comparisons: releases } = inputs
+  const findings = findingsFromHealth(health, inputs.groups, week, inputs.released, releases)
   const usage = await usageOf(deps, skipped)
   const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage }
   if (deps.tracker) {

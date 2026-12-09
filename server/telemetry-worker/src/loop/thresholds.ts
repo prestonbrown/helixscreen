@@ -30,6 +30,12 @@ export const ALERT_REPEAT_DAYS = 30
 
 /** Days the weekly usage digest covers, compared with the same length before. */
 export const USAGE_DIGEST_DAYS = 7
+
+/**
+ * Subrequests the Monday weekly run may send when the daily run stored its reads that day,
+ * leaving room under SUBREQUESTS_PER_INVOCATION for the signals still to come.
+ */
+export const WEEKLY_SUBREQUEST_CEILING = 35
 /** A main_loop_hang with less host memory than this (MB available) is the host running out, not the app blocking. */
 export const HANG_HOST_MEMORY_LOW_MB = 64
 /**

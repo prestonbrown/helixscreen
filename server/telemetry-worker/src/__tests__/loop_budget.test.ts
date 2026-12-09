@@ -6,7 +6,8 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
-import { SUBREQUESTS_PER_INVOCATION } from '../loop/thresholds'
+import { SUBREQUESTS_PER_INVOCATION, WEEKLY_SUBREQUEST_CEILING } from '../loop/thresholds'
+import { LOOP_CRON, WEEKLY_LOOP_CRON } from '../index'
 
 vi.mock('../queries', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>
@@ -138,12 +139,12 @@ function wranglerCrons(): string[] {
 }
 
 /** Runs one cron's invocation to completion and returns the subrequests it sent. */
-async function subrequestsOf(cron: string): Promise<number> {
+async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   mockExecuteQuery.mockClear()
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => outsideWorld(input, init))
   const waits: Promise<unknown>[] = []
   const ctx = { waitUntil: (p: Promise<unknown>) => void waits.push(p), passThroughOnException() {} }
-  await worker.scheduled({ cron, scheduledTime: MONDAY.getTime(), noRetry() {} } as never, env() as never, ctx as never)
+  await worker.scheduled({ cron, scheduledTime: MONDAY.getTime(), noRetry() {} } as never, bindings as never, ctx as never)
   await Promise.allSettled(waits)
   const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
   const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
@@ -169,5 +170,12 @@ describe('loop subrequest budget', () => {
       const sent = await subrequestsOf(cron)
       expect(sent, `cron "${cron}" sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
     }
+  })
+
+  it('keeps the weekly run under its own ceiling on a Monday the daily run already read', async () => {
+    const bindings = env()
+    await subrequestsOf(LOOP_CRON, bindings)
+    const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
+    expect(sent, `weekly run sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_SUBREQUEST_CEILING)
   })
 })

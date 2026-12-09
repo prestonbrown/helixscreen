@@ -304,6 +304,67 @@ describe('runLoop weekly', () => {
   })
 })
 
+describe('the weekly run reuses what the daily run read that day', () => {
+  const counting = (over: Partial<LoopDeps> = {}) => {
+    const calls = { health: 0, groups: 0, tags: 0, compare: 0 }
+    const r = rig({
+      health: async () => (calls.health++, health()),
+      updateGroups: async () => (calls.groups++, []),
+      releasedVersions: async () => (calls.tags++, new Set(['1.0.4'])),
+      releases: {
+        index: async () => ({ generated_at: '2026-10-19T02:10:00Z', releases: [{ version: '1.0.4', published_at: '2026-10-10T00:00:00Z', prerelease: false }] }),
+        compare: async () => (calls.compare++, null),
+      },
+      ...over,
+    })
+    return { r, calls }
+  }
+  const HOUR_LATER = new Date(MONDAY.getTime() + 3_600_000)
+
+  it('reads nothing the daily run stored for today', async () => {
+    const { r, calls } = counting()
+    await runLoop('daily', r.deps, false)
+    const after = { ...calls }
+    const weekly = await runLoop('weekly', { ...r.deps, now: HOUR_LATER }, false)
+    expect(calls).toEqual(after)
+    expect(weekly.findings.length).toBeGreaterThan(0)
+    expect(storedReport(r.store).health).toEqual(health())
+  })
+
+  it('reads everything afresh when the stored reads are from another day', async () => {
+    const { r, calls } = counting()
+    await runLoop('daily', { ...r.deps, now: new Date('2026-10-18T13:00:00Z') }, false)
+    const after = { ...calls }
+    await runLoop('weekly', r.deps, false)
+    expect(calls).toEqual({ health: after.health + 1, groups: after.groups + 1, tags: after.tags + 1, compare: after.compare + 1 })
+  })
+
+  it('reads again a part the daily run could not read', async () => {
+    const { r, calls } = counting({ releasedVersions: async () => Promise.reject(new Error('GitHub 502')) })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await runLoop('daily', r.deps, false)
+    let tagReads = 0
+    await runLoop('weekly', { ...r.deps, now: HOUR_LATER, releasedVersions: async () => (tagReads++, new Set(['1.0.4'])) }, false)
+    expect(tagReads).toBe(1)
+    expect(calls.health).toBe(1)
+  })
+
+  it('reads the comparisons again when the daily run could not', async () => {
+    const { r, calls } = counting()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const index = r.deps.releases!.index
+    await runLoop('daily', { ...r.deps, releases: { index, compare: async () => { throw new Error('ae down') } } }, false)
+    await runLoop('weekly', { ...r.deps, now: HOUR_LATER }, false)
+    expect(calls.compare).toBe(1)
+  })
+
+  it('stores nothing from a dry daily run', async () => {
+    const { r } = counting()
+    await runLoop('daily', r.deps, true)
+    expect(r.store.puts()).toEqual([])
+  })
+})
+
 describe('loopDeps', () => {
   const config = { accountId: 'a', apiToken: 't' }
   const base = { TELEMETRY_BUCKET: {} as R2Bucket, CLOUDFLARE_ACCOUNT_ID: 'a' }
