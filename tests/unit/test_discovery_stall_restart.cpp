@@ -12,6 +12,7 @@
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <chrono>
 #include <map>
@@ -25,9 +26,9 @@ namespace {
 
 /// Runs the real discovery sequence, and keeps printer.info unanswered while `hold`
 /// is set; every other method goes to the mock as usual.
-class StallingDiscoveryClient : public MoonrakerClientMock {
+class StallingDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     RequestId
     send_jsonrpc(const std::string& method, const json& params,
@@ -74,7 +75,7 @@ class DiscoveryStallFixture : public LVGLTestFixture {
         return MoonrakerClientTestAccess::discovery_stall_limit(client_);
     }
 
-    StallingDiscoveryClient client_;
+    helix::testing::ShutdownFirst<StallingDiscoveryClient> client_;
     int completions_ = 0;
 };
 

@@ -26,6 +26,7 @@
 #include "notice.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <chrono>
@@ -95,17 +96,12 @@ json option(const std::string& value, bool autosave = false) {
 
 /// Answers the plugin's config endpoints from test-controlled replies and
 /// records every call; everything else goes to the stock mock.
-class ConfigPluginMockClient : public MoonrakerClientMock {
+class ConfigPluginMockClient : public helix::testing::MockClientSubclass {
   public:
     // The mock's FIRMWARE_RESTART takes 3s of simulated time to reach READY;
     // at this speed the health monitor sees it in a few milliseconds.
     ConfigPluginMockClient() {
         set_simulation_speedup(1000.0);
-    }
-    // The base destructor joins the mock's restart thread, and that thread calls
-    // this object's virtuals: stop it while this part of the object still exists.
-    ~ConfigPluginMockClient() override {
-        impl().shutdown();
     }
 
     json config_reply;
@@ -446,7 +442,7 @@ const std::string kShaperRoot =
 TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit writes through the plugin when it is ready",
                  "[plugin_config_edit][config][editor]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -488,7 +484,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_multi_edit keeps the file API when the p
     const PluginFeatureState state_under_test =
         GENERATE(PluginFeatureState::Absent, PluginFeatureState::Disabled);
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -529,7 +525,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const bool multi = GENERATE(true, false);
     CAPTURE(route, multi);
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -588,7 +584,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -639,7 +635,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
         set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, &count_expected_restart);
 
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     const std::string backup = config_backup_path("printer.cfg");
     // The editor's own backup of printer.cfg is in the config root, as restore_backups() finds it.
@@ -696,7 +692,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
         set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, &count_expected_restart);
 
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -726,7 +722,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[plugin_config_edit][config][editor]") {
     const bool fail_read = GENERATE(false, true);
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -752,7 +748,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "plugin path restores the plugin's backups when Klipper comes back in error",
                  "[plugin_config_edit][config][editor]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kShaperRoot}});
     // Moonraker stays connected; Klippy refuses the new config (#2157).
@@ -859,7 +855,7 @@ TEST_CASE("settings_hold compares what configfile.settings reports",
 TEST_CASE_METHOD(LVGLTestFixture, "an expected setting the restart did not take reverts the edit",
                  "[plugin_config_edit][config][editor][restart_watch]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files(
         {{"printer.cfg", kExtruderRoot}, {"machine.cfg", "[extruder]\ncontrol: pid\n"}});
@@ -893,7 +889,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "an expected setting the restart did not take 
 TEST_CASE_METHOD(LVGLTestFixture, "a PID to MPC migration calibrates only on a confirmed MPC",
                  "[plugin_config_edit][config][pid][restart_watch]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files(
         {{"printer.cfg", kExtruderRoot}, {"machine.cfg", "[extruder]\ncontrol: pid\n"}});
@@ -1019,7 +1015,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a PID to MPC migration calibrates only on a c
 TEST_CASE_METHOD(LVGLTestFixture, "safe_edit_value takes the plugin path when it is ready",
                  "[plugin_config_edit][config][editor]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", "[probe]\nz_offset: 1.2\n"}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);
@@ -1127,7 +1123,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "file API writes a SAVE_CONFIG-only option into printer.cfg behind a backup",
                  "[plugin_config_edit][config][editor]") {
     PrinterState state;
-    ConfigPluginMockClient client;
+    helix::testing::ShutdownFirst<ConfigPluginMockClient> client;
     MoonrakerAPIMock api(client, state);
     api.set_config_files({{"printer.cfg", kRootWithAutosave}, {"shaper.cfg", kShaperInclude}});
     MoonrakerClientTestAccess::force_connection_state(client, ConnectionState::CONNECTED);

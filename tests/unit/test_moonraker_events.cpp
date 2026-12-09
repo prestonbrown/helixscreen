@@ -29,6 +29,7 @@
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "rpc_error_policy.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -56,9 +57,9 @@ using namespace helix;
  * drive MoonrakerClient::on_ws_open() / on_ws_message() directly, so the
  * emission decisions under test are production's, not the test helper's.
  */
-class TestableMoonrakerClient : public MoonrakerClientMock {
+class TestableMoonrakerClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void test_emit_event(MoonrakerEventType type, const std::string& message, bool is_error = false,
                          const std::string& details = "") {
@@ -76,7 +77,7 @@ class TestableMoonrakerClient : public MoonrakerClientMock {
 class EventTestFixture : public LVGLTestFixture {
   public:
     EventTestFixture()
-        : client_(std::make_unique<TestableMoonrakerClient>(
+        : client_(std::make_unique<helix::testing::ShutdownFirst<TestableMoonrakerClient>>(
               MoonrakerClientMock::PrinterType::VORON_24)) {
         // The real notify_klippy_* handlers write PrinterState's klippy subject
         // through UpdateQueue. LVGLTestFixture owns that queue's lifecycle and

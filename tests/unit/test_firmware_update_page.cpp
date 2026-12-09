@@ -16,6 +16,7 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <filesystem>
@@ -35,9 +36,9 @@ namespace {
 
 /// Answers print_stats queries with a chosen state, now or when released, and
 /// serves everything else through the mock's real handlers.
-class PrintStateClient : public MoonrakerClientMock {
+class PrintStateClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     helix::RequestId send_jsonrpc(
         const std::string& method, const json& params,
@@ -81,7 +82,8 @@ class PrintStateClient : public MoonrakerClientMock {
 
 struct PageFx : LVGLUITestFixture {
     ScopedEnv flag{"HELIX_FWUPDATE_UNVERIFIED_APPLY", "1"};
-    PrintStateClient client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<PrintStateClient> client{
+        MoonrakerClientMock::PrinterType::VORON_24};
     helix::IMoonrakerClient* previous_client = nullptr;
     std::filesystem::path usb;
     std::atomic<int> launches{0};

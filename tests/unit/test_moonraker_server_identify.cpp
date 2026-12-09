@@ -12,6 +12,7 @@
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/moonraker_discovery_sequence.h"
 #include "../helix_test_fixture.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <chrono>
@@ -117,9 +118,9 @@ namespace {
 /// Counts server.connection.identify sends while still serving them through the
 /// mock's real handler registry, so the response the discovery sequence parses is
 /// the same one every other test sees.
-class IdentifyCountingClient : public MoonrakerClientMock {
+class IdentifyCountingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     helix::RequestId send_jsonrpc(
         const std::string& method, const json& params,
@@ -146,7 +147,8 @@ TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClient identification state trackin
     // start() is the only code that ever sets identified_, and its short-circuit
     // is the reason the flag exists: re-identifying an already-identified
     // connection makes Moonraker answer "Connection already identified".
-    IdentifyCountingClient mock(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<IdentifyCountingClient> mock(
+        MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerDiscoverySequence discovery(mock);
 
     SECTION("is_identified starts false before any identify round-trip") {

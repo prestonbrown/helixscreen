@@ -5,6 +5,7 @@
 
 #include "helix_shared_callback.h"
 #include "json_fwd.h"
+#include "mock_client_subclass.h"
 #include "moonraker_client_mock.h"
 
 #include <functional>
@@ -14,9 +15,9 @@
 /// The stock mock answers printer.objects.query configfile from a hard-coded
 /// config; this one answers that query from test-controlled sections and
 /// delegates everything else (gcode recording, discovery) to the stock mock.
-class ConfigfileMockClient : public MoonrakerClientMock {
+class ConfigfileMockClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     /// Sections returned for a configfile query. Empty object = silent
     /// configfile (no max_temp anywhere).

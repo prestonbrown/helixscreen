@@ -20,6 +20,7 @@
 #include "accel_sensor_types.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <spdlog/spdlog.h>
 
@@ -259,9 +260,9 @@ namespace {
 /// Runs the REAL discovery sequence: MoonrakerClientMock overrides
 /// discover_printer() with a shortcut, so the base implementation is called
 /// directly while send_jsonrpc() still dispatches through the mock.
-class AccelDiscoveryClient : public MoonrakerClientMock {
+class AccelDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void discover_printer_real() {
         MoonrakerClient::discover_printer([]() {}, [](const std::string&) {});
@@ -272,7 +273,8 @@ class AccelDiscoveryClient : public MoonrakerClientMock {
 
 TEST_CASE("Discovery sequence's configfile arm records accelerometer sections", "[sensors][1262]") {
     LVGLTestFixture fixture;
-    AccelDiscoveryClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<AccelDiscoveryClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     client.discover_printer_real();

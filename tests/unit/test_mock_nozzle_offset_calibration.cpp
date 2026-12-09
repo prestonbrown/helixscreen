@@ -25,6 +25,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,8 +39,8 @@ using namespace helix::snapmaker::nozzle_offset;
 namespace {
 
 /// The mock, plus every JSON-RPC method sent through it.
-struct RecordingClient : public MoonrakerClientMock {
-    using MoonrakerClientMock::MoonrakerClientMock;
+struct RecordingClient : public helix::testing::MockClientSubclass {
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<std::string> methods;
 
@@ -62,7 +63,8 @@ struct RecordingClient : public MoonrakerClientMock {
 struct NozzleCalFixture : public LVGLTestFixture {
     helix::ScopedEnv plate_env{"HELIX_MOCK_NOZZLE_CAL_PLATE_REFUSE"};
     helix::ScopedEnv fail_env{"HELIX_MOCK_NOZZLE_CAL_FAIL"};
-    RecordingClient client{MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
     int asked = 0;
     Runner runner{Runner::Hooks{
         [this](const std::string& gcode, uint32_t timeout_ms, Runner::Completion done) {
@@ -316,7 +318,8 @@ TEST_CASE_METHOD(NozzleCalFixture, "mock: a pending exit belongs to the printer 
     REQUIRE(asked == 1);
     mark_exit_pending();
 
-    RecordingClient other{MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
+    helix::testing::ShutdownFirst<RecordingClient> other{
+        MoonrakerClientMock::PrinterType::SNAPMAKER_U1, 100.0};
     other.connect("ws://printer-b/websocket", [] {}, [] {});
     other.send_jsonrpc(
         "printer.gcode.script", json{{"script", "EXTRUDER_OFFSET_ACTION_PRESTART"}},

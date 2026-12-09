@@ -78,6 +78,7 @@ tests ams_state_published
 tests app_skip_require_app
 tests fork_assertions
 tests section_returns
+tests mock_client_subclasses
 tests bats_real_tree_make
 ui chamber_target_binding
 ui zoffset_save_rule
@@ -1835,6 +1836,28 @@ lint_section_returns() {
     echo "return inside a SECTION hides its later sibling SECTIONs (they never run):"
     printf '%s\n' "$offenders"
     echo "Move the rest of the case into a sibling SECTION instead of returning."
+    return 1
+}
+
+# The mock's threads call a test client's overrides until MoonrakerClientMock's
+# destructor joins them, which runs after the subclass's part of the object is
+# gone (prestonbrown/helixscreen#2299). A test client derives from
+# helix::testing::MockClientSubclass instead, which only ShutdownFirst<> can
+# construct (tests/test_helpers/mock_client_subclass.h). Prints file:line:text of
+# each class deriving from MoonrakerClientMock directly, the helper aside.
+mock_client_direct_subclasses() {
+    grep -rnE --include='*.cpp' --include='*.h' \
+        '(public|protected|private)[[:space:]]+(::)?MoonrakerClientMock([^_[:alnum:]:]|$)' "$@" 2>/dev/null |
+        grep -v '^[^:]*mock_client_subclass\.h:' || true
+}
+
+lint_mock_client_subclasses() {
+    local offenders
+    offenders=$(mock_client_direct_subclasses tests)
+    [ -z "$offenders" ] && return 0
+    echo "Test clients deriving from MoonrakerClientMock directly (destroyed while the mock's threads call them):"
+    printf '%s\n' "$offenders"
+    echo "Derive from helix::testing::MockClientSubclass and construct it as ShutdownFirst<YourClient>."
     return 1
 }
 

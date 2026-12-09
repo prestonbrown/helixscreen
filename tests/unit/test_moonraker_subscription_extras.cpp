@@ -13,6 +13,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <atomic>
@@ -30,9 +31,9 @@ namespace {
 /// Records every subscribe and fails or holds one the way the request tracker
 /// delivers it: a refusal, a timeout and a lost connection all arrive through the
 /// error callback, never the success callback.
-class RecordingClient : public MoonrakerClientMock {
+class RecordingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
 
     helix::RequestId
@@ -109,7 +110,8 @@ struct ProviderValue {
 
 /// The objects map the app subscribes with no provider at all.
 json app_only_subscription() {
-    RecordingClient plain(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> plain(
+        MoonrakerClientMock::PrinterType::VORON_24);
     plain.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     REQUIRE(plain.discover_real());
     REQUIRE(plain.subscribes.size() == 1);
@@ -130,7 +132,8 @@ TEST_CASE("extras ride the first subscription", "[moonraker][subscription]") {
 
     ProviderValue pv;
     pv.set({{"temperature_sensor spark", nullptr}});
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
 
     REQUIRE(client.subscribes.size() == 1);
@@ -150,7 +153,8 @@ TEST_CASE("refresh adds and removes plugin objects without dropping app objects"
     const json app = app_only_subscription();
 
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
     REQUIRE(client.subscribes.size() == 1);
     CHECK(client.subscribes[0] == app); // an empty provider sends exactly the app objects
@@ -176,7 +180,8 @@ TEST_CASE("refresh before the first subscription completes sends nothing",
     LVGLTestFixture fixture;
     ProviderValue pv;
     pv.set({{"temperature_sensor spark", nullptr}});
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     with_provider(client, pv);
     client.refresh_subscription();
     CHECK(client.subscribes.empty());
@@ -185,7 +190,8 @@ TEST_CASE("refresh before the first subscription completes sends nothing",
 TEST_CASE("reconnect includes the extras", "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
 
     pv.set({{"temperature_sensor spark", nullptr}});
@@ -202,7 +208,8 @@ TEST_CASE("a subscribe error with extras falls back to the app objects",
     std::vector<MoonrakerEventType> events;
     ProviderValue pv;
     pv.set({{"bogus_object", nullptr}});
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.fail_object = "bogus_object";
     client.register_event_handler([&events](const MoonrakerEvent& e) { events.push_back(e.type); });
     REQUIRE(with_provider(client, pv).discover_real());
@@ -227,7 +234,8 @@ TEST_CASE("a refresh error with extras re-sends the app objects", "[moonraker][s
     const json app = app_only_subscription();
 
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.fail_object = "bogus_object";
     REQUIRE(with_provider(client, pv).discover_real());
     REQUIRE(client.subscribes.size() == 1);
@@ -243,7 +251,8 @@ TEST_CASE("a refused app subscription reports DISCOVERY_FAILED and completes dis
           "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     std::vector<MoonrakerEventType> events;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.fail_object = "webhooks";
     client.register_event_handler([&events](const MoonrakerEvent& e) { events.push_back(e.type); });
@@ -257,7 +266,8 @@ TEST_CASE("a failed objects list reports the firmware envelope's message",
           "[moonraker][subscription][firmware_error_envelope]") {
     LVGLTestFixture fixture;
     std::vector<std::string> failures;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.objects_list_error =
         R"({"coded": "0003-0522-0002-0008", "oneshot": 0, "msg":"Lost communication with MCU 'e0'"})";
@@ -282,7 +292,8 @@ TEST_CASE("a timed-out subscribe with extras falls back without refusing them",
 
     ProviderValue pv;
     pv.set({{"temperature_sensor spark", nullptr}});
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.fail_object = "temperature_sensor spark";
     client.fail_error = MoonrakerError::timeout("printer.objects.subscribe", 1000);
     REQUIRE(with_provider(client, pv).discover_real());
@@ -299,7 +310,8 @@ TEST_CASE("a refresh lost with the connection does not stop later refreshes",
           "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
 
     pv.set({{"temperature_sensor spark", nullptr}});
@@ -320,7 +332,8 @@ TEST_CASE("a refresh asked for during the discovery subscribe is sent once it se
     const json app = app_only_subscription();
 
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.hold_next_subscribe = true;
     CHECK_FALSE(with_provider(client, pv).discover_real());
     REQUIRE(client.subscribes.size() == 1);
@@ -346,7 +359,8 @@ TEST_CASE("a refresh pending behind one in flight survives another drain",
                          {"temperature_sensor bolt", nullptr}};
 
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     // The discovery-complete callback runs after the subscribe is marked done and
     // before that subscribe drains its pending refresh: the window a refresh callback
     // on the WebSocket thread leaves while the main thread starts another.
@@ -377,7 +391,8 @@ TEST_CASE("a refresh asked for while extras are sampled is not stranded",
     const json app = app_only_subscription();
     const json plugin = {{"temperature_sensor spark", nullptr}};
 
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     bool armed = false;
     bool fired = false;
@@ -407,7 +422,8 @@ TEST_CASE("a refresh asked for while extras are sampled is not stranded",
 TEST_CASE("the refresh response reaches status callbacks", "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
 
     std::atomic<int> saw_app_object{0};
@@ -427,7 +443,8 @@ TEST_CASE("the refresh response is dispatched as whole objects, not a cached sna
           "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     ProviderValue pv;
-    RecordingClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<RecordingClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     REQUIRE(with_provider(client, pv).discover_real());
 
     std::mutex mutex;

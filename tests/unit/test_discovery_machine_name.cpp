@@ -23,6 +23,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <cctype>
@@ -46,7 +47,7 @@ namespace {
  * handler registry, the same technique as TestDiscoveryClient in
  * test_discovery_klippy_gate.cpp.
  */
-class IdentityDiscoveryClient : public MoonrakerClientMock {
+class IdentityDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
     IdentityDiscoveryClient(std::string hostname, std::string machine_name)
         : hostname_(std::move(hostname)), machine_name_(std::move(machine_name)) {}
@@ -131,7 +132,7 @@ TEST_CASE("Discovery carries the machine.system_info model string into identific
           "[discovery][detector][qidi][q2]") {
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("linaro-alip", "QIDI@Q2");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("linaro-alip", "QIDI@Q2");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real();
 
@@ -150,7 +151,8 @@ TEST_CASE("Discovery keeps the printer.info hostname when no model string is rep
     // them: the hostname stays exactly what printer.info said.
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real();
 
@@ -161,7 +163,8 @@ TEST_CASE("Discovery reads the firmware and its version from printer.info",
           "[discovery][printer_discovery][versions]") {
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_firmware("Kalico", "v2026.07.00-0-g30c65e09");
     client.discover_printer_real();
@@ -193,7 +196,8 @@ TEST_CASE("Discovery records whether the config loads [respond], and forgets it 
     LVGLTestFixture fixture;
 
     // The mock printer loads [respond], as Mainsail's and Fluidd's configs do.
-    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real();
     REQUIRE(client.hardware().has_respond());

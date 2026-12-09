@@ -11,6 +11,7 @@
 #include "ams_backend_afc.h"
 #include "ams_tip_forming.h"
 #include "test_helpers/afc_test_fixtures.h"
+#include "test_helpers/mock_client_subclass.h"
 #include "tip_forming.h"
 
 using namespace helix;
@@ -55,9 +56,9 @@ class TipBackend : public AmsBackendAfcTestHelper {
 tip::TipFormValues tuned();
 
 /// Answers the configfile query from settings the test changes between restarts.
-class SettingsClient : public MoonrakerClientMock {
+class SettingsClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
     nlohmann::json response;
     int queries = 0;
 
@@ -292,7 +293,8 @@ TEST_CASE_METHOD(SaveFixture, "AFC with no tip forming section in AFC.cfg names 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC reads its config again on READY and forgets runtime switches",
                  "[afc_tip_forming]") {
-    SettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<SettingsClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     TipBackend b(nullptr, &client);
     client.response = settings_response("AFC", true, false, /*form_tip=*/false);
     b.on_klippy_ready();

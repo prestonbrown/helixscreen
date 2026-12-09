@@ -29,6 +29,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -105,7 +106,7 @@ helix::PrinterDiscovery contract_printer() {
 
 /// A mock client whose discovered hardware is contract_printer(), at a
 /// loopback Moonraker address.
-class ContractClient : public MoonrakerClientMock {
+class ContractClient : public helix::testing::MockClientSubclass {
   public:
     helix::PrinterDiscovery hardware() const override {
         return contract_printer();
@@ -360,7 +361,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
     state.set_printer_type_sync("Voron 2.4");
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    ContractClient client;
+    helix::testing::ShutdownFirst<ContractClient> client;
     ScopedMoonrakerClient installed_client(&client);
     MoonrakerAPI api(client, state);
     helix::writable_hardware(api) = contract_printer();
@@ -474,7 +475,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "the client and PrinterState publish their state for the snapshot",
                  "[telemetry][2215]") {
     namespace tc = helix::telemetry_context;
-    ContractClient client;
+    helix::testing::ShutdownFirst<ContractClient> client;
     client.set_connection_state(helix::ConnectionState::FAILED);
     CHECK(tc::conn_state.code.load() == static_cast<int>(helix::ConnectionState::FAILED));
     client.set_connection_state(helix::ConnectionState::CONNECTED);

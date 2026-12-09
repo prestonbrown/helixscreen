@@ -13,6 +13,7 @@
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
 #include "status_snapshot_freshness.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <chrono>
 #include <future>
@@ -74,9 +75,9 @@ json new_job_delta() {
 
 /// Runs the real discovery sequence over the mock transport (the mock's own
 /// discover_printer never subscribes).
-class DiscoveringClient : public MoonrakerClientMock {
+class DiscoveringClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     bool discover_real() {
         bool done = false;
@@ -188,7 +189,8 @@ TEST_CASE("a superseded snapshot's replay is dropped and leaves the current one'
 TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
           "[moonraker][snapshot_replay]") {
     LVGLTestFixture fixture;
-    DiscoveringClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<DiscoveringClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     auto captured = std::make_shared<json>();

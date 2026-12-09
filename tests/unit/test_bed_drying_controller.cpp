@@ -44,7 +44,7 @@ void drain() {
 }
 
 struct BedDryingFixture : public LVGLTestFixture {
-    ConfigfileMockClient client;
+    helix::testing::ShutdownFirst<ConfigfileMockClient> client;
     PrinterState state;
     MoonrakerAPI api;
     TemperatureController tc;

@@ -22,6 +22,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 #include "webcam_selection.h"
 
 #include <chrono>
@@ -36,7 +37,7 @@ using json = nlohmann::json;
 
 namespace {
 
-class WebcamListClient : public MoonrakerClientMock {
+class WebcamListClient : public helix::testing::MockClientSubclass {
   public:
     explicit WebcamListClient(json webcams) : webcams_(std::move(webcams)) {}
 
@@ -109,7 +110,7 @@ struct DiscoveryRun {
         get_printer_state().capabilities_state().set_webcam_available(false);
         helix::ui::UpdateQueue::instance().drain();
     }
-    WebcamListClient client;
+    helix::testing::ShutdownFirst<WebcamListClient> client;
 };
 
 } // namespace

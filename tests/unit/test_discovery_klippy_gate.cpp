@@ -24,6 +24,7 @@
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "standard_macros.h"
+#include "test_helpers/mock_client_subclass.h"
 #include "timelapse_state.h"
 
 #include <algorithm>
@@ -43,9 +44,9 @@
  * (MoonrakerClient::discover_printer → discovery_.start()) while
  * still routing send_jsonrpc() through the mock handler dispatch.
  */
-class TestDiscoveryClient : public MoonrakerClientMock {
+class TestDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     /**
      * @brief Run the REAL discovery sequence (not the mock override)
@@ -74,7 +75,7 @@ TEST_CASE("Discovery proceeds only when Klippy is ready or shut down", "[discove
     }));
     LVGLTestFixture fixture;
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(state);
 
     bool completed = false;
@@ -97,7 +98,7 @@ TEST_CASE("Discovery onto a shut-down Klippy seeds the reason with the state",
     get_printer_state().init_subjects(false);
     get_printer_state().network_state().reset_klippy_state_freshness();
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::SHUTDOWN);
 
     bool completed = false;
@@ -117,7 +118,7 @@ TEST_CASE("Discovery does not call printer.objects.list when Klippy not ready",
           "[discovery][klippy_gate]") {
     LVGLTestFixture fixture;
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
 
     // Track whether printer.objects.list was called by counting send_jsonrpc calls
@@ -234,7 +235,8 @@ ClaimRun run_discovery(ClaimQueryClient& client) {
 TEST_CASE("Discovery settles the OpenAMS claim before the hardware callback",
           "[discovery][klippy_gate][openams]") {
     LVGLTestFixture fixture;
-    ClaimQueryClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ClaimQueryClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     SECTION("a v1 manager claims the printer and is subscribed") {
@@ -405,7 +407,7 @@ TEST_CASE("A discovery step acts on its reply only while its pass is current",
     const PassState pass = GENERATE(PassState::Live, PassState::Superseded, PassState::Reconnected);
     CAPTURE(step.name, static_cast<int>(pass));
 
-    HeldStepClient client(step);
+    helix::testing::ShutdownFirst<HeldStepClient> client(step);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_mock_spoolman_enabled(true);
 
@@ -487,8 +489,8 @@ TEST_CASE("Discovery completes when a step's reply carries a result it cannot re
         {"printer.info", 0},
     }));
     CAPTURE(odd_result.dump(), where.method, where.skip);
-    HeldStepClient client(HeldStep{where.method, where.method, where.skip, false, false, false,
-                                   json{{"result", odd_result}}});
+    helix::testing::ShutdownFirst<HeldStepClient> client(HeldStep{
+        where.method, where.method, where.skip, false, false, false, json{{"result", odd_result}}});
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_mock_spoolman_enabled(true);
 
@@ -539,11 +541,11 @@ TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves th
     }));
     const bool spoolman = GENERATE(true, false);
     CAPTURE(odd_reply.dump(), spoolman);
-    HeldStepClient client(spoolman ? HeldStep{"spoolman reply", "server.spoolman.status", 0, false,
-                                              false, false, odd_reply}
-                                   : HeldStep{"timelapse settings reply",
-                                              "machine.timelapse.get_settings", 0, false, false,
-                                              false, odd_reply});
+    helix::testing::ShutdownFirst<HeldStepClient> client(
+        spoolman ? HeldStep{"spoolman reply", "server.spoolman.status", 0, false, false, false,
+                            odd_reply}
+                 : HeldStep{"timelapse settings reply", "machine.timelapse.get_settings", 0, false,
+                            false, false, odd_reply});
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_mock_spoolman_enabled(true);
 
@@ -590,8 +592,8 @@ TEST_CASE("Discovery records the timelapse plugin's recording mode",
     REQUIRE_FALSE(helix::TimelapseState::instance().layer_mode());
 
     const json reply{{"result", {{"enabled", true}, {"mode", "layermacro"}}}};
-    HeldStepClient client(HeldStep{"timelapse settings", "machine.timelapse.get_settings", 0, false,
-                                   false, false, reply});
+    helix::testing::ShutdownFirst<HeldStepClient> client(HeldStep{
+        "timelapse settings", "machine.timelapse.get_settings", 0, false, false, false, reply});
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real([]() {}, [](const std::string&) {});
     REQUIRE_FALSE(client.held_success.empty());
@@ -613,7 +615,7 @@ TEST_CASE("The last MCU reply publishes what the fan-out gathered, whichever way
     const Ending ending = GENERATE(Ending::LastSucceeds, Ending::LastFails, Ending::AllFail);
     CAPTURE(static_cast<int>(ending));
 
-    HeldStepClient client(
+    helix::testing::ShutdownFirst<HeldStepClient> client(
         HeldStep{"mcu", "printer.objects.query", 0, true, false, false, json::object()});
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
@@ -705,7 +707,8 @@ std::string discovered_toggle_command(ConfigfileSettingsClient& client) {
 TEST_CASE("Discovery resolves the sensor toggle command from configfile.settings",
           "[discovery][klippy_gate][filament]") {
     LVGLTestFixture fixture;
-    ConfigfileSettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     SECTION("a SET_FILAMENT_SENSOR wrapper names the renamed builtin") {
@@ -722,7 +725,8 @@ TEST_CASE("Discovery resolves the sensor toggle command from configfile.settings
 TEST_CASE("Discovery reads whether the firmware starts the print before the file",
           "[discovery][klippy_gate][start_macro]") {
     LVGLTestFixture fixture;
-    ConfigfileSettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     auto discover = [&client]() {
@@ -746,7 +750,8 @@ TEST_CASE("Discovery reads whether the firmware starts the print before the file
 TEST_CASE("Discovery records each tool's configured tool_number from configfile.settings",
           "[discovery][klippy_gate][configured_tool_numbers]") {
     LVGLTestFixture fixture;
-    ConfigfileSettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.extra_settings =
         json{{"tool t0", {{"tool_number", 0}}}, {"tool t2", {{"tool_number", 5}}}};
@@ -763,7 +768,8 @@ TEST_CASE("Discovery records each tool's configured tool_number from configfile.
 TEST_CASE("A Centauri Carbon's Bed Screws runs the wrapped builtin, or stock without a wrapper",
           "[discovery][klippy_gate][screws_tilt]") {
     LVGLTestFixture fixture;
-    ConfigfileSettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     helix::PrinterState state;
     state.init_subjects(false);
@@ -823,7 +829,7 @@ TEST_CASE("Discovery reads the printer's fit-check limits from its config",
           "[discovery][plugin_fitcheck]") {
     LVGLTestFixture fixture;
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     REQUIRE_FALSE(client.hardware().fit_machine().has_value());
 
@@ -845,7 +851,7 @@ TEST_CASE("Discovery stops at a refused login and reports it once", "[discovery]
     helix::ScopedEnv force_logins("HELIX_MOCK_FORCE_LOGINS", "1");
     helix::moonraker_auth::set_credential({"printer.lan", 7125, ""});
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     std::vector<MoonrakerEventType> events;
     client.register_event_handler([&events](const MoonrakerEvent& e) { events.push_back(e.type); });
@@ -871,7 +877,7 @@ TEST_CASE("A login fixed on the Moonraker side clears the refusal on the next id
           "[discovery][api-key]") {
     LVGLTestFixture fixture;
     helix::moonraker_auth::set_credential({"printer.lan", 7125, ""});
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     {
         helix::ScopedEnv force_logins("HELIX_MOCK_FORCE_LOGINS", "1");
@@ -893,7 +899,7 @@ TEST_CASE("Discovery reads server.info's print_start_tools before the backends a
 
     for (const bool advertised : {true, false}) {
         CAPTURE(advertised);
-        TestDiscoveryClient client;
+        helix::testing::ShutdownFirst<TestDiscoveryClient> client;
         client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
         if (advertised) {
             client.set_mock_server_info_extra(
