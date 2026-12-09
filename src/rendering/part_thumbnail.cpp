@@ -4,6 +4,7 @@
 #include "part_thumbnail.h"
 
 #include "core/base64_field.h"
+#include "core/http_executor.h"
 #include "stb_image_write.h"
 
 #include <algorithm>
@@ -180,55 +181,101 @@ Image render(const std::vector<Box>& boxes, uint32_t rgb, int size) {
 
     // Each pixel takes kSamples x kSamples samples; at each, the nearest face
     // covering it wins. Coverage becomes alpha, so edges blend into whatever
-    // the thumbnail is drawn on.
+    // the thumbnail is drawn on. One pixel row of samples is resolved at a
+    // time, and each face only visits the samples its parallelogram covers on
+    // each sample row, solved exactly, so empty space and the inside test cost
+    // nothing.
     constexpr int kSamples = 4;
     constexpr float kStep = 1.0f / kSamples;
+    const int band_w = size * kSamples;
+    std::vector<float> band_depth(static_cast<size_t>(band_w) * kSamples);
+    std::vector<int32_t> band_face(static_cast<size_t>(band_w) * kSamples);
     std::vector<const Face*> row_faces;
     row_faces.reserve(faces.size());
     for (int py = 0; py < size; ++py) {
         const float row_top = static_cast<float>(py);
         row_faces.clear();
+        float span_lo = static_cast<float>(size);
+        float span_hi = 0.0f;
         for (const Face& f : faces) {
             if (f.max_y >= row_top && f.min_y <= row_top + 1.0f) {
                 row_faces.push_back(&f);
+                span_lo = std::min(span_lo, f.min_x);
+                span_hi = std::max(span_hi, f.max_x);
             }
         }
         if (row_faces.empty()) {
             continue;
         }
-        for (int px = 0; px < size; ++px) {
+        const int px_lo = std::clamp(static_cast<int>(std::floor(span_lo)), 0, size - 1);
+        const int px_hi = std::clamp(static_cast<int>(std::ceil(span_hi)), 0, size - 1);
+        for (int sy = 0; sy < kSamples; ++sy) {
+            float* depth_row = &band_depth[static_cast<size_t>(sy) * band_w];
+            int32_t* face_row = &band_face[static_cast<size_t>(sy) * band_w];
+            std::fill(depth_row + px_lo * kSamples, depth_row + (px_hi + 1) * kSamples, -INFINITY);
+            std::fill(face_row + px_lo * kSamples, face_row + (px_hi + 1) * kSamples,
+                      static_cast<int32_t>(-1));
+            const float y = row_top + (static_cast<float>(sy) + 0.5f) * kStep;
+            for (const Face* f : row_faces) {
+                // Along this sample row both edge coordinates are linear in x;
+                // the face covers the x range where both stay in [0, 1].
+                const float ry = y - f->oy;
+                float lo = -INFINITY;
+                float hi = INFINITY;
+                bool empty = false;
+                auto clip = [&](float slope, float at_ox) {
+                    if (std::fabs(slope) < 1e-9f) {
+                        empty = empty || at_ox < 0.0f || at_ox > 1.0f;
+                        return;
+                    }
+                    float x0 = f->ox - at_ox / slope;
+                    float x1 = f->ox + (1.0f - at_ox) / slope;
+                    if (x0 > x1) {
+                        std::swap(x0, x1);
+                    }
+                    lo = std::max(lo, x0);
+                    hi = std::min(hi, x1);
+                };
+                clip(f->inv[0], f->inv[1] * ry);
+                clip(f->inv[2], f->inv[3] * ry);
+                if (empty || lo > hi) {
+                    continue;
+                }
+                const int s_lo =
+                    std::max(px_lo * kSamples,
+                             static_cast<int>(std::ceil(lo * static_cast<float>(kSamples) - 0.5f)));
+                const int s_hi = std::min(
+                    (px_hi + 1) * kSamples - 1,
+                    static_cast<int>(std::floor(hi * static_cast<float>(kSamples) - 0.5f)));
+                const int32_t id = static_cast<int32_t>(f - faces.data());
+                for (int s = s_lo; s <= s_hi; ++s) {
+                    const float x = (static_cast<float>(s) + 0.5f) * kStep;
+                    const float rx = x - f->ox;
+                    const float a = f->inv[0] * rx + f->inv[1] * ry;
+                    const float b = f->inv[2] * rx + f->inv[3] * ry;
+                    const float depth = f->depth0 + a * f->da + b * f->db;
+                    if (depth > depth_row[s]) {
+                        depth_row[s] = depth;
+                        face_row[s] = id;
+                    }
+                }
+            }
+        }
+        for (int px = px_lo; px <= px_hi; ++px) {
             float sum[3] = {0.0f, 0.0f, 0.0f};
             int hits = 0;
             for (int sy = 0; sy < kSamples; ++sy) {
-                const float y = row_top + (static_cast<float>(sy) + 0.5f) * kStep;
+                const int32_t* face_row = &band_face[static_cast<size_t>(sy) * band_w];
                 for (int sx = 0; sx < kSamples; ++sx) {
-                    const float x =
-                        static_cast<float>(px) + (static_cast<float>(sx) + 0.5f) * kStep;
-                    const Face* best = nullptr;
-                    float best_depth = -INFINITY;
-                    for (const Face* f : row_faces) {
-                        if (x < f->min_x || x > f->max_x || y < f->min_y || y > f->max_y) {
-                            continue;
-                        }
-                        const float rx = x - f->ox;
-                        const float ry = y - f->oy;
-                        const float a = f->inv[0] * rx + f->inv[1] * ry;
-                        const float b = f->inv[2] * rx + f->inv[3] * ry;
-                        if (a < 0.0f || a > 1.0f || b < 0.0f || b > 1.0f) {
-                            continue;
-                        }
-                        const float depth = f->depth0 + a * f->da + b * f->db;
-                        if (depth > best_depth) {
-                            best_depth = depth;
-                            best = f;
-                        }
+                    const int32_t id = face_row[px * kSamples + sx];
+                    if (id < 0) {
+                        continue;
                     }
-                    if (best) {
-                        ++hits;
-                        sum[0] += best->color[0];
-                        sum[1] += best->color[1];
-                        sum[2] += best->color[2];
-                    }
+                    ++hits;
+                    const auto& c = faces[static_cast<size_t>(id)].color;
+                    sum[0] += c[0];
+                    sum[1] += c[1];
+                    sum[2] += c[2];
                 }
             }
             if (hits == 0) {
@@ -315,6 +362,17 @@ std::string with_thumbnails(const std::string& gcode, const std::vector<Box>& bo
         return gcode;
     }
     return insert_after_header(gcode, blocks);
+}
+
+void with_thumbnails_async(std::string gcode, std::vector<Box> boxes, std::optional<uint32_t> rgb,
+                           std::function<void(std::string)> done) {
+    auto& pool = http::HttpExecutor::fast();
+    if (!pool.running()) {
+        done(with_thumbnails(gcode, boxes, rgb));
+        return;
+    }
+    pool.submit([gcode = std::move(gcode), boxes = std::move(boxes), rgb,
+                 done = std::move(done)]() { done(with_thumbnails(gcode, boxes, rgb)); });
 }
 
 } // namespace helix::thumbs

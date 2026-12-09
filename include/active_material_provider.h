@@ -63,6 +63,12 @@ std::optional<ActiveMaterial> get_active_material();
 std::optional<ActiveMaterial> get_material_for_tool(int tool);
 
 /**
+ * @brief The spool color @p material declares, or nullopt when there is no
+ * material or its color is the slot's "no color" default
+ */
+std::optional<uint32_t> declared_color(const std::optional<ActiveMaterial>& material);
+
+/**
  * @brief Build ActiveMaterial from a SlotInfo
  *
  * Exposed for testability and reuse by AMS preheat logic.

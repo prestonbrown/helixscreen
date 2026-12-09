@@ -5,11 +5,17 @@
 #include "../../include/gcode_parser.h"
 #include "../../include/pa_tuning.h"
 #include "../../include/part_thumbnail.h"
+#include "../helix_test_fixture.h"
+#include "active_material_provider.h"
+#include "ams_types.h"
 #include "core/base64_field.h"
 #include "stb_image.h"
 
+#include <chrono>
+#include <future>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -206,8 +212,34 @@ TEST_CASE("thumbnails go after the leading comments and leave the rest of the fi
     CHECK(thumbs::with_thumbnails(gcode, {}, std::nullopt) == gcode);
 }
 
-TEST_CASE("an unknown filament color draws the default part color", "[part_thumbnail]") {
+TEST_CASE("a spool's color draws the part only when the spool declares one", "[part_thumbnail]") {
+    ActiveMaterial red;
+    red.color_rgb = 0xC02020;
+    ActiveMaterial no_color;
+    no_color.color_rgb = kAmsDefaultSlotColor;
+    CHECK(declared_color(red) == std::optional<uint32_t>(0xC02020));
+    CHECK(declared_color(no_color) == std::nullopt);
+    CHECK(declared_color(std::nullopt) == std::nullopt);
+
+    // A lane holding a material but no color draws the default part color,
+    // not the slot's gray "no color" value.
     const std::string gcode = "; x\nG28\n";
-    CHECK(thumbs::with_thumbnails(gcode, {{0, 0, 0, 5, 5, 5}}, std::nullopt) ==
+    CHECK(thumbs::with_thumbnails(gcode, {{0, 0, 0, 5, 5, 5}}, declared_color(no_color)) ==
           thumbs::with_thumbnails(gcode, {{0, 0, 0, 5, 5, 5}}, thumbs::kDefaultPartColor));
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "the async thumbnail delivers the same file from a worker thread",
+                 "[part_thumbnail]") {
+    const std::string gcode = "; x\nG28\n";
+    const std::vector<thumbs::Box> shape{{0, 0, 0, 5, 5, 5}};
+    std::promise<std::pair<std::string, std::thread::id>> got;
+    auto result = got.get_future();
+    thumbs::with_thumbnails_async(gcode, shape, 0xC02020, [&got](std::string file) {
+        got.set_value({std::move(file), std::this_thread::get_id()});
+    });
+    REQUIRE(result.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+    const auto [file, thread] = result.get();
+    CHECK(file == thumbs::with_thumbnails(gcode, shape, 0xC02020));
+    CHECK(thread != std::this_thread::get_id());
 }

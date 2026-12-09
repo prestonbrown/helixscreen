@@ -184,6 +184,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::coach::OffsetLimits current_limits(const helix::coach::PrintParams& p) const;
     void confirm_and_start();
     void begin_upload();
+    /// Uploads the finished test file (strips from @p start microns) and starts it.
+    void upload_test_file(const std::string& gcode, int start);
     void start_uploaded_print();
     void fail_start(const std::string& message);
     void delete_test_file();
@@ -226,6 +228,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
 
     IMoonrakerAPI* api_ = nullptr;
     Stage stage_ = SETUP;
+    /// Counts test-file builds, so a thumbnail finishing for an older one uploads nothing.
+    unsigned upload_run_ = 0;
     helix::coach::Session session_;
     helix::coach::Answer answer_ = helix::coach::Answer::AboutRight;
     /// The pass the next Start prints: the answer's, or a refinement's.
