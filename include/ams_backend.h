@@ -3014,10 +3014,18 @@ class AmsBackend : public AmsCapabilityHost {
         (void)keep_identity;
     }
 
+    /// How long a lane must keep reading empty, with Klipper ready, before its
+    /// record hears of it through lane_emptied(), for firmware that reports a
+    /// lane empty for a moment when it is not. 0 (the default): the first
+    /// frame that reads the lane empty empties it.
+    [[nodiscard]] virtual uint32_t lane_empty_settle_ms() const {
+        return 0;
+    }
+
     /// A lane that held filament reads empty, on a backend whose record is the
-    /// lane's only identity. Its record waits out the lane-emptied grace before
-    /// lane_emptied(); what belongs to the spool alone goes at once. Default
-    /// does nothing.
+    /// lane's only identity and whose lane_empty_settle_ms() is not 0. Its
+    /// record waits out the settle before lane_emptied(); what belongs to the
+    /// spool alone goes at once. Default does nothing.
     virtual void lane_reads_empty(int slot_index) {
         (void)slot_index;
     }

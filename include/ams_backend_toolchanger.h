@@ -509,6 +509,12 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] bool lane_record_is_only_identity() const override {
         return true;
     }
+    /// Z-Mod's Creator 5 IFS reads its slots empty for a few seconds after
+    /// Klipper starts; Z-Mod itself waits 30 s before it drops a slot's spool.
+    [[nodiscard]] uint32_t lane_empty_settle_ms() const override {
+        return zmod_c5_row_active() ? kZmodLaneEmptySettleMs : 0;
+    }
+    static constexpr uint32_t kZmodLaneEmptySettleMs = 30'000;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;

@@ -2446,14 +2446,20 @@ class AmsState {
     void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
     /// a lane goes from holding filament to empty, with the Keep Spool Info on
-    /// Eject setting (AmsBackend::lane_emptied()).
+    /// Eject setting (AmsBackend::lane_emptied()). A backend with a
+    /// lane_empty_settle_ms() hears of it once the lane has read empty for that
+    /// long with Klipper ready; readings while Klipper is not ready are no edge.
     void sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info);
-    /// The lane-emptied grace ended: tell the backend about each lane that still
-    /// reads empty, while Klipper is ready.
+    /// The settle ended: tell the backend about each lane that still reads
+    /// empty. With Klipper not ready, re-arms the lanes instead.
     void finish_lanes_emptied();
-    /// Forget the lanes waiting out the lane-emptied grace (backend change,
-    /// Klipper no longer ready).
+    /// Forget the lanes waiting out the settle and cancel its timer, for a
+    /// backend that no longer asks for one.
     void drop_lanes_emptying();
+    /// Mark each lane waiting out the settle as holding filament again, then
+    /// drop it, so the next ready frame that reads it empty is a fresh edge
+    /// with a full settle. Klipper is not ready: its readings are no lane truth.
+    void rearm_lanes_emptying();
     /// Per-unit temperature, humidity and environment-indicator subjects.
     void sync_unit_environment(AmsBackend* backend, const AmsSystemInfo& info);
     /// Link a primary-backend lane to the Spoolman spool its tag names, when
@@ -2678,11 +2684,10 @@ class AmsState {
     /// (unset until a status states it): the edge sync_lanes_emptied() acts on.
     std::vector<std::optional<bool>> lane_presence_seen_;
     /// Lanes that went from holding filament to empty, waiting out the
-    /// lane-emptied grace before the backend hears of it. Firmware can report a
-    /// lane empty for a moment when it is not: the Creator 5's IFS reads its
-    /// slots empty for a few seconds after Klipper starts, and while it shuts
-    /// down. A lane that reads filament again inside the grace never emptied.
+    /// backend's lane_empty_settle_ms() before it hears of it. A lane that
+    /// reads filament again inside the settle never emptied.
     std::vector<int> lanes_emptying_;
+    /// One-shot: fires finish_lanes_emptied() when the settle ends.
     helix::ui::LvglTimerGuard lanes_emptied_timer_;
 
     /// Most recent backend-supplied operation detail (cached so the print-state

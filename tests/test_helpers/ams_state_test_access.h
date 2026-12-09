@@ -76,19 +76,14 @@ class AmsStateTestAccess {
         ams.unclaimed_toolhead_grace_over_ = true;
     }
 
-    /// The lanes waiting out the lane-emptied grace.
+    /// The lanes waiting out the lane-empty settle.
     static std::vector<int> lanes_emptying(const AmsState& ams) {
         return ams.lanes_emptying_;
     }
 
-    /// End the lane-emptied grace, as its timer does.
-    static void end_lanes_emptied_grace(AmsState& ams) {
-        ams.finish_lanes_emptied();
-    }
-
-    /// The Klipper state the AmsState observer last saw (-1: none yet).
-    static void set_last_klippy_state(AmsState& ams, int state) {
-        ams.last_klippy_state_ = state;
+    /// The timer that ends the lane-empty settle, null while none is armed.
+    static lv_timer_t* lanes_emptied_timer(const AmsState& ams) {
+        return ams.lanes_emptied_timer_.get();
     }
 
     /// Drop the cached system_info() readings, as a backend event does, for a
