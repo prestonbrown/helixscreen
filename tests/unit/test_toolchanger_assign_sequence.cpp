@@ -186,13 +186,28 @@ std::map<int, std::string> identity_lookup(int tool_count) {
     return table;
 }
 
-/// A print start's context on a backend whose lanes each answer to one tool.
-PrintStartContext one_tool_lanes(std::set<int> tools_used, std::map<int, int> remap) {
+/// A print start's context on a backend whose lanes each answer to one tool:
+/// each used tool has a mapping row, a user pick where @p picks names one and
+/// otherwise the seed that follows the printer's @p routed table.
+PrintStartContext one_tool_lanes(const std::set<int>& tools_used, const std::map<int, int>& picks,
+                                 std::vector<int> routed = {0, 1, 2, 3}) {
     PrintStartContext ctx;
     ctx.lane_answers_to_one_tool = true;
-    ctx.routed_tool_lanes = {0, 1, 2, 3};
-    ctx.tools_used = std::move(tools_used);
-    ctx.effective_remap = std::move(remap);
+    ctx.tools_used = tools_used;
+    for (const int tool : tools_used) {
+        ToolMapping row;
+        row.tool_index = tool;
+        row.mapped_backend = 0;
+        if (const auto pick = picks.find(tool); pick != picks.end()) {
+            row.mapped_slot = pick->second;
+            row.user_picked = true;
+        } else {
+            row.mapped_slot = routed[static_cast<size_t>(tool)];
+            row.reason = ToolMapping::MatchReason::FIRMWARE_MAPPING;
+        }
+        ctx.mappings.push_back(row);
+    }
+    ctx.routed_tool_lanes = std::move(routed);
     return ctx;
 }
 
@@ -298,6 +313,8 @@ TEST_CASE("toolchanger: a tool parked on the spare number is no row of the map",
     backend.firmware.run("ASSIGN_TOOL TOOL=\"tool T2\" N=1000");
     backend.echo();
     CHECK(backend.get_tool_mapping() == std::vector<int>{0, 1, -1, 3});
+    // Nor a number a remap may target.
+    CHECK_FALSE(backend.can_set_tool_mapping(1000, 0).success());
 }
 
 TEST_CASE("toolchanger: a remap that leaves two file tools on one toolhead is refused",
@@ -319,6 +336,21 @@ TEST_CASE("toolchanger: a remap that leaves two file tools on one toolhead is re
         CHECK(gate_shared_lane_remap(one_tool_lanes({0, 1}, {{0, 2}})).verdict ==
               CheckResult::Verdict::Pass);
     }
+    SECTION("a pick onto its own number's lane, on a table a swap already moved") {
+        // Live table T0 -> lane 1, T1 -> lane 0; the user puts T0 on lane 0.
+        const auto ctx = one_tool_lanes({0, 1}, {{0, 0}}, {1, 0, 2, 3});
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Block);
+    }
+    SECTION("a pick on gapped numbers lands on the lane another used tool routes to") {
+        // T0, T2, T3 on lanes 0, 1, 2; the user puts T2 on lane 2, T3's.
+        const auto ctx = one_tool_lanes({2, 3}, {{2, 2}}, {0, -1, 1, 2});
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Block);
+    }
+    SECTION("a reprint writes no table, so its seed is no shared lane") {
+        auto ctx = one_tool_lanes({0, 1}, {{0, 2}, {1, 2}});
+        ctx.start_sends_tool_table = false;
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Pass);
+    }
     SECTION("a lane-multiplexing backend feeds one lane to both") {
         auto ctx = one_tool_lanes({0, 1}, {{0, 2}, {1, 2}});
         ctx.lane_answers_to_one_tool = false;
@@ -334,4 +366,17 @@ TEST_CASE("toolchanger: a number given to a tool with none leaves its holder sel
     backend.echo();
     CHECK(backend.firmware.tools_failing_verify().empty());
     CHECK(backend.firmware.lookup().at(0) == "tool T2");
+}
+
+TEST_CASE("toolchanger: two holders parked in one batch take different spare numbers",
+          "[toolchanger][2297]") {
+    // T2 and T3 have no tool_number of their own; each takes a number in turn,
+    // with no status frame between the two sends.
+    FirmwareBackedToolChanger backend(ToolSpec{{"T0", 0}, {"T1", 1}, {"T2", -1}, {"T3", -1}});
+    REQUIRE(backend.set_tool_mapping(0, 2).success());
+    REQUIRE(backend.set_tool_mapping(1, 3).success());
+    backend.echo();
+    CHECK(backend.firmware.tools_failing_verify().empty());
+    CHECK(backend.firmware.lookup().at(0) == "tool T2");
+    CHECK(backend.firmware.lookup().at(1) == "tool T3");
 }

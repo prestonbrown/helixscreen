@@ -6743,7 +6743,7 @@
   <translation tag="{} accelerometers" it="{} accelerometri"/>
   <translation tag="{} and {}" it="{} e {}"/>
   <translation tag="{} and {} are both mapped here" it="{} e {} sono entrambi assegnati qui"/>
-  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." it="{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con un filamento che non hai scelto. Scegli una testina diversa per uno dei due in Mappatura filamento."/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." it="{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con una testina diversa da quella mostrata. Scegli una testina diversa per uno dei due in Mappatura filamento."/>
   <translation tag="{} at {:.1f} mm" it="{} a {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" it="{} impostazione di alimentazione automatica non applicata"/>
   <translation tag="{} available" it="{} disponibile"/>

@@ -6986,8 +6986,8 @@ translations:
   '{} accelerometers': 加速度センサー {} 個
   '{} and {}': '{}と{}'
   '{} and {} are both mapped here': '{} と {} の両方がここに割り当てられています'
-  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
-  : '{}と{}は同じツールヘッドで印刷されます。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかが選んでいないフィラメントで印刷されます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{}と{}は同じツールヘッドで印刷することになります。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかは表示とは別のツールヘッドで印刷されてしまいます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。'
   '{} at {:.1f} mm': "{}（{:.1f} mm）"
   '{} auto-feed setting not applied': '{} の自動供給設定が適用されませんでした'
   '{} available': '{} が利用可能'

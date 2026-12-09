@@ -6998,8 +6998,8 @@ translations:
   '{} accelerometers': '{} accéléromètres'
   '{} and {}': '{} et {}'
   '{} and {} are both mapped here': '{} et {} sont tous deux affectés ici'
-  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
-  : '{} et {} imprimeraient tous deux avec la même tête d''outil. Cette imprimante donne un seul numéro d''outil à chaque tête d''outil, donc l''un d''eux imprimerait avec un filament que vous n''avez pas choisi. Choisissez une autre tête d''outil pour l''un d''eux dans Mappage du filament.'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} et {} imprimeraient tous deux avec la même tête d''outil. Cette imprimante donne un seul numéro d''outil à chaque tête d''outil, donc l''un d''eux imprimerait avec une autre tête d''outil que celle affichée. Choisissez une autre tête d''outil pour l''un d''eux dans Mappage du filament.'
   '{} at {:.1f} mm': "{} à {:.1f} mm"
   '{} auto-feed setting not applied': '{} : réglage d''alimentation auto non appliqué'
   '{} available': '{} disponible'

@@ -6812,7 +6812,7 @@
   <translation tag="{} accelerometers" ru="Акселерометров: {}"/>
   <translation tag="{} and {}" ru="{} и {}"/>
   <translation tag="{} and {} are both mapped here" ru="{} и {} оба назначены сюда"/>
-  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping." ru="{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы филаментом, который вы не выбирали. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента»."/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." ru="{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы не той печатающей головкой, что показана. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента»."/>
   <translation tag="{} at {:.1f} mm" ru="{} на {:.1f} мм"/>
   <translation tag="{} auto-feed setting not applied" ru="{}: настройка автоподачи не применена"/>
   <translation tag="{} available" ru="Доступна версия {}"/>

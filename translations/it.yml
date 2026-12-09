@@ -6986,8 +6986,8 @@ translations:
   '{} accelerometers': '{} accelerometri'
   '{} and {}': '{} e {}'
   '{} and {} are both mapped here': '{} e {} sono entrambi assegnati qui'
-  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
-  : '{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con un filamento che non hai scelto. Scegli una testina diversa per uno dei due in Mappatura filamento.'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con una testina diversa da quella mostrata. Scegli una testina diversa per uno dei due in Mappatura filamento.'
   '{} at {:.1f} mm': "{} a {:.1f} mm"
   '{} auto-feed setting not applied': '{} impostazione di alimentazione automatica non applicata'
   '{} available': '{} disponibile'

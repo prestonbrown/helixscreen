@@ -7078,8 +7078,8 @@ translations:
   '{} accelerometers': 'Акселерометров: {}'
   '{} and {}': '{} и {}'
   '{} and {} are both mapped here': '{} и {} оба назначены сюда'
-  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print with filament you did not pick. Choose a different toolhead for one of them in Filament Mapping.'
-  : '{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы филаментом, который вы не выбирали. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента».'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы не той печатающей головкой, что показана. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента».'
   '{} at {:.1f} mm': "{} на {:.1f} мм"
   '{} auto-feed setting not applied': '{}: настройка автоподачи не применена'
   '{} available': Доступна версия {}

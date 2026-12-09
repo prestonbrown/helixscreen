@@ -622,15 +622,20 @@ CheckResult gate_outer_wall_speed(const PrintStartContext& ctx) {
 }
 
 std::optional<SharedLane> shared_lane_in(const PrintStartContext& ctx) {
-    if (!ctx.lane_answers_to_one_tool) {
+    if (!ctx.lane_answers_to_one_tool || !ctx.start_sends_tool_table) {
         return std::nullopt;
     }
     std::map<int, int> tool_on_lane;
     for (const int tool : ctx.tools_used) {
         int lane = -1;
-        if (const auto pick = ctx.effective_remap.find(tool); pick != ctx.effective_remap.end()) {
-            lane = pick->second;
-        } else if (tool >= 0 && tool < static_cast<int>(ctx.routed_tool_lanes.size())) {
+        const auto row =
+            std::find_if(ctx.mappings.begin(), ctx.mappings.end(),
+                         [tool](const ToolMapping& m) { return m.tool_index == tool; });
+        // A row for another backend is sent nowhere.
+        if (row != ctx.mappings.end() && row->mapped_backend <= 0) {
+            lane = print_start_lane_sent(*row, ctx.pending_tool_lanes, ctx.palette_numbers_tools);
+        }
+        if (lane < 0 && tool >= 0 && tool < static_cast<int>(ctx.routed_tool_lanes.size())) {
             lane = ctx.routed_tool_lanes[static_cast<size_t>(tool)];
         }
         if (lane < 0) {
@@ -655,9 +660,9 @@ CheckResult gate_shared_lane_remap(const PrintStartContext& ctx) {
     r.title = lv_tr("Two Tools on One Toolhead");
     r.body = fmt::format(
         fmt::runtime(lv_tr("{} and {} would both print from the same toolhead. This printer gives "
-                           "each toolhead one tool number, so one of them would print with "
-                           "filament you did not pick. Choose a different toolhead for one of "
-                           "them in Filament Mapping.")),
+                           "each toolhead one tool number, so one of them would print from a "
+                           "different toolhead than the one shown. Choose a different toolhead "
+                           "for one of them in Filament Mapping.")),
         helix::ui::tool_label(shared->first_tool), helix::ui::tool_label(shared->second_tool));
     return r;
 }

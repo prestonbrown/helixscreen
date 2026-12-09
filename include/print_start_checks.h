@@ -161,6 +161,12 @@ struct PrintStartContext {
     /// The backend's tool -> lane table as it stands, before this print's
     /// remap (AmsBackend::get_tool_mapping()).
     std::vector<int> routed_tool_lanes;
+    /// The pending restore record's tool -> lane map, empty when none
+    /// (AmsState::pending_tool_map_restore()); print_start_lane_sent() reads it.
+    std::vector<int> pending_tool_lanes;
+    /// This start writes the mapping rows into the backend's table
+    /// (apply_filament_remaps()). A reprint does not.
+    bool start_sends_tool_table = true;
     /// Per-backend answer to toolhead_filament_unaccounted(), indexed like
     /// AmsState backends. nullopt = backend cannot determine.
     std::vector<std::optional<bool>> toolhead_unaccounted;
@@ -283,7 +289,8 @@ struct MaterialMismatchDetail {
 // ---- pure rules (each is the testable half of one gate) ----
 
 /// Two of the file's tools that would print from one lane: each tool's lane is
-/// its pick in the remap, or the lane the backend routes it to now.
+/// the one its mapping row sends (print_start_lane_sent()), or the lane the
+/// backend routes it to now.
 struct SharedLane {
     int lane = -1;
     int first_tool = -1;
@@ -291,8 +298,8 @@ struct SharedLane {
 };
 
 /// The first SharedLane, on a backend whose lanes each answer to one tool
-/// number; nullopt on any other backend, or when every used tool has a lane of
-/// its own.
+/// number and a start that writes its table; nullopt otherwise, or when every
+/// used tool has a lane of its own.
 std::optional<SharedLane> shared_lane_in(const PrintStartContext& ctx);
 
 /// Tools with no matching AMS slot. Single-color prints need no mapping;

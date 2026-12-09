@@ -1531,8 +1531,11 @@ void AmsBackendToolChanger::parse_toolchanger_state(const nlohmann::json& tc_dat
     }
     if (!listed_tool_numbers_.empty() && listed_tool_numbers_.size() == listed_tool_names_.size()) {
         for (size_t i = 0; i < listed_tool_names_.size(); ++i) {
-            home_tool_numbers_.emplace(listed_tool_object_name(listed_tool_names_[i]),
-                                       listed_tool_numbers_[i]);
+            // A tool parked on a spare number is not at home there.
+            if (listed_tool_numbers_[i] < kSpareToolNumberBase) {
+                home_tool_numbers_.emplace(listed_tool_object_name(listed_tool_names_[i]),
+                                           listed_tool_numbers_[i]);
+            }
         }
     }
     if (listing_changed) {
@@ -1631,6 +1634,7 @@ void AmsBackendToolChanger::clear_tool_listing_locked() {
     listed_tool_numbers_.clear();
     listed_tool_names_.clear();
     home_tool_numbers_.clear();
+    spare_floor_ = 0;
 }
 
 void AmsBackendToolChanger::parse_tool_state(const std::string& tool_name,
@@ -3236,7 +3240,8 @@ AmsError AmsBackendToolChanger::can_set_tool_mapping_locked(int tool_number, int
     const int tool_count = static_cast<int>(tool_names_.size());
     // Numbers can have gaps (tools 0, 2, 3), so a number the printer lists is
     // in range however large it is.
-    const bool listed = std::find(listed_tool_numbers_.begin(), listed_tool_numbers_.end(),
+    const bool listed = tool_number < kSpareToolNumberBase &&
+                        std::find(listed_tool_numbers_.begin(), listed_tool_numbers_.end(),
                                   tool_number) != listed_tool_numbers_.end();
     if (tool_number < 0 || (tool_number >= tool_count && !listed)) {
         return AmsErrorHelper::tool_out_of_range(tool_number);
@@ -3317,13 +3322,16 @@ AmsBackendToolChanger::plan_tool_assignment_locked(int tool_number, int slot_ind
     // ASSIGN_TOOL deletes only its own entry, then takes the moving tool's
     // old number. A moving tool with no number has none to give: the holder
     // stays parked, unnumbered here, and still selectable by its own entry.
-    int spare = std::max(kSpareToolNumberBase, static_cast<int>(map.size()));
+    int spare = std::max({kSpareToolNumberBase, static_cast<int>(map.size()), spare_floor_});
     for (const int listed : listed_tool_numbers_) {
         spare = std::max(spare, listed + 1);
     }
     const std::string holder_name = tool_names_[static_cast<size_t>(holder)];
     helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
     if (old_number < 0) {
+        // The holder keeps this spare, and a listing may not show it yet, so
+        // every later plan parks past it.
+        spare_floor_ = spare + 1;
         return {{holder_name, spare}, {name, tool_number}};
     }
     helix::printer::assign_tool_slot(system_info_, old_number, holder);
