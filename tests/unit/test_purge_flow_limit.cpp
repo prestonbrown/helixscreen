@@ -4,8 +4,16 @@
 // material's max volumetric flow: the prime line, the Filament panel's purge,
 // a mount-to-feed load, and the AD5X runout purge.
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_material_flow.h"
 #include "../test_helpers/toolchanger_mount_feed_fixtures.h"
+#include "../test_helpers/toolchanger_test_access.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
+#include "ams_types.h"
+#include "core/update_queue.h"
 #include "filament_op_router.h"
 #include "max_flow.h"
 #include "mount_feed_sequence.h"
@@ -93,4 +101,94 @@ TEST_CASE("The AD5X runout purge holds to the lane's limit", "[purge_flow]") {
     CHECK(AmsBackendAd5xIfs::runout_purge_gcode(none) == "M83\nG1 E50 F600");
     CHECK(AmsBackendAd5xIfs::runout_purge_gcode(none, 6.0f, kDiameter) == "M83\nG1 E50 F149");
     CHECK(AmsBackendAd5xIfs::runout_purge_gcode(none, 30.0f, kDiameter) == "M83\nG1 E50 F600");
+}
+
+namespace {
+
+// The Bambu PLA Basic product states 21 mm³/s, PLA's type default 12.
+constexpr const char* kBambuPla = "bambu-lab-bambu-pla-basic";
+
+std::string load_purge_stage(int head, const std::string& material, const std::string& catalog_id) {
+    helix::test::ToolChangerHelper tc(3);
+    ToolChangerTestAccess::set_lane_filament(tc, head, material, catalog_id);
+    const mf::Request r = ToolChangerTestAccess::build_feed_request(tc, {head}, true);
+    for (const auto& s : mf::plan(r)) {
+        if (s.step == mf::Step::Purge) {
+            return s.gcode;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "A toolchanger load takes its limit from the lane's filament",
+                 "[purge_flow]") {
+    helix::test::ScopedMaterialFlow flow;
+    // PLA's type limit of 12 mm³/s is just under the 5 mm/s feed's 12.02.
+    CHECK(load_purge_stage(1, "PLA", "").find("G1 E50 F299\nG1 E50 F299") != std::string::npos);
+    // The lane's own catalog product states 21: no change.
+    CHECK(load_purge_stage(1, "PLA", kBambuPla).find("G1 E50 F300\nG1 E50 F300") !=
+          std::string::npos);
+    // The user's value for the material outranks both.
+    flow.user_limit("PLA", 6.0f);
+    CHECK(load_purge_stage(1, "PLA", kBambuPla).find("G1 E50 F149\nG1 E50 F149") !=
+          std::string::npos);
+    // The printer's own filament diameter sets the strand's cross-section.
+    {
+        helix::test::ScopedFilamentDiameter wide(2.85f);
+        CHECK(load_purge_stage(1, "PLA", kBambuPla).find("G1 E50 F56\nG1 E50 F56") !=
+              std::string::npos);
+    }
+    // A lane naming no material: today's speed.
+    CHECK(load_purge_stage(2, "", "").find("G1 E50 F300\nG1 E50 F300") != std::string::npos);
+}
+
+namespace {
+
+/// A backend with one lane loaded at the toolhead with the given filament.
+struct LoadedLaneBackend : AmsBackendMock {
+    LoadedLaneBackend() : AmsBackendMock(1) {}
+    SlotInfo lane;
+    [[nodiscard]] bool is_filament_loaded() const override {
+        return true;
+    }
+    [[nodiscard]] int get_current_slot() const override {
+        return 0;
+    }
+    [[nodiscard]] SlotInfo get_slot_info(int) const override {
+        return lane;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "The Filament purge takes its limit from the loaded filament",
+                 "[purge_flow]") {
+    helix::test::ScopedMaterialFlow flow;
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().clear_backends();
+    auto backend = std::make_unique<LoadedLaneBackend>();
+    LoadedLaneBackend* loaded = backend.get();
+    AmsState::instance().set_backend(std::move(backend));
+    struct Teardown {
+        ~Teardown() {
+            AmsState::instance().clear_backends();
+            AmsState::instance().deinit_subjects();
+        }
+    } teardown;
+
+    loaded->lane.material = "PLA";
+    CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F299");
+    loaded->lane.catalog_id = kBambuPla;
+    CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F523");
+    flow.user_limit("PLA", 6.0f);
+    CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F149");
+    {
+        helix::test::ScopedFilamentDiameter wide(2.85f);
+        CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F56");
+    }
+    // A lane naming no material: today's speed.
+    loaded->lane = SlotInfo{};
+    CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F600");
 }

@@ -38,6 +38,7 @@
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_language.h"
+#include "test_helpers/scoped_material_flow.h"
 #include "test_helpers/seeded_override.h"
 
 #include <algorithm>
@@ -1471,4 +1472,29 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
     SECTION("the ran-out lane never matches itself") {
         REQUIRE(Ad5xIfsTestAccess::find_backup_slot(backend, 0) != 0);
     }
+}
+
+TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS runout: the Purge holds to the lane's flow limit",
+                 "[ams][ad5x_ifs][runout][purge_flow]") {
+    helix::test::ScopedMaterialFlow flow;
+    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
+    set_print_state(helix::PrintJobState::PAUSED);
+    seat_then_drop_head(backend);
+    REQUIRE(runs_out_after_dwell(backend));
+    Ad5xIfsTestAccess::set_runout_state(backend, 0, /*has_ifs_vars=*/false, std::nullopt);
+
+    const auto purge = [&](const std::string& material, const std::string& catalog_id) {
+        Ad5xIfsTestAccess::set_lane_filament(backend, 0, material, catalog_id);
+        return backend.current_error()->recovery_actions[1].gcode;
+    };
+    CHECK(purge("PLA", "") == "M83\nG1 E50 F299");
+    CHECK(purge("PLA", "bambu-lab-bambu-pla-basic") == "M83\nG1 E50 F523");
+    flow.user_limit("PLA", 6.0f);
+    CHECK(purge("PLA", "bambu-lab-bambu-pla-basic") == "M83\nG1 E50 F149");
+    {
+        helix::test::ScopedFilamentDiameter wide(2.85f);
+        CHECK(purge("PLA", "bambu-lab-bambu-pla-basic") == "M83\nG1 E50 F56");
+    }
+    CHECK(purge("", "") == "M83\nG1 E50 F600");
 }

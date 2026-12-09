@@ -2970,8 +2970,8 @@ std::vector<helix::RecoveryAction> AmsBackendAd5xIfs::build_recovery_actions() c
     in.head_has_filament = head_switch_seen_ && head_switch_present_;
     // The lane that ran out held the strand being purged out.
     float runout_limit_mm3_s = 0.0f;
-    if (const SlotInfo* lane = system_info_.get_slot_global(runout_slot_)) {
-        runout_limit_mm3_s = helix::max_flow::limit_for(lane->material, std::string(), 0).mm3_s;
+    if (const SlotInfo* lane = slot_info_locked(runout_slot_)) {
+        runout_limit_mm3_s = helix::max_flow::limit_for(lane->material, lane->catalog_id, 0).mm3_s;
     }
     in.purge_gcode = runout_purge_gcode(bin_purge_macros_, runout_limit_mm3_s,
                                         get_printer_state().get_discovery().filament_diameter_mm());
