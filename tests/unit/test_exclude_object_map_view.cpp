@@ -186,7 +186,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The map's close button shows unless its owner 
         process_lvgl(30);
         lv_obj_t* close = lv_obj_find_by_name(view.root(), "close_btn");
         REQUIRE(close != nullptr);
-        CHECK(lv_obj_has_flag(close, LV_OBJ_FLAG_HIDDEN) == !visible);
+        CHECK(lv_obj_is_hidden(close) == !visible);
         view.destroy();
         process_lvgl(30);
     }

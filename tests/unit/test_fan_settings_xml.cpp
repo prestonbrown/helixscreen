@@ -106,8 +106,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan settings: a section with no fans is hid
     lv_obj_t* automatic = lv_obj_find_by_name(lv_screen_active(), "auto_section");
     REQUIRE(controllable != nullptr);
     REQUIRE(automatic != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(controllable, LV_OBJ_FLAG_HIDDEN));
-    CHECK(lv_obj_has_flag(automatic, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(controllable));
+    CHECK(lv_obj_is_hidden(automatic));
 
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
