@@ -2458,13 +2458,8 @@ class AmsState {
     void drop_lanes_emptying();
     /// Mark each lane waiting out the settle as holding filament again, then
     /// drop it, so the next ready frame that reads it empty is a fresh edge
-    /// with a full settle.
+    /// with a full settle. Klipper is not ready: its readings are no lane truth.
     void rearm_lanes_emptying();
-    /// Klipper is not ready, so its readings are no lane truth: rearm the
-    /// waiting lanes, and once per outage have the backend remember the spool
-    /// of each lane that held filament, so the first statement after ready can
-    /// tell a spool swapped while Klipper was down.
-    void hold_lanes_while_klippy_down();
     /// Per-unit temperature, humidity and environment-indicator subjects.
     void sync_unit_environment(AmsBackend* backend, const AmsSystemInfo& info);
     /// Link a primary-backend lane to the Spoolman spool its tag names, when
@@ -2695,9 +2690,6 @@ class AmsState {
     /// One-shot: fires finish_lanes_emptied() when the settle ends. One
     /// deadline for every lane waiting: a new empty edge restarts it for all.
     helix::ui::LvglTimerGuard lanes_emptied_timer_;
-    /// Lanes that held filament as Klipper went down, waiting for the
-    /// backend's first statement of them to tell whether another spool went in.
-    std::vector<int> lanes_recheck_at_ready_;
 
     /// Most recent backend-supplied operation detail (cached so the print-state
     /// observer can rerun the action-detail derivation without re-querying the

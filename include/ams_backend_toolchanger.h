@@ -22,7 +22,6 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -525,7 +524,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         forget_edit_awaiting_echo(slot_index);
     }
     void remember_lane_spool(int slot_index) override;
-    [[nodiscard]] std::optional<bool> lane_holds_another_spool(int slot_index) const override;
+    [[nodiscard]] bool lane_holds_another_spool(int slot_index) const override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     /// can_set_tool_mapping() for a caller that holds mutex_.
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;
@@ -974,10 +973,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// record. Under mutex_.
     std::vector<std::optional<std::pair<std::string, std::uint32_t>>> firmware_identity_;
     /// Per head, the material and 24-bit colour its record named at
-    /// remember_lane_spool(); absent where the record named neither. Under mutex_.
+    /// remember_lane_spool(), or the edit that assigned it another spool;
+    /// absent where the record named neither. Under mutex_.
     std::unordered_map<int, std::pair<std::string, std::uint32_t>> remembered_spool_;
-    /// Heads remembered whose slot no frame has stated since. Under mutex_.
-    std::unordered_set<int> remembered_unstated_;
     /// Each afclite lane's spool_id as last published, by lane name.
     std::unordered_map<std::string, int> afc_lane_spool_seen_;
     /// Latest per-dock occupancy from the dock sensors, indexed by slot: true

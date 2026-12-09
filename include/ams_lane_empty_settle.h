@@ -17,7 +17,6 @@
 #include "ams_capability.h"
 
 #include <cstdint>
-#include <optional>
 
 namespace helix {
 
@@ -32,17 +31,15 @@ class ILaneEmptySettle {
     /// before the settle ends.
     virtual void lane_reads_empty(int slot_index) = 0;
 
-    /// Note the spool @p slot_index's record names now, for
-    /// lane_holds_another_spool(): at the empty edge, and as Klipper leaves
-    /// ready.
+    /// Note the spool @p slot_index's record names at its empty edge, for
+    /// lane_holds_another_spool(). An edit that assigns the lane another spool
+    /// inside the settle replaces the note.
     virtual void remember_lane_spool(int slot_index) = 0;
 
-    /// Whether the filament the firmware states in @p slot_index is another
-    /// spool than the one remember_lane_spool() noted: a refill inside the
-    /// settle, or one made while Klipper was down. nullopt until the firmware
-    /// states the lane after that note; false when either side names no
-    /// colour and material.
-    [[nodiscard]] virtual std::optional<bool> lane_holds_another_spool(int slot_index) const = 0;
+    /// Whether the filament the firmware states in @p slot_index, refilled
+    /// inside the settle, is another spool than the noted one: another colour
+    /// or material. False when either side names no colour and material.
+    [[nodiscard]] virtual bool lane_holds_another_spool(int slot_index) const = 0;
 
   protected:
     ~ILaneEmptySettle() = default;

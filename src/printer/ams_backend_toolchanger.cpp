@@ -399,7 +399,6 @@ void AmsBackendToolChanger::on_lane_records_read_locked() {
 
 void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    remembered_unstated_.insert(slot_index);
     const auto record = overrides_.find(slot_index);
     if (record != overrides_.end() && record->second.color_set &&
         !record->second.material.empty()) {
@@ -410,11 +409,8 @@ void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
     }
 }
 
-std::optional<bool> AmsBackendToolChanger::lane_holds_another_spool(int slot_index) const {
+bool AmsBackendToolChanger::lane_holds_another_spool(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (remembered_unstated_.count(slot_index) != 0) {
-        return std::nullopt;
-    }
     const auto remembered = remembered_spool_.find(slot_index);
     if (remembered == remembered_spool_.end() || slot_index < 0 ||
         static_cast<size_t>(slot_index) >= firmware_identity_.size()) {
@@ -1386,7 +1382,6 @@ void AmsBackendToolChanger::apply_material_reading_locked(
         if (!slot) {
             continue;
         }
-        remembered_unstated_.erase(static_cast<int>(i));
         // A head whose material or colour the firmware now states differently
         // was changed by something; its lane record may have changed with it.
         // The first statement is the boot state, not a change.
@@ -3228,6 +3223,15 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             }
         }
         restate_pending_as_stored(slot_index, rgb, firmware_type);
+        {
+            // A lane settling after an empty reading now waits for this spool:
+            // its refill states what is written here.
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto remembered = remembered_spool_.find(slot_index);
+            if (remembered != remembered_spool_.end()) {
+                remembered->second = {firmware_type, rgb & 0xFFFFFFu};
+            }
+        }
         AmsError sent = execute_gcode(
             write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb));
         if (!sent.success()) {

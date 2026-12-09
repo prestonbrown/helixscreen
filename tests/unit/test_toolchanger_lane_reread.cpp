@@ -238,9 +238,11 @@ TEST_CASE("Z-Mod lane truth: an edit's translucency outlasts its colour's echo",
 namespace {
 
 /// A C5 frame whose head 0 reports @p has_filament.
-json head0_filament_frame(bool has_filament, const char* hex = "48358C") {
+json head0_filament_frame(bool has_filament, const char* hex = "48358C",
+                          const char* material = "PLA") {
     json frame = zmod_color_frame("8C8C89");
     frame["zmod_color"]["slots"][0]["HEX"] = hex;
+    frame["zmod_color"]["slots"][0]["Material"] = material;
     frame["zmod_color"]["slots"][0]["hasFilament"] = has_filament;
     return frame;
 }
@@ -489,17 +491,33 @@ TEST_CASE_METHOD(C5Emptied, "another spool that goes in inside the settle clears
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
 }
 
-TEST_CASE_METHOD(C5Emptied, "another spool put in while Klipper was down clears the record",
+TEST_CASE_METHOD(C5Emptied,
+                 "another material in the same colour inside the settle clears the record",
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    ScopedKlippy::set(KlippyState::SHUTDOWN);
-    ScopedKlippy::set(KlippyState::READY);
-    // A sync ahead of the firmware's first statement of the head decides nothing.
-    ams().sync_from_backend();
-    Rig::settle();
-    CHECK(record()["spool_id"] == 42);
-    feed(head0_filament_frame(true, "D584DE"));
+    feed(head0_filament_frame(false));
+    REQUIRE(emptying() == std::vector<int>{0});
+    feed(head0_filament_frame(true, "48358C", "PETG"));
+    CHECK(emptying().empty());
     CHECK(record()["spool_id"].is_null());
-    CHECK(backend().get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(C5Emptied, "a spool assigned inside the settle survives going in",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    REQUIRE(emptying() == std::vector<int>{0});
+    // The user assigns the empty lane its next spool before the settle ends.
+    SlotInfo edit = backend().get_slot_info(0);
+    edit.color_rgb = 0xD584DE;
+    edit.material = "PLA";
+    edit.spoolman_id = 77;
+    REQUIRE(backend().commit_user_edit(0, backend().get_slot_info(0), edit).success());
+    Rig::settle();
+    REQUIRE(record()["spool_id"] == 77);
+
+    feed(head0_filament_frame(true, "D584DE"));
+    CHECK(emptying().empty());
+    CHECK(record()["spool_id"] == 77);
+    CHECK(backend().get_slot_info(0).spoolman_id == 77);
 }
 
 TEST_CASE_METHOD(C5Emptied, "the same spool after Klipper was down keeps the record",
