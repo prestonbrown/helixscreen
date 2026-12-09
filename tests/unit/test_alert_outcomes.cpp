@@ -131,9 +131,10 @@ TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a confirmation counts by the but
     CHECK(counts(Alert::DoorOpenBeforePrint) == Counts{2, 1, 1, 0});
 }
 
-TEST_CASE_METHOD(AlertFixture,
-                 "Alert outcomes: a backdrop tap dismisses; the app's own close adds nothing",
-                 "[telemetry][alert_outcomes]") {
+TEST_CASE_METHOD(
+    AlertFixture,
+    "Alert outcomes: a backdrop tap dismisses; the app's own close or a sweep adds nothing",
+    "[telemetry][alert_outcomes]") {
     lv_obj_t* dialog = confirm(Alert::ChamberStall);
     lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
     REQUIRE(backdrop != nullptr);
@@ -144,11 +145,15 @@ TEST_CASE_METHOD(AlertFixture,
     helix::ui::modal_hide(confirm(Alert::ChamberStall));
     settle();
     CHECK(counts(Alert::ChamberStall) == Counts{2, 0, 0, 1});
+    // A system sweep (a new print closing the print-complete dialog) is not the user.
+    Modal::hide(confirm(Alert::ChamberStall), ModalCloseReason::External);
+    settle();
+    CHECK(counts(Alert::ChamberStall) == Counts{3, 0, 0, 1});
 
     // An untagged confirmation counts nothing.
     click(confirm(std::nullopt), "btn_primary");
     settle();
-    CHECK(counts(Alert::ChamberStall) == Counts{2, 0, 0, 1});
+    CHECK(counts(Alert::ChamberStall) == Counts{3, 0, 0, 1});
 }
 
 TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",

@@ -1389,9 +1389,9 @@ void Modal::hide(ModalCloseReason reason) {
     // read the owner after this point.
     ModalStack::instance().reassign_owner(backdrop_, nullptr);
 
-    // A backdrop tap, a system sweep or a rebuild closes an alert unanswered.
-    if (reason == ModalCloseReason::BackdropTap || reason == ModalCloseReason::External ||
-        reason == ModalCloseReason::HotReload) {
+    // A backdrop tap is the user dismissing the alert; a sweep, a rebuild or
+    // the app's own close leaves it shown only.
+    if (reason == ModalCloseReason::BackdropTap) {
         resolve_alert(helix::alerts::Outcome::Dismissed);
     }
 

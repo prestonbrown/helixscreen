@@ -833,8 +833,9 @@ control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control o
 (`HELIX_ALERT_IDS`; the worker's `ALERT_IDS` mirrors it and a test holds them equal) under
 `<alert>:<outcome>`. A showing counts once as `shown` and at most once more: `acted` (the
 confirm or action button, or any button that goes ahead), `declined` (the cancel or second
-button, or a toast's X), or `dismissed` (backdrop tap, ESC, a system sweep, a toast timing
-out or pushed off the stack). A dialog the app withdraws itself counts as shown only. The
+button, or a toast's X), or `dismissed` (backdrop tap, ESC, a toast timing
+out or pushed off the stack). A dialog the app withdraws itself, sweeps away (a new print
+closing the print-complete dialog, a fault cleared) or rebuilds counts as shown only. The
 outcome is recorded in shared code: `Modal`'s button hooks, backdrop and ESC (a dialog
 whose buttons mean otherwise overrides `Modal::alert_outcome`), `ConfirmOptions::alert`,
 `AlertOptions::alert`, `CheckResult::alert` for print-start gates, and `show_with_action`'s
