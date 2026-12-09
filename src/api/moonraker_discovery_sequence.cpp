@@ -482,6 +482,18 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         }
         spdlog::debug("[Moonraker Client] OS version: {}", os_name);
     }
+    if (sys_response.contains("result") && sys_response["result"].contains("system_info") &&
+        sys_response["result"]["system_info"].contains("distribution") &&
+        sys_response["result"]["system_info"]["distribution"].contains("codename") &&
+        sys_response["result"]["system_info"]["distribution"]["codename"].is_string()) {
+        std::string os_codename =
+            sys_response["result"]["system_info"]["distribution"]["codename"].get<std::string>();
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            hardware_.set_os_codename(os_codename);
+        }
+        spdlog::debug("[Moonraker Client] OS codename: {}", os_codename);
+    }
 
     // Extract CPU architecture from cpu_info.processor
     if (sys_response.contains("result") && sys_response["result"].contains("system_info") &&
