@@ -35,6 +35,7 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
@@ -1898,6 +1899,35 @@ TEST_CASE("an engaged external spool goes out in every start's print map",
         CHECK(start({0, 1}, {{1, 3}}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0,1:3"});
     }
 
+    SECTION("engaged, a restart whose file's tools cannot be read sends only the clear") {
+        cfs->fire_status(fork_external_frame(true));
+        REQUIRE(cfs->is_bypass_active());
+        MoonrakerAPI api{h.client, h.ps};
+        h.client.clear_gcode_script_history();
+        // Not on the printer: the read answers no tools.
+        helix::ui::restart_print_from_beginning(&api, "not_planted.gcode", "[test]", nullptr);
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        CHECK(print_map_lines(h.client) == std::vector<std::string>{"BOX_PRINT_MAP MAP="});
+    }
+
+    SECTION("engaged, a restart of a multi-tool file sends only the clear") {
+        cfs->fire_status(fork_external_frame(true));
+        MoonrakerAPI api{h.client, h.ps};
+        helix::PlantedGcode file("restart_ext_t0t1.gcode", "",
+                                 "; filament_type = PLA;PLA\n"
+                                 "; filament_colour = #FF0000;#00FF00\n"
+                                 "G28\nT0\nT1\n"
+                                 "; filament used [g] = 1.50, 2.00\n");
+        h.client.clear_gcode_script_history();
+        helix::ui::restart_print_from_beginning(&api, file.name(), "[test]", nullptr);
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        CHECK(print_map_lines(h.client) == std::vector<std::string>{"BOX_PRINT_MAP MAP="});
+    }
+
     SECTION("not engaged: the lanes as before") {
         cfs->fire_status(fork_external_frame(false));
         REQUIRE_FALSE(AmsState::instance().any_bypass_active());
@@ -1968,6 +1998,65 @@ TEST_CASE("the mapping offers the external spool only where the print map reache
     SECTION("a stock box: no entry") {
         cfs->fire_status(cfs_box_frame(1));
         CHECK(offers_external() == 0);
+    }
+
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().set_backend(nullptr);
+}
+
+namespace {
+
+/// A second filament system whose own bypass is engaged.
+class BypassedMockBackend : public AmsBackendMock {
+  public:
+    using AmsBackendMock::AmsBackendMock;
+    [[nodiscard]] bool is_bypass_active() const override {
+        return true;
+    }
+};
+
+} // namespace
+
+// The map goes to the primary backend, so only its own external spool decides:
+// another backend's bypass must not send the CFS's tools to its external holder.
+TEST_CASE("another backend's bypass leaves the print map on the lanes",
+          "[print-start][print_map][reprint][multi_backend][2295]") {
+    LVGLTestFixture fx;
+    AmsState::instance().init_subjects(true);
+    auto owned = std::make_unique<helix::test::WiredBackend<CapturingCfsBackend>>();
+    auto* cfs = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+    REQUIRE(cfs->start().success());
+    cfs->fire_status(fork_external_frame(false));
+    REQUIRE(AmsState::instance().add_backend(std::make_unique<BypassedMockBackend>()) == 1);
+    REQUIRE(AmsState::instance().any_bypass_active());
+    REQUIRE_FALSE(cfs->is_bypass_active());
+    REQUIRE(cfs->print_map_reaches_external_spool());
+    Harness h;
+
+    SECTION("a start") {
+        h.client.clear_gcode_script_history();
+        bool done = false;
+        PrintStartControllerTestAccess::send_preprint(
+            h.controller, {0}, {}, [&] { done = true; }, [] {});
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(done);
+        CHECK(print_map_lines(h.client) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0"});
+    }
+
+    SECTION("a restart from the beginning") {
+        MoonrakerAPI api{h.client, h.ps};
+        helix::PlantedGcode file("restart_mb_t0.gcode", "",
+                                 "; filament_type = PLA;PLA\n"
+                                 "; filament_colour = #FF0000;#00FF00\n"
+                                 "G28\nT0\n"
+                                 "; filament used [g] = 1.50, 0.00\n");
+        h.client.clear_gcode_script_history();
+        helix::ui::restart_print_from_beginning(&api, file.name(), "[test]", nullptr);
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        CHECK(print_map_lines(h.client) == std::vector<std::string>{"BOX_PRINT_MAP MAP="});
     }
 
     helix::ui::UpdateQueue::instance().drain();

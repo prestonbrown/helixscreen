@@ -3302,15 +3302,18 @@ std::string AmsBackendCfs::build_preprint_gcode(const std::set<int>& tools_used,
     if (!fork_print_map_) {
         return "";
     }
-    if (auto err = check_preprint_remap(tools_used, remap); !err.success()) {
-        spdlog::warn("[AMS CFS] BOX_PRINT_MAP not sent, clearing any pending map: {}",
-                     err.technical_msg);
-        return kClearPrintMapGcode;
-    }
+    // One read of the external slot answers both the check and the map.
     int external_slot = -1;
+    AmsError err = AmsErrorHelper::success();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         external_slot = external_slot_index_;
+        err = check_preprint_remap_locked(tools_used, remap, external_slot);
+    }
+    if (!err.success()) {
+        spdlog::warn("[AMS CFS] BOX_PRINT_MAP not sent, clearing any pending map: {}",
+                     err.technical_msg);
+        return kClearPrintMapGcode;
     }
     std::string gcode = print_map_gcode(tools_used, remap, external_slot);
     return gcode.empty() ? kClearPrintMapGcode : gcode;
@@ -3324,9 +3327,15 @@ bool AmsBackendCfs::print_map_reaches_external_spool() const {
 AmsError AmsBackendCfs::check_preprint_remap(const std::set<int>& tools_used,
                                              const std::map<int, int>& remap) const {
     std::lock_guard<std::mutex> lock(mutex_);
+    return check_preprint_remap_locked(tools_used, remap, external_slot_index_);
+}
+
+AmsError AmsBackendCfs::check_preprint_remap_locked(const std::set<int>& tools_used,
+                                                    const std::map<int, int>& remap,
+                                                    int external_slot) const {
     for (const auto& [tool, slot] : remap) {
         if (tool >= 0 && slot == helix::ui::kExternalSpoolSlot &&
-            print_map_names_tool(tools_used, tool) && external_slot_index_ < 0) {
+            print_map_names_tool(tools_used, tool) && external_slot < 0) {
             return firmware_slot_unknown(slot);
         }
         if (tool < 0 || slot < 0 || slot == tool || !print_map_names_tool(tools_used, tool)) {

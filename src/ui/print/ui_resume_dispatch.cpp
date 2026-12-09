@@ -89,9 +89,17 @@ void restart_print_from_beginning(IMoonrakerAPI* api, const std::string& filenam
     // cancel does not reset the firmware's map (SDCARD_RESET_FILE never reaches
     // its print-end reset), so that builder names heads only while the live
     // map still reads its default for every used tool.
-    // A print running from the engaged external spool is the one routing the
-    // restart does carry: it is mapped onto that spool again.
-    auto send = [api, filename, log_prefix, on_failure](const std::set<int>& tools) {
+    // A print running from the routing backend's own engaged external spool is
+    // the one routing the restart does carry: it is mapped onto that spool
+    // again. That is decided once, here, and the file's tools are read for it.
+    AmsBackend* const restart_backend = AmsState::instance().get_backend();
+    const IPrintRouting* const print_routing =
+        restart_backend ? restart_backend->as<IPrintRouting>() : nullptr;
+    const bool maps_external_spool = print_routing &&
+                                     print_routing->print_map_reaches_external_spool() &&
+                                     restart_backend->is_bypass_active();
+    auto send = [api, filename, log_prefix, on_failure,
+                 maps_external_spool](const std::set<int>& tools) {
         // The file read answers later; a printer switch meanwhile replaces the
         // API this restart was asked of, and the restart belongs to the old one.
         if (IMoonrakerAPI* now = get_moonraker_api(); now && now != api) {
@@ -106,8 +114,7 @@ void restart_print_from_beginning(IMoonrakerAPI* api, const std::string& filenam
             backend && backend->requires_preprint_send()) {
             if (const IPrintRouting* const routing = backend->as<IPrintRouting>()) {
                 const std::map<int, int> external = helix::external_spool_print_remap(
-                    tools, AmsState::instance().any_bypass_active(),
-                    routing->print_map_reaches_external_spool(), {});
+                    tools, maps_external_spool, routing->print_map_reaches_external_spool(), {});
                 const std::string prefs = !external.empty()
                                               ? routing->build_preprint_gcode(tools, external)
                                           : backend->print_routing_resets_to_identity()
@@ -156,14 +163,9 @@ void restart_print_from_beginning(IMoonrakerAPI* api, const std::string& filenam
     };
 
     // The file's tools are read for a firmware that is told the heads a print
-    // uses, and for a print running from the engaged external spool.
-    AmsBackend* backend = AmsState::instance().get_backend();
-    const IPrintRouting* const print_routing = backend ? backend->as<IPrintRouting>() : nullptr;
-    const bool maps_external_spool = print_routing &&
-                                     print_routing->print_map_reaches_external_spool() &&
-                                     AmsState::instance().any_bypass_active();
-    if (backend && backend->requires_preprint_send() &&
-        (backend->print_routing_resets_to_identity() || maps_external_spool)) {
+    // uses, and for a print mapped onto the external spool.
+    if (restart_backend && restart_backend->requires_preprint_send() &&
+        (restart_backend->print_routing_resets_to_identity() || maps_external_spool)) {
         // The footer at most: a download of the whole file would hold the
         // cancel back for as long as the transfer takes. Slicers that write no
         // per-tool weights into Moonraker's metadata (Orca's U1 profile) still
