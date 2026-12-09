@@ -938,7 +938,7 @@ it the screen keeps its own and backfills gaps on reconnect. Observer: `always_o
 | `src/ui/printers/ui_printer_events_overlay.cpp`, `ui_xml/printer_events_overlay.xml` | The Printer Events view, opened from the notification history header |
 | `src/diagnostics/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
 
-**Pause descriptor.** A pause whose print_stats frame (or a `print_stats.exception` query) carries a non-empty descriptor records `detail: "descriptor"` and the raw object as `exception`. The screen words it with `pause_descriptor::reason_of`, the print status's wording; a reader that ignores `exception` or an unknown `detail` shows a plain "Print paused", and an entry without `exception` reads as before.
+**Pause descriptor.** A pause whose job-state frame (else a `print_stats.exception` query) carries a non-empty descriptor records it raw as `exception` beside the usual `detail`. The screen words it with `pause_descriptor::reason_of` (the print status's wording, else the descriptor's message) and falls back to `detail`; its own recorder keeps the latched descriptor the same way. A reader that ignores `exception` shows the `detail` row, and an entry without it reads as before.
 
 **Endpoint.** `server.helix.journal {since=0, limit=100}` (limit capped at 500) returns
 `{entries, truncated, latest_id, enabled}`, oldest first; `latest_id` is the next `since`. Each

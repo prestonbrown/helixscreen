@@ -56,8 +56,8 @@ struct PauseDescriptor {
 [[nodiscard]] std::optional<PauseDescriptor> read(const nlohmann::json& print_stats);
 
 /// A bare descriptor object (what a journal entry keeps of print_stats.exception)
-/// in a user's words; "" when it is empty or the firmware has none for it.
-/// The same wording read() puts in PauseDescriptor::reason. Main thread only.
+/// in a user's words: PauseDescriptor::reason, else the descriptor's decoded
+/// message; "" when it is empty or carries neither. Main thread only.
 [[nodiscard]] std::string reason_of(const nlohmann::json& descriptor);
 
 } // namespace helix::pause_descriptor

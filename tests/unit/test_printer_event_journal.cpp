@@ -425,7 +425,7 @@ TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wo
     const json wire = {{"id", 4},
                        {"time", kT0},
                        {"kind", "pause"},
-                       {"detail", "descriptor"},
+                       {"detail", "command"},
                        {"exception", descriptor}};
     const auto e = journal_entry_from_json(wire);
     REQUIRE(e.has_value());
@@ -434,11 +434,19 @@ TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wo
     CHECK(row.message_tag == nullptr);
     CHECK(journal_entry_to_json(*e)["exception"] == descriptor);
 
-    // A descriptor the firmware has no wording for leaves the plugin's cause.
+    // A descriptor with no wording of its own shows its message, else the plugin's cause.
+    const auto messaged =
+        journal_entry_from_json({{"time", kT0},
+                                 {"kind", "pause"},
+                                 {"detail", "command"},
+                                 {"exception", {{"id", 1}, {"message", "Bed lost"}}}});
+    REQUIRE(messaged.has_value());
+    CHECK(describe_journal_entry(*messaged).message == "Bed lost");
+
     const auto unworded = journal_entry_from_json(
-        {{"time", kT0}, {"kind", "pause"}, {"detail", "runout"}, {"exception", {{"id", 1}}}});
+        {{"time", kT0}, {"kind", "pause"}, {"detail", "command"}, {"exception", {{"id", 1}}}});
     REQUIRE(unworded.has_value());
-    CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Filament runout");
+    CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Paused by a command");
 }
 
 TEST_CASE("a pause entry without a descriptor reads as before", "[plugin_event_journal]") {

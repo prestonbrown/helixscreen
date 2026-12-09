@@ -98,7 +98,10 @@ std::string reason_of(const json& descriptor) {
         return {};
     }
     const auto cause = read(json{{kCauseField, descriptor}});
-    return cause ? cause->reason : std::string();
+    if (!cause) {
+        return {};
+    }
+    return cause->reason.empty() ? cause->message : cause->reason;
 }
 
 } // namespace helix::pause_descriptor
