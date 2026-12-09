@@ -4493,6 +4493,7 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
     spdlog::debug("[Telemetry] Print outcome observer registered");
     auto& ps = get_printer_state();
     std::vector<ObserverGuard> guards;
+    // RAW_PRINT_STATE_OK: the outcome record classifies the job by its raw end state.
     guards.emplace_back(ps.print_state().get_print_state_enum_subject(),
                         on_print_state_changed_for_telemetry, nullptr);
     guards.emplace_back(ps.temperature_state().get_active_extruder_target_subject(),
