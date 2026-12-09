@@ -496,8 +496,9 @@ constexpr float kLayerZEpsilon = 0.001f;
 /**
  * @brief Does a move carrying Z at `move_z` begin a new layer?
  *
- * One rule for GCodeParser and the streaming layer index, so the two split a
- * file at the same lines. With ;LAYER_CHANGE markers, the first Z-carrying move
+ * The streaming layer index's rule. GCodeParser shares the marker half, so the
+ * two split a marked file at the same lines; without markers the parser starts
+ * a layer on any Z change instead. With ;LAYER_CHANGE markers, the first Z-carrying move
  * after a marker starts the layer whatever its Z change: a spiral-vase wall
  * climbs a layer height over a whole revolution, a fraction of a micron a
  * move, and a slicer's layer-change move may repeat the current Z. Without

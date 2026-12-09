@@ -21,7 +21,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <limits>
 #include <optional>
 #include <string_view>
 #include <sys/stat.h>
@@ -357,17 +356,22 @@ bool GCodeParser::parse_movement_command(std::string_view line) {
         new_position.z = is_absolute_positioning_ ? value : current_position_.z + value;
         has_movement = true;
 
-        const float layer_z =
-            layers_.empty() ? -std::numeric_limits<float>::infinity() : layers_.back().z_height;
-        if (z_move_starts_layer(use_layer_markers_, pending_layer_marker_, new_position.z,
-                                layer_z)) {
-            // A marked layer sits at the Z the slicer named after the marker,
-            // which steps by a whole layer height even where the moves climb
-            // continuously (spiral vase).
-            start_new_layer(use_layer_markers_ && pending_layer_z_ >= 0.0f ? pending_layer_z_
-                                                                           : new_position.z);
-            pending_layer_marker_ = false;
-            pending_layer_z_ = -1.0f;
+        if (use_layer_markers_) {
+            // The marker rule is shared with the streaming index, so both split
+            // a marked file at the same lines. A marked layer sits at the Z the
+            // slicer named after the marker, which steps by a whole layer height
+            // even where the moves climb continuously (spiral vase).
+            if (z_move_starts_layer(true, pending_layer_marker_, new_position.z, 0.0f)) {
+                start_new_layer(pending_layer_z_ >= 0.0f ? pending_layer_z_ : new_position.z);
+                pending_layer_marker_ = false;
+                pending_layer_z_ = -1.0f;
+            }
+        } else if (std::abs(new_position.z - current_position_.z) > kLayerZEpsilon) {
+            // No markers: any Z change, up or down, starts a layer. The
+            // streaming index instead starts one only on a climb above the
+            // current layer (z_move_starts_layer), so a z-hop splits the two
+            // differently in a marker-less file.
+            start_new_layer(new_position.z);
         }
     }
 
