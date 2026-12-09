@@ -319,6 +319,14 @@ struct RibbonGeometry {
     size_t travel_triangle_count;    ///< Triangles for travel moves
     QuantizationParams quantization; ///< Quantization params for dequantization
     float layer_height_mm{0.2f};     ///< Layer height for Z-offset calculations during LOD
+    /// How far the lit pass tilts a band-tall wall's normal up toward the
+    /// crown of each printed layer it stands for, as the top of a one-layer
+    /// tube's side does (its bead's half width over half its layer height). A
+    /// band n layers tall is one shape, tube or ribbon, so without this it
+    /// shades as one fat bead with one broad highlight; with it, as n stacked
+    /// layers with a thin highlight each. 0 when the build has no multi-layer
+    /// bands (each layer is its own geometry).
+    float band_layer_tilt{0.0f};
 
     /// The weak-GPU moving mesh: the same file rebanded to every n-th layer,
     /// exterior features only, each band n layers tall. Null when the main

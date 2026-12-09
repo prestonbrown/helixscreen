@@ -134,6 +134,10 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     size_t budget = budget_mgr.calculate_budget(available_kb);
     std::string render_driver = budget_mgr.read_render_driver_name();
     size_t max_tris = helix::gcode::build_triangle_cap(measured_rate, render_driver.c_str());
+    // HELIX_GCODE_WALL_RIBBONS=0 builds a capped still's walls as tubes, to
+    // compare the two.
+    const char* ribbons_env = std::getenv("HELIX_GCODE_WALL_RIBBONS");
+    const bool wall_ribbons = !(ribbons_env && std::strcmp(ribbons_env, "0") == 0);
     // A pinned cap shows on a fast GPU what a slower board builds.
     if (const char* pinned = std::getenv("HELIX_GCODE_TRI_CAP"); pinned && *pinned) {
         char* end = nullptr;
@@ -178,7 +182,8 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
         still_bands = helix::gcode::render_schedule::plan_still_bands(
-            counts.shell, counts.surface, max_tris, file.layer_height_mm, counts.ribbon);
+            counts.shell, counts.surface, max_tris, file.layer_height_mm,
+            wall_ribbons ? counts.ribbon : 0);
         if (still_bands.exterior_only) {
             budget_config = banded_still_config(budget_config);
             spdlog::info("[GCode Viewer] {}: over the triangle cap, banded still with {}-layer "
@@ -222,7 +227,7 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
                                 still_bands.exterior_only);
         // A still the cap forced into bands draws its outer walls as ribbons,
         // as plan_still_bands() costed them.
-        builder.set_wall_ribbons(still_bands.exterior_only);
+        builder.set_wall_ribbons(wall_ribbons && still_bands.exterior_only);
         helix::gcode::SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
                                                  .min_segment_length_mm = 0.05f,
                                                  .max_direction_change_deg =

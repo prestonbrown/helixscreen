@@ -1065,6 +1065,18 @@ A value that is not a whole number is ignored with a warning.
 HELIX_GCODE_TRI_CAP=324000 HELIX_GCODE_MODE=3D ./build/bin/helix-screen --test
 ```
 
+### `HELIX_GCODE_WALL_RIBBONS`
+
+Set to `0` to build a capped 3D still's outer walls as 4-sided tubes instead of wall
+ribbons (`GeometryBuilder::set_wall_ribbons`), and to plan its bands at the tube cost. A
+comparison aid for the two wall shapes; any other value, or unset, keeps ribbons.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `0` (tubes) |
+| **Default** | unset: ribbons |
+| **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
 ### `HELIX_GPU_DENYLIST`
 
 Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 25.0 with its draws

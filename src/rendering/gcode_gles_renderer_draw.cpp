@@ -131,6 +131,19 @@ bool GCodeGLESRenderer::setup_frame(const GCodeCamera& camera, float scale, bool
     glUniform1f(u_rim_strength_, kOuterWallRimStrength);
     glUniform1f(u_rim_power_, kOuterWallRimPower);
 
+    // Per-layer shading inside bands (RibbonGeometry::band_layer_tilt). The
+    // model only turns about Z, so up in view space is the normal matrix's Z.
+    glUniform1f(u_band_layer_tilt_, active_geometry_->band_layer_tilt);
+    const glm::vec3 up_view = glm::normalize(normal_mat * glm::vec3(0.0f, 0.0f, 1.0f));
+    glUniform3fv(u_up_view_, 1, glm::value_ptr(up_view));
+    {
+        const QuantizationParams& q = active_geometry_->quantization;
+        const float layer =
+            active_geometry_->layer_height_mm > 0.0f ? active_geometry_->layer_height_mm : 0.2f;
+        const float inv = (q.scale_factor != 0.0f) ? (1.0f / q.scale_factor) : 1.0f;
+        glUniform2f(u_layer_coord_, inv / layer, q.min_bounds.z / layer);
+    }
+
     // Per-tool AMS overrides are written into the palette in place, so vertex
     // colors always carry the lane colors.
     glUniform1f(u_use_vertex_color_, draws_vertex_colors(active_geometry_) ? 1.0f : 0.0f);

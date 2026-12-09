@@ -1461,6 +1461,24 @@ TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided st
             4 * GeometryBudgetManager::kTrisPerSegRibbon);
 }
 
+TEST_CASE("Geometry Builder: only a multi-layer band asks for per-layer shading",
+          "[gcode][geometry][bands]") {
+    // The bead's half width with its 10% margin over half a layer: the ratio a
+    // one-layer tube's corner normals carry. Default bead 0.42 mm, 0.2 mm layers.
+    const float expected = (0.42f * 1.1f * 0.5f) / (0.2f * 0.5f);
+
+    GeometryBuilder banded;
+    banded.set_band_layers(3);
+    REQUIRE(banded.build(make_banded_gcode(9), band_options()).band_layer_tilt == Approx(expected));
+
+    // One-layer exterior bands and unbanded builds draw each layer themselves.
+    GeometryBuilder one_layer;
+    one_layer.set_band_layers(1, true, /*exterior_only=*/true);
+    REQUIRE(one_layer.build(make_banded_gcode(9), band_options()).band_layer_tilt == 0.0f);
+    GeometryBuilder plain;
+    REQUIRE(plain.build(make_banded_gcode(9), band_options()).band_layer_tilt == 0.0f);
+}
+
 TEST_CASE("Geometry Builder: a ribbon band spans the same height as a tube band",
           "[gcode][geometry][bands][ribbons]") {
     GeometryBuilder builder;

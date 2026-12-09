@@ -48,10 +48,14 @@ static const char* kVertexShaderDecls = R"(
     attribute vec4 a_color;
     attribute vec2 a_normal;
 
+    // Raw quantized Z to millimetres over the layer height: (scale, offset).
+    uniform vec2 u_layer_coord;
+
     varying vec3 v_normal;
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+    varying highp float v_layer_pos;
 )";
 
 /// The octahedral normal decoder, kept as ONE piece of GLSL text and spliced into
@@ -99,6 +103,7 @@ static const char* kVertexShaderMain = R"(
         v_normal = normalize(u_normal_matrix * normal);
         v_base_color = mix(u_base_color.rgb, a_color.rgb, u_use_vertex_color) * u_color_scale;
         v_outer_wall = a_color.a > 0.25 ? 1.0 : 0.0;
+        v_layer_pos = a_position.z * u_layer_coord.x + u_layer_coord.y;
     }
 )";
 
@@ -108,6 +113,9 @@ static const char* kFragmentShaderSource = R"(
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+#ifdef HELIX_FS_HIGHP
+    varying highp float v_layer_pos;
+#endif
 
     uniform vec3 u_light_dir[2];
     uniform vec3 u_light_color[2];
@@ -118,10 +126,32 @@ static const char* kFragmentShaderSource = R"(
     uniform float u_lift_strength;
     uniform float u_rim_strength;
     uniform float u_rim_power;
+    uniform float u_band_layer_tilt;
+    uniform vec3 u_up_view;
 
     void main() {
         vec3 n = normalize(v_normal);
         vec3 view_dir = normalize(v_view_dir);
+#ifdef HELIX_FS_HIGHP
+        // A band-tall wall shades as the layers it stands for: the top edge of
+        // each printed layer tilts up toward the bead's crown
+        // (RibbonGeometry::band_layer_tilt), which lights a thin line per
+        // layer on an otherwise flat face, as the one-layer tube render reads.
+        // The layer position needs high precision: it counts layers from the
+        // bed, into the hundreds. Without it the band shades as one bead.
+        if (u_band_layer_tilt > 0.0) {
+            vec3 side = n - u_up_view * dot(n, u_up_view);
+            float side_len = length(side);
+            if (side_len > 0.5) {
+                // Peaks just under the layer's top edge and falls back to 0 at
+                // it, so a surface lying on the edge itself (a ribbon's tread)
+                // never takes the line.
+                float f = fract(v_layer_pos);
+                float crown = smoothstep(0.65, 0.85, f) - smoothstep(0.9, 0.98, f);
+                n = normalize(side / side_len + u_up_view * (crown * u_band_layer_tilt));
+            }
+        }
+#endif
         // Diffuse from two lights
         vec3 diffuse = u_ambient;
         for (int i = 0; i < 2; i++) {
@@ -485,7 +515,14 @@ bool GCodeGLESRenderer::compile_shaders() {
     const std::string vertex_src =
         std::string(kVertexShaderDecls) + kOctDecodeGlsl + kVertexShaderMain;
     GLuint vs = compile_shader(GL_VERTEX_SHADER, vertex_src.c_str());
-    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, kFragmentShaderSource);
+    // The per-layer band shading counts layers from the bed, which needs
+    // highp in the fragment stage; a GPU without it draws bands unshaded.
+    GLint range[2] = {0, 0};
+    GLint precision = 0;
+    glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
+    const std::string fragment_src =
+        std::string(precision > 0 ? "#define HELIX_FS_HIGHP 1\n" : "") + kFragmentShaderSource;
+    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fragment_src.c_str());
     if (!vs || !fs) {
         if (vs)
             glDeleteShader(vs);
@@ -529,6 +566,9 @@ bool GCodeGLESRenderer::compile_shaders() {
     u_lift_strength_ = glGetUniformLocation(program_, "u_lift_strength");
     u_rim_strength_ = glGetUniformLocation(program_, "u_rim_strength");
     u_rim_power_ = glGetUniformLocation(program_, "u_rim_power");
+    u_band_layer_tilt_ = glGetUniformLocation(program_, "u_band_layer_tilt");
+    u_up_view_ = glGetUniformLocation(program_, "u_up_view");
+    u_layer_coord_ = glGetUniformLocation(program_, "u_layer_coord");
     a_position_ = glGetAttribLocation(program_, "a_position");
     a_normal_ = glGetAttribLocation(program_, "a_normal");
     a_color_ = glGetAttribLocation(program_, "a_color");

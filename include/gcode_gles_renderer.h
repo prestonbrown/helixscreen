@@ -577,6 +577,9 @@ class GCodeGLESRenderer {
     int u_lift_strength_ = -1;
     int u_rim_strength_ = -1;
     int u_rim_power_ = -1;
+    int u_band_layer_tilt_ = -1;
+    int u_up_view_ = -1;
+    int u_layer_coord_ = -1;
     // Attribute locations
     int a_position_ = -1;
     int a_normal_ = -1;

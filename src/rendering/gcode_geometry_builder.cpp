@@ -148,7 +148,8 @@ RibbonGeometry::RibbonGeometry(RibbonGeometry&& other) noexcept
       color_cache(std::move(other.color_cache)),
       extrusion_triangle_count(other.extrusion_triangle_count),
       travel_triangle_count(other.travel_triangle_count), quantization(other.quantization),
-      layer_height_mm(other.layer_height_mm), moving_mesh(std::move(other.moving_mesh)) {}
+      layer_height_mm(other.layer_height_mm), band_layer_tilt(other.band_layer_tilt),
+      moving_mesh(std::move(other.moving_mesh)) {}
 
 RibbonGeometry& RibbonGeometry::operator=(RibbonGeometry&& other) noexcept {
     if (this != &other) {
@@ -169,6 +170,7 @@ RibbonGeometry& RibbonGeometry::operator=(RibbonGeometry&& other) noexcept {
         travel_triangle_count = other.travel_triangle_count;
         quantization = other.quantization;
         layer_height_mm = other.layer_height_mm;
+        band_layer_tilt = other.band_layer_tilt;
         moving_mesh = std::move(other.moving_mesh);
     }
     return *this;
@@ -917,6 +919,11 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     geometry.quantization = quant_params_;
 
     geometry.layer_height_mm = layer_height_mm_;
+    // Same ratio a one-layer tube's corner normals carry (generate_ribbon_vertices:
+    // the bead's half width, with its 10% margin, over half a layer).
+    geometry.band_layer_tilt = (band_filter_ && band_layers_ > 1 && layer_height_mm_ > 0.0f)
+                                   ? (extrusion_width_mm_ * 1.1f * 0.5f) / (layer_height_mm_ * 0.5f)
+                                   : 0.0f;
 
     stats_.vertices_generated = geometry.vertices.size();
     // Each TriangleStrip has 4 indices forming 2 triangles
