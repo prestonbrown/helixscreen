@@ -1909,18 +1909,21 @@ class TestDanglingPrintLinks:
         assert link in restarted.active_prints
 
     @pytest.mark.asyncio
-    async def test_a_print_started_this_run_is_not_released_when_klipper_is_ready(
-        self, helix_print_component, mock_server, temp_gcodes_dir
+    @pytest.mark.parametrize("state, released", [("standby", True), ("printing", False)])
+    async def test_a_print_started_this_run_ends_with_a_klipper_restart(
+        self, helix_print_component, mock_server, temp_gcodes_dir, state, released
     ):
         gcodes = Path(temp_gcodes_dir)
         await helix_print_component.component_init()
         result = await mock_server.endpoints["/server/helix/print_modified"](
             self._stage(gcodes))
-        self._klipper_reports(mock_server, "", "standby")
+        link = result["print_filename"]
+        self._klipper_reports(mock_server, link, state)
 
         await helix_print_component._on_klippy_ready()
 
-        assert result["print_filename"] in helix_print_component.active_prints
+        assert (link in helix_print_component.active_prints) is not released
+        assert (gcodes / link).is_symlink() is not released
 
     @pytest.mark.asyncio
     async def test_an_old_link_no_print_owns_is_removed_when_klipper_is_ready(
