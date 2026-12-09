@@ -2943,6 +2943,21 @@ describe("feedback loop wiring", () => {
       expect(mockExecuteQuery).not.toHaveBeenCalled();
     });
 
+    it("runs the issue sync without Analytics Engine, which every other loop run needs", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      const noAE = { ...env, HELIX_ANALYTICS_READ_TOKEN: "" };
+      log.mockClear();
+      err.mockClear();
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-26T14:00:00Z"), noAE);
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), noAE);
+      const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("skipped: Analytics Engine not configured"))).toHaveLength(1);
+      expect(lines.filter((l) => l.includes("sync run:"))).toEqual([expect.stringContaining("github: not configured")]);
+    });
+
     it("runs the release run, and neither other loop, on the 14:00 cron", async () => {
       const env = createEnv();
       const err = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -27,15 +27,26 @@ export function queryConfigOf(env: LoopWorkerEnv): QueryConfig | null {
   return { accountId: env.CLOUDFLARE_ACCOUNT_ID, apiToken: env.HELIX_ANALYTICS_READ_TOKEN };
 }
 
-export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): LoopDeps {
+/** Why a loop read of Analytics Engine fails when its credentials are missing. */
+const NO_ANALYTICS = "Analytics Engine not configured";
+
+/**
+ * The loop's ports. With `config` null every Analytics Engine read rejects with NO_ANALYTICS,
+ * which leaves the issue sync, reading only R2 and GitHub, able to run.
+ */
+export function loopDeps(env: LoopWorkerEnv, config: QueryConfig | null, now: Date): LoopDeps {
+  const ae = (): QueryConfig => {
+    if (!config) throw new Error(NO_ANALYTICS);
+    return config;
+  };
   const github = githubConfigured(env) ? { getToken: githubToken(env) } : null;
   // One read of the release index per run, shared by the released versions and the comparisons.
   let index: ReturnType<typeof loadReleaseIndex> | null = null;
   const loadIndex = () => (index ??= loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)));
   return {
-    health: () => fetchHealth(config, now.toISOString().slice(0, 10)),
+    health: async () => fetchHealth(ae(), now.toISOString().slice(0, 10)),
     async updateGroups(): Promise<UpdateFailureGroup[]> {
-      const res = await executeQuery(config, updateFailureGroupsQuery(HEALTH_WINDOWS.cur));
+      const res = await executeQuery(ae(), updateFailureGroupsQuery(HEALTH_WINDOWS.cur));
       return rowsOf(res).map((r) => ({
         platform: str(r.platform),
         reason: str(r.reason),
@@ -50,11 +61,11 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig, now: Date): Lo
       index: loadIndex,
       async compare(release, ageDays) {
         const idx = await loadIndex();
-        return idx ? compareRelease(config, idx, release, now, ageDays) : null;
+        return idx ? compareRelease(ae(), idx, release, now, ageDays) : null;
       },
     },
-    usage: () => fetchUsageDigest(config, USAGE_DIGEST_DAYS),
-    friction: () => fetchFrictionDigest(config, USAGE_DIGEST_DAYS),
+    usage: async () => fetchUsageDigest(ae(), USAGE_DIGEST_DAYS),
+    friction: async () => fetchFrictionDigest(ae(), USAGE_DIGEST_DAYS),
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
@@ -74,12 +85,12 @@ function issueCounts(issues: readonly { action: string }[]): string {
  * One scheduled loop run: the daily one at 13:00 UTC, the release one at 14:00 UTC, the weekly
  * one at 14:00 UTC on Mondays and its issue sync at 14:30. Each runs in its own invocation, the
  * two at 14:00 included, because together they send more subrequests than one invocation may.
- * A failure is logged and never rejects.
+ * Every run but the issue sync needs Analytics Engine. A failure is logged and never rejects.
  */
 export async function runScheduledLoop(env: LoopWorkerEnv, now: Date, mode: LoopMode): Promise<void> {
   const config = queryConfigOf(env);
-  if (!config) {
-    console.error(`[loop] ${now.toISOString()} skipped: Analytics Engine not configured`);
+  if (!config && mode !== "sync") {
+    console.error(`[loop] ${now.toISOString()} skipped: ${NO_ANALYTICS}`);
     return;
   }
   try {
