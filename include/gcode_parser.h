@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "core/text_io.h"
+
 #include <spdlog/spdlog.h>
 
 #include <array>
@@ -512,6 +514,50 @@ constexpr bool z_move_starts_layer(bool use_markers, bool marker_pending, float 
     return use_markers ? marker_pending : move_z > layer_z + kLayerZEpsilon;
 }
 
+/**
+ * @brief The Z a slicer names for a layer on the comment after ;LAYER_CHANGE.
+ *
+ * ";Z:0.4" (OrcaSlicer, PrusaSlicer), leading whitespace allowed either side of
+ * the ';'. nullopt for any other line. Shared by GCodeParser and the streaming
+ * layer index.
+ */
+inline std::optional<float> layer_z_comment(std::string_view line) {
+    size_t i = 0;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    if (i >= line.size() || line[i] != ';') {
+        return std::nullopt;
+    }
+    ++i;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    if (line.size() - i < 3 || line[i] != 'Z' || line[i + 1] != ':') {
+        return std::nullopt;
+    }
+    const auto z = helix::text_io::parse_leading<float>(line.substr(i + 2));
+    if (!z || *z < 0.0f) {
+        return std::nullopt;
+    }
+    return z;
+}
+
+/**
+ * @brief The Z a marked layer sits at, from the slicer's ;Z: and the move that
+ *        starts the layer.
+ *
+ * The named Z when it is above the move: a spiral vase's first move after a
+ * marker sits a whole layer below the Z the slicer names, and climbs to it.
+ * Otherwise the move's own Z: a lift on layer change or a z_offset puts the
+ * move at or above the named Z, and the layer's segments are drawn there.
+ * Shared by GCodeParser and the streaming layer index, so the two place a
+ * layer at the same height.
+ */
+inline float marked_layer_z(std::optional<float> named_z, float move_z) {
+    return (named_z && *named_z > move_z) ? *named_z : move_z;
+}
+
 class GCodeParser {
   public:
     /// @param arc_chord_tolerance_mm How closely G2/G3 chords follow the arc:
@@ -879,10 +925,10 @@ class GCodeParser {
     float metadata_first_layer_height_{0.0f}; ///< First layer height (0 = use layer_height)
 
     // Progress tracking
-    size_t lines_parsed_{0};           ///< Line counter
-    bool use_layer_markers_{false};    ///< True if ;LAYER_CHANGE markers found
-    bool pending_layer_marker_{false}; ///< Layer change marker seen, layer not yet started
-    float pending_layer_z_{-1.0f};     ///< ;Z: the slicer gave the pending layer (-1 = none)
+    size_t lines_parsed_{0};               ///< Line counter
+    bool use_layer_markers_{false};        ///< True if ;LAYER_CHANGE markers found
+    bool pending_layer_marker_{false};     ///< Layer change marker seen, layer not yet started
+    std::optional<float> pending_layer_z_; ///< ;Z: the slicer gave the pending layer
 
     // Warning counters (logged as summary in finalize() instead of per-segment)
     size_t out_of_range_width_count_{

@@ -362,9 +362,9 @@ bool GCodeParser::parse_movement_command(std::string_view line) {
             // slicer named after the marker, which steps by a whole layer height
             // even where the moves climb continuously (spiral vase).
             if (z_move_starts_layer(true, pending_layer_marker_, new_position.z, 0.0f)) {
-                start_new_layer(pending_layer_z_ >= 0.0f ? pending_layer_z_ : new_position.z);
+                start_new_layer(marked_layer_z(pending_layer_z_, new_position.z));
                 pending_layer_marker_ = false;
-                pending_layer_z_ = -1.0f;
+                pending_layer_z_.reset();
             }
         } else if (std::abs(new_position.z - current_position_.z) > kLayerZEpsilon) {
             // No markers: any Z change, up or down, starts a layer. The
@@ -680,15 +680,12 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
     }
     std::string_view trimmed_content = after_semi.substr(ws_start);
 
-    // ";Z:0.4" after a layer marker names the layer's height (OrcaSlicer,
-    // PrusaSlicer).
-    if (pending_layer_marker_ && trimmed_content.size() > 2 && trimmed_content[0] == 'Z' &&
-        trimmed_content[1] == ':') {
-        const auto z = helix::text_io::parse_leading<float>(trimmed_content.substr(2));
-        if (z && *z >= 0.0f) {
-            pending_layer_z_ = *z;
+    // ";Z:0.4" after a layer marker names the layer's height.
+    if (pending_layer_marker_) {
+        if (const auto z = layer_z_comment(line_sv)) {
+            pending_layer_z_ = z;
+            return;
         }
-        return;
     }
 
     // Quick uppercase check for LAYER markers without allocating a string
@@ -700,7 +697,7 @@ void GCodeParser::parse_metadata_comment(const std::string& line) {
         if (content_upper.find("LAYER_CHANGE") == 0 || content_upper.find("LAYER:") == 0) {
             use_layer_markers_ = true;
             pending_layer_marker_ = true;
-            pending_layer_z_ = -1.0f;
+            pending_layer_z_.reset();
             spdlog::trace("[GCode Parser] Layer marker detected: '{}' (use_markers={}, pending={})",
                           line, use_layer_markers_, pending_layer_marker_);
             return;
