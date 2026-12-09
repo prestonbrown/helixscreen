@@ -32,6 +32,7 @@
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "external_spool_slot.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "moonraker_api_mock.h"
@@ -619,6 +620,54 @@ TEST_CASE_METHOD(FourLaneRunout,
     auto empty_identity = fsm.find_empty_required_lanes(tools_used, {});
     REQUIRE(empty_identity.size() == 1);
     CHECK(empty_identity[0].second == 0);
+}
+
+TEST_CASE_METHOD(FourLaneRunout,
+                 "scoped runout: a tool picked onto the external spool scans no lane (#2295)",
+                 "[runout][scope][print-start][2295]") {
+    // Tool 0's routed lane (0) is EMPTY, but the tool prints from the external
+    // spool, which no lane feeds.
+    backend.set_lane_presence({false, true, true, true});
+    drain();
+
+    const std::set<int> tools_used{0};
+    const std::map<int, int> remap{{0, helix::ui::kExternalSpoolSlot}};
+    CHECK(fsm.find_empty_required_lanes(tools_used, remap).empty());
+
+    // The same tool left on its routed lane warns.
+    REQUIRE(fsm.find_empty_required_lanes(tools_used, {}).size() == 1);
+}
+
+namespace {
+
+/// Lane 1 empty, the others loaded, and an external spool position the backend answers for
+/// itself, reading empty: some backends keep a slot record for the bypass.
+class ExternalSlotLanes : public AmsBackendMock {
+  public:
+    ExternalSlotLanes() : AmsBackendMock(4) {}
+    [[nodiscard]] SlotInfo get_slot_info(int slot) const override {
+        SlotInfo info;
+        info.slot_index = slot;
+        info.global_index = slot;
+        info.status = slot == helix::ui::kExternalSpoolSlot || slot == 1 ? SlotStatus::EMPTY
+                                                                         : SlotStatus::AVAILABLE;
+        return info;
+    }
+};
+
+} // namespace
+
+TEST_CASE("scoped runout: the external spool is no lane, whatever the backend says of -2 (#2295)",
+          "[runout][scope][print-start][2295]") {
+    HelixTestFixture fx;
+    AmsState::instance().set_backend(std::make_unique<ExternalSlotLanes>());
+    auto& fsm = FilamentSensorManager::instance();
+    setup_four_lane_sensors(fsm);
+    drain();
+    // The scan reads this backend: its empty lane 1 warns.
+    REQUIRE(fsm.find_empty_required_lanes({1}, {}).size() == 1);
+    CHECK(fsm.find_empty_required_lanes({0}, {{0, helix::ui::kExternalSpoolSlot}}).empty());
+    AmsState::instance().set_backend(nullptr);
 }
 
 TEST_CASE_METHOD(FourLaneRunout, "scoped runout: no used tools -> no opinion (badge hidden)",
