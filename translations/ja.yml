@@ -1936,6 +1936,7 @@ translations:
   Extruding prime line...: プライムラインを押し出し中...
   Extruding...: "押し出し中..."
   Extrusion too large for {}: '{} の押し出し量が大きすぎます'
+  Eyes: '目'
   FAILED: 失敗
   FILAMENT: フィラメント
   FILAMENT & TOOLHEAD: 'フィラメントとツールヘッド'

@@ -1936,6 +1936,7 @@ translations:
   Extruding prime line...: 正在挤出引导线...
   Extruding...: "正在挤出..."
   Extrusion too large for {}: '{} 挤出量过大'
+  Eyes: '眼睛'
   FAILED: 失败
   FILAMENT: 耗材
   FILAMENT & TOOLHEAD: '耗材与工具头'

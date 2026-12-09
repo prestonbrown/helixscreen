@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." zh="正在挤出引导线..."/>
   <translation tag="Extruding..." zh="正在挤出..."/>
   <translation tag="Extrusion too large for {}" zh="{} 挤出量过大"/>
+  <translation tag="Eyes" zh="眼睛"/>
   <translation tag="FAILED" zh="失败"/>
   <translation tag="FILAMENT" zh="耗材"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" zh="耗材与工具头"/>

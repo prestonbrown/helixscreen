@@ -10,6 +10,7 @@
 #include "../test_helpers/screensaver_test_access.h"
 #include "asset_manager.h"
 #include "screensaver_aqua.h"
+#include "screensaver_eyes.h"
 #include "screensaver_fireflies.h"
 #include "screensaver_fireworks.h"
 #include "screensaver_flip_clock.h"
@@ -41,6 +42,7 @@
 using helix::ui::AquaScreensaver;
 using helix::ui::ClockInput;
 using helix::ui::ClockPrintPhase;
+using helix::ui::EyesScreensaver;
 using helix::ui::FirefliesScreensaver;
 using helix::ui::FireworksScreensaver;
 using helix::ui::FlipClockScreensaver;
@@ -157,6 +159,11 @@ uint64_t fireflies_run(uint32_t seed, bool printing) {
     uint32_t elapsed_ms = 0;
     ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
     return saver_run(ss, seed, 150, 25, kUnevenFrameMs, &elapsed_ms);
+}
+
+uint64_t eyes_run(uint32_t seed) {
+    EyesScreensaver ss;
+    return saver_run(ss, seed, 120, 20, kUnevenFrameMs);
 }
 
 uint64_t maze_run(uint32_t seed) {
@@ -368,6 +375,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
         const uint64_t other = maze_run(18);
         const uint64_t run = maze_run(17);
         check_replay("maze", run, [] { return maze_run(17); });
+        CHECK(run != other);
+    }
+    SECTION("eyes") {
+        const uint64_t other = eyes_run(26);
+        const uint64_t run = eyes_run(25);
+        check_replay("eyes", run, [] { return eyes_run(25); });
         CHECK(run != other);
     }
     SECTION("flip clock") {

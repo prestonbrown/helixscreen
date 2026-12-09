@@ -43,6 +43,7 @@ enum class ScreensaverType : int {
     HIGHFLY = 12,
     NIXIE_CLOCK = 13,
     ANALOG_CLOCK = 14,
+    EYES = 15,
     /// Not a saver: each run starts a different registered saver the board can run. Kept clear
     /// of the row range, so savers added later never collide with it.
     RANDOM = 100,
@@ -102,6 +103,8 @@ inline constexpr ScreensaverInfo kScreensavers[] = {
      PrintDisplay::SCENE},
     {ScreensaverType::ANALOG_CLOCK, "analog", TR_NOOP("Analog Clock"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
+    {ScreensaverType::EYES, "eyes", TR_NOOP("Eyes"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
+     PrintDisplay::CARD},
 };
 
 inline constexpr size_t kScreensaverCount = std::size(kScreensavers);

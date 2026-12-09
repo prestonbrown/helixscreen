@@ -5,12 +5,13 @@
 #include "screensaver_frame.h"
 #include "screensaver_pixel_writer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 /**
  * @file screensaver_analog_paint.h
- * @brief Antialiased shapes for the analog clock, each drawn from its distance field
+ * @brief Antialiased shapes for the analog clock and the eyes, each drawn from its distance field
  *
  * Every shape is a signed distance (negative inside, in pixels) evaluated per pixel over its
  * bounding box. One coverage rule draws all of them: with `grow` px added to the shape and the
@@ -48,6 +49,30 @@ inline float edge_cover(float d, const AEdge& e) {
 }
 
 /**
+ * @brief Signed distance, in px, from (x, y) to an ellipse centred on the origin
+ *
+ * Semi-axes `rx` and `ry` (> 0). The first-order estimate k0 (k0 - 1) / k1: exact on the axes
+ * and close enough near the outline for a one-pixel antialiased edge, which is all a shape's
+ * coverage reads.
+ */
+inline float ellipse_distance(float x, float y, float rx, float ry) {
+    const float ux = x / rx;
+    const float uy = y / ry;
+    const float k0 = std::sqrt(ux * ux + uy * uy);
+    const float vx = ux / rx;
+    const float vy = uy / ry;
+    const float k1 = std::sqrt(vx * vx + vy * vy);
+    if (k1 < 1e-6f) {
+        return -std::min(rx, ry);
+    }
+    return k0 * (k0 - 1.0f) / k1;
+}
+
+/// The pixel box of a shape spanning (x1, y1)-(x2, y2) drawn with `pad` px of edge, glow or
+/// shadow around it.
+DirtyRect apaint_box(float x1, float y1, float x2, float y2, float pad);
+
+/**
  * @brief Draws shapes into a frame, clipped to one box
  *
  * Pixels are blended over what is there and dithered on RGB565, so a 16 bpp frame shows smooth
@@ -59,6 +84,8 @@ class APainter {
 
     /// A filled disc.
     void disc(APt c, float r, Rgb color, const AEdge& e = {});
+    /// A filled ellipse with semi-axes `rx` and `ry`.
+    void ellipse(APt c, float rx, float ry, Rgb color, const AEdge& e = {});
     /// A ring between radii `r_in` and `r_out`.
     void ring(APt c, float r_in, float r_out, Rgb color, const AEdge& e = {});
     /// The part of a ring from `deg0` clockwise to `deg1` (a span of 360 or more is the whole
@@ -90,6 +117,21 @@ class APainter {
     void coverage(const uint8_t* cov, int32_t w, int32_t h, int32_t x, int32_t y, Rgb color,
                   float alpha = 1.0f);
 
+    /**
+     * @brief Any shape given by its signed distance, inside the box (x1, y1)-(x2, y2)
+     *
+     * `dist(px, py)` is the distance in px from the pixel centre (px, py), negative inside:
+     * an intersection (the larger of two distances), a union (the smaller), or a field cached
+     * per pixel. The box bounds the shape; nothing outside it is visited.
+     */
+    template <typename Dist>
+    void field(float x1, float y1, float x2, float y2, Rgb color, Dist&& dist,
+               const AEdge& e = {}) {
+        const float pad = e.grow + e.soft;
+        shade(x1 - pad, y1 - pad, x2 + pad, y2 + pad, color, e.alpha,
+              [&](float px, float py) { return edge_cover(dist(px, py), e); });
+    }
+
     const DirtyRect& clip() const {
         return clip_;
     }
@@ -98,16 +140,37 @@ class APainter {
     /// Visits every clipped pixel of the box (x1, y1)-(x2, y2), blending `color` by the
     /// coverage `cov(px, py)` returns for the pixel centre.
     template <typename Cov>
-    void shade(float x1, float y1, float x2, float y2, Rgb color, float alpha, Cov&& cov);
+    void shade(float x1, float y1, float x2, float y2, Rgb color, float alpha, Cov&& cov) {
+        if (clip_.empty() || alpha <= 0.0f) {
+            return;
+        }
+        DirtyRect box = apaint_box(x1, y1, x2, y2, 1.0f);
+        box = {std::max(box.x1, clip_.x1), std::max(box.y1, clip_.y1), std::min(box.x2, clip_.x2),
+               std::min(box.y2, clip_.y2)};
+        if (box.empty()) {
+            return;
+        }
+        for (int32_t y = box.y1; y <= box.y2; y++) {
+            const float py = static_cast<float>(y) + 0.5f;
+            for (int32_t x = box.x1; x <= box.x2; x++) {
+                const float c = cov(static_cast<float>(x) + 0.5f, py);
+                if (c <= 0.0f) {
+                    continue;
+                }
+                const float a = c * alpha;
+                if (a >= 0.999f) {
+                    writer_.put_dithered(x, y, color);
+                } else {
+                    writer_.blend_over(x, y, color, a);
+                }
+            }
+        }
+    }
 
     FrameTarget frame_;
     DirtyRect clip_;
     PixelWriter writer_;
 };
-
-/// The pixel box of a shape spanning (x1, y1)-(x2, y2) drawn with `pad` px of edge, glow or
-/// shadow around it.
-DirtyRect apaint_box(float x1, float y1, float x2, float y2, float pad);
 
 /// apaint_box() of the segment from `a` to `b`, `pad` px round it.
 DirtyRect apaint_segment_box(APt a, APt b, float pad);

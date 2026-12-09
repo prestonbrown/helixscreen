@@ -1,0 +1,212 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#if HELIX_ENABLE_SCREENSAVER
+
+#include "../test_helpers/screensaver_sim_kit.h"
+#include "screensaver_eyes_sim.h"
+
+#include <cmath>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+// What is particular to the eyes: the style sequence, when a swap may happen, the blink rhythm,
+// and that the eyes and pupils stay where they belong. The sim contract covers dirty boxes,
+// replay by seed and the heap.
+
+using helix::test::check_replays;
+using helix::test::frame_fnv1a;
+using helix::test::SimRun;
+using helix::ui::eye_shape_distance;
+using helix::ui::eyes_pupil_offset;
+using helix::ui::EyesSim;
+using helix::ui::kEyesStyleCount;
+using helix::ui::kEyesStyles;
+
+namespace {
+
+/// A small frame keeps the drawn run cheap; nothing here depends on the size.
+constexpr uint32_t kW = 160;
+constexpr uint32_t kH = 96;
+
+/// A sim set up on a `w` x `h` frame, for runs that read its behaviour through advance() and
+/// draw nothing.
+struct Behaviour {
+    Behaviour(uint32_t seed, uint32_t w, uint32_t h) : run(seed, w, h) {
+        run.init(0);
+    }
+    void advance(uint32_t dt_ms) {
+        run.sim.advance(dt_ms, run.rng);
+    }
+    const EyesSim& sim() const {
+        return run.sim;
+    }
+    SimRun<EyesSim> run;
+};
+
+} // namespace
+
+TEST_CASE("an eyes run replays its styles and pixels from its seed", "[screensaver][eyes_sim]") {
+    auto run = [](uint32_t seed) {
+        SimRun<EyesSim> r(seed, kW, kH);
+        r.init(0);
+        std::vector<size_t> styles{r.sim.style()};
+        for (int i = 0; i < 600; i++) {
+            r.step(16);
+            if (r.sim.style() != styles.back()) {
+                styles.push_back(r.sim.style());
+            }
+        }
+        return std::make_pair(styles, frame_fnv1a(r.frame.target));
+    };
+    check_replays(run, 1, 2);
+}
+
+TEST_CASE("the eyes never show one style twice in a row, and swap only while the lids are shut",
+          "[screensaver][eyes_sim]") {
+    size_t swaps = 0;
+    size_t repeats = 0;
+    size_t open_swaps = 0;
+    for (uint32_t seed = 1; seed <= 8; seed++) {
+        Behaviour b(seed, kW, kH);
+        size_t style = b.sim().style();
+        uint32_t seen = 0;
+        // 50 ms frames: shorter than the shut left after the swap at its middle, so the frame
+        // that shows a new style lands inside the shut.
+        for (int i = 0; i < 1300; i++) {
+            b.advance(50);
+            if (b.sim().swaps() == seen) {
+                continue;
+            }
+            seen = b.sim().swaps();
+            swaps++;
+            repeats += b.sim().style() == style ? 1 : 0;
+            open_swaps += b.sim().blink_closure() < 1.0f ? 1 : 0;
+            style = b.sim().style();
+        }
+    }
+    // Eight 65 s runs swap every 5 to 15 s.
+    CHECK(swaps >= 32);
+    CHECK(repeats == 0);
+    CHECK(open_swaps == 0);
+}
+
+TEST_CASE("blink groups start 2 to 6 s apart, a double blink counting once",
+          "[screensaver][eyes_sim]") {
+    // The second blink of a double starts this soon after the first ends.
+    constexpr uint64_t kSameGroupMs = 400;
+    size_t groups = 0;
+    size_t doubles = 0;
+    size_t outside = 0;
+    for (uint32_t seed = 1; seed <= 2; seed++) {
+        Behaviour b(seed, kW, kH);
+        bool shut_before = false;
+        uint64_t last_end = 0;
+        uint64_t group_start = 0;
+        bool have_group = false;
+        for (int i = 0; i < 9000; i++) {
+            b.advance(10);
+            const bool shut = b.sim().blink_closure() > 0.0f;
+            const uint64_t now = b.sim().elapsed_ms();
+            if (shut && !shut_before) {
+                if (have_group && now - last_end < kSameGroupMs) {
+                    doubles++;
+                } else {
+                    if (have_group) {
+                        const uint64_t gap = now - group_start;
+                        outside += (gap < 2000 || gap > 6000) ? 1 : 0;
+                    }
+                    groups++;
+                    group_start = now;
+                    have_group = true;
+                }
+            }
+            if (!shut && shut_before) {
+                last_end = now;
+            }
+            shut_before = shut;
+        }
+    }
+    CHECK(groups >= 20);
+    CHECK(doubles >= 1);
+    CHECK(outside == 0);
+}
+
+TEST_CASE("the pair of eyes stays wholly on screen at every frame size",
+          "[screensaver][eyes_sim]") {
+    const std::pair<uint32_t, uint32_t> sizes[] = {
+        {800, 480}, {480, 272}, {1024, 600}, {480, 800}, {321, 203}};
+    size_t off_screen = 0;
+    size_t moves = 0;
+    for (const auto& [w, h] : sizes) {
+        Behaviour b(4, w, h);
+        helix::ui::DirtyRect last = b.sim().pair_box();
+        for (int i = 0; i < 1000; i++) {
+            b.advance(66);
+            const helix::ui::DirtyRect box = b.sim().pair_box();
+            moves += box == last ? 0 : 1;
+            last = box;
+            off_screen += (box.x1 < 0 || box.y1 < 0 || box.x2 >= static_cast<int32_t>(w) ||
+                           box.y2 >= static_cast<int32_t>(h))
+                              ? 1
+                              : 0;
+        }
+    }
+    // The pair drifted and jumped, so the check saw it near the edges, not parked mid-screen.
+    CHECK(moves > 100);
+    CHECK(off_screen == 0);
+}
+
+TEST_CASE("a pupil stays inside its eye's shape at every gaze", "[screensaver][eyes_sim]") {
+    size_t escapes = 0;
+    size_t checked = 0;
+    for (size_t i = 0; i < kEyesStyleCount; i++) {
+        const auto& style = kEyesStyles[i];
+        // A glossy eye's gaze carries its highlight instead of a pupil.
+        const float carried = style.glossy ? style.highlight_r : style.pupil_r;
+        for (const float r : {40.0f, 110.0f, 240.0f}) {
+            for (int a = 0; a < 72; a++) {
+                const float t = static_cast<float>(a) * 6.2831853f / 72.0f;
+                for (const float m : {0.4f, 1.0f, 2.5f}) {
+                    const auto off = eyes_pupil_offset(style, r, m * std::cos(t), m * std::sin(t));
+                    escapes += eye_shape_distance(style, r, off.x, off.y) > -carried * r ? 1 : 0;
+                    checked++;
+                }
+            }
+        }
+    }
+    CHECK(checked == kEyesStyleCount * 3 * 72 * 3);
+    CHECK(escapes == 0);
+}
+
+TEST_CASE("the drawn pupils stay inside their eyes through a run, cross-eyed beats included",
+          "[screensaver][eyes_sim]") {
+    size_t escapes = 0;
+    size_t moved = 0;
+    for (uint32_t seed = 1; seed <= 2; seed++) {
+        Behaviour b(seed, 800, 480);
+        helix::ui::APt last = b.sim().pupil_centre(0);
+        for (int i = 0; i < 1800; i++) {
+            b.advance(33);
+            const EyesSim& sim = b.sim();
+            const auto& style = kEyesStyles[sim.style()];
+            const float carried = (style.glossy ? style.highlight_r : style.pupil_r) * sim.scale();
+            for (size_t e = 0; e < 2; e++) {
+                const helix::ui::APt c = sim.eye_centre(e);
+                const helix::ui::APt p = sim.pupil_centre(e);
+                escapes +=
+                    eye_shape_distance(style, sim.scale(), p.x - c.x, p.y - c.y) > -carried ? 1 : 0;
+            }
+            const helix::ui::APt now = sim.pupil_centre(0);
+            moved += (now.x != last.x || now.y != last.y) ? 1 : 0;
+            last = now;
+        }
+    }
+    CHECK(moved > 100);
+    CHECK(escapes == 0);
+}
+
+#endif // HELIX_ENABLE_SCREENSAVER
