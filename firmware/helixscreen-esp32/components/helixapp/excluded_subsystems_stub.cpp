@@ -62,6 +62,7 @@
 #include "macro_manager.h"
 #include "timelapse_state.h"
 #include "touch_calibration_wrapper.h"
+#include "wizard_step.h"
 
 // ===========================================================================
 // Global-scope panel / overlay instance accessors (raw-storage references).
@@ -330,8 +331,11 @@ void MacroManager::remove_skips(SuccessCallback, ErrorCallback) {}
 } // namespace helix
 
 // The firmware runs no first-run wizard, so the registry's Appearance, Screen & Power and
-// Preferences steps never run; the accessors only have to resolve.
+// Preferences steps never run, and no step is named for telemetry; these only have to resolve.
 namespace helix::wizard {
+std::string telemetry_key(StepId) {
+    return {};
+}
 WizardAppearanceStep* get_wizard_appearance_step() {
     return nullptr;
 }
