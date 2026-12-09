@@ -27,8 +27,6 @@ constexpr Rgb kLid{214, 208, 226};
 constexpr Rgb kGlossBody{22, 20, 32};
 constexpr Rgb kGlossLid{74, 70, 98};
 constexpr Rgb kHighlight{255, 255, 255};
-constexpr Rgb kSparkle{255, 196, 56};
-constexpr Rgb kSparkleCore{255, 244, 200};
 constexpr Rgb kHeart{232, 52, 84};
 constexpr Rgb kTear{124, 192, 255};
 
@@ -62,8 +60,7 @@ constexpr uint32_t kTearMs = 1800;
 /// A teary lower lid wobbles with this period and depth.
 constexpr uint32_t kWobbleMs = 650;
 constexpr float kWobbleDepth = 0.05f;
-/// A star pupil twinkles, and a spiral turns once, in this long.
-constexpr uint32_t kStarTwinkleMs = 900;
+/// A spiral pupil turns once in this long.
 constexpr uint32_t kSpiralTurnMs = 1400;
 /// Most areas one frame repaints.
 constexpr size_t kMaxDirtyAreas = 8;
@@ -253,17 +250,6 @@ LidGeom lid_geom(const EyesStyle& s, float r, const EyesPose& pose, float blink,
     return g;
 }
 
-/// The 4-point sparkle's distance: two diamonds crossed, arms `len` px long and `waist` of it
-/// wide at the middle.
-float sparkle_distance(float x, float y, float len, float waist = 0.22f) {
-    const float w0 = waist * len;
-    const float k = w0 / len;
-    const float norm = std::sqrt(1.0f + k * k);
-    const float ax = std::fabs(x);
-    const float ay = std::fabs(y);
-    return std::min(ay + k * ax - w0, ax + k * ay - w0) / norm;
-}
-
 DirtyRect box_round(float cx, float cy, float rx, float ry) {
     return {static_cast<int32_t>(std::floor(cx - rx)), static_cast<int32_t>(std::floor(cy - ry)),
             static_cast<int32_t>(std::ceil(cx + rx)), static_cast<int32_t>(std::ceil(cy + ry))};
@@ -321,11 +307,6 @@ float eyes_pupil_distance(const EyesStyle& style, float r, float x, float y, uin
     switch (style.pupil_kind) {
     case EyesPupil::HEART:
         return heart_distance(x, y, rad);
-    case EyesPupil::STAR: {
-        const float phase = static_cast<float>(t_ms % kStarTwinkleMs) / kStarTwinkleMs;
-        const float twinkle = 0.5f + 0.5f * std::sin(6.28318530718f * phase);
-        return sparkle_distance(x, y, rad * (0.8f + 0.2f * twinkle), 0.36f);
-    }
     case EyesPupil::SPIRAL: {
         const float turn =
             6.28318530718f * static_cast<float>(t_ms % kSpiralTurnMs) / kSpiralTurnMs;
@@ -472,10 +453,6 @@ void EyesSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
     from_y_ = move_.y;
     from_cross_ = 0.0f;
     move_start_ms_ = 0;
-
-    for (Sparkle& s : sparkles_) {
-        place_sparkle(s, rng);
-    }
     drawn_ = Drawn{};
 }
 
@@ -554,34 +531,6 @@ void EyesSim::place_pair(std::minstd_rand& rng) {
     const float speed = kEyesDriftPerS * r_;
     vel_x_ = speed * std::cos(heading);
     vel_y_ = speed * std::sin(heading);
-}
-
-void EyesSim::place_sparkle(Sparkle& s, std::minstd_rand& rng) {
-    s.start_ms = now_ms_ + static_cast<uint64_t>(random_int(rng, 200, 1500));
-    s.life_ms = static_cast<uint32_t>(random_int(rng, 1200, 2400));
-    s.size = random_between(rng, 0.14f, 0.26f) * r_;
-    const float reach_x = static_cast<float>(half_sep_ + ex_) + 0.7f * r_;
-    const float top = static_cast<float>(et_) + 0.5f * r_;
-    const float bottom = static_cast<float>(eb_) + 0.5f * r_;
-    s.placed = false;
-    for (int tries = 0; tries < 6; tries++) {
-        const float dx = random_between(rng, -reach_x, reach_x);
-        const float dy = random_between(rng, -top, bottom);
-        bool clear = true;
-        for (const float cx : {static_cast<float>(-half_sep_), static_cast<float>(half_sep_)}) {
-            const float m = s.size;
-            if (dx > cx - static_cast<float>(ex_) - m && dx < cx + static_cast<float>(ex_) + m &&
-                dy > -static_cast<float>(et_) - m && dy < static_cast<float>(eb_) + m) {
-                clear = false;
-            }
-        }
-        if (clear) {
-            s.dx = dx;
-            s.dy = dy;
-            s.placed = true;
-            return;
-        }
-    }
 }
 
 void EyesSim::request_level(size_t level) {
@@ -799,9 +748,6 @@ void EyesSim::swap_style(std::minstd_rand& rng) {
     from_y_ = move_.y;
     from_cross_ = 0.0f;
     move_start_ms_ = now_ms_;
-    for (Sparkle& s : sparkles_) {
-        place_sparkle(s, rng);
-    }
 }
 
 void EyesSim::advance_one(std::minstd_rand& rng) {
@@ -891,12 +837,6 @@ void EyesSim::advance_one(std::minstd_rand& rng) {
     if (pos_y_ < min_y_ || pos_y_ > max_y_) {
         vel_y_ = -vel_y_;
         pos_y_ = std::clamp(pos_y_, min_y_, max_y_);
-    }
-
-    for (Sparkle& s : sparkles_) {
-        if (now_ms_ >= s.start_ms + s.life_ms) {
-            place_sparkle(s, rng);
-        }
     }
 }
 
@@ -1039,18 +979,6 @@ EyesPose EyesSim::pose_of(size_t eye) const {
             std::clamp(p.brow_tilt + d.brow_tilt, -1.2f, 1.2f)};
 }
 
-float EyesSim::sparkle_scale(const Sparkle& s) const {
-    if (!s.placed || now_ms_ < s.start_ms) {
-        return 0.0f;
-    }
-    const float p = static_cast<float>(now_ms_ - s.start_ms) / static_cast<float>(s.life_ms);
-    if (p >= 1.0f) {
-        return 0.0f;
-    }
-    const float v = std::sin(0.5f * kTwoPi * p);
-    return v * v;
-}
-
 EyesSim::Drawn EyesSim::drawn_now() const {
     const EyesLevel& lv = kEyesLevels[level_];
     const EyesStyle& s = kEyesStyles[style_];
@@ -1061,8 +989,7 @@ EyesSim::Drawn EyesSim::drawn_now() const {
     const APt g = lv.moving ? gaze_at() : APt{style_bias_x(), s.gaze_y};
     const float cross = lv.moving ? cross_at() : 0.0f;
     const float reach = gaze_reach_px(s, r_) + 2.0f;
-    const bool shaped = s.pupil_kind == EyesPupil::STAR || s.pupil_kind == EyesPupil::SPIRAL;
-    d.pupil_ms = shaped && lv.moving ? now_ms_ : 0;
+    d.pupil_ms = s.pupil_kind == EyesPupil::SPIRAL && lv.moving ? now_ms_ : 0;
     for (size_t e = 0; e < 2; e++) {
         const float inward = e == 0 ? 1.0f : -1.0f;
         const APt off = eyes_pupil_offset(s, r_, g.x + inward * cross * kCrossReach, g.y);
@@ -1077,21 +1004,6 @@ EyesSim::Drawn EyesSim::drawn_now() const {
             intersect(box_round(d.eyes[e].pupil.x, d.eyes[e].pupil.y, reach, reach), d.eye_box[e]);
     }
     d.clock = clock_box();
-    for (size_t i = 0; i < kEyesSparkles; i++) {
-        const Sparkle& sp = sparkles_[i];
-        const float len = lv.sparkles ? sp.size * sparkle_scale(sp) : 0.0f;
-        if (len < 1.0f) {
-            continue;
-        }
-        const float cx = static_cast<float>(d.px) + sp.dx;
-        const float cy = static_cast<float>(d.py) + sp.dy;
-        const DirtyRect box = box_round(cx, cy, len + 2.0f, len + 2.0f);
-        if (box.x1 < 0 || box.y1 < 0 || box.x2 >= w_ || box.y2 >= h_ || box.intersects(d.clock)) {
-            continue;
-        }
-        d.sparkle_len[i] = len;
-        d.sparkle_box[i] = box;
-    }
     return d;
 }
 
@@ -1119,16 +1031,6 @@ APt EyesSim::pupil_center(size_t eye) const {
     return drawn_now().eyes[eye].pupil;
 }
 
-DirtyRect EyesSim::sparkle_box(size_t i) const {
-    return drawn_now().sparkle_box[i];
-}
-
-size_t EyesSim::sparkles_drawn() const {
-    const Drawn d = drawn_now();
-    return static_cast<size_t>(std::count_if(d.sparkle_len.begin(), d.sparkle_len.end(),
-                                             [](float len) { return len > 0.0f; }));
-}
-
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
@@ -1153,10 +1055,6 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
             dirty.push_back(drawn_.eye_box[e]);
             dirty.push_back(now.eye_box[e]);
         }
-        for (size_t i = 0; i < kEyesSparkles; i++) {
-            dirty.push_back(drawn_.sparkle_box[i]);
-            dirty.push_back(now.sparkle_box[i]);
-        }
         if (!(now.clock == drawn_.clock)) {
             dirty.push_back(drawn_.clock);
             dirty.push_back(now.clock);
@@ -1174,13 +1072,6 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
                 DirtyRect box = drawn_.iris_box[e];
                 box.add(now.iris_box[e]);
                 dirty.push_back(box);
-            }
-        }
-        for (size_t i = 0; i < kEyesSparkles; i++) {
-            if (now.sparkle_len[i] != drawn_.sparkle_len[i] ||
-                !(now.sparkle_box[i] == drawn_.sparkle_box[i])) {
-                dirty.push_back(drawn_.sparkle_box[i]);
-                dirty.push_back(now.sparkle_box[i]);
             }
         }
     }
@@ -1232,17 +1123,6 @@ void EyesSim::paint(FrameTarget& frame, const DirtyRect& clip, const Drawn& d) c
     }
     PixelWriter(frame).fill_rect(clip, kBackground);
     APainter p(frame, clip);
-    for (size_t i = 0; i < kEyesSparkles; i++) {
-        const float len = d.sparkle_len[i];
-        if (len <= 0.0f || !clip.intersects(d.sparkle_box[i])) {
-            continue;
-        }
-        const float cx = static_cast<float>(d.px) + sparkles_[i].dx;
-        const float cy = static_cast<float>(d.py) + sparkles_[i].dy;
-        p.field(cx - len, cy - len, cx + len, cy + len, kSparkle,
-                [&](float x, float y) { return sparkle_distance(x - cx, y - cy, len); });
-        p.disc({cx, cy}, 0.12f * len, kSparkleCore);
-    }
     for (size_t e = 0; e < 2; e++) {
         if (clip.intersects(d.eye_box[e])) {
             paint_eye(p, d, e);
@@ -1295,12 +1175,10 @@ void EyesSim::paint_eye(APainter& p, const Drawn& d, size_t eye) const {
             return eyes_pupil_distance(s, r, x - pc.x, y - pc.y, d.pupil_ms);
         };
         switch (s.pupil_kind) {
-        case EyesPupil::HEART:
-        case EyesPupil::STAR: {
-            // A colored shape with an ink rim.
+        case EyesPupil::HEART: {
+            // A red heart with an ink rim.
             const float rim = std::max(1.2f, 0.07f * pr);
-            p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr,
-                    s.pupil_kind == EyesPupil::HEART ? kHeart : kSparkle,
+            p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr, kHeart,
                     [&](float x, float y) { return std::max(pupil(x, y), f(x, y)); });
             p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr, kInk, [&](float x, float y) {
                 return std::max(std::fabs(pupil(x, y)) - rim * 0.5f, f(x, y));

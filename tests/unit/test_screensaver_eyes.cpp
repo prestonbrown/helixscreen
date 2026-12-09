@@ -167,7 +167,7 @@ TEST_CASE("the pair of eyes stays wholly on screen at every frame size",
     CHECK(off_screen == 0);
 }
 
-TEST_CASE("the eyes and sparkles keep out of the clock's corner, which moves at each swap",
+TEST_CASE("the eyes keep out of the clock's corner, which moves at each swap",
           "[screensaver][eyes_sim]") {
     const std::pair<uint32_t, uint32_t> sizes[] = {
         {800, 480}, {480, 272}, {1024, 600}, {480, 800}, {321, 203}};
@@ -175,7 +175,6 @@ TEST_CASE("the eyes and sparkles keep out of the clock's corner, which moves at 
     size_t off_screen = 0;
     size_t swaps = 0;
     size_t stayed = 0;
-    size_t sparkles = 0;
     for (const auto& [w, h] : sizes) {
         for (uint32_t seed = 1; seed <= 3; seed++) {
             Behavior b(seed, w, h);
@@ -190,11 +189,6 @@ TEST_CASE("the eyes and sparkles keep out of the clock's corner, which moves at 
                         ? 1
                         : 0;
                 overlaps += b.sim().pair_box().intersects(clock) ? 1 : 0;
-                for (size_t k = 0; k < helix::ui::kEyesSparkles; k++) {
-                    const helix::ui::DirtyRect sp = b.sim().sparkle_box(k);
-                    sparkles += sp.empty() ? 0 : 1;
-                    overlaps += !sp.empty() && sp.intersects(clock) ? 1 : 0;
-                }
                 if (b.sim().swaps() != seen) {
                     seen = b.sim().swaps();
                     swaps++;
@@ -204,9 +198,8 @@ TEST_CASE("the eyes and sparkles keep out of the clock's corner, which moves at 
             }
         }
     }
-    // Enough swaps and sparkles went by for both rules to have had their chances.
+    // Enough swaps went by for both rules to have had their chances.
     CHECK(swaps > 40);
-    CHECK(sparkles > 1000);
     CHECK(overlaps == 0);
     CHECK(off_screen == 0);
     CHECK(stayed == 0);
@@ -264,7 +257,7 @@ TEST_CASE("the drawn pupils stay inside their eyes through a run, cross-eyed bea
     CHECK(escapes == 0);
 }
 
-TEST_CASE("star, spiral and heart pupils stay inside the eye at every gaze and phase",
+TEST_CASE("spiral and heart pupils stay inside the eye at every gaze and phase",
           "[screensaver][eyes_sim]") {
     size_t escapes = 0;
     size_t inside = 0;
@@ -301,7 +294,7 @@ TEST_CASE("star, spiral and heart pupils stay inside the eye at every gaze and p
             }
         }
     }
-    CHECK(styles == 3);
+    CHECK(styles == 2);
     CHECK(inside > 10000);
     CHECK(escapes == 0);
 }

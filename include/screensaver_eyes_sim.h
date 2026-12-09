@@ -24,10 +24,10 @@
  * brows pull into expressions (squint, surprise, anger, worry, sleepy, happy) for a beat. Every
  * few blinks the eyes change style during a blink: the lids close, the style swaps and the pair
  * moves, and the lids open on the new eyes. Between swaps the pair drifts slowly, against
- * burn-in. Gold four-point sparkles twinkle around them.
+ * burn-in.
  *
- * A corner of the screen is kept clear for a small clock, which the saver draws: the eyes and
- * sparkles stay out of its box, and the box moves to another corner at each swap.
+ * A corner of the screen is kept clear for a small clock, which the saver draws: the eyes stay
+ * out of its box, and the box moves to another corner at each swap.
  *
  * Beats mixed into the gaze: a wink, an eye roll that ends with drooping lids, a doze, a glare
  * and a look left, right and back at the viewer. The print sets a mood (eyes_mood_for()) that
@@ -41,7 +41,7 @@
  * No LVGL. The behavior advances in fixed kEyesStepMs steps and reads the random sequence only
  * inside one, so it is the same at every frame period and level; the level changes only what is
  * drawn. A frame repaints only what changed: the iris while the gaze moves, an eye while its
- * lids or brows move, a sparkle while it twinkles, and the pair when it moves or swaps.
+ * lids or brows move, a turning pupil, and the pair when it moves or swaps.
  */
 
 namespace helix::ui {
@@ -49,7 +49,6 @@ namespace helix::ui {
 /// One rung of the eyes ladder.
 struct EyesLevel {
     uint32_t period_ms; ///< frame period in ms
-    bool sparkles;      ///< gold sparkles twinkle around the eyes
     /// The pupils follow the gaze and the pair drifts. Off, the pupils rest and the pair holds
     /// still between swaps, so only blinks, expressions and swaps repaint.
     bool moving;
@@ -57,11 +56,10 @@ struct EyesLevel {
 
 /// The ladder, most expensive rung first. A requested level applies at the next frame.
 inline constexpr EyesLevel kEyesLevels[] = {
-    {kSaverFastPeriod, true, true},
-    {33, true, true},
-    {33, false, true},
-    {66, false, true},
-    {100, false, false},
+    {kSaverFastPeriod, true},
+    {33, true},
+    {66, true},
+    {100, false},
 };
 
 inline constexpr size_t kEyesLevelCount = std::size(kEyesLevels);
@@ -112,9 +110,6 @@ constexpr bool eyes_corner_right(EyesCorner c) {
 /// The clock's box in corner `corner` of a `w` by `h` frame.
 DirtyRect eyes_clock_box(int32_t w, int32_t h, EyesCorner corner);
 
-/// Sparkles alive at once, at most.
-inline constexpr size_t kEyesSparkles = 5;
-
 /// The outline of an eye's shape.
 enum class EyeShape : uint8_t {
     ELLIPSE, ///< an oval with semi-axes rx and ry
@@ -134,7 +129,6 @@ constexpr bool eye_shape_is_glyph(EyeShape s) {
 enum class EyesPupil : uint8_t {
     DISC,   ///< a round pupil
     HEART,  ///< a red heart
-    STAR,   ///< a gold four-point star that twinkles
     SPIRAL, ///< a spiral that turns
 };
 
@@ -248,7 +242,6 @@ inline constexpr EyesStyle kEyesStyles[] = {
     {"heart",          EyeShape::ELLIPSE, 0.85f,0.95f,2.0f, {},              0.0f,  0.5f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::HEART,  false, EyesMood::HAPPY},
     {"happy closed",   EyeShape::ARC,     0.85f,0.6f, 2.1f, {},              0.0f,  0.0f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::HAPPY},
     {"surprised",      EyeShape::ELLIPSE, 0.85f,1.05f,2.0f, {},              0.0f,  0.17f, 0.07f, false, false, true,  {0.0f, 0.0f, 0.0f, 1.0f, -0.2f},    0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::WORRIED},
-    {"starry",         EyeShape::ELLIPSE, 0.9f, 0.95f,2.1f, {},              0.0f,  0.5f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::STAR,   false, EyesMood::HAPPY},
     {"dizzy",          EyeShape::ELLIPSE, 0.9f, 0.9f, 2.1f, {},              0.0f,  0.55f, 0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::SPIRAL},
     {"x eyes",         EyeShape::CROSS,   0.6f, 0.6f, 2.0f, {},              0.0f,  0.0f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::CALM,    true},
     {"teary",          EyeShape::ELLIPSE, 0.85f,0.9f, 2.0f, {},              0.0f,  0.56f, 0.17f, false, false, true,  {0.15f,0.22f,-0.3f, 0.3f, -0.8f},   0.0f,  0.15f,0.0f,  0.0f,  EyesPupil::DISC,   true,  EyesMood::WORRIED},
@@ -320,8 +313,8 @@ enum class EyesBeat : uint8_t {
 size_t eyes_next_style(std::minstd_rand& rng, size_t current, EyesMood mood);
 
 /// Signed distance, in px, from (x, y) to the pupil of `style` at scale `r` (relative to the
-/// pupil's center, negative inside) at behavior time `t_ms`, which turns a spiral and
-/// twinkles a star. Every pupil keeps within pupil_r of its center.
+/// pupil's center, negative inside) at behavior time `t_ms`, which turns a spiral. Every
+/// pupil keeps within pupil_r of its center.
 float eyes_pupil_distance(const EyesStyle& style, float r, float x, float y, uint64_t t_ms);
 
 class EyesSim {
@@ -392,10 +385,6 @@ class EyesSim {
     EyesExpression expression() const {
         return expr_to_;
     }
-    /// Sparkles drawn this frame.
-    size_t sparkles_drawn() const;
-    /// The box sparkle `i` takes this frame, empty when it is not drawn.
-    DirtyRect sparkle_box(size_t i) const;
     /// The corner the clock sits in, and its box there, which nothing the sim draws enters.
     EyesCorner clock_corner() const {
         return corner_;
@@ -426,15 +415,6 @@ class EyesSim {
         float turn = 1.0f;
     };
 
-    struct Sparkle {
-        float dx = 0.0f; ///< offset from the pair's center, px
-        float dy = 0.0f;
-        float size = 0.0f; ///< arm length at full twinkle, px
-        uint64_t start_ms = 0;
-        uint32_t life_ms = 0;
-        bool placed = false;
-    };
-
     /// What one eye looks like this frame, for deciding what to repaint.
     struct EyeLook {
         APt pupil;
@@ -456,10 +436,8 @@ class EyesSim {
         std::array<EyeLook, 2> eyes{};
         std::array<DirtyRect, 2> eye_box{};
         std::array<DirtyRect, 2> iris_box{}; ///< what the gaze moves, inside the eye's box
-        std::array<DirtyRect, kEyesSparkles> sparkle_box{};
-        std::array<float, kEyesSparkles> sparkle_len{}; ///< arm length drawn, 0 for none
-        DirtyRect clock{};                              ///< the box kept clear for the clock
-        uint64_t pupil_ms = 0; ///< behavior time the shaped pupils are drawn at
+        DirtyRect clock{};                   ///< the box kept clear for the clock
+        uint64_t pupil_ms = 0;               ///< behavior time the shaped pupils are drawn at
     };
 
     // Behavior, one kEyesStepMs step.
@@ -474,7 +452,6 @@ class EyesSim {
     void schedule_blink_group(std::minstd_rand& rng);
     void swap_style(std::minstd_rand& rng);
     void place_pair(std::minstd_rand& rng);
-    void place_sparkle(Sparkle& s, std::minstd_rand& rng);
     void apply_style(size_t style);
 
     // Reading the state at now_ms_.
@@ -487,7 +464,6 @@ class EyesSim {
     float cross_at() const;
     EyesPose expression_delta() const;
     EyesPose pose_of(size_t eye) const;
-    float sparkle_scale(const Sparkle& s) const;
     Drawn drawn_now() const;
     APt center_of(const Drawn& d, size_t eye) const;
 
@@ -582,8 +558,6 @@ class EyesSim {
     EyesExpression queued_expr_ = EyesExpression::NEUTRAL;
     uint64_t queued_expr_ms_ = 0;
     uint32_t queued_hold_ms_ = 0;
-
-    std::array<Sparkle, kEyesSparkles> sparkles_{};
 
     // The eye shape's signed distance per pixel, in eighths of a px, over a box 2 fw_ by 2 fh_
     // around the center.

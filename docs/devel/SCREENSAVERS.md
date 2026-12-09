@@ -86,7 +86,7 @@ water at half resolution at 33 ms, then quarter resolution with fewer slices at 
 100 ms (no new splashes at 100 ms), and last a still frame that redraws only the clock every
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
-and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: sparkles at 16 and 33 ms, then no sparkles at 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only the clock, blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
+and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: 16, 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only the clock, blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
 the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
@@ -423,8 +423,7 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 
 - **Styles are data.** `kEyesStyles` has 25 rows: shape (`EyeShape`: oval, pill, almond, cup,
   or a glyph, the closed smiling arc or the X, which has no pupil or lids), size and spacing, iris
-  color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a twinkling star, a turning
-  spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
+  color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a turning spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
   highlight, glossy or not, lashes, brows, the resting lid and brow pose (`EyesPose`), a gaze
   bias (a side glance, a pill's pupil at one end, a cup looking up), a right-eye offset for a
   skeptical raised brow, teary (a third highlight, a wobbling lower lid and a tear rolling down
@@ -450,22 +449,21 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
 - **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
-  for the pair, new sparkles. `eyes_next_style` picks it: under a done print's HAPPY mood or a
+  for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
   paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
-  styles (heart, happy closed, starry; worried, surprised, teary) and the rest from all of them.
+  styles (heart, happy closed; worried, surprised, teary) and the rest from all of them.
   The rare X is kept one pick in three, and the next blink group 2 to 2.6 s later swaps it out.
 - **Burn-in.** Between swaps the pair drifts at 2% of its scale a second, bouncing inside the range
   that keeps it on screen and clear of the clock.
 - **Clock.** `eyes_clock_box` keeps 34% by 14% of the frame in one corner (`EyesCorner`) clear:
-  the pair's range stops short of that band, sparkles that would cross it are not drawn, and at
-  each swap the box moves to one of the other three corners. The saver draws the time (Time
+  the pair's range stops short of that band, and at each swap the box moves to one of the other three corners. The saver draws the time (Time
   Format setting) over the date, or over the print's ETA and time left while one runs, dim and
   aligned to the corner's side. The sim repaints the old box when it moves, and `restore()` puts
   the scene back under text that changes in place. The still rung redraws only the clock and
   blinks.
 - **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
   changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
-  lids or brows move, a sparkle while it twinkles, and the pair when it moves; a hold repaints
+  lids or brows move, the iris while a spiral turns, and the pair when it moves; a hold repaints
   nothing. The field is the only allocation, one byte a pixel over the largest style's eye, the
   same at every rung: 65 KB at 800x480, 165 KB at 1280x720.
 
