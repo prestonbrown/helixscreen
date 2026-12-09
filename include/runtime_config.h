@@ -301,9 +301,6 @@ struct RuntimeConfig {
     constexpr bool should_mock_moonraker() const {
         return false;
     }
-    std::string mock_moonraker_down() const {
-        return {};
-    }
     constexpr bool should_use_test_files() const {
         return false;
     }
