@@ -6,7 +6,12 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
-import { SUBREQUESTS_PER_INVOCATION, WEEKLY_FALLBACK_SUBREQUEST_CEILING, WEEKLY_SUBREQUEST_CEILING } from '../loop/thresholds'
+import {
+  INTERNAL_SUBREQUESTS_PER_INVOCATION,
+  SUBREQUESTS_PER_INVOCATION,
+  WEEKLY_FALLBACK_SUBREQUEST_CEILING,
+  WEEKLY_SUBREQUEST_CEILING,
+} from '../loop/thresholds'
 import { LOOP_CRON, WEEKLY_LOOP_CRON } from '../index'
 
 vi.mock('../queries', async (importOriginal) => {
@@ -105,19 +110,27 @@ const RELEASE_INDEX = JSON.stringify({
 
 function env() {
   const storage = new Map<string, string>([['releases/index.json', RELEASE_INDEX]])
+  /** R2 binding calls, which count against the internal-services limit. */
+  const r2 = { calls: 0 }
   return {
+    r2,
     TELEMETRY_BUCKET: {
       async get(key: string) {
+        r2.calls++
         const body = storage.get(key)
         return body === undefined ? null : { text: async () => body }
       },
       async put(key: string, value: string) {
+        r2.calls++
         storage.set(key, value)
       },
       async list() {
+        r2.calls++
         return { objects: [], truncated: false }
       },
-      async delete() {},
+      async delete() {
+        r2.calls++
+      },
     },
     TELEMETRY_ANALYTICS: { writeDataPoint() {} },
     CLOUDFLARE_ACCOUNT_ID: 'acct',
@@ -138,9 +151,14 @@ function wranglerCrons(): string[] {
   return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
 }
 
-/** Runs one cron's invocation to completion and returns the subrequests it sent. */
+/**
+ * Runs one cron's invocation to completion and returns the fetch subrequests it sent (Analytics
+ * Engine SQL, GitHub, Resend). Its R2 binding calls, which Cloudflare counts against the separate
+ * internal-services limit, are checked against that limit here.
+ */
 async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   mockExecuteQuery.mockClear()
+  bindings.r2.calls = 0
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => outsideWorld(input, init))
   const waits: Promise<unknown>[] = []
   const ctx = { waitUntil: (p: Promise<unknown>) => void waits.push(p), passThroughOnException() {} }
@@ -150,6 +168,8 @@ async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
   fetchSpy.mockRestore()
   expect(tokens, `cron "${cron}" minted ${tokens} installation tokens`).toBeLessThanOrEqual(1)
+  const internal = bindings.r2.calls
+  expect(internal, `cron "${cron}" made ${internal} R2 calls`).toBeLessThanOrEqual(INTERNAL_SUBREQUESTS_PER_INVOCATION)
   return sent
 }
 

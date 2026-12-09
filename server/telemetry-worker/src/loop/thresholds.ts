@@ -27,6 +27,8 @@ export const ISSUE_WRITES_PER_RUN = 10
  * fetch throws "Too many subrequests".
  */
 export const SUBREQUESTS_PER_INVOCATION = 50
+/** Calls to Cloudflare services (R2 get, put, list, delete) one invocation may make on the Workers Free plan. */
+export const INTERNAL_SUBREQUESTS_PER_INVOCATION = 1000
 /** Days before the same alert may be emailed again. */
 export const ALERT_REPEAT_DAYS = 30
 
