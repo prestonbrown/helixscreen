@@ -7,10 +7,11 @@
 #include "core/http_executor.h"
 #include "stb_image_write.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <fmt/format.h>
 
 namespace helix::thumbs {
 
