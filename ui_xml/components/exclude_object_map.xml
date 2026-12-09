@@ -5,6 +5,8 @@
          while the map has object rects (which hides the empty message). -->
     <prop name="dims_subject" type="string" default=""/>
     <prop name="has_objects_subject" type="string" default=""/>
+    <!-- 0 hides the map's own close button (the side list's X closes the mode). -->
+    <prop name="close_shown_subject" type="string" default=""/>
   </api>
   <!-- ignore_layout: the only parent is print_status_panel's thumbnail_section,
        which is a flex column (preview above, metadata strip below). The map
@@ -35,6 +37,7 @@
               align="top_right" style_translate_x="-4" style_translate_y="4" style_width="#icon_button_size_lg"
               style_height="#icon_button_size_lg" style_bg_color="#card_bg" style_bg_opa="180"
               style_radius="#icon_button_radius_lg" style_border_width="0" style_pad_all="0">
+        <bind_flag_if_eq subject="$close_shown_subject" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="on_exclude_map_close"/>
         <icon src="close" size="sm" style_text_color="#text_muted" align="center" clickable="false" event_bubble="true"/>
       </lv_obj>

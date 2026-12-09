@@ -24,6 +24,7 @@
 helix::Subject SpaghettiDetectionModal::tune_available_subject_;
 char SpaghettiDetectionModal::message_buf_[256];
 helix::Subject SpaghettiDetectionModal::message_subject_;
+helix::Subject SpaghettiDetectionModal::preview_shown_subject_;
 SubjectManager SpaghettiDetectionModal::subjects_;
 bool SpaghettiDetectionModal::subjects_initialized_ = false;
 
@@ -32,6 +33,7 @@ void SpaghettiDetectionModal::init_subjects() {
         return;
     UI_MANAGED_SUBJECT_INT(tune_available_subject_, 0, "spaghetti_tune_available", subjects_);
     UI_MANAGED_SUBJECT_STRING(message_subject_, message_buf_, "", "spaghetti_message", subjects_);
+    UI_MANAGED_SUBJECT_INT(preview_shown_subject_, 0, "spaghetti_preview_shown", subjects_);
     subjects_initialized_ = true;
 
     // The subjects must die before lv_deinit(), and a re-initialised LVGL
@@ -64,9 +66,9 @@ void SpaghettiDetectionModal::on_show() {
 
     // Optional camera frame preview. Hidden entirely until a frame arrives so
     // it doesn't reserve empty space.
+    lv_subject_set_int(&preview_shown_subject_, 0);
     lv_obj_t* preview = find_widget("detection_preview");
     if (preview) {
-        lv_obj_set_hidden(preview, true);
         show_preview(preview);
     } else {
         spdlog::warn("[SpaghettiDetectionModal] detection_preview widget not found");
@@ -90,7 +92,7 @@ void SpaghettiDetectionModal::show_preview(lv_obj_t* preview) {
     // image and is freed with it.
     lv_obj_add_event_cb(preview, free_preview_buf, LV_EVENT_DELETE, buf);
     lv_image_set_src(preview, buf);
-    lv_obj_set_hidden(preview, false);
+    lv_subject_set_int(&preview_shown_subject_, 1);
 }
 
 void SpaghettiDetectionModal::attach_frame(const helix::CameraFrame& frame) {

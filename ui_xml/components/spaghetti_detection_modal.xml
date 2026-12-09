@@ -12,7 +12,9 @@
     <dialog_frame-body style_flex_cross_place="center">
       <!-- Camera frame preview. Image source is fed from C++ on_show() when a
            frame is available; otherwise it stays empty. -->
-      <lv_image name="detection_preview" align="center" inner_align="contain" style_max_width="100%"/>
+      <lv_image name="detection_preview" align="center" inner_align="contain" style_max_width="100%" hidden="true">
+        <bind_flag_if_eq subject="spaghetti_preview_shown" flag="hidden" ref_value="0"/>
+      </lv_image>
       <!-- Detection message text, published on spaghetti_message by on_show(). -->
       <text_body name="detection_text"
                  width="100%" long_mode="wrap" style_text_align="left" bind_text="spaghetti_message"/>

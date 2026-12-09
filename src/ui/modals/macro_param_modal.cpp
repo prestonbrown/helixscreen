@@ -46,6 +46,9 @@ helix::Subject s_ask_subject{};
 /// Fields the modal shows (raw mode is one): two or more widen the card so the
 /// fields can share rows.
 helix::Subject s_field_count_subject{};
+/// The macro's name, shown under the title.
+char s_subtitle_buf[128] = "";
+helix::Subject s_subtitle_subject{};
 bool s_modal_subjects_registered = false;
 SubjectManager s_subjects;
 
@@ -57,9 +60,11 @@ void register_modal_subjects() {
     s_save_mode_subject.init_int(0);
     s_ask_subject.init_int(1);
     s_field_count_subject.init_int(0);
+    s_subtitle_subject.init_string(s_subtitle_buf, nullptr, sizeof(s_subtitle_buf), "");
     s_subjects.publish("macro_param_modal_save_mode", &s_save_mode_subject);
     s_subjects.publish("macro_param_modal_ask", &s_ask_subject);
     s_subjects.publish("macro_param_modal_field_count", &s_field_count_subject);
+    s_subjects.publish("macro_param_modal_subtitle", &s_subtitle_subject);
     StaticSubjectRegistry::instance().register_deinit("MacroParamModalSubjects", []() {
         s_subjects.deinit_all();
         s_modal_subjects_registered = false;
@@ -116,6 +121,8 @@ void MacroParamModal::show_for_defaults(lv_obj_t* parent, const std::string& mac
 }
 
 void MacroParamModal::show_common(lv_obj_t* parent) {
+    register_modal_subjects();
+    lv_subject_set_string(&s_subtitle_subject, macro_name_.c_str());
     textareas_.clear();
     raw_textarea_ = nullptr;
 
@@ -132,11 +139,6 @@ void MacroParamModal::show_common(lv_obj_t* parent) {
 }
 
 void MacroParamModal::on_show() {
-    lv_obj_t* subtitle = find_widget("modal_subtitle");
-    if (subtitle) {
-        lv_label_set_text(subtitle, macro_name_.c_str());
-    }
-
     populate_param_fields();
 }
 

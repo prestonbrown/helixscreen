@@ -155,18 +155,6 @@ void FanSettingsOverlay::populate_fans() {
     lv_subject_set_int(&controllable_count_, static_cast<int>(controllable_count));
     lv_subject_set_int(&auto_count_, static_cast<int>(auto_count));
 
-    // Show/hide sections based on fan counts
-    lv_obj_t* controllable_section =
-        find_required(overlay_root_, "controllable_section", get_name());
-    lv_obj_t* auto_section = find_required(overlay_root_, "auto_section", get_name());
-
-    if (controllable_section) {
-        lv_obj_set_hidden(controllable_section, controllable_count == 0);
-    }
-    if (auto_section) {
-        lv_obj_set_hidden(auto_section, auto_count == 0);
-    }
-
     lv_subject_set_int(&fan_count_, static_cast<int>(fans.size()));
 
     // Populate row lists. Rows in both index row_objects_.

@@ -107,19 +107,21 @@ bool PinEntryModal::create() {
     cover_chrome();
     helix::ui::bring_to_front(backdrop_);
 
-    dialog_ =
-        static_cast<lv_obj_t*>(lv_xml_create(backdrop_, "pin_entry_modal", pin_display_.attrs()));
+    // The pad's subject props, then the heading as a prop the component shows.
+    std::vector<const char*> attrs;
+    for (const char** a = pin_display_.attrs(); *a; ++a) {
+        attrs.push_back(*a);
+    }
+    attrs.push_back("heading");
+    attrs.push_back(heading_.c_str());
+    attrs.push_back(nullptr);
+    dialog_ = static_cast<lv_obj_t*>(lv_xml_create(backdrop_, "pin_entry_modal", attrs.data()));
     if (!dialog_) {
         spdlog::error("[PinEntryModal] Failed to create pin_entry_modal from XML");
         uncover_chrome();
         lv_obj_delete(backdrop_);
         backdrop_ = nullptr;
         return false;
-    }
-
-    lv_obj_t* heading_lbl = helix::ui::find_required(dialog_, "pin_heading", "PinEntryModal");
-    if (heading_lbl) {
-        lv_label_set_text(heading_lbl, heading_.c_str());
     }
 
     clear_digits();

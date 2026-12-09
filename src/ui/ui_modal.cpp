@@ -1461,6 +1461,7 @@ void Modal::wire_button_with(const char* name, const char* role_name, lv_event_c
         // Per-callback user_data (4th param), NOT lv_obj_set_user_data() which
         // collides with ui_button's UiButtonData. Read via
         // lv_event_get_user_data(e). Passed through verbatim - null is a value.
+        // DECLARATIVE_OK: the caller's per-instance user_data has no XML event_cb equivalent
         lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, user_data);
         spdlog::trace("[{}] Wired {} button '{}'", get_name(), role_name, name);
     } else {

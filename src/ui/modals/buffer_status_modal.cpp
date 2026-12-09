@@ -233,19 +233,6 @@ void BufferStatusModal::on_show() {
     }
     refresh();
 
-    // Apply label/value color distinction AFTER theme_apply_current_palette_to_tree
-    // (which runs in Modal::show and forces all labels white on dark backgrounds)
-    if (dialog()) {
-        auto muted = theme_manager_get_color("text_muted");
-        static const char* label_names[] = {"lbl_espooler", "lbl_gear_sync", "lbl_clog", "lbl_flow",
-                                            nullptr};
-        for (const char** name = label_names; *name; ++name) {
-            lv_obj_t* lbl = lv_obj_find_by_name(dialog(), *name);
-            if (lbl)
-                lv_obj_set_style_text_color(lbl, muted, 0);
-        }
-    }
-
     // Every row is re-read whenever a backend sync lands or a backend appears
     // or vanishes, so the modal stays live while it is open. The handler
     // re-reads the backend rather than trusting the tick.

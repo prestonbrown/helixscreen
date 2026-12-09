@@ -8,6 +8,8 @@
 #include "ui_toast_manager.h"
 
 #include "core/static_panel_registry.h"
+#include "core/static_subject_registry.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "ipp_printer.h"
 #include "label_printer_settings.h"
@@ -15,6 +17,7 @@
 #include "label_renderer.h"
 #include "lvgl.h"
 #include "sheet_label_layout.h"
+#include "subject_managed_panel.h"
 
 #include <spdlog/spdlog.h>
 
@@ -22,6 +25,31 @@
 #include <string>
 
 namespace helix {
+
+namespace {
+
+/// The sheet template's name, shown beside "Template".
+char s_template_name_buf[64] = "";
+helix::Subject s_template_name_subject{};
+SubjectManager s_subjects;
+bool s_subjects_registered = false;
+
+/// Idempotent; deinit is self-registered with StaticSubjectRegistry so a rebuilt
+/// component scope never outlives the subject.
+void register_modal_subjects() {
+    if (s_subjects_registered)
+        return;
+    s_template_name_subject.init_string(s_template_name_buf, nullptr, sizeof(s_template_name_buf),
+                                        "");
+    s_subjects.publish("ipp_print_template_name", &s_template_name_subject);
+    StaticSubjectRegistry::instance().register_deinit("IppPrintModalSubjects", []() {
+        s_subjects.deinit_all();
+        s_subjects_registered = false;
+    });
+    s_subjects_registered = true;
+}
+
+} // namespace
 
 // IppPrintModal
 
@@ -37,6 +65,8 @@ void IppPrintModal::show_for_spool(const SpoolInfo& spool, PrintCallback callbac
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(templates.size()) - 1);
     max_labels_ = templates[tmpl_idx].labels_per_sheet();
 
+    register_modal_subjects();
+    lv_subject_set_string(&s_template_name_subject, templates[tmpl_idx].name.c_str());
     show(lv_screen_active());
 }
 
@@ -52,11 +82,6 @@ void IppPrintModal::init_dropdowns() {
     int tmpl_idx =
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(templates.size()) - 1);
     const auto& tmpl = templates[tmpl_idx];
-
-    auto* name_label = find_widget("template_name");
-    if (name_label) {
-        lv_label_set_text(name_label, tmpl.name.c_str());
-    }
 
     auto* count_dd = find_widget("dropdown_count");
     if (count_dd) {

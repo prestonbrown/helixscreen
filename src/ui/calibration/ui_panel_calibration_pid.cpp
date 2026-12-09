@@ -278,6 +278,7 @@ void PIDCalibrationPanel::init_subjects() {
              [](lv_event_t*) { get_global_pid_cal_panel().handle_retry_clicked(); }},
             // Temperature chips: the slot is read from the chip's name.
             {"on_pid_preset_material", on_pid_preset_material},
+            {"on_pid_fan_slider_changed", on_fan_slider_changed},
             {"on_pid_back", [](lv_event_t*) { get_global_pid_cal_panel().handle_back_clicked(); }},
             {"on_pid_advanced",
              [](lv_event_t*) { get_global_pid_cal_panel().set_page(Page::ADVANCED); }},
@@ -345,12 +346,7 @@ void PIDCalibrationPanel::setup_widgets() {
         return;
     }
 
-    // Fan speed slider — imperative lv_obj_add_event_cb is required here because
-    // XML event_cb does not support VALUE_CHANGED events (continuous slider updates).
     fan_slider_ = helix::ui::find_required(overlay_root_, "fan_speed_slider", get_name());
-    if (fan_slider_) {
-        lv_obj_add_event_cb(fan_slider_, on_fan_slider_changed, LV_EVENT_VALUE_CHANGED, this);
-    }
 
     // Event callbacks are registered via XML <event_cb> elements
     // State visibility is controlled via subject binding in XML
@@ -2338,9 +2334,7 @@ void PIDCalibrationPanel::handle_switch_mpc_clicked() {
 // EVENT CALLBACKS
 
 void PIDCalibrationPanel::on_fan_slider_changed(lv_event_t* e) {
-    auto* panel = static_cast<PIDCalibrationPanel*>(lv_event_get_user_data(e));
-    if (!panel)
-        return;
+    auto* panel = &get_global_pid_cal_panel();
     auto* slider = lv_event_get_target_obj(e);
     int speed = lv_slider_get_value(slider);
     panel->fan_speed_ = speed;

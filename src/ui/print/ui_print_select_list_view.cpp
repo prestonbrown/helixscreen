@@ -228,6 +228,7 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
         char count_buf[8];
         snprintf(count_buf, sizeof(count_buf), "%d", file.success_count);
         if (std::strcmp(lv_label_get_text(data->status_success_count), count_buf) != 0) {
+            // DECLARATIVE_OK: a recycled pool row rebound to the file it now shows
             lv_label_set_text(data->status_success_count, count_buf);
         }
     }

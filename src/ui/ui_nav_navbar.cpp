@@ -86,6 +86,7 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
             continue;
         }
 
+        // DECLARATIVE_OK: one callback serves every navbar button, told apart by its index
         lv_obj_add_event_cb(btn, nav_button_clicked_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
 
         // Remove focus ring — nav buttons use icon color swap for active state
