@@ -1638,7 +1638,7 @@
   <translation tag="Edit Filament" tr="Filamenti Düzenle"/>
   <translation tag="Edit Slot" tr="Yuvayı Düzenle"/>
   <translation tag="Edit Spool" tr="Makarayı Düzenle"/>
-  <translation tag="Edit Spool #{}" tr="#{} Makarasını Düzenle"/>
+  <translation tag="Edit Spool #{}" tr="Makara #{} düzenle"/>
   <translation tag="Edit Theme Colors" tr="Tema Renklerini Düzenle"/>
   <translation tag="Edit Theme Colors (Modified)" tr="Tema Renklerini Düzenle (Değiştirildi)"/>
   <translation tag="Edit filament on insert" tr="Takıldığında filament bilgisini düzenle"/>

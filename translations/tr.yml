@@ -1724,7 +1724,7 @@ translations:
   "Edit Filament": "Filamenti Düzenle"
   "Edit Slot": "Yuvayı Düzenle"
   "Edit Spool": "Makarayı Düzenle"
-  "Edit Spool #{}": "#{} Makarasını Düzenle"
+  "Edit Spool #{}": "Makara #{} düzenle"
   "Edit Theme Colors": "Tema Renklerini Düzenle"
   "Edit Theme Colors (Modified)": "Tema Renklerini Düzenle (Değiştirildi)"
   "Edit filament on insert": "Takıldığında filament bilgisini düzenle"
