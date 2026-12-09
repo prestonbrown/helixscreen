@@ -1057,7 +1057,7 @@ run_read_only_install() {
     [ "$(cat "$BATS_TEST_TMPDIR/mount.log")" = "-t overlay overlay -o $opts $comp" ] \
         || fail "mount ran as: $(cat "$BATS_TEST_TMPDIR/mount.log")"
     [ -d "$ov/upper" ] && [ -d "$ov/work" ] || fail "no overlay layer dirs under $ov"
-    grep -qxF "overlay $comp overlay $opts 0 0" "$BATS_TEST_TMPDIR/fstab" \
+    grep -qxF "overlay $comp overlay $opts 0  0" "$BATS_TEST_TMPDIR/fstab" \
         || fail "fstab has no matching overlay line: $(cat "$BATS_TEST_TMPDIR/fstab")"
     [ -L "$comp/helix_print.py" ] || fail "no plugin link"
     grep -q '^\[helix_print\]' "$home/printer_data/config/moonraker.conf"
@@ -1067,6 +1067,35 @@ run_read_only_install() {
     run_read_only_install "$home"
     [ "$status" -eq 0 ] || fail "re-install failed: $output"
     [ "$(grep -c '^overlay ' "$BATS_TEST_TMPDIR/fstab")" -eq 1 ] || fail "fstab lists the overlay twice"
+}
+
+@test "on COSMOS, both uninstalls drop the overlay's fstab line, unmount it and remove its layer" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" mode
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    for mode in --uninstall-auto --uninstall; do
+        setup_read_only_components "$home" cosmos
+        printf '# the vendor line after ours\n/a /b none bind 0  0\n' > "$BATS_TEST_TMPDIR/fstab.tail"
+        cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+        run_read_only_install "$home"
+        [ "$status" -eq 0 ] || fail "install failed: $output"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab.before"
+        printf 'overlay %s overlay rw,relatime 0 0\n' "$comp" > "$BATS_TEST_TMPDIR/proc/mounts"
+        mock_command_script "umount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/umount.log'"
+
+        run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+            HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+            HELIX_COMPONENTS_OVERLAY_DIR="$ov" sh "$SCRIPT" --no-restart "$mode"
+
+        [ "$status" -eq 0 ] || fail "$mode: exit $status: $output"
+        [ ! -L "$comp/helix_print.py" ] || fail "$mode left the plugin link"
+        diff "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "$mode: fstab not as before the install"
+        [ "$(cat "$BATS_TEST_TMPDIR/umount.log")" = "$comp" ] \
+            || fail "$mode: umount ran as: $(cat "$BATS_TEST_TMPDIR/umount.log")"
+        [ ! -e "$ov" ] || fail "$mode left the overlay layer"
+        rm -f "$BATS_TEST_TMPDIR/umount.log" "$BATS_TEST_TMPDIR/mount.log" "$BATS_TEST_TMPDIR/proc/mounts"
+    done
 }
 
 @test "auto install refuses a moonraker.conf it cannot write, and writes nothing" {
