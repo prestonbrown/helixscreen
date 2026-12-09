@@ -3,18 +3,16 @@
 /**
  * @file test_alert_outcomes.cpp
  * @brief A tagged system alert counts once as shown and once by what closed it,
- *        through a confirmation, an action toast or a Modal subclass, and the
+ *        through a confirmation or a Modal subclass, and the
  *        counts ride panel_usage until reported.
  */
 
 #include "ui_modal.h"
 #include "ui_spaghetti_detection_modal.h"
-#include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
-#include "../test_helpers/toast_manager_test_access.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "system/alert_outcomes.h"
@@ -47,8 +45,6 @@ std::array<uint32_t, 4> counts(Alert a) {
 
 using Counts = std::array<uint32_t, 4>;
 
-void noop(void*) {}
-
 /// A dialog that closes on ESC the default way, or ignores the key when @p declines.
 class EscModal : public Modal {
   public:
@@ -78,12 +74,8 @@ class AlertFixture : public LVGLUITestFixture {
             helix::DisplaySettingsManager::instance().get_animations_enabled();
         helix::DisplaySettingsManager::instance().set_animations_enabled(false);
         zero_alert_counts();
-        ToastManagerTestAccess::clear(ToastManager::instance());
-        ToastManager::instance().init();
     }
     ~AlertFixture() override {
-        ToastManager::instance().deinit_subjects();
-        ToastManagerTestAccess::clear(ToastManager::instance());
         helix::DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
         settle();
         zero_alert_counts();
@@ -107,14 +99,6 @@ class AlertFixture : public LVGLUITestFixture {
         lv_obj_t* btn = lv_obj_find_by_name(root, name);
         REQUIRE(btn != nullptr);
         lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-    }
-
-    void show_toast(std::optional<Alert> alert, uint32_t duration_ms = 0) {
-        ToastManager::instance().show_with_action(
-            ToastSeverity::WARNING, "Update available", "Install", noop, this, duration_ms, nullptr,
-            helix::ToastAction{"Later", noop, nullptr}, nullptr, alert);
-        settle();
-        REQUIRE(ToastManager::instance().is_visible());
     }
 
     bool animations_were_enabled_ = true;
@@ -173,43 +157,6 @@ TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",
     click(open(), "btn_secondary"); // Abort: acts on the detection
     settle();
     CHECK(counts(Alert::SpaghettiDetected) == Counts{2, 1, 1, 0});
-}
-
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: an action toast counts each way it can go",
-                 "[telemetry][alert_outcomes]") {
-    auto* layer = lv_layer_top();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_action_below_btn");
-    settle();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_action2_btn");
-    settle();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_close_btn");
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{3, 1, 2, 0});
-
-    show_toast(Alert::UpdateAvailable, 1000);
-    process_lvgl(1500);
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{4, 1, 2, 1});
-
-    // The caller withdrawing its toast is no outcome.
-    show_toast(Alert::UpdateAvailable);
-    ToastManager::instance().hide(noop, this);
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{5, 1, 2, 1});
-}
-
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a toast pushed off the stack is dismissed",
-                 "[telemetry][alert_outcomes]") {
-    show_toast(Alert::FilamentRunout);
-    for (size_t i = 0; i < 5; ++i) {
-        const std::string text = "Info " + std::to_string(i);
-        ToastManager::instance().show(ToastSeverity::INFO, text.c_str(), 0);
-        settle();
-    }
-    CHECK(counts(Alert::FilamentRunout) == Counts{1, 0, 0, 1});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,

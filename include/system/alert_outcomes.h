@@ -9,8 +9,8 @@
  * start, a filament runout), never an info toast or a confirmation of the
  * user's own action. Each showing counts once as shown and at most once as
  * acted (a button that goes ahead with what the alert offers), declined (its
- * cancel side) or dismissed (backdrop tap, ESC, a toast timing out or being
- * pushed off the stack). A dialog the app withdraws itself counts as shown only.
+ * cancel side) or dismissed (backdrop tap or ESC). A dialog the app withdraws,
+ * sweeps away or rebuilds counts as shown only.
  *
  * Header-only, as usage_actions.h, so every build counts without a link
  * dependency. record() is a relaxed atomic add: any thread, no LVGL.

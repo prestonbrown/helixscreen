@@ -900,9 +900,9 @@ const KINDS: PointKind[] = [
     dbl(2, "shown", fromItem("shown", "alert_outcomes.*")),
     // The primary or action button: went ahead with what the alert offered.
     dbl(3, "acted", fromItem("acted", "alert_outcomes.*")),
-    // The cancel or second button, or a toast's close button.
+    // The cancel button.
     dbl(4, "declined", fromItem("declined", "alert_outcomes.*")),
-    // Backdrop tap, ESC, a toast timing out or pushed off the stack.
+    // Backdrop tap or ESC.
     dbl(5, "dismissed", fromItem("dismissed", "alert_outcomes.*")),
   ]),
 
