@@ -632,6 +632,16 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         position_observers_[i] =
             ui::observe<int>(position_subjects[i], this, on_position, lifetime);
     }
+    // Z steps, lifts and the floor work in G-code Z, the space a move is sent in.
+    gcode_z_observer_ = ui::observe<int>(
+        motion.get_gcode_position_z_subject(), this,
+        [token](ToolheadWidget* self, int centimm) {
+            if (token.expired())
+                return;
+            self->move_sender_.report_z(units::from_centimm(centimm));
+            self->publish_lift_text();
+        },
+        lifetime);
     homed_observer_ = ui::observe<const char*>(
         motion.get_homed_axes_subject(), this,
         [token](ToolheadWidget* self, const char*) {
@@ -753,7 +763,9 @@ void ToolheadWidget::detach() {
     press_taken_ = false;
     clear_ghost();
     lifetime_.invalidate();
-    move_sender_.reset();
+    // A detached tile hears no position reports, so a commanded Z kept now would be stale
+    // when it attaches again.
+    move_sender_.clear();
     // Its pick callback saves into this instance, which a recycled tile no longer shows.
     config_modal_.reset();
     refresh_timer_.cancel();
@@ -766,6 +778,7 @@ void ToolheadWidget::detach() {
     print_active_observer_.reset();
     for (auto& guard : position_observers_)
         guard.reset();
+    gcode_z_observer_.reset();
     velocity_observer_.reset();
     bed_moves_observer_.reset();
     build_volume_observer_.reset();
@@ -1186,7 +1199,7 @@ void ToolheadWidget::publish_target_text() {
 
 double ToolheadWidget::current_z_mm() const {
     return units::from_centimm(
-        lv_subject_get_int(printer_state_.motion_state().get_position_z_subject()));
+        lv_subject_get_int(printer_state_.motion_state().get_gcode_position_z_subject()));
 }
 
 bool ToolheadWidget::on_plate(int screen_x, int screen_y) const {

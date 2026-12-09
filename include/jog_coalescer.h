@@ -105,6 +105,16 @@ class JogCoalescer {
         return predict(current, &AxisTarget::z, &AxisMove::dz, false);
     }
 
+    /** Z travel a tap enqueued now lands behind, past the in-flight move: the
+     *  pending delta's, or none when a target is pending, since on_tap()
+     *  discards it. */
+    double pending_tap_dz() const {
+        if (const auto* pending = std::get_if<AxisMove>(&pending_)) {
+            return pending->dz;
+        }
+        return 0.0;
+    }
+
   private:
     double predict(double current, std::optional<double> AxisTarget::*axis, double AxisMove::*delta,
                    bool include_pending = true) const {
@@ -135,6 +145,77 @@ class JogCoalescer {
     bool in_flight_ = false;
     CoalescedMove inflight_{};
     CoalescedMove pending_{};
+};
+
+/**
+ * The G-code Z the head is commanded to, counting moves sent but not yet seen
+ * in a gcode_move status. Klipper acks a move once it is queued, and its
+ * gcode_position arrives on the status cadence, after the ack or (with the
+ * lookahead full) before it. A sent move counts until a reported Z shows where
+ * it ends, or until the first report after its ack: Klipper's position already
+ * includes every acked move by then. The end Z is absolute, so a report that
+ * already includes the move in flight is never counted twice.
+ * Main-thread only; one move in flight at a time, as JogCoalescer sends them.
+ */
+class CommandedZ {
+  public:
+    /// Reports are truncated to 0.01mm, so a report this close to the end of
+    /// the last move sent is that move landing.
+    static constexpr double kReportMatchMm = 0.005;
+
+    /// A move left for Klipper. `current_z` is the latest reported G-code Z,
+    /// used when no earlier move is still counted.
+    void sent(const JogCoalescer::CoalescedMove& move, double current_z) {
+        before_in_flight_ = expected_;
+        double z = value(current_z);
+        if (const auto* target = std::get_if<AxisTarget>(&move)) {
+            if (target->z) {
+                z = *target->z;
+            }
+        } else {
+            z += std::get<AxisMove>(move).dz;
+        }
+        expected_ = z;
+        in_flight_ = true;
+    }
+
+    void acked() {
+        in_flight_ = false;
+    }
+
+    /// The move in flight was refused: it did not happen, the ones before it did.
+    void failed() {
+        expected_ = before_in_flight_;
+        before_in_flight_.reset();
+        in_flight_ = false;
+    }
+
+    /// A gcode_move status reported G-code Z `z`.
+    void reported(double z) {
+        if (!expected_) {
+            return;
+        }
+        if (std::abs(z - *expected_) <= kReportMatchMm || !in_flight_) {
+            expected_.reset();
+            before_in_flight_.reset();
+        }
+    }
+
+    /// The commanded Z: the end of the last move still counted, else `current_z`.
+    double value(double current_z) const {
+        return expected_.value_or(current_z);
+    }
+
+    void reset() {
+        expected_.reset();
+        before_in_flight_.reset();
+        in_flight_ = false;
+    }
+
+  private:
+    std::optional<double> expected_;
+    std::optional<double> before_in_flight_;
+    bool in_flight_ = false;
 };
 
 /// Limits for a move that starts at `position`: [min, max], stretched to reach

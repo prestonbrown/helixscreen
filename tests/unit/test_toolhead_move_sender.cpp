@@ -91,7 +91,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a delta after a pending target dis
                  "[move_sender]") {
     REQUIRE(sender_.send_target(&api_, xy(10, 10), bounds_xyz(), 5.0));
     REQUIRE(sender_.send_target(&api_, xy(20, 20), bounds_xyz(), 5.0));
-    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}, 5.0));
 
     ack(0);
     CHECK(held().size() == 1);
@@ -160,7 +160,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: the next target starts at the in-f
 
 TEST_CASE_METHOD(SenderFixture, "move sender: no API sends nothing", "[move_sender]") {
     CHECK_FALSE(sender_.send_target(nullptr, xy(10, 10), bounds_xyz(), 5.0));
-    CHECK_FALSE(sender_.send_delta(nullptr, AxisMove{1.0, 0.0, 0.0}));
+    CHECK_FALSE(sender_.send_delta(nullptr, AxisMove{1.0, 0.0, 0.0}, 5.0));
     CHECK_FALSE(sender_.coalescer().in_flight());
 }
 

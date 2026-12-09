@@ -1379,3 +1379,74 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: on a bed-moves printer the floor guard
     drain();
     set_moonraker_api(&api_);
 }
+
+TEST_CASE_METHOD(MoveTabFixture,
+                 "motion: a Z jog acked but not yet reported counts toward the floor",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(10.0);
+    WarningLog log;
+
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 1);
+    // Klipper acks on queue; gcode_position still reads 10 until the next status.
+    motion.held_relative[0].on_success();
+    drain();
+    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK(motion.held_relative.size() == 1);
+    CHECK(log.floor_warned());
+
+    // The next report settles it: something else raised the head to 30.
+    reach_below_bed_at(30.0);
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 2);
+    CHECK(motion.held_relative[1].dz == Catch::Approx(-10.0));
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: a Z report ahead of its ack is not counted twice",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(20.0);
+    WarningLog log;
+
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 1);
+    reach_below_bed_at(10.0); // the status lands first
+    motion.held_relative[0].on_success();
+    drain();
+    // From 10, another 10 down ends exactly at the floor.
+    REQUIRE(panel.handle_jog_button("z_down_large"));
+    REQUIRE(motion.held_relative.size() == 2);
+    CHECK(motion.held_relative[1].dz == Catch::Approx(-10.0));
+    CHECK(log.warnings.empty());
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture,
+                 "motion: a Z jog behind a pending target starts after the move in flight",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(15.0);
+    WarningLog log;
+
+    REQUIRE(panel.handle_jog_button("z_down_large")); // in flight: 15 -> 5
+    REQUIRE(motion.held_relative.size() == 1);
+    panel.request_axis_target('z', 40.0); // pending behind it
+    // The tap discards the pending Z 40, so it starts from 5 and would end at -5.
+    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK(log.floor_warned());
+    set_moonraker_api(&api_);
+}

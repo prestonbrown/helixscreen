@@ -50,19 +50,33 @@ class ToolheadMoveSender {
     bool send_target(IMoonrakerAPI* api, const AxisTarget& target, const AxisBounds& clamp_bounds,
                      double current_z);
 
-    /// Send or coalesce a relative jog. Returns false when there is no API.
-    bool send_delta(IMoonrakerAPI* api, const AxisMove& delta);
+    /// Send or coalesce a relative jog. Returns false when there is no API. @p current_z is
+    /// the reported G-code Z.
+    bool send_delta(IMoonrakerAPI* api, const AxisMove& delta, double current_z);
 
-    /// Where the next target starts in Z: the in-flight move's Z when it set or changed
-    /// one, @p current_z otherwise. Pending travel does not count: a new target replaces it.
+    /// A gcode_move status reported G-code Z @p gcode_z. The owner calls this on every
+    /// report, or a move already acked keeps counting (CommandedZ).
+    void report_z(double gcode_z);
+
+    /// Where the next target starts in Z: the commanded Z (CommandedZ), which counts every
+    /// move sent until a report shows it, else @p current_z. Pending travel does not count:
+    /// a new target replaces it.
     [[nodiscard]] double target_start_z(double current_z) const;
+
+    /// Where the next jog delta starts in Z: target_start_z() plus any delta pending
+    /// behind the move in flight.
+    [[nodiscard]] double tap_start_z(double current_z) const;
 
     [[nodiscard]] const JogCoalescer& coalescer() const {
         return coalescer_;
     }
 
-    /// Drop everything queued (deactivate, print start, teardown).
+    /// Drop everything queued (deactivate, print start, teardown). The commanded Z stays
+    /// until the next report, which settles it as if the move in flight had acked.
     void reset();
+
+    /// reset(), and forget the commanded Z too: for an owner that stops hearing reports.
+    void clear();
 
   private:
     bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& move);
@@ -71,6 +85,8 @@ class ToolheadMoveSender {
     const char* tag_;
     Hooks hooks_;
     JogCoalescer coalescer_;
+    CommandedZ commanded_z_;
+    double reported_z_ = 0.0;
     double target_start_z_ = 0.0;
 };
 

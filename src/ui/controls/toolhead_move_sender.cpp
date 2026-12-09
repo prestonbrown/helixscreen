@@ -57,7 +57,8 @@ bool ToolheadMoveSender::send_target(IMoonrakerAPI* api, const AxisTarget& targe
         target, static_cast<double>(clamp_bounds.x_min), static_cast<double>(clamp_bounds.x_max),
         static_cast<double>(clamp_bounds.y_min), static_cast<double>(clamp_bounds.y_max), z_range);
 
-    target_start_z_ = coalescer_.target_start_z(current_z);
+    reported_z_ = current_z;
+    target_start_z_ = target_start_z(current_z);
     if (auto immediate = coalescer_.on_target(clamped)) {
         return send(api, *immediate);
     }
@@ -65,10 +66,11 @@ bool ToolheadMoveSender::send_target(IMoonrakerAPI* api, const AxisTarget& targe
     return true;
 }
 
-bool ToolheadMoveSender::send_delta(IMoonrakerAPI* api, const AxisMove& delta) {
+bool ToolheadMoveSender::send_delta(IMoonrakerAPI* api, const AxisMove& delta, double current_z) {
     if (!api) {
         return false;
     }
+    reported_z_ = current_z;
     if (auto immediate = coalescer_.on_tap(delta)) {
         return send(api, *immediate);
     }
@@ -76,12 +78,27 @@ bool ToolheadMoveSender::send_delta(IMoonrakerAPI* api, const AxisMove& delta) {
     return true;
 }
 
+void ToolheadMoveSender::report_z(double gcode_z) {
+    reported_z_ = gcode_z;
+    commanded_z_.reported(gcode_z);
+}
+
 double ToolheadMoveSender::target_start_z(double current_z) const {
-    return coalescer_.target_start_z(current_z);
+    return commanded_z_.value(current_z);
+}
+
+double ToolheadMoveSender::tap_start_z(double current_z) const {
+    return target_start_z(current_z) + coalescer_.pending_tap_dz();
 }
 
 void ToolheadMoveSender::reset() {
     coalescer_.reset();
+    commanded_z_.acked();
+}
+
+void ToolheadMoveSender::clear() {
+    coalescer_.reset();
+    commanded_z_.reset();
 }
 
 bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& move) {
@@ -99,6 +116,7 @@ bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedM
         settings.get_jog_speed_z(), limits.min_feedrate_mm_min, limits.max_feedrate_mm_min));
 
     auto on_ack = lifetime_.bg_cb("ToolheadMoveSender::on_ack", [this, api]() {
+        commanded_z_.acked();
         if (auto flush = coalescer_.on_ack()) {
             if (hooks_.may_flush && !hooks_.may_flush(*flush)) {
                 spdlog::debug("[{}] Moves no longer allowed, dropping the coalesced move", tag_);
@@ -114,12 +132,14 @@ bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedM
     auto on_error =
         lifetime_.bg_cb("ToolheadMoveSender::on_error", [this](const MoonrakerError& err) {
             coalescer_.on_error();
+            commanded_z_.failed();
             NOTIFY_ERROR(lv_tr("Jog failed: {}"), clean_gcode_error(err.localized_message()));
             if (hooks_.on_error) {
                 hooks_.on_error(err);
             }
         });
 
+    commanded_z_.sent(move, reported_z_);
     if (const auto* delta = std::get_if<AxisMove>(&move)) {
         api->motion().move_relative(delta->dx, delta->dy, delta->dz, xy_feedrate, z_feedrate,
                                     std::move(on_ack), std::move(on_error));

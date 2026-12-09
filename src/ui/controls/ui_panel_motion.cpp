@@ -241,7 +241,8 @@ helix::keypad_params_for_axis(const AxisBounds& bounds, Axis axis, double comman
     case Axis::Z:
         if (!bounds.has_z)
             return std::nullopt;
-        min = bounds.z_min;
+        // The Z floor holds for a typed Z as for a jog; the Z-offset screen goes below it.
+        min = std::max(bounds.z_min, static_cast<float>(kZJogFloorMm));
         max = bounds.z_max;
         break;
     }
@@ -920,6 +921,7 @@ void MotionPanel::register_position_observers() {
                 return;
             self->gcode_z_centimm_ = centimm;
             self->current_z_ = static_cast<float>(helix::units::from_centimm(centimm));
+            self->move_sender_.report_z(self->current_z_);
             self->refresh_position_display();
             self->update_z_button_blocked();
             self->refresh_bed_readout();
@@ -1187,8 +1189,10 @@ bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
     // inversion above. An unhomed Z has no position to judge from; Klipper
     // refuses the move itself.
     const bool z_homed = helix::axis_is_homed(get_printer_state(), helix::Axis::Z);
-    const double predicted_z = move_sender_.coalescer().predicted_z(current_z_);
-    if (z_homed && helix::z_jog_below_floor(predicted_z, distance)) {
+    // Commanded, not reported: a move Klipper acked is in its position before the
+    // report arrives, and the floor must count it.
+    const double start_z = move_sender_.tap_start_z(current_z_);
+    if (z_homed && helix::z_jog_below_floor(start_z, distance)) {
         if (!is_repeat) {
             notify_z_jog_floor();
         }
@@ -1196,8 +1200,8 @@ bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
     }
     const auto bounds = helix::move_clamp_bounds(get_printer_state());
     if (bounds.has_z && z_homed) {
-        distance = clamp_axis_delta(helix::Axis::Z, current_z_, predicted_z - current_z_, distance,
-                                    bounds.z_min, bounds.z_max, /*fresh_press=*/!is_repeat);
+        distance = clamp_axis_delta(helix::Axis::Z, start_z, 0.0, distance, bounds.z_min,
+                                    bounds.z_max, /*fresh_press=*/!is_repeat);
         if (distance == 0.0) {
             return false;
         }
@@ -1354,7 +1358,7 @@ void MotionPanel::warn_axis_limit(helix::Axis axis, float clamp_bound, bool at_m
 }
 
 bool MotionPanel::dispatch_jog(const helix::AxisMove& delta) {
-    return move_sender_.send_delta(get_moonraker_api(), delta);
+    return move_sender_.send_delta(get_moonraker_api(), delta, current_z_);
 }
 
 bool MotionPanel::dispatch_target(const helix::AxisTarget& target) {
