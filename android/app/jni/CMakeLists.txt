@@ -298,6 +298,25 @@ if(NOT GIT_HASH_RESULT EQUAL 0)
                         "src/core/helix_version.cpp cannot compile without it")
 endif()
 
+# Generated table of every static name in ui_xml, included by src/ui/ui_tap_audit.cpp.
+# The Makefile's own generator again, as a build-time command so an edited XML file
+# regenerates it; listing the output in main's sources makes every compile wait for it.
+# The script rewrites the file only when its content changes, so an unchanged table
+# triggers no recompile.
+file(GLOB_RECURSE HELIX_UI_XML_FILES CONFIGURE_DEPENDS "${PROJECT_ROOT}/ui_xml/*.xml")
+set(HELIX_XML_NAMES_INC "${HELIX_GENERATED_DIR}/xml_static_names.inc")
+add_custom_command(
+    OUTPUT "${HELIX_XML_NAMES_INC}"
+    COMMAND "${CMAKE_COMMAND}" -E env "BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            bash "${PROJECT_ROOT}/scripts/gen-xml-names.sh"
+    WORKING_DIRECTORY "${PROJECT_ROOT}"
+    DEPENDS ${HELIX_UI_XML_FILES} "${PROJECT_ROOT}/scripts/gen-xml-names.sh"
+    COMMENT "Generating xml_static_names.inc"
+    VERBATIM
+)
+set_source_files_properties("${HELIX_XML_NAMES_INC}" PROPERTIES HEADER_FILE_ONLY TRUE GENERATED TRUE)
+target_sources(main PRIVATE "${HELIX_XML_NAMES_INC}")
+
 target_include_directories(main PRIVATE
     "${HELIX_GENERATED_DIR}"            # For helix_git_hash.h (generated above)
     "${PROJECT_ROOT}/include"
