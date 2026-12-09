@@ -58,6 +58,7 @@ inline PrinterHardwareData hardware_from_json(const nlohmann::json& j, const std
                                                      "mcu",
                                                      "mcu_list",
                                                      "cpu_arch",
+                                                     "os_codename",
                                                      "build_volume",
                                                      "configfile_settings",
                                                      "objects_reported"};
@@ -89,6 +90,7 @@ inline PrinterHardwareData hardware_from_json(const nlohmann::json& j, const std
     hardware.mcu = j.value("mcu", std::string{});
     hardware.mcu_list = strings("mcu_list");
     hardware.cpu_arch = j.value("cpu_arch", std::string{});
+    hardware.os_codename = j.value("os_codename", std::string{});
     hardware.objects_reported = j.value("objects_reported", false);
     if (j.contains("build_volume")) {
         const auto& v = j.at("build_volume");

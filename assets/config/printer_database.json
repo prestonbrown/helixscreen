@@ -807,13 +807,6 @@
           "pattern": "zmod_ifs",
           "confidence": 0,
           "reason": "Exclude AD5X Z-Mod IFS (object form of the SET_EXTRUDER_SLOT macro exclude)"
-        },
-        {
-          "type": "object_exclude",
-          "field": "printer_objects",
-          "pattern": "heater_generic chamber_heater",
-          "confidence": 0,
-          "reason": "The chamber heater is the Pro's hardware; a machine carrying one is a Creator 5 Pro, not a Creator 5"
         }
       ]
     },
@@ -895,7 +888,23 @@
           "field": "printer_objects",
           "pattern": "heater_generic chamber_heater",
           "confidence": 0,
-          "reason": "The chamber heater is the only hardware that separates a Creator 5 Pro from a Creator 5; a machine reporting none is a Creator 5, and the name itself is shared with other enclosed printers so it never scores on its own"
+          "reason": "Every Creator 5 Pro config declares the chamber heater, so a machine reporting none is a Creator 5"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 5,
+          "corroborating": true,
+          "separator": true,
+          "reason": "Without a model codename the chamber heater leans to the Pro: OpenCreator declares it only in its Pro config. Rooted non-Pros publish it too (#1881), so it only separates, never identifies"
+        },
+        {
+          "type": "os_codename_exclude",
+          "field": "os_codename",
+          "pattern": "^Creator5 ",
+          "confidence": 0,
+          "reason": "Z-Mod's distribution codename carries the stock firmware's MACHINE= model; 'Creator5 <version>' is the non-Pro, which can publish the chamber heater too (#1881)"
         }
       ]
     },

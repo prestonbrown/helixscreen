@@ -2657,6 +2657,61 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     }
 }
 
+TEST_CASE_METHOD(PrinterDetectorFixture,
+                 "PrinterDetector: Z-Mod's codename names the Creator 5 model, not the chamber "
+                 "heater",
+                 "[printer][heuristics][creator5][1881]") {
+    // A rooted non-Pro publishes the same chamber heater, chamber fans and
+    // ptcTemp sensor as the Pro (#1881), so the object list cannot tell them
+    // apart. Z-Mod copies the stock firmware's model into the distribution
+    // codename: "Creator5Pro <version>" or "Creator5 <version>".
+    PrinterHardwareData hardware = printer_capture("flashforge_creator5_pro_zmod");
+    REQUIRE(hardware.os_codename == "Creator5Pro 2.0.0");
+
+    SECTION("the Pro's own capture is a Creator 5 Pro") {
+        auto result = PrinterDetector::detect(hardware);
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+
+        REQUIRE(result.type_name == "FlashForge Creator 5 Pro");
+        REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
+    }
+
+    SECTION("the same objects under a non-Pro codename are a Creator 5") {
+        hardware.os_codename = "Creator5 2.0.0";
+        auto result = PrinterDetector::detect(hardware);
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+
+        REQUIRE(result.type_name == "FlashForge Creator 5");
+        REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
+    }
+
+    SECTION("auto_detect reads the codename discovery parsed") {
+        const auto cap = helix::test::load_printer_capture("flashforge_creator5_pro_zmod");
+        helix::PrinterDiscovery discovery;
+        discovery.parse_objects(cap.at("printer_objects"));
+        discovery.set_hostname("flashforge");
+        discovery.set_kinematics("corexy");
+        discovery.set_os_codename("Creator5 2.0.0");
+        auto result = PrinterDetector::auto_detect(discovery);
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+
+        REQUIRE(result.type_name == "FlashForge Creator 5");
+    }
+
+    SECTION("with no codename the chamber heater still leans to the Pro") {
+        hardware.os_codename.clear();
+        auto result = PrinterDetector::detect(hardware);
+        CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
+                result.runner_up_confidence, result.margin(), result.tied_count);
+
+        REQUIRE(result.type_name == "FlashForge Creator 5 Pro");
+        REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
+    }
+}
+
 // ============================================================================
 // Creality Nebula Pad host
 // ============================================================================

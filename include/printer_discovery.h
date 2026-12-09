@@ -1210,6 +1210,17 @@ class PrinterDiscovery {
     }
 
     /**
+     * @brief Set the OS distribution codename from machine.system_info
+     */
+    void set_os_codename(const std::string& os_codename) {
+        os_codename_ = os_codename;
+    }
+
+    [[nodiscard]] const std::string& os_codename() const {
+        return os_codename_;
+    }
+
+    /**
      * @brief Set host CPU architecture from machine.system_info
      */
     void set_cpu_arch(const std::string& cpu_arch) {
@@ -1418,6 +1429,7 @@ class PrinterDiscovery {
     std::string moonraker_version_;
     bool server_takes_print_start_tools_ = false;
     std::string os_version_;
+    std::string os_codename_;
     std::string cpu_arch_;
     std::string kinematics_;
     BuildVolume build_volume_;

@@ -546,6 +546,16 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         }
         spdlog::debug("[Moonraker Client] OS version: {}", os_name);
     }
+    if (auto codename = distribution
+                            ? helix::json_util::read_field<std::string>(*distribution, "codename")
+                            : std::nullopt) {
+        std::string os_codename = std::move(*codename);
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            hardware_.set_os_codename(os_codename);
+        }
+        spdlog::debug("[Moonraker Client] OS codename: {}", os_codename);
+    }
 
     // Extract CPU architecture from cpu_info.processor
     const json* cpu_info = helix::json_util::find_member(*system_info, "cpu_info");
