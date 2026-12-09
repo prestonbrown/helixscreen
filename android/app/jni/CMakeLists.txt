@@ -241,7 +241,7 @@ list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/print/timelapse_frame_source_ffmpeg\
 # same files the Makefile drops when ENABLE_MOCKS is off.
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/(mock|network|platform/usb)/[^/]*_mock[^/]*\\.cpp$")
-    list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/printer/ams_backend_mock\\.cpp$")
+    list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/printer/ams_backend_mock[^/]*\\.cpp$")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/mock/moonraker_api_mock\\.cpp$")
     list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/diagnostics/mock_performance_source\\.cpp$")
 endif()

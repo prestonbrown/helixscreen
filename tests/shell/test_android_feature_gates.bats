@@ -8,6 +8,8 @@
 # with no error, so the header must reach Android, and a feature the app keeps
 # must default on and not be turned off here.
 
+load helpers
+
 CMAKE="android/app/jni/CMakeLists.txt"
 FEATURES="include/helix_features.h"
 
@@ -77,4 +79,32 @@ keeps_gate() {
   # Nothing reads a font C source at runtime: the only runtime font loader takes
   # the binary faces under fonts/cjk/.
   ! grep -rnE '"[^"]*fonts/[^"]*\.c"' src include
+}
+
+@test "the Android release build compiles no source the Makefile builds only with mocks" {
+  # Two hand-kept copies of one rule: the Makefile's ENABLE_MOCKS=no filter and the
+  # CMake one outside Debug, where HELIX_ENABLE_MOCKS is not defined and a mock
+  # source does not compile. This runs CMake's own HELIX_SOURCES selection.
+  command -v cmake >/dev/null || { echo "cmake is not installed"; return 1; }
+  local d="$BATS_TEST_TMPDIR" root="$PWD"
+  srcs() { scratch_make -s OBJ_DIR="$d/obj" ENABLE_MOCKS="$1" print-var-APP_SRCS | tr ' ' '\n' | sort; }
+  srcs yes >"$d/on"
+  srcs no >"$d/off"
+  comm -23 "$d/on" "$d/off" >"$d/mock_only"
+  [ -s "$d/mock_only" ] || { echo "the Makefile drops no source with mocks off"; return 1; }
+
+  {
+    echo "set(PROJECT_ROOT \"$root\")"
+    echo 'set(CMAKE_BUILD_TYPE Release)'
+    # CONFIGURE_DEPENDS only re-globs at build time, and script mode refuses it.
+    sed -n '/^file(GLOB_RECURSE HELIX_SOURCES /,/^file(GLOB FONT_SOURCES /p' "$CMAKE" | sed '$d; s/ CONFIGURE_DEPENDS//'
+    echo 'list(JOIN HELIX_SOURCES "\n" _out)'
+    echo "file(WRITE \"$d/android\" \"\${_out}\\n\")"
+  } >"$d/select.cmake"
+  cmake -P "$d/select.cmake"
+  sed "s|^$root/||" "$d/android" | sort >"$d/android_rel"
+  [ "$(wc -l <"$d/android_rel")" -gt 1000 ] || { echo "CMake selected too few sources: $(wc -l <"$d/android_rel")"; return 1; }
+
+  leaked=$(comm -12 "$d/mock_only" "$d/android_rel")
+  [ -z "$leaked" ] || { echo "Android release compiles mock-only sources:"; echo "$leaked"; return 1; }
 }
