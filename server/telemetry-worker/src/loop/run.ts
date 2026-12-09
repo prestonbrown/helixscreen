@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One run of the feedback loop. Daily: email the alert findings not sent recently.
-// Weekly: snapshot the week that just closed, sync its issues and email the summary.
+// Weekly: snapshot the week that just closed and email the summary. Sync: file the
+// stored weekly report's findings as GitHub issues, in an invocation of its own.
 // A dry run reads everything and returns what it would send, but sends, files and
 // writes nothing.
 
 import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
 import { releasesToCheck, type ReleaseComparison } from '../release_sample'
-import { alertEmail, weeklyEmail } from './email'
+import { alertEmail, issuesEmail, weeklyEmail } from './email'
 import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
 import type { IssueTracker, Mailer, ObjectStore } from './types'
@@ -49,7 +50,7 @@ export interface LoopDeps {
 }
 
 export interface LoopResult {
-  mode: 'daily' | 'weekly'
+  mode: 'daily' | 'weekly' | 'sync'
   week?: string
   findings: Finding[]
   /** Fingerprints whose alert was emailed and recorded by this run. */
@@ -57,7 +58,7 @@ export interface LoopResult {
   issues: IssueOutcome[]
   /** The email this run built. It went out unless the run was dry or reused, or `skipped` names the email step. */
   email?: EmailMessage
-  /** True when the week's report was already stored and was returned unchanged. */
+  /** True when the week's report (weekly) or its issue sync (sync) was already stored and was returned unchanged. */
   reused?: boolean
   /** Steps that did not happen, with the reason. */
   skipped: string[]
@@ -66,6 +67,8 @@ export interface LoopResult {
 const NOT_CONFIGURED = 'email: not configured'
 const GITHUB_NOT_CONFIGURED = 'github: not configured'
 const GITHUB_REASON = 'GitHub is not configured'
+/** What a weekly report says about issues until the issue sync has run. */
+export const ISSUES_PENDING = 'the issue sync runs at 14:30 UTC and emails what it filed'
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -245,7 +248,6 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
     }
   }
 
-  const state = await loadState(deps.store)
   const skipped: string[] = []
   const cached = await loadDailyInputs(deps.store, deps.now.toISOString().slice(0, 10))
   const { inputs } = await readInputs(deps, skipped, cached)
@@ -253,39 +255,83 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const findings = findingsFromHealth(health, inputs.groups, week, inputs.released, releases)
   const usage = await usageOf(deps, skipped)
   const friction = await frictionOf(deps, skipped, allCached(deps, cached))
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage, ...friction }
-  if (deps.tracker) {
-    report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
-    const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))
-    for (const o of report.issues) if (o.error) skipped.push(`github: ${titles.get(o.fingerprint)}: ${o.error}`)
-  } else {
-    report.issues_not_synced = GITHUB_REASON
-    skipped.push(GITHUB_NOT_CONFIGURED)
+  const report: WeeklyReport = {
+    week,
+    generated_at: deps.now.toISOString(),
+    health,
+    findings,
+    issues: [],
+    issues_not_synced: deps.tracker ? ISSUES_PENDING : GITHUB_REASON,
+    releases,
+    usage,
+    ...friction,
   }
-  const { issues } = report
+  if (!deps.tracker) skipped.push(GITHUB_NOT_CONFIGURED)
 
   const email = weeklyEmail(report, deps.dashboardUrl)
-  const result: LoopResult = { mode: 'weekly', week, findings, alertsSent: [], issues, email, skipped }
+  const result: LoopResult = { mode: 'weekly', week, findings, alertsSent: [], issues: [], email, skipped }
+  if (dryRun) return result
+
+  await deps.store.put(key, JSON.stringify(report))
+  await deliver(deps.mailer, email, skipped)
+  return result
+}
+
+/** Why a sync run filed nothing: the weekly run stored no report for the week. */
+export const NO_REPORT = 'no weekly report is stored for the week, so there is nothing to file'
+
+/**
+ * Files the stored weekly report's findings and writes the outcomes back into it. It reads
+ * the report the weekly run stored and never Health, so its subrequests go to GitHub.
+ */
+async function runSync(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
+  const week = previousIsoWeek(deps.now)
+  const key = reportKey(week)
+  const skipped: string[] = []
+  const stored = await deps.store.get(key)
+  if (stored === null) {
+    console.log(`[loop] ${new Date().toISOString()} sync ${week}: ${NO_REPORT}`)
+    skipped.push(`sync: ${NO_REPORT}`)
+    return { mode: 'sync', week, findings: [], alertsSent: [], issues: [], skipped }
+  }
+  const report = JSON.parse(stored) as WeeklyReport
+  const result: LoopResult = { mode: 'sync', week, findings: report.findings, alertsSent: [], issues: report.issues, skipped }
+  // A synced report is never synced again, so a re-run comments nowhere twice.
+  if (report.issues_synced_at) return { ...result, reused: true }
+  if (!deps.tracker) {
+    skipped.push(GITHUB_NOT_CONFIGURED)
+    return result
+  }
+
+  const state = await loadState(deps.store)
+  const issues = await syncIssues(report.findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
+  const titles = new Map(report.findings.map((f) => [f.fingerprint, f.title]))
+  for (const o of issues) if (o.error) skipped.push(`github: ${titles.get(o.fingerprint)}: ${o.error}`)
+  const synced: WeeklyReport = { ...report, issues, issues_synced_at: deps.now.toISOString() }
+  delete synced.issues_not_synced
+  result.issues = issues
+  if (issues.some((o) => o.action !== 'unchanged')) result.email = issuesEmail(synced, deps.dashboardUrl)
   if (dryRun) return result
 
   try {
-    await deps.store.put(key, JSON.stringify(report))
+    await deps.store.put(key, JSON.stringify(synced))
   } catch (err) {
     // Issues were already filed or commented on; keep that record so a re-run does not comment twice.
     await persist(deps.store, state, skipped)
     throw err
   }
-  await deliver(deps.mailer, email, skipped)
   await persist(deps.store, state, skipped)
+  if (result.email) await deliver(deps.mailer, result.email, skipped)
   return result
 }
 
-export type LoopMode = 'daily' | 'weekly' | 'release'
+export type LoopMode = 'daily' | 'weekly' | 'sync' | 'release'
 
-export async function runLoop(mode: 'daily' | 'weekly', deps: LoopDeps, dryRun: boolean): Promise<LoopResult>
+export async function runLoop(mode: 'daily' | 'weekly' | 'sync', deps: LoopDeps, dryRun: boolean): Promise<LoopResult>
 export async function runLoop(mode: 'release', deps: LoopDeps, dryRun: boolean): Promise<ReleaseRunResult>
 export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult>
 export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult> {
   if (mode === 'release') return runRelease({ ...deps, releases: deps.releases ?? null }, dryRun)
+  if (mode === 'sync') return runSync(deps, dryRun)
   return mode === 'daily' ? runDaily(deps, dryRun) : runWeekly(deps, dryRun)
 }

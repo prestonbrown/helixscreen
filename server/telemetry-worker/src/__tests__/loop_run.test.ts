@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
-import { FRICTION_SKIPPED, runLoop, type LoopDeps } from '../loop/run'
+import { FRICTION_SKIPPED, ISSUES_PENDING, NO_REPORT, runLoop, type LoopDeps } from '../loop/run'
 import type { FrictionDigest } from '../friction'
 import { loopDeps } from '../loop/wiring'
 import { reportKey, type WeeklyReport } from '../loop/report'
@@ -172,24 +172,23 @@ describe('runLoop daily', () => {
 })
 
 describe('runLoop weekly', () => {
-  it('stores the report for the previous week, files issues and emails the summary', async () => {
+  it('stores the report for the previous week and emails the summary, and files nothing', async () => {
     const r = rig()
     const out = await runLoop('weekly', r.deps, false)
     expect(out.week).toBe(WEEK)
     expect(out.reused).toBeUndefined()
-    expect(r.tracker.callsOf('create')).toHaveLength(2)
-    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
+    expect(r.tracker.calls).toEqual([])
+    expect(out.issues).toEqual([])
 
     const report = storedReport(r.store)
     expect(report.week).toBe(WEEK)
     expect(report.generated_at).toBe(MONDAY.toISOString())
     expect(report.findings).toEqual(out.findings)
-    expect(report.issues).toEqual(out.issues)
+    expect(report.issues).toEqual([])
+    expect(report.issues_not_synced).toBe(ISSUES_PENDING)
 
     expect(r.mailer.sent.map((m) => m.subject)).toEqual([`HelixScreen telemetry, week ${WEEK}`])
-    const state = await loadState(r.store)
-    expect(Object.keys(state.issueComments)).toHaveLength(2)
-    expect(state.alerts).toEqual({})
+    expect(r.mailer.sent[0].text).toContain(ISSUES_PENDING)
     expect(out.alertsSent).toEqual([])
   })
 
@@ -201,84 +200,44 @@ describe('runLoop weekly', () => {
     expect(storedAtSend).toBe(true)
   })
 
-  it('returns the stored report on a re-run and files, sends and writes nothing', async () => {
+  it('returns the stored report on a re-run and reads, sends and writes nothing', async () => {
     const r = rig()
     const first = await runLoop('weekly', r.deps, false)
     const stored = r.store.data.get(reportKey(WEEK))
-    const callsBefore = r.tracker.calls.length
     const putsBefore = r.store.puts().length
 
     let healthCalls = 0
     const again = await runLoop('weekly', { ...r.deps, health: async () => (healthCalls++, health()) }, false)
     expect(again.reused).toBe(true)
     expect(again.week).toBe(WEEK)
-    expect(again.issues).toEqual(first.issues)
     expect(again.findings).toEqual(first.findings)
     expect(healthCalls).toBe(0)
-    expect(r.tracker.calls.length).toBe(callsBefore)
     expect(r.store.puts().length).toBe(putsBefore)
     expect(r.store.data.get(reportKey(WEEK))).toBe(stored)
     expect(r.mailer.attempts).toHaveLength(1)
   })
 
-  it('holds a finding whose create fails and still emails the rest', async () => {
-    const r = rig()
-    r.tracker.failWhen = (call) => (call.op === 'create' && call.title.includes('SEGV_ACCERR') ? new Error('GitHub POST 502') : null)
-    const out = await runLoop('weekly', r.deps, false)
-    const held = out.issues.filter((i) => i.action === 'held')
-    expect(held).toHaveLength(1)
-    expect(held[0].error).toContain('GitHub POST 502')
-    expect(out.issues.filter((i) => i.action === 'created')).toHaveLength(1)
-    expect(out.skipped.some((s) => s.includes('GitHub POST 502'))).toBe(true)
-    expect(r.mailer.sent).toHaveLength(1)
-    expect(r.mailer.sent[0].text).toContain('SEGV_ACCERR')
-    expect(storedReport(r.store).issues).toEqual(out.issues)
-  })
-
-  it('lists a created issue that lacks the telemetry label in skipped', async () => {
-    const r = rig()
-    const orig = r.tracker.create.bind(r.tracker)
-    r.tracker.create = async (title, body) => ({ ...(await orig(title, body, [])), labels: [] })
-    const out = await runLoop('weekly', r.deps, false)
-    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
-    expect(out.skipped.filter((s) => s.includes('telemetry label'))).toHaveLength(2)
-  })
-
-  it('keeps the stored report and state when the mailer throws', async () => {
+  it('keeps the stored report when the mailer throws', async () => {
     const r = rig()
     r.mailer.failWith = new Error('Resend API 500')
     const out = await runLoop('weekly', r.deps, false)
     expect(out.skipped.join('\n')).toContain('Resend API 500')
     expect(r.store.data.has(reportKey(WEEK))).toBe(true)
-    expect(Object.keys((await loadState(r.store)).issueComments)).toHaveLength(2)
   })
 
-  it('emails nothing when the report cannot be stored, and keeps the issue state', async () => {
+  it('emails nothing when the report cannot be stored', async () => {
     const r = rig()
     r.store.failPut = (key) => key === reportKey(WEEK)
     await expect(runLoop('weekly', r.deps, false)).rejects.toThrow('injected put failure')
     expect(r.mailer.attempts).toEqual([])
-    expect(Object.keys((await loadState(r.store)).issueComments)).toHaveLength(2)
   })
 
-  it('keeps the stored report, the email and the result when saving the state fails', async () => {
-    const r = rig()
-    r.store.failPut = (key) => key === STATE_KEY
-    const out = await runLoop('weekly', r.deps, false)
-    expect(r.store.data.has(reportKey(WEEK))).toBe(true)
-    expect(r.mailer.sent).toHaveLength(1)
-    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
-    expect(out.skipped.join('\n')).toContain(`state: injected put failure: ${STATE_KEY}`)
-  })
-
-  it('skips issue sync with one line when GitHub is not configured, and the email says so', async () => {
+  it('says with one line that issues are not synced when GitHub is not configured, and the email says so', async () => {
     const r = rig({ tracker: null })
     const out = await runLoop('weekly', r.deps, false)
     expect(out.skipped).toEqual(['github: not configured'])
-    expect(out.issues).toEqual([])
     expect(storedReport(r.store).issues_not_synced).toBe('GitHub is not configured')
     expect(r.mailer.sent[0].text).toContain('Issues were not synced: GitHub is not configured.')
-    expect(r.mailer.sent[0].text).not.toContain('retried next week')
   })
 
   it('says the same in a dry run without GitHub', async () => {
@@ -294,14 +253,157 @@ describe('runLoop weekly', () => {
     expect(r.store.data.has(reportKey(WEEK))).toBe(true)
   })
 
-  it('in a dry run returns the email and would-be issues, and files, sends and writes nothing', async () => {
+  it('in a dry run returns the email, and sends and writes nothing', async () => {
     const r = rig()
     const out = await runLoop('weekly', r.deps, true)
     expect(out.email?.subject).toBe(`HelixScreen telemetry, week ${WEEK}`)
-    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
-    expect(r.tracker.calls.every((c) => c.op === 'find')).toBe(true)
     expect(r.mailer.attempts).toEqual([])
     expect(r.store.puts()).toEqual([])
+  })
+})
+
+describe('runLoop sync', () => {
+  const SYNC_TIME = new Date('2026-10-19T14:30:00Z')
+  /** A rig whose weekly run has stored the report, with the mail it sent cleared. */
+  async function afterWeekly(over: Partial<LoopDeps> = {}): Promise<Rig> {
+    const r = rig(over)
+    await runLoop('weekly', r.deps, false)
+    r.mailer.sent.length = 0
+    r.mailer.attempts.length = 0
+    r.deps.now = SYNC_TIME
+    return r
+  }
+  const issuesSubject = `HelixScreen telemetry issues, week ${WEEK}`
+
+  it("files the stored report's findings, writes the outcomes into it and emails them", async () => {
+    let healthCalls = 0
+    const r = await afterWeekly()
+    const out = await runLoop('sync', { ...r.deps, health: async () => (healthCalls++, health()) }, false)
+    expect(healthCalls).toBe(0)
+    expect(out.mode).toBe('sync')
+    expect(out.week).toBe(WEEK)
+    expect(r.tracker.callsOf('create')).toHaveLength(2)
+    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
+
+    const report = storedReport(r.store)
+    expect(report.issues).toEqual(out.issues)
+    expect(report.issues_synced_at).toBe(SYNC_TIME.toISOString())
+    expect(report.issues_not_synced).toBeUndefined()
+    expect(report.generated_at).toBe(MONDAY.toISOString())
+
+    expect(Object.keys((await loadState(r.store)).issueComments)).toHaveLength(2)
+    expect(r.mailer.sent.map((m) => m.subject)).toEqual([issuesSubject])
+    expect(r.mailer.sent[0].text).toContain('SEGV_MAPERR')
+  })
+
+  it('does nothing and says why when no weekly report is stored', async () => {
+    const r = rig()
+    r.deps.now = SYNC_TIME
+    let healthCalls = 0
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const out = await runLoop('sync', { ...r.deps, health: async () => (healthCalls++, health()) }, false)
+    const logged = log.mock.calls.map((c) => String(c[0]))
+    log.mockRestore()
+    expect(out.skipped).toEqual([`sync: ${NO_REPORT}`])
+    expect(logged.some((l) => l.includes(NO_REPORT))).toBe(true)
+    expect(healthCalls).toBe(0)
+    expect(r.tracker.calls).toEqual([])
+    expect(r.store.puts()).toEqual([])
+    expect(r.mailer.attempts).toEqual([])
+  })
+
+  it('files, sends and writes nothing on a re-run', async () => {
+    const r = await afterWeekly()
+    const first = await runLoop('sync', r.deps, false)
+    const callsBefore = r.tracker.calls.length
+    const putsBefore = r.store.puts().length
+    const again = await runLoop('sync', r.deps, false)
+    expect(again.reused).toBe(true)
+    expect(again.issues).toEqual(first.issues)
+    expect(r.tracker.calls.length).toBe(callsBefore)
+    expect(r.store.puts().length).toBe(putsBefore)
+    expect(r.mailer.attempts).toHaveLength(1)
+  })
+
+  it('holds a finding whose create fails and still files and emails the rest', async () => {
+    const r = await afterWeekly()
+    r.tracker.failWhen = (call) => (call.op === 'create' && call.title.includes('SEGV_ACCERR') ? new Error('GitHub POST 502') : null)
+    const out = await runLoop('sync', r.deps, false)
+    const held = out.issues.filter((i) => i.action === 'held')
+    expect(held).toHaveLength(1)
+    expect(held[0].error).toContain('GitHub POST 502')
+    expect(out.issues.filter((i) => i.action === 'created')).toHaveLength(1)
+    expect(out.skipped.some((s) => s.includes('GitHub POST 502'))).toBe(true)
+    expect(r.mailer.sent[0].text).toContain('SEGV_ACCERR')
+    expect(storedReport(r.store).issues).toEqual(out.issues)
+  })
+
+  it('lists a created issue that lacks the telemetry label in skipped', async () => {
+    const r = await afterWeekly()
+    const orig = r.tracker.create.bind(r.tracker)
+    r.tracker.create = async (title, body) => ({ ...(await orig(title, body, [])), labels: [] })
+    const out = await runLoop('sync', r.deps, false)
+    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
+    expect(out.skipped.filter((s) => s.includes('telemetry label'))).toHaveLength(2)
+  })
+
+  it('keeps the report and state when the mailer throws', async () => {
+    const r = await afterWeekly()
+    r.mailer.failWith = new Error('Resend API 500')
+    const out = await runLoop('sync', r.deps, false)
+    expect(out.skipped.join('\n')).toContain('Resend API 500')
+    expect(storedReport(r.store).issues_synced_at).toBe(SYNC_TIME.toISOString())
+    expect(Object.keys((await loadState(r.store)).issueComments)).toHaveLength(2)
+  })
+
+  it('emails nothing when the report cannot be stored, and keeps the issue state', async () => {
+    const r = await afterWeekly()
+    r.store.failPut = (key) => key === reportKey(WEEK)
+    await expect(runLoop('sync', r.deps, false)).rejects.toThrow('injected put failure')
+    expect(r.mailer.attempts).toEqual([])
+    expect(Object.keys((await loadState(r.store)).issueComments)).toHaveLength(2)
+  })
+
+  it('keeps the report, the email and the result when saving the state fails', async () => {
+    const r = await afterWeekly()
+    r.store.failPut = (key) => key === STATE_KEY
+    const out = await runLoop('sync', r.deps, false)
+    expect(storedReport(r.store).issues).toEqual(out.issues)
+    expect(r.mailer.sent).toHaveLength(1)
+    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
+    expect(out.skipped.join('\n')).toContain(`state: injected put failure: ${STATE_KEY}`)
+  })
+
+  it('emails nothing when every finding was already commented on this week', async () => {
+    const r = await afterWeekly()
+    await runLoop('sync', r.deps, false)
+    // A fresh report for the same week, as an admin re-run of the weekly run would store.
+    r.store.data.delete(reportKey(WEEK))
+    await runLoop('weekly', { ...r.deps, now: MONDAY }, false)
+    r.mailer.sent.length = 0
+    r.mailer.attempts.length = 0
+    const out = await runLoop('sync', r.deps, false)
+    expect(out.issues.map((i) => i.action)).toEqual(['unchanged', 'unchanged'])
+    expect(r.mailer.attempts).toEqual([])
+  })
+
+  it('files nothing and says so when GitHub is not configured', async () => {
+    const r = await afterWeekly({ tracker: null })
+    const out = await runLoop('sync', r.deps, false)
+    expect(out.skipped).toEqual(['github: not configured'])
+    expect(r.mailer.attempts).toEqual([])
+    expect(storedReport(r.store).issues_synced_at).toBeUndefined()
+  })
+
+  it('in a dry run returns the would-be issues and email, and files, sends and writes nothing', async () => {
+    const r = await afterWeekly()
+    const putsBefore = r.store.puts().length
+    const out = await runLoop('sync', r.deps, true)
+    expect(out.issues.map((i) => i.action)).toEqual(['created', 'created'])
+    expect(out.email?.subject).toBe(issuesSubject)
+    expect(r.tracker.calls.every((c) => c.op === 'find')).toBe(true)
+    expect(r.mailer.attempts).toEqual([])
+    expect(r.store.puts().length).toBe(putsBefore)
   })
 })
 

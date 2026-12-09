@@ -316,6 +316,16 @@ export function weeklyEmail(report: WeeklyReport, dashboardUrl: string): EmailMe
   )
 }
 
+/** What the issue sync filed, commented on or held back for the report's week. */
+export function issuesEmail(report: WeeklyReport, dashboardUrl: string): EmailMessage {
+  return render(
+    `HelixScreen telemetry issues, week ${report.week}`,
+    `Issues synced for ${report.week} at ${report.issues_synced_at ?? 'an unknown time'}.`,
+    issueSections(report),
+    { text: 'Full report', href: dashboardLink(dashboardUrl, `/reports/${report.week}`) },
+  )
+}
+
 export function alertEmail(findings: Finding[], dashboardUrl: string, today: string): EmailMessage {
   return render(
     `HelixScreen telemetry alert: ${findings.length} new`,

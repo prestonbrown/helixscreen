@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every scheduled invocation of the feedback loop stays within the subrequests one Worker
-// invocation may send, with the Health reads, issue sync and email of a busy week.
+// invocation may send, with the Health reads, issue sync and email of a busy week, counting
+// fetches against the 50 limit and R2 binding calls against the internal-services one.
 
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -8,11 +9,12 @@ import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
 import {
   INTERNAL_SUBREQUESTS_PER_INVOCATION,
+  ISSUE_WRITES_PER_RUN,
   SUBREQUESTS_PER_INVOCATION,
   WEEKLY_FALLBACK_SUBREQUEST_CEILING,
   WEEKLY_SUBREQUEST_CEILING,
 } from '../loop/thresholds'
-import { LOOP_CRON, WEEKLY_LOOP_CRON } from '../index'
+import { ISSUE_SYNC_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON } from '../index'
 
 vi.mock('../queries', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>
@@ -31,14 +33,16 @@ const VERSIONS = Array.from({ length: 15 }, (_, i) => `1.1.${i}`)
 /** The clusters that already have an open issue, so the run comments on them. */
 const FILED = VERSIONS.slice(0, 8)
 
-const clusterFp = (ver: string): string => fingerprint('crash_cluster', ['SIGSEGV', 'SEGV_MAPERR', ver])
+/** A fault of its own per version, so no cluster is carried over from another version and each one files. */
+const faultOf = (ver: string): string => `SEGV_${ver.replace(/\./g, '_')}`
+const clusterFp = (ver: string): string => fingerprint('crash_cluster', ['SIGSEGV', faultOf(ver), ver])
 
 /** Analytics Engine: a crash cluster per version this week and none last week, and a few hangs. */
 function aeResponse(sql: string): unknown {
   const currentWeek = !sql.includes('timestamp < NOW()')
   if (sql.includes(' as sig') && currentWeek) {
     return {
-      data: VERSIONS.map((ver) => ({ sig: 'SIGSEGV', fault: 'SEGV_MAPERR', ver, board: 'pi', count: 9, devices: 4 })),
+      data: VERSIONS.map((ver) => ({ sig: 'SIGSEGV', fault: faultOf(ver), ver, board: 'pi', count: 9, devices: 4 })),
     }
   }
   if (sql.includes(' as wchan')) {
@@ -156,8 +160,9 @@ function wranglerCrons(): string[] {
   return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
 }
 
-/** GitHub requests the last subrequestsOf run sent. */
+/** GitHub requests the last subrequestsOf run sent, and how many of them wrote (anything but a GET). */
 let githubCalls = 0
+let githubWrites = 0
 
 /**
  * Runs one cron's invocation to completion and returns the fetch subrequests it sent (Analytics
@@ -174,7 +179,10 @@ async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   await Promise.allSettled(waits)
   const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
   const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
-  githubCalls = fetchSpy.mock.calls.filter(([input]) => String(input).includes('api.github.com')).length
+  const github = fetchSpy.mock.calls.filter(([input]) => String(input).includes('api.github.com'))
+  githubCalls = github.length
+  // Minting the installation token is a POST but files nothing.
+  githubWrites = github.filter(([input, init]) => (init?.method ?? 'GET') !== 'GET' && !String(input).endsWith('/access_tokens')).length
   fetchSpy.mockRestore()
   expect(tokens, `cron "${cron}" minted ${tokens} installation tokens`).toBeLessThanOrEqual(1)
   const internal = bindings.r2.calls
@@ -198,28 +206,53 @@ describe('loop subrequest budget', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('keeps every loop cron of a busy Monday within one invocation\'s subrequests', async () => {
-    const loopCrons = wranglerCrons().filter((c) => !c.startsWith('10 2 '))
-    expect(loopCrons.length).toBeGreaterThan(0)
-    for (const cron of loopCrons) {
-      const sent = await subrequestsOf(cron)
+  it('keeps every loop cron of a busy Monday within one invocation\'s subrequests, run in schedule order', async () => {
+    const order = [LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON, ISSUE_SYNC_CRON]
+    expect(wranglerCrons().filter((c) => !c.startsWith('10 2 ')).sort()).toEqual([...order].sort())
+    const bindings = env()
+    for (const cron of order) {
+      const sent = await subrequestsOf(cron, bindings)
       expect(sent, `cron "${cron}" sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
     }
   })
 
-  it('keeps the weekly run under its own ceiling on a Monday the daily run already read', async () => {
+  it('keeps the weekly run under its own ceiling, and off GitHub, on a Monday the daily run already read', async () => {
     const bindings = env()
     await subrequestsOf(LOOP_CRON, bindings)
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_SUBREQUEST_CEILING)
+    expect(githubCalls).toBe(0)
     expect(await storedReport(bindings)).toHaveProperty('friction')
   })
 
-  it('keeps the weekly run under its fallback ceiling when the daily run stored nothing that day', async () => {
+  it('keeps the weekly run under its fallback ceiling, and off GitHub, when the daily run stored nothing that day', async () => {
     const bindings = env()
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests reading everything itself`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
+    expect(githubCalls).toBe(0)
     expect(await storedReport(bindings)).toHaveProperty('friction_skipped')
+  })
+
+  it('keeps the weekly run under its fallback ceiling when it also reads the release tags, the index being stale', async () => {
+    const sent = await subrequestsOf(WEEKLY_LOOP_CRON, env(STALE_INDEX))
+    expect(githubCalls).toBeGreaterThan(0)
+    expect(sent, `weekly run with a stale index sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
+  })
+
+  it("fills the issue sync's write cap from the stored report and stays within the cap", async () => {
+    const bindings = env()
+    await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
+    mockExecuteQuery.mockClear()
+    const sent = await subrequestsOf(ISSUE_SYNC_CRON, bindings)
+    expect(sent, `issue sync sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
+    expect(mockExecuteQuery).not.toHaveBeenCalled()
+    // The fixture's week files and comments up to the cap; a week that files nothing measures nothing.
+    expect(githubWrites, 'GitHub writes of the issue sync').toBeGreaterThanOrEqual(ISSUE_WRITES_PER_RUN)
+    expect(await storedReport(bindings)).toHaveProperty('issues_synced_at')
+  })
+
+  it('sends nothing from the issue sync when no weekly report is stored', async () => {
+    expect(await subrequestsOf(ISSUE_SYNC_CRON)).toBe(0)
   })
 
   it('asks GitHub nothing on the daily run while the release index is fresh', async () => {
