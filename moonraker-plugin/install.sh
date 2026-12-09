@@ -23,7 +23,8 @@ AUTO_MODE=false
 # Exit codes for --uninstall and --uninstall-auto:
 #   0 - uninstalled; nothing left in the config to clean up
 #   2 - the plugin was removed, but the phase-tracking strip skipped or
-#       failed a config file, which needs a human to look at it
+#       failed a config file, or the components overlay (COSMOS) could not
+#       be removed, which needs a human to look at it
 #   1 (or any other nonzero) - the uninstall itself failed; the plugin may
 #       still be present
 EXIT_UNINSTALL_OK=0
@@ -257,24 +258,81 @@ host_is_cosmos() {
     [ -r "$OS_RELEASE" ] && grep -qx 'ID="\{0,1\}cosmos"\{0,1\}' "$OS_RELEASE"
 }
 
+COMPONENTS_OVERLAY_MARKER="# HelixPrint plugin: a writable layer over Moonraker's components"
+
+# Print the overlay options over components directory @1.
+components_overlay_opts() {
+    printf '%s' "lowerdir=$1,upperdir=$COMPONENTS_OVERLAY_DIR/upper,workdir=$COMPONENTS_OVERLAY_DIR/work"
+}
+
+# Print the FSTAB line that mounts the overlay over components directory @1,
+# laid out like COSMOS's own bind mount of Klipper's plugins. At boot a failed
+# overlay mount (its layer gone) is skipped by mountall, and Moonraker starts
+# from the read-only directory without the plugin.
+components_overlay_line() {
+    printf '%s' "overlay $1 overlay $(components_overlay_opts "$1") 0  0"
+}
+
 # Mount a writable overlay over components directory @1 and list it in FSTAB
 # so it comes back at boot. COSMOS only; fails, changing nothing in FSTAB,
 # when the host is another, the kernel has no overlayfs, or the mount fails.
 mount_components_overlay() {
     host_is_cosmos || return 1
     grep -qw overlay "${HELIX_PROC_ROOT:-/proc}/filesystems" 2>/dev/null || return 1
-    _mco_opts="lowerdir=$1,upperdir=$COMPONENTS_OVERLAY_DIR/upper,workdir=$COMPONENTS_OVERLAY_DIR/work"
-    _mco_line="overlay $1 overlay $_mco_opts 0 0"
+    _mco_line=$(components_overlay_line "$1")
     if ! grep -qxF "$_mco_line" "$FSTAB" 2>/dev/null; then
         [ -w "$FSTAB" ] || return 1
     fi
     mkdir -p "$COMPONENTS_OVERLAY_DIR/upper" "$COMPONENTS_OVERLAY_DIR/work" || return 1
-    mount -t overlay overlay -o "$_mco_opts" "$1" || return 1
+    mount -t overlay overlay -o "$(components_overlay_opts "$1")" "$1" || return 1
     if ! grep -qxF "$_mco_line" "$FSTAB"; then
-        printf '%s\n%s\n' "# HelixPrint plugin: a writable layer over Moonraker's components" \
-            "$_mco_line" >> "$FSTAB" || { umount "$1"; return 1; }
+        printf '%s\n%s\n' "$COMPONENTS_OVERLAY_MARKER" "$_mco_line" >> "$FSTAB" ||
+            { umount "$1"; return 1; }
     fi
     info "Mounted a writable overlay on $1 (layer in $COMPONENTS_OVERLAY_DIR, listed in $FSTAB)"
+}
+
+# Undo mount_components_overlay over components directory @1: drop its FSTAB
+# line and the marker above it, unmount the overlay, and remove its layer.
+# Does nothing where neither the line nor the mount is present. Returns 1
+# when FSTAB cannot be rewritten or the overlay stays mounted.
+remove_components_overlay() {
+    _rco_line=$(components_overlay_line "$1")
+    _rco_status=0
+    if grep -qxF "$_rco_line" "$FSTAB" 2>/dev/null; then
+        # shellcheck disable=SC2016  # awk's own $
+        if HELIX_FSTAB_LINE="$_rco_line" HELIX_FSTAB_MARKER="$COMPONENTS_OVERLAY_MARKER" \
+            helix_rewrite_conf "$FSTAB" '
+                { line[NR] = $0 }
+                END {
+                    for (i = 1; i <= NR; i++) {
+                        if (line[i] == ENVIRON["HELIX_FSTAB_LINE"]) {
+                            drop[i] = 1
+                            if (i > 1 && line[i - 1] == ENVIRON["HELIX_FSTAB_MARKER"]) drop[i - 1] = 1
+                        }
+                    }
+                    for (i = 1; i <= NR; i++) if (!drop[i]) print line[i]
+                }'; then
+            info "Removed the components overlay from $FSTAB"
+        else
+            warn "Could not remove the components overlay line from $FSTAB"
+            _rco_status=1
+        fi
+    fi
+    if grep -qF " $1 overlay " "${HELIX_PROC_ROOT:-/proc}/mounts" 2>/dev/null; then
+        if umount "$1" 2>/dev/null; then
+            info "Unmounted the overlay on $1"
+            rm -rf "$COMPONENTS_OVERLAY_DIR"
+            rmdir "$(dirname "$COMPONENTS_OVERLAY_DIR")" 2>/dev/null || true
+        elif umount -l "$1"; then
+            # Detached while busy; its layer stays until nothing holds it.
+            info "Detached the overlay on $1"
+        else
+            warn "Could not unmount the overlay on $1"
+            _rco_status=1
+        fi
+    fi
+    return "$_rco_status"
 }
 
 # The pre-flights every link to a component takes before it is made in
@@ -578,6 +636,7 @@ uninstall() {
     else
         info "Plugin symlink not found (already uninstalled?)"
     fi
+    remove_components_overlay "$components_dir" || exit_status=$EXIT_UNINSTALL_NEEDS_ATTENTION
 
     config_dir=$(find_config_dir)
     if [ -n "$config_dir" ]; then
@@ -741,6 +800,7 @@ auto_uninstall() {
     else
         info "Plugin symlink not found (already uninstalled?)"
     fi
+    remove_components_overlay "$components_dir" || exit_status=$EXIT_UNINSTALL_NEEDS_ATTENTION
 
     # helix_macros.cfg and its printer.cfg include are left in place: the
     # macros are shared HelixScreen helpers (HELIX_START_PRINT,
