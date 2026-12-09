@@ -77,7 +77,7 @@ void register_previous_tag_ring(volatile const char* const*, volatile const uint
 // --- telemetry seam (Task 2 bucket D: hv/requests.h) -----------------------
 // Telemetry posts over libhv HTTP; a port would use esp_http_client. The
 // subject pipeline calls notify_* hooks unconditionally — no-op them.
-// ~8.6KB of members this seam never uses: PSRAM, not internal DRAM.
+// The members this seam never uses sit in PSRAM, not internal DRAM.
 TelemetryManager& TelemetryManager::instance() {
     static HELIX_PSRAM_BSS TelemetryManager t;
     return t;
