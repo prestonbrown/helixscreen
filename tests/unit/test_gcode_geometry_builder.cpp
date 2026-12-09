@@ -1423,7 +1423,23 @@ TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided st
     REQUIRE(a.z == Approx(0.8f).margin(0.02f));
     REQUIRE(b.z == Approx(0.8f).margin(0.02f));
     REQUIRE(glm::distance(a, b) == Approx(0.4f).margin(0.01f));
-    // It shades as the wall it closes: the wall's side normal, not up.
+    // The wall strip's normals tilt as a 4-sided tube's corners do: up at the
+    // top edge, down at the bottom, by the bead's half width (0.4 mm * 1.1 / 2)
+    // against its half height (0.1 mm).
+    const auto& wall = geometry.strips[first];
+    const glm::vec3 side_dir = glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1)));
+    std::array<int8_t, 2> top_n{};
+    std::array<int8_t, 2> bottom_n{};
+    PackedVertex::encode_normal(glm::normalize(side_dir / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
+                                top_n.data());
+    PackedVertex::encode_normal(glm::normalize(side_dir / 0.22f - glm::vec3(0, 0, 1) / 0.1f),
+                                bottom_n.data());
+    REQUIRE(geometry.vertices[wall[2]].normal[0] == top_n[0]); // TL
+    REQUIRE(geometry.vertices[wall[2]].normal[1] == top_n[1]);
+    REQUIRE(geometry.vertices[wall[0]].normal[0] == bottom_n[0]); // BL
+    REQUIRE(geometry.vertices[wall[0]].normal[1] == bottom_n[1]);
+
+    // The tread shades as the wall it closes: the wall's side normal, not up.
     std::array<int8_t, 2> side{};
     PackedVertex::encode_normal(glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1))),
                                 side.data());
@@ -1498,11 +1514,13 @@ TEST_CASE("Geometry Builder: a ribbon smooths a gentle bend and keeps a square c
         // Strip order BL, BR, TL, TR: the second wall starts on the first's end edge.
         REQUIRE(b[0] == a[1]);
         REQUIRE(b[2] == a[3]);
+        // The tread carries the plain side normal, so it shows the averaging.
+        const auto& tread_a = geometry.strips[first + 1];
         const float t = glm::radians(10.0f);
         const auto expected =
             side_normal(glm::vec3(1, 0, 0) + glm::vec3(std::cos(t), std::sin(t), 0));
-        REQUIRE(geometry.vertices[a[1]].normal[0] == expected[0]);
-        REQUIRE(geometry.vertices[a[1]].normal[1] == expected[1]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == expected[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == expected[1]);
     }
     SECTION("a 90 degree corner starts a new edge, each side keeping its own normal") {
         RibbonGeometry geometry = ribbon_bend(90.0f);
@@ -1511,11 +1529,13 @@ TEST_CASE("Geometry Builder: a ribbon smooths a gentle bend and keeps a square c
         const auto& a = geometry.strips[first];
         const auto& b = geometry.strips[first + 2];
         REQUIRE(b[0] != a[1]);
+        const auto& tread_a = geometry.strips[first + 1];
+        const auto& tread_b = geometry.strips[first + 3];
         const auto side_a = side_normal(glm::vec3(1, 0, 0));
         const auto side_b = side_normal(glm::vec3(0, 1, 0));
-        REQUIRE(geometry.vertices[a[1]].normal[0] == side_a[0]);
-        REQUIRE(geometry.vertices[a[1]].normal[1] == side_a[1]);
-        REQUIRE(geometry.vertices[b[0]].normal[0] == side_b[0]);
-        REQUIRE(geometry.vertices[b[0]].normal[1] == side_b[1]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == side_a[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == side_a[1]);
+        REQUIRE(geometry.vertices[tread_b[0]].normal[0] == side_b[0]);
+        REQUIRE(geometry.vertices[tread_b[0]].normal[1] == side_b[1]);
     }
 }

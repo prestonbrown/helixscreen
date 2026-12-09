@@ -1382,28 +1382,46 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     uint32_t start_top;
     uint32_t start_tread_a;
     uint32_t start_tread_b;
+    // The wall strip's normals tilt the way a 4-sided tube's corners do: the
+    // top edge's toward up, the bottom edge's toward down, by the gradient of
+    // the bead's cross-section (half width against half height, as
+    // generate_ribbon_vertices() computes it). Interpolated across the strip
+    // that sweeps the normal through each layer as a tube's side does, so the
+    // wall carries the same per-layer light and dark bands and the specular
+    // breaks into thin highlights instead of one broad sheen. The tread keeps
+    // the plain side normal (see below).
+    const float half_width = width * 1.1f * 0.5f;
+    const float half_height = layer_height_mm_ * 0.5f * static_cast<float>(height_layers);
+    auto tilt = [&](const glm::vec3& side, float sign) {
+        return glm::normalize(side / half_width + up * (sign / half_height));
+    };
+
     if (smooth) {
         const glm::vec3 shared = glm::normalize(prev->normal + normal);
-        std::array<int8_t, 2> enc{};
-        PackedVertex::encode_normal(shared, enc.data());
-        for (uint32_t idx : {prev->bottom, prev->top, prev->tread_a, prev->tread_b}) {
+        auto set_normal = [&](uint32_t idx, const glm::vec3& n) {
+            std::array<int8_t, 2> enc{};
+            PackedVertex::encode_normal(n, enc.data());
             geometry.vertices[idx].normal[0] = enc[0];
             geometry.vertices[idx].normal[1] = enc[1];
-        }
+        };
+        set_normal(prev->bottom, tilt(shared, -1.0f));
+        set_normal(prev->top, tilt(shared, 1.0f));
+        set_normal(prev->tread_a, shared);
+        set_normal(prev->tread_b, shared);
         start_bottom = prev->bottom;
         start_top = prev->top;
         start_tread_a = prev->tread_a;
         start_tread_b = prev->tread_b;
     } else {
         const glm::vec3 top = segment.start + top_offset * up;
-        start_bottom = push_vertex(segment.start + bottom_offset * up, normal);
-        start_top = push_vertex(top, normal);
+        start_bottom = push_vertex(segment.start + bottom_offset * up, tilt(normal, -1.0f));
+        start_top = push_vertex(top, tilt(normal, 1.0f));
         start_tread_a = push_vertex(top - half_tread, normal);
         start_tread_b = push_vertex(top + half_tread, normal);
     }
     const glm::vec3 end_top_pos = segment.end + top_offset * up;
-    const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, normal);
-    const uint32_t end_top = push_vertex(end_top_pos, normal);
+    const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, tilt(normal, -1.0f));
+    const uint32_t end_top = push_vertex(end_top_pos, tilt(normal, 1.0f));
     const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, normal);
     const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, normal);
 

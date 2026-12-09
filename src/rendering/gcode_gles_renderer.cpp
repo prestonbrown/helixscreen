@@ -52,7 +52,6 @@ static const char* kVertexShaderDecls = R"(
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
-    varying float v_two_sided;
 )";
 
 /// The octahedral normal decoder, kept as ONE piece of GLSL text and spliced into
@@ -78,21 +77,28 @@ static const char* kVertexShaderMain = R"(
     void main() {
         gl_Position = u_mvp * vec4(a_position, 1.0);
         vec3 normal = oct_decode(a_normal);
-        // Stacked 0.2 mm layers are sub-pixel at preview sizes: a tube's bright top and dark
-        // side alias into a moire, so walls shade as one continuous surface per direction.
-        if (abs(normal.z) < 0.9) {
-            normal = normalize(vec3(normal.x, normal.y, 0.0));
-        }
-        v_normal = normalize(u_normal_matrix * normal);
         // The direction to the eye is normalized here, at the vertex stage's
         // high precision. The eye sits hundreds of mm from the model, and a
         // squared length that size overflows a mediump (fp16) fragment
         // normalize to zero: every wall would then read as edge-on and take
         // the full rim light.
         v_view_dir = normalize(-(u_model_view * vec4(a_position, 1.0)).xyz);
+        // A wall ribbon has one face for both sides of the wall: its side
+        // component turns toward the viewer, and its up or down tilt stays,
+        // so the layer banding reads the same from either side.
+        bool two_sided = a_color.a > 0.25 && a_color.a < 0.75;
+        if (two_sided &&
+            dot(u_normal_matrix * vec3(normal.xy, 0.0), v_view_dir) < 0.0) {
+            normal.xy = -normal.xy;
+        }
+        // Stacked 0.2 mm layers are sub-pixel at preview sizes: a tube's bright top and dark
+        // side alias into a moire, so walls shade as one continuous surface per direction.
+        if (abs(normal.z) < 0.9) {
+            normal = normalize(vec3(normal.x, normal.y, 0.0));
+        }
+        v_normal = normalize(u_normal_matrix * normal);
         v_base_color = mix(u_base_color.rgb, a_color.rgb, u_use_vertex_color) * u_color_scale;
         v_outer_wall = a_color.a > 0.25 ? 1.0 : 0.0;
-        v_two_sided = (a_color.a > 0.25 && a_color.a < 0.75) ? 1.0 : 0.0;
     }
 )";
 
@@ -102,7 +108,6 @@ static const char* kFragmentShaderSource = R"(
     varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
-    varying float v_two_sided;
 
     uniform vec3 u_light_dir[2];
     uniform vec3 u_light_color[2];
@@ -117,12 +122,6 @@ static const char* kFragmentShaderSource = R"(
     void main() {
         vec3 n = normalize(v_normal);
         vec3 view_dir = normalize(v_view_dir);
-        // A wall ribbon has one face for both sides of the wall: the side the
-        // viewer sees is the one lit.
-        if (v_two_sided > 0.5 && dot(n, view_dir) < 0.0) {
-            n = -n;
-        }
-
         // Diffuse from two lights
         vec3 diffuse = u_ambient;
         for (int i = 0; i < 2; i++) {
