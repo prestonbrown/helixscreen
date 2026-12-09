@@ -55,6 +55,27 @@ namespace helix {
 [[nodiscard]] size_t print_lane_requirement(const std::set<int>& tools_used,
                                             size_t filament_color_count);
 
+/**
+ * @brief The pre-print remap for a print that runs from the engaged external spool.
+ *
+ * With the external spool engaged, a print that needs one lane takes its
+ * filament from that spool: the mapping card hides and the pre-print gates
+ * judge that spool (print_lane_requirement()). A firmware that otherwise loads
+ * tool n from lane n has to be told so in its map. Only a known single tool
+ * is put there: a map naming a tool the file does not use is refused.
+ *
+ * @param tools_used           Tools the file uses; empty = not known.
+ * @param bypass_active        AmsState::any_bypass_active().
+ * @param map_reaches_external IPrintRouting::print_map_reaches_external_spool().
+ * @param remap                The remap the start would send otherwise.
+ * @return @p remap with the file's one tool on helix::ui::kExternalSpoolSlot
+ *         when all three hold, else @p remap unchanged.
+ */
+[[nodiscard]] std::map<int, int> external_spool_print_remap(const std::set<int>& tools_used,
+                                                            bool bypass_active,
+                                                            bool map_reaches_external,
+                                                            std::map<int, int> remap);
+
 /// Severity for a gate dialog. Maps 1:1 onto ModalSeverity in the controller
 /// (kept separate so this header stays LVGL-free).
 enum class GateSeverity { Info, Warning, Error };

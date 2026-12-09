@@ -397,6 +397,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
 
     /// Refuses a remap whose target slot is not one a manual load could
     /// feed (firmware_slot_locked()) or sits in a box that is not answering.
+    /// A tool on kExternalSpoolSlot is refused when the firmware reports no
+    /// external slot while it has BOX_PRINT_MAP.
     /// Only entries print_map_gcode() would send are checked: a tool left at
     /// its own slot, or one the file does not use, cannot refuse the print.
     /// @note Takes `mutex_`; callers must NOT hold it.
@@ -404,7 +406,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                                                 const std::map<int, int>& remap) const override;
 
     /// The Fork map for the next print, in BOX_PRINT_START's MAP= format: file
-    /// tool, then global slot (our bay index).
+    /// tool, then global slot (our bay index). A tool remapped to
+    /// kExternalSpoolSlot goes out as @p external_slot, the `index` the
+    /// firmware reports for its `external: true` slot; with none reported
+    /// (@p external_slot < 0) that entry is dropped, as any other negative
+    /// slot is.
     ///
     /// With @p tools_used known the map names exactly those tools, a tool
     /// @p remap leaves out at its own slot (box.py's default T<n> = slot n),
@@ -417,7 +423,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// With @p tools_used empty (the file's tools are unknown) the map is the
     /// remap's entries alone, and "" when none moves a tool off its own slot.
     [[nodiscard]] static std::string print_map_gcode(const std::set<int>& tools_used,
-                                                     const std::map<int, int>& remap);
+                                                     const std::map<int, int>& remap,
+                                                     int external_slot = -1);
+
+    /// True on Fork firmware with BOX_PRINT_MAP that reports an `external: true`
+    /// slot: the print map can then put a tool on the external spool.
+    [[nodiscard]] bool print_map_reaches_external_spool() const override;
 
     /// Whether the print map carries @p tool: every tool when the file's
     /// tools are unknown, else only the ones it uses.

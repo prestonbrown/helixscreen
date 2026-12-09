@@ -27,6 +27,7 @@
 #include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/print_select_detail_view_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "../ui_test_utils.h"
@@ -41,10 +42,12 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "filament_op_dispatch.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "print_job_ref.h"
+#include "print_start_checks.h"
 #include "printer_cache_registry.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
@@ -1767,6 +1770,148 @@ TEST_CASE("restart from the beginning: a Fork print-map box clears the pending m
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(sent().find("CANCEL_PRINT_BASE") != std::string::npos);
         CHECK(sent().find("BOX_PRINT_MAP") == std::string::npos);
+    }
+
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().set_backend(nullptr);
+}
+
+namespace {
+
+/// A revision 4 Fork box with one box on the bus and the external spool holder
+/// the firmware numbers past its last slot (4). @p external_engaged loads that
+/// holder, which is the external spool feeding the toolhead.
+nlohmann::json fork_external_frame(bool external_engaged, bool reports_external = true) {
+    nlohmann::json slots = nlohmann::json::array();
+    for (int i = 0; i < 4; ++i) {
+        slots.push_back({{"index", i},
+                         {"external", false},
+                         {"present", true},
+                         {"loaded", false},
+                         {"material", "PLA"},
+                         {"color", "#F2F2F2"}});
+    }
+    if (reports_external) {
+        slots.push_back({{"index", 4},
+                         {"external", true},
+                         {"present", external_engaged},
+                         {"loaded", external_engaged},
+                         {"material", ""},
+                         {"color", ""}});
+    }
+    nlohmann::json box = {{"api_version", 1},
+                          {"api_revision", 4},
+                          {"driver_ready", true},
+                          {"loaded_slot", external_engaged && reports_external ? 4 : -1},
+                          {"slots", slots}};
+    return {{"params", nlohmann::json::array({nlohmann::json{{"box", box}}, 0})}};
+}
+
+std::vector<std::string> print_map_lines(const MoonrakerClientMock& client) {
+    std::vector<std::string> lines;
+    for (const auto& script : client.gcode_script_history()) {
+        if (script.find("BOX_PRINT_MAP") != std::string::npos) {
+            lines.push_back(script);
+        }
+    }
+    return lines;
+}
+
+} // namespace
+
+TEST_CASE("external spool print remap: only a known single tool on an engaged spool",
+          "[print-start][print_map][2295]") {
+    constexpr int kExternal = helix::ui::kExternalSpoolSlot;
+    using Remap = std::map<int, int>;
+    CHECK(helix::external_spool_print_remap({1}, true, true, {}) == Remap{{1, kExternal}});
+    // A seeded pick for the one tool is the lane the print would not use.
+    CHECK(helix::external_spool_print_remap({0}, true, true, {{0, 2}}) == Remap{{0, kExternal}});
+    CHECK(helix::external_spool_print_remap({0}, false, true, {{0, 2}}) == Remap{{0, 2}});
+    CHECK(helix::external_spool_print_remap({0}, true, false, {}).empty());
+    CHECK(helix::external_spool_print_remap({}, true, true, {}).empty());
+    CHECK(helix::external_spool_print_remap({0, 1}, true, true, {{1, 3}}) == Remap{{1, 3}});
+}
+
+// With the external spool engaged a single-tool print runs from it, and box.py
+// loads an unmapped T<n> from slot n, so every start path names the external
+// slot in its print map.
+TEST_CASE("an engaged external spool goes out in every start's print map",
+          "[print-start][print_map][reprint][2295]") {
+    LVGLTestFixture fx;
+    AmsState::instance().init_subjects(true);
+    auto owned = std::make_unique<helix::test::WiredBackend<CapturingCfsBackend>>();
+    auto* cfs = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+    REQUIRE(cfs->start().success());
+    Harness h;
+
+    const auto start = [&](const std::set<int>& tools, const std::map<int, int>& remap) {
+        h.client.clear_gcode_script_history();
+        bool done = false;
+        PrintStartControllerTestAccess::send_preprint(
+            h.controller, tools, remap, [&] { done = true; }, [] {});
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(done);
+        return print_map_lines(h.client);
+    };
+    const auto reprint = [&](const std::set<int>& tools) {
+        h.client.clear_gcode_script_history();
+        h.controller.initiate_reprint("part.gcode", "part.gcode", tools, [] {}, [] {});
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        return print_map_lines(h.client);
+    };
+    const auto restart = [&] {
+        MoonrakerAPI api{h.client, h.ps};
+        helix::PlantedGcode file("restart_ext_t0.gcode", "",
+                                 "; filament_type = PLA;PLA\n"
+                                 "; filament_colour = #FF0000;#00FF00\n"
+                                 "G28\nT0\n"
+                                 "; filament used [g] = 1.50, 0.00\n");
+        h.client.clear_gcode_script_history();
+        helix::ui::restart_print_from_beginning(&api, file.name(), "[test]", nullptr);
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        std::string sent;
+        for (const auto& script : h.client.gcode_script_history()) {
+            sent += script + "\n";
+        }
+        return sent;
+    };
+
+    SECTION("engaged: start, reprint and restart map the tool onto slot 4") {
+        cfs->fire_status(fork_external_frame(true));
+        REQUIRE(AmsState::instance().any_bypass_active());
+        REQUIRE(cfs->print_map_reaches_external_spool());
+
+        CHECK(start({0}, {}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:4"});
+        // The hidden card's colour-match seed is not the spool the print uses.
+        CHECK(start({0}, {{0, 2}}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:4"});
+        CHECK(reprint({0}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:4"});
+        CHECK(restart().find("CANCEL_PRINT_BASE\nBOX_PRINT_MAP MAP=0:4\n") != std::string::npos);
+    }
+
+    SECTION("engaged, a multi-tool print keeps its lane map") {
+        cfs->fire_status(fork_external_frame(true));
+        CHECK(start({0, 1}, {{1, 3}}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0,1:3"});
+    }
+
+    SECTION("not engaged: the lanes as before") {
+        cfs->fire_status(fork_external_frame(false));
+        REQUIRE_FALSE(AmsState::instance().any_bypass_active());
+        CHECK(start({0}, {}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0"});
+        CHECK(reprint({0}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0"});
+        CHECK(restart().find("CANCEL_PRINT_BASE\nBOX_PRINT_MAP MAP=\n") != std::string::npos);
+    }
+
+    SECTION("a box reporting no external slot sends the lanes as before") {
+        cfs->fire_status(fork_external_frame(true, /*reports_external=*/false));
+        REQUIRE_FALSE(cfs->print_map_reaches_external_spool());
+        CHECK(start({0}, {}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0"});
+        CHECK(reprint({0}) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0"});
+        CHECK(restart().find("CANCEL_PRINT_BASE\nBOX_PRINT_MAP MAP=\n") != std::string::npos);
     }
 
     helix::ui::UpdateQueue::instance().drain();
