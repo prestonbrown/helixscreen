@@ -14,8 +14,8 @@ export const PRINTER_ISSUE_DEVICES = 5
 /** New issues a single run may file; the rest wait for the next run. */
 export const NEW_ISSUES_PER_RUN = 5
 /**
- * GitHub writes (creates, comments, reopens) a single run may make; the rest are held
- * for the next run. With the Health reads this keeps the weekly invocation inside
+ * GitHub writes (creates, comments, reopens, labels) one issue sync may make; the rest are
+ * held for the next week. With its lookups this keeps the sync invocation inside
  * SUBREQUESTS_PER_INVOCATION.
  */
 export const ISSUE_WRITES_PER_RUN = 10
@@ -43,8 +43,8 @@ export const WEEKLY_SUBREQUEST_CEILING = 35
 
 /**
  * Subrequests the weekly run may send when it reads everything itself, the daily run having
- * stored nothing that day. Two under SUBREQUESTS_PER_INVOCATION, for the issue writes of a
- * week busier than the budget test's.
+ * stored nothing that day. Two under SUBREQUESTS_PER_INVOCATION, for a Health payload with
+ * more queries than the budget test's.
  */
 export const WEEKLY_FALLBACK_SUBREQUEST_CEILING = 48
 /** A main_loop_hang with less host memory than this (MB available) is the host running out, not the app blocking. */

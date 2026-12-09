@@ -132,9 +132,11 @@ export async function syncIssues(
   const outcomes: IssueOutcome[] = []
   let created = 0
   let writes = 0
-  /** Reserves `cost` writes, or says the run has no room left for them. Labels the tracker created count too. */
+  /** True once a create has reserved the labels the repository lacks; the tracker sends them before its first create. */
+  let labelsReserved = false
+  /** Reserves `cost` writes, or says the run has no room left for them. */
   const spend = (cost: number): boolean => {
-    if (writes + tracker.labelWrites() + cost > ISSUE_WRITES_PER_RUN) return false
+    if (writes + cost > ISSUE_WRITES_PER_RUN) return false
     writes += cost
     return true
   }
@@ -171,9 +173,10 @@ export async function syncIssues(
           remember(fp)
           outcomes.push({ fingerprint: fp, action: 'commented', issue: ref })
         }
-      } else if (created >= NEW_ISSUES_PER_RUN || !spend(1)) {
+      } else if (created >= NEW_ISSUES_PER_RUN || !spend(1 + (labelsReserved ? 0 : await tracker.missingLabels()))) {
         outcomes.push({ fingerprint: fp, action: 'held' })
       } else {
+        labelsReserved = true
         created++
         if (dryRun) {
           outcomes.push({ fingerprint: fp, action: 'created' })

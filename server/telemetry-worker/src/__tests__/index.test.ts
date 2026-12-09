@@ -3,7 +3,8 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ERROR_EVENTS_PER_DEVICE_PER_DAY } from "../flood_cap";
-import worker, { CDN_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import worker, { CDN_CRON, ISSUE_SYNC_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import { NO_REPORT } from "../loop/run";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { col, POINT_KINDS } from "../schema";
@@ -2872,7 +2873,7 @@ describe("feedback loop wiring", () => {
     };
 
     it("is scheduled by wrangler.toml for exactly the crons scheduled() dispatches", () => {
-      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON].sort());
+      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON, ISSUE_SYNC_CRON].sort());
     });
 
     // Workers cron numbers weekdays from 1 = Sunday, so a weekday is named, never numbered.
@@ -2918,6 +2919,43 @@ describe("feedback loop wiring", () => {
       const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
       expect(lines.filter((l) => l.includes("weekly run"))).toHaveLength(1);
       expect(lines.filter((l) => l.includes("daily run") || l.includes("release run"))).toHaveLength(0);
+    });
+
+    it("runs the issue sync alone on the Monday 14:30 cron, reading the stored report and never Analytics Engine", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), env);
+      const lines = () => [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines().filter((l) => l.includes("sync run"))).toHaveLength(1);
+      expect(lines().join("\n")).toContain(NO_REPORT);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      mockExecuteQuery.mockClear();
+      log.mockClear();
+      err.mockClear();
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), env);
+      const sync = lines().filter((l) => l.includes("sync run"));
+      expect(sync).toHaveLength(1);
+      expect(sync[0]).toContain("github: not configured");
+      expect(lines().filter((l) => l.includes("daily run") || l.includes("weekly run") || l.includes("release run"))).toHaveLength(0);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+
+    it("runs the issue sync without Analytics Engine, which every other loop run needs", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      const noAE = { ...env, HELIX_ANALYTICS_READ_TOKEN: "" };
+      log.mockClear();
+      err.mockClear();
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-26T14:00:00Z"), noAE);
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), noAE);
+      const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("skipped: Analytics Engine not configured"))).toHaveLength(1);
+      expect(lines.filter((l) => l.includes("sync run:"))).toEqual([expect.stringContaining("github: not configured")]);
     });
 
     it("runs the release run, and neither other loop, on the 14:00 cron", async () => {

@@ -279,12 +279,14 @@ describe('githubIssueTracker request shape', () => {
 })
 
 describe('githubIssueTracker write count', () => {
-  it('counts each label it creates as a write, and the listing as none', async () => {
-    const { impl } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
+  it('names the labels the repo lacks before the create sends them, and none after', async () => {
+    const { impl, seen } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
     const t = githubIssueTracker(env, { fetch: impl, getToken })
-    expect(t.labelWrites()).toBe(0)
+    expect(await t.missingLabels()).toBe(2)
     await t.create('T', 'B', ['telemetry'])
-    expect(t.labelWrites()).toBe(2)
+    expect(seen.filter((r) => r.init.method === 'POST' && r.url.endsWith('/labels'))).toHaveLength(2)
+    expect(await t.missingLabels()).toBe(0)
+    expect(seen.filter((r) => r.url.includes('/labels?'))).toHaveLength(1)
   })
 })
 

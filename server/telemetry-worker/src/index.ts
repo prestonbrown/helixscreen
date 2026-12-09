@@ -51,7 +51,7 @@ import { loadState, loopHistory } from "./loop/state";
 import { fetchFrictionReport } from "./friction";
 import { eligibleRows, fetchFeatureReport, fetchTimeReport, splitReport, useRows } from "./usage";
 import { CompareRequestError, compareView } from "./release_sample";
-import { runLoop } from "./loop/run";
+import { runLoop, type LoopMode } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
 import { reportKey, reportWeeks, REPORT_PREFIX, WEEK_PATTERN } from "./loop/report";
 import { num, rowsOf, str, type EventRecord } from "./schema";
@@ -325,14 +325,23 @@ async function captureCdnFleetDay(env: Env, date: string): Promise<FleetDaySnaps
 
 /**
  * The schedules in wrangler.toml [triggers]: scheduled() runs the CDN snapshot on CDN_CRON,
- * the daily loop on LOOP_CRON, the weekly loop on WEEKLY_LOOP_CRON and the release run on
- * RELEASE_CRON. Workers cron numbers
+ * the daily loop on LOOP_CRON, the weekly loop on WEEKLY_LOOP_CRON, the release run on
+ * RELEASE_CRON and the issue sync on ISSUE_SYNC_CRON. Workers cron numbers
  * weekdays from 1 = Sunday, so a weekday is written by name.
  */
 export const CDN_CRON = "10 2 * * *";
 export const LOOP_CRON = "0 13 * * *";
 export const WEEKLY_LOOP_CRON = "0 14 * * MON";
 export const RELEASE_CRON = "0 14 * * *";
+export const ISSUE_SYNC_CRON = "30 14 * * MON";
+
+/** The feedback-loop run each cron starts; the CDN cron starts none. */
+const LOOP_MODES = new Map<string, LoopMode>([
+  [LOOP_CRON, "daily"],
+  [WEEKLY_LOOP_CRON, "weekly"],
+  [RELEASE_CRON, "release"],
+  [ISSUE_SYNC_CRON, "sync"],
+]);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -1662,7 +1671,7 @@ export default {
 
     // Runs the feedback loop with real reads. Nothing is sent, filed or written unless
     // dry=0 is explicit.
-    // POST /v1/admin/loop/run?mode=daily|weekly|release[&dry=0]
+    // POST /v1/admin/loop/run?mode=daily|weekly|sync|release[&dry=0]
     if (url.pathname === "/v1/admin/loop/run" && request.method === "POST") {
       const apiKey = request.headers.get("x-api-key") ?? "";
       if (!env.ADMIN_API_KEY || apiKey !== env.ADMIN_API_KEY) {
@@ -1670,8 +1679,8 @@ export default {
       }
 
       const mode = url.searchParams.get("mode");
-      if (mode !== "daily" && mode !== "weekly" && mode !== "release") {
-        return json({ error: "mode must be daily, weekly or release" }, 400);
+      if (mode !== "daily" && mode !== "weekly" && mode !== "sync" && mode !== "release") {
+        return json({ error: "mode must be daily, weekly, sync or release" }, 400);
       }
 
       const config = queryConfigOf(env);
@@ -1818,8 +1827,8 @@ export default {
    * opposite: it logs its own failures and never rejects.
    */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (event.cron === LOOP_CRON || event.cron === WEEKLY_LOOP_CRON || event.cron === RELEASE_CRON) {
-      const mode = event.cron === LOOP_CRON ? "daily" : event.cron === WEEKLY_LOOP_CRON ? "weekly" : "release";
+    const mode = LOOP_MODES.get(event.cron);
+    if (mode) {
       ctx.waitUntil(runScheduledLoop(env, new Date(event.scheduledTime), mode));
       return;
     }

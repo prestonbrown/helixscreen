@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every scheduled invocation of the feedback loop stays within the subrequests one Worker
-// invocation may send, with the Health reads, issue sync and email of a busy week.
+// invocation may send, with the Health reads, issue sync and email of a busy week, counting
+// fetches against the 50 limit and R2 binding calls against the internal-services one.
 
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fingerprint, markerFor } from '../loop/fingerprint'
+import { ALL_ISSUE_LABELS } from '../loop/issues'
 import {
   INTERNAL_SUBREQUESTS_PER_INVOCATION,
+  ISSUE_WRITES_PER_RUN,
   SUBREQUESTS_PER_INVOCATION,
   WEEKLY_FALLBACK_SUBREQUEST_CEILING,
   WEEKLY_SUBREQUEST_CEILING,
 } from '../loop/thresholds'
-import { LOOP_CRON, WEEKLY_LOOP_CRON } from '../index'
+import { ISSUE_SYNC_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON } from '../index'
 
 vi.mock('../queries', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>
@@ -31,14 +34,16 @@ const VERSIONS = Array.from({ length: 15 }, (_, i) => `1.1.${i}`)
 /** The clusters that already have an open issue, so the run comments on them. */
 const FILED = VERSIONS.slice(0, 8)
 
-const clusterFp = (ver: string): string => fingerprint('crash_cluster', ['SIGSEGV', 'SEGV_MAPERR', ver])
+/** A fault of its own per version, so no cluster is carried over from another version and each one files. */
+const faultOf = (ver: string): string => `SEGV_${ver.replace(/\./g, '_')}`
+const clusterFp = (ver: string): string => fingerprint('crash_cluster', ['SIGSEGV', faultOf(ver), ver])
 
 /** Analytics Engine: a crash cluster per version this week and none last week, and a few hangs. */
 function aeResponse(sql: string): unknown {
   const currentWeek = !sql.includes('timestamp < NOW()')
   if (sql.includes(' as sig') && currentWeek) {
     return {
-      data: VERSIONS.map((ver) => ({ sig: 'SIGSEGV', fault: 'SEGV_MAPERR', ver, board: 'pi', count: 9, devices: 4 })),
+      data: VERSIONS.map((ver) => ({ sig: 'SIGSEGV', fault: faultOf(ver), ver, board: 'pi', count: 9, devices: 4 })),
     }
   }
   if (sql.includes(' as wchan')) {
@@ -52,6 +57,9 @@ function aeResponse(sql: string): unknown {
 const jsonResponse = (body: unknown, init: ResponseInit = {}): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' }, ...init })
 
+/** The labels the repo has. A first run's repo has none of the telemetry labels, so each is created. */
+let repoLabels: readonly string[] = ['bug']
+
 /** GitHub and Resend, enough of each for a full run to succeed. */
 function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -63,8 +71,7 @@ function outsideWorld(input: RequestInfo | URL, init?: RequestInit): Response {
   if (path.includes('/git/matching-refs/tags/')) {
     return jsonResponse(VERSIONS.map((v) => ({ ref: `refs/tags/v${v}` })))
   }
-  // A first run: the repo has none of the telemetry labels, so each is created.
-  if (path.endsWith('/labels') && method === 'GET') return jsonResponse([{ name: 'bug' }])
+  if (path.endsWith('/labels') && method === 'GET') return jsonResponse(repoLabels.map((name) => ({ name })))
   if (path.endsWith('/labels')) return jsonResponse({}, { status: 201 })
   if (path.endsWith(`/repos/${REPO}/issues`) && method === 'GET') {
     return jsonResponse(
@@ -96,20 +103,25 @@ beforeAll(async () => {
 })
 
 /**
- * A release index with a stable and a newer beta, so the daily run compares both with their
- * baselines, and the release run has every snapshot of the stable and two of the beta to freeze.
+ * A release index naming every crashing version, with a stable and a newer beta recent enough
+ * that the daily run compares both with their baselines, and the release run has every snapshot
+ * of the stable and two of the beta to freeze.
  */
 const RELEASE_INDEX = JSON.stringify({
   generated_at: '2026-12-07T02:10:00.000Z',
   releases: [
+    ...VERSIONS.slice(0, 13).map((version, i) => ({ version, published_at: `2026-0${1 + Math.floor(i / 2)}-1${i % 2}T00:00:00Z`, prerelease: false })),
     { version: '1.1.13', published_at: '2026-10-25T00:00:00Z', prerelease: false },
     { version: '1.1.14', published_at: '2026-11-20T00:00:00Z', prerelease: false },
     { version: '1.2.0-beta.1', published_at: '2026-12-04T00:00:00Z', prerelease: true },
   ],
 })
 
-function env() {
-  const storage = new Map<string, string>([['releases/index.json', RELEASE_INDEX]])
+/** The same index as the 02:10 cron of two days before left it: too old to name the released versions. */
+const STALE_INDEX = RELEASE_INDEX.replace('2026-12-07T02:10:00.000Z', '2026-12-05T02:10:00.000Z')
+
+function env(index = RELEASE_INDEX) {
+  const storage = new Map<string, string>([['releases/index.json', index]])
   /** R2 binding calls, which count against the internal-services limit. */
   const r2 = { calls: 0 }
   return {
@@ -151,6 +163,10 @@ function wranglerCrons(): string[] {
   return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
 }
 
+/** GitHub requests the last subrequestsOf run sent, and how many of them wrote (anything but a GET). */
+let githubCalls = 0
+let githubWrites = 0
+
 /**
  * Runs one cron's invocation to completion and returns the fetch subrequests it sent (Analytics
  * Engine SQL, GitHub, Resend). Its R2 binding calls, which Cloudflare counts against the separate
@@ -166,6 +182,10 @@ async function subrequestsOf(cron: string, bindings = env()): Promise<number> {
   await Promise.allSettled(waits)
   const sent = mockExecuteQuery.mock.calls.length + fetchSpy.mock.calls.length
   const tokens = fetchSpy.mock.calls.filter(([input]) => String(input).endsWith('/access_tokens')).length
+  const github = fetchSpy.mock.calls.filter(([input]) => String(input).includes('api.github.com'))
+  githubCalls = github.length
+  // Minting the installation token is a POST but files nothing.
+  githubWrites = github.filter(([input, init]) => (init?.method ?? 'GET') !== 'GET' && !String(input).endsWith('/access_tokens')).length
   fetchSpy.mockRestore()
   expect(tokens, `cron "${cron}" minted ${tokens} installation tokens`).toBeLessThanOrEqual(1)
   const internal = bindings.r2.calls
@@ -183,33 +203,85 @@ describe('loop subrequest budget', () => {
   beforeEach(() => {
     mockExecuteQuery.mockReset()
     mockExecuteQuery.mockImplementation(async (_config, sql) => aeResponse(sql))
+    repoLabels = ['bug']
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('keeps every loop cron of a busy Monday within one invocation\'s subrequests', async () => {
-    const loopCrons = wranglerCrons().filter((c) => !c.startsWith('10 2 '))
-    expect(loopCrons.length).toBeGreaterThan(0)
-    for (const cron of loopCrons) {
-      const sent = await subrequestsOf(cron)
+  it('keeps every loop cron of a busy Monday within one invocation\'s subrequests, run in schedule order', async () => {
+    const order = [LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON, ISSUE_SYNC_CRON]
+    expect(wranglerCrons().filter((c) => !c.startsWith('10 2 ')).sort()).toEqual([...order].sort())
+    const bindings = env()
+    for (const cron of order) {
+      const sent = await subrequestsOf(cron, bindings)
       expect(sent, `cron "${cron}" sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
     }
   })
 
-  it('keeps the weekly run under its own ceiling on a Monday the daily run already read', async () => {
+  it('keeps the weekly run under its own ceiling, and off GitHub, on a Monday the daily run already read', async () => {
     const bindings = env()
     await subrequestsOf(LOOP_CRON, bindings)
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_SUBREQUEST_CEILING)
+    expect(githubCalls).toBe(0)
     expect(await storedReport(bindings)).toHaveProperty('friction')
   })
 
-  it('keeps the weekly run under its fallback ceiling when the daily run stored nothing that day', async () => {
+  it('keeps the weekly run under its fallback ceiling, and off GitHub, when the daily run stored nothing that day', async () => {
     const bindings = env()
     const sent = await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
     expect(sent, `weekly run sent ${sent} subrequests reading everything itself`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
+    expect(githubCalls).toBe(0)
     expect(await storedReport(bindings)).toHaveProperty('friction_skipped')
+  })
+
+  it('keeps the weekly run under its fallback ceiling when it also reads the release tags, the index being stale', async () => {
+    const sent = await subrequestsOf(WEEKLY_LOOP_CRON, env(STALE_INDEX))
+    expect(githubCalls).toBeGreaterThan(0)
+    expect(sent, `weekly run with a stale index sent ${sent} subrequests`).toBeLessThanOrEqual(WEEKLY_FALLBACK_SUBREQUEST_CEILING)
+  })
+
+  /** Runs the weekly run, then the issue sync on the report it stored; returns the sync's subrequests. */
+  async function syncAfterWeekly(): Promise<{ sent: number; bindings: ReturnType<typeof env> }> {
+    const bindings = env()
+    await subrequestsOf(WEEKLY_LOOP_CRON, bindings)
+    mockExecuteQuery.mockClear()
+    const sent = await subrequestsOf(ISSUE_SYNC_CRON, bindings)
+    expect(sent, `issue sync sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
+    expect(mockExecuteQuery).not.toHaveBeenCalled()
+    return { sent, bindings }
+  }
+
+  it("fills the issue sync's write cap from the stored report on a repo that has every label", async () => {
+    repoLabels = ['bug', ...ALL_ISSUE_LABELS]
+    const { bindings } = await syncAfterWeekly()
+    // The fixture's week comments and files past the cap; a week that files nothing measures nothing.
+    expect(githubWrites, 'GitHub writes of the issue sync').toBe(ISSUE_WRITES_PER_RUN)
+    const logged = vi.mocked(console.log).mock.calls.map((c) => c.join(' '))
+    expect(logged.filter((l) => l.includes('sync run:'))).toEqual([expect.stringContaining('issues={"commented":8,"created":2,"held":5}')])
+    expect(await storedReport(bindings)).toHaveProperty('issues_synced_at')
+  })
+
+  it('counts the labels a repo missing every telemetry label needs against the write cap, and still comments', async () => {
+    await syncAfterWeekly()
+    expect(githubWrites, 'GitHub writes of the issue sync, label creates included').toBeLessThanOrEqual(ISSUE_WRITES_PER_RUN)
+    expect(githubWrites, 'GitHub writes of the issue sync').toBeGreaterThanOrEqual(FILED.length)
+  })
+
+  it('sends nothing from the issue sync when no weekly report is stored', async () => {
+    expect(await subrequestsOf(ISSUE_SYNC_CRON)).toBe(0)
+  })
+
+  it('asks GitHub nothing on the daily run while the release index is fresh', async () => {
+    await subrequestsOf(LOOP_CRON)
+    expect(githubCalls).toBe(0)
+  })
+
+  it('reads the release tags from GitHub on the daily run when the index is stale, and stays within the cap', async () => {
+    const sent = await subrequestsOf(LOOP_CRON, env(STALE_INDEX))
+    expect(githubCalls).toBeGreaterThan(0)
+    expect(sent, `daily run with a stale index sent ${sent} subrequests`).toBeLessThanOrEqual(SUBREQUESTS_PER_INVOCATION)
   })
 })

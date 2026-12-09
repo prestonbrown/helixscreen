@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One run of the feedback loop. Daily: email the alert findings not sent recently.
-// Weekly: snapshot the week that just closed, sync its issues and email the summary.
+// Weekly: snapshot the week that just closed and email the summary. Sync: file the
+// stored weekly report's findings as GitHub issues, in an invocation of its own.
 // A dry run reads everything and returns what it would send, but sends, files and
 // writes nothing.
 
 import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
 import { releasesToCheck, type ReleaseComparison } from '../release_sample'
-import { alertEmail, weeklyEmail } from './email'
-import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
+import { alertEmail, issuesEmail, weeklyEmail } from './email'
+import { findingsFromHealth, versionsNamed, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
 import type { IssueTracker, Mailer, ObjectStore } from './types'
 import { reportKey, type WeeklyReport } from './report'
@@ -24,9 +25,10 @@ export interface LoopDeps {
   updateGroups(): Promise<UpdateFailureGroup[]>
   /**
    * The versions with a release tag; findings on any other version are reported but never
-   * alert or file. Null when GitHub is not configured, and then every version counts.
+   * alert or file. `seen` names the versions the run's data reports. Null when GitHub is not
+   * configured, and then every version counts.
    */
-  releasedVersions: (() => Promise<ReleasedVersions>) | null
+  releasedVersions: ((seen: readonly string[]) => Promise<ReleasedVersions>) | null
   /**
    * The release index and comparisons against it. Absent or null in a setup without one; the
    * daily and weekly runs then have no release findings, and the release run does nothing.
@@ -49,7 +51,7 @@ export interface LoopDeps {
 }
 
 export interface LoopResult {
-  mode: 'daily' | 'weekly'
+  mode: 'daily' | 'weekly' | 'sync'
   week?: string
   findings: Finding[]
   /** Fingerprints whose alert was emailed and recorded by this run. */
@@ -57,7 +59,7 @@ export interface LoopResult {
   issues: IssueOutcome[]
   /** The email this run built. It went out unless the run was dry or reused, or `skipped` names the email step. */
   email?: EmailMessage
-  /** True when the week's report was already stored and was returned unchanged. */
+  /** True when the week's report (weekly) or its issue sync (sync) was already stored and was returned unchanged. */
   reused?: boolean
   /** Steps that did not happen, with the reason. */
   skipped: string[]
@@ -66,6 +68,8 @@ export interface LoopResult {
 const NOT_CONFIGURED = 'email: not configured'
 const GITHUB_NOT_CONFIGURED = 'github: not configured'
 const GITHUB_REASON = 'GitHub is not configured'
+/** What a weekly report says about issues until the issue sync has run. */
+export const ISSUES_PENDING = 'the issue sync runs at 14:30 UTC and emails what it filed'
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -74,10 +78,10 @@ function warn(what: string, err: unknown): void {
 }
 
 /** The released versions, or null (every version counts) with the reason in `skipped` when they could not be read. */
-async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<{ released: ReleasedVersions; ok: boolean }> {
+async function releasedOf(deps: LoopDeps, skipped: string[], seen: readonly string[]): Promise<{ released: ReleasedVersions; ok: boolean }> {
   if (!deps.releasedVersions) return { released: null, ok: false }
   try {
-    return { released: await deps.releasedVersions(), ok: true }
+    return { released: await deps.releasedVersions(seen), ok: true }
   } catch (err) {
     warn('release tags failed', err)
     skipped.push(`releases: ${message(err)}; findings count every version`)
@@ -115,12 +119,14 @@ interface Inputs {
  */
 async function readInputs(deps: LoopDeps, skipped: string[], cached: DailyInputs | null): Promise<{ inputs: Inputs; fresh: DailyInputs }> {
   const today = deps.now.toISOString().slice(0, 10)
-  const [health, groups, tags, compared] = await Promise.all([
+  const [health, groups, compared] = await Promise.all([
     cached ? cached.health : deps.health(),
     cached ? cached.update_groups : deps.updateGroups(),
-    cached?.released ? { released: new Set(cached.released), ok: true } : releasedOf(deps, skipped),
     cached?.comparisons ? { comparisons: cached.comparisons, ok: true } : comparisonsOf(deps, skipped),
   ])
+  const tags = cached?.released
+    ? { released: new Set(cached.released), ok: true }
+    : await releasedOf(deps, skipped, versionsNamed(health, groups, compared.comparisons))
   return {
     inputs: { health, groups, released: tags.released, comparisons: compared.comparisons },
     fresh: {
@@ -245,7 +251,6 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
     }
   }
 
-  const state = await loadState(deps.store)
   const skipped: string[] = []
   const cached = await loadDailyInputs(deps.store, deps.now.toISOString().slice(0, 10))
   const { inputs } = await readInputs(deps, skipped, cached)
@@ -253,39 +258,84 @@ async function runWeekly(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const findings = findingsFromHealth(health, inputs.groups, week, inputs.released, releases)
   const usage = await usageOf(deps, skipped)
   const friction = await frictionOf(deps, skipped, allCached(deps, cached))
-  const report: WeeklyReport = { week, generated_at: deps.now.toISOString(), health, findings, issues: [], releases, usage, ...friction }
-  if (deps.tracker) {
-    report.issues = await syncIssues(findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
-    const titles = new Map(findings.map((f) => [f.fingerprint, f.title]))
-    for (const o of report.issues) if (o.error) skipped.push(`github: ${titles.get(o.fingerprint)}: ${o.error}`)
-  } else {
-    report.issues_not_synced = GITHUB_REASON
-    skipped.push(GITHUB_NOT_CONFIGURED)
+  const report: WeeklyReport = {
+    week,
+    generated_at: deps.now.toISOString(),
+    health,
+    findings,
+    issues: [],
+    issues_not_synced: deps.tracker ? ISSUES_PENDING : GITHUB_REASON,
+    releases,
+    usage,
+    ...friction,
   }
-  const { issues } = report
+  if (!deps.tracker) skipped.push(GITHUB_NOT_CONFIGURED)
 
   const email = weeklyEmail(report, deps.dashboardUrl)
-  const result: LoopResult = { mode: 'weekly', week, findings, alertsSent: [], issues, email, skipped }
+  const result: LoopResult = { mode: 'weekly', week, findings, alertsSent: [], issues: [], email, skipped }
+  if (dryRun) return result
+
+  await deps.store.put(key, JSON.stringify(report))
+  await deliver(deps.mailer, email, skipped)
+  return result
+}
+
+/** Why a sync run filed nothing: the weekly run stored no report for the week. */
+export const NO_REPORT = 'no weekly report is stored for the week, so there is nothing to file'
+
+/**
+ * Files the stored weekly report's findings and writes the outcomes back into it. It reads
+ * the report the weekly run stored and never Health, so its subrequests go to GitHub.
+ */
+async function runSync(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
+  const week = previousIsoWeek(deps.now)
+  const key = reportKey(week)
+  const skipped: string[] = []
+  const stored = await deps.store.get(key)
+  if (stored === null) {
+    console.log(`[loop] ${new Date().toISOString()} sync ${week}: ${NO_REPORT}`)
+    skipped.push(`sync: ${NO_REPORT}`)
+    return { mode: 'sync', week, findings: [], alertsSent: [], issues: [], skipped }
+  }
+  const report = JSON.parse(stored) as WeeklyReport
+  const result: LoopResult = { mode: 'sync', week, findings: report.findings, alertsSent: [], issues: report.issues, skipped }
+  // A synced report is never synced again, so a re-run comments nowhere twice. A report with
+  // neither field was synced by a weekly run that filed issues itself.
+  if (report.issues_synced_at || report.issues_not_synced === undefined) return { ...result, reused: true }
+  if (!deps.tracker) {
+    skipped.push(GITHUB_NOT_CONFIGURED)
+    return result
+  }
+
+  const state = await loadState(deps.store)
+  const issues = await syncIssues(report.findings, deps.tracker, state, week, deps.dashboardUrl, dryRun)
+  const titles = new Map(report.findings.map((f) => [f.fingerprint, f.title]))
+  for (const o of issues) if (o.error) skipped.push(`github: ${titles.get(o.fingerprint)}: ${o.error}`)
+  const synced: WeeklyReport = { ...report, issues, issues_synced_at: deps.now.toISOString() }
+  delete synced.issues_not_synced
+  result.issues = issues
+  if (issues.some((o) => o.action !== 'unchanged')) result.email = issuesEmail(synced, deps.dashboardUrl)
   if (dryRun) return result
 
   try {
-    await deps.store.put(key, JSON.stringify(report))
+    await deps.store.put(key, JSON.stringify(synced))
   } catch (err) {
     // Issues were already filed or commented on; keep that record so a re-run does not comment twice.
     await persist(deps.store, state, skipped)
     throw err
   }
-  await deliver(deps.mailer, email, skipped)
   await persist(deps.store, state, skipped)
+  if (result.email) await deliver(deps.mailer, result.email, skipped)
   return result
 }
 
-export type LoopMode = 'daily' | 'weekly' | 'release'
+export type LoopMode = 'daily' | 'weekly' | 'sync' | 'release'
 
-export async function runLoop(mode: 'daily' | 'weekly', deps: LoopDeps, dryRun: boolean): Promise<LoopResult>
+export async function runLoop(mode: 'daily' | 'weekly' | 'sync', deps: LoopDeps, dryRun: boolean): Promise<LoopResult>
 export async function runLoop(mode: 'release', deps: LoopDeps, dryRun: boolean): Promise<ReleaseRunResult>
 export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult>
 export async function runLoop(mode: LoopMode, deps: LoopDeps, dryRun: boolean): Promise<LoopResult | ReleaseRunResult> {
   if (mode === 'release') return runRelease({ ...deps, releases: deps.releases ?? null }, dryRun)
+  if (mode === 'sync') return runSync(deps, dryRun)
   return mode === 'daily' ? runDaily(deps, dryRun) : runWeekly(deps, dryRun)
 }

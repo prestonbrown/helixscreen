@@ -159,8 +159,9 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
 
   // A label missing from the repo can make GitHub reject the create or drop the label.
   // One listing finds the missing ones, so a repo that has them all costs one request.
-  let labelsCreated = 0
-  const ensureLabels = once(async () => {
+  let missing: string[] | null = null
+  const listMissing = async (): Promise<string[]> => {
+    if (missing) return missing
     const present = new Set<string>()
     let path: string | null = `/repos/${repo}/labels?per_page=${LIST_PAGE}`
     while (path) {
@@ -168,17 +169,20 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
       for (const label of (await res.json()) as Array<{ name?: string }>) if (label.name) present.add(label.name)
       path = nextPage(res.headers.get('Link'))
     }
-    for (const name of ALL_ISSUE_LABELS) {
-      if (present.has(name)) continue
-      const labelsPath = `/repos/${repo}/labels`
+    missing = ALL_ISSUE_LABELS.filter((name) => !present.has(name))
+    return missing
+  }
+  const ensureLabels = async (): Promise<void> => {
+    const labelsPath = `/repos/${repo}/labels`
+    for (const name of [...(await listMissing())]) {
       const res = await send(labelsPath, jsonInit('POST', { name }))
-      labelsCreated++
-      if (res.ok) continue
-      const text = await res.text()
-      if (res.status === 422 && text.includes('already_exists')) continue
-      throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
+      if (!res.ok) {
+        const text = await res.text()
+        if (!(res.status === 422 && text.includes('already_exists'))) throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
+      }
+      missing = missing!.filter((m) => m !== name)
     }
-  })
+  }
 
   return {
     repo,
@@ -200,7 +204,7 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
     async reopen(issue) {
       await call(`/repos/${repo}/issues/${issue}`, jsonInit('PATCH', { state: 'open' }))
     },
-    labelWrites: () => labelsCreated,
+    missingLabels: async () => (await listMissing()).length,
   }
 }
 

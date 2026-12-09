@@ -227,6 +227,16 @@ describe('syncIssues', () => {
     expect(out.filter((o) => o.action === 'held')).toHaveLength(3)
   })
 
+  it('a dry run charges the missing labels once, as the real run does', async () => {
+    const run = async (dry: boolean) => {
+      const t = new FakeTracker()
+      t.labelsToCreate = 3
+      return (await syncIssues(Array.from({ length: 3 }, (_, i) => finding(i)), t, fresh(), W1, URL, dry)).map((o) => o.action)
+    }
+    expect(await run(false)).toEqual(['created', 'created', 'created'])
+    expect(await run(true)).toEqual(['created', 'created', 'created'])
+  })
+
   it('a dry run holds what the write cap would hold', async () => {
     const t = new FakeTracker()
     const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 1 }, (_, i) => finding(i))

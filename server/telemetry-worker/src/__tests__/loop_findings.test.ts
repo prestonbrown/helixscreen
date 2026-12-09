@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect } from 'vitest'
 import * as T from '../loop/thresholds'
-import { findingsFromHealth, type UpdateFailureGroup } from '../loop/findings'
+import { findingsFromHealth, versionsNamed, type UpdateFailureGroup } from '../loop/findings'
 import type { HealthPayload, ReleaseWindow } from '../health'
 import type { ReleaseComparison } from '../release_sample'
 import { releaseVerdict, type ReleaseSample } from '../release_verdict'
@@ -405,5 +405,17 @@ describe('updateFailureGroupsQuery', () => {
     expect(sql).toContain('GROUP BY platform, reason, from_ver, to_ver')
     expect(sql).toContain('count(DISTINCT')
     expect(sql).toContain("INTERVAL '7' DAY")
+  })
+})
+
+describe('versionsNamed', () => {
+  it('names every crash, update and comparison version once, and no placeholder', () => {
+    const h = health({ crash_clusters: [cluster(5, 0, '1.0.4'), cluster(5, 0, '1.0.4', 'pi5')] })
+    const groups: UpdateFailureGroup[] = [
+      { platform: 'pi', reason: 'download', from: '1.0.3', to: '1.0.5', failures: 3, devices: 2 },
+      { platform: 'pi', reason: 'download', from: '1.0.2', to: 'unknown', failures: 1, devices: 1 },
+      { platform: 'pi', reason: 'download', from: '1.0.4', to: '', failures: 1, devices: 1 },
+    ]
+    expect(versionsNamed(h, groups, [{ version: '1.1.0' }]).sort()).toEqual(['1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.1.0'])
   })
 })

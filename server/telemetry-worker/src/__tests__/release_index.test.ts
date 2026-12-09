@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   RELEASE_INDEX_KEY,
   buildReleaseIndex,
+  RELEASE_INDEX_MAX_AGE_MS,
+  indexedReleasedVersions,
   knownVersions,
   loadReleaseIndex,
   priorStable,
@@ -73,6 +75,32 @@ describe("knownVersions", () => {
   it("lists every indexed version, null without an index", () => {
     expect([...knownVersions(INDEX)!].sort()).toEqual(["1.1.0", "1.1.1", "1.1.2", "1.2.0-beta.3"]);
     expect(knownVersions(null)).toBeNull();
+  });
+});
+
+describe("indexedReleasedVersions", () => {
+  const TAGS = new Set(["1.0.9", "1.1.0"]);
+  const read = async (index: ReleaseIndex | null, seen: readonly string[] = ["1.1.0", "1.1.2"]) => {
+    let tagReads = 0;
+    const versions = await indexedReleasedVersions(async () => index, async () => (tagReads++, TAGS), NOW)(seen);
+    return { versions: versions ? [...versions].sort() : null, tagReads };
+  };
+  const aged = (ms: number): ReleaseIndex => ({ ...INDEX, generated_at: new Date(NOW.getTime() - ms).toISOString() });
+
+  it("names the indexed versions, without asking GitHub, when the index is under a day old", async () => {
+    expect(await read(aged(RELEASE_INDEX_MAX_AGE_MS))).toEqual({ versions: ["1.1.0", "1.1.1", "1.1.2", "1.2.0-beta.3"], tagReads: 0 });
+  });
+
+  it("reads the release tags when the fresh index lacks a version the data names, as one tagged since the refresh", async () => {
+    expect(await read(aged(60_000), ["1.1.0", "1.1.3"])).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
+  });
+
+  it("reads the release tags when there is no index", async () => {
+    expect(await read(null)).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
+  });
+
+  it("reads the release tags when the index is over a day old", async () => {
+    expect(await read(aged(RELEASE_INDEX_MAX_AGE_MS + 60_000))).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
   });
 });
 

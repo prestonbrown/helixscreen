@@ -79,6 +79,11 @@ export class FakeTracker implements IssueTracker {
     this.issues.find((i) => i.number === issue)!.state = 'open'
   }
 
+  async missingLabels(): Promise<number> {
+    return this.labelsCreated ? 0 : this.labelsToCreate
+  }
+
+  /** Labels the creates so far had to make first. */
   labelWrites(): number {
     return this.labelsCreated
   }

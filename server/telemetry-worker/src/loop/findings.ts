@@ -54,6 +54,12 @@ const isReleased = (released: ReleasedVersions, version: string): boolean => rel
 /** A version field that names no version: the client sends "" (or "unknown") when it has none to report. */
 const namesNoVersion = (version: string): boolean => version === '' || version === 'unknown'
 
+/** Every version the findings ask isReleased about: crash clusters, update failures and release comparisons. */
+export function versionsNamed(health: HealthPayload, groups: UpdateFailureGroup[], comparisons: readonly { version: string }[]): string[] {
+  const all = [...health.crash_clusters.map((c) => c.version), ...groups.flatMap((g) => [g.from, g.to]), ...comparisons.map((c) => c.version)]
+  return [...new Set(all.filter((v) => !namesNoVersion(v)))]
+}
+
 const NOT_A_RELEASE = ' (not a release)'
 const noTag = (version: string): string => `no v${version} tag`
 
