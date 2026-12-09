@@ -269,6 +269,8 @@ const shaped = (read: Reader, shape: RegExp): Reader =>
 
 /** A screen, dialog or control id from the client's ui_xml names. */
 const ID_SHAPE = /^[a-z0-9_]{1,48}$/;
+/** A crash frame: a hex offset from the binary's load base. */
+const CRASH_FRAME_SHAPE = /^0x[0-9a-f]{1,16}$/;
 
 const firstOf = (...readers: Reader[]): Reader =>
   reads(
@@ -675,7 +677,7 @@ const KINDS: PointKind[] = [
     blob(7, "fault_addr"),
     blob(8, "app_board", appBoard),
     // The first in-binary backtrace frame's offset from load_base; "" when none.
-    blob(9, "crash_frame"),
+    blob(9, "crash_frame", shaped(flat("crash_frame"), CRASH_FRAME_SHAPE)),
     dbl(1, "uptime_sec"),
     dbl(2, "signal", firstOf(flat("signal"), flat("signal_number"))),
     dbl(3, "backtrace_depth", crashBacktraceDepth),
@@ -800,7 +802,7 @@ const KINDS: PointKind[] = [
   kind("widget_placement", [
     device,
     ...versionPlatform,
-    blob(4, "widget_id", fromItem("widget_id", "home_widgets[]")),
+    blob(4, "widget_id", shaped(fromItem("widget_id", "home_widgets[]"), ID_SHAPE)),
     dbl(1, "count", fromItem("count", "home_widgets[]")),
   ]),
 
@@ -811,7 +813,7 @@ const KINDS: PointKind[] = [
     blob(
       4,
       "panel_name",
-      fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_active_sec.*", "panel_name"),
+      shaped(fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_active_sec.*", "panel_name"), ID_SHAPE),
     ),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
@@ -830,7 +832,7 @@ const KINDS: PointKind[] = [
   kind("widget_interaction", [
     device,
     ...versionPlatform,
-    blob(4, "widget_id", fromItem("widget_id", "widget_interactions.*")),
+    blob(4, "widget_id", shaped(fromItem("widget_id", "widget_interactions.*"), ID_SHAPE)),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
@@ -840,7 +842,7 @@ const KINDS: PointKind[] = [
   kind("overlay_visit", [
     device,
     ...versionPlatform,
-    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*", "overlay_bounces.*")),
+    blob(4, "overlay_name", shaped(fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*", "overlay_bounces.*"), ID_SHAPE)),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
@@ -855,7 +857,7 @@ const KINDS: PointKind[] = [
   kind("modal_open", [
     device,
     ...versionPlatform,
-    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*", "modal_bounces.*")),
+    blob(4, "modal_name", shaped(fromItem("modal_name", "modal_opens.*", "modal_bounces.*"), ID_SHAPE)),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),

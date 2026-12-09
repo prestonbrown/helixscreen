@@ -315,3 +315,46 @@ describe("wizard_run", () => {
     expect(odd[0].blobs!.slice(3, 5)).toEqual(["unknown", "wifi"]);
   });
 });
+
+describe("screen, dialog and widget names", () => {
+  const decoded = (e: EventRecord, kind: string) =>
+    mapEventToDataPoints(e)
+      .filter((p) => p.indexes?.[0] === kind)
+      .map((p) => {
+        const raw: Record<string, unknown> = {};
+        (p.blobs ?? []).forEach((v, i) => (raw[`blob${i + 1}`] = v));
+        return decodeRow(kind, raw);
+      });
+  const odd = "My Plugin <b>Panel</b>";
+
+  it("store a name that is not a plain identifier as other, and keep a plain one", () => {
+    const e: EventRecord = {
+      ...event,
+      panel_time_sec: { [odd]: 5, home: 10 },
+      panel_visits: {},
+      panel_active_sec: {},
+      overlay_visits: { [odd]: 1, tune: 2 },
+      overlay_time_sec: {},
+      overlay_bounces: {},
+      modal_opens: { [odd]: 1, job_queue_modal: 1 },
+      modal_bounces: {},
+      widget_interactions: { [odd]: 1, temp_stack: 3 },
+    };
+    expect(decoded(e, "panel_usage").map((r) => r.panel_name).sort()).toEqual(["home", "other"]);
+    expect(decoded(e, "overlay_visit").map((r) => r.overlay_name).sort()).toEqual(["other", "tune"]);
+    expect(decoded(e, "modal_open").map((r) => r.modal_name).sort()).toEqual(["job_queue_modal", "other"]);
+    expect(decoded(e, "widget_interaction").map((r) => r.widget_id).sort()).toEqual(["other", "temp_stack"]);
+  });
+
+  it("store a placed home widget that is not a plain identifier as other", () => {
+    const placed = decoded({ event: "settings_snapshot", device_id: "dev1", home_widgets: ["Fancy-Widget", "temp_stack"] }, "widget_placement");
+    expect(placed.map((r) => r.widget_id).sort()).toEqual(["other", "temp_stack"]);
+  });
+
+  it("keep a crash frame only when it is a hex offset", () => {
+    const frame = (v: unknown) => decoded({ event: "crash", device_id: "dev1", crash_frame: v } as EventRecord, "crash")[0].crash_frame;
+    expect(frame("0x1a2b3c")).toBe("0x1a2b3c");
+    expect(frame("main+0x10")).toBe("other");
+    expect(frame("")).toBe("");
+  });
+});

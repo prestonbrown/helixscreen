@@ -20,9 +20,11 @@ export const NEW_ISSUES_PER_RUN = 5
  */
 export const ISSUE_WRITES_PER_RUN = 10
 /**
- * Outbound requests one Worker invocation may send on the Workers Free plan (Analytics
- * Engine SQL, GitHub and Resend each count; R2 bindings do not). Past it every fetch
- * throws "Too many subrequests".
+ * Fetch subrequests one Worker invocation may send on the Workers Free plan (Analytics
+ * Engine SQL, GitHub and Resend each count). R2 binding calls fall under the separate
+ * "subrequests to internal services" limit of 1,000
+ * (https://developers.cloudflare.com/workers/platform/limits/#subrequests). Past it every
+ * fetch throws "Too many subrequests".
  */
 export const SUBREQUESTS_PER_INVOCATION = 50
 /** Days before the same alert may be emailed again. */
