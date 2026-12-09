@@ -12,7 +12,6 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -55,8 +54,8 @@ class Timeline {
     std::vector<std::string> events_;
 };
 
-/// Holds the restart thread inside its "ready" delivery for a while, and notes
-/// when this part of the object is destroyed.
+/// Holds the restart thread inside its "ready" delivery until this part of the
+/// object is destroyed, or 50 ms pass, and notes when that destruction happens.
 class SlowDeliveryClient : public helix::testing::MockClientSubclass {
   public:
     explicit SlowDeliveryClient(std::shared_ptr<Timeline> timeline)
@@ -69,10 +68,11 @@ class SlowDeliveryClient : public helix::testing::MockClientSubclass {
   protected:
     void on_status_delivered(const json& notification) override {
         if (notification.dump().find("Printer is ready") != std::string::npos) {
-            // A copy: the delivery must not read this object's members after the sleep.
+            // A copy: the delivery must not read this object's members after the wait.
             auto timeline = timeline_;
             timeline->add("delivery begins");
-            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            // Wakes the moment this part is destroyed while the delivery is still in it.
+            timeline->wait_for("subclass destroyed", std::chrono::milliseconds(50));
             timeline->add("delivery ends");
         }
         MoonrakerClientMock::on_status_delivered(notification);

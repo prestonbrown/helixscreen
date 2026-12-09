@@ -2372,17 +2372,48 @@ EOF
     contains "no TestAccess class found" "$output"
 }
 
-@test "the mock-client lint names a direct MoonrakerClientMock subclass and spares the helper" {
+# Lays out tests/ under $BATS_TEST_TMPDIR/mockclients with the real helper's
+# path, cds there, and writes $1 as tests/unit/client.cpp.
+mock_client_tree() {
     local d="$BATS_TEST_TMPDIR/mockclients"
-    mkdir -p "$d/test_helpers"
-    printf 'class Direct : public MoonrakerClientMock {\n};\n' > "$d/a.cpp"
-    printf 'class Wrapped : public helix::testing::MockClientSubclass {\n};\n' > "$d/b.cpp"
-    printf 'class Access : public MoonrakerClientMockTestAccess {\n};\n' >> "$d/b.cpp"
-    printf 'class MockClientSubclass : public MoonrakerClientMock {\n};\n' > "$d/test_helpers/mock_client_subclass.h"
-    run mock_client_direct_subclasses "$d"
-    contains "a.cpp:1:" "$output"
+    mkdir -p "$d/tests/test_helpers" "$d/tests/unit"
+    printf 'class MockClientSubclass : public MoonrakerClientMock {\n};\n' \
+        > "$d/tests/test_helpers/mock_client_subclass.h"
+    printf '%s\n' "$1" > "$d/tests/unit/client.cpp"
+    cd "$d"
+}
+
+@test "the mock-client lint names a direct MoonrakerClientMock subclass and spares the helper" {
+    mock_client_tree 'class Direct : public MoonrakerClientMock {};'
+    printf 'class Wrapped : public helix::testing::MockClientSubclass {\n};\n' > tests/unit/b.cpp
+    printf 'class Access : public MoonrakerClientMockTestAccess {\n};\n' >> tests/unit/b.cpp
+    printf 'void f(int a, MoonrakerClientMock& c);\n// Mock stack: MoonrakerClientMock\n' >> tests/unit/b.cpp
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
     lacks "b.cpp" "$output"
     lacks "mock_client_subclass.h" "$output"
+}
+
+@test "the mock-client lint spares the helper's path only, not another file of that name" {
+    mock_client_tree 'class Wrapped : public helix::testing::MockClientSubclass {};'
+    mkdir -p tests/other
+    printf 'class Copy : public MoonrakerClientMock {\n};\n' > tests/other/mock_client_subclass.h
+    run mock_client_direct_subclasses tests
+    contains "tests/other/mock_client_subclass.h:1:" "$output"
+}
+
+@test "the mock-client lint names a subclass with no access specifier" {
+    mock_client_tree 'struct Bare : MoonrakerClientMock {};'
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
+}
+
+@test "the mock-client lint names MoonrakerClientMock after a comma or behind virtual" {
+    mock_client_tree 'class Second : public Foo, MoonrakerClientMock {};'
+    printf 'class Virt : virtual public MoonrakerClientMock {};\n' >> tests/unit/client.cpp
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
+    contains "client.cpp:2:" "$output"
 }
 
 @test "the chamber-target lint fires on the raw subject and stays quiet on the effective one" {
