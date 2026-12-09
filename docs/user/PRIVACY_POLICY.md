@@ -143,6 +143,7 @@ In addition to the three categories above, HelixScreen records the following dia
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |
 | Filament operations | When a multi-material system finishes a load, unload or tool change; successes and repeated failures are sent as counts | The kind of system, the operation, whether it succeeded, failed or was cancelled, a failure reason from a fixed list, a duration range, whether a print was running and how many such operations the event counts; never lane names, spool details or the system's messages |
+| Setup wizard runs | When the setup wizard finishes, and only if you turned telemetry on | Which setup step you reached, whether setup finished, and how long it took. Recorded on your device during setup and sent only if you turn telemetry on; deleted if you do not |
 | Calibration outcomes | When a step of the guided calibration run ends | Which calibration it was, whether it completed, was stopped or failed, a failure reason from a fixed list and a duration range; never the measured results |
 | Error events | When a non-fatal error occurs (rate-limited) | An error category, code, and the operation being attempted; for a frozen screen, also which screen was open, the graphics renderer name, free memory and HelixScreen's count of memory reads from storage |
 
@@ -211,7 +212,7 @@ Under **GDPR Article 11**, because we cannot identify individual data subjects f
 
 ### 7.1 Local Storage
 
-Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. A second file, `telemetry_usage_history.json`, keeps the dates the usage reports are measured from: the day the device first shared usage data, the day each listed feature was first used, and the last day of each listed calibration run. It holds dates only, never times or content. Both files are protected by the device's filesystem permissions.
+Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. A second file, `telemetry_usage_history.json`, keeps the dates the usage reports are measured from: the day the device first shared usage data, the day each listed feature was first used, and the last day of each listed calibration run. It holds dates only, never times or content, apart from the setup wizard run in progress: the steps reached and when the run started. That record is kept during setup even with telemetry off, so it can be sent if you turn telemetry on at the end, and is deleted if you do not. Both files are protected by the device's filesystem permissions.
 
 ### 7.2 Transmission
 

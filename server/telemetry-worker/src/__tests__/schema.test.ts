@@ -437,6 +437,17 @@ describe("POINT_KINDS table", () => {
           "device_id": "blob1",
           "widget_id": "blob4",
         },
+        "wizard_run": {
+          "abandoned_step": "blob5",
+          "app_board": "blob13",
+          "app_platform": "blob3",
+          "app_version": "blob2",
+          "attempt": "double3",
+          "completed": "double2",
+          "device_id": "blob1",
+          "duration_sec": "double1",
+          "furthest_step": "blob4",
+        },
       }
     `);
   });

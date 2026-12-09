@@ -330,6 +330,20 @@ Recorded when a step of the guided calibration run ends. Helps us see which cali
 
 Measured results (shaper frequencies, PID values, offsets, meshes) stay on your printer.
 
+### Setup Wizard Runs
+
+Recorded when the setup wizard finishes. Helps us see which setup steps people get stuck on.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `furthest_step` | The furthest wizard step shown, by its fixed name (`touch_calibration`, `language`, `wifi`, `connection`, `telemetry`, and so on) | `"connection"` |
+| `abandoned_step` | For a run that never finished, the step it stopped on; empty for a finished run | `"wifi"` |
+| `completed` | Whether the run finished | `true` |
+| `duration_sec` | Seconds from the first step to the finish, or to the last step shown | `300` |
+| `attempt` | Which run this was on this screen, counting from 1 | `1` |
+
+Telemetry is off until you turn it on, and the switch is near the end of the wizard. So the run is kept on your device while it happens, and sent only if you turn telemetry on. A run that ended early, such as when the screen restarted mid-setup, is sent only once a later run ends with telemetry on. If you finish without turning it on, the record is deleted.
+
 ### Error Events
 
 Recorded when a non-fatal error occurs (rate-limited to avoid excessive data). Helps us identify common issues that users may never report.
@@ -489,5 +503,5 @@ For developers and the technically curious:
 - **Implementation**: handled by the telemetry and crash-handling modules built into HelixScreen itself — no external agents, scripts, or third-party trackers are involved
 - **Crash handling**: written to keep working even while the app is crashing, so a crash is still captured and queued for sending
 - **Schema version**: `3` (all events include `schema_version` for forward compatibility)
-- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_usage_history.json in the same state directory, holding dates only: the day this screen first shared usage data, the day each listed feature was first used, and the last day of a First-Layer Coach, pressure advance tower or guided calibration run; telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
+- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_usage_history.json in the same state directory, holding the setup wizard run in progress (kept even with telemetry off, deleted if you finish without turning it on) and otherwise dates only: the day this screen first shared usage data, the day each listed feature was first used, and the last day of a First-Layer Coach, pressure advance tower or guided calibration run; telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
 - **Privacy policy**: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)

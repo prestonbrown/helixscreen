@@ -80,6 +80,26 @@ const FAILURE_CLASSES = [
   "unknown",
 ];
 const CANCEL_ORIGINS = ["in_app", "external"];
+
+/** helix::wizard::StepId in order, as telemetry_key() names them (include/wizard_step.h). */
+export const WIZARD_STEPS = [
+  "touch_calibration",
+  "language",
+  "appearance",
+  "screen_power",
+  "wifi",
+  "connection",
+  "printer_identify",
+  "heater_select",
+  "fan_select",
+  "ams_identify",
+  "led_select",
+  "filament_sensor",
+  "preferences",
+  "summary",
+  "telemetry",
+  "calibration",
+];
 // Mirrors the telemetry_slug column of kAmsTypeTraits (include/ams_types.h).
 const AMS_TYPE_SLUGS = [
   "unknown",
@@ -575,6 +595,19 @@ const KINDS: PointKind[] = [
     blob(13, "app_board", appBoard),
   ]),
 
+  // One point per full setup wizard run, sent once the user has opted in.
+  kind("wizard_run", [
+    device,
+    ...versionPlatform,
+    blob(4, "furthest_step", allowlisted(flat("furthest_step"), WIZARD_STEPS)),
+    // Empty for a finished run.
+    blob(5, "abandoned_step", allowlisted(flat("abandoned_step"), WIZARD_STEPS)),
+    blob(13, "app_board", appBoard),
+    dbl(1, "duration_sec"),
+    dbl(2, "completed"),
+    dbl(3, "attempt"),
+  ]),
+
   // Written by the worker itself (src/flood_cap.ts), never by a client event: one device's
   // error events dropped over the daily cap, as the day's tally is purged.
   kind("error_flood", [
@@ -957,6 +990,7 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   async_lifetime_skips: ["async_lifetime_skips"],
   filament_op: ["filament_op"],
   calibration_outcome: ["calibration_outcome"],
+  wizard_run: ["wizard_run"],
 };
 
 function mergeLists(...groups: Array<Record<string, string[]>>): Record<string, string[]> {
@@ -995,6 +1029,7 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     async_lifetime_skips: ["boot_id", "schema_version", "app_board"],
     filament_op: ["boot_id", "schema_version"],
     calibration_outcome: ["boot_id", "schema_version"],
+    wizard_run: ["boot_id", "schema_version"],
   },
   // Update events store the two versions they move between, and app_platform;
   // app_version repeats one version and `platform` names the release's target.

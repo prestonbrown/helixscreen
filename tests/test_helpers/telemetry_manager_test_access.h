@@ -110,6 +110,11 @@ class TelemetryManagerTestAccess {
         t.manual_day_ = day;
     }
 
+    /// The Unix seconds telemetry reads as now; nullopt goes back to the real clock.
+    static void set_wall_time(TelemetryManager& t, std::optional<int64_t> sec) {
+        t.manual_wall_sec_ = sec;
+    }
+
     /// Move the session trackers' clock forward, so a test can place a
     /// disconnect at hour 3:50 without waiting for it.
     static void advance_clock(TelemetryManager& t, std::chrono::steady_clock::duration by) {

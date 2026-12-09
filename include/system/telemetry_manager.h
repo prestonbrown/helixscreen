@@ -606,6 +606,16 @@ class TelemetryManager {
      */
     void notify_modal_opened(const std::string& component_name);
 
+    /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
+    /// the @p order-th step. Kept on the device even while telemetry is off, so
+    /// a run can be reported once the user opts in. Main thread only.
+    void notify_wizard_step(const std::string& step, int order);
+
+    /// The full setup wizard finished. With telemetry on, this run and any
+    /// abandoned before it are queued as wizard_run events; with it off, the
+    /// wizard record is deleted. Main thread only.
+    void notify_wizard_finished();
+
     /**
      * @brief Record print start context when a print begins
      *
@@ -1465,6 +1475,10 @@ class TelemetryManager {
 
     nlohmann::json build_filament_op_event(const FilamentOpTally& tally) const;
 
+    nlohmann::json build_wizard_run_event(const nlohmann::json& report) const;
+    /// Writes the usage history, or deletes it when telemetry is off and no
+    /// wizard run is waiting in it.
+    void persist_usage_history();
     nlohmann::json build_calibration_outcome_event(const std::string& type,
                                                    helix::telemetry::CalibrationOutcome outcome,
                                                    helix::telemetry::FailureClass failure_class,
@@ -1690,6 +1704,9 @@ class TelemetryManager {
 
     /// Set only by TelemetryManagerTestAccess: the UTC day today_day() returns.
     std::optional<int64_t> manual_day_;
+    /// Set only by TelemetryManagerTestAccess: the Unix seconds wall_now_sec() returns.
+    std::optional<int64_t> manual_wall_sec_;
+    int64_t wall_now_sec() const;
     /// Whole days since 1970-01-01 UTC, now.
     int64_t today_day() const;
 

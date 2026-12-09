@@ -79,6 +79,7 @@ class TelemetryTestFixture {
         TelemetryManager::instance().shutdown();
         TelemetryManagerTestAccess::unfreeze_clock(TelemetryManager::instance());
         TelemetryManagerTestAccess::set_today(TelemetryManager::instance(), std::nullopt);
+        TelemetryManagerTestAccess::set_wall_time(TelemetryManager::instance(), std::nullopt);
 
         // Clean up temp directory - best effort
         std::error_code ec;
@@ -233,6 +234,12 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     collect();
     tm.record_calibration_outcome("input_shaper", helix::telemetry::CalibrationOutcome::Failed,
                                   helix::telemetry::FailureClass::Accelerometer, 400);
+    collect();
+    TelemetryManagerTestAccess::set_wall_time(tm, 1000);
+    tm.notify_wizard_step("wifi", 4);
+    TelemetryManagerTestAccess::set_wall_time(tm, 1240);
+    tm.notify_wizard_finished();
+    TelemetryManagerTestAccess::set_wall_time(tm, std::nullopt);
     collect();
     // error_encountered's richest shape: a hang adds the screen, the renderer
     // and what its main thread was waiting on.

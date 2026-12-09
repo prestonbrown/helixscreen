@@ -138,6 +138,8 @@ std::vector<TelemetryEventLine> describe_telemetry_event(const nlohmann::json& e
             event_type = lv_tr("Filament Operation");
         } else if (event_type == "calibration_outcome") {
             event_type = lv_tr("Calibration Outcome");
+        } else if (event_type == "wizard_run") {
+            event_type = lv_tr("Setup");
         }
     }
 
@@ -346,6 +348,14 @@ std::vector<TelemetryEventLine> describe_telemetry_event(const nlohmann::json& e
         add_field_str("outcome", lv_tr("Outcome"));
         add_field_str("failure_class", lv_tr("Failure Reason"));
         add_field_str("duration_bucket", lv_tr("Duration"));
+
+    } else if (type_str == "wizard_run") {
+        add_field_str("furthest_step", lv_tr("Step"));
+        if (auto completed = read_field<bool>(event, "completed")) {
+            add(std::string(lv_tr("Completed")) + ": " + (*completed ? lv_tr("Yes") : lv_tr("No")),
+                "text_subtle");
+        }
+        add_field_num("duration_sec", lv_tr("Duration"), "s");
 
     } else if (type_str == "crash") {
         add_field_str("signal_name", lv_tr("Signal"));

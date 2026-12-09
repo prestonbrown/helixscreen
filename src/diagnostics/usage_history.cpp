@@ -190,6 +190,74 @@ void UsageHistory::mark_run(TrackedRun run, int64_t today) {
     last_run_[run_key(run)] = day_string(today);
 }
 
+namespace {
+
+/// The report for a run that ended @p completed at @p end_sec.
+json wizard_report(const json& run, bool completed, int64_t end_sec) {
+    const int64_t started = helix::json_util::safe_int64(run, "started");
+    json report;
+    report["furthest_step"] = helix::json_util::safe_string(run, "furthest");
+    report["abandoned_step"] = completed ? "" : helix::json_util::safe_string(run, "step");
+    report["completed"] = completed;
+    report["duration_sec"] = std::max<int64_t>(0, end_sec - started);
+    report["attempt"] = helix::json_util::safe_int(run, "attempt", 1);
+    return report;
+}
+
+} // namespace
+
+void UsageHistory::wizard_step(std::string_view step, int order, int64_t now_sec) {
+    json* run = helix::json_util::find_object(wizard_, "run");
+    if (run == nullptr) {
+        const int attempt = helix::json_util::safe_int(wizard_, "attempts") + 1;
+        wizard_["attempts"] = attempt;
+        wizard_["run"] = {{"started", now_sec}, {"attempt", attempt}, {"furthest_order", -1}};
+        run = helix::json_util::find_object(wizard_, "run");
+    }
+    (*run)["step"] = std::string(step);
+    (*run)["last_change"] = now_sec;
+    if (order > helix::json_util::safe_int(*run, "furthest_order", -1)) {
+        (*run)["furthest_order"] = order;
+        (*run)["furthest"] = std::string(step);
+    }
+}
+
+std::vector<json> UsageHistory::wizard_finish(int64_t now_sec) {
+    std::vector<json> reports = take_wizard_reports();
+    if (const json* run = helix::json_util::find_object(wizard_, "run")) {
+        reports.push_back(wizard_report(*run, true, now_sec));
+        wizard_.erase("run");
+    }
+    return reports;
+}
+
+void UsageHistory::wizard_abandon_open() {
+    const json* run = helix::json_util::find_object(wizard_, "run");
+    if (run == nullptr) {
+        return;
+    }
+    json report = wizard_report(*run, false, helix::json_util::safe_int64(*run, "last_change"));
+    if (!wizard_["reports"].is_array()) {
+        wizard_["reports"] = json::array();
+    }
+    wizard_["reports"].push_back(std::move(report));
+    wizard_.erase("run");
+}
+
+std::vector<json> UsageHistory::take_wizard_reports() {
+    std::vector<json> out;
+    if (const json* reports = helix::json_util::find_array(wizard_, "reports")) {
+        out.assign(reports->begin(), reports->end());
+    }
+    wizard_.erase("reports");
+    return out;
+}
+
+bool UsageHistory::has_wizard_state() const {
+    return helix::json_util::find_object(wizard_, "run") != nullptr ||
+           helix::json_util::find_array(wizard_, "reports") != nullptr;
+}
+
 int UsageHistory::days_since(TrackedRun run, int64_t today, int cap) const {
     const auto day = parse_day(helix::json_util::safe_string(last_run_, run_key(run)));
     if (!day) {

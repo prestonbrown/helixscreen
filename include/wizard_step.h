@@ -2,6 +2,9 @@
 #pragma once
 
 #include "wizard_step_logic.h" // helix::WizardPresetPlan
+
+#include <string>
+
 struct _lv_obj_t;
 typedef struct _lv_obj_t lv_obj_t;
 namespace helix {
@@ -61,5 +64,8 @@ class Step {
 };
 
 const char* to_string(StepId); // for logs/debug
+/// to_string() in snake_case (touch_calibration ... calibration): the step's
+/// name in telemetry.
+std::string telemetry_key(StepId);
 
 } // namespace helix::wizard

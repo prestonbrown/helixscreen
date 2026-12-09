@@ -694,6 +694,22 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
                      user_enabled && !enabled_.load() ? " (inactive: mock printer)" : "");
     }
 
+    // A wizard run the last process left open was abandoned there. With
+    // telemetry off it waits for a later run that ends with an opt-in, unless
+    // setup is already done and no such run is coming.
+    const bool had_wizard_state = usage_history_->has_wizard_state();
+    usage_history_->wizard_abandon_open();
+    if (enabled_.load()) {
+        for (const auto& report : usage_history_->take_wizard_reports()) {
+            enqueue_event(build_wizard_run_event(report));
+        }
+    } else if (Config::get_instance()->get<bool>("/wizard_completed", false)) {
+        usage_history_->take_wizard_reports();
+    }
+    if (had_wizard_state) {
+        persist_usage_history();
+    }
+
     // Send what an unclean exit left unsent (respects opt-in)
     recover_accumulator();
 
@@ -1551,8 +1567,66 @@ std::chrono::steady_clock::time_point TelemetryManager::tracker_now() const {
     return manual_clock_ ? *manual_clock_ : std::chrono::steady_clock::now();
 }
 
+int64_t TelemetryManager::wall_now_sec() const {
+    return manual_wall_sec_ ? *manual_wall_sec_ : static_cast<int64_t>(std::time(nullptr));
+}
+
 int64_t TelemetryManager::today_day() const {
-    return manual_day_ ? *manual_day_ : helix::telemetry::utc_day(std::time(nullptr));
+    return manual_day_ ? *manual_day_
+                       : helix::telemetry::utc_day(static_cast<std::time_t>(wall_now_sec()));
+}
+
+void TelemetryManager::persist_usage_history() {
+    if (!usage_history_) {
+        return;
+    }
+    if (enabled_.load()) {
+        usage_history_->save();
+    } else if (usage_history_->has_wizard_state()) {
+        usage_history_->save();
+    } else {
+        usage_history_->erase();
+    }
+}
+
+void TelemetryManager::notify_wizard_step(const std::string& step, int order) {
+    if (shutting_down_.load() || !initialized_.load() || !usage_history_ ||
+        !is_telemetry_identifier(step)) {
+        return;
+    }
+    usage_history_->wizard_step(step, order, wall_now_sec());
+    persist_usage_history();
+}
+
+void TelemetryManager::notify_wizard_finished() {
+    if (shutting_down_.load() || !initialized_.load() || !usage_history_) {
+        return;
+    }
+    auto reports = usage_history_->wizard_finish(wall_now_sec());
+    if (!enabled_.load()) {
+        // Declined: nothing about this setup leaves the device or stays on it.
+        usage_history_->erase();
+        return;
+    }
+    for (const auto& report : reports) {
+        enqueue_event(build_wizard_run_event(report));
+    }
+    persist_usage_history();
+}
+
+nlohmann::json TelemetryManager::build_wizard_run_event(const nlohmann::json& report) const {
+    json event;
+    stamp_envelope(event);
+    event["event"] = "wizard_run";
+    event["device_id"] = get_hashed_device_id();
+    event["timestamp"] = get_timestamp();
+    for (const char* key :
+         {"furthest_step", "abandoned_step", "completed", "duration_sec", "attempt"}) {
+        if (const auto* v = helix::json_util::find_member(report, key)) {
+            event[key] = *v;
+        }
+    }
+    return event;
 }
 
 namespace {

@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "hv/json.hpp"
 
@@ -58,19 +59,25 @@ class UsageHistory {
     /// Whole days since @p run last ran, capped at @p cap; @p cap when it never ran.
     int days_since(TrackedRun run, int64_t today, int cap) const;
 
-    /// The wizard run in progress; an empty object when there is none.
-    const nlohmann::json& wizard() const {
-        return wizard_;
-    }
-    nlohmann::json& wizard() {
-        return wizard_;
-    }
+    /// A full setup wizard run showed @p step, the @p order-th step of the
+    /// wizard, at @p now_sec (Unix seconds). The first step of a run starts it.
+    void wizard_step(std::string_view step, int order, int64_t now_sec);
+    /// Ends the open run as finished and hands back every run waiting to be
+    /// reported, oldest first; they are forgotten here.
+    std::vector<nlohmann::json> wizard_finish(int64_t now_sec);
+    /// A run the last process left open ends as abandoned at the step it showed.
+    void wizard_abandon_open();
+    /// The abandoned runs waiting to be reported, oldest first; forgotten here.
+    std::vector<nlohmann::json> take_wizard_reports();
+    /// True while a wizard run is open or a finished one waits to be reported.
+    bool has_wizard_state() const;
 
   private:
     std::string path_;
     std::optional<int64_t> first_seen_;
     nlohmann::json first_use_ = nlohmann::json::object();
     nlohmann::json last_run_ = nlohmann::json::object();
+    /// {"attempts": n, "run": {...open run...}, "reports": [...]}
     nlohmann::json wizard_ = nlohmann::json::object();
 };
 

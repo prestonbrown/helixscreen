@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mapEventToDataPoints } from "../analytics";
-import { USAGE_ACTIONS, decodeRow, type EventRecord } from "../schema";
+import { USAGE_ACTIONS, WIZARD_STEPS, decodeRow, type EventRecord } from "../schema";
 
 const event: EventRecord = {
   event: "panel_usage",
@@ -104,5 +104,39 @@ describe("USAGE_ACTIONS", () => {
     const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(0);
     expect(USAGE_ACTIONS).toEqual(keys);
+  });
+});
+
+describe("WIZARD_STEPS", () => {
+  it("is the client's StepId list, in order, in snake_case", () => {
+    const header = readFileSync(
+      fileURLToPath(new URL("../../../../include/wizard_step.h", import.meta.url)),
+      "utf8",
+    );
+    const body = header.slice(header.indexOf("enum class StepId"), header.indexOf("};", header.indexOf("enum class StepId")));
+    const names = [...body.matchAll(/^\s*([A-Z]\w*)\b/gm)].map((m) =>
+      m[1].replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase(),
+    );
+    expect(names.length).toBe(16);
+    expect(WIZARD_STEPS).toEqual(names);
+  });
+});
+
+describe("wizard_run", () => {
+  it("writes the steps from the fixed list, an empty abandoned step for a finished run", () => {
+    const points = mapEventToDataPoints({
+      event: "wizard_run",
+      device_id: "dev1",
+      furthest_step: "connection",
+      abandoned_step: "",
+      completed: true,
+      duration_sec: 300,
+      attempt: 2,
+    });
+    expect(points).toHaveLength(1);
+    expect(points[0].blobs!.slice(3, 5)).toEqual(["connection", ""]);
+    expect(points[0].doubles!.slice(0, 3)).toEqual([300, 1, 2]);
+    const odd = mapEventToDataPoints({ event: "wizard_run", furthest_step: "My Step", abandoned_step: "wifi" });
+    expect(odd[0].blobs!.slice(3, 5)).toEqual(["unknown", "wifi"]);
   });
 });

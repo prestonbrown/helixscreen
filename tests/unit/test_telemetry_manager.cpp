@@ -57,6 +57,7 @@
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "version.h"
+#include "wizard_step.h"
 
 #include <algorithm>
 #include <cctype>
@@ -4158,4 +4159,109 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 
     TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 40);
     CHECK(outcome()["days_since_coach"] == 31);
+}
+
+// ============================================================================
+// Setup wizard funnel [telemetry][wizard_run]
+// ============================================================================
+
+namespace {
+
+/// Sets /wizard_completed for one test and puts the old value back.
+struct ScopedWizardCompleted {
+    explicit ScopedWizardCompleted(bool v)
+        : saved(helix::Config::get_instance()->get<bool>("/wizard_completed", false)) {
+        helix::Config::get_instance()->set<bool>("/wizard_completed", v);
+    }
+    ~ScopedWizardCompleted() {
+        helix::Config::get_instance()->set<bool>("/wizard_completed", saved);
+    }
+    bool saved;
+};
+
+} // namespace
+
+TEST_CASE("Wizard steps are named in telemetry in snake_case", "[telemetry][wizard_run]") {
+    using helix::wizard::StepId;
+    CHECK(helix::wizard::telemetry_key(StepId::TouchCalibration) == "touch_calibration");
+    CHECK(helix::wizard::telemetry_key(StepId::AmsIdentify) == "ams_identify");
+    CHECK(helix::wizard::telemetry_key(StepId::Wifi) == "wifi");
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run that opts in reports how far it got and how long it took",
+                 "[telemetry][wizard_run]") {
+    auto& tm = TelemetryManager::instance();
+    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+
+    at(1000);
+    tm.notify_wizard_step("touch_calibration", 0);
+    at(1030);
+    tm.notify_wizard_step("wifi", 4);
+    at(1060);
+    tm.notify_wizard_step("connection", 5);
+    // Back is no step further.
+    at(1070);
+    tm.notify_wizard_step("wifi", 4);
+    tm.set_enabled(true);
+    at(1300);
+    tm.notify_wizard_finished();
+
+    auto runs = queued_events(tm, "wizard_run");
+    REQUIRE(runs.size() == 1);
+    CHECK(runs[0]["furthest_step"] == "connection");
+    CHECK(runs[0]["abandoned_step"] == "");
+    CHECK(runs[0]["completed"] == true);
+    CHECK(runs[0]["duration_sec"] == 300);
+    CHECK(runs[0]["attempt"] == 1);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run abandoned before consent reports once a later run opts in",
+                 "[telemetry][wizard_run]") {
+    ScopedWizardCompleted not_done(false);
+    auto& tm = TelemetryManager::instance();
+    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+
+    at(100);
+    tm.notify_wizard_step("language", 1);
+    at(160);
+    tm.notify_wizard_step("wifi", 4);
+    // The app restarts mid-wizard.
+    tm.shutdown();
+    tm.init(temp_dir().string());
+    CHECK(queued_events(tm, "wizard_run").empty());
+
+    at(500);
+    tm.notify_wizard_step("language", 1);
+    tm.set_enabled(true);
+    at(600);
+    tm.notify_wizard_step("telemetry", 14);
+    at(700);
+    tm.notify_wizard_finished();
+
+    auto runs = queued_events(tm, "wizard_run");
+    REQUIRE(runs.size() == 2);
+    CHECK(runs[0]["completed"] == false);
+    CHECK(runs[0]["furthest_step"] == "wifi");
+    CHECK(runs[0]["abandoned_step"] == "wifi");
+    CHECK(runs[0]["duration_sec"] == 60);
+    CHECK(runs[0]["attempt"] == 1);
+    CHECK(runs[1]["completed"] == true);
+    CHECK(runs[1]["furthest_step"] == "telemetry");
+    CHECK(runs[1]["duration_sec"] == 200);
+    CHECK(runs[1]["attempt"] == 2);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run that ends without opting in leaves nothing behind",
+                 "[telemetry][wizard_run]") {
+    auto& tm = TelemetryManager::instance();
+    const auto file = temp_dir() / helix::telemetry::kUsageHistoryFile;
+    tm.notify_wizard_step("language", 1);
+    REQUIRE(std::filesystem::exists(file));
+    tm.notify_wizard_finished();
+    CHECK_FALSE(std::filesystem::exists(file));
+    tm.set_enabled(true);
+    CHECK(queued_events(tm, "wizard_run").empty());
 }

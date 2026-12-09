@@ -760,6 +760,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 |-------|-------------|------------|
 | `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this process, else the last run's, kept in `/display/gl_identity`, with `gl_identity_prior_run`: true), host.board_model, host.soc, host.gpu_driver |
 | `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used, cancelled_first_layer (double10: 2 yes, 1 no, 0 unknown), days_since_coach / days_since_pa_tower / days_since_calibration (doubles 11-13, days + 1, capped at 31) |
+| `wizard_run` | Setup wizard finished (sent only after opt-in) | furthest_step (blob4) and abandoned_step (blob5) from WIZARD_STEPS, duration_sec (double1), completed (double2), attempt (double3); abandonment comes only from devices that later opted in |
 | `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth, crash_frame (first in-binary frame's offset from load_base, "" when none) |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
