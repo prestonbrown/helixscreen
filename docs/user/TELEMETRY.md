@@ -195,7 +195,7 @@ Each report covers only the time since the previous one, not a running total, so
 | `touch_misses` | Taps that landed on nothing tappable, by screen size class, display scale setting and how far the nearest button was (under 8, 8 to 24, 24 to 48 or over 48 display units, or none on screen). No touch positions are sent | `{"medium:auto:8-24": 3}` |
 | `overlay_bounces`, `modal_bounces` | How many times each pop-up screen or dialog was closed within 3 seconds of opening, by the back button, a tap outside it or the Escape key. A close the app makes itself, or a button choice in a dialog, is not counted | `{"camera_fullscreen": 1}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
-| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature | `{"coach_run_started": 12}` |
+| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature, and again after you clear telemetry data | `{"coach_run_started": 12}` |
 
 Screens, dialogs and widgets are recorded by HelixScreen's own internal names; a plugin's screens, dialogs and widgets are all recorded as `plugin_overlay`, `plugin_dialog` and `plugin_widget`. Feature use is a count against a fixed list built into HelixScreen. No file names, macro names, G-code, object names, spool details, typed text or settings values are recorded.
 
