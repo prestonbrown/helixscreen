@@ -202,12 +202,16 @@ describe('usageDigest', () => {
 })
 
 describe('firstUseReport', () => {
-  const row = (device_id: string, stored_days: number, action = 'coach_run_started') => ({ device_id, action, stored_days });
+  const row = (device_id: string, stored_days: number, action = 'coach_run_started', reported_at = '2026-12-01 00:00:00') => ({ device_id, action, stored_days, reported_at });
 
-  it('counts a device once, at its smallest first use', () => {
-    // Stored values are days + 1: 4 and 8 are days 3 and 7.
-    const [f] = firstUseReport({ data: [row('a', 4), row('a', 8)] }).features;
-    expect(f).toMatchObject({ key: 'coach_run_started', devices: 1, median: 3, p25: 3, p75: 3 });
+  it('counts a device once, at its earliest report', () => {
+    // Stored values are days + 1: 21 is day 20. The later report of day 0 follows a Clear All Data.
+    const later = row('a', 1, 'coach_run_started', '2026-12-05 00:00:00');
+    const earlier = row('a', 21, 'coach_run_started', '2026-12-02 00:00:00');
+    for (const data of [[later, earlier], [earlier, later]]) {
+      const [f] = firstUseReport({ data }).features;
+      expect(f).toMatchObject({ key: 'coach_run_started', devices: 1, median: 20, p25: 20, p75: 20 });
+    }
   });
 
   it('takes the median and quartiles over devices, interpolating between neighbors', () => {

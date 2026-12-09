@@ -1084,14 +1084,14 @@ export function usageReachQueries(days: number, filters?: FilterParams): string[
 }
 
 /**
- * One row per device and feature: the smallest first-use day it reported, as stored (days + 1).
- * A device repeats a feature's first use after Clear All Events, so the smallest value is the
- * real one. Analytics Engine refuses a subquery inside a subquery, so the median and spread
- * are taken in the worker (`usage.ts#firstUseReport`).
+ * One row per device and feature: the first-use day of its earliest report, as stored (days + 1).
+ * Clear All Data restarts a device's day count, so a later report measures from the wrong start.
+ * Analytics Engine refuses a subquery inside a subquery, so the median and spread are taken in
+ * the worker (`usage.ts#firstUseReport`).
  */
 export function firstUseQuery(days: number, filters?: FilterParams): string {
   const src = deltaSource("feature_action", ["action"], days, filters);
-  return `SELECT device_id, action, min(first_use_days) as stored_days FROM (${src}) WHERE action != '' AND first_use_days > 0 GROUP BY device_id, action`;
+  return `SELECT device_id, action, argMin(first_use_days, written_at) as stored_days, min(written_at) as reported_at FROM (${src}) WHERE action != '' AND first_use_days > 0 GROUP BY device_id, action`;
 }
 
 /** Dialog opens and the devices that opened each. */
