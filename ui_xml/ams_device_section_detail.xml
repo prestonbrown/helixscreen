@@ -4,6 +4,10 @@
 <!-- AMS Device Section Detail Overlay Panel -->
 <!-- Shows detailed controls for a specific device section (e.g., Speed Settings, Calibration) -->
 <component>
+  <api>
+    <!-- Where the section's controls go (overlay_panel's own "actions" slot is the header's). -->
+    <slot name="section_actions" target="section_actions_container"/>
+  </api>
   <view name="ams_device_section_detail"
         extends="overlay_panel" z_offset_save_subject="" title="Section Detail" title_tag="Device Section"
         title_subject="ams_device_section_title" bg_color="#screen_bg">

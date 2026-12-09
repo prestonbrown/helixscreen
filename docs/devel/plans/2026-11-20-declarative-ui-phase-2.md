@@ -40,7 +40,7 @@ then `docs/devel/LVGL9_XML_GUIDE.md` and `.claude/rules/declarative-ui.md` updat
 | S7 | `components/context_menu_card.xml` | `subheader` | 3 menus hide the divider and redraw it to fit content above it | content goes in `subheader` |
 | S8 (done) | `setting_detail_panel.xml`, `setting_macro_card.xml` | `controls` | `setting_detail_panel` declares `controls`; the LED overlay's detail panels are static XML and C++ only creates `setting_macro_card` instances | part of conversion #1 |
 | S9 (done) | `info_qr_modal`, `screws_tilt_share_modal`, `crash_report_modal` | `qr` | each modal places a `qr_frame` that declares the `qr` slot; `helix::ui::create_qr_code` (`src/ui/components/ui_qr_code.cpp`) asks `lv_xml_component_get_slot()` | one QR modal frame |
-| S10 | `ams_device_section_detail.xml` | `actions` | `ui_cfs_device_flows.cpp`, `ui_indx_device_flows.cpp` create into `section_actions_container` | `get_slot` |
+| S10 (done) | `ams_device_section_detail.xml` | `section_actions` (target `section_actions_container`; `actions` is the header's) | `ui_ams_device_section_detail_overlay.cpp` asks `lv_xml_component_get_slot()`; the CFS and INDX flows attach to the overlay's container through `attach_status` | `get_slot` |
 | S11 | home tile chrome (`panel_widget_fan`, `_thermistor`, `_humidity`, `_led`, `_network`, ...) | `icon`, `reading`, `caption` | 17 files repeat `styles.tile_column`/`tile_row` + `bind_tile_rung` | one `tile` component |
 | S12 (done) | `ui_carousel` (C++ widget) | default (pages) | pages only through `ui_carousel_add_item` (temp stack, fan stack, power device widgets) | E3: power device and temp stack pages are XML children; fan stack stays (a page per discovered fan is a data list) |
 

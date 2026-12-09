@@ -26,6 +26,7 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "display_numbering.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "tool_state.h"
@@ -78,8 +79,10 @@ lv_obj_t* AmsDeviceSectionDetailOverlay::create(lv_obj_t* parent) {
     }
 
     // The dynamic actions container
-    actions_container_ =
-        helix::ui::find_required(overlay_root_, "section_actions_container", get_name());
+    actions_container_ = lv_xml_component_get_slot(overlay_root_, "section_actions");
+    if (!actions_container_) {
+        spdlog::error("[{}] no section_actions slot", get_name());
+    }
     return overlay_root_;
 }
 
