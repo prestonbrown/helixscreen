@@ -7,6 +7,10 @@
   "app_platform": "<build>",
   "app_version": "<build>",
   "boot_id": "<boot_id>",
+  "camera_streams": {
+    "ustreamer:fps_5_10": 1,
+    "ustreamer:starts": 1
+  },
   "device_id": "<device_id>",
   "disabled_taps": {
     "fan_control_overlay:back_button": 1

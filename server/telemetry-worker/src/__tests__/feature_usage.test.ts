@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { mapEventToDataPoints } from "../analytics";
 import {
   ALERT_IDS,
+  CAMERA_SERVICES,
+  hasCol,
   MISS_BUCKETS,
   UI_BREAKPOINTS,
   USAGE_ACTIONS,
@@ -46,6 +48,13 @@ const event: EventRecord = {
     "update_available:dismissed": 2,
     "spaghetti_detected:shown": 1,
     "my_macro:shown": 1,
+  },
+  camera_streams: {
+    "ustreamer:starts": 3,
+    "ustreamer:start_failures": 1,
+    "ustreamer:fps_10_20": 2,
+    "ustreamer:fallback_sec": 40,
+    "my-cam:starts": 1,
   },
   touch_misses: { "medium:auto:8-24": 5, "huge:999:7cm": 1, "medium:auto": 1 },
   feature_actions: { coach_run_started: 1, "my_file.gcode": 4 },
@@ -120,6 +129,39 @@ describe("panel_usage alert outcomes", () => {
     const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(0);
     expect(ALERT_IDS).toEqual(keys);
+  });
+});
+
+describe("panel_usage camera streams", () => {
+  it("writes one row per service, a service off the list as unknown", () => {
+    expect(
+      rows("camera_stream").map((r) => [r.service, r.starts, r.start_failures, r.fps_10_20, r.fallback_sec]),
+    ).toEqual([
+      ["ustreamer", 3, 1, 2, 40],
+      ["unknown", 1, 0, 0, 0],
+    ]);
+  });
+
+  it("CAMERA_SERVICES is the client's service table, plus other", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("../../../../src/api/webcam_service_health.cpp", import.meta.url)),
+      "utf8",
+    );
+    const table = source.slice(source.indexOf("kServiceUnits{{"), source.indexOf("}};"));
+    const keys = [...table.matchAll(/\{"([a-z0-9]+)", \{/g)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(CAMERA_SERVICES).toEqual([...keys, "other"]);
+  });
+
+  it("has a column for every field the client reports", () => {
+    const header = readFileSync(
+      fileURLToPath(new URL("../../../../include/system/camera_stream_telemetry.h", import.meta.url)),
+      "utf8",
+    );
+    const list = header.slice(header.indexOf("kFieldKeys[]"), header.indexOf("};", header.indexOf("kFieldKeys[]")));
+    const fields = [...list.matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+    expect(fields.length).toBe(8);
+    for (const field of fields) expect(hasCol("camera_stream", field)).toBe(true);
   });
 });
 

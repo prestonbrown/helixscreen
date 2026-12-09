@@ -5,6 +5,8 @@
 #if HELIX_HAS_CAMERA
 
 #include "core/http_executor.h"
+#include "system/telemetry_manager.h"
+#include "webcam_service_health.h"
 
 #include <spdlog/spdlog.h>
 
@@ -118,16 +120,19 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
     // stream whose thread outlives stop() (see was_detached()) must never reach
     // a destroyed view. The token drops anything queued after stop().
     auto token = stream_lifetime_.token();
+    probe_ = std::make_shared<camera_telemetry::SessionProbe>(camera_telemetry::Clock::now());
     stream_->start(
         feed_.stream_url, feed_.snapshot_url,
-        [token, on_frame = std::move(on_frame)](lv_draw_buf_t* frame) {
+        [token, probe = probe_, on_frame = std::move(on_frame)](lv_draw_buf_t* frame) {
+            probe->frame(camera_telemetry::Clock::now());
             token.defer("CameraView::frame", [on_frame, frame]() {
                 if (on_frame) {
                     on_frame(frame);
                 }
             });
         },
-        [token, on_status = std::move(on_status)](const char* msg) {
+        [token, probe = probe_, on_status = std::move(on_status)](const char* msg) {
+            probe->error();
             std::string status(msg);
             token.defer("CameraView::status", [on_status, status]() {
                 if (on_status) {
@@ -146,6 +151,8 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         return;
     }
 
+    report_session();
+
     // Queued frame deferrals become no-ops before their buffers are freed.
     stream_lifetime_.invalidate();
 
@@ -163,6 +170,18 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
 
     reap_off_main_thread(std::move(stream_));
     spdlog::debug("[CameraView] Stream stopped");
+}
+
+void CameraView::report_session() {
+    if (!probe_) {
+        return;
+    }
+    const auto summary = camera_telemetry::summarize(*probe_, camera_telemetry::Clock::now(),
+                                                     stream_->snapshot_fallback_since());
+    probe_.reset();
+    const std::string service = webcam::known_service(feed_.service);
+    TelemetryManager::instance().notify_camera_session(service.empty() ? "other" : service,
+                                                       summary);
 }
 
 void CameraView::on_preempted(std::function<void()> handler) {

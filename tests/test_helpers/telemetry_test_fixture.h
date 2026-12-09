@@ -187,6 +187,9 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     tm.notify_tap();
     tm.notify_disabled_tap("back_button");
     tm.notify_touch_miss("medium:auto:8-24");
+    helix::camera_telemetry::Summary camera;
+    camera.fps_bucket = 2;
+    tm.notify_camera_session("ustreamer", camera);
     helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Shown);
     helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Acted);
     tm.notify_overlay_closed("fan_control_overlay", true);

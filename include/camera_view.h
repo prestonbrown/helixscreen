@@ -10,6 +10,7 @@
 #include "display_sleep_listener.h"
 #include "json_fwd.h"
 #include "moonraker_types.h"
+#include "system/camera_stream_telemetry.h"
 
 #include <atomic>
 #include <functional>
@@ -120,7 +121,13 @@ class CameraView {
     /// Streams leaked because their thread was detached.
     static std::atomic<int> leaked_streams_;
 
+    /// Hands the running session's summary to telemetry.
+    void report_session();
+
     std::unique_ptr<CameraStream> stream_;
+    /// The running session as its stream callbacks see it, shared with them so
+    /// a stream thread that outlives stop() never reaches a freed probe.
+    std::shared_ptr<camera_telemetry::SessionProbe> probe_;
     WebcamInfo feed_;
     int target_fps_ = 15;
 

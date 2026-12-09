@@ -63,6 +63,7 @@
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
 #include "subject_managed_panel.h"
+#include "system/camera_stream_telemetry.h"
 #include "system/telemetry_outcomes.h"
 
 #include <array>
@@ -623,6 +624,10 @@ class TelemetryManager {
     /// A tap on nothing tappable: @p key is "<breakpoint>:<scale>:<distance
     /// bucket>" from tap_audit. Main thread only.
     void notify_touch_miss(const std::string& key);
+    /// A camera view session on a stream from @p service (a known webcam
+    /// service name, or "other") ended. Main thread only.
+    void notify_camera_session(const std::string& service,
+                               const helix::camera_telemetry::Summary& summary);
 
     /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
     /// the @p order-th step. Kept on the device even while telemetry is off, so
@@ -1682,6 +1687,8 @@ class TelemetryManager {
     std::unordered_map<std::string, int> modal_bounces_;
     std::unordered_map<std::string, int> disabled_taps_;
     std::unordered_map<std::string, int> touch_misses_;
+    /// "<service>:<field>" (camera_telemetry::kFieldKeys) to its count or seconds.
+    std::unordered_map<std::string, int> camera_streams_;
     int tap_count_ = 0;
     /// Counts a bounce of @p key into @p bounces when @p opened_at says it
     /// opened within kBounceTime; forgets the open either way.

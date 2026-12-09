@@ -53,6 +53,7 @@
 #include "screensaver_registry.h"
 #include "sensor_manager.h"
 #include "system/alert_outcomes.h"
+#include "system/camera_stream_telemetry.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
 #include "system/device_identity.h"
@@ -133,7 +134,8 @@ constexpr const char* kDeltaSummedMaps[] = {
     "panel_active_sec",       "overlay_time_sec",    "modal_opens",         "feature_actions",
     "feature_first_use_days", "overlay_bounces",     "modal_bounces",       "saver_shown_sec",
     "saver_starts",           "saver_woke_by_touch", "saver_stopped_other", "saver_too_heavy",
-    "saver_settled_levels",   "disabled_taps",       "touch_misses",        "alert_outcomes"};
+    "saver_settled_levels",   "disabled_taps",       "touch_misses",        "alert_outcomes",
+    "camera_streams"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
     "panel_time_sec",   "panel_visits", "widget_interactions", "overlay_visits", "panel_active_sec",
@@ -269,6 +271,15 @@ bool is_touch_miss_key(const std::string& key) {
                                    [&](const char* b) { return parts[2] == b; });
 }
 
+/// "<service>:<field>": a plain identifier and a field from camera_telemetry::kFieldKeys.
+bool is_camera_stream_key(const std::string& key) {
+    const auto parts = split_key(key, 2);
+    return !parts.empty() && is_telemetry_identifier(parts[0], kMaxScreenIdLen) &&
+           std::any_of(std::begin(helix::camera_telemetry::kFieldKeys),
+                       std::end(helix::camera_telemetry::kFieldKeys),
+                       [&](const char* f) { return parts[1] == f; });
+}
+
 /// The id a home widget is reported under. A plugin's widget is "plugin_widget"
 /// (its id is the plugin author's text); an id no built-in widget has is "other".
 std::string home_widget_key(const std::string& base_id) {
@@ -282,7 +293,6 @@ std::string home_widget_key(const std::string& base_id) {
     return screen_key(base_id);
 }
 
-/// The unreported feature-use counts, nonzero ones only.
 /// The unreported alert outcome counts, nonzero ones only, keyed "<alert>:<outcome>".
 json alert_outcomes_json() {
     json out = json::object();
@@ -299,6 +309,7 @@ json alert_outcomes_json() {
     return out;
 }
 
+/// The unreported feature-use counts, nonzero ones only.
 json feature_actions_json() {
     json out = json::object();
     for (size_t i = 0; i < helix::usage::kActionCount; ++i) {
@@ -343,6 +354,7 @@ void sanitize_panel_usage(json& payload) {
     }
     keep_valid_keys(payload, "disabled_taps", is_disabled_tap_key);
     keep_valid_keys(payload, "touch_misses", is_touch_miss_key);
+    keep_valid_keys(payload, "camera_streams", is_camera_stream_key);
     keep_valid_keys(payload, "alert_outcomes",
                     [](const std::string& k) { return helix::alerts::parse_key(k).has_value(); });
 }
@@ -695,6 +707,7 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     modal_bounces_.clear();
     disabled_taps_.clear();
     touch_misses_.clear();
+    camera_streams_.clear();
     tap_count_ = 0;
     for (auto& counter : helix::usage::counters()) {
         counter.store(0, std::memory_order_relaxed);
@@ -1089,6 +1102,24 @@ void TelemetryManager::notify_touch_miss(const std::string& key) {
     }
 }
 
+void TelemetryManager::notify_camera_session(const std::string& service,
+                                             const helix::camera_telemetry::Summary& summary) {
+    if (!enabled_.load() || !initialized_.load()) {
+        return;
+    }
+    const std::string prefix = screen_key(service) + ":";
+    camera_streams_[prefix + "starts"]++;
+    if (summary.failed) {
+        camera_streams_[prefix + "start_failures"]++;
+    }
+    if (summary.fps_bucket) {
+        camera_streams_[prefix + helix::camera_telemetry::kFpsBucketKeys[*summary.fps_bucket]]++;
+    }
+    if (summary.fallback_sec > 0) {
+        camera_streams_[prefix + "fallback_sec"] += static_cast<int>(summary.fallback_sec);
+    }
+}
+
 void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
     note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
 }
@@ -1179,6 +1210,7 @@ TelemetryManager::panel_usage_delta(std::chrono::steady_clock::time_point now) c
     delta["modal_bounces"] = json(modal_bounces_);
     delta["disabled_taps"] = json(disabled_taps_);
     delta["touch_misses"] = json(touch_misses_);
+    delta["camera_streams"] = json(camera_streams_);
     delta["tap_count"] = tap_count_;
     delta["feature_actions"] = feature_actions_json();
     delta["alert_outcomes"] = alert_outcomes_json();
@@ -1205,6 +1237,7 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
     modal_bounces_.clear();
     disabled_taps_.clear();
     touch_misses_.clear();
+    camera_streams_.clear();
     tap_count_ = 0;
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {

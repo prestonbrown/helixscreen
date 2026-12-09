@@ -97,6 +97,21 @@ function keyedItems(map: unknown, parts: string[]): Array<EventRecord | undefine
   });
 }
 
+/**
+ * One item per distinct first key part of a count map keyed "<id>:<field>",
+ * with each field's count under its own name and the id under @p idKey.
+ */
+function pivotItems(map: unknown, idKey: string): EventRecord[] {
+  const byId = new Map<string, EventRecord>();
+  for (const item of keyedItems(map, ["id", "field"])) {
+    const id = String(item?.id);
+    const row = byId.get(id) ?? { [idKey]: id };
+    row[String(item?.field)] = item?.count;
+    byId.set(id, row);
+  }
+  return [...byId.values()];
+}
+
 /** The panels named by either of panel_usage's per-panel maps. */
 function panelNames(event: EventRecord): Set<string> {
   const timeMap = (event.panel_time_sec ?? {}) as Record<string, unknown>;
@@ -169,17 +184,13 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
       if (panelNames(event).size === 0) return [];
       return keyedItems(event.touch_misses, ["breakpoint", "ui_scale", "distance_bucket"]);
 
-    case "alert_outcome": {
+    case "alert_outcome":
       if (panelNames(event).size === 0) return [];
-      const byAlert = new Map<string, EventRecord>();
-      for (const item of keyedItems(event.alert_outcomes, ["alert_id", "outcome"])) {
-        const id = String(item?.alert_id);
-        const row = byAlert.get(id) ?? { alert_id: id };
-        row[String(item?.outcome)] = item?.count;
-        byAlert.set(id, row);
-      }
-      return [...byAlert.values()];
-    }
+      return pivotItems(event.alert_outcomes, "alert_id");
+
+    case "camera_stream":
+      if (panelNames(event).size === 0) return [];
+      return pivotItems(event.camera_streams, "service");
 
     case "feature_action": {
       if (panelNames(event).size === 0) return [];

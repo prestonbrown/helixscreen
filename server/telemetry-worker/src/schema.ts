@@ -96,6 +96,20 @@ export const ALERT_IDS = [
   "chamber_stall",
 ];
 
+/** Webcam services the client names (kServiceUnits, src/api/webcam_service_health.cpp), plus "other". */
+export const CAMERA_SERVICES = [
+  "mjpegstreamer",
+  "mjpegstreameradaptive",
+  "ustreamer",
+  "camerastreamer",
+  "uv4lmjpeg",
+  "webrtccamerastreamer",
+  "webrtcgo2rtc",
+  "webrtcmediamtx",
+  "hlsstream",
+  "other",
+];
+
 /** helix::UiBreakpoint names in order (kBreakpointNames, include/core/breakpoint.h). */
 export const UI_BREAKPOINTS = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"];
 /** Distance ranges a touch miss is reported under (kMissBuckets, include/system/tap_telemetry_keys.h). */
@@ -892,6 +906,26 @@ const KINDS: PointKind[] = [
     dbl(5, "dismissed", fromItem("dismissed", "alert_outcomes.*")),
   ]),
 
+  // One point per webcam service a camera view streamed from in the window.
+  kind("camera_stream", [
+    device,
+    ...versionPlatform,
+    blob(4, "service", allowlisted(fromItem("service", "camera_streams.*"), CAMERA_SERVICES)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "starts", fromItem("starts", "camera_streams.*")),
+    // No first frame within 10 s, or an error before one.
+    dbl(3, "start_failures", fromItem("start_failures", "camera_streams.*")),
+    // Sessions by frame rate reached; a session under 2 s past its first frame has none.
+    dbl(4, "fps_lt1", fromItem("fps_lt1", "camera_streams.*")),
+    dbl(5, "fps_1_5", fromItem("fps_1_5", "camera_streams.*")),
+    dbl(6, "fps_5_10", fromItem("fps_5_10", "camera_streams.*")),
+    dbl(7, "fps_10_20", fromItem("fps_10_20", "camera_streams.*")),
+    dbl(8, "fps_20_plus", fromItem("fps_20_plus", "camera_streams.*")),
+    dbl(11, "fallback_sec", fromItem("fallback_sec", "camera_streams.*")),
+  ]),
+
   // One point per feature action used in the window; the key comes from a fixed list.
   kind("feature_action", [
     device,
@@ -1071,6 +1105,7 @@ export const EVENT_FANOUT: Record<string, string[]> = {
     "disabled_tap",
     "touch_miss",
     "alert_outcome",
+    "camera_stream",
   ],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],
