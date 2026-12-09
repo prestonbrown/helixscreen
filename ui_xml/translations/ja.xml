@@ -6447,7 +6447,7 @@
   <translation tag="Z Range" ja="Z 範囲"/>
   <translation tag="Z Tilt Adjust..." ja="Zチルト調整中..."/>
   <translation tag="Z axis" ja="Z軸"/>
-  <translation tag="Z can&apos;t jog below 0mm" ja="Z軸は0mm未満にジョグできません"/>
+  <translation tag="Z can&apos;t jog below 0mm" ja="Z軸は0mmより下にジョグできません"/>
   <translation tag="Z homed before X and Y" ja="XとYより先にZをホーミングしました"/>
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." ja="Z はベッド上の安全な位置でホーミングするため、先に X と Y をホーミングする必要があります。"/>
   <translation tag="Z homing was asked for before X and Y were homed." ja="XとYのホーミング前にZのホーミングが要求されました。"/>
