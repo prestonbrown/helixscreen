@@ -4,6 +4,7 @@ import { alertEmail, weeklyEmail } from '../loop/email'
 import type { Finding } from '../loop/findings'
 import type { WeeklyReport } from '../loop/report'
 import type { HealthPayload } from '../health'
+import { releaseVerdict, type ReleaseSample } from '../release_verdict'
 
 const URL = 'https://dash.test/'
 const WEEK = '2026-W42'
@@ -37,7 +38,7 @@ function health(): HealthPayload {
       { category: 'klippy', code: 'steady_code', cur: 5, prev: 5, devices: 2, status: 'steady' },
     ],
     crash_clusters: [{ signal: 'SIGSEGV', fault_code: 'SEGV_MAPERR', version: '1.0.4', board: 'rpi4', cur: 9, prev: 0, devices: 4 }],
-    data_health: [{ kind: 'session', latest: 10, median: 100, low: true }],
+    data_health: [{ kind: 'session', latest: 10, previous: 10, median: 100, low: true }],
     not_applicable: { crashes: null, errors: null, prints: null, updates: null },
   }
 }
@@ -101,6 +102,163 @@ describe('weeklyEmail', () => {
   it('carries no 64-hex string', () => {
     expect(mail.html).not.toMatch(HEX64)
     expect(mail.text).not.toMatch(HEX64)
+  })
+})
+
+describe('weeklyEmail release and crash context', () => {
+  const sample = (crashing: number): ReleaseSample => ({
+    session_devices: 200, crash_devices: crashing, sessions: 2000, crashes: 4,
+    update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
+  })
+  const base = report()
+  const small = { version: '1.0.3', cur: { ...base.health.releases[0].cur, devices: 7 }, prev: base.health.releases[0].prev }
+  const tiny = { version: '0.99.1', cur: { ...base.health.releases[0].cur, devices: 2 }, prev: base.health.releases[0].prev }
+  const carried = { ...base.health.crash_clusters[0], version: '1.0.3', devices: 2 }
+  const framed = { ...base.health.crash_clusters[0], version: '1.0.5', frame: '0x88f4', devices: 1 }
+  const mail = weeklyEmail(
+    {
+      ...base,
+      health: { ...base.health, releases: [...base.health.releases, small, tiny], crash_clusters: [...base.health.crash_clusters, carried, framed] },
+      releases: [{ version: '1.0.4', baseline: '1.0.3', age_days: 7, windows: [], a: sample(12), b: sample(3), verdict: releaseVerdict(sample(12), sample(3)) }],
+    },
+    URL,
+  )
+
+  it('opens on the newest release against the one before it, with its verdict and the metrics behind it', () => {
+    const line = mail.text.indexOf('Newest release: 1.0.4 at day 7 against 1.0.3: REGRESSED: crash-free devices')
+    expect(line).toBeGreaterThan(-1)
+    expect(line).toBeLessThan(mail.text.indexOf('Releases, week over week'))
+    expect(mail.text).toContain('Findings that alerted: 4')
+    expect(mail.html).toContain('200 vs 200')
+  })
+
+  it('folds versions under the device floor into one row', () => {
+    expect(mail.text).toContain('2 other versions, Devices 9')
+    expect(mail.text).not.toContain('- 1.0.3, Devices')
+  })
+
+  it('names the other versions a crash also shows on', () => {
+    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3, 1.0.5')
+  })
+
+  it('names a crash by its frame when the client reported one', () => {
+    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR at 0x88f4, Version 1.0.5')
+  })
+
+  it('says there is no comparison in a report stored before comparisons existed', () => {
+    expect(weeklyEmail(base, URL).text).toContain('Newest release: no comparison')
+  })
+})
+
+describe('weeklyEmail usage digest', () => {
+  const usage = {
+    days: 7,
+    eligible: 212,
+    idle_share: 0.62,
+    top_screens: [{ screen: 'print_status', share: 0.167 }, { screen: 'home', share: 0.107 }],
+    top_features: [{ key: 'pa_tower_started', label: 'Pressure advance tower', devices: 40, reach: 0.2, prev_reach: 0.15 }],
+    movers: {
+      up: [{ key: 'pa_tower_started', label: 'Pressure advance tower', reach: 0.2, prev_reach: 0.15 }],
+      down: [{ key: 'timelapse_played', label: 'Timelapse played', reach: 0, prev_reach: 0.08 }],
+    },
+    funnels: [{ label: 'First-Layer Coach', starts: 48, completion: 0.354 }, { label: 'Job queue', starts: 0, completion: null }],
+  }
+  const mail = weeklyEmail({ ...report(), usage }, URL)
+  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
+
+  it('puts the usage sections after the headline and before the releases', () => {
+    const at = (s: string) => mail.text.indexOf(s)
+    expect(at('This week')).toBeLessThan(at('Where time went, last 7 days'))
+    expect(at('Funnels, last 7 days')).toBeLessThan(at('Releases, week over week'))
+  })
+
+  it('reads as the maintainer gets it', () => {
+    expect(section('Where time went')).toMatchInlineSnapshot(`
+      "Where time went, last 7 days
+      ----------------------------
+      - Devices counting features: 212
+      - Idle: 62.0% of reported time
+      - print_status: 16.7%
+      - home: 10.7%"
+    `)
+    expect(section('Features most used')).toMatchInlineSnapshot(`
+      "Features most used, last 7 days
+      -------------------------------
+      - Pressure advance tower, Devices 40, Reach 20.0% (+5.0 pt)"
+    `)
+    expect(section('Reach moved up')).toMatchInlineSnapshot(`
+      "Reach moved up, against the 7 days before
+      -----------------------------------------
+      - Pressure advance tower, Reach 20.0% (+5.0 pt)"
+    `)
+    expect(section('Reach moved down')).toMatchInlineSnapshot(`
+      "Reach moved down, against the 7 days before
+      -------------------------------------------
+      - Timelapse played, Reach 0.0% (-8.0 pt)"
+    `)
+    expect(section('Funnels')).toMatchInlineSnapshot(`
+      "Funnels, last 7 days
+      --------------------
+      - First-Layer Coach, Started 48, Finished 35.4%
+      - Job queue, Started 0, Finished n/a"
+    `)
+  })
+
+  it('leaves the usage sections out of a report stored without a digest', () => {
+    expect(weeklyEmail(report(), URL).text).not.toContain('Where time went')
+  })
+})
+
+describe('weeklyEmail friction digest', () => {
+  const friction = {
+    days: 7,
+    disabled_taps: [{ key: 'controls:btn_home_all', taps: 30.4, devices: 4 }, { key: 'other:other', taps: 2, devices: 1 }],
+    touch_misses: { misses: 50, rate: 0.05 },
+    bounces: [{ name: 'camera_fullscreen', kind: 'overlay' as const, opens: 40, rate: 0.25 }],
+    wizard: { runs: 20, completion: 0.65, top_abandoned: { step: 'connection', runs: 5 } },
+    first_layer: { prints: 200, rate: 0.1, recent_rate: 0.04, other_rate: 0.12 },
+    alerts: [{ alert_id: 'door_open_before_print', shown: 10, acted_share: 0.2 }],
+    camera: { starts: 40, failure_rate: 0.2, worst: { service: 'webrtcgo2rtc', starts: 20, failure_rate: 0.5 } },
+  }
+  const mail = weeklyEmail({ ...report(), friction }, URL)
+  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
+
+  it('reads as the maintainer gets it', () => {
+    expect(section('Friction, last 7 days')).toMatchInlineSnapshot(`
+      "Friction, last 7 days
+      ---------------------
+      - Taps on nothing: 50 (5.0% of taps)
+      - Setup wizard: 20 runs, 65.0% finished; most left at connection (5)
+      - First-layer cancels: 10.0% of 200 prints; 4.0% after a calibration run in the last 7 days, 12.0% otherwise
+      - Camera: 40 stream starts, 20.0% showed no picture; worst webrtcgo2rtc at 50.0% of 20"
+    `)
+    expect(section('Greyed-out controls tapped')).toMatchInlineSnapshot(`
+      "Greyed-out controls tapped, last 7 days
+      ---------------------------------------
+      - controls:btn_home_all, Taps 30, Devices 4
+      - other:other, Taps 2, Devices 1"
+    `)
+    expect(section('Closed within 3 seconds')).toMatchInlineSnapshot(`
+      "Closed within 3 seconds of opening, last 7 days
+      -----------------------------------------------
+      - camera_fullscreen, Kind overlay, Opens 40, Closed at once 25.0%"
+    `)
+    expect(section('System alerts')).toMatchInlineSnapshot(`
+      "System alerts, last 7 days
+      --------------------------
+      - door_open_before_print, Shown 10, Acted on 20.0%"
+    `)
+  })
+
+  it('puts friction after usage and before the releases', () => {
+    const both = weeklyEmail({ ...report(), friction, usage: { days: 7, eligible: 1, idle_share: 0, top_screens: [], top_features: [], movers: { up: [], down: [] }, funnels: [] } }, URL).text
+    expect(both.indexOf('Funnels, last 7 days')).toBeLessThan(both.indexOf('Friction, last 7 days'))
+    expect(both.indexOf('System alerts')).toBeLessThan(both.indexOf('Releases, week over week'))
+  })
+
+  it('says why a report has no friction, and shows nothing for a setup without it', () => {
+    expect(weeklyEmail({ ...report(), friction_skipped: 'left out: why' }, URL).text).toContain('Friction left out: why.')
+    expect(weeklyEmail(report(), URL).text).not.toContain('Friction')
   })
 })
 

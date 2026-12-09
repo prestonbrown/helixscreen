@@ -41,6 +41,10 @@ struct IdleInputs {
     /// A job took the machine this tick (the lifecycle left a state without a job). Wakes a
     /// sleeping or dimmed display whatever sleep-while-printing says.
     bool print_started = false;
+    /// HELIX_SCREENSAVER_NOW asked for a saver that has not started yet. It starts from an
+    /// awake display at the first tick past the activity window, whatever the timeouts say, so
+    /// startup's own activity cannot wake it the tick after.
+    bool saver_forced = false;
 };
 
 struct IdleDecision {
@@ -87,6 +91,9 @@ inline IdleDecision decide_idle(const IdleInputs& in) {
         return {IdleAction::None, sleep_held};
     }
 
+    if (in.saver_forced) {
+        return {activity ? IdleAction::None : IdleAction::StartSaver};
+    }
     if (in.inhibit_entry) {
         return {IdleAction::None};
     }
@@ -168,6 +175,29 @@ inline const char* sleep_mechanism_name(SleepMechanism m) {
         break;
     }
     return "software overlay";
+}
+
+/**
+ * @brief The display's state as telemetry sends it: 0 awake, 1 dimmed (backlight or
+ *        screensaver), then one value per sleep mechanism. Sleeping outranks dimmed.
+ *
+ * The numbers are the wire format; never renumber one.
+ */
+inline int display_sleep_code(bool sleeping, bool dimmed, SleepMechanism mechanism) {
+    if (sleeping) {
+        switch (mechanism) {
+        case SleepMechanism::HardwareBlank:
+            return 2;
+        case SleepMechanism::PanelPowerOff:
+            return 3;
+        case SleepMechanism::HostSleep:
+            return 4;
+        case SleepMechanism::SoftwareOverlay:
+            break;
+        }
+        return 5;
+    }
+    return dimmed ? 1 : 0;
 }
 
 /** @brief True when this binary was built for Android. Compile-time constant. */

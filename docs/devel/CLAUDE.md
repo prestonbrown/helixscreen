@@ -80,9 +80,9 @@ All developer documentation lives here. When working on features, look up the re
 | `FILAMENT_SLOT_METADATA.md` | The lane record store (Lane Status Surface RFC shape, writer rule, editing gate). Pair with `../specs/filament_slots.md` for the wire format |
 | `MULTI_EXTRUDER_TEMPERATURE.md` | Multi-extruder temperature tracking, ExtruderInfo, dynamic subjects |
 | `TOOL_ABSTRACTION.md` | ToolState singleton, ToolInfo, tool-to-backend mapping, DetectState |
-| `CALIBRATION.md` | The calibration subsystem: step catalog and database tiers, the Calibration screen and its In-config readers, the history store, the guided run (steps, stop, Save all / Discard all), `SaveConfigWatch` and Kalico `RESTART=0`, Kalico PID tolerance, adding a step |
+| `CALIBRATION.md` | The calibration subsystem: step catalog and database tiers, the Calibration screen and its In-config readers, the history store, the guided run (steps, stop, Save all / Discard all), `SaveConfigWatch` and Kalico `RESTART=0`, Kalico PID tolerance, adding a step, the First-Layer Coach (passes, strip markers and `[respond]`, back-off safety, save timing) |
 | `INPUT_SHAPER.md` | Calibration panels, frequency response charts, CSV parser, PID |
-| `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read |
+| `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read; the shared banded session and test-print plumbing the First-Layer Coach also uses |
 | `MAX_VOLUMETRIC_FLOW.md` | Max volumetric flow per material and per head: where the limit comes from (user, catalog product, Orca type default, family, hotend cap), the flow formula, how the PA towers pick their speeds |
 | `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). Belt Tension's Pluck mode. **Read its Validation status first: one machine** |
 | `MOTOR_RIPPLE_CHECK.md` | Vertical Artifact Check: motor ripple speed sweep, band rule, FlashForge compensation compare, print-start warning, mock stream |

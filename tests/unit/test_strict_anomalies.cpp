@@ -18,8 +18,9 @@
 // <dir>/tally-<pid>.tsv, so a sharded sweep's files can be summed per test file. A
 // refused observer also counts under "refused:<subject>", named from the debug
 // registry, or "refused:PrinterState@global+<offset>" for an unnamed Subject inside
-// the process-wide PrinterState, "refused:static+0x<offset>" for one in static
-// storage, or "refused:Subject@heap".
+// the process-wide PrinterState, "refused:PrinterState.<domain>+<offset>" for one
+// inside a domain component it owns on the heap, "refused:static+0x<offset>" for one
+// in static storage, or "refused:Subject@heap".
 
 #include "../test_helpers/strict_anomalies.h"
 #include "../ui_test_utils.h"
@@ -28,7 +29,20 @@
 #include "helix_lvgl_anomaly.h"
 #include "lvgl/lvgl_private.h"
 #include "lvgl_log_handler.h"
+#include "printer_calibration_state.h"
+#include "printer_capabilities_state.h"
+#include "printer_composite_visibility_state.h"
+#include "printer_excluded_objects_state.h"
+#include "printer_fan_state.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "printer_versions_state.h"
 #include "subject_debug_registry.h"
 
 #include <spdlog/spdlog.h>
@@ -42,6 +56,7 @@
 #include <string>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -80,6 +95,33 @@ void on_anomaly(const char* code, const char* context) {
     }
 }
 
+struct OwnedExtent {
+    const char* name;
+    const void* at;
+    size_t size;
+};
+
+/// The domain components PrinterState owns, each a heap object of its own.
+std::vector<OwnedExtent> printer_state_domains(helix::PrinterState& ps) {
+    return {
+        {"temperature_state", &ps.temperature_state(), sizeof(helix::PrinterTemperatureState)},
+        {"motion_state", &ps.motion_state(), sizeof(helix::PrinterMotionState)},
+        {"fan_state", &ps.fan_state(), sizeof(helix::PrinterFanState)},
+        {"print_state", &ps.print_state(), sizeof(helix::PrinterPrintState)},
+        {"capabilities_state", &ps.capabilities_state(), sizeof(helix::PrinterCapabilitiesState)},
+        {"plugin_status_state", &ps.plugin_status_state(), sizeof(helix::PrinterPluginStatusState)},
+        {"calibration_state", &ps.calibration_state(), sizeof(helix::PrinterCalibrationState)},
+        {"hardware_validation_state", &ps.hardware_validation_state(),
+         sizeof(helix::PrinterHardwareValidationState)},
+        {"composite_visibility_state", &ps.composite_visibility_state(),
+         sizeof(helix::PrinterCompositeVisibilityState)},
+        {"network_state", &ps.network_state(), sizeof(helix::PrinterNetworkState)},
+        {"versions_state", &ps.versions_state(), sizeof(helix::PrinterVersionsState)},
+        {"excluded_objects_state", &ps.excluded_objects_state(),
+         sizeof(helix::PrinterExcludedObjectsState)},
+        {"profile_state", &ps.profile_state(), sizeof(helix::PrinterProfileState)}};
+}
+
 std::string refused_subject_label(const char* buf) {
     const char* p = std::strstr(buf, "(ptr=");
     if (p == nullptr) {
@@ -93,6 +135,12 @@ std::string refused_subject_label(const char* buf) {
     auto* at = reinterpret_cast<char*>(helix::Subject::owner_of(subject));
     if (at != nullptr && at >= ps && at < ps + sizeof(helix::PrinterState)) {
         return "PrinterState@global+" + std::to_string(at - ps);
+    }
+    for (const auto& domain : printer_state_domains(get_printer_state())) {
+        const auto* base = static_cast<const char*>(domain.at);
+        if (at != nullptr && at >= base && at < base + domain.size) {
+            return std::string("PrinterState.") + domain.name + "+" + std::to_string(at - base);
+        }
     }
     if (at == nullptr) {
         return "?";

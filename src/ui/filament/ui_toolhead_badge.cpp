@@ -95,6 +95,13 @@ GlyphBounds toolhead_bounds(ToolheadStyle style, int32_t cx, int32_t nozzle_y, i
             cx + tenths_up(scale, e.right), nozzle_y + tenths_up(scale, e.bottom)};
 }
 
+bool toolhead_hit(ToolheadStyle style, lv_point_t point, int32_t cx, int32_t nozzle_y,
+                  int32_t scale, int32_t margin) {
+    const GlyphBounds b = toolhead_bounds(style, cx, nozzle_y, scale);
+    return point.x >= b.left - margin && point.x <= b.right + margin && point.y >= b.top - margin &&
+           point.y <= b.bottom + margin;
+}
+
 int32_t toolhead_nozzle_standing_on(ToolheadStyle style, int32_t bottom_y, int32_t scale) {
     return bottom_y - toolhead_bounds(style, 0, 0, scale).bottom;
 }
@@ -168,6 +175,10 @@ bool badge_clears_tube(const lv_area_t& badge, int32_t cx, int32_t tube_end_y, i
 int32_t tool_badge_width(const ToolBadgeLook& look, const char* label) {
     const int32_t text = (label && look.font) ? text_width(label, look.font) : 0;
     return LV_MAX(look.min_width, text + 2 * look.pad_h);
+}
+
+int32_t tool_badge_row_step(const ToolBadgeLook& look) {
+    return tool_badge_width(look, "T00") + theme_manager_get_spacing("space_xs");
 }
 
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,

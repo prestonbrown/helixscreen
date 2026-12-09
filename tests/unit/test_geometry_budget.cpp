@@ -6,6 +6,7 @@
 #include "gcode_parser.h"
 #include "geometry_budget_manager.h"
 #include "platform_capabilities.h"
+#include "system/drm_render_driver.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -438,7 +439,7 @@ class ScratchDir {
 
 } // namespace
 
-TEST_CASE("Budget: render_driver_name_at resolves the render node driver symlink",
+TEST_CASE("Budget: drm_render_driver_name_at resolves the render node driver symlink",
           "[gcode][budget]") {
     ScratchDir scratch;
     std::error_code ec;
@@ -452,20 +453,21 @@ TEST_CASE("Budget: render_driver_name_at resolves the render node driver symlink
                                     scratch.path() + "/renderD128/device/driver", ec);
     REQUIRE_FALSE(ec);
 
-    REQUIRE(GeometryBudgetManager::render_driver_name_at(scratch.path()) == "vc4-drm");
+    REQUIRE(helix::drm_render_driver_name_at(scratch.path()) == "vc4-drm");
 }
 
-TEST_CASE("Budget: render_driver_name_at returns empty without a render node", "[gcode][budget]") {
+TEST_CASE("Budget: drm_render_driver_name_at returns empty without a render node",
+          "[gcode][budget]") {
     ScratchDir scratch;
     std::error_code ec;
 
     // card0 alone has no renderD entry to resolve.
     std::filesystem::create_directories(scratch.path() + "/card0", ec);
     REQUIRE_FALSE(ec);
-    REQUIRE(GeometryBudgetManager::render_driver_name_at(scratch.path()) == "");
+    REQUIRE(helix::drm_render_driver_name_at(scratch.path()) == "");
 
     // A missing drm class dir is a query failure, not a driver name.
-    REQUIRE(GeometryBudgetManager::render_driver_name_at(scratch.path() + "/nope") == "");
+    REQUIRE(helix::drm_render_driver_name_at(scratch.path() + "/nope") == "");
 }
 
 // Progressive budget checking tests

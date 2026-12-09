@@ -196,8 +196,12 @@ describe("query builders", () => {
         ? (fn as (d: number, l: number, f?: FilterParams) => string)(30, 10, filters)
         : name === "updateFailureGroupsQuery"
           ? (fn as (w: readonly [number, number]) => string)([0, 7])
+        : name === "releaseWindowQueries"
+          ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
         : name === "releaseScorecardQueries"
           ? (fn as (v: string[], d: number, f?: FilterParams) => string[])(["1.0.0", "v1.1.0"], 30, filters)
+          : name === "usageSplitQueries"
+          ? (fn as (d: number, f: FilterParams | undefined, s: string) => string[])(30, filters, "model")
           : name === "retentionQuery"
           ? (fn as (f?: FilterParams) => string)(filters)
           : name === "deviceQueries"
@@ -208,6 +212,14 @@ describe("query builders", () => {
 
   it("cover every dashboard builder", () => {
     expect(builders.length).toBeGreaterThan(14);
+  });
+
+  it("never nest a subquery inside a subquery, which the Analytics Engine SQL API refuses with a 422", () => {
+    for (const [name, fn] of builders) {
+      for (const f of [undefined, { platform: "pi", model: "Voron 2.4" }] as (FilterParams | undefined)[]) {
+        for (const sql of run(name, fn, f)) expect(subqueryDepth(sql), `${name}: ${sql}`).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   it("weight every count, sum and avg by the sample interval under every filter", () => {
@@ -324,7 +336,7 @@ describe("overviewQueries", () => {
 
 describe("filterNotApplicable", () => {
   it("names the filter that excludes every one of the kinds", () => {
-    expect(filterNotApplicable(["panel_usage", "overlay_visit"], { model: "Voron 2.4" })).toBe("model");
+    expect(filterNotApplicable(["connection_stability", "screensaver_usage"], { model: "Voron 2.4" })).toBe("model");
     expect(filterNotApplicable(["crash"], { model: "Voron 2.4", board: "k1" })).toBe("model");
     expect(filterNotApplicable(["connection_stability"], { model: "Voron 2.4", board: "k1" })).toBe("model");
   });
@@ -335,6 +347,12 @@ describe("filterNotApplicable", () => {
     expect(filterNotApplicable(["panel_usage"], { platform: "pi" })).toBeNull();
     expect(filterNotApplicable(["panel_usage"])).toBeNull();
     expect(filterNotApplicable(["panel_usage", "session"], { model: "Voron 2.4" })).toBeNull();
+    expect(
+      filterNotApplicable(
+        ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
+        { model: "Voron 2.4" },
+      ),
+    ).toBeNull();
   });
 });
 
@@ -350,13 +368,19 @@ describe("excludedBy", () => {
 describe("deltaSource", () => {
   const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col("panel_usage", f));
 
-  it("names the six delta point kinds", () => {
+  it("names the twelve delta point kinds", () => {
     expect([...DELTA_KINDS].sort()).toEqual([
+      "alert_outcome",
+      "camera_stream",
       "connection_stability",
+      "disabled_tap",
+      "feature_action",
+      "modal_open",
       "overlay_visit",
       "panel_usage",
       "screensaver_level",
       "screensaver_usage",
+      "touch_miss",
       "widget_interaction",
     ]);
   });
@@ -414,7 +438,9 @@ describe("queries over delta kinds", () => {
           ? fn(30, 10)
           : name === "updateFailureGroupsQuery"
             ? (fn as unknown as (w: readonly [number, number]) => string)([0, 7])
-            : fn(30, undefined);
+            : name === "releaseWindowQueries"
+              ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
+              : fn(30, undefined);
       for (const sql of Array.isArray(out) ? out : [out]) {
         for (const kind of DELTA_KINDS) {
           if (!sql.includes(`'${kind}'`)) continue;
@@ -447,7 +473,7 @@ describe("queries over delta kinds", () => {
   });
 
   it("average session length over boots, not over rows", () => {
-    const sql = engagementQueries(30)[2];
+    const sql = engagementQueries(30)[1];
     expect(sql).toContain("count(DISTINCT boot_id)");
     expect(sql).toContain("sum((session_duration_sec) * delta_weight)");
     // One row per snapshot: the per-panel rows of one snapshot carry the same duration.
@@ -474,7 +500,7 @@ describe("constant predicates", () => {
   ];
   it("never emit a bare integer as a boolean", () => {
     const builders = Object.entries(queries).filter(
-      ([name, fn]) => name.endsWith("Queries") && name !== "releaseScorecardQueries" && name !== "retentionQuery" && name !== "deviceQueries" && name !== "healthQueries" && typeof fn === "function",
+      ([name, fn]) => name.endsWith("Queries") && name !== "releaseScorecardQueries" && name !== "retentionQuery" && name !== "deviceQueries" && name !== "healthQueries" && name !== "releaseWindowQueries" && typeof fn === "function",
     ) as [string, (days: number, f?: FilterParams) => string[]][];
     expect(builders.length).toBeGreaterThan(5);
     for (const [name, build] of builders) {
@@ -485,6 +511,11 @@ describe("constant predicates", () => {
       }
     }
     for (const sql of releaseScorecardQueries([], 30)) expect(sql).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);
+    for (const windows of [[], [{ version: "1.1.2", fromSec: 1000, toSec: 2000 }]]) {
+      for (const sql of Object.values(queries.releaseWindowQueries(windows))) {
+        expect(sql).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);
+      }
+    }
     for (const f of filterSets) {
       for (const [k, sql] of Object.entries(queries.healthQueries(f, ["1.0.0"]))) {
         expect(sql, `healthQueries.${k} ${JSON.stringify(f)}`).not.toMatch(/AND 0\b|OR 0\b|AND 1\b(?! =)|\bWHERE 0\b/);
@@ -498,5 +529,49 @@ describe("release update failures", () => {
     const sql = releaseStatsSql("timestamp >= NOW() - INTERVAL '7' DAY", ["1.0.4"]);
     const reason = col("update_failed", "reason");
     expect(sql).toContain(`sumIf(_sample_interval, index1 = 'update_failed' AND ${reason} != 'print_in_progress') as update_failures`);
+  });
+});
+
+describe("frictionQueries", () => {
+  const sqls = queries.frictionQueries(7);
+  const prints = sqls.find((s) => s.includes("index1 = 'print_outcome'"))!;
+
+  it("counts a print as after a recent run when the run was 0 to 7 days before, stored as 1 to 8", () => {
+    for (const field of Object.values(queries.CALIBRATION_AGES)) {
+      expect(prints).toContain(`${col("print_outcome", field)} >= 1 AND ${col("print_outcome", field)} <= 8`);
+    }
+  });
+
+  it("reads only prints from clients that report calibration ages", () => {
+    expect(prints).toContain(`${col("print_outcome", "days_since_calibration")} > 0`);
+  });
+
+  it("splits overlay and dialog opens by client version, so older clients drop out of quick-close rates", () => {
+    for (const kind of ["overlay_visit", "modal_open"]) {
+      const sql = sqls.find((s) => s.includes(`'${kind}'`))!;
+      expect(sql).toContain(`${col(kind, "app_version")} as app_version`);
+      expect(sql).toContain("GROUP BY name, version");
+    }
+  });
+});
+
+/** How deep SELECTs sit inside parenthesized subqueries: 0 for a flat query, 1 for FROM (SELECT ...). */
+function subqueryDepth(sql: string): number {
+  const open: boolean[] = [];
+  let max = 0;
+  for (let i = 0; i < sql.length; i++) {
+    if (sql[i] === "(") {
+      open.push(/^\(\s*SELECT\b/i.test(sql.slice(i, i + 40)));
+      max = Math.max(max, open.filter(Boolean).length);
+    } else if (sql[i] === ")") open.pop();
+  }
+  return max;
+}
+
+describe("Analytics Engine subquery depth", () => {
+  it("measures nesting", () => {
+    expect(subqueryDepth("SELECT a FROM t WHERE b IN (1, 2)")).toBe(0);
+    expect(subqueryDepth("SELECT a FROM (SELECT a FROM t) GROUP BY a")).toBe(1);
+    expect(subqueryDepth("SELECT a FROM (SELECT a FROM (SELECT a FROM t))")).toBe(2);
   });
 });

@@ -648,9 +648,9 @@ static void ams_slot_event_cb(lv_event_t* e) {
         }
         lv_area_t area;
         lv_obj_get_coords(obj, &area);
-        info->res = info->res &&
-                    helix::ui::ams_slot_hit_band_holds(data->hit_band, area.x1, area.y1, area.x2,
-                                                       info->point->x, info->point->y);
+        info->res =
+            info->res && helix::ui::ams_slot_takes_tap(data->hit_band, area.x1, area.y1, area.x2,
+                                                       area.y2, info->point->x, info->point->y);
     }
 }
 
@@ -1325,9 +1325,14 @@ void helix::ui::ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band)
     data->hit_band = band;
     data->hit_band.left_inset = std::max<int32_t>(0, band.left_inset);
     data->hit_band.right_inset = std::max<int32_t>(0, band.right_inset);
+    data->hit_band.tube_drop = std::max<int32_t>(0, band.tube_drop);
+    // LVGL asks the slot only about points within its extended click area.
+    lv_obj_set_ext_click_area(obj, data->hit_band.tube_drop);
 }
 
-void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows) {
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows,
+                                 int spool_rows) {
     if (!obj) {
         return;
     }
@@ -1341,8 +1346,9 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count,
 
     const UiBreakpoint bp = helix::widget_size::current_breakpoint();
     const helix::ui::AmsLabelRow placement =
-        label_rows > 0 ? helix::ui::ams_alternate_row(slot_index, label_rows)
-                       : helix::ui::ams_stagger_row(slot_index, total_count, bp);
+        label_rows > 0   ? helix::ui::ams_alternate_row(slot_index, label_rows)
+        : spool_rows > 1 ? helix::ui::AmsLabelRow{}
+                         : helix::ui::ams_stagger_row(slot_index, total_count, bp);
     const int stagger_rows = placement.rows;
     const int row = placement.row;
     data->label_on_layer = label_rows > 0 || stagger_rows > 1;
@@ -1360,9 +1366,10 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count,
                     : &noto_sans_16;
     int32_t line_height = lv_font_get_line_height(label_font);
     const int32_t row_height = helix::ui::ams_stagger_row_height(line_height, bp);
-    if (data->material_label && stagger_rows > 1 && !data->label_spread) {
+    if (data->material_label && (stagger_rows > 1 || spool_rows > 1) && !data->label_spread) {
         // DECLARATIVE_OK: computed font; the stagger rows are sized from it. The
-        // label is held to one line, so its height follows the font.
+        // label is held to one line, so its height follows the font. Over staggered spools
+        // it takes its card's face again.
         lv_obj_set_style_text_font(data->material_label, label_font, LV_PART_MAIN);
     }
 
@@ -1580,14 +1587,16 @@ void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32
     int32_t badge_h = lv_obj_get_height(data->status_badge_bg);
 
     // Measured against the slot, not summed from the labels: a staggered label
-    // stands outside the flow, in rows the slot's top padding already holds.
+    // stands outside the flow, in rows the slot's top padding already holds. A staggered front
+    // row's slot stands its top margin below the row's top.
     lv_area_t slot_area;
     lv_area_t spool_area;
     lv_obj_get_coords(obj, &slot_area);
     lv_obj_get_coords(spool, &spool_area);
     const int32_t slot_left_center = (slot_area.x2 - slot_area.x1 + 1) / 2;
     const int32_t spool_right = spool_area.x2 + 1 - slot_area.x1 - slot_left_center;
-    const int32_t spool_bottom = spool_area.y2 + 1 - slot_area.y1;
+    const int32_t spool_bottom =
+        spool_area.y2 + 1 - slot_area.y1 + lv_obj_get_style_margin_top(obj, LV_PART_MAIN);
     // The badge's own translate_x/y still applies on the layer, as it does in the slot.
     int32_t badge_x = slot_center_x + spool_right - badge_w;
     int32_t badge_y = spool_bottom - badge_h;

@@ -40,7 +40,10 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "preset_materials.h"
+#include "standalone_dryer.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
+#include "zone_host.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -54,6 +57,50 @@ namespace helix::ui {
 
 constexpr int kDefaultDryerTempC = 55;
 constexpr int kDefaultDryerDurationMin = 240;
+
+namespace {
+
+// The words this surface gives each fault kind; the raw vendor code never reaches here.
+std::string fault_words(const std::vector<HeaterFault>& faults) {
+    std::string out;
+    for (const HeaterFault fault : faults) {
+        const char* word = nullptr;
+        switch (fault) {
+        case HeaterFault::SensorFault:
+            word = lv_tr("Sensor fault");
+            break;
+        case HeaterFault::Overtemp:
+            word = lv_tr("Over-temperature");
+            break;
+        case HeaterFault::CommsLoss:
+            word = lv_tr("Connection lost");
+            break;
+        case HeaterFault::Other:
+            word = lv_tr("Dryer fault");
+            break;
+        case HeaterFault::None:
+            break;
+        }
+        if (!word) {
+            continue;
+        }
+        if (!out.empty()) {
+            out += ", ";
+        }
+        out += word;
+    }
+    return out;
+}
+
+// A dryer whose owner is gone refuses with no message of its own; the user still gets a line.
+void notify_dryer_error(AmsError err, const char* context) {
+    if (err.user_msg.empty()) {
+        err.user_msg = lv_tr("The dryer did not take the command.");
+    }
+    helix::ui::notify_ams_error(err, context);
+}
+
+} // namespace
 
 // DESTRUCTOR
 
@@ -102,6 +149,17 @@ void AmsEnvironmentOverlay::init_subjects() {
                                   "ams_env_overlay_drying_text", subjects_);
         UI_MANAGED_SUBJECT_INT(drying_progress_subject_, 0, "ams_env_overlay_drying_progress",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(temp_visible_subject_, 1, "ams_env_overlay_temp_visible", subjects_);
+        UI_MANAGED_SUBJECT_INT(keep_dry_visible_subject_, 0, "ams_env_overlay_keep_dry_visible",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(keep_dry_on_subject_, 0, "ams_env_overlay_keep_dry_on", subjects_);
+        UI_MANAGED_SUBJECT_STRING(notice_text_subject_, notice_text_buf_, "",
+                                  "ams_env_overlay_notice_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(notice_visible_subject_, 0, "ams_env_overlay_notice_visible",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(controls_enabled_subject_, 1, "ams_env_overlay_controls_enabled",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(stop_enabled_subject_, 1, "ams_env_overlay_stop_enabled", subjects_);
         UI_MANAGED_SUBJECT_STRING(unit_logo_subject_, unit_logo_buf_, "",
                                   "ams_env_overlay_unit_logo", subjects_);
         UI_MANAGED_SUBJECT_INT(unit_logo_color_subject_, 0, "ams_env_overlay_unit_logo_color",
@@ -153,6 +211,8 @@ void AmsEnvironmentOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_environment_overlay().handle_start_stop(); }},
         {"on_ams_env_apply_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().handle_apply(); }},
+        {"on_ams_env_keep_dry_toggled",
+         [](lv_event_t* e) { get_ams_environment_overlay().handle_keep_dry(event_checked(e)); }},
         {"on_ams_env_preset_changed",
          [](lv_event_t* e) {
              auto& self = get_ams_environment_overlay();
@@ -184,10 +244,6 @@ void AmsEnvironmentOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_environment_overlay().toggle_dry_rotate(); }},
         {"on_all_zones_clicked",
          [](lv_event_t*) {
-             AmsBackend* backend = AmsState::instance().get_backend();
-             if (!backend) {
-                 return;
-             }
              auto& overlay = get_ams_environment_overlay();
              // Pop this overlay off the stack before pushing the list. Left in place, a
              // later row click's show_zone() finds this singleton already in the stack
@@ -196,8 +252,7 @@ void AmsEnvironmentOverlay::register_callbacks() {
              if (helix::nav::is_on_top(overlay.get_root())) {
                  helix::nav::go_back();
              }
-             get_ams_zone_overview_overlay().show(lv_screen_active(),
-                                                  backend->get_environment_zones(-1));
+             get_ams_zone_overview_overlay().show(lv_screen_active(), all_environment_zones());
          }},
         {"on_ams_env_temp_clicked",
          [](lv_event_t*) {
@@ -259,9 +314,11 @@ lv_obj_t* AmsEnvironmentOverlay::create(lv_obj_t* parent) {
 
 void AmsEnvironmentOverlay::show_zone(lv_obj_t* parent_screen,
                                       std::vector<helix::printer::EnvironmentZone> zones,
-                                      size_t selected, bool with_selector, int scope_unit) {
+                                      size_t selected, bool with_selector, int scope_unit,
+                                      helix::printer::ZoneHostKind scope_host) {
     zones_ = std::move(zones);
     scope_unit_ = scope_unit;
+    scope_host_ = scope_host;
     selected_zone_ = zones_.empty() ? 0 : std::min(selected, zones_.size() - 1);
     with_selector_ =
         with_selector && zones_.size() > 1 && zones_.size() <= helix::printer::kMaxZoneTabs;
@@ -448,6 +505,15 @@ size_t AmsEnvironmentOverlay::zone_count() const {
     return with_selector_ ? zones_.size() : 0;
 }
 
+IZoneHost* AmsEnvironmentOverlay::shown_host() const {
+    return zones_.empty() ? nullptr : zone_host_of(zones_[selected_zone_]);
+}
+
+bool AmsEnvironmentOverlay::shown_zone_is_filament_system() const {
+    const auto kind = zones_.empty() ? scope_host_ : zones_[selected_zone_].host;
+    return kind == helix::printer::ZoneHostKind::FilamentSystem;
+}
+
 int AmsEnvironmentOverlay::acting_unit_index() const {
     if (!zones_.empty() && zones_[selected_zone_].unit_index >= 0) {
         return zones_[selected_zone_].unit_index;
@@ -489,15 +555,15 @@ std::vector<int> AmsEnvironmentOverlay::selected_dry_gates() const {
 }
 
 void AmsEnvironmentOverlay::publish_dry_gates() {
-    AmsBackend* backend = AmsState::instance().get_backend();
+    IZoneHost* const host = shown_host();
+    AmsBackend* const backend = AmsState::instance().get_backend();
     const int unit = acting_unit_index();
-    const DryerInfo dryer =
-        (backend && unit >= 0) ? helix::dryer_info(*backend, unit) : DryerInfo{};
+    const DryerInfo dryer = (host && unit >= 0) ? host->dryer_info(unit) : DryerInfo{};
 
     // One chip per heated gate on the unit.
     dry_gates_.clear();
     if (dryer.supported && dryer.supports_gate_selection) {
-        for (const auto& z : backend->get_environment_zones(unit)) {
+        for (const auto& z : host->environment_zones(unit)) {
             if (z.dryer.supported) {
                 dry_gates_.insert(dry_gates_.end(), z.gates.begin(), z.gates.end());
             }
@@ -521,7 +587,8 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
         const int gate = dry_gates_[i];
         const bool selected = std::find(deselected_dry_gates_.begin(), deselected_dry_gates_.end(),
                                         gate) == deselected_dry_gates_.end();
-        dry_gate_label_pool_.set_string(i, lane_label(backend->lane_noun(), gate));
+        dry_gate_label_pool_.set_string(
+            i, lane_label(backend ? backend->lane_noun() : active_lane_noun(), gate));
         dry_gate_selected_pool_.set_int(i, selected ? 1 : 0);
     }
     if (lv_subject_get_int(&dry_gate_count_subject_) != static_cast<int>(n)) {
@@ -588,15 +655,23 @@ void AmsEnvironmentOverlay::on_activate() {
         }
     };
 
+    // A standalone zone's unit_index is a registry handle: it must never index AmsState's
+    // per-unit subjects, so a standalone screen watches the registry alone.
+    const bool filament_system = shown_zone_is_filament_system();
+
     // A unit past the per-unit subjects is the one the overview's unit view shows, and the
     // env chip there mirrors it.
     const int unit = acting_unit_index();
-    lv_subject_t* temp_subject = ams.get_env_ind_temp_text_subject(unit);
-    if (!temp_subject)
-        temp_subject = ams.get_env_ind_detail_temp_text_subject();
-    lv_subject_t* humidity_subject = ams.get_env_ind_humidity_text_subject(unit);
-    if (!humidity_subject)
-        humidity_subject = ams.get_env_ind_detail_humidity_text_subject();
+    lv_subject_t* temp_subject = nullptr;
+    lv_subject_t* humidity_subject = nullptr;
+    if (filament_system) {
+        temp_subject = ams.get_env_ind_temp_text_subject(unit);
+        if (!temp_subject)
+            temp_subject = ams.get_env_ind_detail_temp_text_subject();
+        humidity_subject = ams.get_env_ind_humidity_text_subject(unit);
+        if (!humidity_subject)
+            humidity_subject = ams.get_env_ind_detail_humidity_text_subject();
+    }
 
     if (auto* s = temp_subject) {
         env_temp_observer_ = observe<const char*>(
@@ -614,18 +689,24 @@ void AmsEnvironmentOverlay::on_activate() {
             },
             ams.get_subjects_lifetime());
     }
-    if (auto* s = ams.get_dryer_active_subject()) {
+    if (auto* s = filament_system ? ams.get_dryer_active_subject() : nullptr) {
         dryer_active_observer_ = observe<int>(
             s, this,
             [refresh_if_visible](AmsEnvironmentOverlay* self, int) { refresh_if_visible(self); },
             ams.get_subjects_lifetime());
     }
-    if (auto* s = ams.get_dryer_current_temp_subject()) {
+    if (auto* s = filament_system ? ams.get_dryer_current_temp_subject() : nullptr) {
         dryer_temp_observer_ = observe<int>(
             s, this,
             [refresh_if_visible](AmsEnvironmentOverlay* self, int) { refresh_if_visible(self); },
             ams.get_subjects_lifetime());
     }
+    // Standalone dryers report through the registry, which bumps one coalesced version.
+    auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+    registry_observer_ = observe<int>(
+        registry.version_subject(), this,
+        [refresh_if_visible](AmsEnvironmentOverlay* self, int) { refresh_if_visible(self); },
+        registry.subjects_lifetime());
 
     // Pull current state immediately on activation.
     refresh();
@@ -638,6 +719,7 @@ void AmsEnvironmentOverlay::on_deactivating(DeactivateReason) {
     env_humidity_observer_.reset();
     dryer_active_observer_.reset();
     dryer_temp_observer_.reset();
+    registry_observer_.reset();
     dryer_halo_.update(DryerHalo::Phase::Off, false);
 
     spdlog::debug("[{}] Deactivated", get_name());
@@ -659,27 +741,36 @@ void AmsEnvironmentOverlay::on_ui_destroyed() {
 // BACKEND QUERIES
 
 void AmsEnvironmentOverlay::update_from_backend() {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (backend) {
-        if (zones_.empty()) {
-            // Nothing to re-match against: an empty scope, or a refresh() before any
-            // show_zone(). Pull what the scope reports, so a unit with no zones stays
-            // empty rather than filling with every other unit's.
-            zones_ = backend->get_environment_zones(scope_unit_);
-        } else {
-            // Keep the set the caller chose and refresh its values in place. Re-deriving
-            // by a single unit would narrow a multi-unit set to one, and on_activate() calls
-            // refresh() in the tick the overlay opens. Zone ids are stable across polls,
-            // so a full-system fetch re-matches by id; a zone that has gone away keeps its
-            // last values rather than shifting the view under whoever is looking at it.
-            const auto fresh = backend->get_environment_zones(-1);
-            for (auto& z : zones_) {
-                const auto it = std::find_if(
-                    fresh.begin(), fresh.end(),
-                    [&z](const helix::printer::EnvironmentZone& f) { return f.id == z.id; });
-                if (it != fresh.end()) {
-                    z = *it;
-                }
+    if (zones_.empty()) {
+        // Nothing to re-match against: an empty scope, or a refresh() before any
+        // show_zone(). Pull what the scope reports, so a unit with no zones stays
+        // empty rather than filling with every other unit's.
+        if (IZoneHost* const host = zone_host(scope_host_)) {
+            zones_ = host->environment_zones(scope_unit_);
+        }
+    } else {
+        // Keep the set the caller chose and refresh its values in place. Re-deriving
+        // by a single unit would narrow a multi-unit set to one, and on_activate() calls
+        // refresh() in the tick the overlay opens. Zone ids are stable across polls,
+        // so a full fetch re-matches by id. A filament-system zone that has gone away
+        // keeps its last values rather than shifting the view under whoever is looking
+        // at it; a standalone one reads as an offline dryer, since its owner (a plugin)
+        // may have stopped while a cycle still runs on the device.
+        const auto fresh = all_environment_zones();
+        for (auto& z : zones_) {
+            const auto it = std::find_if(
+                fresh.begin(), fresh.end(),
+                [&z](const helix::printer::EnvironmentZone& f) { return f.id == z.id; });
+            if (it != fresh.end()) {
+                z = *it;
+            } else if (z.host == helix::printer::ZoneHostKind::Standalone) {
+                z.dryer.offline = true;
+                // Zone ids read "sd/<owner>/...": only a plugin's dryers stop with the plugin.
+                z.setup_hint =
+                    z.id.rfind("sd/plugin:", 0) == 0
+                        ? lv_tr("The plugin that drives this dryer stopped. A cycle already "
+                                "running continues on the dryer.")
+                        : lv_tr("The dryer is no longer reported by the printer.");
             }
         }
     }
@@ -716,11 +807,12 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // so it tracks whichever unit the on-screen zone belongs to. A zone spanning units
     // has no single unit to mirror, so the mirror keeps its last target rather than
     // following a bad guess.
-    if (zones_[selected_zone_].unit_index >= 0) {
-        AmsState::instance().set_dryer_mirror_unit(zones_[selected_zone_].unit_index);
+    const auto& zone = zones_[selected_zone_];
+    const bool filament_system = zone.host == helix::printer::ZoneHostKind::FilamentSystem;
+    if (filament_system && zone.unit_index >= 0) {
+        AmsState::instance().set_dryer_mirror_unit(zone.unit_index);
     }
 
-    const auto& zone = zones_[selected_zone_];
     // Best-effort: zones_ (handed in by show_zone()) is self-sufficient, so a caller
     // that resolves zones without going through AmsState's current backend still gets
     // a correct display. The type name only feeds zone_display_label()'s last-resort
@@ -739,7 +831,17 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // the bare name rather than promise a number the card does not show. One key each
     // with the name inside, so a translation can place it.
     const std::string label = zone_display_label(zone, lv_tr("Unit"), slot_noun, type_name);
-    if (zone.dryer.supported) {
+    if (!filament_system) {
+        // The tabs carry the zone labels; the title names the device.
+        // One chamber shown alone (no tabs) of a dryer with several: name it too.
+        std::string title = zone.device_label.empty() ? label : zone.device_label;
+        IZoneHost* const zone_owner = zone_host_of(zone);
+        if (zones_.size() == 1 && !zone.device_label.empty() && zone_owner &&
+            zone_owner->environment_zones(zone.unit_index).size() > 1) {
+            title += " " + label;
+        }
+        snprintf(title_text_buf_, sizeof(title_text_buf_), "%s", title.c_str());
+    } else if (zone.dryer.supported) {
         snprintf(title_text_buf_, sizeof(title_text_buf_), lv_tr("%s Dryer"), label.c_str());
     } else if (zone.env.has_humidity) {
         snprintf(title_text_buf_, sizeof(title_text_buf_), lv_tr("%s Humidity"), label.c_str());
@@ -750,10 +852,11 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
 
     // The unit's picture is the art its card on the AMS page shows.
     const LogoArt logo =
-        info && zone.unit_index >= 0 && zone.unit_index < static_cast<int>(info->units.size())
+        !filament_system ? LogoArt{}
+        : info && zone.unit_index >= 0 && zone.unit_index < static_cast<int>(info->units.size())
             ? AmsState::get_unit_logo(info->units[static_cast<size_t>(zone.unit_index)], *info)
             : AmsState::get_logo(type_name);
-    const bool has_logo = logo.path && logo.path[0];
+    const bool has_logo = filament_system && logo.path && logo.path[0];
     snprintf(unit_logo_buf_, sizeof(unit_logo_buf_), "%s", has_logo ? logo.path : "");
     lv_subject_set_string(&unit_logo_subject_, unit_logo_buf_);
     lv_subject_set_int(&unit_logo_color_subject_, logo.color ? 1 : 0);
@@ -761,27 +864,31 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // The dryer belongs to the whole device, so a unit that is one slice of a device shows all
     // of it.
     const bool has_art =
-        info && helix::ui::unit_art_available(*info, zone.unit_index,
-                                              helix::ui::unit_reports_climate(zone.unit_index),
-                                              helix::ui::UnitArtScope::Device);
+        filament_system && info &&
+        helix::ui::unit_art_available(*info, zone.unit_index,
+                                      helix::ui::unit_reports_climate(zone.unit_index),
+                                      helix::ui::UnitArtScope::Device);
     lv_subject_set_int(&unit_art_visible_subject_, has_art ? 1 : 0);
     lv_obj_t* const unit_art = lv_obj_find_by_name(overlay_root_, "unit_art_picture");
-    if (info)
+    if (filament_system && info)
         helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
                                      helix::ui::unit_reports_climate(zone.unit_index),
                                      helix::ui::UnitArtScope::Device);
 
-    const std::string gates = zone_slot_text(zone, slot_noun);
+    // A standalone dryer has no lanes; the line says who drives it instead.
+    const std::string gates = filament_system ? zone_slot_text(zone, slot_noun) : zone.source_note;
     snprintf(slots_text_buf_, sizeof(slots_text_buf_), "%s", gates.c_str());
     lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
 
     const float temp_c = zone.env.temperature_c;
-    const float humidity_pct = zone.env.humidity_pct;
-    const bool has_humidity = zone.env.has_humidity;
+    // An offline dryer's readings are the last it sent: no number is better than a stale one.
+    const bool stale = zone.dryer.offline;
+    const float humidity_pct = stale ? 0.0f : zone.env.humidity_pct;
+    const bool has_humidity = zone.env.has_humidity && !stale;
     // Where gates dry one by one the cycle belongs to the unit: an idle lane on a unit
     // that is drying shows the running cycle, and Stop is what its button offers.
     DryerInfo dryer = zone.dryer;
-    if (dryer.supports_gate_selection && backend && zone.unit_index >= 0) {
+    if (filament_system && dryer.supports_gate_selection && backend && zone.unit_index >= 0) {
         dryer.active = helix::dryer_info(*backend, zone.unit_index).active;
     }
     publish_dry_gates();
@@ -792,7 +899,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // a printer-wide resource, not a property of whatever subset zones_ holds - a badge
     // opened on the queued unit alone never has the running unit's zone in zones_ at all,
     // so search everything the backend reports rather than just what's on screen.
-    if (zone.state == helix::printer::ZoneDryingState::Queued) {
+    if (filament_system && zone.state == helix::printer::ZoneDryingState::Queued) {
         std::string blocker;
         const auto all_zones = backend ? backend->get_environment_zones(-1) : zones_;
         for (const auto& z : all_zones) {
@@ -821,6 +928,11 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     snprintf(temp_text_buf_, sizeof(temp_text_buf_), "%s",
              helix::units::format_display_temp(display_temp).c_str());
     lv_subject_set_string(&temp_text_subject_, temp_text_buf_);
+    // A standalone zone with nothing reported (or an offline one) shows no temperature
+    // rather than 0.
+    const bool show_temp =
+        filament_system || (!stale && (zone.env.has_temperature() || dryer.current_temp_c > 0.0f));
+    lv_subject_set_int(&temp_visible_subject_, show_temp ? 1 : 0);
 
     // Target temp (shown via XML visibility binding when drying_active=1)
     if (dryer.active && dryer.target_temp_c > 0) {
@@ -854,6 +966,20 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_int(&humidity_target_visible_subject_,
                        dryer.supported && dryer.supports_humidity_target ? 1 : 0);
     publish_humidity_target_placeholder(dryer);
+
+    // Keep dry, the offline notice or the fault line, and what the dryer's state lets the
+    // user press.
+    lv_subject_set_int(&keep_dry_visible_subject_,
+                       dryer.supported && dryer.supports_keep_dry ? 1 : 0);
+    lv_subject_set_int(&keep_dry_on_subject_, dryer.keep_dry ? 1 : 0);
+    const std::string notice =
+        dryer.offline && !zone.setup_hint.empty() ? zone.setup_hint : fault_words(dryer.faults);
+    snprintf(notice_text_buf_, sizeof(notice_text_buf_), "%s", notice.c_str());
+    lv_subject_set_string(&notice_text_subject_, notice_text_buf_);
+    lv_subject_set_int(&notice_visible_subject_, dryer.supported && !notice.empty() ? 1 : 0);
+    lv_subject_set_int(&controls_enabled_subject_, dryer.start_blocked() ? 0 : 1);
+    // An offline dryer can still be told to stop; only one whose host has gone cannot.
+    lv_subject_set_int(&stop_enabled_subject_, zone_dryer_info(zone).supported ? 1 : 0);
 
     // Drying active state
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
@@ -930,7 +1056,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     // list, so offering a second route would stack a duplicate.
     const bool overview_beneath =
         helix::nav::is_in_stack(get_ams_zone_overview_overlay().get_root());
-    const size_t total = backend ? backend->get_environment_zones(-1).size() : zones_.size();
+    const size_t total = all_environment_zones().size();
     const bool offer_all_zones = !overview_beneath && total > zones_.size();
     snprintf(all_zones_text_buf_, sizeof(all_zones_text_buf_), "%s", lv_tr("View all boxes"));
     lv_subject_set_string(&all_zones_text_subject_, all_zones_text_buf_);
@@ -955,7 +1081,9 @@ void AmsEnvironmentOverlay::update_comfort_text(float humidity_pct) {
     // Collect unique materials loaded in slots
     std::vector<std::string> loaded_materials;
     AmsBackend* backend = AmsState::instance().get_backend();
-    if (const auto snapshot = backend ? AmsState::instance().system_info() : nullptr) {
+    const auto snapshot =
+        backend && shown_zone_is_filament_system() ? AmsState::instance().system_info() : nullptr;
+    if (snapshot) {
         const AmsSystemInfo& info = *snapshot;
         const int unit_index = acting_unit_index();
         if (unit_index >= 0 && unit_index < static_cast<int>(info.units.size())) {
@@ -1028,18 +1156,17 @@ void AmsEnvironmentOverlay::update_comfort_text(float humidity_pct) {
 // DRYER PRESETS
 
 void AmsEnvironmentOverlay::populate_presets() {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend) {
+    IZoneHost* const host = shown_host();
+    if (!host) {
         return;
     }
 
-    const IDryer* const drier = backend->as<IDryer>();
-    cached_presets_ = drier ? drier->get_drying_presets() : get_default_drying_presets();
+    cached_presets_ = host->drying_presets(acting_unit_index());
 
     // The box's max settable temp clamps both the label and the applied value, so a
     // preset whose nominal dry temp exceeds this box's ceiling (e.g. PA at 70°C on a
     // 65°C box) displays and sends the same clamped value.
-    const DryerInfo dryer = helix::dryer_info(*backend, acting_unit_index());
+    const DryerInfo dryer = host->dryer_info(acting_unit_index());
 
     std::string options;
     for (const auto& preset : cached_presets_) {
@@ -1073,8 +1200,8 @@ void AmsEnvironmentOverlay::apply_preset(int index) {
     // Clamp to the box's reported limits so the value shown in the field matches
     // what Start Drying will actually send (see populate_presets()).
     float applied_temp = preset.temp_c;
-    if (AmsBackend* backend = AmsState::instance().get_backend()) {
-        applied_temp = helix::dryer_info(*backend, acting_unit_index()).clamp_temp(preset.temp_c);
+    if (IZoneHost* const host = shown_host()) {
+        applied_temp = host->dryer_info(acting_unit_index()).clamp_temp(preset.temp_c);
     }
 
     if (temp_input_) {
@@ -1093,6 +1220,13 @@ void AmsEnvironmentOverlay::apply_preset(int index) {
 
 void AmsEnvironmentOverlay::auto_select_preset() {
     if (cached_presets_.empty()) {
+        return;
+    }
+
+    // A standalone dryer has no slots to take a material from: its fields follow the
+    // preset the dropdown shows.
+    if (!shown_zone_is_filament_system()) {
+        apply_preset(lv_subject_get_int(&preset_selected_subject_));
         return;
     }
 
@@ -1171,18 +1305,19 @@ std::string stopped_lanes_text(const std::vector<int>& gates, LaneNoun noun) {
 }
 
 void AmsEnvironmentOverlay::handle_start_stop() {
-    AmsBackend* backend = AmsState::instance().get_backend();
+    IZoneHost* const host = shown_host();
 
-    if (!backend) {
+    if (!host) {
         NOTIFY_WARNING("{}", lv_tr("No Multi-Filament System connected"));
     } else {
         const int unit = acting_unit_index();
-        // A read: every backend treats a negative unit as "no per-unit data" and returns
+        // A read: every host treats a negative unit as "no per-unit data" and returns
         // a safe default, so -1 costs nothing here.
-        DryerInfo dryer = helix::dryer_info(*backend, unit);
-        // A backend without the capability answers an unsupported dryer above: never active,
+        DryerInfo dryer = host->dryer_info(unit);
+        // A host without the capability answers an unsupported dryer above: never active,
         // with no gates, rotation or humidity target for a request to carry.
-        IDryer* const drier = backend->as<IDryer>();
+        IDryer* const drier = host->dryer();
+        AmsBackend* const backend = AmsState::instance().get_backend();
         const std::string zone_id = zones_.empty() ? std::string{} : zones_[selected_zone_].id;
 
         if (dryer.active) {
@@ -1200,14 +1335,19 @@ void AmsEnvironmentOverlay::handle_start_stop() {
                 if (result.success() && gates.empty()) {
                     NOTIFY_INFO("{}", lv_tr("Drying stopped"));
                 } else if (result.success()) {
-                    NOTIFY_INFO("{}", stopped_lanes_text(gates, backend->lane_noun()));
+                    NOTIFY_INFO("{}", stopped_lanes_text(gates, backend ? backend->lane_noun()
+                                                                        : active_lane_noun()));
                 } else {
-                    helix::ui::notify_ams_error(result, lv_tr("Stop failed"));
+                    notify_dryer_error(result, lv_tr("Stop failed"));
                 }
             }
         } else if (unit < 0) {
             spdlog::warn("[AmsEnvironmentOverlay] Cannot start drying - zone '{}' cannot be "
                          "attributed to a unit",
+                         zone_id);
+        } else if (dryer.start_blocked() || zones_[selected_zone_].dryer.start_blocked()) {
+            spdlog::warn("[AmsEnvironmentOverlay] Cannot start drying - zone '{}' is offline or "
+                         "faulted",
                          zone_id);
         } else {
             const DryingRequest request = request_from_inputs(dryer, unit);
@@ -1218,14 +1358,62 @@ void AmsEnvironmentOverlay::handle_start_stop() {
             AmsError result = drier ? drier->start_drying_request(request)
                                     : AmsErrorHelper::not_supported("Dryer");
             if (result.success()) {
+                helix::usage::count(helix::usage::Action::DryerStartedAms);
                 NOTIFY_INFO("{}", lv_tr("Drying started"));
             } else {
-                helix::ui::notify_ams_error(result, lv_tr("Start failed"));
+                notify_dryer_error(result, lv_tr("Start failed"));
             }
         }
 
         refresh();
     }
+}
+
+void AmsEnvironmentOverlay::handle_keep_dry(bool on) {
+    IZoneHost* const host = shown_host();
+    const int unit = acting_unit_index();
+    IDryer* const drier = host ? host->dryer() : nullptr;
+    // The switch flipped itself; whatever the dryer reports is what it shows, so a
+    // refusal or a declined confirmation re-applies the subject by hand.
+    auto put_toggle_back = [] {
+        lv_subject_notify(&get_ams_environment_overlay().keep_dry_on_subject_);
+    };
+    if (!drier || unit < 0) {
+        put_toggle_back();
+        return;
+    }
+    const DryerInfo dryer = host->dryer_info(unit);
+    // Turning it on starts cycles by itself, so a dryer that cannot be started refuses;
+    // turning it off is always allowed, so a faulted dryer can be made safe.
+    if (on && (dryer.start_blocked() || zones_[selected_zone_].dryer.start_blocked())) {
+        NOTIFY_WARNING("{}",
+                       lv_tr("Keep dry cannot turn on while the dryer is offline or faulted."));
+        put_toggle_back();
+        return;
+    }
+    if (!on && dryer.active && dryer.keep_dry_off_stops_cycle) {
+        ConfirmOptions opts;
+        opts.owner_token = lifetime_.token();
+        opts.on_dismiss = put_toggle_back;
+        modal_confirm(
+            lv_tr("Turn off Keep dry?"), lv_tr("This also stops the running cycle."),
+            ModalSeverity::Warning, lv_tr("Turn off"),
+            [unit] { get_ams_environment_overlay().apply_keep_dry(unit, false); }, opts);
+        return;
+    }
+    apply_keep_dry(unit, on);
+}
+
+void AmsEnvironmentOverlay::apply_keep_dry(int unit, bool on) {
+    IZoneHost* const host = shown_host();
+    IDryer* const drier = host ? host->dryer() : nullptr;
+    const AmsError result =
+        drier ? drier->set_keep_dry(unit, on) : AmsErrorHelper::not_supported("Keep dry");
+    if (!result.success()) {
+        notify_dryer_error(result, lv_tr("Keep dry change failed"));
+        lv_subject_notify(&keep_dry_on_subject_);
+    }
+    refresh();
 }
 
 DryingRequest AmsEnvironmentOverlay::request_from_inputs(const DryerInfo& dryer, int unit) const {
@@ -1251,7 +1439,10 @@ DryingRequest AmsEnvironmentOverlay::request_from_inputs(const DryerInfo& dryer,
     }
 
     temp_c = dryer.clamp_temp(temp_c);
-    duration_min = std::min(duration_min, dryer.max_duration_min);
+    // A dryer with a shortest cycle takes whole steps of at least that; the others keep the
+    // typed value up to their ceiling.
+    duration_min = dryer.min_duration_min > 0 ? dryer.clamp_duration(duration_min)
+                                              : std::min(duration_min, dryer.max_duration_min);
     if (duration_min <= 0)
         duration_min = kDefaultDryerDurationMin;
 
@@ -1333,13 +1524,13 @@ void AmsEnvironmentOverlay::publish_cycle_edited() {
 }
 
 void AmsEnvironmentOverlay::handle_apply() {
-    AmsBackend* backend = AmsState::instance().get_backend();
+    IZoneHost* const host = shown_host();
     const int unit = acting_unit_index();
-    IDryer* const drier = backend ? backend->as<IDryer>() : nullptr;
+    IDryer* const drier = host ? host->dryer() : nullptr;
     if (!drier || unit < 0) {
         return;
     }
-    const DryerInfo dryer = helix::dryer_info(*backend, unit);
+    const DryerInfo dryer = host->dryer_info(unit);
     if (!dryer.active) {
         return;
     }
@@ -1377,7 +1568,7 @@ void AmsEnvironmentOverlay::handle_apply() {
             return;
         }
         if (result.result != AmsResult::NOT_SUPPORTED) {
-            helix::ui::notify_ams_error(result, lv_tr("Update failed"));
+            notify_dryer_error(result, lv_tr("Update failed"));
             return;
         }
     }
@@ -1396,8 +1587,8 @@ void AmsEnvironmentOverlay::handle_apply() {
 }
 
 void AmsEnvironmentOverlay::restart_cycle(const DryingRequest& request) {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    IDryer* const drier = backend ? backend->as<IDryer>() : nullptr;
+    IZoneHost* const host = shown_host();
+    IDryer* const drier = host ? host->dryer() : nullptr;
     if (!drier) {
         return;
     }
@@ -1414,38 +1605,50 @@ void AmsEnvironmentOverlay::restart_cycle(const DryingRequest& request) {
     if (result.success()) {
         NOTIFY_INFO("{}", lv_tr("Drying restarted"));
     } else {
-        helix::ui::notify_ams_error(result, lv_tr("Restart failed"));
+        notify_dryer_error(result, lv_tr("Restart failed"));
     }
     dryer_inputs_edited_ = false;
     cycle_was_active_ = false;
     refresh();
 }
 
-void open_environment_for_unit(int unit_index) {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend) {
-        spdlog::warn("[AMS Environment] No backend - nothing to show for unit {}", unit_index);
+void open_environment_for_unit(int unit_index, helix::printer::ZoneHostKind host) {
+    IZoneHost* const zone_host_ptr = zone_host(host);
+    if (!zone_host_ptr) {
+        spdlog::warn("[AMS Environment] No host for unit {} - nothing to show", unit_index);
         return;
     }
 
-    auto zones = backend->get_environment_zones(unit_index);
+    auto zones = zone_host_ptr->environment_zones(unit_index);
     const auto shape = helix::printer::select_zone_presentation(zones);
     spdlog::info("[AMS Environment] Unit {} has {} zone(s), presentation {}", unit_index,
                  zones.size(), static_cast<int>(shape));
+
+    // A standalone handle names one zone of its dryer; open on that one.
+    size_t selected = 0;
+    if (host == helix::printer::ZoneHostKind::Standalone) {
+        const auto it = std::find_if(zones.begin(), zones.end(),
+                                     [unit_index](const helix::printer::EnvironmentZone& z) {
+                                         return z.unit_index == unit_index;
+                                     });
+        if (it != zones.end()) {
+            selected = static_cast<size_t>(it - zones.begin());
+        }
+    }
 
     switch (shape) {
     case helix::printer::ZonePresentation::List:
         get_ams_zone_overview_overlay().show(lv_screen_active(), std::move(zones));
         return;
     case helix::printer::ZonePresentation::Tabs:
-        get_ams_environment_overlay().show_zone(lv_screen_active(), std::move(zones), 0, true,
-                                                unit_index);
+        get_ams_environment_overlay().show_zone(lv_screen_active(), std::move(zones), selected,
+                                                true, unit_index, host);
         return;
     case helix::printer::ZonePresentation::Single:
         break;
     }
-    get_ams_environment_overlay().show_zone(lv_screen_active(), std::move(zones), 0, false,
-                                            unit_index);
+    get_ams_environment_overlay().show_zone(lv_screen_active(), std::move(zones), selected, false,
+                                            unit_index, host);
 }
 
 void ensure_ams_env_indicator_registered() {

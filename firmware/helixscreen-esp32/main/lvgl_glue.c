@@ -25,6 +25,7 @@
 #include "ota_health.h"
 #include "ota_update_esp.h"
 #include "serial_snapshot.h"
+#include "soc/extmem_reg.h"
 #include "soc/lcd_cam_struct.h"
 #include "src/xml/lv_xml.h"
 #include "touch_input.h"
@@ -189,6 +190,9 @@ static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t panel,
 // this one in its IPC task with the cache still on, then turns the cache off a
 // moment later: a refill that began in between would be reading PSRAM when it
 // goes. So a refill that interrupted this core's IPC task skips the copy too.
+// A refill that interrupts this core's own flash operation while it suspends or
+// resumes the cache can find the cache's ENABLE bit set with this core's bus to
+// it still shut, so it also checks the bus (fb_readable).
 //
 // While an update screen is up (lvgl_glue_set_update_screen), the refill reads
 // only internal RAM instead: a 2-bit grey band across the middle of the screen,
@@ -225,6 +229,15 @@ static const uint8_t* volatile s_quiet_next;  // converted band, taken at the ne
 // internal RAM: the refill reads it with the cache off.
 static DRAM_ATTR const uint16_t kQuietGrey[4] = {0x0000, 0x52AA, 0xAD55, 0xFFFF};
 
+// Whether this core can read the PSRAM FB through the data cache right now: the
+// cache enabled and this core's bus to it open. spi_flash_cache_enabled() reads
+// only the ENABLE bits, and a resume sets ENABLE before it opens the bus; a read
+// in between returns 0xBAD00BAD and raises a cache-error panic.
+static IRAM_ATTR bool fb_readable(int core) {
+    const uint32_t shut = core ? EXTMEM_DCACHE_SHUT_CORE1_BUS : EXTMEM_DCACHE_SHUT_CORE0_BUS;
+    return spi_flash_cache_enabled() && !(REG_READ(EXTMEM_DCACHE_CTRL1_REG) & shut);
+}
+
 static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce_buf, int pos_px,
                                       int len_bytes, void* user_ctx) {
     (void)panel;
@@ -260,9 +273,9 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
         }
         return false;
     }
-    if (!s_fb || !spi_flash_cache_enabled())
-        return false;
     const int core = xPortGetCoreID();
+    if (!s_fb || !fb_readable(core))
+        return false;
     if (s_ipc_task[core] && pxCurrentTCBs[core] == s_ipc_task[core])
         return false;
     memcpy(bounce_buf, s_fb + (size_t)pos_px * FB_BPP, (size_t)len_bytes);

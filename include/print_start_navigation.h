@@ -3,7 +3,7 @@
 #pragma once
 
 #include "core/observer_guard.h"
-#include "printer_state.h"
+#include "print_job_state.h"
 
 namespace helix {
 

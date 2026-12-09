@@ -21,6 +21,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "system/subject_registry.h"
@@ -918,6 +919,7 @@ void ToolSwitcherWidget::tool_segment_cb(lv_event_t* e) {
         if (auto* picker = helix::ui::ContextMenu::active_as<ui::ToolPicker>()) {
             picker->choose(std::atoi(index));
         } else if (auto* self = from_event(e)) {
+            self->record_interaction();
             self->handle_segment_tapped(std::atoi(index));
         }
     }
@@ -927,6 +929,7 @@ void ToolSwitcherWidget::tool_segment_cb(lv_event_t* e) {
 void ToolSwitcherWidget::tool_face_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[ToolSwitcher] tool_face_cb");
     if (auto* self = from_event(e)) {
+        self->record_interaction();
         self->show_tool_picker();
     }
     LVGL_SAFE_EVENT_CB_END();

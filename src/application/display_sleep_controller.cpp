@@ -14,8 +14,10 @@
 #include "display_settings_manager.h"
 #include "lock_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "screen_hide_hold.h"
+#include "system/telemetry_manager.h"
 
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
@@ -393,24 +395,30 @@ void DisplaySleepController::restore_flush_after_sleep() {
 // Idle tick
 
 void DisplaySleepController::tick() {
+    tick_decide_and_act();
+    const int sleep_code =
+        helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism);
+    helix::telemetry_context::display_sleep.publish(sleep_code);
+    // Dimmed, asleep or under a screensaver (which dims): nobody is looking.
+    TelemetryManager::instance().notify_screen_idle(sleep_code != 0);
+}
+
+void DisplaySleepController::tick_decide_and_act() {
     BacklightBackend* backlight = m_host.backlight.get();
 #if HELIX_ENABLE_SCREENSAVER
     ScreensaverManager::instance().on_idle_check_tick();
-    // HELIX_SCREENSAVER_NOW: start a screensaver on the first tick. A registered saver name
-    // picks that saver; any other value the configured one, or flying toasters.
+    // HELIX_SCREENSAVER_NOW: owe a screensaver from the first tick; decide_idle() starts it
+    // once startup's activity has passed. A registered saver name picks that saver; any other
+    // value the configured one, or flying toasters.
     static bool screensaver_force_checked = false;
     if (!screensaver_force_checked) {
         screensaver_force_checked = true;
-        const char* env = std::getenv("HELIX_SCREENSAVER_NOW");
-        if (env) {
+        if (const char* env = std::getenv("HELIX_SCREENSAVER_NOW")) {
             const ScreensaverType force_type =
                 helix::ui::resolve_screensaver_now(env, ScreensaverManager::configured_type());
             spdlog::info("[DisplaySleep] HELIX_SCREENSAVER_NOW={}, forcing screensaver type {}",
                          env, static_cast<int>(force_type));
-            m_display_dimmed = true;
-            ScreensaverManager::instance().start(force_type);
-            m_screensaver_active = true;
-            return;
+            m_forced_saver_type = static_cast<int>(force_type);
         }
     }
 #endif
@@ -516,6 +524,7 @@ void DisplaySleepController::tick() {
     in.saver_running = m_screensaver_active;
     in.is_preview = m_screensaver_is_preview;
     in.preview_elapsed_ms = DisplayManager::get_ticks() - m_preview_start_tick_ms;
+    in.saver_forced = m_forced_saver_type != static_cast<int>(ScreensaverType::OFF);
 #endif
 
     // Wake on a request from sleep_aware_read_cb (embedded) or on LVGL activity (SDL, where
@@ -560,14 +569,19 @@ void DisplaySleepController::tick() {
         // invalidate the UI underneath the screensaver.
         NavigationManager::instance().suspend_active();
         m_lifecycle_suspended = true;
-        ScreensaverManager::instance().start(ScreensaverManager::configured_type());
+        ScreensaverManager::instance().start(in.saver_forced
+                                                 ? static_cast<ScreensaverType>(m_forced_saver_type)
+                                                 : ScreensaverManager::configured_type());
+        m_forced_saver_type = static_cast<int>(ScreensaverType::OFF);
         m_screensaver_active = true;
         if (backlight) {
             // The screensaver needs enough brightness to be seen, but a higher dim
             // setting wins.
             backlight->set_brightness(std::max(m_dim_brightness_percent, 50));
         }
-        if (decision.sleep_held) {
+        if (in.saver_forced) {
+            spdlog::info("[DisplaySleep] Screensaver started for HELIX_SCREENSAVER_NOW");
+        } else if (decision.sleep_held) {
             spdlog::info("[DisplaySleep] Screensaver started in place of sleep (remote viewer)");
         } else {
             spdlog::info("[DisplaySleep] Screensaver started after {}s inactivity",

@@ -2,6 +2,8 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 
 /**
  * @file queued_start_fixture.h

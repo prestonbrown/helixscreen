@@ -13,6 +13,7 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/error_reporting.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "hardware_role_registry.h"
@@ -23,7 +24,9 @@
 #include "printer_detector.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temp_graph_controller.h"
@@ -102,6 +105,29 @@ void zoffset_persistence_step(DiscoveryContext& ctx) {
 // that follows fills its table.
 void material_zoffset_step(DiscoveryContext& ctx) {
     material_zoffset::MaterialZOffsetState::instance().on_discovery(ctx.hw);
+}
+
+// Re-read which standalone dryers this printer has; the status replay that follows
+// fills their readings.
+void standalone_dryers_step(DiscoveryContext& ctx) {
+    auto& dryers = standalone_dryer::StandaloneDryerRegistry::instance();
+    // The api outlives this printer's session: the registry drops the sender in
+    // reset_printer_scope() before the api is destroyed.
+    IMoonrakerAPI* api = &ctx.api;
+    dryers.set_gcode_sender([api](const std::string& script) {
+        api->execute_gcode(
+            script, nullptr,
+            [script](const MoonrakerError& err) {
+                const std::string message = err.message;
+                ui::queue_update("standalone_dryer_error", [script, message]() {
+                    spdlog::warn("[StandaloneDryer] '{}' failed: {}", script, message);
+                    NOTIFY_ERROR("{}: {}", lv_tr("Dryer command failed"), message);
+                });
+            },
+            0, false, nullptr, /*caller_surfaces_errors=*/false);
+        return true;
+    });
+    dryers.on_discovery(ctx.hw);
 }
 
 // Undo what an interrupted pressure-advance run left on the printer. A run this
@@ -259,6 +285,7 @@ constexpr DiscoveryStep kCoreSteps[] = {
     {"set_hardware", false, set_hardware_step, nullptr},
     {"zoffset_persistence", false, zoffset_persistence_step, nullptr},
     {"material_zoffset", false, material_zoffset_step, nullptr},
+    {"standalone_dryers", false, standalone_dryers_step, nullptr},
     {"pa_run_recovery", false, pa_run_recovery_step, nullptr},
     {"temp_graph_seed", false, temp_graph_seed_step, nullptr},
     {"status_dispatch", false, status_dispatch_step, "post_status_dispatch"},

@@ -22,7 +22,9 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "subject_initializer.h"
 #include "temperature_controller.h"
 

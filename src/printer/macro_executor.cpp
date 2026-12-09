@@ -14,7 +14,9 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "notice.h"
+#include "printer_calibration_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "toolhead_homing.h"
 

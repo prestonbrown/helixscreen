@@ -12,6 +12,7 @@
 #include "lane_status_parse.h"       // lane_status::kObject
 #include "macro_patterns.h"
 #include "openams_api.h" // OpenAMS claims only a manager speaking its API
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "start_macro_injection.h"
 #include "toolchanger_addon.h" // zmod_c5_present
@@ -1105,6 +1106,7 @@ std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
 void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
+    has_respond_.reset();
 
     // Hardware lists
     heaters_.clear();
@@ -1276,6 +1278,10 @@ void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings)
         }
     };
     read_positive("filament_diameter", filament_diameter_mm_);
+}
+
+void PrinterDiscovery::parse_respond(const nlohmann::json& settings) {
+    has_respond_ = helix::json_util::find_object(settings, "respond") != nullptr;
 }
 
 void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {

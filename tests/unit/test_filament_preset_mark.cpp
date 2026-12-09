@@ -28,6 +28,7 @@
 #include "moonraker_client_mock.h"
 #include "preset_materials.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
 

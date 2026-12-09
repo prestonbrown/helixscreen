@@ -25,7 +25,11 @@
 #include "notice.h"
 #include "power_device_state.h"
 #include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
+#include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 
@@ -613,6 +617,10 @@ void EmergencyStopOverlay::show_recovery_dialog() {
     if (!recovery_dialog_) {
         spdlog::error("[KlipperRecovery] Failed to create recovery dialog");
         return;
+    }
+
+    if (recovery_reason_ == RecoveryReason::SHUTDOWN) {
+        Modal::set_alert(recovery_dialog_, helix::alerts::Alert::KlippyShutdown);
     }
 
     // XML <view name="..."> is not applied by lv_xml_create — set explicitly for lookups
@@ -1246,6 +1254,7 @@ void EmergencyStopOverlay::recovery_restart_klipper_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.restart_klipper();
 }
@@ -1258,6 +1267,7 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.firmware_restart();
 }
@@ -1265,7 +1275,9 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
 void EmergencyStopOverlay::recovery_dismiss_clicked(lv_event_t* e) {
     LV_UNUSED(e);
     spdlog::debug("[KlipperRecovery] Dismiss clicked");
-    EmergencyStopOverlay::instance().dismiss_recovery_dialog();
+    auto& instance = EmergencyStopOverlay::instance();
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Declined);
+    instance.dismiss_recovery_dialog();
 }
 
 // Advanced panel button callbacks

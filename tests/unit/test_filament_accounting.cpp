@@ -21,8 +21,10 @@
 #include "helix_plugin_features.h"
 #include "json_utils.h"
 #include "moonraker_api.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "tool_state.h"
 

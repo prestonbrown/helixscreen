@@ -19,6 +19,8 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "platform_info.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "safety_settings_manager.h"

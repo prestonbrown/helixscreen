@@ -52,12 +52,14 @@
 #include "print_stop_reason.h"
 #include "printer_discovery.h"
 #include "printer_event_journal.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
 #include "spoolman_tag_uid.h"
 #include "spoolman_types.h"
+#include "system/usage_actions.h"
 #include "temperature_rules.h"
 #include "tool_state.h"
 
@@ -2767,6 +2769,7 @@ std::optional<int> AmsState::sync_tag_pairing(AmsBackend& backend, int slot_inde
 }
 
 void AmsState::store_tag_pairing(int slot_index, const std::string& uid, int spool_id) {
+    helix::usage::count(helix::usage::Action::SpoolTagPaired);
     tag_pairing_tracker_.paired(uid, spool_id);
     spdlog::info("[AMS State] Slot {} tag {} paired with Spoolman spool {}", slot_index, uid,
                  spool_id);

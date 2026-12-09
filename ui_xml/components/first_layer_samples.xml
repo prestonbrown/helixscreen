@@ -1,0 +1,103 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What a first layer looks like end-on, three ways, for judging the
+     First-Layer Coach's strips by touch and eye: too high (round lines standing
+     apart on the bed), right (lines pressed flat and fused) and too low (a thin,
+     see-through film with plowed ridges at its edges). Each sample is drawn from
+     plain boxes over a bed line, so it scales with the space it is given. The
+     card takes the height its owner leaves it. -->
+<component>
+  <styles>
+    <style name="cell" width="0" height="100%" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="drawing" width="100%" height="0" flex_grow="1" pad_all="0" pad_gap="0" bg_opa="0" border_width="0"/>
+    <style name="beads" width="100%" height="0" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="bed" width="100%" height="#space_xs" pad_all="0" bg_color="#text_muted" bg_opa="255" border_width="0"/>
+    <style name="bead" bg_color="#primary" bg_opa="255" border_width="0" pad_all="0"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="100%" style_bg_color="#screen_bg" style_bg_opa="255" style_border_width="1"
+        style_border_color="#border" style_radius="#border_radius" style_pad_all="#space_sm" style_pad_gap="#space_md"
+        flex_flow="row" scrollable="false" clickable="false">
+    <!-- Too high -->
+    <lv_obj flex_flow="column"
+            style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false" clickable="false">
+      <style name="cell"/>
+      <lv_obj flex_flow="column" scrollable="false" clickable="false">
+        <style name="drawing"/>
+        <lv_obj flex_flow="row"
+                style_flex_main_place="center" style_flex_cross_place="end" style_flex_track_place="end"
+                style_pad_gap="#space_xs" scrollable="false" clickable="false">
+          <style name="beads"/>
+          <repeat count="4">
+            <lv_obj width="#space_xl" height="#space_xl" style_radius="999" scrollable="false" clickable="false">
+              <style name="bead"/>
+            </lv_obj>
+          </repeat>
+        </lv_obj>
+        <lv_obj scrollable="false" clickable="false">
+          <style name="bed"/>
+        </lv_obj>
+      </lv_obj>
+      <text_small text="Too high" style_text_color="#warning" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Round lines with gaps; peels off" long_mode="wrap" style_text_align="center"
+                  style_text_color="#text_muted"/>
+    </lv_obj>
+    <!-- Right -->
+    <lv_obj flex_flow="column"
+            style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false" clickable="false">
+      <style name="cell"/>
+      <lv_obj flex_flow="column" scrollable="false" clickable="false">
+        <style name="drawing"/>
+        <lv_obj flex_flow="row"
+                style_flex_main_place="center" style_flex_cross_place="end" style_flex_track_place="end"
+                style_pad_gap="0" scrollable="false" clickable="false">
+          <style name="beads"/>
+          <repeat count="4">
+            <lv_obj width="24%"
+                    height="#space_lg" style_radius="#border_radius_small" scrollable="false" clickable="false">
+              <style name="bead"/>
+            </lv_obj>
+          </repeat>
+        </lv_obj>
+        <lv_obj scrollable="false" clickable="false">
+          <style name="bed"/>
+        </lv_obj>
+      </lv_obj>
+      <text_small text="Right" style_text_color="#success" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Flat, lines fused, smooth" long_mode="wrap" style_text_align="center"
+                  style_text_color="#text_muted"/>
+    </lv_obj>
+    <!-- Too low -->
+    <lv_obj flex_flow="column"
+            style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false" clickable="false">
+      <style name="cell"/>
+      <lv_obj flex_flow="column" scrollable="false" clickable="false">
+        <style name="drawing"/>
+        <lv_obj flex_flow="row"
+                style_flex_main_place="center" style_flex_cross_place="end" style_flex_track_place="end"
+                style_pad_gap="0" scrollable="false" clickable="false">
+          <style name="beads"/>
+          <lv_obj width="8%" height="#space_lg" style_radius="999" scrollable="false" clickable="false">
+            <style name="bead"/>
+          </lv_obj>
+          <lv_obj width="80%" height="#space_xs" style_radius="0" scrollable="false" clickable="false">
+            <style name="bead"/>
+          </lv_obj>
+          <lv_obj width="8%" height="#space_lg" style_radius="999" scrollable="false" clickable="false">
+            <style name="bead"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj scrollable="false" clickable="false">
+          <style name="bed"/>
+        </lv_obj>
+      </lv_obj>
+      <text_small text="Too low" style_text_color="#danger" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Ridges, rough, see-through" long_mode="wrap" style_text_align="center"
+                  style_text_color="#text_muted"/>
+    </lv_obj>
+  </view>
+</component>

@@ -39,9 +39,12 @@
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+#include "system/usage_actions.h"
 #include "temperature_controller.h"
 #include "tool_state.h"
 
@@ -1585,4 +1588,30 @@ TEST_CASE_METHOD(HeaterFixture, "A request made while printing is not dropped by
     feed_nozzle(220, 220);
     CHECK(ran);
     this->state.print_state().set_print_start_state(helix::PrintStartPhase::IDLE, "", 0);
+}
+
+TEST_CASE_METHOD(HeaterFixture,
+                 "A load or unload asked for on screen counts once; a refused one does not",
+                 "[filament][preheat][heater][feature_actions]") {
+    using helix::usage::Action;
+    using helix::usage::pending;
+    feed_nozzle(25, 0);
+    auto owned = std::make_unique<LoadRecordingBackend>();
+    LoadRecordingBackend* backend = owned.get();
+    helix::AmsState::instance().set_backend(std::move(owned));
+
+    const uint32_t loads = pending(Action::FilamentLoadUi);
+    const uint32_t unloads = pending(Action::FilamentUnloadUi);
+    helix::ui::execute_filament_load(backend, 1, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentLoadUi) == loads + 1);
+
+    // Nothing loaded: the unload is refused before anything runs.
+    helix::ui::execute_filament_unload(backend, 1, /*target_is_loaded=*/false, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentUnloadUi) == unloads);
+    helix::ui::execute_filament_unload(backend, 1, /*target_is_loaded=*/true, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentUnloadUi) == unloads + 1);
+    helix::AmsState::instance().clear_backends();
 }

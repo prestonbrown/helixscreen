@@ -10,6 +10,9 @@
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
 #include "print_status_preview_decision.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "system/crash_handler.h"
 
 #include <spdlog/spdlog.h>

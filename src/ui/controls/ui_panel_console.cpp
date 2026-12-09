@@ -21,10 +21,12 @@
 #include "json_utils.h"
 #include "lvgl.h"
 #include "printer_detector.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "signal_macro_names.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -672,6 +674,7 @@ void ConsolePanel::send_gcode_command() {
 
     std::string command(text);
     spdlog::info("[{}] Sending G-code: {}", get_name(), command);
+    helix::usage::count(helix::usage::Action::ConsoleCommandSent);
 
     command_history_.push_front(command);
     if (command_history_.size() > kMaxHistory) {

@@ -138,6 +138,9 @@ class HomePanel : public PanelBase {
 
     // Grid edit mode state machine (long-press to rearrange widgets)
     helix::GridEditMode grid_edit_mode_;
+    /// The home layout as edit mode found it, so leaving edit mode can tell
+    /// whether the session changed anything.
+    std::string layout_at_edit_entry_;
 
     // Where the latest press on the grid landed, recorded on its PRESSED. A
     // press that drifted from there is not a hold, which edit-mode entry

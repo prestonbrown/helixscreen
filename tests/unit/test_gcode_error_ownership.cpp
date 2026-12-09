@@ -32,6 +32,7 @@
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "temperature_controller.h"

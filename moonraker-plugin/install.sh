@@ -786,6 +786,9 @@ link_timelapse() {
 # runs at startup, so a plugin installed from an install directory that has
 # since moved, or been replaced, loads from the tree beside the running app.
 # Never creates a link that is not there: an install is the user's choice.
+# With $1 = owner (--relink-owner: the app is the install the host's service
+# starts) it re-points any link of ours; without it, a live link into another
+# HelixScreen install is left to that install.
 # Where the link is ours it also removes [update_manager helix_print], with a
 # backup: that entry updates a git checkout Moonraker no longer loads. Nothing
 # else in the config is touched, and the checkout itself is left on disk.
@@ -829,6 +832,18 @@ relink() {
         remove_plugin_updater_entries "$config_dir" ||
             warn "Left [update_manager helix_print] in place - see the warnings above"
         return "$EXIT_RELINK_CURRENT"
+    fi
+    # A link that resolves into another HelixScreen install (its tree holds
+    # bin/helix-screen) is that install's plugin, and a copy that cannot show it
+    # is the printer's install never takes it over. A link into a tree that
+    # moved or is gone dangles, and a git checkout of the plugin is no install:
+    # both are re-pointed.
+    if [ "${1:-}" != owner ] && [ -e "$seen" ]; then
+        owner=$(dirname "$(dirname "$seen")")
+        if [ -f "$owner/bin/helix-screen" ]; then
+            info "$target links to the plugin of the HelixScreen install at $owner - leaving it"
+            return "$EXIT_RELINK_NOT_OURS"
+        fi
     fi
 
     check_plugin_link "$components_dir"
@@ -982,7 +997,10 @@ show_help() {
     printf '%s\n' "  --relink                Re-point an installed plugin's link at this copy;"
     printf '%s\n' "                          exit 0 already current, 3 re-pointed, 4 nothing of"
     printf '%s\n' "                          ours to repair, 1 failed. Drops a git checkout's"
-    printf '%s\n' "                          [update_manager helix_print]. Never restarts Moonraker"
+    printf '%s\n' "                          [update_manager helix_print]. Never restarts Moonraker."
+    printf '%s\n' "                          Leaves a live link into another HelixScreen install"
+    printf '%s\n' "  --relink-owner          --relink from the install the host's service starts:"
+    printf '%s\n' "                          also re-points a live link into another install"
     printf '%s\n' "  --restart-moonraker     Restart Moonraker over its API so it loads the plugin"
     printf '%s\n' "                          on disk; exit 0 restarted, 3 needs a manual"
     printf '%s\n' "                          restart, 4 held off by a print, 6 print state unknown,"
@@ -1034,6 +1052,11 @@ while [ $# -gt 0 ]; do
         --relink)
             status=0
             relink || status=$?
+            exit "$status"
+            ;;
+        --relink-owner)
+            status=0
+            relink owner || status=$?
             exit "$status"
             ;;
         --link-timelapse)

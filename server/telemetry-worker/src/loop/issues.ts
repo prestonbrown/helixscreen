@@ -6,14 +6,14 @@ import type { Finding } from './findings'
 import { markerFor, type FindingKind } from './fingerprint'
 import type { IssueTracker } from './types'
 import type { LoopState } from './state'
-import { NEW_ISSUES_PER_RUN } from './thresholds'
+import { ISSUE_WRITES_PER_RUN, NEW_ISSUES_PER_RUN } from './thresholds'
 
 export interface IssueOutcome {
   fingerprint: string
   action: 'created' | 'commented' | 'reopened' | 'unchanged' | 'held'
   issue?: { number: number; url: string }
   /**
-   * What went wrong: why a finding was held when GitHub failed (absent when the per-run
+   * What went wrong: why a finding was held when GitHub failed (absent when a per-run
    * cap held it), or what is wrong with an issue that was created.
    */
   error?: string
@@ -118,7 +118,8 @@ function commentBody(f: Finding, dashboardUrl: string, week: string, returned: b
 /**
  * Applies every issue-bearing finding to the tracker. Mutates `state.issueComments`
  * (the caller saves it) unless `dryRun`, which reports the same outcomes and calls
- * nothing that writes. A tracker error holds that finding and moves on.
+ * nothing that writes. A tracker error holds that finding and moves on, and so does a
+ * write past NEW_ISSUES_PER_RUN or ISSUE_WRITES_PER_RUN.
  */
 export async function syncIssues(
   findings: Finding[],
@@ -130,6 +131,15 @@ export async function syncIssues(
 ): Promise<IssueOutcome[]> {
   const outcomes: IssueOutcome[] = []
   let created = 0
+  let writes = 0
+  /** True once a create has reserved the labels the repository lacks; the tracker sends them before its first create. */
+  let labelsReserved = false
+  /** Reserves `cost` writes, or says the run has no room left for them. */
+  const spend = (cost: number): boolean => {
+    if (writes + cost > ISSUE_WRITES_PER_RUN) return false
+    writes += cost
+    return true
+  }
   const remember = (fp: string): void => {
     if (!dryRun) state.issueComments[fp] = week
   }
@@ -144,6 +154,10 @@ export async function syncIssues(
       if (existing) {
         const ref = { number: existing.number, url: existing.url }
         if (existing.state === 'closed') {
+          if (!spend(2)) {
+            outcomes.push({ fingerprint: fp, action: 'held', issue: ref })
+            continue
+          }
           if (!dryRun) {
             await tracker.reopen(existing.number)
             await tracker.comment(existing.number, commentBody(f, dashboardUrl, week, true))
@@ -152,14 +166,17 @@ export async function syncIssues(
           outcomes.push({ fingerprint: fp, action: 'reopened', issue: ref })
         } else if (state.issueComments[fp] === week) {
           outcomes.push({ fingerprint: fp, action: 'unchanged', issue: ref })
+        } else if (!spend(1)) {
+          outcomes.push({ fingerprint: fp, action: 'held', issue: ref })
         } else {
           if (!dryRun) await tracker.comment(existing.number, commentBody(f, dashboardUrl, week, false))
           remember(fp)
           outcomes.push({ fingerprint: fp, action: 'commented', issue: ref })
         }
-      } else if (created >= NEW_ISSUES_PER_RUN) {
+      } else if (created >= NEW_ISSUES_PER_RUN || !spend(1 + (labelsReserved ? 0 : await tracker.missingLabels()))) {
         outcomes.push({ fingerprint: fp, action: 'held' })
       } else {
+        labelsReserved = true
         created++
         if (dryRun) {
           outcomes.push({ fingerprint: fp, action: 'created' })

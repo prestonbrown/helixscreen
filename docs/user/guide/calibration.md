@@ -757,6 +757,62 @@ While a nonlinear model runs, the print's **Tune** overlay labels its value **Li
 
 ---
 
+## First-Layer Coach
+
+Works on any Klipper printer. HelixScreen prints a row of flat test strips, each a little lower than the one before, and changes the Z offset itself as each strip starts. You watch, back off the moment one looks too low, and afterwards pick the best strip by feel. The chosen offset is applied and saved the way every other Z-offset change is saved.
+
+This one is hands-on: stay at the printer for the whole print, about a quarter of an hour.
+
+### Before you start
+
+The coach needs Klipper's `[respond]` module, which lets the printer tell HelixScreen when each strip starts. Mainsail's and Fluidd's standard configs already include it. If the coach says your printer doesn't have it, add this line to `printer.cfg`, then restart Klipper:
+
+```ini
+[respond]
+```
+
+Load the filament you print with most, and clear the bed.
+
+### Running it
+
+1. Open **Advanced > Calibration > First-layer coach**.
+
+   ![First-Layer Coach setup: the Z offset now, and the four answers](../../images/user/calibration-first-layer-coach.png)
+2. Answer **Your first layer today**:
+   - **About right**: six strips in small 0.025 mm steps around your current offset.
+   - **Too high: lines not sticking**: six strips stepping down 0.05 mm at a time, from your current offset to 0.25 mm lower.
+   - **Too low: scraped, see-through**: six strips stepping down from 0.25 mm higher to your current offset.
+   - **Not sure**: six strips from 0.15 mm higher to 0.15 mm lower.
+
+   Those are the steps for a 0.4 mm nozzle. With a smaller nozzle the strips are thinner, so the passes that go lower than your current offset go less far, in smaller steps (with a 0.2 mm nozzle, **Too high** reaches 0.125 mm lower). No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
+3. Tap **Start** and confirm **Print the first-layer test?**. The printer heats, homes and runs your start macro on its own (a few minutes).
+4. While the strips print, the screen shows a map of the strips with the one printing lit, the Z offset in effect, and what the next strip does (**Next strip: 0.05 lower**). The first strip is the highest, so the lowest prints last, nearest you.
+
+   ![First-Layer Coach printing: the strip map, the offset, Back up one step and Back to start height](../../images/user/calibration-first-layer-coach-printing.png)
+5. Watch each strip go down. If one looks too low (the nozzle scraping, the plastic thin or see-through), tap:
+   - **Back up one step**: back to the previous strip's height, and the descent stops there.
+   - **Back to start height**: back to where you started, and the descent stops there.
+
+   The big number is the offset the printer reports. If the printer hasn't confirmed a change after a few seconds, a red warning says so: use your printer's emergency stop if the nozzle is too low.
+
+   Either button acts at once and the print keeps going: the rest of the strips print at that height, and the map marks them **Held at** it. Klipper has already queued a second or two of moves, so the change lands just after that. Your printer's emergency stop is still there for a real emergency.
+6. When the print ends, the coach walks you through the strips one at a time. Run a fingernail across each and look closely, then compare it with the drawings:
+   - **Too high**: round lines with gaps between them; it peels off.
+   - **Right**: flat, the lines fused together, smooth.
+   - **Too low**: ridges, rough, thin or see-through.
+
+   ![First-Layer Coach judging: one strip at a time beside the three drawings](../../images/user/calibration-first-layer-coach-judging.png)
+
+   Use the arrows to move between strips and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
+7. The chosen offset is applied at once. Then:
+   - **Fine-tune it** (after a coarse pass) prints six strips in 0.025 mm steps around your pick. **Try higher** or **Try lower** appears when the best strip was at the end of the pass.
+   - **Save** keeps the offset after a restart, the same way **Save** does on the Z-offset screen. Where that saves into `printer.cfg`, Klipper restarts, so it waits until no print is running and asks first. A printer that keeps its Z offset on its own has nothing to save.
+   - **Done** leaves it applied until Klipper restarts.
+
+Until you pick a strip, the printer has the offset you started with: the coach puts it back when the print ends, and **Discard** keeps it that way. Leaving the coach while the strips print holds the start height for the rest of the print.
+
+---
+
 ## Heater Calibration (PID / MPC)
 
 ![Heater Calibration Panel](../../images/user/controls-pid.png)

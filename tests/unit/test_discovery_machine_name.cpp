@@ -187,3 +187,24 @@ TEST_CASE("Discovery reads the firmware and its version from printer.info",
         CHECK_FALSE(client.hardware().is_kalico());
     }
 }
+
+TEST_CASE("Discovery records whether the config loads [respond], and forgets it on clear",
+          "[discovery][first_layer_coach]") {
+    LVGLTestFixture fixture;
+
+    // The mock printer loads [respond], as Mainsail's and Fluidd's configs do.
+    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.discover_printer_real();
+    REQUIRE(client.hardware().has_respond());
+    CHECK(*client.hardware().has_respond());
+
+    helix::PrinterDiscovery hw;
+    hw.parse_respond(json{{"printer", json::object()}});
+    REQUIRE(hw.has_respond());
+    CHECK_FALSE(*hw.has_respond());
+    hw.parse_respond(json{{"respond", json::object()}});
+    CHECK(*hw.has_respond());
+    hw.clear();
+    CHECK_FALSE(hw.has_respond());
+}

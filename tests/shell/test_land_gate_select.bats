@@ -499,6 +499,28 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     [ "$(cat "$root/out.txt")" = '"case a"' ]
 }
 
+@test "cxx: a changed class reaches the units including a header that owns it behind a forward declaration" {
+    local root
+    root=$(cxx_fixture)
+    # owner.h forward-declares Part and owner.cpp includes part.h: test_g reaches
+    # Part only through Owner. user.cpp includes part.h too, but user.h names no
+    # Part, so test_h (which includes user.h) is a caller's test, not an owner's.
+    printf 'class Part;\nclass Owner { Part& part(); };\n' >"$root/include/owner.h"
+    printf 'class User {};\n' >"$root/include/user.h"
+    printf 'obj/part.o: src/part.cpp include/part.h\n' >"$root/obj/part.d"
+    printf 'obj/owner.o: src/owner.cpp include/owner.h include/part.h\n' >"$root/obj/owner.d"
+    printf 'obj/user.o: src/user.cpp include/user.h include/part.h\n' >"$root/obj/user.d"
+    printf 'obj/tests/test_g.o: tests/unit/test_g.cpp include/owner.h include/core.h\n' >"$root/obj/tests/test_g.d"
+    printf 'obj/tests/test_h.o: tests/unit/test_h.cpp include/user.h include/core.h\n' >"$root/obj/tests/test_h.d"
+    run cxx "$root" "~[.] ~[slow]" src/part.cpp
+    [ "${lines[0]}" = "SELECT 1 case(s) in 1 file(s): 1 of 10 test units reached" ]
+    contains "tests/unit/test_g.cpp: includes include/owner.h, whose src/owner.cpp owns include/part.h" "$output"
+    [ "$(cat "$root/out.txt")" = '"case g"' ]
+    # A change to the class's header reaches the owner's units the same way.
+    run cxx "$root" "~[.] ~[slow]" include/part.h
+    [ "$(cat "$root/out.txt")" = '"case g"' ]
+}
+
 @test "cxx: a changed test unit selects itself; data selects the units that name it" {
     local root
     root=$(cxx_fixture)

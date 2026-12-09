@@ -14,6 +14,8 @@
 #include "core/update_queue.h"
 #include "exception_policy.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 

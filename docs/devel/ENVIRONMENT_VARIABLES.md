@@ -584,13 +584,13 @@ HELIX_REMOTE_SCREEN_FB0=/dev/fb0 ./build/bin/helix-screen
 
 ### `HELIX_SCREENSAVER_NOW`
 
-Force the screensaver to start immediately instead of waiting for the idle timeout. Checked once, on the first `check_display_sleep()` tick, so the screensaver comes up within a frame or two of startup — the fast path for iterating on screensaver rendering.
+Force the screensaver to start immediately instead of waiting for the idle timeout. Read once, on the first `check_display_sleep()` tick; the saver starts on the first tick past the 500 ms activity window (`kIdleActivityWindowMs`), about half a second after startup, so startup's own activity cannot dismiss it. The fast path for iterating on screensaver rendering. It never starts while sleep entry is held off: a job holding the machine with Sleep While Printing off, or `display_awake_hold()` held. Those restart the idle clock every tick, so the activity window never ends.
 
 | Property | Value |
 |----------|-------|
-| **Values** | A saver name from `include/screensaver_registry.h#"kScreensavers[]"` (`toasters`, `starfield`, `pipes`, `bounce`, `fireworks`, `logo`, `maze`, `hyperspace`, `flipclock`, `fireflies`, `aqua`, `highfly`), `random` (a random saver the board can run), or `1` / any other value (uses the configured type, falling back to flying toasters). A saver stored as too heavy for the board runs its fallback, as the idle screen would (`docs/devel/SCREENSAVERS.md` § "The gate") |
+| **Values** | A saver name from `include/screensaver_registry.h#"kScreensavers[]"` (`toasters`, `starfield`, `pipes`, `bounce`, `fireworks`, `logo`, `maze`, `hyperspace`, `flipclock`, `fireflies`, `aqua`, `highfly`, `nixie`, `analog`, `eyes`), `random` (a random saver the board can run), or `1` / any other value (uses the configured type, falling back to flying toasters). A saver stored as too heavy for the board runs its fallback, as the idle screen would (`docs/devel/SCREENSAVERS.md` § "The gate") |
 | **Default** | Unset — normal idle-timeout behavior |
-| **File** | `src/application/display_manager.cpp`, names in `include/screensaver_registry.h` |
+| **File** | `src/application/display_sleep_controller.cpp#tick_decide_and_act`, the start in `include/display_idle_decision.h#decide_idle`, names in `include/screensaver_registry.h` |
 
 ```bash
 # Jump straight into the starfield screensaver
@@ -1044,6 +1044,84 @@ that works everywhere), not to Auto; unset is the only path to Auto.
 # Force 2D layer view
 HELIX_GCODE_MODE=2D ./build/bin/helix-screen
 ```
+
+### `HELIX_GCODE_TRI_CAP`
+
+Lower the triangle cap a 3D G-code build plans against, below the one derived from the
+GPU's measured draw rate (`/display/gcode_3d_rate`) or its driver's budget. A development
+and screenshot aid: it shows on a fast desktop GPU which tier, band depth or 2D fallback a
+slower board would get for the same file. It can only lower the cap: a value above the
+derived cap is ignored, so no setting lifts the cap that keeps a vc4 or panfrost GPU from
+hanging on a large draw.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a positive whole number of triangles |
+| **Default** | unset: the derived cap |
+| **Files** | `include/gcode_gl_fallback.h#pinned_triangle_cap`, `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
+`0`, an empty value or anything that is not a whole number leaves the derived cap.
+
+```bash
+# What a BTT CB1 (about 1.3k triangles/ms, 250 ms build frame) gets
+HELIX_GCODE_TRI_CAP=324000 HELIX_GCODE_MODE=3D ./build/bin/helix-screen --test
+```
+
+### `HELIX_GCODE_WALL_RIBBONS`
+
+Set to `0` to keep a capped 3D still's outer walls 4-sided tubes where the planner
+(`include/gcode_render_schedule.h#plan_capped_still`) would pick wall ribbons, and to plan
+its bands at the tube cost. A comparison aid for the two wall shapes; any other value, or
+unset, lets the planner choose.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `0` (tubes) |
+| **Default** | unset: the planner chooses |
+| **Files** | `src/ui/gcode/gcode_viewer_loader.cpp#build_3d_geometry_in_budget` |
+
+### `HELIX_GPU_DENYLIST`
+
+Let the 3D G-code preview draw where it would refuse: Mesa panfrost before 25.0 with its draws
+unbounded (`HELIX_GPU_DRAW_CHUNKS=off`). A device-test diagnostic, never a setting: that driver
+crashes the process when a draw's varying allocation fails (issues #966, #1084, #1085).
+
+| Property | Value |
+|----------|-------|
+| **Values** | `off` (draw anyway), unset (refusal applies) |
+| **Default** | Unset |
+| **File** | `include/gcode_gl_fallback.h#gl_renderer_is_refused` |
+
+With default settings no GPU is refused, since bounded draws keep every allocation small, so this
+only matters together with `HELIX_GPU_DRAW_CHUNKS=off`. Only the exact string `off` switches the
+refusal off, and the renderer then warns naming the GPU and its GL_VERSION. It does not lift
+`/display/gpu_3d_blocked`, which the crash-loop breaker sets after a crash inside the driver; clear
+that key between runs. Neither variable is an env-file key: set them on the command line of a
+hand-started `--test` run, which keeps the run off the printer's shared config.
+
+```bash
+# The unbounded crash path on panfrost before Mesa 25.0
+HELIX_GPU_DRAW_CHUNKS=off HELIX_GPU_DENYLIST=off HELIX_GCODE_MODE=3D ./bin/helix-screen --test -vv
+```
+
+### `HELIX_GPU_DRAW_CHUNKS`
+
+Draw each layer of the 3D G-code preview in one call with no mid-frame flush, to reproduce on a
+device the allocation that crashes Mesa panfrost. A diagnostic, never a setting.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `off` (unbounded), unset (chunked) |
+| **Default** | Unset |
+| **File** | `include/gcode_draw_batch.h#for_each_draw_chunk` |
+
+By default the renderer splits every triangle draw at `kMaxDrawVertices` (262143) and flushes
+between layers before a batch would pass `kFlushEveryVertices` (1048576) vertices; a layer is never
+interrupted, since a flush between two pieces of one layer loses most of the frame on panfrost.
+Mesa panfrost allocates a draw's varyings as one buffer sized by its vertex count and keeps it until
+the batch is submitted, so the caps bound that memory. Only the exact string `off` switches them off,
+and the renderer logs which it uses. With them off, panfrost before Mesa 25.0 is refused (see
+`HELIX_GPU_DENYLIST`).
 
 ### `HELIX_FORCE_GCODE_MEMORY_FAIL`
 

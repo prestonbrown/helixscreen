@@ -22,6 +22,8 @@
 #include "lan_client_auth_router.h"
 #include "macro_manager.h"
 #include "moonraker_error.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 #include "sliced_signal_names.h"

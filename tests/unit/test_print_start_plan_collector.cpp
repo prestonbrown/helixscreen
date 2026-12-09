@@ -11,6 +11,7 @@
 #include "preprint_checklist.h"
 #include "print_start_analyzer.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "simulated_clock.h"
 #include "thermal_rate_model.h"
 

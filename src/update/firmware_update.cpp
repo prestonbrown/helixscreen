@@ -5,6 +5,7 @@
 #include "app_globals.h"
 #include "firmware_update_check.h"
 #include "install_provenance.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

@@ -63,11 +63,13 @@
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
 #include "subject_managed_panel.h"
+#include "system/camera_stream_telemetry.h"
 #include "system/telemetry_outcomes.h"
 
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -94,18 +96,77 @@ extern std::atomic<int> print_state_int;
 extern std::atomic<int> active_panel_int;
 /// True while a GCodeViewer holds parser data + renderer geometry.
 extern std::atomic<bool> gcode_renderer_loaded;
+/// KlippyState enum value (cast to int). -1 = no state reported yet.
+extern std::atomic<int> klippy_state_int;
+
+/// A state code plus the steady-clock time it last changed, so a snapshot can say how
+/// long the process has been in it. Written by any thread, read by the telemetry thread.
+struct TimedState {
+    std::atomic<int> code;
+    std::atomic<int64_t> since_ms{0}; ///< steady_clock ms of the last change; 0 = never set
+    explicit constexpr TimedState(int initial) : code(initial) {}
+    /// Stores `value`; the clock restarts only when the value differs.
+    void publish(int value) {
+        if (code.exchange(value, std::memory_order_relaxed) != value ||
+            since_ms.load(std::memory_order_relaxed) == 0) {
+            since_ms.store(now_ms(), std::memory_order_relaxed);
+        }
+    }
+    /// Whole seconds since the last change, or -1 when the state was never published.
+    int seconds_in_state() const {
+        const int64_t since = since_ms.load(std::memory_order_relaxed);
+        if (since == 0) {
+            return -1;
+        }
+        const int64_t elapsed_ms = now_ms() - since;
+        return elapsed_ms > 0 ? static_cast<int>(elapsed_ms / 1000) : 0;
+    }
+
+  private:
+    /// +1 keeps a clock reading of exactly 0 distinct from "never set".
+    static int64_t now_ms() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+                   .count() +
+               1;
+    }
+};
+/// ConnectionState enum value (cast to int). -1 = no connection attempt yet.
+extern TimedState conn_state;
+/// What the display is doing: 0 awake, then one value per mechanism
+/// (`helix::display_sleep_code()`).
+extern TimedState display_sleep;
 
 /// The GL renderer this process drew with, as telemetry sends it.
 struct GlRenderer {
-    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context yet
+    std::string name;      ///< normalize_gl_renderer() of GL_RENDERER; "" = no GL context this run
     bool software = false; ///< gl_renderer_is_software() of the raw string
+    std::string driver;    ///< normalize_gl_driver_tag() of GL_RENDERER, e.g. "Panfrost"
+    std::string version;   ///< normalize_gl_version() of GL_VERSION; "" when not recorded
+    bool denylisted = false; ///< the 3D renderer refused this GPU (gl_renderer_is_refused())
 };
 
-/// Record the raw GL_RENDERER string once a GL context is current. Any thread.
-/// Null or empty forgets it.
-void set_gl_renderer(const char* raw_renderer);
-/// The renderer recorded by set_gl_renderer(). Any thread.
+/// Record the raw GL_RENDERER and GL_VERSION strings once a GL context is
+/// current, and whether the 3D renderer refused that GPU before its first draw
+/// (the gl_renderer_is_refused() verdict it acted on). Any thread. A null or empty
+/// renderer forgets the recording; a null version leaves `version` empty.
+void set_gl_renderer(const char* raw_renderer, const char* raw_version = nullptr,
+                     bool refused = false);
+/// The renderer this process recorded with set_gl_renderer(); empty name when
+/// no GL context has existed this run. Any thread.
 GlRenderer gl_renderer();
+/// The identity the previous run stored (see load_persisted_gl_renderer()); an
+/// empty name when none was stored. It describes an earlier run, possibly an
+/// older Mesa or another board, so only the session event reports it. Any thread.
+GlRenderer prior_run_gl_renderer();
+/// Seed the identity of the previous run (main thread, at startup).
+void seed_persisted_gl_renderer(GlRenderer persisted);
+/// Store this process's recorded renderer at /display/gl_identity so the next
+/// boot's events carry it (main thread). No-op when none is recorded or the
+/// stored copy already matches.
+void persist_gl_renderer();
+/// Seed prior_run_gl_renderer() from /display/gl_identity (main thread, at startup).
+void load_persisted_gl_renderer();
 
 /// The telemetry id (overlay_telemetry_id()) of the overlay on top of the
 /// panel stack, "" when only a main panel shows. NavigationManager writes it on
@@ -126,6 +187,39 @@ std::string top_overlay();
  * cut to 40 characters. Null, empty or all-detail yields "".
  */
 std::string normalize_gl_renderer(const char* renderer);
+
+/**
+ * @brief The driver tag a GL_RENDERER string carries in parentheses
+ *
+ * "Mali-G52 (Panfrost)" gives "Panfrost", "llvmpipe (LLVM 15.0.6, 128 bits)"
+ * gives "LLVM 15.0.6": the first parenthesized group, "(R)" and "(TM)" marks
+ * excluded, cut at its first comma, sanitized like normalize_gl_renderer() and
+ * limited to 32 characters. No group yields "".
+ */
+std::string normalize_gl_driver_tag(const char* renderer);
+
+/// A GL_VERSION string ("OpenGL ES 3.1 Mesa 22.3.6") sanitized like
+/// normalize_gl_renderer() and limited to 48 characters, Mesa version digits
+/// kept. Null or empty yields "".
+std::string normalize_gl_version(const char* version);
+
+/// Hardware model from the bytes of /proc/device-tree/model ("Xunlong Orange
+/// Pi 4 LTS\0"): cut at the first NUL, sanitized like normalize_gl_renderer(),
+/// limited to 48 characters. Empty input yields "".
+std::string normalize_dt_model(const std::string& bytes);
+
+/// SoC from the bytes of /proc/device-tree/compatible, a NUL-separated list
+/// whose last entry names the SoC ("rockchip,rk3399"). Sanitized with ','
+/// allowed, limited to 32 characters. Empty input yields "".
+std::string soc_from_dt_compatible(const std::string& bytes);
+
+/// Adds host.board_model (the `model` property), host.soc (the `compatible`
+/// property) and host.gpu_driver to @p host. The device-tree properties come from
+/// the first of @p dt_roots that holds them (e.g. "/proc/device-tree"), the driver
+/// from the DRM render node under @p drm_class_dir (e.g. "/sys/class/drm"). A
+/// field whose source is missing or unreadable is left out.
+void add_host_hardware_identity(nlohmann::json& host, const std::vector<std::string>& dt_roots,
+                                const std::string& drm_class_dir);
 
 /// Telemetry token for a gcode_render_mode setting value (0=Auto, 1=3D, 2=2D,
 /// 3=Thumbnail Only): "auto", "3d", "2d", "thumbnail", else "unknown".
@@ -192,9 +286,25 @@ struct PrintOutcomeDetail {
     std::string cancel_origin; ///< "in_app" or "external" for a cancel; empty omits
     /// telemetry::failure_class_name() of why it failed or was canceled; empty omits
     std::string failure_class;
+    /// 1 when a canceled job stopped on its first layer, 0 when later; -1 omits
+    /// (not canceled, or the slicer reported no layers).
+    int cancelled_first_layer = -1;
+    /// Whole days since the last First-Layer Coach, pressure advance tower and
+    /// guided calibration run, capped at kRunAgeCapDays; -1 omits.
+    int days_since_coach = -1;
+    int days_since_pa_tower = -1;
+    int days_since_calibration = -1;
 };
 
+/// A run older than this, or none at all, reports as this many days.
+inline constexpr int kRunAgeCapDays = 31;
+
 } // namespace helix
+
+namespace helix::telemetry {
+class UsageHistory;
+enum class TrackedRun;
+} // namespace helix::telemetry
 
 /**
  * @brief Anonymous, opt-in telemetry manager
@@ -472,6 +582,64 @@ class TelemetryManager {
     void notify_widget_interaction(const std::string& widget_id);
 
     /**
+     * @brief Notify that the overlay on top of the navigation stack changed
+     *
+     * Screen time goes to the overlay on top while the display is awake; ""
+     * means no overlay, so the active main panel gets it. Main thread only.
+     *
+     * @param overlay_id Stable overlay id (see overlay_telemetry_id()), "" for none
+     */
+    void notify_top_overlay_changed(const std::string& overlay_id);
+
+    /**
+     * @brief Notify that the display went idle (dimmed, asleep or showing a
+     *        screensaver) or woke
+     *
+     * Idle time counts as screen_idle_sec rather than toward any screen.
+     * Repeating the current state is a no-op. Main thread only.
+     */
+    void notify_screen_idle(bool idle);
+
+    /**
+     * @brief Notify that a modal dialog was opened
+     *
+     * Counts opens per modal component name. Main thread only.
+     */
+    void notify_modal_opened(const std::string& component_name);
+
+    /// Overlay @p overlay_name left the stack; @p by_user when the user's back
+    /// control or a backdrop tap closed it. A close the user made within
+    /// kBounceTime of the open counts as a bounce. Main thread only.
+    void notify_overlay_closed(const std::string& overlay_name, bool by_user);
+    /// The modal counterpart: @p by_user for a backdrop tap or ESC.
+    void notify_modal_closed(const std::string& component_name, bool by_user);
+    static constexpr std::chrono::milliseconds kBounceTime{3000};
+
+    /// A short tap on the display's own pointer (no scroll or drag). Main thread only.
+    void notify_tap();
+    /// A tap on a greyed-out control: @p control is its static XML name or
+    /// "other". Counted under "<screen>:<control>", the screen being the top
+    /// overlay or else the main panel. Main thread only.
+    void notify_disabled_tap(const std::string& control);
+    /// A tap on nothing tappable: @p key is "<breakpoint>:<scale>:<distance
+    /// bucket>" from tap_audit. Main thread only.
+    void notify_touch_miss(const std::string& key);
+    /// A camera view session on a stream from @p service (a known webcam
+    /// service name, or "other") ended. Main thread only.
+    void notify_camera_session(const std::string& service,
+                               const helix::camera_telemetry::Summary& summary);
+
+    /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
+    /// the @p order-th step. Kept on the device even while telemetry is off, so
+    /// a run can be reported once the user opts in. Main thread only.
+    void notify_wizard_step(const std::string& step, int order);
+
+    /// The full setup wizard finished. With telemetry on, this run and any
+    /// abandoned before it are queued as wizard_run events; with it off, the
+    /// wizard record is deleted. Main thread only.
+    void notify_wizard_finished();
+
+    /**
      * @brief Record print start context when a print begins
      *
      * Records metadata about the print job (source, thumbnail, file size,
@@ -553,13 +721,12 @@ class TelemetryManager {
      * An error_encountered event (category "ui", code "main_loop_hang",
      * context "stalled_<N>s") carrying what was on screen, the GL renderer and
      * the memory state: active_panel, active_overlay (when one is open),
-     * gl_renderer and gl_software (once a GL context has been created),
-     * mem_available_mb, pressure_level and major_faults. main_state and
-     * main_wchan are added only when the caller read them, and main_wchan not
-     * when the main thread was running. Rate-limited with the
-     * "ui" category. Thread-safe; it is called from the memory monitor thread
-     * while the main thread is wedged, so it reads only telemetry_context and
-     * what the caller passes.
+     * the GL identity fields of add_gl_renderer() (this run's recording only,
+     * absent until a GL context has been created), mem_available_mb, pressure_level and
+     * major_faults. main_state and main_wchan are added only when the caller read them, and
+     * main_wchan not when the main thread was running. Rate-limited with the "ui" category.
+     * Thread-safe; it is called from the memory monitor thread while the main thread is wedged, so
+     * it reads only telemetry_context and what the caller passes.
      *
      * @param stalled_ms How long the main loop has not advanced
      * @param memory     Memory state the caller read at the stall
@@ -774,6 +941,9 @@ class TelemetryManager {
      * empty state to disk. Use when the user wants to purge telemetry data.
      */
     void clear_queue();
+
+    /// Clear All Events: the queue and the usage history file both go.
+    void clear_all_data();
 
     // =========================================================================
     // TRANSMISSION (Phase 3)
@@ -1209,8 +1379,24 @@ class TelemetryManager {
     /// The screensaver_usage fields of the source's window as of @p now; empty with no source.
     nlohmann::json screensaver_usage_delta(std::chrono::steady_clock::time_point now) const;
 
-    /// Zero the panel accumulators and start a new window at @p now.
-    void reset_panel_usage_window(std::chrono::steady_clock::time_point now);
+    /// Empty the panel_usage maps and per-window counts.
+    void clear_panel_accumulators();
+    /// Drop every usage count not yet reported (panel_usage maps, open dialog and
+    /// overlay times, feature and alert counts) and start a new window at @p now.
+    void discard_usage_counts(std::chrono::steady_clock::time_point now);
+
+    /// Zero the panel accumulators and start a new window at @p now. Feature-use
+    /// counts lose exactly what @p reported (the window's delta) carried.
+    void reset_panel_usage_window(std::chrono::steady_clock::time_point now,
+                                  const nlohmann::json& reported);
+
+    /// Where the open screen-time segment's seconds go: the idle bucket, the
+    /// top overlay's or the active panel's entry; nullptr before any panel shows.
+    int* screen_time_bucket(std::unordered_map<std::string, int>& panel_active,
+                            std::unordered_map<std::string, int>& overlay_time, int& idle) const;
+
+    /// Close the open screen-time segment at @p now into its bucket.
+    void flush_screen_time(std::chrono::steady_clock::time_point now);
 
     /// Zero the connection accumulators and start a new window at @p now.
     /// The open outage, if any, keeps its start.
@@ -1288,9 +1474,12 @@ class TelemetryManager {
     /// limit. True when an error event of that category may be enqueued now.
     bool admit_error(const std::string& category);
 
-    /// gl_renderer and gl_software into @p section, once a GL context has
-    /// recorded a renderer (telemetry_context::set_gl_renderer()).
-    static void add_gl_renderer(nlohmann::json& section);
+    /// gl_renderer, gl_software, gl_driver, gl_version and gpu_denylisted into
+    /// @p section from this run's recording (telemetry_context::set_gl_renderer()),
+    /// nothing before a GL context has recorded one. With @p allow_prior_run, the
+    /// identity the previous run stored stands in, and the section also gets
+    /// gl_identity_prior_run = true.
+    static void add_gl_renderer(nlohmann::json& section, bool allow_prior_run = false);
 
     /// Bucket a file size in bytes into a human-readable range string
     static std::string bucket_file_size(int64_t bytes);
@@ -1315,6 +1504,10 @@ class TelemetryManager {
 
     nlohmann::json build_filament_op_event(const FilamentOpTally& tally) const;
 
+    nlohmann::json build_wizard_run_event(const nlohmann::json& report) const;
+    /// Writes the usage history, or deletes it when telemetry is off and no
+    /// wizard run is waiting in it.
+    void persist_usage_history();
     nlohmann::json build_calibration_outcome_event(const std::string& type,
                                                    helix::telemetry::CalibrationOutcome outcome,
                                                    helix::telemetry::FailureClass failure_class,
@@ -1482,6 +1675,33 @@ class TelemetryManager {
     int overlay_open_count_{0};
     std::unordered_map<std::string, int> overlay_visits_;
 
+    // Screen time: each second of a panel window goes to exactly one of
+    // panel_active_sec_, overlay_time_sec_ or screen_idle_sec_, measured from
+    // screen_segment_start_ in whole seconds (the remainder carries forward).
+    std::unordered_map<std::string, int> panel_active_sec_;
+    std::unordered_map<std::string, int> overlay_time_sec_;
+    int screen_idle_sec_{0};
+    std::string top_overlay_;
+    bool screen_idle_{false};
+    std::chrono::steady_clock::time_point screen_segment_start_;
+    std::unordered_map<std::string, int> modal_opens_;
+    /// When each overlay or modal id last opened, for the bounce check.
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> overlay_opened_at_;
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> modal_opened_at_;
+    /// Closes the user made within kBounceTime of the open, per id.
+    std::unordered_map<std::string, int> overlay_bounces_;
+    std::unordered_map<std::string, int> modal_bounces_;
+    std::unordered_map<std::string, int> disabled_taps_;
+    std::unordered_map<std::string, int> touch_misses_;
+    /// "<service>:<field>" (camera_telemetry::kFieldKeys) to its count or seconds.
+    std::unordered_map<std::string, int> camera_streams_;
+    int tap_count_ = 0;
+    /// Counts a bounce of @p key into @p bounces when @p opened_at says it
+    /// opened within kBounceTime; forgets the open either way.
+    void
+    note_close(std::unordered_map<std::string, std::chrono::steady_clock::time_point>& opened_at,
+               std::unordered_map<std::string, int>& bounces, const std::string& key, bool by_user);
+
     // Screensaver runs, accumulated by ScreensaverManager.
     helix::SaverUsage* saver_usage_ = nullptr;
 
@@ -1526,6 +1746,22 @@ class TelemetryManager {
     /// returns it instead of steady_clock, so a window holds exactly the time a
     /// test steps and none of the real time the test spends running.
     std::optional<std::chrono::steady_clock::time_point> manual_clock_;
+
+    /// Set only by TelemetryManagerTestAccess: the UTC day today_day() returns.
+    std::optional<int64_t> manual_day_;
+    /// Set only by TelemetryManagerTestAccess: the Unix seconds wall_now_sec() returns.
+    std::optional<int64_t> manual_wall_sec_;
+    int64_t wall_now_sec() const;
+    /// Whole days since 1970-01-01 UTC, now.
+    int64_t today_day() const;
+
+    /// Dates kept across restarts (telemetry_usage_history.json). Main thread.
+    std::unique_ptr<helix::telemetry::UsageHistory> usage_history_;
+    /// Gives each feature_actions key in @p delta that was never used before
+    /// its days since the history began, as `feature_first_use_days`.
+    void add_first_use_days(nlohmann::json& delta);
+    /// Whole days since @p run last ran, capped at kRunAgeCapDays.
+    int days_since_run(helix::telemetry::TrackedRun run) const;
 
     // =========================================================================
     // PERIODIC SNAPSHOT STATE (LVGL/main thread only)

@@ -49,6 +49,7 @@
 #include "lvgl.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
+#include "printer_capabilities_state.h"
 
 #include "../catch_amalgamated.hpp"
 

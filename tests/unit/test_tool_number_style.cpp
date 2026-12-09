@@ -37,6 +37,7 @@
 #include "display_numbering.h"
 #include "indx_contract.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "subject_managed_panel.h"
 #include "tool_state.h"

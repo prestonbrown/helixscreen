@@ -17,8 +17,10 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"

@@ -234,6 +234,15 @@ class CameraStream {
         return thread_detached_;
     }
 
+    /// When the stream gave up on MJPEG and began polling snapshots, if it has.
+    std::optional<std::chrono::steady_clock::time_point> snapshot_fallback_since() const {
+        const int64_t ns = fallback_since_ns_.load(std::memory_order_relaxed);
+        if (ns == 0) {
+            return std::nullopt;
+        }
+        return std::chrono::steady_clock::time_point(std::chrono::nanoseconds(ns));
+    }
+
     /// Compute scaled decode dimensions for a given source size and target.
     /// Returns the source dimensions unchanged if no scaling is beneficial.
     /// Public for unit testing.
@@ -318,7 +327,8 @@ class CameraStream {
     // can detect object destruction and bail out before touching members
     helix::AsyncLifetimeGuard lifetime_;
     std::atomic<bool> running_{false};
-    std::atomic<bool> got_stream_data_{false}; // Set by http_cb when data arrives
+    std::atomic<bool> got_stream_data_{false};  // Set by http_cb when data arrives
+    std::atomic<int64_t> fallback_since_ns_{0}; // steady_clock ns; 0 = never fell back
     int stream_fail_count_ = 0;
     int snapshot_fail_count_ = 0;  // consecutive; touched only by the worker thread
     bool thread_detached_ = false; // Set by stop() if thread join times out

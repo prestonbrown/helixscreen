@@ -37,6 +37,7 @@
 
 #pragma once
 
+#include "build_volume.h"
 #include "connection_state.h"
 #include "helix_shared_callback.h"
 #include "hv/Event.h" // TimerID
@@ -49,7 +50,6 @@
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "moonraker_types.h"
-#include "printer_detector.h" // For BuildVolume struct
 #include "printer_discovery.h"
 #include "spdlog/spdlog.h"
 #include "status_snapshot_freshness.h"
@@ -876,9 +876,17 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     void start_health_timer();
     void stop_health_timer();
-    /// One health-timer tick: request timeouts, the Klippy state poll, reconnect
-    /// staleness. The timer calls it under callback_lifecycle_mutex_.
-    void on_health_tick();
+    /// One health-timer tick at @p now: request timeouts, the Klippy state poll, a
+    /// stalled discovery pass, reconnect staleness. The timer calls it under
+    /// callback_lifecycle_mutex_.
+    void on_health_tick(std::chrono::steady_clock::time_point now);
+
+    /// How long a discovery pass may wait on one request before it is started again:
+    /// the request timeout, after which every request has an answer, and two ticks.
+    [[nodiscard]] std::chrono::milliseconds discovery_stall_limit() const {
+        return std::chrono::milliseconds(tracker_.get_default_timeout() +
+                                         2 * kHealthCheckIntervalMs);
+    }
 
     // Builds the reconn_setting_t from reconnect_min_delay_ms_/reconnect_max_delay_ms_
     // and installs it via setReconnect(). Shared by connect() and

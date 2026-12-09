@@ -39,6 +39,8 @@
 #include "discovery_steps.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <chrono>
@@ -646,8 +648,8 @@ TEST_CASE_METHOD(PromptFixture, "a deferred prompt waits until the completion mo
 
 namespace {
 
-/// install.sh stands in for --relink with @p relink_exit (0 current, 3 re-pointed,
-/// 4 nothing of ours, other failed) and for --restart-moonraker with the exit
+/// install.sh stands in for --relink and --relink-owner with @p relink_exit (0 current,
+/// 3 re-pointed, 4 nothing of ours, other failed) and for --restart-moonraker with the exit
 /// set_restart_exit() gives (0 restarted); the bundled helix_print.py says @p bundled.
 struct SelfHealFixture : PromptFixture {
     SelfHealFixture() {
@@ -688,8 +690,8 @@ struct SelfHealFixture : PromptFixture {
         std::ofstream(scripts.root + "/moonraker-plugin/helix_print.py")
             << "import os\n\nPLUGIN_VERSION = \"" << bundled << "\"\n";
         scripts.write_script("printf '%s\\n' \"$*\" >> '" + calls_path() + "'\n" +
-                             "[ \"$2\" = --relink ] && exit " + std::to_string(relink_exit) +
-                             "\nif [ \"$1\" = --restart-moonraker ]; then\n" + "  [ ! -e '" +
+                             "case \"$2\" in --relink*) exit " + std::to_string(relink_exit) +
+                             ";; esac\nif [ \"$1\" = --restart-moonraker ]; then\n" + "  [ ! -e '" +
                              scripts.root + "/next_stat' ] || mv '" + scripts.root +
                              "/next_stat' '" + proc_root() + "/273/stat'\n" + "  exit $(cat '" +
                              scripts.root + "/restart_exit')\nfi\nexit 0");
@@ -751,7 +753,7 @@ TEST_CASE_METHOD(SelfHealFixture,
     settle();
 
     // server.restart keeps the module Moonraker imported; only a new process loads the new file.
-    CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+    CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
     CHECK(moonraker_restarts() == api_restarts_before);
     // The user installed it: an install prompt has nothing to offer.
     PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
@@ -802,7 +804,7 @@ TEST_CASE_METHOD(SelfHealFixture,
     run_plugin_probe();
     settle();
 
-    CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+    CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
     CHECK(moonraker_restarts() == api_restarts_before);
 }
 
@@ -830,7 +832,7 @@ TEST_CASE_METHOD(SelfHealFixture, "a current plugin of the version the app ships
     run_plugin_probe();
     settle();
 
-    CHECK(scripts.script_args() == "--no-restart --relink ");
+    CHECK(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before);
 }
 
@@ -843,7 +845,7 @@ TEST_CASE_METHOD(SelfHealFixture, "a plugin the user never installed is not inst
     run_plugin_probe();
     settle();
 
-    CHECK(scripts.script_args() == "--no-restart --relink ");
+    CHECK(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before);
     // Absent for real, so the install prompt follows the check.
     PrintSelectPanelTestAccess::recheck_plugin_prompt(*panel_);
@@ -861,7 +863,7 @@ TEST_CASE_METHOD(SelfHealFixture, "a plugin restart waits for the job to let go"
 
     run_plugin_probe();
     settle();
-    CHECK(scripts.script_args() == "--no-restart --relink ");
+    CHECK(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before);
 
     test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
@@ -1062,12 +1064,12 @@ TEST_CASE_METHOD(SelfHealFixture,
     ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
     ScopedEnv inherited("HELIX_JOB_STATE", "idle");
     scripts.write_script("printf '%s %s\\n' \"$*\" \"${HELIX_JOB_STATE:-unset}\" >> '" +
-                         calls_path() + "'\n[ \"$2\" = --relink ] && exit 3\nexit 0");
+                         calls_path() + "'\n[ \"$2\" = --relink-owner ] && exit 3\nexit 0");
 
     run_plugin_probe();
     settle();
 
-    CHECK(calls() == "--no-restart --relink unset\n--restart-moonraker unset\n");
+    CHECK(calls() == "--no-restart --relink-owner unset\n--restart-moonraker unset\n");
 }
 
 TEST_CASE_METHOD(SelfHealFixture,
@@ -1205,7 +1207,7 @@ TEST_CASE_METHOD(SelfHealFixture,
     set_plugin_installed(false);
     run_plugin_probe();
     settle();
-    REQUIRE(scripts.script_args() == "--no-restart --relink ");
+    REQUIRE(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before + 1);
 
     // An app update brings a new pair, which gets one attempt.
@@ -1231,7 +1233,7 @@ TEST_CASE_METHOD(SelfHealFixture,
     // The next app start: install.sh re-points the same link again.
     forget_script_run();
     next_start_reports_absent();
-    REQUIRE(scripts.script_args() == "--no-restart --relink ");
+    REQUIRE(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before + 1);
 
     // A start that finds the link current ends the wait; a later relink is new.
@@ -1252,7 +1254,7 @@ TEST_CASE_METHOD(SelfHealFixture,
         run_plugin_probe();
         settle();
     }
-    REQUIRE(scripts.script_args() == "--no-restart --relink ");
+    REQUIRE(scripts.script_args() == "--no-restart --relink-owner ");
     CHECK(restarts() == restarts_before);
 
     forget_script_run();
@@ -1280,7 +1282,7 @@ TEST_CASE_METHOD(SelfHealFixture, "the plugin link is not judged before Moonrake
     url = "ws://127.0.0.1:7125/websocket";
     PrintSelectPanelTestAccess::plugin_self_heal(*panel_).on_plugin_reported();
     settle();
-    CHECK(calls() == "--no-restart --relink\n--restart-moonraker\n");
+    CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
 }
 
 TEST_CASE_METHOD(SelfHealFixture, "a remote Moonraker's plugin is only reported, never relinked",
@@ -1296,6 +1298,41 @@ TEST_CASE_METHOD(SelfHealFixture, "a remote Moonraker's plugin is only reported,
 
     CHECK(scripts.script_args().empty());
     CHECK(restarts() == restarts_before);
+}
+
+TEST_CASE_METHOD(SelfHealFixture,
+                 "a copy beside the printer's install leaves the plugin link and Moonraker alone",
+                 "[plugin_installer][print_select][self_heal][side_install]") {
+    // The host's init script starts the install at /home/pi/helixscreen, under
+    // its own root; this app's tree is the sandbox.
+    const std::string host = scripts.root + "/host";
+    std::filesystem::create_directories(host + "/etc/init.d");
+    std::ofstream(host + "/etc/init.d/S99helixscreen")
+        << "#!/bin/sh\nDAEMON_DIR=\"/home/pi/helixscreen\"\n";
+    std::filesystem::create_directories(host + "/home/pi");
+    PrintSelectPanelTestAccess::plugin_installer(*panel_).set_service_definition_root(host);
+    ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
+
+    SECTION("another live install: no relink, no restart") {
+        ship("1.2.0", 3);
+        std::filesystem::create_directories(host + "/home/pi/helixscreen/bin");
+        std::ofstream(host + "/home/pi/helixscreen/bin/helix-screen") << "";
+
+        run_plugin_probe();
+        settle();
+
+        CHECK(calls().empty());
+    }
+
+    SECTION("the service starts this tree: a broken link is still repaired") {
+        ship("1.0.1", 3);
+        std::filesystem::create_directory_symlink(scripts.root, host + "/home/pi/helixscreen");
+
+        run_plugin_probe();
+        settle();
+
+        CHECK(calls() == "--no-restart --relink-owner\n--restart-moonraker\n");
+    }
 }
 
 namespace {

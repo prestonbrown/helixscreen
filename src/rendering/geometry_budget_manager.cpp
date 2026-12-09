@@ -3,6 +3,7 @@
 #include "geometry_budget_manager.h"
 
 #include "memory_utils.h"
+#include "system/drm_render_driver.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -28,25 +29,8 @@ bool GeometryBudgetManager::is_system_memory_critical() const {
     return read_system_available_kb() < kCriticalMemoryKb;
 }
 
-std::string GeometryBudgetManager::render_driver_name_at(const std::string& drm_class_dir) {
-    std::error_code ec;
-    for (std::filesystem::directory_iterator it(drm_class_dir, ec), end; it != end && !ec;
-         it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (name.rfind("renderD", 0) != 0) {
-            continue;
-        }
-        auto driver = std::filesystem::read_symlink(it->path() / "device" / "driver", ec);
-        if (ec) {
-            return "";
-        }
-        return driver.filename().string();
-    }
-    return "";
-}
-
 std::string GeometryBudgetManager::read_render_driver_name() const {
-    return render_driver_name_at("/sys/class/drm");
+    return helix::drm_render_driver_name_at("/sys/class/drm");
 }
 
 GeometryBudgetManager::BudgetConfig
@@ -133,8 +117,15 @@ GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, si
                 .budget_bytes = budget_bytes,
                 .triangle_capped = tris_excluded_a_tier};
     }
-    spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}MB exceeds {}MB budget{}",
-                 est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+    if (est_n4 < budget_bytes) {
+        spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}k tris over the {}k cap "
+                     "(est {}MB fits the {}MB budget)",
+                     tris_n4 / 1000, max_triangles / 1000, est_n4 / (1024 * 1024),
+                     budget_bytes / (1024 * 1024));
+    } else {
+        spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}MB exceeds {}MB budget{}",
+                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+    }
     // Capped here means the bytes fit tier 3 and only the triangle cap refused
     // it, so a coarser 3D build (a banded still) is still affordable.
     return {.tier = 4,

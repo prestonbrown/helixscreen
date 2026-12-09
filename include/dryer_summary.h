@@ -24,9 +24,11 @@ enum class DryerSourceKind : int { Box = 0, Chamber = 1, Bed = 2 };
 /// One thing that can dry filament. Unknown numbers are -1.
 struct DryerSource {
     DryerSourceKind kind = DryerSourceKind::Box;
-    int unit_index = -1; ///< Box: the unit the tap opens
+    int unit_index = -1; ///< Box: the unit the tap opens (a standalone zone's registry handle)
+    printer::ZoneHostKind host = printer::ZoneHostKind::FilamentSystem; ///< Box: who the tap asks
     std::string name; ///< Box: the backend's label (may be empty); other kinds are named by the UI
     bool drying = false;
+    bool offline = false;  ///< Box: the dryer does not answer (a standalone dryer can)
     int progress_pct = -1; ///< 0..100; -1 draws no ring and no bar
     int remaining_min = -1;
     int current_c = -1;
@@ -96,10 +98,11 @@ struct DryerSummary {
 };
 
 inline bool operator==(const DryerSource& a, const DryerSource& b) {
-    return a.kind == b.kind && a.unit_index == b.unit_index && a.name == b.name &&
-           a.drying == b.drying && a.progress_pct == b.progress_pct &&
-           a.remaining_min == b.remaining_min && a.current_c == b.current_c &&
-           a.target_c == b.target_c && a.humidity_pct == b.humidity_pct;
+    return a.kind == b.kind && a.unit_index == b.unit_index && a.host == b.host &&
+           a.name == b.name && a.drying == b.drying && a.offline == b.offline &&
+           a.progress_pct == b.progress_pct && a.remaining_min == b.remaining_min &&
+           a.current_c == b.current_c && a.target_c == b.target_c &&
+           a.humidity_pct == b.humidity_pct;
 }
 
 inline bool operator==(const DryerSummary& a, const DryerSummary& b) {
@@ -128,8 +131,13 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
                 std::max(out.highest_rh_pct, static_cast<int>(std::lround(zone.env.humidity_pct)));
         }
         // A unit whose sensors are per lane yields one zone per lane over one dryer.
-        const std::string key = zone.heater_name.empty() ? "unit:" + std::to_string(zone.unit_index)
-                                                         : "heater:" + zone.heater_name;
+        // A standalone zone is its own row (each chamber has its own heater) and keys on its
+        // id, so a registry handle never collides with a filament-system unit number.
+        const bool standalone = zone.host == printer::ZoneHostKind::Standalone;
+        const std::string key = standalone ? "zone:" + zone.id
+                                : zone.heater_name.empty()
+                                    ? "unit:" + std::to_string(zone.unit_index)
+                                    : "heater:" + zone.heater_name;
         if (std::find(seen_keys.begin(), seen_keys.end(), key) != seen_keys.end())
             continue;
         seen_keys.push_back(key);
@@ -137,7 +145,16 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
         DryerSource s;
         s.kind = DryerSourceKind::Box;
         s.unit_index = zone.unit_index;
+        s.host = zone.host;
         s.name = zone.label;
+        if (standalone) {
+            const auto zones_in_device = std::count_if(
+                in.zones.begin(), in.zones.end(), [&](const printer::EnvironmentZone& z) {
+                    return z.host == zone.host && z.device_id == zone.device_id;
+                });
+            s.name = zones_in_device > 1 ? zone.device_label + " " + zone.label : zone.device_label;
+        }
+        s.offline = zone.dryer.offline;
         s.drying = zone.dryer.active || zone.state == printer::ZoneDryingState::Active;
         if (s.drying) {
             s.remaining_min = zone.dryer.known_remaining_min();
@@ -184,6 +201,13 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
     return out;
 }
 
+/// Whether every source is a dryer that does not answer. Only then does an idle tile say
+/// the dryers are not connected rather than not drying.
+[[nodiscard]] inline bool all_sources_offline(const DryerSummary& summary) {
+    return !summary.sources.empty() && std::all_of(summary.sources.begin(), summary.sources.end(),
+                                                   [](const DryerSource& s) { return s.offline; });
+}
+
 /// The source whose cycle ends first: the one a single-number rung shows. Sources with
 /// no known time sort last; nullptr when nothing is drying.
 [[nodiscard]] inline const DryerSource* primary_source(const DryerSummary& summary) {
@@ -209,17 +233,18 @@ enum class DryerTapTarget : int { None = 0, Environment = 1, ChamberModal = 2, B
 struct DryerTap {
     DryerTapTarget target = DryerTapTarget::None;
     int unit_index = -1; ///< Environment: the unit whose overlay opens
+    printer::ZoneHostKind host = printer::ZoneHostKind::FilamentSystem; ///< Environment: its host
 };
 
 /// A tap on one source's row opens that source.
 [[nodiscard]] constexpr DryerTap tap_for_source(const DryerSource& source) {
     switch (source.kind) {
     case DryerSourceKind::Box:
-        return {DryerTapTarget::Environment, source.unit_index};
+        return {DryerTapTarget::Environment, source.unit_index, source.host};
     case DryerSourceKind::Chamber:
-        return {DryerTapTarget::ChamberModal, -1};
+        return {DryerTapTarget::ChamberModal, -1, printer::ZoneHostKind::FilamentSystem};
     case DryerSourceKind::Bed:
-        return {DryerTapTarget::BedModal, -1};
+        return {DryerTapTarget::BedModal, -1, printer::ZoneHostKind::FilamentSystem};
     }
     return {};
 }

@@ -14,6 +14,7 @@
 #include "format_utils.h"
 #include "notice.h"
 #include "print_cost_service.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "widget_subjects.h"
 
@@ -210,6 +211,7 @@ static void show_rich_completion_modal(PrintJobState state, const char* filename
         return;
     }
 
+    ::Modal::set_alert(dialog, helix::alerts::Alert::PrintComplete);
     s_completion_modal = dialog;
 
     // Celebrate successful prints with confetti (respects animations setting)

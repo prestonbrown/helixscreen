@@ -34,10 +34,13 @@ struct HostRig {
     int writes = 0;
     std::unique_ptr<PluginHost> host;
 
-    /// @p time_scale multiplies the time each plugin entry may spend.
+    /// @p time_scale multiplies the time each plugin entry may spend; @p dryers is the sink
+    /// behind helix.dryer.
     explicit HostRig(json initial = json::object(), size_t budget = size_t(64) << 20,
-                     int time_scale = 1)
+                     int time_scale = 1,
+                     helix::standalone_dryer::IStandaloneDryerSink* dryers = nullptr)
         : block(std::move(initial)) {
+        fake.dryers = dryers;
         PluginHost::Deps d;
         d.backend = fake.backend();
         d.read_block = [this] { return block; };

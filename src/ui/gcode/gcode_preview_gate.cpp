@@ -9,6 +9,7 @@
 #include "gcode_preview_cost.h"
 #include "gcode_preview_setup.h"
 #include "memory_utils.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #if HELIX_HAS_GCODE_VIEWER

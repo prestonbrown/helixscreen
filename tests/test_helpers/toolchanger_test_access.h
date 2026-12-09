@@ -29,6 +29,22 @@ namespace helix {
 // CfsTestAccess (tests/test_helpers/cfs_test_access.h).
 class ToolChangerTestAccess {
   public:
+    /// The request a mount-to-feed Load or Unload of @p heads would run.
+    static helix::mount_feed::Request build_feed_request(AmsBackendToolChanger& b,
+                                                         const std::vector<int>& heads, bool load) {
+        return b.build_feed_request(heads, load);
+    }
+
+    /// Name the filament in head @p head's lane.
+    static void set_lane_filament(AmsBackendToolChanger& b, int head, const std::string& material,
+                                  const std::string& catalog_id) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        if (SlotInfo* lane = b.system_info_.get_slot_global(head)) {
+            lane->material = material;
+            lane->catalog_id = catalog_id;
+        }
+    }
+
     /// Call the REAL dispatch_operation implementation directly: sets the
     /// AmsAction optimistically (begin_dispatch_locked), routes @p gcode
     /// through ensure_homed_then(), and resolves on the macro's ack -- or

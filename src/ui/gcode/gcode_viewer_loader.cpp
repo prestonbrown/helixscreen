@@ -36,6 +36,7 @@
 #include "lvgl.h"
 #include "memory_utils.h"
 #include "print_status_preview_decision.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
@@ -92,6 +93,7 @@ namespace helix {
 struct BandSegmentCounts {
     size_t shell = 0;
     size_t surface = 0;
+    size_t ribbon = 0; ///< of the shell, outer walls a still draws as wall ribbons
 };
 } // namespace helix
 
@@ -105,6 +107,9 @@ static BandSegmentCounts count_band_segments(const helix::gcode::ParsedGCodeFile
             }
             if (helix::gcode::is_band_shell_feature(seg.feature_type)) {
                 ++counts.shell;
+                if (li != first_layer && helix::gcode::is_outer_wall(seg.feature_type)) {
+                    ++counts.ribbon;
+                }
             } else if (li == first_layer || helix::gcode::is_surface_feature(seg.feature_type)) {
                 ++counts.surface;
             }
@@ -129,6 +134,18 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     size_t budget = budget_mgr.calculate_budget(available_kb);
     std::string render_driver = budget_mgr.read_render_driver_name();
     size_t max_tris = helix::gcode::build_triangle_cap(measured_rate, render_driver.c_str());
+    // HELIX_GCODE_WALL_RIBBONS=0 keeps a capped still's walls tubes even where
+    // the planner would pick ribbons, to compare the two.
+    const char* ribbons_env = std::getenv("HELIX_GCODE_WALL_RIBBONS");
+    const bool ribbons_allowed = !(ribbons_env && std::strcmp(ribbons_env, "0") == 0);
+    // A pinned cap shows on a fast GPU what a slower board builds; it can only
+    // lower the derived cap, never lift a GPU-hang guard.
+    if (const char* pinned = std::getenv("HELIX_GCODE_TRI_CAP"); pinned && *pinned) {
+        const size_t derived = max_tris;
+        max_tris = helix::gcode::pinned_triangle_cap(derived, pinned);
+        spdlog::info("[GCode Viewer] {}: HELIX_GCODE_TRI_CAP='{}' -> triangle cap {} (derived {})",
+                     context_tag, pinned, max_tris, derived);
+    }
     // Size the tier on what the builder will actually build. GeometryBuilder
     // drops auxiliary (purge / prime tower) segments, so estimating from
     // total_segments charged the budget for mass that never becomes geometry
@@ -150,20 +167,27 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
     // A file the triangle cap alone pushed to 2D gets a banded still instead:
     // shells on every n-th layer, n layers tall, skins and the first layer whole.
     helix::gcode::render_schedule::BandPlan still_bands{1, true, false};
+    bool wall_ribbons = false;
+    auto banded_still_config = [](const helix::gcode::GeometryBudgetManager::BudgetConfig& from) {
+        return helix::gcode::GeometryBudgetManager::BudgetConfig{.tier = 3,
+                                                                 .tube_sides = 4,
+                                                                 .simplification_tolerance = 0.01f,
+                                                                 .include_travels = false,
+                                                                 .budget_bytes = from.budget_bytes,
+                                                                 .triangle_capped = true};
+    };
     if (budget_config.tier == 4 && budget_config.triangle_capped) {
         const BandSegmentCounts counts = count_band_segments(file);
-        still_bands =
-            helix::gcode::render_schedule::plan_still_bands(counts.shell, counts.surface, max_tris);
+        const auto plan = helix::gcode::render_schedule::plan_capped_still(
+            counts.shell, counts.surface, max_tris, file.layer_height_mm,
+            ribbons_allowed ? counts.ribbon : 0);
+        still_bands = plan.bands;
+        wall_ribbons = plan.wall_ribbons;
         if (still_bands.exterior_only) {
-            budget_config = {.tier = 3,
-                             .tube_sides = 4,
-                             .simplification_tolerance = 0.01f,
-                             .include_travels = false,
-                             .budget_bytes = budget_config.budget_bytes,
-                             .triangle_capped = true};
+            budget_config = banded_still_config(budget_config);
             spdlog::info("[GCode Viewer] {}: over the triangle cap, banded still with {}-layer "
-                         "bands",
-                         context_tag, still_bands.band_layers);
+                         "bands, {} walls",
+                         context_tag, still_bands.band_layers, wall_ribbons ? "ribbon" : "tube");
         }
     }
 
@@ -200,6 +224,8 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         builder.set_budget_limit(config.budget_bytes);
         builder.set_band_layers(still_bands.band_layers, still_bands.surfaces_every_layer,
                                 still_bands.exterior_only);
+        // The wall shape plan_capped_still() costed the bands for.
+        builder.set_wall_ribbons(wall_ribbons && still_bands.exterior_only);
         helix::gcode::SimplificationOptions opts{.tolerance_mm = config.simplification_tolerance,
                                                  .min_segment_length_mm = 0.05f,
                                                  .max_direction_change_deg =
@@ -216,10 +242,54 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         built.bytes = geometry->drawn_memory_usage();
         return built;
     };
+    // The tier and band plans size the build from segment-count estimates; the
+    // built triangle count is what the GPU will draw, so it is checked against
+    // the cap (check_build_against_cap). A banded still over it rebuilds once
+    // at the deeper band the overshoot asks for, and is 2D if it is still
+    // over; a full build over it steps through the coarser tiers.
+    const auto built_triangles = [&geometry] {
+        return geometry->extrusion_triangle_count + geometry->travel_triangle_count;
+    };
+    const auto cancelled = [&should_cancel] { return should_cancel && should_cancel(); };
     budget_config = budget_mgr.settle_tier(budget_config, moving_budget, build_rung);
+    bool over_cap = false;
+    bool deepened = false;
+    while (budget_config.tier <= 3 && !cancelled()) {
+        using helix::gcode::render_schedule::CapStep;
+        const auto check = helix::gcode::render_schedule::check_build_against_cap(
+            built_triangles(), max_tris, still_bands.exterior_only, still_bands.band_layers,
+            file.layer_height_mm);
+        if (check.step == CapStep::Fits) {
+            break;
+        }
+        spdlog::info("[GCode Viewer] {}: built {} triangles over the {} cap (tier {}, {}-layer "
+                     "bands)",
+                     context_tag, built_triangles(), max_tris, budget_config.tier,
+                     still_bands.band_layers);
+        if (check.step == CapStep::TwoD || (check.step == CapStep::DeeperBands && deepened)) {
+            over_cap = true;
+            break;
+        }
+        if (check.step == CapStep::DeeperBands) {
+            deepened = true;
+            still_bands.band_layers = check.band_layers;
+            budget_config = budget_mgr.settle_tier(banded_still_config(budget_config),
+                                                   moving_budget, build_rung);
+        } else {
+            budget_config = budget_mgr.settle_tier(
+                helix::gcode::GeometryBudgetManager::next_tier(budget_config), moving_budget,
+                build_rung);
+            over_cap = budget_config.tier > 3;
+        }
+    }
 
     if (should_cancel && should_cancel()) {
         spdlog::info("[GCode Viewer] {}: build cancelled - discarding geometry", context_tag);
+        return nullptr;
+    }
+    if (over_cap) {
+        spdlog::info("[GCode Viewer] {}: built still over the triangle cap — falling back to 2D",
+                     context_tag);
         return nullptr;
     }
     if (budget_config.tier > 3) {

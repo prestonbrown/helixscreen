@@ -27,11 +27,14 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "preprint_skip_wrappers.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -609,6 +612,7 @@ void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
 
 void MacrosPanel::execute_with_params(const std::string& macro_name,
                                       const helix::MacroParamResult& result) {
+    helix::usage::count(helix::usage::Action::MacroRunPanel);
     helix::IMoonrakerAPI* api = get_moonraker_api();
     helix::execute_macro_gcode(api, macro_name, result, "[MacrosPanel]",
                                get_printer_state().get_discovery());

@@ -28,9 +28,11 @@
 #include "core/update_queue.h"
 #include "platform_capabilities.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
+#include "system/usage_actions.h"
 
 #include <algorithm>
 #include <functional>
@@ -202,6 +204,19 @@ TEST_CASE_METHOD(SwitchFlowFixture, "Switch flow: an idle printer switches at on
     CHECK(events_ == kFullRestart);
     CHECK(active_at_teardown_ == "beta");
     CHECK(cfg_->get_active_printer_id() == "beta");
+}
+
+TEST_CASE_METHOD(SwitchFlowFixture,
+                 "Switch flow: a switch to another printer counts; a reconnect does not",
+                 "[multi-printer][switch_flow][feature_actions]") {
+    using helix::usage::Action;
+    const uint32_t before = helix::usage::pending(Action::PrinterSwitched);
+    set_connection(helix::ConnectionState::DISCONNECTED);
+    REQUIRE(flow_.request_switch("alpha"));
+    CHECK(helix::usage::pending(Action::PrinterSwitched) == before);
+    flow_.request_switch("beta");
+    REQUIRE(cfg_->get_active_printer_id() == "beta");
+    CHECK(helix::usage::pending(Action::PrinterSwitched) == before + 1);
 }
 
 TEST_CASE_METHOD(SwitchFlowFixture, "Switch flow: picking the active printer does nothing",

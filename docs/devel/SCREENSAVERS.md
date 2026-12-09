@@ -28,14 +28,15 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/board_fingerprint.h` | `BoardFacts`, `board_fingerprint()` and `current_board_facts()`: the board identity the level store keys on, shared with the glass gate (`include/glass_gate.h`) so both measure again on the same boards |
 | `include/screensaver.h`, `src/ui/screensaver/screensaver_manager.cpp` | `ScreensaverManager`: factories, holds, the gate, the too-heavy fallback and the last-resort black screen |
 | `include/screensaver_usage.h` | `SaverUsage`: seconds shown, starts, run endings and settled levels per saver, which the manager writes and telemetry reads (`screensaver_usage` in `docs/devel/TELEMETRY_ADMIN.md`). Always compiled |
-| `include/ui_screensaver.h`, `include/screensaver_starfield.h`, `include/screensaver_pipes.h`, `include/screensaver_bounce.h`, `include/screensaver_fireworks.h`, `include/screensaver_hyperspace.h`, `include/screensaver_flip_clock.h`, `include/screensaver_fireflies.h`, `include/screensaver_aqua.h`, `include/screensaver_highfly.h`, `include/screensaver_nixie_clock.h`, `include/screensaver_analog_clock.h` | The savers |
+| `include/ui_screensaver.h`, `include/screensaver_starfield.h`, `include/screensaver_pipes.h`, `include/screensaver_bounce.h`, `include/screensaver_fireworks.h`, `include/screensaver_hyperspace.h`, `include/screensaver_flip_clock.h`, `include/screensaver_fireflies.h`, `include/screensaver_aqua.h`, `include/screensaver_highfly.h`, `include/screensaver_nixie_clock.h`, `include/screensaver_analog_clock.h`, `include/screensaver_eyes.h` | The savers |
 | `include/screensaver_pipes_sim.h` | 3D Pipes: the node grid and growth rules, one screen of pipes, the meshes, the z-buffered rasterizer and the dissolve. No LVGL |
 | `include/screensaver_maze_sim.h`, `include/screensaver_maze.h` | The 3D maze: maze generation and opening up, the wall-following walk, the raycaster and its fog (the sim, no LVGL), and picking wall art from the thumbnail cache (the saver) |
 | `include/screensaver_fireflies_sim.h` | Fireflies: the swarms, their modes and wind, and the additive drawing (`FirefliesSim`). No LVGL |
 | `include/screensaver_flip_clock_sim.h` | Flip clock: the cards a reading shows (`flip_face`, `FlipClockState`), the card layout and its proportions (`CardGeometry`), and the drawing (`FlipClockSim`). No LVGL |
 | `include/screensaver_nixie_clock_sim.h` | Nixie clock: the tube proportions (`kNixieTubeGeometry`), the cached tube art (`NixieTubeArt`) and the drawing (`NixieClockSim`); `NixieClockState` is the flip clock's state. No LVGL |
 | `include/screensaver_analog_clock_sim.h`, `include/screensaver_analog_faces.h` | Analog clock: the faces (`AnalogStyle`), the hands' motion (`analog_hands`, `analog_spring`), the layout, the cached dial and the hands' boxes (`AnalogClockSim`), and what each face draws. No LVGL |
-| `include/screensaver_analog_paint.h` | Antialiased shapes from distance fields (`APainter`): discs, rings, arcs, wedges, tapered bars, trails, glows and soft shadows over a FrameTarget. No LVGL |
+| `include/screensaver_analog_paint.h` | Antialiased shapes from distance fields (`APainter`): discs, ellipses, rings, arcs, wedges, tapered bars, trails, glows and soft shadows over a FrameTarget, and `field()` for any shape given by its signed distance. No LVGL |
+| `include/screensaver_eyes_sim.h` | Eyes: the style table (`kEyesStyles`), the shapes (`eye_shape_distance`), where a pupil may sit (`eyes_pupil_offset`), and the gaze, blinks, expressions, swaps and drawing (`EyesSim`). No LVGL |
 | `include/screensaver_clock_reading.h` | What every clock saver reads: `ClockState` (the countdown, pause and done-hold machine), `ClockReading`, `clock_time`, `clock_drift_at`. No LVGL |
 | `include/screensaver_clock.h` | The app side of the clock savers: `saver_clock_now`, `clock_print_phase`, the print, date and AM/PM text, `clock_font_fitting`, and `SaverLabel`, a text line kept over a scene that repaints beneath it |
 | `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's numerals |
@@ -85,7 +86,7 @@ water at half resolution at 33 ms, then quarter resolution with fewer slices at 
 100 ms (no new splashes at 100 ms), and last a still frame that redraws only the clock every
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
-and last a still frame that redraws only the clock. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
+and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: 16, 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only the clock, blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
 the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
@@ -414,9 +415,61 @@ wandering every 8 to 15 s: stop, loop, glow, hyperspeed, split, merge and a wind
 - **RGB565.** Light adds through `add_light` with a `kBayer4x4` threshold, so a faint tail end
   shows as a sparse pattern instead of rounding to nothing.
 
+## Eyes
+
+A pair of cartoon eyes on a dark background, about two thirds of the screen wide, after a sheet
+of stock cartoon eyes (drawn procedurally, nothing traced), with a small clock in a corner. The
+eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock there.
+
+- **Styles are data.** `kEyesStyles` has 24 rows: shape (`EyeShape`: oval, pill, almond, cup,
+  or a glyph, the closed smiling arc or the X, which has no pupil or lids), size and spacing, iris
+  color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a turning spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
+  highlight, glossy or not, lashes, brows, the resting lid and brow pose (`EyesPose`), a gaze
+  bias (a side glance, a pill's pupil at one end, a cup looking up), a right-eye offset for a
+  skeptical raised brow, teary (a third highlight, a wobbling lower lid and a tear rolling down
+  the cheek now and then), the print mood it suits (`EyesMood`) and rare (the X). Lengths are in units of
+  the style's scale (`eyes_scale`), which fits the pair, brows and lashes included, into 66% of
+  the width and 62% of the height.
+- **One field per style.** Every shape is a signed distance (`eye_shape_distance`), symmetric left
+  to right, so one per-pixel field, in eighths of a px, serves both eyes; it is built at each swap
+  into a buffer `init()` sized for the largest style. Sclera, iris and pupil clipping, the lids and
+  the outline all read it through `APainter::field()`.
+- **Gaze.** A queue of moves: a saccade (30 to 110 ms, eased out) to a point and a hold with a
+  microsaccade or two; a rest near the middle; a slow side-eye with a squint; a double-take with
+  surprise; a sweep around a circle; and, rarely, a cross-eyed beat. Both eyes look the same way.
+  A quarter of the plans are a beat (`EyesBeat`): a wink of one eye; an eye roll up and around
+  that ends with the lids half dropped; a doze, lids drooping, snapping open, drooping again and
+  closing in a full blink; a glare, brows snapping down with the pupils locked center; or a dart
+  left, right and back to center, a little wide-eyed.
+  `eyes_pupil_offset` keeps the pupil (most of the iris, or a glossy eye's highlights) and the
+  outline's inner edge inside the shape at any gaze.
+- **Blinks.** A blink group starts 2 to 6 s after the last (`kEyesBlinkMinMs`, `kEyesBlinkMaxMs`),
+  one in five a double blink. Both lids close in 150 ms on a crease 40% of the way from the middle to the bottom.
+- **Expressions.** Every 3 to 8 s the lids and brows ease into a squint, surprise, anger, worry,
+  sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
+- **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
+  `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
+  for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
+  paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
+  styles (heart, happy closed; worried, surprised, teary) and the rest from all of them.
+  The rare X is kept one pick in three, and the next blink group 2 to 2.6 s later swaps it out.
+- **Burn-in.** Between swaps the pair drifts at 2% of its scale a second, bouncing inside the range
+  that keeps it on screen and clear of the clock.
+- **Clock.** `eyes_clock_box` keeps 34% by 14% of the frame in one corner (`EyesCorner`) clear:
+  the pair's range stops short of that band, and at each swap the box moves to one of the other three corners. The saver draws the time (Time
+  Format setting) over the date, or over the print's ETA and time left while one runs, dim and
+  aligned to the corner's side. The sim repaints the old box when it moves, and `restore()` puts
+  the scene back under text that changes in place. The still rung redraws only the clock and
+  blinks.
+- **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
+  changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
+  lids or brows move, the iris while a spiral turns, and the pair when it moves; a hold repaints
+  nothing but a teary eye's wobbling lid. The field is the only allocation, one byte a pixel over the largest style's eye, the
+  same at every rung: 65 KB at 800x480, 165 KB at 1280x720.
+
 ## Flip clock
 
-The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface and High Fly) are the ones that read app state.
+The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly and Eyes) are the ones that read app state.
 `SaverHost::print_status` hands them the print lifecycle, the remaining time the print status panel shows (`print_time_left`, smoothed
 by `PrintEtaEstimator`) and the displayed progress; `saver_clock_now()` adds the local time,
 the date and the Time Format setting. `ClockState` (shared with Aqua Surface and High Fly)

@@ -21,7 +21,10 @@
 #include "observe_language.h"
 #include "print_job_ref.h"
 #include "print_lifecycle_state.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "standard_macros.h"
 
 #include <spdlog/spdlog.h>

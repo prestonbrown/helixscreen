@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace helix {
 
@@ -17,6 +18,16 @@ inline uint64_t fnv1a64(const void* data, size_t len, uint64_t h = kFnv1aOffsetB
     const auto* p = static_cast<const unsigned char*>(data);
     for (size_t i = 0; i < len; ++i) {
         h ^= p[i];
+        h *= kFnv1aPrime;
+    }
+    return h;
+}
+
+/// fnv1a64() over the bytes of @p text, usable in a constant expression.
+constexpr uint64_t fnv1a64_text(std::string_view text) {
+    uint64_t h = kFnv1aOffsetBasis;
+    for (char c : text) {
+        h ^= static_cast<unsigned char>(c);
         h *= kFnv1aPrime;
     }
     return h;

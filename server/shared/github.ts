@@ -184,3 +184,40 @@ export async function getInstallationToken(
   const { token } = (await tokenRes.json()) as GitHubTokenResponse;
   return token;
 }
+
+/** Entry from the git/matching-refs API. */
+interface GitHubRef {
+  ref: string;
+}
+
+/**
+ * The versions whose release tag `v<version>` starts with `v<prefix>`, from one
+ * git/matching-refs call (a prefix query GitHub answers unpaginated, so an empty
+ * prefix lists every release tag). Null when GitHub answers with anything but a ref
+ * list: a non-2xx status or another body. A transport failure rejects.
+ */
+export async function releaseTagVersions(
+  token: string,
+  owner: string,
+  repo: string,
+  prefix = "",
+  userAgent?: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<Set<string> | null> {
+  const res = await githubFetch(
+    `/repos/${owner}/${repo}/git/matching-refs/tags/${encodeURIComponent(`v${prefix}`)}`,
+    token,
+    {},
+    userAgent,
+    fetchImpl
+  );
+  if (!res.ok) return null;
+  const refs: unknown = await res.json();
+  if (!Array.isArray(refs)) return null;
+  const versions = new Set<string>();
+  for (const r of refs) {
+    const ref = (r as GitHubRef)?.ref;
+    if (typeof ref === "string" && ref.startsWith("refs/tags/v")) versions.add(ref.slice("refs/tags/v".length));
+  }
+  return versions;
+}

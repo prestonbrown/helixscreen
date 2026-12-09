@@ -10,7 +10,10 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "plugin_backend.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "safe_resolve.h"
+#include "standalone_dryer.h"
 
 #include <chrono>
 #include <future>
@@ -44,6 +47,8 @@ TEST_CASE("app backend reports no connection instead of crashing", "[plugin][bac
     // Sound goes to the app's sound manager, which with no audio backend plays nothing.
     REQUIRE(b.play_sound);
     b.play_sound("button_tap", SoundPriority::UI);
+    // A plugin's dryers register with the app's one registry.
+    CHECK(b.dryers == &helix::standalone_dryer::StandaloneDryerRegistry::instance());
 }
 
 TEST_CASE("app backend rejects roots other than gcodes and config", "[plugin][backend]") {
@@ -63,6 +68,23 @@ TEST_CASE("plan_http_target refuses every spelling of this machine", "[plugin][b
           "http://evil.com#@127.0.0.1:7125/x", "http://0.0.0.0:7125/x", "http://[::]:7125/x",
           "http://127.1/x", "http://2130706433/x", "http://[::1]/x", "http://[::ffff:127.0.0.1]/x",
           "http://localhost:7125/x", "https://127.0.0.1/"}) {
+        INFO(url);
+        HttpTarget t = plan_http_target(url, none);
+        CHECK_FALSE(t.ok);
+        CHECK(t.error.find("printer host") != std::string::npos);
+    }
+}
+
+TEST_CASE("safe_resolve_ips gives every spelling of an IPv6 literal one form",
+          "[plugin][backend]") {
+    CHECK(helix::safe_resolve_ips("0:0:0:0:0:0:0:1") == std::vector<std::string>{"::1"});
+    CHECK(helix::safe_resolve_ips("::ffff:7f00:1") == std::vector<std::string>{"::ffff:127.0.0.1"});
+    CHECK(helix::safe_resolve_ips("").empty());
+}
+
+TEST_CASE("plan_http_target refuses a long-form loopback IPv6 literal", "[plugin][backend]") {
+    const std::vector<std::string> none;
+    for (const char* url : {"http://[0:0:0:0:0:0:0:1]/x", "http://[::ffff:7f00:1]:7125/x"}) {
         INFO(url);
         HttpTarget t = plan_http_target(url, none);
         CHECK_FALSE(t.ok);
@@ -283,6 +305,12 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses PLR abort and discard",
                  "[plugin][backend][plugin_rpc]") {
     check_helix_method_refused(*this, "server.helix.plr.abort");
     check_helix_method_refused(*this, "server.helix.plr.discard");
+}
+
+TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses server.helix.companion_status",
+                 "[plugin][backend][plugin_rpc]") {
+    // Only the app's own publisher posts it, over its client rather than this call.
+    check_helix_method_refused(*this, "server.helix.companion_status");
 }
 
 TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses an unknown server.helix method",

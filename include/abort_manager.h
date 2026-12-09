@@ -8,15 +8,20 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "core/timer_guard.h"
+#include "klippy_state.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_job_api.h"
+#include "print_job_state.h"
 #include "printer_recovery_service.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 
 #include <atomic>
 #include <mutex>
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 class IMoonrakerAPI;

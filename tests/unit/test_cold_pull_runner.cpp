@@ -21,6 +21,7 @@
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "temperature_controller.h"
 
 #include <memory>

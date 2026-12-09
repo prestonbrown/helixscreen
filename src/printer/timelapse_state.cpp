@@ -13,6 +13,7 @@
 #include "json_utils.h"
 #include "notice.h"
 #include "printer_pending_restore.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "replace_method_callback.h"
 #include "state/subject_macros.h"

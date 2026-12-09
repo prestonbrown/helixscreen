@@ -24,6 +24,9 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "macro_executor.h"
+#include "printer_discovery.h"
+#include "printer_fan_state.h"
+#include "printer_state.h"
 #include "ui/fan_spin_animation.h"
 #include "ui/ui_widget_helpers.h"
 

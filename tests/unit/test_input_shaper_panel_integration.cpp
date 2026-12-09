@@ -31,6 +31,7 @@
 #include "app_globals.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
 #include "mock/moonraker_client_mock_impl.h"
+#include "printer_motion_state.h"
 #include "theme_manager.h"
 
 #include <spdlog/sinks/ringbuffer_sink.h>

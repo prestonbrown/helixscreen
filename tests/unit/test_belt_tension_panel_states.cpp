@@ -31,12 +31,14 @@
 #include "ui_belt_path_sketch.h"
 #include "ui_belt_pluck.h"
 #include "ui_context_menu.h"
+#include "ui_emergency_stop.h"
 #include "ui_fonts.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_modal.h"
 #include "ui_panel_belt_tension.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/mock_kinematics_env.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -58,6 +60,9 @@
 #include "moonraker_client_mock.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -3234,6 +3239,38 @@ TEST_CASE("Reopening the panel mid-motion keeps the gate shut until the motion a
     fx.reopen();
     CHECK(fx.state_int("bt_can_start") == 0);
     REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+}
+
+TEST_CASE("Back mid-sweep keeps the E-stop and the Start gate until the sweep answers",
+          "[belt][panel][motion]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    const auto busy = [] {
+        return EmergencyStopOverlayTestAccess::machine_busy_count(EmergencyStopOverlay::instance());
+    };
+    // Hold the settle's laps, release them, then hold the first sweep's TEST_RESONANCES.
+    fx.mock().defer_next("printer.gcode.script");
+    fx.panel().handle_start_clicked();
+    fx.pump_ms(300);
+    fx.mock().fire_deferred("printer.gcode.script");
+    fx.mock().defer_next("printer.gcode.script");
+    REQUIRE(fx.pump_until_running_path(0));
+    REQUIRE(busy() > 0);
+
+    fx.reopen();
+    UpdateQueue::instance().drain();
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    // The printer is still sweeping, so the E-stop stays and Start stays shut.
+    CHECK(busy() > 0);
+    CHECK(fx.state_int("bt_can_start") == 0);
+    fx.pump_ms(2000);
+    CHECK(busy() > 0);
+    CHECK(fx.state_int("bt_can_start") == 0);
+
+    fx.mock().fire_deferred("printer.gcode.script");
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+    CHECK(busy() == 0);
 }
 
 TEST_CASE("Pluck belts after a settle cancelled during its probe-point query settles once",

@@ -24,6 +24,7 @@
 #include "moonraker_service.h"
 #include "platform_info.h"
 #include "printer_discovery_list.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "theme_manager.h"

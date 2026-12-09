@@ -30,9 +30,13 @@
 #include "memory_utils.h"
 #include "observe_language.h"
 #include "printer_detector.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "resonance_console.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -1528,6 +1532,7 @@ void BeltTensionPanel::finish_run() {
     }
 
     last_cmp_ = cmp;
+    helix::usage::count(helix::usage::Action::BeltTensionCompared);
     populate_results(cmp);
     set_view_state(ViewState::RESULTS);
     record_comparison(fmt::format(fmt::runtime(lv_tr("{:.0f}% similar")), cmp.similarity_percent),

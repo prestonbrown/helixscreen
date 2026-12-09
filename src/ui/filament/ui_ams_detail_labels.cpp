@@ -14,6 +14,7 @@
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_spool_canvas.h"
+#include "ui_toolhead_badge.h"
 #include "ui_toolhead_view.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
@@ -22,6 +23,7 @@
 #include "ams_state.h"
 #include "ams_tray_projection.h"
 #include "core/update_queue.h"
+#include "filament_tube_stroker.h"
 #include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
@@ -1365,20 +1367,36 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
         }
     }
     int32_t offset = INT32_MIN;
+    // How far above the lowest spool's flanges each loose lane leaves its own: a back row's.
+    int32_t loose_rise[kAmsDetailMaxSlots] = {};
     if (slot_grid && s_tray.valid && s_tray.container == lv_obj_get_parent(slot_grid)) {
         lv_area_t c, g;
         lv_obj_get_coords(s_tray.container, &c);
         lv_obj_get_coords(slot_grid, &g);
         offset = c.y1 + (int32_t)std::lround(s_tray.box.fb) - g.y1;
     } else if (slot_grid && !draws_tray()) {
-        // With no housing the lanes leave from under the spools' flanges.
+        // With no housing each lane leaves from under its own spool's flanges, read where the
+        // slot grid stands it: a staggered back row's higher than the front's.
         lv_obj_update_layout(slot_grid);
         lv_area_t g;
         lv_obj_get_coords(slot_grid, &g);
-        float x = 0, y = 0;
-        int32_t size = 0;
-        if (spool_centre(slot_grid, {g.x1, g.y1}, x, y, size))
-            offset = (int32_t)std::lround(y + tray::kSpoolFlangeRadius * size);
+        const int n = std::min<int>((int)lv_obj_get_child_count(slot_grid), kAmsDetailMaxSlots);
+        int32_t bottom[kAmsDetailMaxSlots];
+        std::fill(std::begin(bottom), std::end(bottom), INT32_MIN);
+        for (int i = 0; i < n; ++i) {
+            float x = 0, y = 0;
+            int32_t size = 0;
+            lv_obj_t* slot = lv_obj_get_child(slot_grid, i);
+            lv_obj_t* holder = ui_ams_slot_get_spool_container(slot);
+            // A cleared slot's hidden spool has no place of its own to measure.
+            if ((holder && lv_obj_is_hidden(holder)) ||
+                !spool_centre(slot, {g.x1, g.y1}, x, y, size))
+                continue;
+            bottom[i] = (int32_t)std::lround(y + tray::kSpoolFlangeRadius * size);
+            offset = std::max(offset, bottom[i]);
+        }
+        for (int i = 0; i < n; ++i)
+            loose_rise[i] = bottom[i] != INT32_MIN ? offset - bottom[i] : 0;
     }
     const bool art = slot_grid && s_tray.valid && s_tray.art && s_tray.art_obj &&
                      s_tray.container == lv_obj_get_parent(slot_grid);
@@ -1408,7 +1426,7 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
         lv_obj_set_style_margin_top(canvas, 0, LV_PART_MAIN);
         ui_filament_path_canvas_set_lane_entry(canvas, offset);
         for (int i = 0; i < kAmsDetailMaxSlots; ++i) {
-            ui_filament_path_canvas_set_lane_entry_rise(canvas, i, 0);
+            ui_filament_path_canvas_set_lane_entry_rise(canvas, i, loose_rise[i]);
             ui_filament_path_canvas_set_lane_band_drop(canvas, i, 0);
         }
         return false;
@@ -1477,6 +1495,40 @@ int32_t loose_spool_slack() {
     return helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx) +
            theme_manager_get_spacing("space_xs");
 }
+
+/// Most lanes a row of loose spools stands at their full size, as calculate_ams_slot_layout()
+/// lays out up to four evenly.
+constexpr int kLooseRowFullLanes = 4;
+
+/// A row of loose spools in two staggered rows, where one row cannot hold them at full size:
+/// the view scale's spool, no larger than a row of kLooseRowFullLanes leaves each, nor smaller
+/// than the theme's. spool_rows 1 where one row holds them, or where the spools keep the
+/// theme's size.
+helix::ui::AmsStaggeredSpoolRow loose_staggered_row(int32_t available_width, int slot_count) {
+    if (draws_tray() || unit_has_physical_tray())
+        return {};
+    const helix::ui::PathViewScale& scale = refresh_view_scale(s_layout_view.get());
+    if (scale.spool_max <= 0)
+        return {};
+    const int32_t theme = helix::ui::ams_slot_spool_size();
+    helix::ui::AmsLooseSpoolSizes sizes;
+    sizes.slack = loose_spool_slack();
+    sizes.full = std::max(
+        theme, std::min(scale.spool_max, available_width / kLooseRowFullLanes - sizes.slack));
+    sizes.least = helix::ui_px(helix::ui::kAmsUsableSpoolPx);
+    // A back lane's tube keeps a box's gap from the front spools either side, as the path keeps
+    // its tubes from a box: half a gauge, never under 2 px, and a pixel for rounding.
+    const int32_t gauge = std::max(scale.tube_gauge, helix::ui::kPathTubeLimits.floor);
+    sizes.tube = helix::ui::haloed_tube_width(gauge) + std::max<int32_t>(4, gauge) + 2;
+    sizes.head = helix::ui::tool_badge_row_step(helix::ui::tool_badge_look());
+    const helix::ui::AmsStaggeredSpoolRow row =
+        helix::ui::calculate_ams_staggered_spool_row(available_width, slot_count, sizes);
+    spdlog::debug("[AmsDetail] Loose row: {} spools in {} px (full {}, least {}, slack {}, tube "
+                  "{}, head {}): {} row(s), spool {}",
+                  slot_count, available_width, sizes.full, sizes.least, sizes.slack, sizes.tube,
+                  sizes.head, row.layout.spool_rows, row.spool);
+    return row;
+}
 } // namespace
 
 int32_t helix::ui::ams_detail_spool_size(int32_t available_width, int slot_count) {
@@ -1485,12 +1537,17 @@ int32_t helix::ui::ams_detail_spool_size(int32_t available_width, int slot_count
     if (!draws_tray()) {
         // A spool per tool, with no unit around it, grows to the view scale's spool like every
         // drawn unit's, as far as a row of them fits the width; the flat style keeps its size.
+        // A row too long for that staggers into two at the spool those leave.
         const int32_t theme = helix::ui::ams_slot_spool_size();
         if (unit_has_physical_tray())
             return theme;
         const helix::ui::PathViewScale& scale = refresh_view_scale(s_layout_view.get());
         if (scale.spool_max <= 0)
             return theme;
+        if (const helix::ui::AmsStaggeredSpoolRow two =
+                loose_staggered_row(available_width, slot_count);
+            two.layout.spool_rows > 1)
+            return two.spool;
         const int32_t fits = available_width / slot_count - loose_spool_slack();
         return std::max(theme, std::min(scale.spool_max, fits));
     }
@@ -1505,10 +1562,15 @@ AmsSlotLayout helix::ui::ams_detail_slot_layout(int32_t available_width, int slo
         return calculate_ams_slot_layout(available_width, slot_count);
     // Loose spools keep a compact row with no box to clear: a ring, its badge slack and a gap
     // apart, never closer than a usable lane; more than that fits scroll sideways.
-    if (!draws_tray())
+    if (!draws_tray()) {
+        if (const helix::ui::AmsStaggeredSpoolRow two =
+                loose_staggered_row(available_width, slot_count);
+            two.layout.spool_rows > 1)
+            return two.layout;
         return calculate_ams_slot_layout(available_width, slot_count,
                                          (int32_t)spool + loose_spool_slack(),
                                          helix::ui_px(helix::ui::kAmsUsableSpoolPx));
+    }
     // Spools stand at the real units' pitch, each slot a spool wide, so neighbours
     // overlap. The drawn unit runs from the first lane's end cap to the last's plus
     // the right side face, and is centered in the width.

@@ -10,6 +10,7 @@
 #include "helix_fs.h"
 #include "helix_version.h"
 #include "host_identity.h"
+#include "install_provenance.h"
 #include "local_plugin_installer.h"
 #include "lvgl.h"
 #include "memory_utils.h"
@@ -363,6 +364,10 @@ void HelixPluginInstaller::set_script_timeout_seconds(int seconds) {
     script_timeout_seconds_ = seconds;
 }
 
+void HelixPluginInstaller::set_service_definition_root(const std::string& root) {
+    service_definition_root_ = root;
+}
+
 bool HelixPluginInstaller::is_local_moonraker() const {
     const std::string url = current_websocket_url();
     if (url.empty()) {
@@ -573,7 +578,7 @@ PluginLinkCheck relink_plugin(const std::string& script_path, int timeout_second
         return PluginLinkCheck::Failed;
     }
     const WaitResult result =
-        run_install_script(script_path, "--relink", timeout_seconds, "Plugin relink");
+        run_install_script(script_path, "--relink-owner", timeout_seconds, "Plugin relink");
     if (result.spawn_failed || result.timed_out || result.error) {
         log_script_output(result.output, false);
         return PluginLinkCheck::Failed;
@@ -790,6 +795,19 @@ std::string HelixPluginInstaller::bundled_plugin_file() const {
         return "";
     }
     return std::string(hfs::parent_path(script)) + "/helix_print.py";
+}
+
+install_provenance::ServiceClaim HelixPluginInstaller::install_claim() const {
+#if defined(ESP_PLATFORM)
+    return install_provenance::ServiceClaim::NamesNoInstall;
+#else
+    const std::string script = get_install_script_path();
+    if (script.empty()) {
+        return install_provenance::ServiceClaim::NamesNoInstall;
+    }
+    const std::string install_root(hfs::parent_path(hfs::parent_path(script)));
+    return install_provenance::service_claim(install_root, service_definition_root_);
+#endif
 }
 
 std::string HelixPluginInstaller::bundled_plugin_version() const {

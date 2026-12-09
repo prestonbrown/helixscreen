@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../helix_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "hv/hlog.h"
@@ -156,6 +157,14 @@ TEST_CASE("set_runtime_level keeps libhv at WARN", "[logging][config]") {
 
     route_libhv_to_spdlog(); // the handler every process runs with
     set_runtime_level(spdlog::level::info);
+}
+
+TEST_CASE("the test binary creates libhv's default logger before main", "[logging][libhv][2177]") {
+    // libhv creates its default logger lazily, with no lock, on the first hlog
+    // call. The test binary creates it before main(), while it is the only
+    // thread, so no two threads ever make that first call together.
+    REQUIRE(helix::test::libhv_logger_created_before_main() != nullptr);
+    CHECK(helix::test::libhv_logger_created_before_main() == hv_default_logger());
 }
 
 TEST_CASE("libhv log lines reach spdlog tagged [libhv]", "[logging][config][libhv]") {

@@ -455,6 +455,124 @@ restore_previous_ui_platform() {
     HELIX_RESTORE_WARNED="$restore_warned"
 }
 
+# Screen UIs a restore may start, or find by scanning the host. qidi-client and
+# makerbase-client are the QIDI stock screen units. The Sovol mksclient is left
+# out: it is a bare binary, and a restored UI gets run with `start`.
+PREVIOUS_UIS="guppyscreen GuppyScreen featherscreen FeatherScreen klipperscreen KlipperScreen qidi-client makerbase-client"
+
+# True when a recorded disable target names one of the screen UIs in
+# PREVIOUS_UIS. The .disabled_services record also carries Wayland compositors,
+# stock vendor daemons and bare client binaries; those come back enabled, but
+# none of them is a screen to start on the way out.
+# Args: $1 = recorded target (systemd unit name or path)
+_is_previous_ui_target() {
+    local ui
+    for ui in $PREVIOUS_UIS; do
+        case "$1" in *"$ui"*) return 0 ;; esac
+    done
+    return 1
+}
+
+# Start one restored UI, or leave it for the next boot once another UI has been
+# restored: started earlier in this run, or re-enabled for the next boot by
+# restore_previous_ui_platform. reenable_disabled_services() has already
+# re-enabled it; starting it is what saves the user a reboot. Reads and sets
+# found_ui in the caller's scope.
+# Args: $1 = label, $2.. = the command that starts it
+_start_restored_ui() {
+    local label="$1"
+    shift
+    if [ "$found_ui" = true ]; then
+        log_note "Re-enabled: $label (not started, another UI is already restored)"
+        return 0
+    fi
+    if "$@" 2>/dev/null; then
+        log_note "Re-enabled and started: $label"
+    else
+        log_warn "Re-enabled but failed to start: $label"
+        log_warn "You may need to reboot"
+    fi
+    found_ui=true
+}
+
+# Restore exactly the screen UIs this install recorded disabling.
+_restore_recorded_previous_uis() {
+    local target
+
+    for target in ${HELIX_REENABLED_SCRIPTS:-}; do
+        [ "$target" = "$PREVIOUS_UI_SCRIPT" ] && continue
+        _is_previous_ui_target "$target" || continue
+        [ -f "$target" ] || continue
+        log_info "Found previous UI: $target"
+        _start_restored_ui "$target" "$target" start
+    done
+
+    if [ "$INIT_SYSTEM" = "systemd" ]; then
+        for target in ${HELIX_REENABLED_UNITS:-}; do
+            _is_previous_ui_target "$target" || continue
+            log_info "Found previous UI (systemd): $target"
+            _start_restored_ui "$target" $SUDO systemctl start "$target"
+        done
+    fi
+}
+
+# Fallback for an install with no .disabled_services record: find a screen UI
+# on the host and put it back. Cannot tell a UI we disabled from one the user
+# had already switched off, so it only runs when there is no record to consult,
+# and puts back one UI at most: every further one it found stays off, or the
+# next boot brings up two screens fighting over the display.
+_scan_for_previous_uis() {
+    local ui initscript
+
+    for ui in $PREVIOUS_UIS; do
+        for initscript in /etc/init.d/S*${ui}* /opt/config/mod/.root/S*${ui}*; do
+            [ "$initscript" = "$PREVIOUS_UI_SCRIPT" ] && continue
+            if [ -f "$initscript" ] 2>/dev/null; then
+                log_info "Found previous UI: $initscript"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $initscript off: another UI is already restored"
+                    continue
+                fi
+                $SUDO chmod +x "$initscript" 2>/dev/null || true
+                _start_restored_ui "$initscript" "$initscript" start
+            fi
+        done
+
+        if [ "$INIT_SYSTEM" = "systemd" ]; then
+            if systemctl list-unit-files "${ui}.service" >/dev/null 2>&1; then
+                log_info "Found previous UI (systemd): $ui"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $ui off: another UI is already restored"
+                    continue
+                fi
+                enable_unit_or_warn "$ui"
+                _start_restored_ui "$ui" $SUDO systemctl start "$ui"
+            fi
+        fi
+    done
+}
+
+# Put back and start the screen UIs this install displaced, once
+# reenable_disabled_services() has replayed the record. Both removal doors call
+# it: install.sh --uninstall's uninstall() and the standalone uninstaller's
+# reenable_previous_ui().
+#
+# What this install displaced is the recorded set, so that is what comes back.
+# Scanning the host instead switches a screen UI the user had already turned
+# off before installing back ON - the record is the only thing that tells the
+# two cases apart. The scan is the fallback for an install that recorded
+# nothing: one predating the state file, or one whose directory was removed by
+# hand. A host whose mod owns its screen UIs (ZMOD, a probed mod host) had none
+# taken down, so a UI found there is the mod's and is left alone.
+# Reads and sets found_ui in the caller's scope.
+restore_displaced_uis() {
+    if [ "${HELIX_DISABLED_RECORD_FOUND:-0}" = "1" ]; then
+        _restore_recorded_previous_uis
+    elif [ "${HOST_OWNS_COMPETING_UIS:-0}" != "1" ] && [ "${AD5M_FIRMWARE:-}" != "zmod" ]; then
+        _scan_for_previous_uis
+    fi
+}
+
 # Whether $1, the run's own install root, may join the uninstall sweep, which
 # rm -rf's every entry. The sweeps iterate the list unquoted, so whitespace or a
 # glob character would split one entry into several paths. All must hold: no
@@ -835,6 +953,9 @@ uninstall() {
     local restored_ui="$HELIX_RESTORED_UI"
     local restored_xorg="$HELIX_RESTORED_XORG"
     local restore_warned="$HELIX_RESTORE_WARNED"
+    local found_ui=false
+    [ -n "$restored_ui" ] && found_ui=true
+    restore_displaced_uis
 
     # Clean up helixscreen cache directories
     for cache_dir in $(helix_state_sweep_paths); do
@@ -887,7 +1008,7 @@ uninstall() {
     fi
     if [ -n "$restored_ui" ]; then
         log_note "Re-enabled $restored_ui; reboot to start it"
-    elif [ -z "$restore_warned" ]; then
+    elif [ "$found_ui" = false ] && [ -z "$restore_warned" ]; then
         log_info "Note: No previous UI found to restore"
     fi
     _log_write "OK HelixScreen uninstalled"

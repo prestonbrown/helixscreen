@@ -233,6 +233,13 @@ const std::vector<Row>& rows() {
         {"settings_screensaver_clock_face", Mgr::Display, false, "/display/screensaver_clock_face",
          false, 0, 0, 5, "screensaver_clock_face", true, SETI(dm().set_screensaver_clock_face),
          GET(dm().get_screensaver_clock_face), {}},
+        {"settings_chamber_light_sleep", Mgr::Display, false, "/display/chamber_light_sleep", true,
+         0, 0, 1, "chamber_light_sleep", true, SETB(dm().set_chamber_light_sleep),
+         GET(dm().get_chamber_light_sleep), SUBJ(dm().subject_chamber_light_sleep)},
+        {"settings_chamber_light_sleep_delay", Mgr::Display, false,
+         "/display/chamber_light_sleep_delay", false, 1, 0, 4, "chamber_light_sleep_delay", true,
+         SETI(dm().set_chamber_light_sleep_delay_index), GET(dm().get_chamber_light_sleep_delay_index),
+         SUBJ(dm().subject_chamber_light_sleep_delay)},
 
         // SystemSettingsManager
         {"update_channel", Mgr::System, false, "/update/channel", false, 0, 0, 2, "update_channel",

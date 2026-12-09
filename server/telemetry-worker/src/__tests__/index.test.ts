@@ -3,7 +3,8 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ERROR_EVENTS_PER_DEVICE_PER_DAY } from "../flood_cap";
-import worker, { CDN_CRON, LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import worker, { CDN_CRON, ISSUE_SYNC_CRON, LOOP_CRON, RELEASE_CRON, WEEKLY_LOOP_CRON, configuredFeature, deriveFeatureAdoption, toYesNo } from "../index";
+import { NO_REPORT } from "../loop/run";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { col, POINT_KINDS } from "../schema";
@@ -876,11 +877,26 @@ describe("mapEventToDataPoints", () => {
     expect(dp.doubles![2]).toBe(60);
     expect(dp.doubles![3]).toBe(15000);
     expect(dp.doubles![4]).toBe(8);
-    expect(dp.doubles).toHaveLength(9);
+    expect(dp.doubles).toHaveLength(13);
     // A client too old to say why leaves the reason columns empty.
     expect(dp.blobs![14]).toBe("");
     expect(dp.blobs![15]).toBe("");
     expect(dp.doubles![8]).toBe(0);
+    expect(dp.doubles!.slice(9, 13)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("maps print_outcome's first-layer cancel and run ages, 0 meaning absent", () => {
+    const base = { event: "print_outcome", device_id: "dev-456", outcome: "cancelled" };
+    const first = mapEventToDataPoints({
+      ...base,
+      cancelled_first_layer: true,
+      days_since_coach: 0,
+      days_since_pa_tower: 31,
+      days_since_calibration: 4,
+    })[0];
+    expect(first.doubles!.slice(9, 13)).toEqual([2, 1, 32, 5]);
+    const later = mapEventToDataPoints({ ...base, cancelled_first_layer: false })[0];
+    expect(later.doubles![9]).toBe(1);
   });
 
   it("maps print_outcome's ending reason, refusing values outside its lists", () => {
@@ -1671,14 +1687,44 @@ describe("Dashboard endpoints", () => {
       expect(panelSql).toMatch(/FROM \(\s*SELECT .* GROUP BY \S+, \S+, \S+, \S+\s*\)/s);
     });
 
-    it("ux insights is null until a schema-3 client reports", async () => {
+    it("engagement's average session is null until a schema-3 client reports", async () => {
       mockBySql([
         ["as delta_era_devices", [{ delta_era_devices: 0 }]],
         ["as avg_session_sec", [{ avg_session_sec: 120 }]],
       ]);
-      const data = await dashboard("/v1/dashboard/ux");
+      const data = await dashboard("/v1/dashboard/engagement");
       expect(data.avg_session_sec).toBeNull();
       expect(data.delta_era_devices).toBe(0);
+    });
+
+    it("overview counts growth from the first-seen register unfiltered, and from the window when filtered", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-08T12:00:00Z"), toFake: ["Date"] });
+      try {
+        mockBySql([["as new_devices", [{ first_seen: "2026-12-07", new_devices: 1 }]]]);
+        const devices = { a: ["2026-05-01", "2026-12-07"], b: ["2026-12-07", "2026-12-07"] };
+        await env.TELEMETRY_BUCKET.put("fleet/first_seen.json", JSON.stringify({ since: "2026-09-09", updated: "2026-12-08", devices }));
+        const all = await dashboard("/v1/dashboard/overview?range=7d");
+        expect(all.cumulative_basis).toEqual({ basis: "first_ever", since: "2026-09-09" });
+        expect(all.cumulative_devices[0]).toEqual({ date: "2026-12-01", total: 1 });
+        expect(all.cumulative_devices.at(-2)).toEqual({ date: "2026-12-07", total: 2 });
+        const filtered = await dashboard("/v1/dashboard/overview?range=7d&platform=pi");
+        expect(filtered.cumulative_basis).toEqual({ basis: "window" });
+        expect(filtered.cumulative_devices).toEqual([{ date: "2026-12-07", total: 1 }]);
+      } finally {
+        vi.useRealTimers();
+        await env.TELEMETRY_BUCKET.delete("fleet/first_seen.json");
+      }
+    });
+
+    it("ux ranks the most and least visited panels by visits, not by time", async () => {
+      mockBySql([
+        ["as delta_era_devices", [{ delta_era_devices: 4 }]],
+        ["as total_time_sec", [{ panel: "print_select", total_time_sec: 900 }, { panel: "controls", total_time_sec: 300 }, { panel: "settings", total_time_sec: 10 }]],
+        ["as total_visits", [{ panel: "settings", total_visits: 5, devices: 2 }, { panel: "controls", total_visits: 80, devices: 4 }, { panel: "print_select", total_visits: 20, devices: 4 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/ux");
+      expect(data.most_visited_panel).toBe("controls");
+      expect(data.least_visited_panel).toBe("settings");
     });
 
     it("reliability's longest outage is null until a schema-3 client reports", async () => {
@@ -1723,13 +1769,13 @@ describe("Dashboard endpoints", () => {
       ]);
       const data = await dashboard("/v1/dashboard/stability?range=7d&board=k1,pi");
       expect(data.crash_clusters).toEqual([
-        { signal: "SIGABRT", fault_code: "", version: "1.0.4", board: "pi", count: 7, devices: 3 },
-        { signal: "SIGSEGV", fault_code: "NULL_DEREF", version: "1.0.5", board: "k1", count: 2, devices: 2 },
+        { signal: "SIGABRT", fault_code: "", version: "1.0.4", board: "pi", frame: "", count: 7, devices: 3 },
+        { signal: "SIGSEGV", fault_code: "NULL_DEREF", version: "1.0.5", board: "k1", frame: "", count: 2, devices: 2 },
       ]);
       const sql = mockExecuteQuery.mock.calls.map(([, q]) => q as string).find((q) => q.includes("as fault"))!;
       expect(sql).toContain("INTERVAL '7' DAY");
       expect(sql).toContain(`${col("crash", "app_board")} IN ('k1', 'pi')`);
-      expect(sql).toContain("GROUP BY sig, fault, ver, board");
+      expect(sql).toContain("GROUP BY sig, fault, ver, board, frame");
     });
 
     it("stability lists error codes per version", async () => {
@@ -1785,14 +1831,126 @@ describe("Dashboard endpoints", () => {
     });
   });
 
+  describe("usage endpoints", () => {
+    const at = (days: number, op: string, tail: string) => `${op} NOW() - INTERVAL '${days}' DAY GROUP BY ${tail}`;
+    /** The eligibility query's rows: one per device, with the version it ran last. */
+    const devicesOn = (n: number, version: string, grp?: string) =>
+      Array.from({ length: n }, (_, i) => ({ device_id: `${version}-${grp ?? ""}-${i}`, version, ...(grp ? { grp } : {}) }));
+
+    it("reports feature reach among eligible devices against the period before, with funnels and dialogs", async () => {
+      mockBySql([
+        [at(30, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }, { action: "coach_result_saved", devices: 4, uses: 4 }]],
+        [at(30, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
+        [at(30, ">=", "device_id"), [...devicesOn(40, "1.2.0"), ...devicesOn(10, "1.1.4")]],
+        [at(30, "<", "device_id"), devicesOn(25, "1.2.0")],
+        ["as opens", [{ modal: "job_queue_modal", opens: 3, devices: 1 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?range=30d");
+      expect(data.eligible).toBe(50);
+      expect(data.delta_era_devices).toBe(50);
+      expect(data.features.find((f: { key: string }) => f.key === "coach_run_started")).toMatchObject({ reach: 0.2, prev_reach: 0.2, uses_per_device: 3 });
+      expect(data.funnels.find((f: { id: string }) => f.id === "coach").steps.map((s: { of_first: number }) => s.of_first)).toEqual([1, 0, 0.4]);
+      expect(data.modal_opens).toEqual([{ modal: "job_queue_modal", opens: 3, devices: 1 }]);
+      expect(data.split).toBeNull();
+    });
+
+    it("compares nothing when the period before the range is past the data kept", async () => {
+      mockBySql([
+        [at(90, ">=", "action"), [{ action: "coach_run_started", devices: 10, uses: 30 }]],
+        [at(90, "<", "action"), [{ action: "coach_run_started", devices: 5, uses: 6 }]],
+        [at(90, ">=", "device_id"), devicesOn(40, "1.2.0")],
+        [at(90, "<", "device_id"), devicesOn(25, "1.2.0")],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?range=90d");
+      expect(data.features[0]).toMatchObject({ reach: 0.25, prev_reach: null });
+    });
+
+    it("splits reach by model when asked, reading the model column", async () => {
+      mockBySql([
+        ["GROUP BY action, grp", [{ action: "pa_tower_started", grp: "Voron 2.4", devices: 3, uses: 3 }]],
+        ["as grp FROM", devicesOn(12, "1.2.0", "Voron 2.4")],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/features?split=model");
+      expect(data.split).toEqual({ by: "model", groups: [{ name: "Voron 2.4", eligible: 12 }], devices: { pa_tower_started: { "Voron 2.4": 3 } } });
+      const sqls = mockExecuteQuery.mock.calls.map((c) => String(c[1]));
+      expect(sqls).toHaveLength(7);
+      expect(sqls.filter((s) => s.includes("as grp")).every((s) => s.includes("printer_model") || s.includes("blob15"))).toBe(true);
+    });
+
+    it("refuses an unknown split before any query", async () => {
+      const res = await worker.fetch(dashboardRequest("/v1/dashboard/usage/features?split=board"), env);
+      expect(res.status).toBe(400);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+
+    it("reports time shares by screen, idle and unattributed", async () => {
+      mockBySql([
+        ["as delta_era_devices", [{ delta_era_devices: 3 }]],
+        ["active_sec > 0 GROUP BY screen", [{ screen: "home", awake_sec: 500, devices: 3 }]],
+        ["time_sec > 0 GROUP BY screen", [{ screen: "camera", awake_sec: 100, devices: 1 }]],
+        ["as idle_sec", [{ idle_sec: 300, window_sec: 1000 }]],
+      ]);
+      const data = await dashboard("/v1/dashboard/usage/time");
+      expect(data.delta_era_devices).toBe(3);
+      expect(data.screens.map((s: { screen: string; share: number }) => [s.screen, s.share])).toEqual([["home", 0.5], ["camera", 0.1]]);
+      expect(data.idle_share).toBe(0.3);
+      expect(data.unattributed_share).toBeCloseTo(0.1);
+    });
+  });
+
+  describe("friction endpoint", () => {
+    const FRICTION_ROWS: Array<[string, unknown[]]> = [
+      ["n_tap_count", [{ n_tap_count: 400, devices: 5 }]],
+      ["GROUP BY screen, control", [{ screen: "controls", control: "btn_home_all", taps: 12, devices: 3 }]],
+      ["GROUP BY breakpoint", [{ breakpoint: "small", ui_scale: "auto", distance_bucket: "0-8", misses: 20 }]],
+      ["overlay_name as name", [{ name: "camera_fullscreen", version: "1.2.0-alpha.8", opens: 10, n_bounces: 4 }, { name: "camera_fullscreen", version: "1.2.0-alpha.7", opens: 90, n_bounces: 0 }]],
+      ["modal_name as name", []],
+      ["index1 = 'wizard_run'", [{ furthest_step: "summary", abandoned_step: "", completed: 1, runs: 2, repeat_runs: 0, duration_sec: 600 }]],
+      ["index1 = 'print_outcome'", [{ prints: 10, cancels: 2, first_layer: 1 }]],
+      ["GROUP BY alert_id", [{ alert_id: "filament_runout", n_shown: 2, n_acted: 1, n_declined: 0, n_dismissed: 1, devices: 1 }]],
+      ["GROUP BY service", [{ service: "ustreamer", n_starts: 4, n_start_failures: 1, devices: 1 }]],
+    ];
+
+    it("reports each friction view in one round of nine queries", async () => {
+      mockBySql(FRICTION_ROWS);
+      const data = await dashboard("/v1/dashboard/friction?range=7d");
+      expect(mockExecuteQuery).toHaveBeenCalledTimes(9);
+      expect(data.delta_era_devices).toBe(5);
+      expect(data.days).toBe(7);
+      expect(data.disabled_taps).toEqual([{ screen: "controls", control: "btn_home_all", taps: 12, devices: 3 }]);
+      expect(data.touch_misses.rate).toBe(0.05);
+      expect(data.bounces.overlays).toEqual([{ name: "camera_fullscreen", opens: 10, bounces: 4, rate: 0.4 }]);
+      expect(data.wizard).toMatchObject({ runs: 2, completion: 1, avg_completed_sec: 300 });
+      expect(data.first_layer).toMatchObject({ prints: 10, rate: 0.1 });
+      expect(data.alerts[0]).toMatchObject({ alert_id: "filament_runout", acted_share: 0.5 });
+      expect(data.camera.failure_rate).toBe(0.25);
+      expect(data.not_applicable).toEqual({ prints: null, wizard: null });
+    });
+
+    it("names the blocks a model filter leaves unreported, and not the usage kinds that carry the model", async () => {
+      mockBySql([]);
+      const data = await dashboard("/v1/dashboard/friction?model=Voron");
+      expect(data.not_applicable).toEqual({ prints: "model", wizard: "model" });
+      expect(data.filter_not_applicable).toBeNull();
+    });
+  });
+
   describe("a filter the delta kinds do not carry", () => {
     const ENDPOINTS = ["engagement", "ux", "features", "reliability", "stability"];
 
-    it("is named on every delta-era endpoint under model=", async () => {
-      for (const name of ENDPOINTS) {
+    it("is named under model= on the connection endpoints, whose kinds carry no model", async () => {
+      for (const name of ["reliability", "stability"]) {
         mockBySql([]);
         const data = await dashboard(`/v1/dashboard/${name}?model=Voron`);
         expect(data.filter_not_applicable, name).toBe("model");
+      }
+    });
+
+    it("is null under model= on the usage endpoints, whose kinds carry printer_model", async () => {
+      for (const name of ["engagement", "ux", "features"]) {
+        mockBySql([]);
+        const data = await dashboard(`/v1/dashboard/${name}?model=Voron`);
+        expect(data.filter_not_applicable, name).toBeNull();
       }
     });
 
@@ -2561,6 +2719,8 @@ describe("SQL builders", () => {
           ? (fn as (d: number, l: number) => string)(30, 10)
           : name === "updateFailureGroupsQuery"
             ? (fn as unknown as (w: readonly [number, number]) => string)([0, 7])
+          : name === "releaseWindowQueries"
+            ? Object.values((fn as unknown as (w: unknown[]) => Record<string, string>)([{ version: "1.1.2", fromSec: 1000, toSec: 2000 }, { version: "1.1.1", fromSec: 500, toSec: 1500 }]))
           : name === "releaseScorecardQueries"
             ? (fn as (v: string[], d: number) => string[])(["1.0.0"], 30)
             : name === "retentionQuery"
@@ -2708,12 +2868,32 @@ describe("feedback loop wiring", () => {
   });
 
   describe("scheduled", () => {
-    it("is scheduled by wrangler.toml for both crons, and nothing else", () => {
+    const tomlCrons = (): string[] => {
       const toml = readFileSync(resolve(__dirname, "../../wrangler.toml"), "utf8");
       const line = toml.match(/^\s*crons\s*=\s*\[(.*)\]/m);
       expect(line).not.toBeNull();
-      const crons = [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-      expect(crons.sort()).toEqual([CDN_CRON, LOOP_CRON].sort());
+      return [...line![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    };
+
+    it("is scheduled by wrangler.toml for exactly the crons scheduled() dispatches", () => {
+      expect(tomlCrons().sort()).toEqual([CDN_CRON, LOOP_CRON, WEEKLY_LOOP_CRON, RELEASE_CRON, ISSUE_SYNC_CRON].sort());
+    });
+
+    // Workers cron numbers weekdays from 1 = Sunday, so a weekday is named, never numbered.
+    it("names the weekly loop's weekday as MON rather than numbering it", () => {
+      const fields = WEEKLY_LOOP_CRON.split(/\s+/);
+      expect(fields).toHaveLength(5);
+      expect(fields[4]).toBe("MON");
+      for (const cron of tomlCrons()) expect(cron.split(/\s+/)[4]).toMatch(/^(\*|[A-Z]{3}(-[A-Z]{3})?(,[A-Z]{3})*)$/);
+    });
+
+    it("runs nothing on a cron it does not know, and logs it as an error", async () => {
+      const env = createEnv();
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      const settled = await runScheduled("15 4 * * *", TUESDAY, env);
+      expect(settled).toEqual([]);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+      expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain('unknown cron "15 4 * * *"');
     });
 
     it("runs the daily loop only, on a weekday 13:00 cron", async () => {
@@ -2726,19 +2906,70 @@ describe("feedback loop wiring", () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("runs the weekly loop as well on a Monday", async () => {
+    it("runs only the daily loop on the 13:00 cron, Monday included", async () => {
       const env = createEnv();
       await runScheduled(LOOP_CRON, MONDAY, env);
-      expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
+      expect(mockExecuteQuery).toHaveBeenCalled();
+      expect(reportKeys(env)).toEqual([]);
     });
 
-    it("still runs the weekly loop when the daily one fails", async () => {
+    it("runs the weekly loop, and not the daily or release one, on the Monday 14:00 cron", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
+      const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("weekly run"))).toHaveLength(1);
+      expect(lines.filter((l) => l.includes("daily run") || l.includes("release run"))).toHaveLength(0);
+    });
+
+    it("runs the issue sync alone on the Monday 14:30 cron, reading the stored report and never Analytics Engine", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), env);
+      const lines = () => [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines().filter((l) => l.includes("sync run"))).toHaveLength(1);
+      expect(lines().join("\n")).toContain(NO_REPORT);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      mockExecuteQuery.mockClear();
+      log.mockClear();
+      err.mockClear();
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), env);
+      const sync = lines().filter((l) => l.includes("sync run"));
+      expect(sync).toHaveLength(1);
+      expect(sync[0]).toContain("github: not configured");
+      expect(lines().filter((l) => l.includes("daily run") || l.includes("weekly run") || l.includes("release run"))).toHaveLength(0);
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+
+    it("runs the issue sync without Analytics Engine, which every other loop run needs", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      const noAE = { ...env, HELIX_ANALYTICS_READ_TOKEN: "" };
+      log.mockClear();
+      err.mockClear();
+      await runScheduled(WEEKLY_LOOP_CRON, new Date("2026-10-26T14:00:00Z"), noAE);
+      await runScheduled(ISSUE_SYNC_CRON, new Date("2026-10-19T14:30:00Z"), noAE);
+      const lines = [...log.mock.calls, ...err.mock.calls].map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("skipped: Analytics Engine not configured"))).toHaveLength(1);
+      expect(lines.filter((l) => l.includes("sync run:"))).toEqual([expect.stringContaining("github: not configured")]);
+    });
+
+    it("runs the release run, and neither other loop, on the 14:00 cron", async () => {
       const env = createEnv();
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
-      mockExecuteQuery.mockRejectedValueOnce(new Error("daily boom"));
-      await runScheduled(LOOP_CRON, MONDAY, env);
-      expect(err.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("daily run failed"))).toHaveLength(1);
-      expect(reportKeys(env)).toEqual(["reports/2026-W42.json"]);
+      await runScheduled(RELEASE_CRON, new Date("2026-10-19T14:00:00Z"), env);
+      expect(reportKeys(env)).toEqual([]);
+      const lines = err.mock.calls.map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes("release run"))).toHaveLength(1);
+      expect(lines.join("\n")).toContain("releases: no release index");
+      expect(lines.filter((l) => l.includes("daily run") || l.includes("weekly run"))).toHaveLength(0);
     });
 
     it("logs the run's alertsSent and skipped, as an error when something was skipped", async () => {
@@ -2747,14 +2978,14 @@ describe("feedback loop wiring", () => {
       await runScheduled(LOOP_CRON, TUESDAY, createEnv());
       expect(log.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("alertsSent=[]");
       expect(err).not.toHaveBeenCalled();
-      // Monday's weekly run has no mailer configured, so it skips the email.
-      await runScheduled(LOOP_CRON, MONDAY, createEnv());
+      // The weekly run has no mailer configured, so it skips the email.
+      await runScheduled(WEEKLY_LOOP_CRON, MONDAY, createEnv());
       expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("email: not configured");
     });
 
     it("skips issue sync once, with one line, when the GitHub App is not configured", async () => {
       const err = vi.spyOn(console, "error").mockImplementation(() => {});
-      await runScheduled(LOOP_CRON, MONDAY, createEnv());
+      await runScheduled(WEEKLY_LOOP_CRON, MONDAY, createEnv());
       const weekly = err.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("weekly run"));
       expect(weekly).toHaveLength(1);
       expect(weekly[0].match(/github: not configured/g)).toHaveLength(1);
@@ -2773,10 +3004,20 @@ describe("feedback loop wiring", () => {
     it("runs the CDN snapshot, not the loop, on the 02:10 cron", async () => {
       const env = createEnv();
       const settled = await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
-      expect(mockExecuteQuery).not.toHaveBeenCalled();
+      // The one Analytics Engine read is the first-seen register's; no loop query runs.
+      expect(mockExecuteQuery.mock.calls.map((c) => String(c[1]))).toEqual([expect.stringContaining("as first_day")]);
       // The tally purge fulfils; the snapshot's rejection is left visible to Cloudflare, not swallowed.
-      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
-      expect(String((settled[1] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "rejected"]);
+      expect(String((settled[3] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+    });
+
+    it("leaves the release index alone, with one log line, when GitHub is not configured", async () => {
+      const env = createEnv();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
+      expect(env.TELEMETRY_BUCKET._storage.has("releases/index.json")).toBe(false);
+      expect(log.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes("index not refreshed"))).toHaveLength(1);
     });
   });
 
@@ -2790,7 +3031,7 @@ describe("feedback loop wiring", () => {
       expect(mockExecuteQuery).not.toHaveBeenCalled();
     });
 
-    it("rejects a mode that is not daily or weekly", async () => {
+    it("rejects a mode that is not daily, weekly or release", async () => {
       const res = await worker.fetch(post("?mode=hourly"), createEnv() as never);
       expect(res.status).toBe(400);
     });
@@ -2813,6 +3054,24 @@ describe("feedback loop wiring", () => {
       expect(reportKeys(env)).toHaveLength(1);
     });
 
+    it("builds the release emails in a dry release run and stores nothing", async () => {
+      const env = createEnv();
+      const day = 86_400_000;
+      const at = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+      const releases = [
+        { version: "1.1.1", published_at: at(30), prerelease: false },
+        { version: "1.1.2", published_at: at(3.5), prerelease: false },
+      ];
+      await env.TELEMETRY_BUCKET.put("releases/index.json", JSON.stringify({ generated_at: at(0), releases }));
+      const res = await worker.fetch(post("?mode=release"), env as never);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.mode).toBe("release");
+      expect(body.emails.map((e: { subject: string }) => e.subject)).toEqual(["HelixScreen 1.1.2 at 72 h: TOO EARLY"]);
+      expect(body.notSent).toEqual(["1.1.2 at 24 h: too early to call; the 72 h email follows"]);
+      expect([...env.TELEMETRY_BUCKET._storage.keys()]).toEqual(["releases/index.json"]);
+    });
+
     it("returns 502 with the reason when a read fails", async () => {
       mockExecuteQuery.mockRejectedValue(new Error("analytics down"));
       const res = await worker.fetch(post("?mode=daily"), createEnv() as never);
@@ -2823,6 +3082,42 @@ describe("feedback loop wiring", () => {
     it("is 503 when Analytics Engine is not configured", async () => {
       const env = createEnv({ HELIX_ANALYTICS_READ_TOKEN: "" });
       expect((await worker.fetch(post("?mode=daily"), env as never)).status).toBe(503);
+    });
+  });
+
+  describe("GET /v1/dashboard/releases/index", () => {
+    const get = (key = "test-admin-key") => makeRequest("/v1/dashboard/releases/index", { headers: { "X-API-Key": key } });
+
+    it("needs the admin key", async () => {
+      expect((await worker.fetch(get("nope"), createEnv() as never)).status).toBe(401);
+    });
+
+    it("returns the stored index, or null before the first refresh", async () => {
+      const env = createEnv();
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ index: null });
+      const index = { generated_at: "2026-12-08T02:10:00.000Z", releases: [{ version: "1.1.2", published_at: "2026-12-04T00:00:00Z", prerelease: false }] };
+      await env.TELEMETRY_BUCKET.put("releases/index.json", JSON.stringify(index));
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ index });
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /v1/dashboard/ops", () => {
+    const get = (key = "test-admin-key") => makeRequest("/v1/dashboard/ops", { headers: { "X-API-Key": key } });
+
+    it("needs the admin key", async () => {
+      expect((await worker.fetch(get("nope"), createEnv() as never)).status).toBe(401);
+    });
+
+    it("returns the loop's sent alerts and release emails from the stored state, without a query", async () => {
+      const env = createEnv();
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({ alerts: [], releaseMails: [] });
+      await env.TELEMETRY_BUCKET.put("loop/state.json", JSON.stringify({ alerts: { "crash:a": "2026-12-05" }, issueComments: {}, releaseMails: { "1.1.2": { "1d": "2026-12-05" } } }));
+      expect(await (await worker.fetch(get(), env as never)).json()).toEqual({
+        alerts: [{ fingerprint: "crash:a", date: "2026-12-05" }],
+        releaseMails: [{ version: "1.1.2", email: "1d", date: "2026-12-05" }],
+      });
+      expect(mockExecuteQuery).not.toHaveBeenCalled();
     });
   });
 

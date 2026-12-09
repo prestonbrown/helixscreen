@@ -40,6 +40,9 @@
 #include "pre_start_exclude.h"
 #include "print_3mf.h"
 #include "print_job_ref.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/helix_paths.h"
 #include "timelapse_state.h"
@@ -466,9 +469,18 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         }
     };
 
+    // A print running from this backend's engaged external spool is mapped onto
+    // it: the map goes to this backend, so only its own bypass decides.
+    const std::map<int, int> sent_remap =
+        routed
+            ? helix::external_spool_print_remap(tools_used, backend->is_bypass_active(),
+                                                print_routing->print_map_reaches_external_spool(),
+                                                remap)
+            : remap;
+
     // A remap the backend cannot honor stops the print here, before anything
     // is sent, with the same report a printer-side refusal gets below.
-    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, remap);
+    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, sent_remap);
         !refused.success()) {
         LOG_ERROR_INTERNAL("[PrintStartController] pre-print remap refused: {}",
                            refused.technical_msg);
@@ -479,7 +491,7 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         return;
     }
 
-    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, remap)
+    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, sent_remap)
                                : print_routing->build_unrouted_preprint_gcode(tools_used);
 
     if (gcode.empty()) {
@@ -1052,6 +1064,9 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         if (backend->auto_unloads_after_print()) {
             ctx.any_auto_unload_backend = true;
         }
+        ctx.lane_answers_to_one_tool = backend->lane_answers_to_one_tool();
+        ctx.routed_tool_lanes = backend->get_tool_mapping();
+        ctx.pending_tool_lanes = ams.pending_tool_map_restore().mapping;
         ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
         ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
     }
@@ -1059,6 +1074,8 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
     if (reprint_gates_) {
         // filament_colors_ is the file Print Files has open, not this one.
         ctx.filament_color_count = reprint_gates_->facts.palette.colors.size();
+        // A reprint starts without apply_filament_remaps(): it sends no table.
+        ctx.start_sends_tool_table = false;
         helix::fill_file_context(ctx, reprint_gates_->facts);
         if (const auto& remap = reprint_gates_->remap) {
             apply_reprint_routing(ctx, *remap);
@@ -1071,6 +1088,7 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         ctx.available_slots = detail_view_->get_available_slots();
         ctx.filament_materials = detail_view_->get_filament_materials();
         ctx.tools_used = detail_view_->get_tools_used();
+        ctx.palette_numbers_tools = detail_view_->palette_numbers_tools();
         ctx.effective_remap = detail_view_->get_effective_remap();
         ctx.tool_grams = detail_view_->get_tool_grams();
         ctx.fit_file = detail_view_->get_fit_file();
@@ -1177,6 +1195,7 @@ void PrintStartController::run_gates_from(size_t index) {
             config.on_second = guarded([this, second] { on_gate_choice(second); });
             config.on_proceed = guarded([this] { on_gate_proceed(); });
             config.on_cancel = guarded(cancel);
+            config.alert = result.alert;
             print_gate_modal_ = helix::ui::PrintGateChoiceModal::show_owned(std::move(config));
             if (!print_gate_modal_) {
                 spdlog::error("[PrintStartController] Failed to create gate dialog for '{}'",
@@ -1196,6 +1215,7 @@ void PrintStartController::run_gates_from(size_t index) {
             helix::ui::AlertOptions alert_opts;
             alert_opts.on_dismiss = cancel;
             alert_opts.owner_token = lifetime_.token();
+            alert_opts.alert = result.alert;
             print_gate_modal_ =
                 helix::ui::modal_alert(result.title.c_str(), result.body.c_str(),
                                        ModalSeverity::Error, lv_tr("OK"), cancel, alert_opts);
@@ -1211,6 +1231,7 @@ void PrintStartController::run_gates_from(size_t index) {
         opts.on_cancel = cancel;
         opts.on_dismiss = cancel;
         opts.owner_token = lifetime_.token();
+        opts.alert = result.alert;
         print_gate_modal_ = helix::ui::modal_confirm(
             result.title.c_str(), result.body.c_str(),
             result.severity == helix::GateSeverity::Error  ? ModalSeverity::Error
@@ -1292,16 +1313,6 @@ bool PrintStartController::should_warn_remap_unsupported(const AmsBackend& backe
 }
 
 namespace {
-// Only a lane the user picked, or one auto color matching chose, asks the
-// printer to change. Every other entry is a seed that means "follow the
-// printer", and a seed taken before the printer's table last moved would
-// overwrite it. A free-lane fallback is a guess with no colour behind it, so it
-// never overwrites the printer's table either (prestonbrown/helixscreen#1862).
-bool sends_remap(const helix::ToolMapping& m) {
-    return !m.is_auto && m.mapped_slot >= 0 &&
-           (m.user_picked || m.reason == helix::ToolMapping::MatchReason::COLOR_MATCH);
-}
-
 // True when @p live already holds every lane @p saved restores. A tool unmapped
 // before the print (-1) has no lane to go back to and is never sent, so it
 // matches whatever the live table says.
@@ -1321,6 +1332,11 @@ helix::PrintStartParams PrintStartController::print_start_params() const {
     if (!backend) {
         return {};
     }
+    if (!ctx.palette_numbers_tools) {
+        spdlog::info("[PrintStartController] The palette does not number this file's tools; "
+                     "the printer maps them itself");
+        return {};
+    }
     const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings);
     if (tool_slots.empty()) {
         return {};
@@ -1333,7 +1349,8 @@ helix::PrintStartParams PrintStartController::print_start_params() const {
 }
 
 bool PrintStartController::apply_filament_remaps() {
-    const auto mappings = gather_print_start_context().mappings;
+    const auto ctx = gather_print_start_context();
+    const auto& mappings = ctx.mappings;
     if (mappings.empty()) {
         return false;
     }
@@ -1346,16 +1363,11 @@ bool PrintStartController::apply_filament_remaps() {
     // print's end like any other restore.
     // Copied: the record is replaced below while the send loop still asks it.
     PendingToolMapRestore pending = ams.pending_tool_map_restore();
-    const auto lane_for = [&pending](const helix::ToolMapping& m) {
-        if (sends_remap(m)) {
-            return m.mapped_slot;
-        }
-        if (!pending.empty() && !m.is_auto && m.mapped_slot >= 0 && m.mapped_backend == 0 &&
-            m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.mapping.size()) &&
-            pending.mapping[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
-            return m.mapped_slot;
-        }
-        return -1;
+    // A palette that does not number the file's tools names no lane for any of
+    // them; a pending restore still goes on below.
+    const bool rows_name_tools = ctx.palette_numbers_tools;
+    const auto lane_for = [&pending, rows_name_tools](const helix::ToolMapping& m) {
+        return helix::print_start_lane_sent(m, pending.mapping, rows_name_tools);
     };
 
     // A pending record goes on even when nothing is asked for: this print's end

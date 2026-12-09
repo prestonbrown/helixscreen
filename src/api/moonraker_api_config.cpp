@@ -17,8 +17,7 @@ void MoonrakerAPI::query_configfile(JsonCallback on_success, ErrorCallback on_er
     // Query the configfile object, requesting the "config" key which contains
     // raw string values (as opposed to "settings" which has parsed types).
     // This is needed because macro gcode is stored as raw strings.
-    json params = {
-        {"objects", json::object({{"configfile", helix::json_util::string_array({"config"})}})}};
+    json params = helix::json_util::configfile_params({"config"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,

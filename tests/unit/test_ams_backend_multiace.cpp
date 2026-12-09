@@ -25,6 +25,7 @@
 #include "moonraker_client_mock.h"
 #include "multiace_status.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"

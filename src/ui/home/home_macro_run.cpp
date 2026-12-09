@@ -13,8 +13,10 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "macro_param_modal.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -35,6 +37,7 @@ struct MacroExecCtx {
 
 void execute(IMoonrakerAPI* api, const std::string& name, const MacroParamResult& params,
              const std::string& log_tag) {
+    helix::usage::count(helix::usage::Action::MacroRunHome);
     execute_macro_gcode(api, name, params, log_tag.c_str(), get_printer_state().get_discovery());
 }
 

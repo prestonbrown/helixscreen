@@ -1,0 +1,15 @@
+{
+  "abandoned_step": "",
+  "app_board": "<build>",
+  "app_platform": "<build>",
+  "app_version": "<build>",
+  "attempt": 1,
+  "boot_id": "<boot_id>",
+  "completed": true,
+  "device_id": "<device_id>",
+  "duration_sec": 240,
+  "event": "wizard_run",
+  "furthest_step": "wifi",
+  "schema_version": 3,
+  "timestamp": "<timestamp>"
+}

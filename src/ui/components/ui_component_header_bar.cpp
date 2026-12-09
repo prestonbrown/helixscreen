@@ -3,6 +3,7 @@
 
 #include "ui_component_header_bar.h"
 
+#include "ui_nav.h"
 #include "ui_utils.h"
 
 #include "display_manager.h"
@@ -50,6 +51,7 @@ static void on_app_resize() {
 // INITIALIZATION
 
 void ui_component_header_bar_init() {
+    helix::nav::register_user_back_callback();
     if (auto* dm = DisplayManager::instance()) {
         dm->register_resize_callback(on_app_resize);
     }

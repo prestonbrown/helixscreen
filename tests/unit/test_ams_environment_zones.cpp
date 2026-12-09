@@ -307,6 +307,12 @@ TEST_CASE("DryerInfo clamps a request to what the dryer accepts", "[ams][dryer][
     CHECK(dryer.clamp_duration(0) == 60);
     CHECK(dryer.clamp_duration(900) == 720);
 
+    // A dryer with a shortest cycle raises a shorter request to it, in whole steps.
+    dryer.duration_step_min = 30;
+    dryer.min_duration_min = 90;
+    CHECK(dryer.clamp_duration(30) == 90);
+    CHECK(dryer.clamp_duration(150) == 150);
+
     // An unset range clamps nothing.
     helix::DryerInfo open;
     open.min_temp_c = 0.0f;

@@ -34,7 +34,8 @@ static const char* kVertexShaderDecls = R"(
     // Per-pixel Phong shading with camera-following light.
     // Vertex format is packed (see PackedVertex):
     //   a_position : vec3 float
-    //   a_color    : vec4 unorm8  (alpha = outer-wall flag)
+    //   a_color    : vec4 unorm8  (alpha = strip kind: 0 plain, 1 outer-wall tube,
+    //                               0.5 two-sided outer-wall ribbon)
     //   a_normal   : vec2 snorm8  (octahedral-encoded unit normal)
     uniform mat4 u_mvp;
     uniform mat4 u_model_view;
@@ -47,10 +48,14 @@ static const char* kVertexShaderDecls = R"(
     attribute vec4 a_color;
     attribute vec2 a_normal;
 
+    // Raw quantized Z to millimetres over the layer height: (scale, offset).
+    uniform vec2 u_layer_coord;
+
     varying vec3 v_normal;
-    varying vec3 v_position;
+    varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+    varying highp float v_layer_pos;
 )";
 
 /// The octahedral normal decoder, kept as ONE piece of GLSL text and spliced into
@@ -76,24 +81,41 @@ static const char* kVertexShaderMain = R"(
     void main() {
         gl_Position = u_mvp * vec4(a_position, 1.0);
         vec3 normal = oct_decode(a_normal);
+        // The direction to the eye is normalized here, at the vertex stage's
+        // high precision. The eye sits hundreds of mm from the model, and a
+        // squared length that size overflows a mediump (fp16) fragment
+        // normalize to zero: every wall would then read as edge-on and take
+        // the full rim light.
+        v_view_dir = normalize(-(u_model_view * vec4(a_position, 1.0)).xyz);
+        // A wall ribbon has one face for both sides of the wall: its side
+        // component turns toward the viewer, and its up or down tilt stays,
+        // so the layer banding reads the same from either side.
+        bool two_sided = a_color.a > 0.25 && a_color.a < 0.75;
+        if (two_sided &&
+            dot(u_normal_matrix * vec3(normal.xy, 0.0), v_view_dir) < 0.0) {
+            normal.xy = -normal.xy;
+        }
         // Stacked 0.2 mm layers are sub-pixel at preview sizes: a tube's bright top and dark
         // side alias into a moire, so walls shade as one continuous surface per direction.
         if (abs(normal.z) < 0.9) {
             normal = normalize(vec3(normal.x, normal.y, 0.0));
         }
         v_normal = normalize(u_normal_matrix * normal);
-        v_position = (u_model_view * vec4(a_position, 1.0)).xyz;
         v_base_color = mix(u_base_color.rgb, a_color.rgb, u_use_vertex_color) * u_color_scale;
-        v_outer_wall = a_color.a;
+        v_outer_wall = a_color.a > 0.25 ? 1.0 : 0.0;
+        v_layer_pos = a_position.z * u_layer_coord.x + u_layer_coord.y;
     }
 )";
 
 static const char* kFragmentShaderSource = R"(
     precision mediump float;
     varying vec3 v_normal;
-    varying vec3 v_position;
+    varying vec3 v_view_dir;
     varying vec3 v_base_color;
     varying float v_outer_wall;
+#ifdef HELIX_FS_HIGHP
+    varying highp float v_layer_pos;
+#endif
 
     uniform vec3 u_light_dir[2];
     uniform vec3 u_light_color[2];
@@ -104,11 +126,32 @@ static const char* kFragmentShaderSource = R"(
     uniform float u_lift_strength;
     uniform float u_rim_strength;
     uniform float u_rim_power;
+    uniform float u_band_layer_tilt;
+    uniform vec3 u_up_view;
 
     void main() {
         vec3 n = normalize(v_normal);
-        vec3 view_dir = normalize(-v_position);
-
+        vec3 view_dir = normalize(v_view_dir);
+#ifdef HELIX_FS_HIGHP
+        // A band-tall wall shades as the layers it stands for: the top edge of
+        // each printed layer tilts up toward the bead's crown
+        // (RibbonGeometry::band_layer_tilt), which lights a thin line per
+        // layer on an otherwise flat face, as the one-layer tube render reads.
+        // The layer position needs high precision: it counts layers from the
+        // bed, into the hundreds. Without it the band shades as one bead.
+        if (u_band_layer_tilt > 0.0) {
+            vec3 side = n - u_up_view * dot(n, u_up_view);
+            float side_len = length(side);
+            if (side_len > 0.5) {
+                // Peaks just under the layer's top edge and falls back to 0 at
+                // it, so a surface lying on the edge itself (a ribbon's tread)
+                // never takes the line.
+                float f = fract(v_layer_pos);
+                float crown = smoothstep(0.65, 0.85, f) - smoothstep(0.9, 0.98, f);
+                n = normalize(side / side_len + u_up_view * (crown * u_band_layer_tilt));
+            }
+        }
+#endif
         // Diffuse from two lights
         vec3 diffuse = u_ambient;
         for (int i = 0; i < 2; i++) {
@@ -129,12 +172,16 @@ static const char* kFragmentShaderSource = R"(
         // signal left is the specular term, which peaks around a quarter
         // intensity. The object reads as a flat silhouette.
         //
-        // Adding light proportional to what the channel has left (1 - base)
-        // gives a dark filament the range it lacks while a light one, having
-        // almost no headroom, is left essentially as it was.
+        // Adding white light in proportion to the headroom (1 - the brightest
+        // channel) gives a dark filament the range it lacks while a light or
+        // saturated one is left essentially as it was. The headroom is one
+        // number, not one per channel: per-channel light is the complement of
+        // the filament's hue (cyan on red, red on teal), so a saturated part's
+        // shaded side and silhouette would turn another color.
         float lit = clamp((diffuse.r + diffuse.g + diffuse.b) / 3.0, 0.0, 1.0);
-        vec3 headroom = vec3(1.0) - v_base_color;
-        vec3 lift = headroom * lit * u_lift_strength;
+        float headroom =
+            1.0 - max(max(v_base_color.r, v_base_color.g), v_base_color.b);
+        vec3 lift = vec3(headroom * lit * u_lift_strength);
 
         // Rim light on outer walls: a glow where the wall turns away from the
         // viewer, which outlines a dark part against the backdrop while its
@@ -143,7 +190,7 @@ static const char* kFragmentShaderSource = R"(
         float facing = max(dot(n, view_dir), 0.0);
         float rim = pow(1.0 - facing, u_rim_power) * u_rim_strength * v_outer_wall;
 
-        vec3 color = v_base_color * diffuse + lift + headroom * rim +
+        vec3 color = v_base_color * diffuse + lift + vec3(headroom * rim) +
                      vec3(spec * u_specular_intensity);
         gl_FragColor = vec4(color, u_base_alpha);
     }
@@ -438,6 +485,15 @@ bool GCodeGLESRenderer::init_gl() {
     return true;
 }
 
+std::vector<std::string> lit_fragment_shader_sources(bool fragment_highp) {
+    std::vector<std::string> sources;
+    if (fragment_highp) {
+        sources.push_back(std::string("#define HELIX_FS_HIGHP 1\n") + kFragmentShaderSource);
+    }
+    sources.emplace_back(kFragmentShaderSource);
+    return sources;
+}
+
 GLuint compile_shader(GLenum type, const char* source) {
     GLuint shader = glCreateShader(type);
     glShaderSource(shader, 1, &source, nullptr);
@@ -468,33 +524,42 @@ bool GCodeGLESRenderer::compile_shaders() {
     const std::string vertex_src =
         std::string(kVertexShaderDecls) + kOctDecodeGlsl + kVertexShaderMain;
     GLuint vs = compile_shader(GL_VERTEX_SHADER, vertex_src.c_str());
-    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, kFragmentShaderSource);
-    if (!vs || !fs) {
-        if (vs)
-            glDeleteShader(vs);
-        if (fs)
-            glDeleteShader(fs);
+    if (!vs) {
         return false;
     }
+    // The per-layer band shading counts layers from the bed, which needs
+    // highp in the fragment stage; a GPU without it, or a driver that rejects
+    // that variant, draws bands unshaded.
+    GLint range[2] = {0, 0};
+    GLint precision = 0;
+    glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
+    const std::vector<std::string> fragment_sources = lit_fragment_shader_sources(precision > 0);
+    for (size_t i = 0; i < fragment_sources.size() && !program_; ++i) {
+        if (i > 0) {
+            spdlog::warn("[GCode GLES] Band-shading shader variant failed; retrying without it");
+        }
+        GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fragment_sources[i].c_str());
+        if (!fs) {
+            continue;
+        }
+        program_ = glCreateProgram();
+        glAttachShader(program_, vs);
+        glAttachShader(program_, fs);
+        glLinkProgram(program_);
+        check_gl_error("glLinkProgram");
 
-    program_ = glCreateProgram();
-    glAttachShader(program_, vs);
-    glAttachShader(program_, fs);
-    glLinkProgram(program_);
-    check_gl_error("glLinkProgram");
-
-    GLint ok = 0;
-    glGetProgramiv(program_, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[512];
-        glGetProgramInfoLog(program_, sizeof(log), nullptr, log);
-        spdlog::error("[GCode GLES] Program link error: {}", log);
-        glDeleteProgram(program_);
-        program_ = 0;
+        GLint ok = 0;
+        glGetProgramiv(program_, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char log[512];
+            glGetProgramInfoLog(program_, sizeof(log), nullptr, log);
+            spdlog::error("[GCode GLES] Program link error: {}", log);
+            glDeleteProgram(program_);
+            program_ = 0;
+        }
+        glDeleteShader(fs);
     }
-
     glDeleteShader(vs);
-    glDeleteShader(fs);
 
     if (!program_)
         return false;
@@ -512,6 +577,9 @@ bool GCodeGLESRenderer::compile_shaders() {
     u_lift_strength_ = glGetUniformLocation(program_, "u_lift_strength");
     u_rim_strength_ = glGetUniformLocation(program_, "u_rim_strength");
     u_rim_power_ = glGetUniformLocation(program_, "u_rim_power");
+    u_band_layer_tilt_ = glGetUniformLocation(program_, "u_band_layer_tilt");
+    u_up_view_ = glGetUniformLocation(program_, "u_up_view");
+    u_layer_coord_ = glGetUniformLocation(program_, "u_layer_coord");
     a_position_ = glGetAttribLocation(program_, "a_position");
     a_normal_ = glGetAttribLocation(program_, "a_normal");
     a_color_ = glGetAttribLocation(program_, "a_color");

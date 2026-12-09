@@ -150,8 +150,12 @@ class Config {
   private:
     static Config* instance;
     std::string path;
-    std::string active_printer_id_; ///< Currently active printer slug ID
-    bool read_only_mode_ = false;   ///< Config directory is on a read-only filesystem
+    std::string active_printer_id_;     ///< Currently active printer slug ID
+    bool read_only_mode_ = false;       ///< Config directory is on a read-only filesystem
+    bool writes_shared_backups_ = true; ///< See set_writes_shared_backups()
+    /// Whether this run writes or removes the rolling backups: never in test mode,
+    /// nor in a copy that is not the printer's install.
+    bool writes_backups() const;
     /// Set by a kReadOnly load: save() then writes only a document that was
     /// already at kCurrentConfigVersion when init() loaded it.
     bool reader_load_ = false;
@@ -471,6 +475,17 @@ class Config {
      * @return true if filesystem is read-only
      */
     bool is_read_only() const;
+
+    /**
+     * @brief Whether init(), save() and a factory reset write the rolling backups
+     *
+     * The backups in the state dir and $HOME/.helixscreen belong to the printer's
+     * installed HelixScreen. Application turns writing them off for any other copy
+     * (helix::install_provenance::is_printers_install), so a copy run beside the
+     * install never replaces or removes them. init() still restores a missing
+     * config from them either way. On until this is called.
+     */
+    void set_writes_shared_backups(bool writes);
 
     /// Check if the ACTIVE PRINTER was configured from a platform preset
     bool has_preset() const;

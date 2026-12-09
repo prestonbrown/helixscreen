@@ -20,6 +20,7 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"

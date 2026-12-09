@@ -13,6 +13,7 @@
 #include "display_settings_manager.h"
 #include "lvgl.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -20,7 +21,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <pwd.h>
 #include <unistd.h>
 
 namespace helix::ui {
@@ -47,13 +47,20 @@ void truncate_utf8(std::string& s, std::size_t max) {
     s.erase(end);
 }
 
+/// From the environment, not getpwuid(): a static glibc build cannot load NSS. User 0
+/// is named outright, so an inherited USER never understates a root shell's rights.
 std::string current_user_name() {
-    if (const struct passwd* pw = ::getpwuid(::geteuid())) {
-        if (pw->pw_name && pw->pw_name[0] != '\0') {
-            return pw->pw_name;
+    const uid_t euid = ::geteuid();
+    if (euid == 0) {
+        return "root";
+    }
+    for (const char* var : {"USER", "LOGNAME"}) {
+        const char* v = std::getenv(var);
+        if (v && *v) {
+            return v;
         }
     }
-    return std::to_string(::geteuid());
+    return std::to_string(euid);
 }
 
 } // namespace
@@ -298,6 +305,7 @@ void HostTerminalPanel::start_session() {
         return;
     }
     session_ = std::move(session);
+    helix::usage::count(helix::usage::Action::HostTerminalSession);
     spdlog::info("[HostTerminal] Session started: {} as {} (pid {}, {}x{})", shell,
                  current_user_name(), session_->pid(), grid.cols, grid.rows);
     set_status("");

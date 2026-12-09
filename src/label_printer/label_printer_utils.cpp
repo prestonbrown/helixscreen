@@ -28,6 +28,7 @@
 #include "phomemo_printer.h"
 #include "safe_resolve.h"
 #include "sheet_label_layout.h"
+#include "system/usage_actions.h"
 #include "usb_printer_detector.h"
 
 #include <spdlog/spdlog.h>
@@ -196,7 +197,15 @@ std::string printing_label_message() {
     return lv_tr("Printing label...");
 }
 
-void print_spool_label(const SpoolInfo& spool, PrintCallback callback) {
+void print_spool_label(const SpoolInfo& spool, PrintCallback done) {
+    // Every way a label print ends reaches this callback, on whichever thread finished it.
+    PrintCallback callback = [done = std::move(done)](bool success, const std::string& error) {
+        helix::usage::count(success ? helix::usage::Action::SpoolLabelPrinted
+                                    : helix::usage::Action::SpoolLabelFailed);
+        if (done) {
+            done(success, error);
+        }
+    };
     auto& settings = LabelPrinterSettingsManager::instance();
     const std::string type = settings.get_printer_type();
     const std::string protocol = settings.get_printer_protocol();

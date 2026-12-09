@@ -68,7 +68,7 @@ G1 X2 Y2 Z0.2 E5.0 F1200
 // Equal-length moves mean an identical E value on every line — exactly what a
 // spiral emits, and the input that collapsed to a zero delta.
 void emit_ring(std::string& out, float z_start, float z_step_per_move, float half, int steps,
-               bool z_on_every_move) {
+               bool z_on_every_move, int z_decimals = 3) {
     const float cx = 110.0f, cy = 110.0f;
     char buf[160];
     float z = z_start;
@@ -92,7 +92,7 @@ void emit_ring(std::string& out, float z_start, float z_step_per_move, float hal
         z += z_step_per_move;
         if (z_on_every_move) {
             // Leading-dot E, constant per move — the Orca spiral-vase form.
-            snprintf(buf, sizeof(buf), "G1 Z%.3f X%.3f Y%.3f E.07628\n", z, x, y);
+            snprintf(buf, sizeof(buf), "G1 Z%.*f X%.3f Y%.3f E.07628\n", z_decimals, z, x, y);
         } else {
             snprintf(buf, sizeof(buf), "G1 X%.3f Y%.3f E.07628\n", x, y);
         }
@@ -100,7 +100,7 @@ void emit_ring(std::string& out, float z_start, float z_step_per_move, float hal
     }
 }
 
-std::string make_vase_gcode(int layers, int steps_per_layer) {
+std::string make_vase_gcode(int layers, int steps_per_layer, int z_decimals = 3) {
     std::string g = kPrologue;
     const float layer_h = 0.2f;
     float z = 0.2f;
@@ -113,8 +113,8 @@ std::string make_vase_gcode(int layers, int steps_per_layer) {
             g += ";TYPE:Outer wall\n";
         }
         // Z rises continuously across the layer — the defining property of vase mode.
-        emit_ring(g, z, layer_h / static_cast<float>(steps_per_layer), 24.5f, steps_per_layer,
-                  true);
+        emit_ring(g, z, layer_h / static_cast<float>(steps_per_layer), 24.5f, steps_per_layer, true,
+                  z_decimals);
         z += layer_h;
     }
     return g;
@@ -296,4 +296,99 @@ TEST_CASE("#1127 seeding state costs no extra bytes per layer entry",
     // The extrusion mode rides in the existing `flags` bitfield and start_e
     // occupies what was tail padding. A big vase print has thousands of these.
     STATIC_REQUIRE(sizeof(StreamingLayerEntry) == 40);
+}
+
+TEST_CASE("a spiral that climbs under a micron a move still splits at every layer marker",
+          "[gcode][streaming][vase1127][layer_index][parser]") {
+    // 400 moves a revolution climb 0.0005 mm each, written to four decimals:
+    // no single move climbs as much as a millimetre's thousandth, so no move
+    // reads as a layer change. The ;LAYER_CHANGE markers are what split it, in
+    // both the full-file parser and the streaming index.
+    TempGCodeFile g("microclimb", make_vase_gcode(3, 400, 4));
+
+    GCodeLayerIndex index;
+    REQUIRE(index.build_from_file(g.path()));
+    REQUIRE(index.get_layer_count() == 3);
+
+    GCodeParser parser;
+    std::ifstream f(g.path());
+    std::string line;
+    while (std::getline(f, line)) {
+        parser.parse_line(line);
+    }
+    auto full = parser.finalize();
+    // The prologue's first-layer move (G1 Z0.2, before any marker) opens a
+    // layer of its own, then one per revolution.
+    REQUIRE(full.layers.size() == 4);
+    // Each marked layer sits at the ;Z: the slicer gave it, a layer height apart.
+    CHECK(full.layers[1].z_height == Approx(0.4f));
+    CHECK(full.layers[2].z_height == Approx(0.6f));
+    CHECK(full.layers[3].z_height == Approx(0.8f));
+}
+
+namespace {
+/// Layer heights the full-file parser and the streaming index give the marked
+/// layers of `gcode`: the parser's last N layers against the index's N (the
+/// parser also keeps a prologue layer the index drops).
+std::pair<std::vector<float>, std::vector<float>> marked_layer_heights(const std::string& tag,
+                                                                       const std::string& gcode) {
+    TempGCodeFile g(tag, gcode);
+    GCodeLayerIndex index;
+    REQUIRE(index.build_from_file(g.path()));
+    std::vector<float> from_index;
+    for (size_t i = 0; i < index.get_layer_count(); ++i) {
+        from_index.push_back(index.get_layer_z(i));
+    }
+
+    GCodeParser parser;
+    std::ifstream f(g.path());
+    std::string line;
+    while (std::getline(f, line)) {
+        parser.parse_line(line);
+    }
+    auto full = parser.finalize();
+    REQUIRE(full.layers.size() >= from_index.size());
+    std::vector<float> from_parser;
+    for (size_t i = full.layers.size() - from_index.size(); i < full.layers.size(); ++i) {
+        from_parser.push_back(full.layers[i].z_height);
+    }
+    return {from_parser, from_index};
+}
+
+/// Three marked layers whose first Z move sits `move_offset` above the ;Z:
+/// the slicer names (a lift on layer change, or a z_offset).
+std::string make_offset_gcode(float move_offset) {
+    std::string g = kPrologue;
+    char buf[96];
+    for (int l = 1; l <= 3; ++l) {
+        const float z = 0.2f * static_cast<float>(l + 1);
+        snprintf(buf, sizeof(buf), ";LAYER_CHANGE\n;Z:%.2f\nG1 Z%.2f F600\n", z, z + move_offset);
+        g += buf;
+        snprintf(buf, sizeof(buf), "G1 X10 Y10\nG1 X60 Y10 E1\n");
+        g += buf;
+    }
+    return g;
+}
+} // namespace
+
+TEST_CASE("the parser and the streaming index place each marked layer at the same height",
+          "[gcode][streaming][vase1127][layer_index][parser]") {
+    SECTION("a spiral: the height the slicer names, above the first move") {
+        auto [parser_z, index_z] = marked_layer_heights("zspiral", make_vase_gcode(3, 400, 4));
+        REQUIRE(index_z.size() == 3);
+        CHECK(index_z[0] == Approx(0.4f));
+        CHECK(parser_z == index_z);
+    }
+    SECTION("a lift on layer change: the move's height") {
+        auto [parser_z, index_z] = marked_layer_heights("zlift", make_offset_gcode(0.4f));
+        REQUIRE(index_z.size() == 3);
+        CHECK(index_z[0] == Approx(0.8f));
+        CHECK(parser_z == index_z);
+    }
+    SECTION("a z_offset: the move's height, where the segments are") {
+        auto [parser_z, index_z] = marked_layer_heights("zoffset", make_offset_gcode(0.1f));
+        REQUIRE(index_z.size() == 3);
+        CHECK(index_z[0] == Approx(0.5f));
+        CHECK(parser_z == index_z);
+    }
 }

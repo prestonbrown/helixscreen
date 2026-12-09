@@ -103,29 +103,29 @@ FlowguardDelta read_flowguard(const nlohmann::json& fg) {
     d.max_tangle = ams::read_field<float>(fg, "max_tangle");
     d.reason = ams::read_field<std::string>(fg, "reason");
     d.encoder_mode = ams::read_field<int>(fg, "encoder_mode");
-    d.buffer_data = fg.contains("level") || fg.contains("trigger") || fg.contains("max_clog");
+    d.buffer_data = json_util::has_member(fg, "level") || json_util::has_member(fg, "trigger") ||
+                    json_util::has_member(fg, "max_clog");
     return d;
 }
 
 MmuSensorsDelta read_sensors(const nlohmann::json& sensors) {
     MmuSensorsDelta d;
-    for (auto it = sensors.begin(); it != sensors.end(); ++it) {
-        const std::string& key = it.key();
+    json_util::for_each_member(sensors, [&](const std::string& key, const nlohmann::json& value) {
         for (const std::string_view prefix : {"mmu_pre_gate_", "mmu_entry_"}) {
             if (key.rfind(prefix, 0) != 0) {
                 continue;
             }
             const auto gate = tio::parse_leading<int>(key.substr(prefix.size()));
             if (gate && *gate >= 0) {
-                d.pre_gate.emplace_back(*gate, it.value().is_boolean() && it.value().get<bool>());
+                d.pre_gate.emplace_back(*gate, value.is_boolean() && value.get<bool>());
             }
         }
-    }
+    });
     // v4 publishes a disabled sensor as null, and its parameter guards treat
     // a disabled sensor as not fitted.
     auto fitted = [&sensors](const char* key) {
-        const auto it = sensors.find(key);
-        return it != sensors.end() && !it->is_null();
+        const auto* it = json_util::find_member(sensors, key);
+        return it != nullptr && !it->is_null();
     };
     d.has_toolhead_sensor = fitted("toolhead");
     d.has_extruder_sensor = fitted("extruder");
@@ -313,7 +313,7 @@ std::string other_unit_family(const nlohmann::json& settings) {
     if (!settings.is_object())
         return {};
     for (const Row& row : kRows) {
-        if (settings.contains(row.section))
+        if (json_util::has_member(settings, row.section))
             return row.family;
     }
     return {};
@@ -571,23 +571,22 @@ std::vector<EntrySensorReading> parse_entry_sensor_objects(const nlohmann::json&
         return readings;
     }
     constexpr std::string_view prefix = "filament_switch_sensor mmu_entry_";
-    for (auto it = params.begin(); it != params.end(); ++it) {
-        const std::string& key = it.key();
-        if (key.rfind(prefix, 0) != 0 || !it.value().is_object()) {
-            continue;
+    json_util::for_each_member(params, [&](const std::string& key, const nlohmann::json& value) {
+        if (key.rfind(prefix, 0) != 0 || !value.is_object()) {
+            return;
         }
         const auto gate = tio::parse_leading<int>(key.substr(prefix.size()));
         if (!gate || *gate < 0) {
-            continue;
+            return;
         }
         EntrySensorReading r;
         r.gate = *gate;
-        r.detected = ams::read_field<bool>(it.value(), "filament_detected");
-        r.enabled = ams::read_field<bool>(it.value(), "enabled");
+        r.detected = ams::read_field<bool>(value, "filament_detected");
+        r.enabled = ams::read_field<bool>(value, "enabled");
         if (r.detected || r.enabled) {
             readings.push_back(r);
         }
-    }
+    });
     return readings;
 }
 
@@ -745,15 +744,15 @@ MmuTelemetryDelta parse_telemetry(const nlohmann::json& mmu) {
     d.pending_spool_id = ams::read_integer_field(mmu, "pending_spool_id");
 
     auto is_null = [&mmu](const char* key) {
-        const auto it = mmu.find(key);
-        return it != mmu.end() && it->is_null();
+        const auto* it = json_util::find_member(mmu, key);
+        return it != nullptr && it->is_null();
     };
     d.sync_feedback_bias_null = is_null("sync_feedback_bias_modelled");
     d.sync_feedback_bias_raw_null = is_null("sync_feedback_bias_raw");
     d.sync_feedback_enabled_null = is_null("sync_feedback_enabled");
     d.flowguard_null = is_null("flowguard");
     d.encoder_null = is_null("encoder");
-    d.v4_marker = mmu.contains("tangle_prevention");
+    d.v4_marker = json_util::has_member(mmu, "tangle_prevention");
     return d;
 }
 

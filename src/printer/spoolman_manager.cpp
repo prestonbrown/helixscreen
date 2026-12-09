@@ -28,6 +28,8 @@
 #include "lane_source_store.h"
 #include "lvgl.h"
 #include "notice.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 

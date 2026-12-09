@@ -27,7 +27,9 @@
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temperature_controller.h"
 #include "test_helpers/configfile_mock_client.h"
@@ -199,7 +201,7 @@ void report_drying(ChamberFixture& f, bool running) {
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-int count(const std::vector<std::string>& history, const std::string& line) {
+int times_sent(const std::vector<std::string>& history, const std::string& line) {
     return static_cast<int>(std::count(history.begin(), history.end(), line));
 }
 
@@ -220,23 +222,23 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
 
     SECTION("our Stop") {
         f.controller.start_chamber_drying(55.0f, 240, /*heat_bed=*/true);
-        CHECK(count(f.client.gcode_script_history(), kBedOn) == 1);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 1);
         f.controller.stop_chamber_drying();
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 1);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
     }
 
     SECTION("the appliance ends the cycle") {
         f.controller.start_chamber_drying(55.0f, 240, true);
         // Idle frames before the appliance picks the start up end nothing.
         report_drying(f, false);
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
         report_drying(f, true);
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
         report_drying(f, false);
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 1);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
         // Ended once: a later Stop does not send a second off.
         f.controller.stop_chamber_drying();
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 1);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
     }
 
     SECTION("a print owns the bed by the time the cycle ends") {
@@ -244,7 +246,7 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
         report_drying(f, true);
         lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 1);
         report_drying(f, false);
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
         lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 0);
     }
 
@@ -253,7 +255,7 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
         report_drying(f, true);
         lv_subject_set_int(f.state.temperature_state().get_bed_target_subject(), 500);
         f.controller.stop_chamber_drying();
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
     }
 
     SECTION("the start is refused") {
@@ -261,7 +263,7 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
                                         "PANDA_BREATH_DRY_START");
         f.controller.start_chamber_drying(55.0f, 240, true);
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 1);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
     }
 
     SECTION("no assist asked for, no bed commands") {
@@ -269,8 +271,8 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
         report_drying(f, true);
         report_drying(f, false);
         f.controller.stop_chamber_drying();
-        CHECK(count(f.client.gcode_script_history(), kBedOn) == 0);
-        CHECK(count(f.client.gcode_script_history(), kBedOff) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
     }
 
     SECTION("refused while a job holds the machine") {
@@ -284,7 +286,7 @@ TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
         f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"), false);
         CHECK(f.controller.chamber_dryer_bed_assist_c() == 0);
         f.controller.start_chamber_drying(55.0f, 240, true);
-        CHECK(count(f.client.gcode_script_history(), kBedOn) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
     }
 }
 

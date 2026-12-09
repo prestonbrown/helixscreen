@@ -20,6 +20,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "temperature_sensor_manager.h"
 #include "tool_state.h"
 

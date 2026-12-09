@@ -42,6 +42,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>

@@ -11,6 +11,7 @@
 #include "core/temperature_units.h"
 #include "filament_sensor_manager.h"
 #include "i_moonraker_api.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>

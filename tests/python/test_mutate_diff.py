@@ -2772,12 +2772,15 @@ def test_auto_filter_adds_the_cases_elsewhere_of_a_tag_its_files_own():
 
 
 def test_printer_print_state_reaches_every_remap_restart_case():
-    # The session-wiring and retarget cases reach printer_print_state.cpp only
-    # through the PrinterState facade every test includes.
+    # The session-wiring case reaches printer_print_state.cpp only through the
+    # PrinterState facade. Whatever filter judges the file's mutants runs it:
+    # the whole --tests when too many test files name the file for a filter of
+    # its own, else a filter carrying its [remap-restart] tag.
     path = "src/printer/printer_print_state.cpp"
-    filt = md.auto_tests_filter(path, md._test_sources(REPO_ROOT),
-                                source_text=(REPO_ROOT / path).read_text())
-    assert "[remap-restart]~[.]~[slow]" in filt, filt
+    whole = "~[.]~[slow]"
+    filt, why = md.filter_for(path, [], True, md._test_sources(REPO_ROOT), whole,
+                              source_text=(REPO_ROOT / path).read_text())
+    assert (filt, why) == (whole, "--tests") or "[remap-restart]~[.]~[slow]" in filt, filt
 
 
 # ---------------------------------------------------------------------------
@@ -2869,10 +2872,29 @@ def test_a_filter_that_keeps_slow_cases_asks_nothing_more(tmp_path):
     assert "[slow]" not in r.stdout
 
 
-def test_a_slow_companion_matching_no_case_is_named_and_changes_no_verdict(tmp_path):
+def test_a_slow_companion_matching_no_case_asks_nothing_and_changes_no_verdict(tmp_path):
+    # The filter's files hold no [slow] case: no failure to report.
     work = _slow_blind_fixture(tmp_path, listing="0")
     r = _mutate(work, "--no-record")
     assert r.returncode == 1, r.stdout
-    assert "[slow] cases not judged" in r.stdout, r.stdout
-    assert "matches no test case" in r.stdout, r.stdout
+    assert "[slow] cases not judged" not in r.stdout, r.stdout
+    assert "matches no test case" not in r.stdout, r.stdout
     assert re.search(r"SURVIVED\s+src/feature\.cpp:1", r.stdout), r.stdout
+
+
+@linux_only
+def test_a_pool_slow_companion_matching_no_case_is_no_failure(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", "0"))
+    r = _pool(work, "--base", base, "--no-record")
+    assert "FAIL for" not in r.stdout, r.stdout
+    assert "matches no test case" not in r.stdout, r.stdout
+    assert len(re.findall(r"SURVIVED\s+src/\w+\.cpp:1", r.stdout)) == 2, r.stdout
+
+
+def test_a_filter_asked_for_that_matches_no_case_is_still_refused(tmp_path):
+    work = _slow_blind_fixture(tmp_path, listing="0")
+    r = _mutate(work, "--no-record", "--tests", "[slow]")
+    assert r.returncode != 0, r.stdout
+    assert "matches no test case" in r.stdout, r.stdout

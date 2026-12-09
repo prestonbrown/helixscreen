@@ -211,3 +211,8 @@ CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
 # that lets a pre-erased block skip its erase (components/esp_littlefs), leave the flash
 # cache on. Every cache-off window stalls the RGB panel's PSRAM scan-out (#1866).
 CONFIG_LITTLEFS_MMAP_PARTITION=y
+
+# Panic handler code and its strings in IRAM/DRAM. A panic that leaves the flash cache
+# unusable (one raised inside a cache suspend or resume) still prints its reason and
+# registers instead of flooding the console until the watchdog resets the board.
+CONFIG_ESP_PANIC_HANDLER_IRAM=y

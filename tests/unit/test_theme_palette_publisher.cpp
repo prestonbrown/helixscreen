@@ -3,6 +3,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -93,6 +94,7 @@ struct PublisherFixture : LVGLTestFixture {
 /// app's PrinterState subjects.
 struct WiredPublisherFixture : LVGLUITestFixture {
     WiredPublisherFixture() {
+        helix::DisplaySettingsManager::instance().init_subjects();
         theme_manager_apply_theme(theme, true);
         state().set_printer_connection_state(static_cast<int>(ConnectionState::DISCONNECTED), "");
         drain();
@@ -100,6 +102,7 @@ struct WiredPublisherFixture : LVGLUITestFixture {
     ~WiredPublisherFixture() override {
         theme_manager_apply_theme(restore_theme, restore_dark);
         drain();
+        helix::DisplaySettingsManager::instance().deinit_subjects();
     }
     static void drain() {
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -133,6 +136,17 @@ TEST_CASE("the theme record carries the contract's keys and uppercase colors",
 
     const json light = helix::theme_palette_record(sample_palette(), false);
     CHECK(light["mode"] == "light");
+}
+
+TEST_CASE("the theme record carries the host's time zone only when it has one",
+          "[theme][theme_publisher]") {
+    const json none = helix::theme_palette_record(sample_palette(), true);
+    CHECK_FALSE(none.contains("tz"));
+
+    const json with_tz =
+        helix::theme_palette_record(sample_palette(), true, "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(with_tz["tz"] == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(with_tz["version"] == 1);
 }
 
 TEST_CASE_METHOD(PublisherFixture,
@@ -255,6 +269,51 @@ TEST_CASE_METHOD(WiredPublisherFixture,
     drain();
     REQUIRE(api.posted_to.size() == 2);
     CHECK(api.stored["mode"] == "light");
+}
+
+TEST_CASE("the zone a companion gets is the screen's own: the picked row or the host's",
+          "[theme][theme_publisher][tzif]") {
+    using helix::DisplaySettingsManager;
+    CHECK(DisplaySettingsManager::posix_tz_for("America/New_York", "UTC0") ==
+          "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(DisplaySettingsManager::posix_tz_for("Pacific/Auckland", "UTC0") ==
+          "NZST-12NZDT,M9.5.0,M4.1.0/3");
+    CHECK(DisplaySettingsManager::posix_tz_for("", "CET-1CEST,M3.5.0,M10.5.0/3") ==
+          "CET-1CEST,M3.5.0,M10.5.0/3");
+    CHECK(DisplaySettingsManager::posix_tz_for("", "").empty());
+    CHECK(DisplaySettingsManager::posix_tz_for("Not/AZone", "UTC0").empty());
+}
+
+TEST_CASE_METHOD(WiredPublisherFixture,
+                 "the record is written again when the screen's time zone changes",
+                 "[theme][theme_publisher][tzif]") {
+    auto& display = helix::DisplaySettingsManager::instance();
+    // Row of the zone as the dropdown numbers it: the System row, when there is one, is 0.
+    const auto row_of = [&](const std::string& iana) {
+        for (int row = 0; row < 64; ++row) {
+            lv_subject_set_int(display.subject_timezone(), row);
+            if (display.get_timezone() == iana) {
+                return row;
+            }
+        }
+        return -1;
+    };
+    const int ny = row_of("America/New_York");
+    const int la = row_of("America/Los_Angeles");
+    REQUIRE(ny >= 0);
+    REQUIRE(la >= 0);
+    lv_subject_set_int(display.subject_timezone(), ny);
+
+    ThemePalettePublisher publisher(&api);
+    publisher.start();
+    connect();
+    REQUIRE(api.posted_to.size() == 1);
+    CHECK(api.stored["tz"] == "EST5EDT,M3.2.0,M11.1.0");
+
+    lv_subject_set_int(display.subject_timezone(), la);
+    drain();
+    REQUIRE(api.posted_to.size() == 2);
+    CHECK(api.stored["tz"] == "PST8PDT,M3.2.0,M11.1.0");
 }
 
 TEST_CASE_METHOD(WiredPublisherFixture,

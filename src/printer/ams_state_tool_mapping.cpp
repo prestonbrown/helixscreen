@@ -10,12 +10,14 @@
  */
 
 #include "ams_lane_state.h"
+#include "ams_print_routing.h"
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "ams_tool_topology.h"
 #include "ams_unit_link.h"
 #include "display_numbering.h"
+#include "external_spool_slot.h"
 #include "filament_mapper.h"
 #include "settings_manager.h"
 
@@ -144,6 +146,38 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
             }
             slots.push_back(std::move(as));
         }
+    }
+    // The external spool is a pick only where the pre-print map can name it.
+    if (const IPrintRouting* const routing = backend->as<IPrintRouting>();
+        routing && routing->print_map_reaches_external_spool()) {
+        const std::optional<SlotInfo> spool = get_external_spool_info();
+        const std::optional<SlotInfo> reading = backend->external_spool_reading();
+        helix::AvailableSlot as;
+        as.slot_index = helix::ui::kExternalSpoolSlot;
+        as.backend_index = 0;
+        as.unit_index = -1;
+        as.current_tool_mapping = -1;
+        as.color_rgb = kAmsDefaultSlotColor;
+        // Empty only when this backend's holder is not feeding and its firmware
+        // reads no spool there. A holder nothing reports on is unknown, not empty.
+        as.is_empty = !backend->is_bypass_active() && reading.has_value() &&
+                      reading->status == SlotStatus::EMPTY;
+        // The spool recorded here names it; without one, what the firmware holds.
+        const SlotInfo* named = spool && spool->has_filament_info()       ? &*spool
+                                : reading && reading->has_filament_info() ? &*reading
+                                                                          : nullptr;
+        if (named) {
+            as.color_rgb = named->color_rgb;
+            as.multi_color_hexes = named->multi_color_hexes;
+            as.finish = named->finish();
+            as.translucent = named->translucent;
+            as.material = named->material;
+        }
+        if (spool) {
+            as.remaining_weight_g = spool->remaining_weight_g;
+        }
+        as.noun = backend->lane_noun();
+        slots.push_back(std::move(as));
     }
     spdlog::debug("[AmsState] Collected {} available slots", slots.size());
     return slots;

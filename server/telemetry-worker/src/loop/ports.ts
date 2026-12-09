@@ -2,11 +2,13 @@
 // Production adapters for the loop's outside dependencies (GitHub, email, R2). The
 // interfaces live in types.ts; loop logic depends on those only.
 
-import { githubFetch, getInstallationToken } from '../../../shared/github'
+import { githubFetch, getInstallationToken, releaseTagVersions } from '../../../shared/github'
 import { sendEmail } from '../../../shared/email'
 import { fingerprintInBody } from './fingerprint'
 import { ALL_ISSUE_LABELS, TELEMETRY_LABEL } from './issues'
+import type { ReleasedVersions } from './findings'
 import type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
+import type { GithubRelease } from '../release_index'
 
 export type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
 
@@ -72,17 +74,56 @@ function once<T>(work: () => Promise<T>): () => Promise<T> {
     }))
 }
 
-export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTracker {
-  const fetchImpl = deps.fetch ?? fetch
-  let cachedToken: Promise<string> | null = null
-  const token = (): Promise<string> => {
-    if (deps.getToken) return deps.getToken()
+/** True when the GitHub App the loop files issues and reads tags with is configured. */
+export function githubConfigured(env: LoopEnv): boolean {
+  return Boolean(env.GITHUB_REPO && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY)
+}
+
+/** The GitHub App's installation token, minted once per invocation and shared by every caller. */
+export function githubToken(env: LoopEnv): () => Promise<string> {
+  return once(() => {
     const { GITHUB_REPO: repo, GITHUB_APP_ID: appId, GITHUB_APP_PRIVATE_KEY: pem } = env
     if (!repo || !appId || !pem) return Promise.reject(new Error('GitHub App is not configured'))
     const [owner, name] = repo.split('/')
-    cachedToken ??= getInstallationToken(appId, pem, owner, name)
-    return cachedToken
+    return getInstallationToken(appId, pem, owner, name)
+  })
+}
+
+/** Every version with a release tag in the repo, from one request; rejects when GitHub does not list them. */
+export function githubReleasedVersions(env: LoopEnv, deps: GithubDeps = {}): () => Promise<ReleasedVersions> {
+  const token = deps.getToken ?? githubToken(env)
+  return async () => {
+    const [owner, name] = (env.GITHUB_REPO ?? '').split('/')
+    const versions = await releaseTagVersions(await token(), owner, name, '', USER_AGENT, deps.fetch ?? fetch)
+    if (versions === null) throw new Error('GitHub did not list the release tags')
+    return versions
   }
+}
+
+/** Pages of 100 releases the release index reads: the newest 300 releases, at one subrequest each. */
+export const RELEASE_LIST_PAGES = 3
+
+/** The repo's releases, newest first, up to RELEASE_LIST_PAGES pages; rejects when GitHub does not list them. */
+export function githubReleaseList(env: LoopEnv, deps: GithubDeps = {}): () => Promise<GithubRelease[]> {
+  const token = deps.getToken ?? githubToken(env)
+  const fetchImpl = deps.fetch ?? fetch
+  return async () => {
+    const out: GithubRelease[] = []
+    let path: string | null = `/repos/${env.GITHUB_REPO ?? ''}/releases?per_page=${LIST_PAGE}`
+    for (let page = 0; path && page < RELEASE_LIST_PAGES; page++) {
+      const res = await githubFetch(path, await token(), {}, USER_AGENT, fetchImpl)
+      const body: unknown = res.ok ? await res.json() : null
+      if (!Array.isArray(body)) throw new Error(`GitHub did not list the releases (${res.status})`)
+      out.push(...(body as GithubRelease[]))
+      path = nextPage(res.headers.get('Link'))
+    }
+    return out
+  }
+}
+
+export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTracker {
+  const fetchImpl = deps.fetch ?? fetch
+  const token = deps.getToken ?? githubToken(env)
   const repo = env.GITHUB_REPO ?? ''
 
   const send = async (path: string, options: RequestInit = {}): Promise<Response> =>
@@ -117,17 +158,31 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
   })
 
   // A label missing from the repo can make GitHub reject the create or drop the label.
-  const ensureLabels = once(async () => {
-    for (const name of ALL_ISSUE_LABELS) {
-      const path = `/repos/${repo}/labels`
-      const options = jsonInit('POST', { name })
-      const res = await send(path, options)
-      if (res.ok) continue
-      const text = await res.text()
-      if (res.status === 422 && text.includes('already_exists')) continue
-      throw new Error(`GitHub POST ${path} ${res.status}: ${text}`)
+  // One listing finds the missing ones, so a repo that has them all costs one request.
+  let missing: string[] | null = null
+  const listMissing = async (): Promise<string[]> => {
+    if (missing) return missing
+    const present = new Set<string>()
+    let path: string | null = `/repos/${repo}/labels?per_page=${LIST_PAGE}`
+    while (path) {
+      const res = await call(path)
+      for (const label of (await res.json()) as Array<{ name?: string }>) if (label.name) present.add(label.name)
+      path = nextPage(res.headers.get('Link'))
     }
-  })
+    missing = ALL_ISSUE_LABELS.filter((name) => !present.has(name))
+    return missing
+  }
+  const ensureLabels = async (): Promise<void> => {
+    const labelsPath = `/repos/${repo}/labels`
+    for (const name of [...(await listMissing())]) {
+      const res = await send(labelsPath, jsonInit('POST', { name }))
+      if (!res.ok) {
+        const text = await res.text()
+        if (!(res.status === 422 && text.includes('already_exists'))) throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
+      }
+      missing = missing!.filter((m) => m !== name)
+    }
+  }
 
   return {
     repo,
@@ -149,6 +204,7 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
     async reopen(issue) {
       await call(`/repos/${repo}/issues/${issue}`, jsonInit('PATCH', { state: 'open' }))
     },
+    missingLabels: async () => (await listMissing()).length,
   }
 }
 

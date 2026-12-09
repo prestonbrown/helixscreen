@@ -1985,7 +1985,17 @@ class MoonrakerClientMock::Impl {
 
     // G-code offset tracking
     std::atomic<double> gcode_offset_z_{0.0}; // Z offset from SET_GCODE_OFFSET
-    std::atomic<double> gcode_offset_x_{0.0}; // X offset (MHC_TOOL_OFFSET applies X/Y/Z)
+
+    /// A RESPOND line of the printing file, at its byte position as a fraction
+    /// of the file.
+    struct RespondMarker {
+        double fraction = 0.0;
+        std::string line;
+    };
+    std::mutex respond_markers_mutex_;           // Protects the two below
+    std::vector<RespondMarker> respond_markers_; // in file order
+    size_t respond_marker_next_ = 0;             // first marker not yet echoed
+    std::atomic<double> gcode_offset_x_{0.0};    // X offset (MHC_TOOL_OFFSET applies X/Y/Z)
     std::atomic<double> gcode_offset_y_{0.0};
     /// Per-tool offsets, indexed by tool number then axis, driven by
     /// SET_TOOL_PARAMETER. Seeded DISTINCT rather than all-zero, per tool and
@@ -2624,6 +2634,40 @@ class MoonrakerClientMock::Impl {
     GcodeResult gcode_u1_purifier(const std::string& gcode);
 
   public:
+    /// The Flashforge VDS as the ff-vds Klipper module reports it, selected by
+    /// HELIX_MOCK_FF_VDS: unset is Off (no `ff_vds` object anywhere), 1 is Normal,
+    /// "offline" has the VDS unanswering, "fault" faults chamber B's thermistor.
+    enum class FfVdsMode { Off, Normal, Offline, Fault };
+    /// One VDS chamber. state: 0 idle, 1 dehumidifying, 2 drying.
+    struct MockFfVdsChamber {
+        int state = 0;
+        double temperature = 24.0;
+        double humidity = 40.0;
+        double remaining_min = 0.0;
+        double target_c = 24.0;
+        double total_min = 0.0;
+        bool humidity_mode = false;
+    };
+    [[nodiscard]] bool ff_vds_enabled() const {
+        return ff_vds_mode_ != FfVdsMode::Off;
+    }
+    /// The `ff_vds` status object as printer.ff_vds holds it; empty when Off.
+    nlohmann::json ff_vds_status() const;
+    /// Advances both chambers by @p dt simulated seconds and publishes what changed.
+    void service_ff_vds(double dt);
+
+  private:
+    void init_ff_vds_from_env();
+    /// VDS_DRY, VDS_STOP and VDS_AUTO_DEHUMIDIFY with ff-vds's own argument errors.
+    GcodeResult gcode_ff_vds(const std::string& gcode);
+    /// Sends the top-level keys of ff_vds_status() that differ from the last push.
+    void publish_ff_vds();
+    mutable std::mutex ff_vds_mutex_;
+    FfVdsMode ff_vds_mode_ = FfVdsMode::Off;
+    std::array<MockFfVdsChamber, 2> ff_vds_chambers_;
+    nlohmann::json ff_vds_published_;
+
+  public:
     enum class MaterialZOffsetMock { None, StartPrintVars, HelixMacro };
     static MaterialZOffsetMock material_zoffset_mock();
     json material_zoffset_status_json() const;
@@ -2699,6 +2743,12 @@ class MoonrakerClientMock::Impl {
     void service_pa_tower();
     /// Stops the tower and disarms its sweep. Called when the print leaves PRINTING.
     void end_pa_tower();
+    /// Reads the RESPOND lines a print file carries and how far into the file
+    /// each sits, so the simulated print echoes them as its progress passes them
+    /// (the First-Layer Coach's strip markers).
+    void load_respond_markers(const std::string& path);
+    /// Echoes every RESPOND line the print's progress has passed. Sim thread.
+    void service_respond_markers();
     void complete_print_internal();
     GcodeResult gcode_probe_calibrate(const std::string& gcode);
     /// MOTOR_CALIBRATE as the Kalico K2 port's motor_control.py answers it.

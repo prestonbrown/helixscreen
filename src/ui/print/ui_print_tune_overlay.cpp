@@ -4,6 +4,11 @@
 #include "ui_print_tune_overlay.h"
 
 #include "ui_callback_helpers.h"
+
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_profile_state.h"
+#include "printer_temperature_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_pa_tuning.h"
 #endif

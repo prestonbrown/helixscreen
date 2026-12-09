@@ -34,6 +34,7 @@
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/printer_state.h"
 #include "../busy_guard_fixture.h"
+#include "printer_calibration_state.h"
 
 #include <chrono>
 

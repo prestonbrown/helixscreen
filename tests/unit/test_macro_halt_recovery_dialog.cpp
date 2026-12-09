@@ -35,6 +35,8 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <string>
@@ -200,6 +202,9 @@ TEST_CASE_METHOD(MacroFailureFixture, "A refused or unhomeable calibration says 
         lv_subject_set_int(blocked, 0);
     }
     SECTION("homing fails") {
+        // The homed axes live on the process-wide PrinterState, which an earlier
+        // case may have left homed; an unhomed toolhead is what sends the G28.
+        lv_subject_set_string(printer.motion_state().get_homed_axes_subject(), "");
         client.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Klippy Disconnected",
                                       "G28");
         helix::start_calibration_gcode(&api, cmd, /*needs_home=*/true, "[MacroToastTest]");

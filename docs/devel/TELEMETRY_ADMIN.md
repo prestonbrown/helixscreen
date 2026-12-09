@@ -157,12 +157,15 @@ Seven tabs, each built around one question. Health is the home tab.
 
 | Tab | Question it answers | Shows |
 |-----|---------------------|-------|
-| **Health** (`/`) | Is anything getting worse this week? | This week against last week: fleet size (opt-in actives and CDN sources), a scorecard delta per release, new and rising error codes, crash clusters, and a data-health line that flags a point kind whose newest day dropped under half its prior 7-day median (kinds writing under 20 rows a day are never flagged) |
-| **Releases** (`/releases`) | Is the newest release better than the one before it? | Scorecard per version (active devices, crash-free devices, crash rate, update failure rate with its failed and attempted counts, print success, p95 frame time, p95 RSS), the adoption curve, devices stuck on old versions. Opens on the newest eight versions with traffic in the range; the picker adds others, its older lines and betas collapsed to one chip as on the charts (a chip holding a shown version says how many) |
-| **Stability** (`/stability`) | What crashes and errors, and where? | Crash clusters (signal, fault code, version, board), crash rate by version and platform, error codes by version, memory warnings by platform, connection stability, recent crashes, display anomalies |
+| **Overview** (`/`) | What needs me this week? | New devices (from the first-seen register, unfiltered), crash rate and print success; the newest stable against the stable before it at the same age, with each metric's call; the stored weekly report's findings that alerted or filed an issue; then the Health body below |
+| **Health** (`/health`) | Is anything getting worse this week? | This week against last week: fleet size (opt-in actives and CDN sources), a scorecard delta per release, new and rising error codes, crash clusters, and a data-health line that flags a point kind whose two newest closed days both fell under half its median over the 7 days before them and under every one of those days (kinds writing under 20 rows a day, update outcomes and `feature_adoption` are never flagged) |
+| **Ops** (`/ops`) | What has the loop sent? | Each finding's last alert email and each release email (24 h `1d`, 72 h `3d`), with dates, newest first, read from the R2 object loop/state.json |
+| **Releases** (`/releases`) | Is the newest release better than the one before it? | Compare: one release against another (default the newest stable against the stable before it) at 1, 3, 7 or 14 days since each went out, each metric called better, same, worse or too few with its p; a frozen snapshot when the release run made one, else read live (`?compare=<a>,<b>&age=<N>d`, the link the release email sends). Scorecard per version (active devices, crash-free devices, crash rate, update failure rate with its failed and attempted counts, print success, p95 frame time, p95 RSS), the adoption curve by calendar day or by days since each release, devices stuck on old versions. Opens on the newest eight versions with traffic in the range; the picker adds others, its older lines and betas collapsed to one chip as on the charts (a chip holding a shown version says how many) |
+| **Stability** (`/stability`) | What crashes and errors, and where? | Crash clusters (signal, fault code, version, board, first in-binary frame), crash rate by version and platform, error codes by version, memory warnings by platform, connection stability, recent crashes, display anomalies |
 | **Performance** (`/performance`) | Is the UI fast enough on each platform? | Frame time p50 and p95 trend, drop rate by platform, p95 frame time and RSS per platform and version, jankiest panels per platform, RSS trend |
 | **Fleet** (`/fleet`) | Who runs it, on what? | Platforms, boards, install sources and host mods, printer models, kinematics, MCUs, AMS backends, host RAM, capabilities, CDN fleet, daily actives, weekly retention cohorts over 90 days |
-| **Usage** (`/usage`) | What do people use and change? | Panels, overlays and widgets per device, settings changed from default, configured features, themes and locales |
+| **Usage** (`/usage`) | Where does time go, and what do people use? | Share of reported time by screen, idle and unattributed; each counted feature's reach among eligible devices, grouped by area, with the change against the period before (greyed under 10 eligible devices) and a list of features nobody used; dialog opens; the coach, job queue and power-loss recovery funnels; reach by platform or printer model; then panels, overlays and widgets per device, settings, configured features, themes and locales |
+| **Friction** (`/friction`) | Where do people get stuck? | Taps on greyed-out controls by screen and control (keys as the client sends them, `other` included; a renamed control is a new key from its release on); taps on nothing as a share of all taps, by distance and by screen size and UI scale; overlays and dialogs closed within 3 s of opening (releases from `FRICTION_CLIENT` on; rates under `FRICTION_MIN_VOLUME` opens greyed); setup wizard runs reaching each step and where unfinished ones stopped; first-layer cancels after a calibration run in the last 7 days and otherwise; how each system alert closed; camera stream starts, start failures, frame rates and still-image time by webcam service |
 | **Prints** (`/prints`) | Do prints succeed, and with what? | Success rate trend, success by model, version and material set, multi-material share, slicer, thumbnails, print source |
 
 Old routes redirect to the tab that holds their content and keep their query
@@ -237,7 +240,7 @@ position. Two things read it, so they cannot disagree about where a field lives:
 - Queries name columns with `server/telemetry-worker/src/schema.ts#"export function col"` (`col(kind, field)`), never a literal `blobN`.
 
 `server/telemetry-worker/src/schema.ts#"export const EVENT_FANOUT"` lists the point kinds each event type writes (`panel_usage` fans out to
-`panel_usage`, `widget_interaction` and `overlay_visit`; `screensaver_usage` to one
+`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open`, `feature_action`, `disabled_tap`, `touch_miss`, `alert_outcome` and `camera_stream`; `screensaver_usage` to one
 `screensaver_usage` point per saver and one `screensaver_level` point per saver and settled
 level; `settings_snapshot` to `settings_snapshot` and `widget_placement`; `settings_changes`
 to one `settings_change` point per change). `server/telemetry-worker/src/schema.ts#"export const R2_ONLY"` lists fields kept out of Analytics Engine on purpose.
@@ -507,9 +510,15 @@ Content-Type: application/json
 | `/v1/dashboard/releases?versions=v0.9.18,v0.9.19` | GET | Per-version comparison |
 | `/v1/dashboard/{crash-list,memory,memory-warnings,hardware,performance}` | GET | The remaining sections' data |
 | `/v1/dashboard/{engagement,reliability,stability,ux,features}` | GET | Delta-era data: return `delta_era_devices` and `filter_not_applicable`, and `null` values while no schema-3 device has reported. `stability` also returns `crash_clusters` and `errors_by_version` |
+| `/v1/dashboard/usage/features?split=platform\|model` | GET | Each counted feature action's devices, uses and reach among eligible devices (on a client that counts actions, at or past the key's `since`), against the same length of time before the range (`prev_reach`, `null` when that period is older than 90 days); catalog features nobody used; funnel steps; dialog opens; with `split`, devices per action for the 8 split values with the most eligible devices. Catalog: `server/telemetry-worker/src/usage_catalog.ts` |
+| `/v1/dashboard/usage/time` | GET | Shares of all reported time by screen (panels with nothing on top, overlays on top), idle, and awake time no screen claimed; they sum to 1 |
 | `/v1/dashboard/health` | GET | Health tab: this week against last week (`cur` and `prev`), release scorecards, error codes, crash clusters, data health |
+| `/v1/dashboard/friction` | GET | The Friction page's views from nine queries (`frictionQueries`); `delta_era_devices` counts the devices whose client reports taps, and `not_applicable` names the filter the print and wizard blocks cannot carry |
+| `/v1/dashboard/ops` | GET | The loop's sent alerts and release emails from the R2 object loop/state.json; no query |
+| `/v1/dashboard/releases/index` | GET | The stored release index (the R2 object releases/index.json): every published release with its date and prerelease flag; `null` before the first refresh |
+| `/v1/dashboard/releases/compare?a=&b=&age=` | GET | Release `a` against `b` at `age` days since each release (`compareView` in `server/telemetry-worker/src/release_sample.ts`); both must be in the index and `age` one of 1, 3, 7, 14, else 400. Ignores the fleet filters |
 | `/v1/dashboard/reports`, `/v1/dashboard/reports/<YYYY-Www>` | GET | The stored weekly reports: the list, and one week |
-| `/v1/admin/loop/run?mode=daily\|weekly[&dry=0]` | POST | Run the feedback loop; dry unless `dry=0` (see Feedback loop) |
+| `/v1/admin/loop/run?mode=daily\|weekly\|sync\|release[&dry=0]` | POST | Run the feedback loop; dry unless `dry=0` (see Feedback loop) |
 | `/v1/dashboard/devices` | GET | Devices matching the filters (200 rows, true `total`) |
 | `/v1/dashboard/device/<64 hex id>` | GET | One device's page; 400 for any other id, 404 for an unknown one |
 | `/v1/dashboard/fleet/retention` | GET | Weekly cohorts over 90 days |
@@ -535,24 +544,48 @@ The loop turns the Health data into three outputs: an email (a weekly report and
 | When (UTC) | What | Where |
 |------------|------|-------|
 | Daily 13:00 | Alert check: email the findings that carry an alert and were not alerted in the last `ALERT_REPEAT_DAYS` | Worker cron (`wrangler.toml` `[triggers]`, dispatched in `scheduled()` in `server/telemetry-worker/src/index.ts`) |
-| Mondays 13:00 | Weekly run, after the daily one: snapshot the ISO week that just closed, sync its issues, email the summary | Same cron |
+| Daily 14:00 | Release run: freeze release comparisons and send the release emails (below) | Its own cron, `0 14 * * *` |
+| Mondays 14:00 | Weekly run: snapshot the ISO week that just closed with the usage digest of the 7 days before the run, email the summary | Its own cron, `0 14 * * MON`, a separate invocation from the release run at the same minute (Workers cron numbers weekdays from 1 = Sunday, so a weekday is written by name) |
+| Mondays 14:30 | Issue sync: file the stored weekly report's findings as GitHub issues, write the outcomes into the report, email them | Its own cron, `30 14 * * MON`. It reads only the stored report, never Health; with none stored for the week it logs why and does nothing |
 | Mondays 14:00 | Printer-database candidate issues | `.github/workflows/telemetry-printers.yml` |
 
-The 02:10 cron is the unrelated CDN snapshot. Each loop run is isolated: a failure is logged as `[loop] ...` and neither stops the other run nor fails the cron.
+The Worker uses five crons, every slot the Workers Free plan allows an account; a sixth schedule has to share an invocation with one of these. The 02:10 cron is the CDN snapshot; it also refreshes the release index and the first-seen register. The register (the R2 object fleet/first_seen.json, `server/telemetry-worker/src/first_seen.ts`) holds, per device, 16 hex characters of a SHA-256 of its `device_id` with its first and latest session day; an entry silent for 365 days is dropped (`docs/user/PRIVACY_POLICY.md` sec. 8). Its first run reads Analytics Engine's 90 days, so `since` is the earliest day it could see; later runs read the last 3 days. The Fleet page's cumulative growth reads it when no filter is set, since it carries no platform, version, model or board. Each loop run is isolated: a failure is logged as `[loop] ...` and never fails the cron.
+
+The weekly email opens with a four-line headline, then the usage digest (`usageDigest` in `server/telemetry-worker/src/usage.ts`): reported time by screen and idle share, the most used features, the largest reach gains and losses against the 7 days before (only features with `DIGEST_MOVER_MIN_DEVICES` devices in either period), and each funnel's starts and finish rate. Then the friction digest (`frictionDigest` in `server/telemetry-worker/src/friction.ts`): the most tapped greyed-out controls, the touch-miss rate, the setup wizard's finish rate and the step most runs stopped on, first-layer cancel rates after a recent calibration run and otherwise, the highest quick-close rates, the most shown alerts with the share acted on, and the camera start-failure rate. Then the release comparisons and the health sections. A digest that fails to load is named in `skipped`, and the report and email go out without it. The daily run stores what it read (the R2 object loop/daily_inputs.json: the Health payload, update groups, release tags and comparisons, each only when read without error), and the weekly run an hour later takes those parts from it when they are from the same UTC day. On the busy Monday of the budget test the weekly run then sends 17 subrequests (ceiling `WEEKLY_SUBREQUEST_CEILING`, 35). When any part was missing it reads it itself, sends 44 (ceiling `WEEKLY_FALLBACK_SUBREQUEST_CEILING`, 48), and leaves the friction digest out: its nine queries would pass the cap, so the report's `friction_skipped` and the email say why instead.
+
+Each run is its own cron because a Worker invocation on the Workers Free plan may send only 50 subrequests (`SUBREQUESTS_PER_INVOCATION`) and spend 10 ms of CPU ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). Analytics Engine SQL, GitHub and Resend calls each count against the 50. R2 binding calls count against a separate limit of 1,000 "subrequests to internal services" (`INTERNAL_SUBREQUESTS_PER_INVOCATION`). Past the cap every further `fetch` throws `Too many subrequests by single Worker invocation`, which the issue sync reports as a held finding. The Health payload alone is about 25 queries, so the run that reads it never also files issues. The issue sync's GitHub writes (creates, comments, a reopen counting two, and each label the repository lacks, reserved with the first create) are capped at `ISSUE_WRITES_PER_RUN`, and the rest are held for the next week. A version counts as released when the repo has a `v<version>` tag. The daily and weekly runs take that from the release index the 02:10 cron stores while the index is under a day old and lists every version their crash, update and comparison data names; a version tagged since the refresh, or tagged with no published release yet, sends the run to GitHub's tags instead.
+
+`server/telemetry-worker/src/__tests__/loop_budget.test.ts` runs every loop cron of a busy Monday in schedule order, on a repo missing every telemetry label, and fails when one goes over either limit, when the weekly run reaches GitHub while the release index is fresh, or when the issue sync writes more than `ISSUE_WRITES_PER_RUN` times, labels included, or fewer on a repo that has every label. On its fixture (15 versions with a crash cluster each, 8 of them with an open issue):
+
+| Cron | Fetch subrequests (of 50) | R2 calls (of 1,000) | CPU, first run / warm |
+|------|---------------------------|---------------------|-----------------------|
+| Daily 13:00 | 37; 40 with a stale release index | 4 | 5.5-6.3 / 1.0 ms |
+| Weekly 14:00, daily inputs stored | 17 | 3 | 5.3-5.5 / 1.0 ms |
+| Weekly 14:00, reading everything itself | 44; 47 with a stale release index | 4 | 6.6-6.7 / 1.3 ms |
+| Release 14:00 | 36 | 15 | 2.7-2.8 / 0.5 ms |
+| Issue sync 14:30 | 13 (12 GitHub, 1 Resend); 15 on a repo that has every label | 4 | 6.5-7.3 / 1.2 ms |
+
+CPU is `process.cpuUsage()` around one `scheduled()` call under Node with every outside call answered at once: a first run in a fresh process, and the median of 14 repeats. Those first-run figures include compiling the Worker's code and building the fixture's responses, so they bound the real cost from above; production keeps no count of either kind. A busier week sends more, bounded by `ISSUE_WRITES_PER_RUN` and `RELEASE_RUN_MAX_COMPARISONS`. A new Health query or GitHub call that breaks the budget needs a cron or a cap of its own, not a higher budget, and with every cron slot taken that means a cap.
 
 ### Findings and thresholds
 
-`findings.ts` turns the Health payload and the update-failure groups into findings. Each finding has a kind (crash cluster, error code, update failure, release regression, data health, printer), a fingerprint, and the actions it earns: every finding appears in the report, some also raise an alert or file an issue. Every number that decides this lives in `server/telemetry-worker/src/loop/thresholds.ts`, with a comment each; change them there and nowhere else. That file also holds the cap on new issues per run (the rest wait for the next run) and the alert repeat interval.
+`findings.ts` turns the Health payload and the update-failure groups into findings. Each finding has a kind (crash cluster, error code, update failure, release regression, data health, printer), a fingerprint, and the actions it earns: every finding appears in the report, some also raise an alert or file an issue. Every number that decides this lives in `server/telemetry-worker/src/loop/thresholds.ts`, with a comment each; change them there and nowhere else. That file also holds the caps on new issues and on GitHub writes per run (the rest wait for the next run) and the alert repeat interval.
 
 An error code is `rising` only when its week count is at least `RISING_FACTOR` (2) times last week's and at least `RISING_MIN_COUNT` (5), at least `RISING_MIN_DEVICES` (2) distinct devices report it, and no single device accounts for more than `RISING_MAX_DEVICE_SHARE` (half) of the count (`src/health.ts`; the per-device counts come from the `errors_by_device` query). A code held back by those tests reads `steady`, so one stuck device cannot raise a trend alert.
 
+Only versions we released alert or file issues. Each run reads every release tag once (`GET /repos/{repo}/git/matching-refs/tags/v`, with the GitHub App token, `releaseTagVersions` in `server/shared/github.ts`, the same check the crash worker's `isKnownRelease` makes). A crash cluster or release regression on a version with no `v<version>` tag, and update failures running or targeting one, stay in the report but never alert or file: the title ends `(not a release)` and the summary's `release` field names the untagged versions. Update failures touching an untagged version are one finding per platform and reason with the fingerprint suffix `|unreleased`, apart from the failures between releases. This keeps a fork's builds (a `1.2.0-beta.1` updating toward its own `1.3.x` manifest) out of the alerts. Error codes are not split by version, so a fork's devices still count toward them. When GitHub is not configured every version counts; when the tag listing fails every version counts and the run's `skipped` says so.
+
 A `ui`/`main_loop_hang` report is split by cause (`server/telemetry-worker/src/hang_cause.ts`): **host out of memory**, **app blocked**, **app suspended**, or **unknown**. An Android app of a build before `HANG_ANDROID_SUSPENDED_BELOW_VERSION` (1.2.0-alpha.2) is **app suspended** first, whatever its memory says: its event loop parks while its activity is in the background (`app_platform` is `android`). From that version on an Android build does not report a backgrounded stall, so its Android reports are classified like any other platform's. Memory that was low at the hang comes next; without it, a report whose stall (`context`, `stalled_<N>s`) ran past `HANG_SUSPENDED_STALL_SEC` (70 s) is **app suspended**, since the monitor samples every 5 s and reports as a stall crosses 60 s, so a longer stall means the monitor thread was stopped too. A host thrashing out of memory starves that thread as well, which is why low memory at the hang outranks the stall length; a snapshot does not, being up to an hour old. A suspended hang is neither host memory nor an app block. A build that sends the hang's memory fields is host out of memory when `mem_available_mb` is under `HANG_HOST_MEMORY_LOW_MB` (64) or `pressure_level` is `critical`. An older build is the host running out of memory when one of its device's `memory_warning` rows of the same upload has an `uptime_sec` within `HANG_WARNING_WINDOW_SEC` (900 s) below the hang's, at level `warning` or `critical`, with an available-memory reason: `available_warning`, `available_critical` or `sustained_low_available` (rows written before reason codes were stored hold the client's text, which `storedMemoryReason` reads by the same derivation). A client reports pressure as its level rises or its RSS grows, not on a timer, so a pressure held for longer than that window leaves no warning beside the hang. With no such warning an older build is classified by a `memory_snapshot` of the same device and the same upload (Analytics Engine write times within `HANG_UPLOAD_BATCH_SEC`, 10 s, because a device uploads about once a day and the whole day shares one stored time): among those, the snapshot with the largest `uptime_sec` at or below the hang's and at most `HANG_SNAPSHOT_WINDOW_SEC` (3600) under it, by the same threshold. `boot_id` is not stored in Analytics Engine, so a snapshot of an earlier boot qualifies only if its uptime also falls in that range. With no qualifying snapshot the cause is unknown. Low free memory does not say who used it, so none of these makes the host the cause when the newest of the hang's device's memory warnings in that 900 s window, of any level, shows the app's own resident set (`rss_kb`) above `HANG_APP_RSS_SHARE` (0.4) of the host's memory (`system_total_mb`): the app then starved its host itself, and the cause is app blocked. The guard reads the share and not the monitor's own `rss_warning`, `rss_critical` or `growth` reason: a small board's monitor raises that at the app's normal size, about a sixth of an AD5M's host, so it would move ordinary low-memory hangs into the count that files issues. A hang with no low-memory evidence is never made the app's by its RSS: it stays unknown, or suspended by a long stall. The Health payload's `main_loop_hang` row counts only the app-blocked share (count, previous count, devices, and the rising test), so a device that ran out of memory, or an app that was suspended, does not file an issue; the row also stays steady while the previous week's classifiable share (every cause but unknown) is under `HANG_MIN_CLASSIFIED_SHARE` (half), which is the case for the first week after the snapshot column deploys; if the snapshot query fails the row falls back to the plain total and the Worker logs `[health] ... hang snapshots failed`; if the warning query fails an older hang is classified by its snapshot alone and the Worker logs `[health] ... hang warnings failed`; the row's `split` and the issue body's `hangs_*` lines show all four counts, and the dashboard's Health tab lists them under the code. Suspended and unknown hangs are not in the count. `memory_snapshot.system_available_mb` is an Analytics Engine column (`double6`, stored + 1) for this; snapshots written before it was added have no value, so an older build whose device sent no warning beside the hang reads as unknown until its snapshots accumulate. The snapshot query reads only the devices that hung, and the warning query only the uploads that carried a hang, one query per hundred uploads however many hangs each carried, each upload within `HANG_UPLOAD_BATCH_SEC` of the time it was stored; both stay inside the fifteen days the hang windows reach (`server/telemetry-worker/src/health_source.ts#hangSnapshots`, `server/telemetry-worker/src/health_source.ts#hangWarnings`).
 
-A crash cluster finding is one (signal, fault code, version), summed across boards: the Health payload splits a cluster by board, and since a device reports one board, the per-board device counts add up exactly. The finding lists its boards, files at `CLUSTER_ISSUE_DEVICES` summed devices, and alerts only when no board saw the crash the week before. A run handles each fingerprint once. Its issue body names the prefix (`<SIGNAL>/<version>/`) that the crash worker's fingerprint gives matching crash-report issues, with a `label:crash` search for it, so a report can be linked by hand.
+A release regression compares a release with the stable before it, each read over the same number of days since it went out (`server/telemetry-worker/src/release_sample.ts`, up to 14 days), never one week with the last. The daily and weekly runs check the newest stable and the newest prerelease after it, from the release index (the R2 object releases/index.json, refreshed from GitHub's release list by the 02:10 cron). `releaseVerdict` in `server/telemetry-worker/src/release_verdict.ts` calls each metric better, same, worse or too few: crash-free devices by Fisher's exact test, crashes per session by a Poisson rate test, update failure and print success by Fisher's test with their own floors, p95 frame time and memory by relative change. Each counts only past `RELEASE_COMPARE_ALPHA` and its minimum gap and events. A worse metric is one finding, fingerprint `release_regression:<version>|<metric>`; a worse crash metric alerts, any other is reported.
+
+A crash cluster finding is one (signal, fault code, version, frame), summed across boards; `frame` is the first backtrace frame inside the helix-screen binary, as an offset from its load base, and a client that does not report it keys on the first three alone: the Health payload splits a cluster by board, and since a device reports one board, the per-board device counts add up exactly. The finding lists its boards, files at `CLUSTER_ISSUE_DEVICES` summed devices, and alerts only when no board saw the crash the week before. A crash that other versions show the same week is carried over: a new release inherits it with an empty week before, so it alerts or files only when its share of the version's devices is significantly higher (Fisher's test) than its pooled share on the other versions with a device count; its summary lists them as `also_on`. A frame is an offset into one version's binary, so the match across versions uses signal and fault code only.
+
+A data-health finding is a point kind whose two newest closed days are both under half its median over the 7 days before them and under each of those days, so a kind that swings day to day does not fire on its ordinary low days. Update outcomes (burst after each release) and `feature_adoption` (old clients only) are listed, never flagged. A run handles each fingerprint once. Its issue body names the prefix (`<SIGNAL>/<version>/`) that the crash worker's fingerprint gives matching crash-report issues, with a `label:crash` search for it, so a report can be linked by hand.
 
 ### Fingerprints and dedupe
 
-A fingerprint is `<kind>:` plus the identifying parts joined with `|` (`fingerprint.ts`). Each part comes from devices, so it is sanitized first: whitespace collapsed and trimmed, lowercased, anything outside `[a-z0-9._:/+-]` replaced by `_`, cut to 64 characters. Device-supplied values in issue titles and tables go through one escaper (`codeSpan`, `issueTitle` in `issues.ts`): one line, `|` escaped, backticks replaced, `@` unable to mention. The Python producer applies the same rules, and `tests/fixtures/telemetry_issue_vectors.json` holds the vectors both test suites assert. Issues carry it in the body as `<!-- telemetry-fp: ... -->`. The Worker finds an issue by listing every `telemetry` issue, open and closed, once per run (`GET /repos/{repo}/issues?labels=telemetry&state=all`, following the `Link` header, pull requests skipped) and matching the marker exactly in each body; when two issues carry one marker, the open one wins, then the lowest number. GitHub search is not used: it is eventually consistent, so an issue filed seconds earlier in the same run would be missed. An issue the run creates joins that index at once. Before its first create in a run the Worker creates any missing label (`telemetry`, `crash`, `error-code`, `update-failure`, `printer-db`); a created issue that comes back without `telemetry` is listed in the run's `skipped`, since the next run's lookup cannot see it. An open issue gets at most one count comment per ISO week. A closed issue is reopened with a comment when its finding returns. Alerts are deduped by the fingerprint's last-emailed date in the loop state.
+A fingerprint is `<kind>:` plus the identifying parts joined with `|` (`fingerprint.ts`). Each part comes from devices, so it is sanitized first: whitespace collapsed and trimmed, lowercased, anything outside `[a-z0-9._:/+-]` replaced by `_`, cut to 64 characters. Device-supplied values in issue titles and tables go through one escaper (`codeSpan`, `issueTitle` in `issues.ts`): one line, `|` escaped, backticks replaced, `@` unable to mention. The Python producer applies the same rules, and `tests/fixtures/telemetry_issue_vectors.json` holds the vectors both test suites assert. Issues carry it in the body as `<!-- telemetry-fp: ... -->`. The Worker finds an issue by listing every `telemetry` issue, open and closed, once per run (`GET /repos/{repo}/issues?labels=telemetry&state=all`, following the `Link` header, pull requests skipped) and matching the marker exactly in each body; when two issues carry one marker, the open one wins, then the lowest number. GitHub search is not used: it is eventually consistent, so an issue filed seconds earlier in the same run would be missed. An issue the run creates joins that index at once. Before its first create in a run the Worker lists the repo's labels once and creates any missing one (`telemetry`, `crash`, `error-code`, `update-failure`, `printer-db`); a created issue that comes back without `telemetry` is listed in the run's `skipped`, since the next run's lookup cannot see it. An open issue gets at most one count comment per ISO week. A closed issue is reopened with a comment when its finding returns. Alerts are deduped by the fingerprint's last-emailed date in the loop state.
 
 Issue titles and bodies carry counts and a dashboard link, never device ids.
 
@@ -560,9 +593,15 @@ Issue titles and bodies carry counts and a dashboard link, never device ids.
 
 The weekly run stores its report as `reports/<YYYY-Www>.json` in the telemetry R2 bucket (`server/telemetry-worker/src/loop/report.ts`): the Health payload, the findings and the issue outcomes. A stored report is immutable. The dashboard serves them at `/reports` and `/reports/<week>`, backed by `GET /v1/dashboard/reports` and `GET /v1/dashboard/reports/<YYYY-Www>`. The email links to the report page.
 
+### Release run
+
+The 14:00 run takes the newest stable and the newest prerelease after it, youngest first. As each reaches 1, 3, 7 and 14 days it freezes its comparison with the previous stable as `releases/<version>/age-<N>d.json` (`server/telemetry-worker/src/release_snapshot.ts`), written once and never rewritten, so a later read gets the same numbers after Analytics Engine drops the rows. A run computes at most `RELEASE_RUN_MAX_COMPARISONS` comparisons (six queries each); the rest wait a day.
+
+It emails a stable release at 24 h and 72 h, and a prerelease at 72 h only when at least `RELEASE_COMPARE_MIN_DEVICES` (20) devices run it. The subject carries the verdict: `HelixScreen 1.1.2 at 72 h: OK`, `WATCH: <metrics>`, `REGRESSED: <metrics>` or `TOO EARLY`. A stable still too early at 24 h gets no email then; at 72 h it is sent whatever the verdict, so silence never reads as fine. Each email is settled once in the loop state; a failed send retries the next day for up to `RELEASE_MAIL_GRACE_DAYS` (2) days past its age, and a release first seen later than that gets no email. The response of a `release` run lists `snapshots` written, `emails` built, `notSent` with each reason, and `skipped`.
+
 ### Loop state
 
-The R2 object loop/state.json in the same bucket holds two maps: fingerprint to the date it was last alerted, and fingerprint to the ISO week of its last issue comment. A missing or unparsable file reads as empty, which only means alerts and comments may repeat once. An alert is recorded only after its email went out, so a failed send retries the next day.
+The R2 object loop/state.json in the same bucket holds three maps: fingerprint to the date it was last alerted, fingerprint to the ISO week of its last issue comment, and version to the release emails settled for it (`1d`, `3d`) with the date. A missing or unparsable file reads as empty, which only means alerts and comments may repeat once. An alert is recorded only after its email went out, so a failed send retries the next day.
 
 ### Printer candidates
 
@@ -581,7 +620,7 @@ The workflow pulls the last 28 days of telemetry with `HELIX_TELEMETRY_ADMIN_KEY
 | Name | Purpose |
 |------|---------|
 | `RESEND_API_KEY` | Sends the weekly report and alerts. Unset: the run reports `email: not configured` in `skipped` and sends nothing. |
-| `GITHUB_APP_PRIVATE_KEY` | Private key of the GitHub App (`GITHUB_APP_ID` in `wrangler.toml`) that files issues. Unset (or `GITHUB_REPO` / `GITHUB_APP_ID` unset): the weekly run skips issue sync, lists one `github: not configured` in `skipped`, and the email and stored report say issues were not synced that week. |
+| `GITHUB_APP_PRIVATE_KEY` | Private key of the GitHub App (`GITHUB_APP_ID` in `wrangler.toml`) that files issues. Unset (or `GITHUB_REPO` / `GITHUB_APP_ID` unset): the weekly run and the issue sync each list one `github: not configured` in `skipped`, and the weekly email and stored report say issues were not synced that week. |
 
 The recipient, sender, repository and dashboard URL are plain vars in `wrangler.toml` (`NOTIFICATION_EMAIL`, `EMAIL_FROM`, `GITHUB_REPO`, `DASHBOARD_URL`). In the GitHub repository, set the Actions secret `HELIX_TELEMETRY_ADMIN_KEY` (same value as the Worker's `ADMIN_API_KEY`) and, when ready for real issues, the Actions variable `TELEMETRY_PRINTER_ISSUES_LIVE=true`.
 
@@ -594,15 +633,22 @@ curl -s -X POST -H "X-API-Key: $HELIX_TELEMETRY_ADMIN_KEY" \
   "https://telemetry.helixscreen.org/v1/admin/loop/run?mode=daily&dry=0"   # sends for real
 ```
 
-The response carries `findings`, `issues` (each `created`, `commented`, `reopened`, `unchanged` or `held`), the built `email`, `alertsSent` and `skipped`. `mode` is `daily` or `weekly`.
+The response carries `findings`, `issues` (each `created`, `commented`, `reopened`, `unchanged` or `held`), the built `email`, `alertsSent` and `skipped`. `mode` is `daily`, `weekly`, `sync` or `release` (see Release run for its response).
 
-**First run.** Deploy, then dry-run `weekly` and `daily` and read the issues and email they would produce. Fix thresholds if they are noisy. Set the secrets, run `weekly&dry=0` once, and check the issues, the email and the stored report. Leave `TELEMETRY_PRINTER_ISSUES_LIVE` unset until a manual `workflow_dispatch` dry run of the printer workflow looks right.
+**First run.** Deploy, then dry-run `weekly` and `daily` and read the issues and email they would produce. Fix thresholds if they are noisy. Set the secrets, run `weekly&dry=0` and then `sync&dry=0` once, and check the issues, both emails and the stored report.
+
+**A missed Monday.** Neither run retries itself, and both act on the ISO week before the day they run, so recover before the next Monday:
+- No weekly email: run `mode=weekly&dry=0`, then `mode=sync&dry=0`.
+- Weekly email arrived, no issues email: run `mode=sync&dry=0`. A week that already synced is returned unchanged.
+- No issues email can also mean nothing changed: every finding already had its comment that week.
+
+**Labels.** The first new issue on a repository missing the telemetry labels creates them, and they count against `ISSUE_WRITES_PER_RUN`. A week with enough comments due can hold that create, and the labels with it, every week, so a new repository needs the labels made by hand first. prestonbrown/helixscreen has all five. Leave `TELEMETRY_PRINTER_ISSUES_LIVE` unset until a manual `workflow_dispatch` dry run of the printer workflow looks right.
 
 **Re-running a week.** The weekly run returns a stored report unchanged (`reused: true`) and does not file, comment or email again. To regenerate a week, delete its report first, from `server/telemetry-worker` (the bucket is in the EU jurisdiction): `npx wrangler r2 object delete helixscreen-telemetry/reports/<YYYY-Www>.json --remote -J eu`. Then run `weekly&dry=0`. The week is the ISO week before the run's date. If the weekly run fails to store its report (the run logs `weekly run failed` after its issues were already filed or commented on, and sends no email), nothing scheduled recovers that week: the next Monday's run covers the following week. Recover it by hand with `weekly&dry=0` before that Monday; the issue state was saved, so it does not comment twice.
 
 **Silencing a finding.** Closing a telemetry issue only silences a finding that has gone away: while the finding is still over its threshold, the next weekly run reopens the issue with a comment. To silence a persistent finding, fix it or raise its threshold in `thresholds.ts`. Alerts have no switch; each repeats at most every `ALERT_REPEAT_DAYS`. Printer-database issues are the exception: a closed one stays closed.
 
-**Where things live.** State and reports are in the `helixscreen-telemetry` R2 bucket under `loop/` and `reports/`. Cron and run failures log with a `[loop]` prefix in the Worker logs (`wrangler tail`).
+**Where things live.** State, reports and release snapshots are in the `helixscreen-telemetry` R2 bucket under `loop/`, `reports/` and `releases/`. Cron and run failures log with a `[loop]` prefix in the Worker logs (`wrangler tail`).
 
 ## Scripts
 
@@ -657,6 +703,24 @@ nothing says which code is serving ingest. Deploys are manual and confirmed with
 maintainer first. A schema-table change deploys before any client that writes the new
 fields, and a worker query change needs no client release.
 
+`scheduled()` runs only the crons it names (`CDN_CRON`, `LOOP_CRON`, `WEEKLY_LOOP_CRON`, `RELEASE_CRON`, `ISSUE_SYNC_CRON` in
+`server/telemetry-worker/src/index.ts`) and logs `[cron] unknown cron` for any other.
+
+### Rolling the Worker back
+
+Note the serving version first (`wrangler deployments list`). Cron triggers belong to the
+Worker, not to a version, so `wrangler rollback <version-id>` restores the code but keeps
+whatever `[triggers]` the last deploy installed. When the change being undone touched
+`crons`, put the triggers back too, from a checkout of the commit being returned to:
+
+```bash
+cd server/telemetry-worker
+wrangler rollback <version-id>
+wrangler triggers deploy        # installs that checkout's wrangler.toml [triggers]
+```
+
+or revert the commit and deploy as above, which ships the code and the triggers together.
+
 ### Dashboard
 
 ```bash
@@ -690,8 +754,10 @@ token (or a staging worker). A failure shows as a 502 on that endpoint.
 10. `HAVING total > 0 AND dropped / total > 0.05` where both are weighted-sum aliases (performance query 5).
 11. `double9 >= 3` on rows that never wrote double9, and reads of blob13-15 on rows written with 12 blobs: expect 0 / `''`, not an error or a NULL that breaks `!= ''`.
 12. `server/telemetry-worker/scripts/smoke.ts` (see [Smoke test](#smoke-test)): every dashboard endpoint across ranges and filters returns 200.
-13. Ingest round trip with a throwaway device id: post one schema-3 `panel_usage` and `connection_stability`, then read back `blob13, double9, double10` for that device; post the same batch again and confirm the engagement numbers for that device do not double. This writes two test rows into production AE; use staging if that is not acceptable.
-14. Deploy worker and dashboard Pages together (see above); `/health` `git_sha` matches.
+13. Usage queries: a per-device `argMax(blob2, written_at)` over a `deltaSource` subquery, and `written_at < NOW() - INTERVAL 'N' DAY` on its alias (`usage/features`). The SQL API refuses a subquery inside a subquery (422), so eligible devices come back one row per device and the worker counts them per version; `queries.test.ts` holds every builder to one level.
+    Friction queries (`friction`): `sumIf(_sample_interval, a >= 1 AND a <= 8 OR ...)` with compound conditions, `GROUP BY` on a double alias (`completed`), and outer `WHERE` on a `deltaSource` column summed under an `n_` alias.
+14. Ingest round trip with a throwaway device id: post one schema-3 `panel_usage` and `connection_stability`, then read back `blob13, double9, double10` for that device; post the same batch again and confirm the engagement numbers for that device do not double. This writes two test rows into production AE; use staging if that is not acceptable.
+15. Deploy worker and dashboard Pages together (see above); `/health` `git_sha` matches.
 
 After the deploy, once a full UTC day has been written, run `server/telemetry-worker/scripts/reconcile.ts` for
 yesterday's UTC date and confirm expected and AE counts agree per kind.
@@ -736,25 +802,28 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 
 | Event | Description | Key Fields |
 |-------|-------------|------------|
-| `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software (once a GL context has existed this process) |
-| `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used |
-| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth |
+| `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this process, else the last run's, kept in `/display/gl_identity`, with `gl_identity_prior_run`: true), host.board_model, host.soc, host.gpu_driver |
+| `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used, cancelled_first_layer (double10: 2 yes, 1 no, 0 unknown), days_since_coach / days_since_pa_tower / days_since_calibration (doubles 11-13, days + 1, capped at 31) |
+| `wizard_run` | Setup wizard finished (sent only after opt-in) | furthest_step (blob4) and abandoned_step (blob5) from WIZARD_STEPS, duration_sec (double1), completed (double2), attempt (double3); abandonment comes only from devices that later opted in |
+| `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth, crash_frame (first in-binary frame's offset from load_base, "" when none) |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
-| `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb, print_state, malloc_arena_kb, malloc_uordblks_kb, malloc_fordblks_kb, malloc_hblks, malloc_hblkhd_kb |
+| `memory_snapshot` | Periodic memory check | trigger, uptime_sec, rss_kb, vm_size_kb, vm_peak_kb, vm_hwm_kb, private_dirty_kb, private_clean_kb, shared_clean_kb, pss_kb, system_total_mb, system_available_mb, print_state, malloc_arena_kb, malloc_uordblks_kb, malloc_fordblks_kb, malloc_hblks, malloc_hblkhd_kb, conn_state, conn_state_sec, klippy_state, display_sleep, display_sleep_sec, fd_count, thread_count |
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
-| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count |
+| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), alert_outcomes.* (alert_outcome: one point per alert, blob4 alert_id, double2 shown, double3 acted, double4 declined, double5 dismissed), camera_streams.* (camera_stream: one point per service, blob4 service, double2 starts, double3 start_failures, double4-8 fps_lt1/fps_1_5/fps_5_10/fps_10_20/fps_20_plus, double11 fallback_sec), printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
-| `error_encountered` | Rate-limited error log | category, code, context, uptime_sec; `ui`/`main_loop_hang` adds active_panel, active_overlay, gl_renderer, gl_software, mem_available_mb, pressure_level, major_faults, main_state, main_wchan (the UI thread's scheduler letter and kernel wait channel, each sent only when the client could read it) |
-| `performance_snapshot` | Frame-time percentiles and dropped-frame counts for the window | frame_time_p50/p95/p99_ms, dropped_frame_count, total_frame_count, worst_panel, gl_renderer + gl_software (once a GL context has existed) |
+| `error_encountered` | Rate-limited error log | category, code, context, uptime_sec; `ui`/`main_loop_hang` adds active_panel, active_overlay, gl_renderer, gl_software, gl_driver, gl_version, gpu_denylisted (this run only, never the stored copy), mem_available_mb, pressure_level, major_faults, main_state, main_wchan (the UI thread's scheduler letter and kernel wait channel, each sent only when the client could read it) |
+| `performance_snapshot` | Frame-time percentiles and dropped-frame counts for the window | frame_time_p50/p95/p99_ms, dropped_frame_count, total_frame_count, worst_panel, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this run) |
 | `settings_changes` | Batched setting diffs | changes[]: setting, old_value, new_value |
 | `async_lifetime_skips` | Deferred async work skipped, in the periodic snapshot and in a final one at shutdown | skips[], window stats |
 
-A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value **plus one**, so that 0 means absent: the writer stores a missing double as 0, and Home is panel 0. `double9` is `active_panel + 1` (0 for every other error, and for a hang before any panel was shown, which the client sends as -1), `double10` is `mem_available_mb + 1`, `double11` is `major_faults + 1`. A query keeps the rows where the column is above 0 and subtracts one. R2 keeps the raw values. `main_state` and `main_wchan` (`blob18`, `blob19`) are the main thread's scheduler state and wait channel during the stall; a build that sends neither leaves both empty. `memory_snapshot.print_state` (`double7`) is stored as the value plus one for the same reason: 0 (standby) is a real `PrintJobState`, and a snapshot from a client too old to send the field, or taken before any print state arrived (-1), reads as absent. The mallinfo fields of a snapshot stay in R2 only.
+The hardware identity fields are R2-only, with no Analytics Engine column: `host.board_model` (`/proc/device-tree/model`, 48 characters), `host.soc` (last entry of `/proc/device-tree/compatible`, 32), `host.gpu_driver` (kernel driver of the DRM render node), and `gl_driver` (the parenthesized tag of GL_RENDERER, 32), `gl_version` (GL_VERSION, 48) and `gpu_denylisted` on the session, `error_encountered` and `performance_snapshot` events. Count cohorts from the R2 copy, e.g. devices with `host.soc` `rockchip,rk3399` or `gl_renderer` `Mali-T860` and their `gl_version`. The client keeps the last GL identity in `/display/gl_identity` of its config, so a later boot's session event reports it before any 3D preview, marked `app.gl_identity_prior_run`; hang and performance events never use it. A session `gl_renderer` is therefore no longer limited to devices that drew a preview that session; filter on `gl_identity_prior_run` to count fresh readings. Each field is absent where the host does not expose it (no device tree, no render node). `gpu_denylisted` is the verdict the 3D renderer acted on, `gl_renderer_is_refused()`: true only when it refused the GPU and drew the 2D preview (panfrost before Mesa 25.0 with `HELIX_GPU_DRAW_CHUNKS=off`), so a panfrost board drawing 3D reports false. Clients before this change, and the `/display/gl_identity` they stored, report true for every panfrost board whether or not it was refused; count refusals only from events whose `app.version` carries the change, and treat the flag on a `gl_identity_prior_run` session as the previous run's.
+
+A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value **plus one**, so that 0 means absent: the writer stores a missing double as 0, and Home is panel 0. `double9` is `active_panel + 1` (0 for every other error, and for a hang before any panel was shown, which the client sends as -1), `double10` is `mem_available_mb + 1`, `double11` is `major_faults + 1`. A query keeps the rows where the column is above 0 and subtracts one. R2 keeps the raw values. `main_state` and `main_wchan` (`blob18`, `blob19`) are the main thread's scheduler state and wait channel during the stall; a build that sends neither leaves both empty. `memory_snapshot.print_state` (`double7`) is stored as the value plus one for the same reason: 0 (standby) is a real `PrintJobState`, and a snapshot from a client too old to send the field, or taken before any print state arrived (-1), reads as absent. The mallinfo fields of a snapshot stay in R2 only, as do `conn_state` (`ConnectionState` as an int), `conn_state_sec`, `klippy_state` (`KlippyState` as an int), `display_sleep` (0 awake, 1 dimmed, 2 hardware blank, 3 panel power-off, 4 host sleep, 5 software overlay), `display_sleep_sec`, `fd_count` and `thread_count`, which the worker does not map yet (#2215); the `_sec` fields are absent until the state was first published, and the last two on a host without `/proc`.
 
 ### Event Trigger Summary
 
@@ -781,6 +850,54 @@ A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value *
 `panel_usage`, `connection_stability` and `screensaver_usage` are the delta events: see [Delta snapshots and
 the idempotency key](#delta-snapshots-and-the-idempotency-key). The client sends no `feature_adoption` event. Adoption is derived from the `overlay_visit` and `widget_interaction` points
 that `panel_usage` fans out to (see [Feature adoption](#feature-adoption)).
+
+Screen time is a partition of the window: every awake second goes to the overlay on top
+(`overlay_time_sec`, the `overlay_visit` point's `time_sec`) or, with nothing on top, to the
+main panel (`panel_active_sec`, the `panel_usage` point's `active_sec`); every second the
+display is dimmed, asleep or on a screensaver goes to `screen_idle_sec`. `panel_time_sec`
+stays wall time by main panel. `feature_actions` counts uses of the fixed list in
+`include/system/usage_actions.h` (`HELIX_USAGE_ACTIONS`); the worker's `USAGE_ACTIONS`
+mirrors it, a test holds them equal, and any other key is written as `unknown`. Plugin
+screens, dialogs and widgets report `plugin_overlay`, `plugin_dialog` and `plugin_widget`,
+and any id outside `[a-z0-9_]{1,48}` reports `other`.
+
+Taps come only from the display's own touch input (`src/ui/ui_tap_audit.cpp`); remote
+control and screen sharing are separate input devices and never count. A short tap (no
+scroll or drag) adds to `tap_count`. One on a greyed-out control counts in `disabled_taps`
+under `<screen>:<control>`: the control is its nearest named widget when that name is one of
+the static `name="..."` attributes in `ui_xml` (a list generated at build time by
+`scripts/gen-xml-names.sh`), else `other`, so a name built at runtime from user text never
+leaves the device. A tap on nothing that reacts counts in `touch_misses` under
+`<breakpoint>:<ui scale setting rounded to 10, or auto>:<dp to the nearest reachable
+control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control outside
+`[a-z0-9_]{1,48}` as `other` and a breakpoint or bucket off its list as `unknown`; tests hold
+`UI_BREAKPOINTS` and `MISS_BUCKETS` equal to the client's lists.
+
+`feature_first_use_days` is sent once per feature per usage history. Clearing telemetry
+data on the device (Clear All Events) erases that history, so the same device can send a
+feature's first use again from a new first day: count a device's first use of a feature as
+its smallest value, not a sum.
+
+`alert_outcomes` counts the system alerts in `include/system/alert_outcomes.h`
+(`HELIX_ALERT_IDS`; the worker's `ALERT_IDS` mirrors it and a test holds them equal) under
+`<alert>:<outcome>`. A showing counts once as `shown` and at most once more: `acted` (the
+confirm or action button, or any button that goes ahead), `declined` (the cancel button),
+or `dismissed` (backdrop tap or ESC). A dialog the app withdraws itself, sweeps away (a new print
+closing the print-complete dialog, a fault cleared) or rebuilds counts as shown only. The
+outcome is recorded in shared code: `Modal`'s button hooks, backdrop and ESC (a dialog
+whose buttons mean otherwise overrides `Modal::alert_outcome`), `ConfirmOptions::alert`,
+`AlertOptions::alert` and `CheckResult::alert` for print-start gates. A dialog shown through `ComponentModal::show_owned` with XML button callbacks tags
+itself with `Modal::set_alert(dialog, ...)` and reports each answer with `Modal::answer_alert`.
+
+`camera_streams` counts camera view sessions (`CameraView`, the home widget and the
+fullscreen viewer) under `<service>:<field>`. The service is the webcam's Moonraker
+`service`, normalized, when `webcam::known_service` knows it (the worker's
+`CAMERA_SERVICES` mirrors that table), else `other`. Each session adds `starts`; a
+`start_failures` when no frame came within 10 s, or an error came before the first frame
+(a session closed sooner with neither is not a failure); one `fps_*` bucket by frames per
+second after the first frame, when the session ran 2 s past it; and `fallback_sec`, the
+seconds after the stream fell back to polling snapshots. The rules are
+`include/system/camera_stream_telemetry.h#summarize`.
 
 ### settings_snapshot adoption flags
 

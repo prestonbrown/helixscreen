@@ -23,8 +23,12 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "plr_plugin_rpc.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "unit_conversions.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -605,6 +609,8 @@ void PlrWizardOverlay::handle_resume() {
     advance(Event{});
     if (step_ == PlrWizardStep::ZStep) {
         z_given_.reset();
+    } else {
+        helix::usage::count(helix::usage::Action::PlrRecoveryGuidedResumed);
     }
 }
 

@@ -9,6 +9,11 @@
 
 class NavigationManagerTestAccess {
   public:
+    /// Whether a user back press is waiting for the next pop.
+    static bool user_back_marked(const NavigationManager& nav) {
+        return nav.user_back_target_.get() != nullptr;
+    }
+
     /// What retiring a closed overlay asks for: the settled release of what it left.
     static void request_heap_trim(NavigationManager& nav) {
         nav.request_heap_trim();

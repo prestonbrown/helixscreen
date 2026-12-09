@@ -34,6 +34,9 @@ export const FILTERED_ENDPOINTS = [
   "releases",
   "performance",
   "features",
+  "usage/features",
+  "usage/time",
+  "friction",
   "ux",
   "health",
   "devices",
@@ -41,7 +44,7 @@ export const FILTERED_ENDPOINTS = [
 ];
 
 /** Endpoints in /v1/dashboard/ that ignore the range and filter parameters. */
-export const UNFILTERED_ENDPOINTS = ["reports"];
+export const UNFILTERED_ENDPOINTS = ["reports", "releases/index", "releases/compare", "ops"];
 
 export interface SmokeResult {
   label: string;

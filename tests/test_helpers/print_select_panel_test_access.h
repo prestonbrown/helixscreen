@@ -112,6 +112,17 @@ struct PrintSelectPanelTestAccess {
         FAIL("no listed file " << filename);
     }
 
+    /// Tap a listed file's card: select it and open the detail view on it.
+    static void open_file(PrintSelectPanel& panel, const std::string& filename) {
+        for (size_t i = 0; i < panel.file_list_.size(); ++i) {
+            if (!panel.file_list_[i].is_dir && panel.file_list_[i].filename == filename) {
+                panel.handle_file_click(i);
+                return;
+            }
+        }
+        FAIL("no listed file " << filename);
+    }
+
     /// The detail view's plate stepper buttons.
     static void step_plate(PrintSelectPanel& panel, int step) {
         panel.step_archive_plate(step);

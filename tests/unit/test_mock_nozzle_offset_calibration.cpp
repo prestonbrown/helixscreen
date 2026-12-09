@@ -74,10 +74,14 @@ struct NozzleCalFixture : public LVGLTestFixture {
         nullptr, nullptr}};
 
     // The mock never answers EXIT inside leave_live_run()'s wait, so every
-    // wait here runs to its end.
+    // wait here runs to its end. A pending exit is keyed to the printer the
+    // last reconcile named, a process-wide value any earlier case may have
+    // left on another URL; the connect-time reconcile names this client's
+    // printer, as it does before anything in the app can mark one.
     NozzleCalFixture() {
         clear_exit_pending();
         set_teardown_exit_wait_ms(10);
+        reconcile();
     }
     ~NozzleCalFixture() {
         set_teardown_exit_wait_ms(kTeardownExitWaitMs);

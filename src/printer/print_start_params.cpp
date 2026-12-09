@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "print_start_params.h"
 
+#include "core/gcode_filename.h"
 #include "filament_mapper.h"
 #include "helix_plugin_features.h"
 #include "json_utils.h"
@@ -61,11 +62,15 @@ bool plugin_drops_tool_map(const PrintStartParams& params, PluginFeatureState pl
     return params.count("tools") > 0 && plugin_start_tools != PluginFeatureState::Ready;
 }
 
+bool palette_numbers_tools(const std::string& filename, bool from_archive) {
+    return from_archive || !gcode::is_3mf(filename);
+}
+
 std::map<int, int> full_tool_slots(const std::vector<ToolMapping>& mappings) {
     std::map<int, int> slots;
     for (const auto& m : mappings) {
         // A slot number names a lane only within its own backend.
-        if (m.is_auto || m.mapped_slot < 0 || m.tool_index < 0 || m.mapped_backend > 0) {
+        if (m.is_auto || !m.names_lane() || m.tool_index < 0 || m.mapped_backend > 0) {
             continue;
         }
         slots[m.tool_index] = m.mapped_slot;

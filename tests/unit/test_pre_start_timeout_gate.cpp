@@ -29,6 +29,9 @@
 #include "moonraker_timelapse_api.h"
 #include "pre_start_exclude.h"
 #include "print_job_ref.h"
+#include "printer_calibration_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "test_helpers/printer_state_test_access.h"
 

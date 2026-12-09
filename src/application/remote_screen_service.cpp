@@ -15,6 +15,7 @@
 #include "helix_version.h"
 #include "host_identity.h"
 #include "panel_widget_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "remote_pointer.h"
 #include "remote_screen_http_server.h"

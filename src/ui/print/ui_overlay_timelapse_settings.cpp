@@ -10,6 +10,8 @@
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "lvgl.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "theme_manager.h"

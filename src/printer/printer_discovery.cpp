@@ -15,6 +15,7 @@
 #include "moonraker_api.h"
 #include "printer_name_sync.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "sensor_manager.h"
 #include "spdlog/spdlog.h"

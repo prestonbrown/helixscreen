@@ -20,7 +20,9 @@
 #include "helix_type_tag.h"
 #include "lvgl/lvgl.h"
 #include "subject_managed_panel.h"
+#include "system/alert_outcomes.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -310,6 +312,16 @@ class Modal {
      */
     virtual const char* component_name() const = 0;
 
+    /**
+     * @brief A fixed id telemetry counts this modal under in place of its component name
+     *
+     * nullptr (the default) counts the component name. A modal whose component
+     * is someone else's text (a plugin's) returns a fixed id.
+     */
+    virtual const char* telemetry_id() const {
+        return nullptr;
+    }
+
     // ========================================================================
     // HOOKS (override in subclass)
     // ========================================================================
@@ -402,7 +414,41 @@ class Modal {
         hide(ModalCloseReason::ButtonPress);
     }
 
+    /**
+     * @brief Tag this showing as a system alert (system/alert_outcomes.h)
+     *
+     * Counts it shown now, and the first button press, backdrop tap, ESC or
+     * system sweep that closes it as its outcome; a close the app makes itself
+     * adds none. Call once the dialog is up.
+     */
+    void set_alert(helix::alerts::Alert alert) {
+        alert_.show(alert);
+    }
+
+    /// set_alert() on the instance that owns @p dialog, for a dialog shown
+    /// through ComponentModal::show_owned(). No-op for an unowned dialog.
+    static void set_alert(lv_obj_t* dialog, helix::alerts::Alert alert);
+
+    /// The user's answer to the alert @p dialog shows, for a dialog whose
+    /// buttons are XML callbacks rather than Modal's button hooks. Only the
+    /// first outcome counts; no-op for a dialog that is not a tagged alert.
+    static void answer_alert(lv_obj_t* dialog, helix::alerts::Outcome outcome);
+
   protected:
+    enum class Button { Ok, Cancel, Tertiary, Quaternary, Quinary, Senary };
+
+    /// What a press of @p b means for a tagged alert: Cancel declines, every
+    /// other button goes ahead. A dialog whose buttons mean otherwise overrides it.
+    virtual helix::alerts::Outcome alert_outcome(Button b) const {
+        return b == Button::Cancel ? helix::alerts::Outcome::Declined
+                                   : helix::alerts::Outcome::Acted;
+    }
+
+    /// Records @p o for a tagged alert; only the first outcome counts.
+    void resolve_alert(helix::alerts::Outcome o) {
+        alert_.resolve(o);
+    }
+
     // Modal state
     helix::ui::WidgetRef backdrop_;
     helix::ui::WidgetRef dialog_;
@@ -444,6 +490,8 @@ class Modal {
     void wire_senary_button(const char* name = "btn_senary");
 
   private:
+    helix::alerts::Tracker alert_;
+
     // Internal implementation
     bool create_and_show(lv_obj_t* parent, const char* comp_name, const char** attrs);
     void destroy();
@@ -598,7 +646,9 @@ class ModalStack {
 
     // Mark a modal as exiting (animation in progress, ignore further hide() calls)
     // Returns true if found and marked, false if not found or already exiting
-    bool mark_exiting(lv_obj_t* backdrop);
+    // A close for a backdrop tap or ESC (@p reason) is the user's dismissal; any
+    // other is a button choice or the app's own.
+    bool mark_exiting(lv_obj_t* backdrop, ModalCloseReason reason = ModalCloseReason::Programmatic);
 
     /// Takes the input group's focus out of @p backdrop's dialog before the dialog leaves
     /// the group, so LVGL never moves it on itself: that move focuses the previous group
@@ -639,6 +689,9 @@ class ModalStack {
         /// What held the input group's focus outside the dialog when it opened: closing
         /// the dialog gives the focus back to it (return_focus).
         helix::ui::WeakWidget focus_before;
+        /// The id panel_usage counts this dialog under.
+        std::string usage_id;
+        bool closed_by_user = false; /**< closing for a backdrop tap or ESC */
     };
 
     std::vector<ModalEntry> stack_;
@@ -817,6 +870,10 @@ struct ConfirmOptions {
     /// The confirm button carries the danger style: what it starts cannot be
     /// taken back (a tool can drop, a print stops).
     bool destructive = false;
+
+    /// Set when the dialog is a system alert from the fixed list: confirm
+    /// counts as acted, cancel as declined, any other close as dismissed.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 /**
@@ -830,6 +887,9 @@ struct AlertOptions {
 
     /// See ConfirmOptions::owner_token
     std::optional<helix::LifetimeToken> owner_token;
+
+    /// See ConfirmOptions::alert; the OK button counts as acted.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 /**

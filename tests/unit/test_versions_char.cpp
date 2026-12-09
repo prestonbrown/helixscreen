@@ -25,6 +25,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "printer_state.h"
+#include "printer_versions_state.h"
 
 #include "../catch_amalgamated.hpp"
 

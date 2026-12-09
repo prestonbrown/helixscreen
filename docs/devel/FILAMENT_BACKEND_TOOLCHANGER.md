@@ -96,7 +96,7 @@ is not known to be `T<n>`. The per-printer Tool Numbers setting overrides the an
 | Command | Action |
 |---------|--------|
 | `SELECT_TOOL TOOL="tool <name>"` | Mount the slot's physical tool (what a slot tap sends). `TOOL=` takes the full object name, quoted for its space. `SELECT_TOOL T=<n>` would look `n` up in the table `ASSIGN_TOOL` writes, so a remap left from a mapped print would mount another hot end |
-| `ASSIGN_TOOL TOOL="tool <name>" N=<n>` | Make G-code `T<n>` mount that physical tool (a remap). Keyed on the same full object name |
+| `ASSIGN_TOOL TOOL="tool <name>" N=<n>` | Make G-code `T<n>` mount that physical tool (a remap). Keyed on the same full object name. klipper-toolchanger deletes the lookup entry under the tool's previous number whichever tool holds it, so a number held by another tool is taken as a swap through a spare number (`plan_tool_assignment_locked()`): the holder parks on the spare, the tool takes `n`, the holder takes the tool's old number (a tool with no number has none to give, so its holder stays on the spare). A single `ASSIGN_TOOL` there leaves a number unassigned while the listing still shows it, and the next pickup's `VERIFY_TOOL_DETECTED T={tool.tool_number}` fails with "Tool #n is not assigned" (#2297). Each plan, and a whole reset, goes out as one newline-joined script so nothing runs between its lines. The spare is 1000 or more (`kSpareToolNumberBase`), past any slicer's tool numbers: Klipper keeps the `T<spare>` command it registers until a restart, and that command selects no tool, so it would dock the mounted one. The tool map, home numbers and remap targets ignore numbers from 1000 up, and a holder left parked (the tool taking its number had none to give) moves later plans past its spare |
 | `UNSELECT_TOOL` | Park the current tool (`park_active_tool()`) |
 | `T{n}` | Tool change macro |
 
@@ -131,7 +131,7 @@ non-settled states are easy to get wrong:
 | Feature | Supported | Editable |
 |---------|-----------|----------|
 | Endless Spool | Z-Mod Creator 5 only | `Available` / `FirmwareManaged` / `ReadOnly`, provider `"zmod"` (see the Z-Mod section below); `Unsupported` on every other tool changer |
-| Tool Mapping | Yes | With klipper-toolchanger: `RemapStrategy::Native` - `set_tool_mapping()` emits `ASSIGN_TOOL TOOL="tool T{n}" N={tool}`, so a G-code T-number can point at any physical tool. `parse_toolchanger_state()` resolves `tool_number` back through the forward map. Without it (`tool_commands_.present`, the machine swaps with its own `T<n>` commands): `RemapStrategy::GcodeRewrite` - the job file is rewritten before printing, which needs the HelixPrint plugin. See [the remapper](FILAMENT_MANAGEMENT.md#gcode-tool-remapper) for what that rewrite does and does not move |
+| Tool Mapping | Yes | With klipper-toolchanger: `RemapStrategy::Native` - `set_tool_mapping()` emits `ASSIGN_TOOL TOOL="tool T{n}" N={tool}` (three in one script when the number is another tool's: a swap through a spare number), so a G-code T-number can point at any physical tool. `parse_toolchanger_state()` resolves `tool_number` back through the forward map. Without it (`tool_commands_.present`, the machine swaps with its own `T<n>` commands): `RemapStrategy::GcodeRewrite` - the job file is rewritten before printing, which needs the HelixPrint plugin. See [the remapper](FILAMENT_MANAGEMENT.md#gcode-tool-remapper) for what that rewrite does and does not move. With `ASSIGN_TOOL` each toolhead answers to one number (`lane_answers_to_one_tool()`), so the print start refuses a map that puts two of the file's tools on one toolhead, by pick or by leaving a used tool on the toolhead another was moved to (`gate_shared_lane_remap`). The gate reads each tool's lane from `print_start_lane_sent()`, the rule the sender uses, and does not run for a reprint, which writes no table |
 | Bypass Mode | No | Not applicable - each tool is its own path. [The force override](FILAMENT_MANAGEMENT.md#bypass-visibility-and-the-force-override) shows the external spool for tracking only |
 | Spoolman | Fields only | `spoolman_id`/`spoolman_vendor_id` persist in slot overrides; no toolchanger-specific Spoolman wiring exists in the backend |
 | Slot metadata | Yes | The `lane_data` record `T<n>` (writer `helixscreen`) is the tool's identity: material, colour, brand, spool id, weights and nozzle/bed temps. The firmware supplies none of it (Z-Mod's `zmod_color` aside, below), so the record is the sole source, read at connect, after each write and on the 10 s poll. A Mainsail `T<n>` record with no `writer` is read and replaced on the next edit. `initialize_tools()` and every status frame paint the slots through the lane resolver (`apply_resolved_lane`) - see [FILAMENT_SLOT_METADATA.md](FILAMENT_SLOT_METADATA.md#tool-changer-is-the-odd-one-out). MedusaHC and INDX inherit this |
@@ -224,6 +224,17 @@ built at dispatch time — before the macro's first marker — would otherwise p
 suppressed sequence forever. A firmware build that stops echoing the markers degrades to
 no step bar, never a wrong one; the marker text on a live swap is the one piece still
 pending hardware verification (prestonbrown/helixscreen#1714).
+
+No marker says a swap has ended. A swap the screen dispatched ends on its gcode ack; one
+it did not (an `_T_IN` from the console, the pick a print's start sequence makes) ends
+when Klipper's `idle_timeout.state` leaves `Printing` after the marker opened it, since
+the swap macro is one G-code command
+(`src/printer/ams_backend_toolchanger.cpp#end_marker_swap_on_idle_locked`). A swap
+Klipper never reports running (a macro that makes no motion, or a Printing that starts
+and ends inside one status batch) ends after `kMarkerSwapQuietGrace` with Klipper not
+reading `Printing`; a dropped connection restarts that grace rather than ending the swap.
+Mid-print the end is the end of the print, which the tool-change gate refuses anyway
+(prestonbrown/helixscreen#2278).
 
 ### The afclite shim's status, and what is acted on
 

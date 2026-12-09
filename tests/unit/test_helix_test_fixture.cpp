@@ -9,6 +9,7 @@
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "active_theme.h"
 #include "app_globals.h"
+#include "probe_sensor_manager.h"
 #include "system_settings_manager.h"
 #include "temperature_sensor_manager.h"
 #include "theme_manager.h"
@@ -60,24 +61,29 @@ TEST_CASE_METHOD(HelixTestFixture,
     REQUIRE(EmergencyStopOverlayTestAccess::pending_recovery_reason(estop) == RecoveryReason::NONE);
 }
 
-TEST_CASE_METHOD(HelixTestFixture,
-                 "HelixTestFixture::reset_all clears discovered temperature sensors",
+TEST_CASE_METHOD(HelixTestFixture, "HelixTestFixture::reset_all clears every discovered sensor",
                  "[test-fixture][isolation]") {
-    // TemperatureSensorManager is a process-wide singleton with no lifetime hook
-    // of its own. A widget built against an empty config auto-selects
-    // get_sensors_sorted().front(), so a sensor left behind by an earlier test
-    // makes the thermistor tile render a live reading and display name where a
-    // clean process renders its placeholder strings - wider content, measured
-    // against the same tile.
-    auto& sensors = helix::sensors::TemperatureSensorManager::instance();
+    // The sensor managers are process-wide singletons with no lifetime hook of
+    // their own, so a sensor an earlier case discovered speaks for the next
+    // case's printer. A temperature sensor left behind makes the thermistor tile
+    // render a live reading and display name where a clean process renders its
+    // placeholder strings; a scanning probe prices every bed mesh at one minute.
+    const auto hw =
+        helix::test::discovery_of({"temperature_sensor helix_reset_all_probe", "cartographer"});
+    auto& temps = helix::sensors::TemperatureSensorManager::instance();
+    auto& probes = helix::sensors::ProbeSensorManager::instance();
 
-    REQUIRE(sensors.get_sensors_sorted().empty());
+    REQUIRE(temps.get_sensors_sorted().empty());
+    REQUIRE_FALSE(probes.active_probe().has_value());
 
-    sensors.discover(helix::test::discovery_of({"temperature_sensor helix_reset_all_probe"}));
-    REQUIRE_FALSE(sensors.get_sensors_sorted().empty());
+    temps.discover(hw);
+    probes.discover(hw);
+    REQUIRE_FALSE(temps.get_sensors_sorted().empty());
+    REQUIRE(probes.active_probe().has_value());
 
     HelixTestFixture::reset_all();
-    REQUIRE(sensors.get_sensors_sorted().empty());
+    CHECK(temps.get_sensors_sorted().empty());
+    CHECK_FALSE(probes.active_probe().has_value());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "HelixTestFixture::reset_all forgets the heating rates",

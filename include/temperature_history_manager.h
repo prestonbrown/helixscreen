@@ -6,7 +6,6 @@
 #include "core/observer_guard.h"
 #include "invalid_sample_tracker.h"
 #include "moonraker_types.h"
-#include "printer_state.h"
 
 #include <array>
 #include <cstdint>
@@ -16,6 +15,10 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 /**
  * @brief Single temperature sample with timestamp

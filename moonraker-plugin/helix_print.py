@@ -71,7 +71,7 @@ PRINT_START_TOOLS_FEATURE = "print_start_tools"
 PRINT_START_TOOLS_FEATURE_VERSION = 1
 
 # Plugin version - used for API version detection by clients
-PLUGIN_VERSION = "1.5.2"
+PLUGIN_VERSION = "1.5.3"
 
 # Shape of the status reply; 2 added the `features` map
 STATUS_API = 2
@@ -179,6 +179,8 @@ helix_vendor_ace = _load_sibling("helix_vendor_ace")
 # Dependencies first: helix_signal_migration imports strip_phase_tracking by name.
 strip_phase_tracking = _load_sibling("strip_phase_tracking")
 helix_signal_migration = _load_sibling("helix_signal_migration")
+# Dependencies first: helix_companion imports helix_vendor_push by name.
+helix_companion = _load_sibling("helix_companion")
 
 
 # ============================================================================
@@ -513,6 +515,7 @@ class HelixPrint:
         self.filament: Optional[Any] = None
         self.photos: Optional[Any] = None
         self.signal_migration: Optional[Any] = None
+        self.companion: Optional[Any] = None
         self._history_rewrite_lock: Optional[asyncio.Lock] = None
         self.vendor_pushes: List[Any] = []
         self._link_lock: Optional[asyncio.Lock] = None
@@ -565,6 +568,9 @@ class HelixPrint:
         )
         self.server.register_event_handler(
             "server:klippy_ready", self._on_klippy_ready
+        )
+        self.server.register_event_handler(
+            "file_manager:filelist_changed", self._on_filelist_changed
         )
         register = getattr(self.server, "register_notification", None)
         if register is not None:
@@ -831,6 +837,7 @@ class HelixPrint:
 
         # Initialize database table
         await self._init_database()
+        await self._restore_active_prints()
 
         await self._start_3mf_converter()
         self._register_3mf_feature()
@@ -847,6 +854,7 @@ class HelixPrint:
         await self._start_isolated("fit_check_blocks_autostart", True, self._start_fit_check)
         await self._start_isolated("vendor_ad5x", False, self._start_vendor_ad5x)
         await self._start_isolated("vendor_ace", False, self._start_vendor_ace)
+        await self._start_isolated("companion_status", False, self._start_companion)
         await self._start_isolated(
             "signal_macro_migration", True, self._start_signal_migration
         )
@@ -1177,6 +1185,24 @@ class HelixPrint:
         )
         await self.signal_migration.load()
 
+    def _start_companion(self) -> None:
+        """The app's print status, held and rebroadcast for companion displays
+        (helix_companion.py). It only relays, so it has no switch."""
+        if helix_companion is None:
+            self.register_feature(
+                "companion_status", 1, acts=False, available=False,
+                reason=SIBLING_LOAD_ERRORS.get("helix_companion")
+                or SIBLING_LOAD_ERRORS.get("helix_vendor_push", "module_missing"),
+            )
+            return
+        self.companion = helix_companion.HelixCompanion(self)
+        self.companion.start()
+        self.register_feature(
+            helix_companion.COMPANION_FEATURE,
+            helix_companion.COMPANION_FEATURE_VERSION,
+            acts=False, switch=always_on,
+        )
+
     def _start_vendor_push(
         self, name: str, module_name: str, version: int, factory: Optional[Callable[[Any], Any]]
     ) -> None:
@@ -1393,7 +1419,7 @@ class HelixPrint:
             )
         return original_resolved
 
-    def resolve_temp(self, temp_file_path: str, original: Path) -> Path:
+    def resolve_temp(self, temp_file_path: str, original: Optional[Path]) -> Path:
         """Where a linked print's copy lives, resolved: directly inside temp_dir
         or one of the app's staging directories, and never the original. A
         failed start deletes the copy, so any other path would let a request
@@ -1478,6 +1504,9 @@ class HelixPrint:
         # Create symlink atomically (handles race condition). Under the link
         # lock, so a storage cleanup cannot remove the directory in between.
         async with self.link_lock():
+            # Klipper stats every file under gcodes when a print starts, so a
+            # dangling link left anywhere in symlink_dir fails this start too.
+            self._sweep_dangling_links_logged()
             try:
                 symlink_path.parent.mkdir(parents=True, exist_ok=True)
                 self._create_symlink_atomic(symlink_path, temp_path)
@@ -1685,10 +1714,95 @@ class HelixPrint:
             logging.info(f"HelixPrint: Job started with ID {job_id}")
         await self._bind_job_marker(filename, job_id, job.get("start_time"))
 
+    def _in_staging_dir(self, path: str) -> bool:
+        """Whether gcodes-relative `path` is a staging directory or lies in one."""
+        top = path.strip("/").split("/", 1)[0]
+        return top in (self.temp_dir,) + APP_STAGING_DIRS
+
+    async def _on_filelist_changed(self, payload: Any, *args: Any) -> None:
+        """A copy deleted or moved out of staging takes the print links that
+        pointed at it along: Klipper stats every file under gcodes when a
+        print starts, and one dangling link fails them all."""
+        if not isinstance(payload, dict) or self.gc_path is None:
+            return
+        if payload.get("action") not in ("delete_file", "delete_dir", "move_file", "move_dir"):
+            return
+        # A move's source_item is what left; a delete's item is.
+        key = "source_item" if payload["action"].startswith("move") else "item"
+        gone_item = payload.get(key) or {}
+        if not isinstance(gone_item, dict) or gone_item.get("root", "gcodes") != "gcodes":
+            return
+        gone = gone_item.get("path")
+        if not isinstance(gone, str) or not self._in_staging_dir(gone):
+            return
+        async with self.link_lock():
+            self._sweep_dangling_links_logged()
+
     async def _on_klippy_ready(self) -> None:
-        """Handle Klipper ready event - recover from any interrupted prints."""
-        logging.debug("HelixPrint: Klipper ready, checking for interrupted prints")
-        # Recovery logic would go here if needed
+        """Release what prints that ended unseen left behind: a print cut off
+        by a firmware restart, a crash or power loss, or one that ended while
+        Moonraker was down, never reports an end. No print starts while
+        Klipper is down, so a tracked print that is not the one printing now
+        has ended."""
+        if self.gc_path is None:
+            return
+        try:
+            result = await self.klippy_apis.query_objects(
+                {"print_stats": ["filename", "state"]})
+        except Exception as e:
+            logging.info(f"HelixPrint: Print state unknown, keeping print links: {e}")
+            return
+        stats = result.get("print_stats") if isinstance(result, dict) else None
+        if not isinstance(stats, dict):
+            return
+        current = stats.get("filename") if stats.get("state") in ("printing", "paused") \
+            else None
+        async with self.link_lock():
+            await self._release_unfinished_prints(current)
+            try:
+                removed = self._remove_unrecorded_links(current)
+            except OSError as e:
+                logging.warning(f"HelixPrint: Could not check print links: {e}")
+                removed = 0
+        if removed:
+            logging.info(f"HelixPrint: Removed {removed} print links no print owns")
+
+    async def _release_unfinished_prints(self, current: Optional[str]) -> None:
+        """Schedule the cleanup of each tracked print that is not the one
+        printing now and that power-loss recovery does not need."""
+        stale = [
+            info for link, info in self.active_prints.items()
+            if link != current and not self.recovery_protects(
+                self.gc_path / link, self.gc_path / info.temp_filename)
+        ]
+        for info in stale:
+            logging.info(f"HelixPrint: {info.symlink_filename} ended unseen; cleaning up")
+            del self.active_prints[info.symlink_filename]
+            await self._schedule_cleanup(info)
+
+    def _remove_unrecorded_links(self, current: Optional[str]) -> int:
+        """Remove links in symlink_dir that no tracked print owns, that are
+        not the file printing now, that recovery does not need, and that are
+        older than the cleanup delay. Only the link goes; what it points at
+        stays."""
+        root = self.gc_path / self.symlink_dir
+        if root.is_symlink() or not root.is_dir():
+            return 0
+        cutoff = time.time() - self.cleanup_delay
+        removed = 0
+        for dirpath, _dirs, files in os.walk(root, followlinks=False):
+            for name in files:
+                link = Path(dirpath) / name
+                rel = link.relative_to(self.gc_path).as_posix()
+                if not link.is_symlink() or rel in self.active_prints or rel == current:
+                    continue
+                if link.lstat().st_mtime > cutoff:
+                    continue
+                if self.recovery_protects(link, Path(os.path.realpath(link))):
+                    continue
+                self._remove_symlink(link)
+                removed += 1
+        return removed
 
     async def _on_job_state_changed(
         self,
@@ -1998,6 +2112,86 @@ class HelixPrint:
         except Exception as e:
             logging.warning(f"HelixPrint: Failed to update cleanup status: {e}")
 
+    def _record_is_confined(self, temp_filename: Any, symlink_filename: Any) -> bool:
+        """Whether a stored record names a copy directly in a staging
+        directory and a link inside symlink_dir, the only places its cleanup
+        may delete from. The database is not trusted to hold only what this
+        plugin wrote."""
+        if not isinstance(temp_filename, str) or not isinstance(symlink_filename, str):
+            return False
+        try:
+            self.resolve_temp(temp_filename, None)
+            self._validate_filename(symlink_filename)
+            if not symlink_filename.startswith(f"{self.symlink_dir}/"):
+                return False
+            parent = self._validate_path_within_gcodes(
+                (self.gc_path / symlink_filename).parent)
+            parent.relative_to((self.gc_path / self.symlink_dir).resolve())
+        except Exception:
+            return False
+        return True
+
+    async def _restore_active_prints(self) -> None:
+        """Track again the prints a previous run started whose link is still
+        in place and points at the record's copy, so the end of a print that
+        spans a Moonraker restart still removes its link and copy. A failure
+        is logged and leaves nothing tracked."""
+        try:
+            await self._read_back_active_prints()
+        except Exception:
+            logging.exception("HelixPrint: Could not track active prints again")
+
+    async def _read_back_active_prints(self) -> None:
+        if self.gc_path is None:
+            return
+        records: List[Dict[str, Any]] = []
+        try:
+            if self._use_sqlite:
+                rows = await self.database.execute_db_command(
+                    f"""
+                    SELECT id, original_filename, temp_filename, symlink_filename,
+                           modifications, created_at
+                    FROM {HELIX_TEMP_TABLE}
+                    WHERE status = 'active'
+                    """
+                )
+                for row in rows or []:
+                    record = dict(row)
+                    try:
+                        record["modifications"] = json.loads(record.get("modifications") or "[]")
+                    except (TypeError, ValueError):
+                        record["modifications"] = []
+                    records.append(record)
+            elif self._use_namespace:
+                records = [value for _key, value in await self._namespace_items()
+                           if isinstance(value, dict) and value.get("status") == "active"]
+        except Exception as e:
+            logging.warning(f"HelixPrint: Could not read active prints back: {e}")
+            return
+
+        for record in records:
+            temp_filename = record.get("temp_filename")
+            symlink_filename = record.get("symlink_filename")
+            if not self._record_is_confined(temp_filename, symlink_filename):
+                continue
+            link = self.gc_path / symlink_filename
+            if not link.is_symlink() or \
+                    link.resolve() != (self.gc_path / temp_filename).resolve():
+                continue
+            modifications = record.get("modifications")
+            created_at = record.get("created_at")
+            print_info = PrintInfo(
+                original_filename=str(record.get("original_filename") or symlink_filename),
+                temp_filename=temp_filename,
+                symlink_filename=symlink_filename,
+                modifications=modifications if isinstance(modifications, list) else [],
+                start_time=float(created_at) if isinstance(created_at, (int, float)) else 0.0,
+            )
+            if isinstance(record.get("id"), int):
+                print_info.db_id = record["id"]
+            self.active_prints[symlink_filename] = print_info
+            logging.info(f"HelixPrint: Tracking {symlink_filename} again after a restart")
+
     async def _namespace_items(self, namespace: str = HELIX_NAMESPACE) -> List[Any]:
         """(key, value) pairs of a namespace; empty when it does not exist
         (helix_file_queue.namespace_items)."""
@@ -2051,6 +2245,17 @@ class HelixPrint:
                     removed += 1
         return removed
 
+    def _sweep_dangling_links_logged(self) -> None:
+        """_sweep_dangling_links for a caller that carries on whatever it
+        finds: a failure is logged, never raised."""
+        try:
+            removed = self._sweep_dangling_links()
+        except OSError as e:
+            logging.warning(f"HelixPrint: Could not sweep print links: {e}")
+            return
+        if removed:
+            logging.info(f"HelixPrint: Removed {removed} print links with no file behind them")
+
     async def _startup_cleanup(self) -> None:
         """Clean up stale temp files on startup."""
         if self.gc_path is None:
@@ -2092,8 +2297,14 @@ class HelixPrint:
             # Clean up each pending file
             cleaned_count = 0
             for record in pending_records:
-                temp_filename = record["temp_filename"]
-                symlink_filename = record["symlink_filename"]
+                temp_filename = record.get("temp_filename")
+                symlink_filename = record.get("symlink_filename")
+                if not self._record_is_confined(temp_filename, symlink_filename):
+                    logging.warning(
+                        f"HelixPrint: Skipping cleanup record outside the staging and "
+                        f"link directories: {temp_filename!r}, {symlink_filename!r}"
+                    )
+                    continue
 
                 # Clean up files
                 temp_path = self.gc_path / temp_filename

@@ -4,6 +4,12 @@ import type { HealthPayload } from '../../../telemetry-worker/src/health'
 import type { DeviceList, DevicePage } from '../../../telemetry-worker/src/devices'
 import type { NotApplicable } from '../../../telemetry-worker/src/schema'
 import type { WeeklyReport } from '../../../telemetry-worker/src/loop/report'
+import type { ReleaseIndex } from '../../../telemetry-worker/src/release_index'
+import type { CompareView } from '../../../telemetry-worker/src/release_sample'
+import type { LoopHistory } from '../../../telemetry-worker/src/loop/state'
+import type { FeatureReport, SplitReport, TimeReport } from '../../../telemetry-worker/src/usage'
+import type { FrictionReport } from '../../../telemetry-worker/src/friction'
+import type { UsageSplit } from '../../../telemetry-worker/src/queries'
 import type { RetentionCohort } from '../../../telemetry-worker/src/retention'
 import { withNotApplicable, type WireNotApplicable } from '@/utils/notApplicable'
 
@@ -35,6 +41,8 @@ export interface OverviewData {
   events_over_time: { date: string; count: number }[]
   daily_active_devices: { date: string; devices: number }[]
   cumulative_devices: { date: string; total: number }[]
+  /** first_ever: devices new to the fleet, from the first-seen register; window: new to the date window. */
+  cumulative_basis: { basis: 'first_ever'; since: string } | { basis: 'window' }
   // Fleet size derived from CDN update-manifest polls. Unlike active_devices,
   // this does not depend on the user having opted into telemetry, so it counts
   // installs the rest of this payload cannot see. `sources` is distinct client
@@ -161,7 +169,6 @@ export interface HardwareData {
 export interface EngagementData extends DeltaEra {
   avg_session_sec: number | null
   panel_time: { panel: string; total_time_sec: number }[]
-  panel_visits: { panel: string; total_visits: number }[]
   session_duration_trend: { date: string; avg_session_sec: number }[]
   themes: { name: string; count: number }[]
   dark_vs_light: { name: string; count: number }[]
@@ -170,6 +177,18 @@ export interface EngagementData extends DeltaEra {
   widget_placement: { widget: string; devices: number }[]
   widget_interactions: { widget: string; interactions: number }[]
   overlay_visits: { overlay: string; total_visits: number }[]
+}
+
+export interface UsageFeaturesData extends DeltaEra, FeatureReport {
+  modal_opens: { modal: string; opens: number; devices: number }[]
+  split: (SplitReport & { by: UsageSplit }) | null
+}
+
+export interface UsageTimeData extends DeltaEra, TimeReport {}
+
+/** The friction views; `delta_era_devices` counts the devices whose client reports taps. */
+export interface FrictionData extends DeltaEra, FrictionReport {
+  not_applicable: NotApplicable<'prints' | 'wizard'>
 }
 
 export interface ReliabilityData extends DeltaEra {
@@ -199,7 +218,7 @@ export interface StabilityData extends DeltaEra {
   error_codes: { category: string; code: string; count: number }[]
   recent_crashes: { timestamp: string; device_id: string; version: string; signal: string; platform: string; uptime_sec: number; occurrences: number }[]
   /** Crashes grouped by signal, fault code, version and board over the range; sample-weighted count, largest first. */
-  crash_clusters: { signal: string; fault_code: string; version: string; board: string; count: number; devices: number }[]
+  crash_clusters: { signal: string; fault_code: string; version: string; board: string; frame: string; count: number; devices: number }[]
   /** Error reports per category, code and version over the range; sample-weighted count, largest first. */
   errors_by_version: { category: string; code: string; version: string; count: number; devices: number }[]
   display_anomalies?: DisplayAnomalyData
@@ -245,11 +264,9 @@ export interface FeaturesData extends DeltaEra {
 }
 
 export interface UxInsightsData extends DeltaEra {
-  avg_session_sec: number | null
   most_visited_panel: string
   least_visited_panel: string
   settings_change_rate_per_device_per_week: number
-  panel_time: { panel: string; total_time_sec: number }[]
   panel_visits: { panel: string; total_visits: number; visits_per_device: number }[]
   settings_changes: { setting: string; change_count: number }[]
   settings_defaults: { setting: string; pct_changed: number; devices_changed: number }[]
@@ -289,6 +306,7 @@ async function apiFetch<T>(path: string, params?: Record<string, string>): Promi
 
 // Each endpoint's not_applicable blocks; the normalized return types require every one.
 const PRINTS_BLOCKS = ['prints'] as const
+const FRICTION_BLOCKS = ['prints', 'wizard'] as const
 const RELEASES_BLOCKS = ['crashes', 'prints', 'updates', 'performance'] as const
 const HEALTH_BLOCKS = ['crashes', 'errors', 'prints', 'updates'] as const
 const STABILITY_BLOCKS = ['crashes', 'errors'] as const
@@ -322,6 +340,23 @@ export const api = {
   async getHealth(queryString: string): Promise<HealthData> {
     const wire = await apiFetch<WireNotApplicable<HealthData>>(`/v1/dashboard/health?${queryString}`)
     return withNotApplicable(wire, HEALTH_BLOCKS)
+  },
+
+  /** The stored release index; null before the first nightly refresh. */
+  async getReleaseIndex(): Promise<ReleaseIndex | null> {
+    return (await apiFetch<{ index: ReleaseIndex | null }>('/v1/dashboard/releases/index')).index
+  },
+
+  async getReleaseCompare(q: { a: string | null; b: string | null; age: number | null }): Promise<CompareView> {
+    const params = new URLSearchParams()
+    if (q.a) params.set('a', q.a)
+    if (q.b) params.set('b', q.b)
+    if (q.age) params.set('age', String(q.age))
+    return apiFetch<CompareView>(`/v1/dashboard/releases/compare?${params}`)
+  },
+
+  async getOps(): Promise<LoopHistory> {
+    return apiFetch<LoopHistory>('/v1/dashboard/ops')
   },
 
   async getReports(): Promise<string[]> {
@@ -381,6 +416,19 @@ export const api = {
 
   getFeatures(queryString: string): Promise<FeaturesData> {
     return apiFetch(`/v1/dashboard/features?${queryString}`)
+  },
+
+  getUsageFeatures(queryString: string): Promise<UsageFeaturesData> {
+    return apiFetch(`/v1/dashboard/usage/features?${queryString}`)
+  },
+
+  getUsageTime(queryString: string): Promise<UsageTimeData> {
+    return apiFetch(`/v1/dashboard/usage/time?${queryString}`)
+  },
+
+  async getFriction(queryString: string): Promise<FrictionData> {
+    const wire = await apiFetch<WireNotApplicable<FrictionData>>(`/v1/dashboard/friction?${queryString}`)
+    return withNotApplicable(wire, FRICTION_BLOCKS)
   },
 
   getUxInsights(queryString: string): Promise<UxInsightsData> {

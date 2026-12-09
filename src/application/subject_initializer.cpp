@@ -3,6 +3,7 @@
 
 #include "subject_initializer.h"
 
+#include "ui_ams_dryer_entry.h"
 #include "ui_bed_drying_modal.h"
 #include "ui_calibration_hub_overlay.h"
 #include "ui_calibration_routine_overlay.h"
@@ -44,6 +45,9 @@
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
+
+#include "printer_network_state.h"
+#include "standalone_dryer.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_firmware_update.h"
 #endif
@@ -61,6 +65,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "tip_forming_runner.h"
 #endif
+#include "companion_status_publisher.h"
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
 #include "filament_catalog.h"
@@ -186,6 +191,18 @@ void SubjectInitializer::init_core_and_state() {
     // warm_orca_tables() above — see FILAMENT_MANAGEMENT.md § "User overlay format".
     filament::merge_user_orca_overrides(helix::printer::FilamentCatalog::load_user_orca_type_map());
 
+    // Standalone dryers: the registry's version subject comes before the AMS subjects, since
+    // the filament panel's dryer entry observes it when its own subjects come up. Their
+    // commands leave through the api the discovery step hands the registry.
+    {
+        auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
+        dryers.init_subjects();
+        // The spool latch lets the native dryers' commands through, as the printer has them.
+        dryers.set_native_tokens_sink([](std::vector<std::string> tokens) {
+            get_printer_state().print_state().set_spool_latch_standalone_tokens(std::move(tokens));
+        });
+    }
+
     init_ams_subjects();
 
     // Z-offset save availability. Derived from PrinterState's strategy and
@@ -274,6 +291,8 @@ void SubjectInitializer::init_ams_subjects() {
     // Initialize AmsState subjects BEFORE panels so XML bindings can find ams_gate_count
     // Note: In mock mode, init_subjects() also creates the mock backend internally
     helix::AmsState::instance().init_subjects(true);
+    // The filament panel's entry to standalone dryers binds subjects the XML needs at parse.
+    helix::ui::ams_dryer_entry_init_subjects();
 
     // The target tool every temperature and filament surface aims at, and the
     // per-head data its tool choosers draw, exist with or without a Home
@@ -544,6 +563,11 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
     // The theme palette in Moonraker, for a companion display matching this screen.
     m_theme_palette_publisher = std::make_unique<helix::ThemePalettePublisher>(api);
     m_theme_palette_publisher->start();
+
+    // This screen's print phase, progress and ETA, rebroadcast by the plugin for
+    // companion displays.
+    m_companion_status_publisher = std::make_unique<helix::CompanionStatusPublisher>(api);
+    m_companion_status_publisher->start();
 
     // Filament accounting: the spool map the plugin switches the active spool
     // from, and this screen's switch at a tool change when the plugin cannot.

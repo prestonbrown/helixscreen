@@ -17,6 +17,7 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
 #include "settings_manager.h"

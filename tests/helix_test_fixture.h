@@ -6,7 +6,15 @@
 #include <cstdint>
 #include <string>
 
+struct logger_s;
+
 namespace helix::test {
+
+/// libhv's default logger as this binary created it before main(), while it was
+/// the only thread. libhv creates that logger lazily, with no lock, on its first
+/// log call, so two threads making the process's first libhv calls at once race
+/// on its creation (#2177).
+logger_s* libhv_logger_created_before_main();
 
 /// Absolute path of this process's private config sandbox.
 ///

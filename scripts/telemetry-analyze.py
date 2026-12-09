@@ -248,7 +248,15 @@ class TelemetryAnalyzer:
                     "session_duration_sec"
                 )
                 flat["overlay_open_count"] = ev.get("overlay_open_count")
-                for section in ("panel_time_sec", "panel_visits"):
+                flat["screen_idle_sec"] = ev.get("screen_idle_sec")
+                for section in (
+                    "panel_time_sec",
+                    "panel_visits",
+                    "panel_active_sec",
+                    "overlay_time_sec",
+                    "modal_opens",
+                    "feature_actions",
+                ):
                     sub = ev.get(section, {})
                     if isinstance(sub, dict):
                         for k, v in sub.items():
@@ -822,6 +830,47 @@ class TelemetryAnalyzer:
                 result["median_session_duration_sec"] = round(
                     dur.median(), 1
                 )
+
+        def map_totals(prefix: str) -> dict[str, int]:
+            totals = {}
+            for col in (c for c in p.columns if c.startswith(prefix)):
+                vals = pd.to_numeric(p[col], errors="coerce").fillna(0)
+                if vals.sum() > 0:
+                    totals[col[len(prefix):]] = int(vals.sum())
+            return dict(sorted(totals.items(), key=lambda x: -x[1]))
+
+        # Awake time by what was on top: a main panel alone, or an overlay.
+        screens = {
+            **map_totals("panel_active_sec."),
+            **map_totals("overlay_time_sec."),
+        }
+        if screens:
+            result["awake_time_by_screen_sec"] = dict(
+                sorted(screens.items(), key=lambda x: -x[1])
+            )
+        if "screen_idle_sec" in p.columns:
+            idle = pd.to_numeric(p["screen_idle_sec"], errors="coerce")
+            windows = pd.to_numeric(
+                p.get("session_duration_sec"), errors="coerce"
+            )
+            reported = windows[idle.notna()].fillna(0).sum()
+            if reported > 0:
+                result["idle_share"] = round(idle.fillna(0).sum() / reported, 3)
+        modals = map_totals("modal_opens.")
+        if modals:
+            result["modal_opens"] = modals
+        actions = {}
+        for col in (c for c in p.columns if c.startswith("feature_actions.")):
+            vals = pd.to_numeric(p[col], errors="coerce").fillna(0)
+            if vals.sum() > 0:
+                actions[col[len("feature_actions."):]] = {
+                    "uses": int(vals.sum()),
+                    "devices": int(p.loc[vals > 0, "device_id"].nunique()),
+                }
+        if actions:
+            result["feature_actions"] = dict(
+                sorted(actions.items(), key=lambda x: -x[1]["devices"])
+            )
         return result
 
     # -- Connection Stability ----------------------------------------------
@@ -1325,6 +1374,24 @@ class TelemetryAnalyzer:
                 "Total visits by panel",
                 pu.get("total_visits_by_panel"),
             )
+            self._fmt_distribution(
+                lines,
+                "Awake time by screen (sec)",
+                pu.get("awake_time_by_screen_sec"),
+            )
+            idle_share = pu.get("idle_share")
+            if idle_share is not None:
+                lines.append(f"  Idle share of reported time: {idle_share:.1%}")
+            self._fmt_distribution(
+                lines, "Dialog opens", pu.get("modal_opens")
+            )
+            actions = pu.get("feature_actions")
+            if actions:
+                lines.append("\n  Feature actions (devices / uses):")
+                for name, a in actions.items():
+                    lines.append(
+                        f"    {name:<32} {a['devices']:>6} {a['uses']:>8}"
+                    )
 
         # Connection stability
         cs = metrics.get("connection_analysis", {})

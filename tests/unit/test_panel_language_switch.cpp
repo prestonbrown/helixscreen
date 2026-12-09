@@ -19,6 +19,8 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "i18n_plural.h"
 #include "lvgl.h"
+#include "printer_fan_state.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "system_settings_manager.h"
 #include "tool_state.h"

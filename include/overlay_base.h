@@ -202,6 +202,28 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     void close();
 
     /**
+     * @brief Put this overlay on top of the navigation stack
+     *
+     * Re-pushes it when another screen buried it (Print Status opens itself
+     * on every print start, over a tuner whose test print it is). A buried
+     * overlay is dropped first and pushed again once the navigation manager
+     * has let go of it, retrying up to @p attempts_left ticks.
+     *
+     * @return true when the overlay is on its way back on top (shown, or taken
+     *         off the stack to be pushed again), so an on_activate() follows;
+     *         false when it already was on top, or the retries ran out
+     */
+    bool raise_to_top(int attempts_left = kRaiseAttempts);
+    static constexpr int kRaiseAttempts = 60;
+
+    /// raise_to_top() has taken this overlay off the stack to push it again
+    /// and has neither pushed it nor given up yet: a deactivation now is the
+    /// raise, not the user leaving.
+    bool raise_in_progress() const {
+        return raise_in_progress_;
+    }
+
+    /**
      * @brief The open overlay whose widget tree the event's widget sits in
      *
      * XML event callbacks are registered once per process and carry no `this`;
@@ -405,6 +427,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool subjects_initialized_ = false; ///< True after init_subjects() called
     bool visible_ = false;              ///< True when overlay is visible
     bool cleanup_called_ = false;       ///< True after cleanup() called
+    bool raise_in_progress_ = false;    ///< See raise_in_progress()
 
     /**
      * @brief Per-open work that needs the root (populate, seed state)

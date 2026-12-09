@@ -139,6 +139,7 @@ tests/shell/test_namespace_gate.bats	docs/devel/DEVELOPMENT.md scripts/check_nam
 tests/shell/test_ninja_jobserver.bats	scripts/ninja-jobserver.sh
 tests/shell/test_no_echo_ansi.bats	scripts/install-dev.sh scripts/lib/installer/
 tests/shell/test_no_mocks_gate.bats	Makefile scripts/check_no_mocks.py scripts/compile_command.py scripts/diff_base.py scripts/esp32_syntax_check.py scripts/merge_compile_commands.py scripts/mock_symbol_pattern.txt
+tests/shell/test_nss_lookup_gate.bats	scripts/check_source_rules.py scripts/source_strip.py include/safe_resolve.h
 tests/shell/test_old_toolchain_gate.bats	.github/workflows/nightly.yml scripts/check_old_toolchain.py scripts/merge_compile_commands.py
 tests/shell/test_order_dependence_gate.bats	scripts/check_test_order_dependence.py scripts/catch2_xml_source.py
 tests/shell/test_orphan_callbacks_gate.bats	scripts/check_orphan_callbacks.py scripts/check_required_names.py scripts/qc/_lib.sh scripts/qc/orphan_callbacks.sh scripts/qc_file_cache.py scripts/ratchet.py scripts/source_strip.py

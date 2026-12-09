@@ -17,6 +17,7 @@
 #include "macro_manager.h"
 #include "platform_info.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/update_checker.h"
 #include "timelapse_local_installer.h"

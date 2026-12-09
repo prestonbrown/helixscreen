@@ -107,6 +107,7 @@ src/printer/device_display_name.cpp
 src/core/format_utils.cpp
 src/core/json_utils.cpp
 src/layout/layout_manager.cpp
+src/led/chamber_light_sleep.cpp
 src/led/led_auto_state.cpp
 src/led/led_controller.cpp
 src/led/led_devices.cpp
@@ -298,6 +299,7 @@ src/printer/file_analysis.cpp
 src/printer/fit_check.cpp
 src/printer/helix_plugin_features.cpp
 src/printer/vendor_state_push.cpp
+src/printer/companion_status_publisher.cpp
 src/printer/printer_event_journal.cpp
 src/printer/printer_pending_restore.cpp
 src/printer/printer_print_state.cpp
@@ -320,6 +322,8 @@ src/printer/snapmaker_nozzle_properties.cpp
 src/printer/snapmaker_print_preferences.cpp
 src/printer/snapmaker_resume.cpp
 src/printer/snapmaker_status_parse.cpp
+src/printer/standalone_dryer_providers.cpp
+src/printer/standalone_dryer_registry.cpp
 src/printer/status_coalescer.cpp
 src/printer/status_dispatch.cpp
 src/printer/storage_report.cpp
@@ -345,6 +349,7 @@ src/printer/plr_wizard.cpp
 src/printer/standard_macros.cpp
 src/printer/toolchanger_addon.cpp
 src/printer/zmod_color_status.cpp
+src/printer/zone_host.cpp
 src/printer/toolhead_homing.cpp
 src/printer/tool_offset_calibration.cpp
 src/printer/stepper_resonance_calibration.cpp
@@ -354,6 +359,9 @@ src/printer/pa_calibration.cpp
 src/calibration/flashforge_pa_sweep.cpp
 src/calibration/flashforge_pa_sweep_run.cpp
 src/printer/pa_tuning.cpp
+src/printer/banded_tuning.cpp
+src/printer/tuning_test_print.cpp
+src/printer/first_layer_coach.cpp
 src/printer/pa_model.cpp
 src/printer/tool_offsets.cpp
 src/printer/tool_state.cpp
@@ -612,6 +620,7 @@ src/ui/filament/ui_ams_edit_follow_up.cpp
 src/ui/filament/ui_ams_edit_overlay.cpp
 src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
+src/ui/filament/ui_ams_dryer_entry.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp

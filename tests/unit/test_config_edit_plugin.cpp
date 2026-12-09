@@ -24,6 +24,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "notice.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -100,6 +101,11 @@ class ConfigPluginMockClient : public MoonrakerClientMock {
     // at this speed the health monitor sees it in a few milliseconds.
     ConfigPluginMockClient() {
         set_simulation_speedup(1000.0);
+    }
+    // The base destructor joins the mock's restart thread, and that thread calls
+    // this object's virtuals: stop it while this part of the object still exists.
+    ~ConfigPluginMockClient() override {
+        impl().shutdown();
     }
 
     json config_reply;

@@ -178,6 +178,8 @@ void rebuild_all_defs() {
         d.supports_half_col = r.supports_half_col;
         d.supports_half_row = r.supports_half_row;
         d.factory = r.factory;
+        if (!r.hidden_when_native.empty())
+            d.hidden_when_native = r.hidden_when_native.c_str();
         s_all_defs.push_back(d);
     }
     s_all_defs_dirty = false;
@@ -289,6 +291,7 @@ bool register_runtime_widget_def(RuntimeWidgetDef def) {
         cur.display_name = std::move(def.display_name);
         cur.icon = std::move(def.icon);
         cur.description = std::move(def.description);
+        cur.hidden_when_native = std::move(def.hidden_when_native);
         cur.colspan = def.colspan;
         cur.rowspan = def.rowspan;
         cur.max_colspan = def.max_colspan;

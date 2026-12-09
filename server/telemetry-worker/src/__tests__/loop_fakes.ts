@@ -20,6 +20,9 @@ export class FakeTracker implements IssueTracker {
   failWith: Error | null = null
   /** When it returns an error for a call, that call rejects with it after being recorded. */
   failWhen: ((call: TrackerCall) => Error | null) | null = null
+  /** Labels the first create makes before filing, as a repo missing them would need. */
+  labelsToCreate = 0
+  private labelsCreated = 0
   private nextNumber = 1
 
   private check(): void {
@@ -58,6 +61,7 @@ export class FakeTracker implements IssueTracker {
   async create(title: string, body: string, labels: string[]): Promise<IssueRef> {
     this.calls.push({ op: 'create', title, body, labels })
     this.check()
+    this.labelsCreated ||= this.labelsToCreate
     const made = this.seed(body, 'open', title)
     made.labels = labels
     return { ...made }
@@ -73,6 +77,15 @@ export class FakeTracker implements IssueTracker {
     this.calls.push({ op: 'reopen', issue })
     this.check()
     this.issues.find((i) => i.number === issue)!.state = 'open'
+  }
+
+  async missingLabels(): Promise<number> {
+    return this.labelsCreated ? 0 : this.labelsToCreate
+  }
+
+  /** Labels the creates so far had to make first. */
+  labelWrites(): number {
+    return this.labelsCreated
   }
 
   callsOf<T extends TrackerCall['op']>(op: T): Extract<TrackerCall, { op: T }>[] {

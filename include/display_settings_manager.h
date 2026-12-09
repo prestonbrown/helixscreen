@@ -5,6 +5,7 @@
 
 #include "core/observer_guard.h" // SubjectLifetime
 #include "core/subject.h"
+#include "led/chamber_light_sleep.h"
 #include "lvgl/lvgl.h"
 #include "persisted_setting.h"
 #include "region_defaults.h"
@@ -183,6 +184,25 @@ class DisplaySettingsManager {
         settings_.set(Key::ScreensaverClockFace, std::clamp(face, 0, 5));
     }
 
+    /// Whether the chamber light goes off a while after the screen sleeps on an idle printer
+    /// and comes back when the screen wakes.
+    bool get_chamber_light_sleep() const {
+        return settings_.get_bool(Key::ChamberLightSleep);
+    }
+    void set_chamber_light_sleep(bool enabled) {
+        settings_.set(Key::ChamberLightSleep, enabled);
+    }
+
+    /// That delay, as an index into helix::led::kChamberLightSleepDelaysSec.
+    int get_chamber_light_sleep_delay_index() const {
+        return std::clamp(settings_.get(Key::ChamberLightSleepDelay), 0,
+                          helix::led::kChamberLightSleepDelayCount - 1);
+    }
+    void set_chamber_light_sleep_delay_index(int index) {
+        settings_.set(Key::ChamberLightSleepDelay,
+                      std::clamp(index, 0, helix::led::kChamberLightSleepDelayCount - 1));
+    }
+
     // =========================================================================
     // UI PREFERENCES
     // =========================================================================
@@ -301,6 +321,9 @@ class DisplaySettingsManager {
      */
     int get_ui_scale_percent() const;
 
+    /** @brief True when the UI scale follows the panel (no explicit percentage) */
+    bool is_ui_scale_automatic() const;
+
     /** @brief Set the UI scale setting (persists; takes effect on next start) */
     void set_ui_scale_percent(int percent);
 
@@ -371,6 +394,22 @@ class DisplaySettingsManager {
     /** @brief Current timezone IANA ID (e.g., "America/New_York"), or "" while it follows the
      * system */
     std::string get_timezone() const;
+
+    /**
+     * @brief POSIX TZ rule of the zone this screen runs in now: the picked
+     * zone's table rule, or the host's (the /etc/localtime footer) while it
+     * follows System. "" when neither is known.
+     */
+    std::string active_posix_tz() const;
+
+    /** @brief The rule behind active_posix_tz(): @p iana_id's table rule, or
+     * @p system_tz for "" (System); "" for an id the table does not offer. */
+    static std::string posix_tz_for(const std::string& iana_id, const std::string& system_tz);
+
+    /** @brief Whether init_subjects() has run (and deinit_subjects() has not) */
+    bool are_subjects_initialized() const {
+        return subjects_initialized_;
+    }
 
     /** @brief Set timezone by IANA ID, applies via setenv/tzset, persists. "" selects System */
     void set_timezone(const std::string& iana_id);
@@ -564,6 +603,12 @@ class DisplaySettingsManager {
     lv_subject_t* subject_sleep_while_printing() {
         return settings_.subject(Key::SleepWhilePrinting);
     }
+    lv_subject_t* subject_chamber_light_sleep() {
+        return settings_.subject(Key::ChamberLightSleep);
+    }
+    lv_subject_t* subject_chamber_light_sleep_delay() {
+        return settings_.subject(Key::ChamberLightSleepDelay);
+    }
     lv_subject_t* subject_screensaver_print_progress() {
         return settings_.subject(Key::ScreensaverPrintProgress);
     }
@@ -731,6 +776,8 @@ class DisplaySettingsManager {
         TempUnit,
         DateFormat,
         ScreensaverClockFace,
+        ChamberLightSleep,
+        ChamberLightSleepDelay,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

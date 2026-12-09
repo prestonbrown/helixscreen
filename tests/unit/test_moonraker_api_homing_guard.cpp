@@ -21,6 +21,7 @@
 #include "../../include/printer_state.h"
 #include "../../src/api/moonraker_gcode_guards.h"
 #include "../lvgl_test_fixture.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 

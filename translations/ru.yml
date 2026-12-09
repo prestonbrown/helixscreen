@@ -399,6 +399,7 @@ translations:
   Aborting AFC operation...: Прерывание операции AFC...
   Aborting...: Прерывание...
   About: О программе
+  About right: Примерно правильно
   About {} min. You are needed for the first {} min.: 'Около {} мин. Вы нужны первые {} мин.'
   Above target: Выше цели
   Accel to Decel: Ускорение к торможению
@@ -564,6 +565,7 @@ translations:
   : 'Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации, введите его как Pressure advance в профиле филамента слайсера или сохраните на катушке."
+  'Applied: the next print uses it. Save it to keep it after a restart.': 'Применено: следующая печать его использует. Сохраните, чтобы он остался после перезапуска.'
   Applies after the next Klipper restart: "Применится после следующего перезапуска Klipper"
   Applies to: Применяется к
   Apply: Применить
@@ -659,6 +661,8 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH-ПРИНТЕРЫ
   BLUETOOTH SCANNERS: BLUETOOTH-СКАНЕРЫ
   Back: Назад
+  Back to start height: Вернуть стартовую высоту
+  Back up one step: На шаг выше
   'Backtrace: {} frames':
     one: 'Трассировка: {} кадр'
     few: 'Трассировка: {} кадра'
@@ -753,6 +757,7 @@ translations:
   Big steps first, then 0.01.: "Сначала крупный шаг, затем 0.01."
   Big steps first, then 0.01. Never force the nozzle into the bed.: "Сначала крупный шаг, затем 0.01. Никогда не вдавливайте сопло в стол."
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."
+  'Big steps: keep a finger on Back up one step.': 'Крупные шаги: держите палец на кнопке «На шаг выше».'
   Black: Чёрный
   Blade change and parking: 'Замена лезвия и парковка'
   Blob: 'Капля'
@@ -1001,6 +1006,8 @@ translations:
   Center QR code in frame: Расположите QR-код в центре кадра
   'Chamb:': 'Камера:'
   Chamber: Камера
+  Chamber A: 'Камера A'
+  Chamber B: 'Камера B'
   Chamber Cooling Fan: Вентилятор охлаждения камеры
   Chamber Dryer: 'Сушилка камеры'
   Chamber Fan: Вентилятор камеры
@@ -1216,6 +1223,7 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Освободите стол и сопло, затем перезапустите прошивку.
   Clear the bed and the nozzle, then try again.: Освободите стол и сопло, затем попробуйте снова.
   "Clear the bed first.": "Сначала освободите стол."
+  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Освободите стол. Оставайтесь у принтера и следите за каждой полоской во время печати: подняться можно в любой момент.'
   Clear the clog in head T{1} (a cold pull works), then resume.: Устраните засор в головке T{1} (поможет холодная протяжка), затем продолжите.
   Clear the extruder?: 'Очистить экструдер?'
   Clear the nozzle and the part, then restart the firmware.: Освободите сопло и деталь, затем перезапустите прошивку.
@@ -1367,6 +1375,7 @@ translations:
   Connection failed. Check credentials.: Ошибка подключения. Проверьте учётные данные.
   Connection failed. Check password.: Ошибка подключения. Проверьте пароль.
   'Connection failed: %s': 'Ошибка подключения: %s'
+  Connection lost: 'Соединение потеряно'
   Connection lost — probe accuracy result unavailable: 'Соединение потеряно — результат теста точности датчика недоступен'
   Connection must be tested successfully to continue: Для продолжения соединение должно быть успешно проверено
   Connection restored: Соединение восстановлено
@@ -1747,7 +1756,10 @@ translations:
   Dry spools on the heated bed: Сушка катушек на нагреваемом столе
 
   Dryer already running: 'Сушилка уже работает'
+  Dryer command failed: 'Не удалось выполнить команду сушилки'
+  Dryer fault: 'Неисправность сушилки'
   Dryer is not running: 'Сушилка не работает'
+  Dryers: Сушилки
   Drying: Сушка
   Drying is already running: Сушка уже идёт
 
@@ -1984,6 +1996,7 @@ translations:
   Extruding prime line...: Экструзия линии подготовки...
   Extruding...: "Экструзия..."
   Extrusion too large for {}: 'Слишком большая экструзия: {}'
+  Eyes: 'Глаза'
   FAILED: ОШИБКА
   FILAMENT: ФИЛАМЕНТ
   FILAMENT & TOOLHEAD: 'ФИЛАМЕНТ И ГОЛОВКА'
@@ -2270,6 +2283,7 @@ translations:
   Fine Inner: Точно (внутренний)
   Fine Outer: Точно (внешний)
   Fine-tune: "Доводка"
+  Fine-tune it: Уточнить
   Finish: Завершить
   Finish or cancel the print before loading, unloading, or changing filament: Завершите или отмените печать перед загрузкой, выгрузкой или сменой филамента
   Finish or cancel the print first: Сначала завершите или отмените печать
@@ -2284,7 +2298,10 @@ translations:
   'Firmware restart failed: {}': 'Ошибка перезапуска прошивки: {}'
   Firmware restarting...: Перезапуск прошивки...
   Firmware saved X = Y's value; the measured X result was discarded: Прошивка сохранила для X значение Y; результат измерения X был отброшен
+  First it heats and homes, about {}: Сначала нагрев и парковка, около {}
   First pull: 'Первый отвод'
+  First-Layer Coach: Помощник первого слоя
+  First-layer coach: Помощник первого слоя
   Fit how the part fan cools the nozzle: Определить, как обдув охлаждает сопло
   Fit the heater model with the part fan off: Определить модель нагревателя при выключенном обдуве
   Fit the induction heater's safety model: Определить модель безопасности индукционного нагревателя
@@ -2299,6 +2316,8 @@ translations:
   FlashForge Creator 5: FlashForge Creator 5
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
+  Flashforge VDS: 'Flashforge VDS'
+  Flat, lines fused, smooth: Плоская, линии слились, гладкая
   Flip: Отразить
   Flip Clock: Перекидные часы
   Flip the spools: Переверните катушки
@@ -2526,6 +2545,7 @@ translations:
   Heats the nozzle to {}, above this printer's {} limit.: Нагревает сопло до {}, выше предела этого принтера {}.
   Heatsink height: 'Высота радиатора'
   Heightmap and flatness of the active bed mesh: 'Карта высот и ровность активной сетки стола'
+  Held at {}: Удержано на {}
   HelixPrint Plugin: 'Плагин HelixPrint'
   HelixPrint plugin updated.: 'Плагин HelixPrint обновлён.'
   HelixScreen: HelixScreen
@@ -2563,6 +2583,7 @@ translations:
   Hold to stop: Удерживайте для остановки
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Удерживайте {} плотно на головке. Защелка зафиксирует его, и он станет установленным инструментом.
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
+  'Holding {}: the rest print at this height': 'Держим {}: остальное печатается на этой высоте'
   Holds temperature better when the fan changes · +3 min: Лучше держит температуру при смене оборотов вентилятора · +3 мин
   Home: Главная
   Home & Continue: Запарковать и продолжить
@@ -2638,6 +2659,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
   How fast filament is pushed back on eject: "Как быстро филамент задвигается обратно при извлечении"
   How fast the head moves while changing tools: Скорость головки при смене инструмента
+  How long after the screen sleeps the light goes off: 'Через сколько после засыпания экрана гаснет свет'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
@@ -2843,6 +2865,9 @@ translations:
   Keep clear of the printer while the toolhead is moving: Не приближайтесь к принтеру, пока перемещается печатающая головка
   Keep current: Оставить текущую
   Keep current ({}): Оставить текущее ({})
+  Keep dry: 'Поддерживать сухость'
+  Keep dry cannot turn on while the dryer is offline or faulted.: '«Поддерживать сухость» нельзя включить, пока сушилка не в сети или неисправна.'
+  Keep dry change failed: 'Не удалось изменить «Поддерживать сухость»'
   Keep for Now: "Пока оставить"
   Keep hands clear: 'Держите руки подальше'
   Keep hands clear except when asked. The printer moves on its own.: Держите руки подальше, если не появится запрос. Принтер двигается сам.
@@ -2958,6 +2983,7 @@ translations:
   Last print canceled: Последняя печать отменена
   Last print failed: Последняя печать не удалась
   Last run {}: "Последний запуск {}"
+  Last strip: Последняя полоска
   Last tuned {}: 'Последняя настройка: {}'
   Later: Позже
   Layer: Слой
@@ -3030,6 +3056,8 @@ translations:
   Lifting the nozzle clear of the print: Подъём сопла над печатью
   Light: Подсветка
   Light Mode: Светлый режим
+  Light Off Delay: 'Задержка выключения света'
+  Light Off With Screen: 'Свет гаснет с экраном'
   Light will switch when the current operation finishes: Подсветка переключится после завершения текущей операции
   Lights that follow the printer's state: Подсветка, которая меняется в зависимости от состояния принтера
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Освещение, которым может управлять принтер. Какие из них использует HelixScreen, выбирается в настройках LED.'
@@ -3459,6 +3487,8 @@ translations:
   Next Zone: "Следующая зона"
   Next Zone (~{} min): "След. зона (~{} мин)"
   Next Layer: 'Следующий слой'
+  'Next strip: {} higher': 'Следующая полоска: на {} выше'
+  'Next strip: {} lower': 'Следующая полоска: на {} ниже'
   Next {} in {:.1f} mm: "Далее {} через {:.1f} mm"
   Next, review the results and save them once: Далее проверьте результаты и сохраните их один раз
   Next, see what finished and why the rest did not: "Далее: посмотрите, что завершилось и почему остальное нет"
@@ -3649,6 +3679,7 @@ translations:
   Not in your spools? Set it up: Нет в ваших катушках? Настроить
   Not loaded by its feeder: 'Не загружен через свой фидер'
   Not now: Не сейчас
+  Not sure: Не уверен
   Not turned: 'Не повёрнут'
   Not run: 'Не выполнено'
   'Not saved: {}. Try again.': "Не сохранено: {}. Попробуйте ещё раз."
@@ -3831,6 +3862,7 @@ translations:
   Output Pin: Выходной пин
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять.'
   'Over {}: prints at {}.': "Больше {}: печать на {}."
+  Over-temperature: 'Перегрев'
   Overheating: Перегрев
   'Overlay Visits: ': 'Посещений оверлея: '
   Overlays Opened: Открыто оверлеев
@@ -3991,6 +4023,7 @@ translations:
   : "Плагин не отвечает после перезапуска.\nВозможно, ему нужно больше времени для загрузки."
   Plugin removed. A config file needs attention - check the HelixScreen log for details.: Плагин удалён. Конфигурационный файл требует внимания - подробности смотрите в журнале HelixScreen.
   Plugin uninstalled successfully.: Плагин успешно удалён.
+  'Plugin: %s': 'Плагин: %s'
   Plugins: Плагины
   Point camera at QR code on spool: Наведите камеру на QR-код на катушке
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · звук двигателя V10 от Edvvc (CC BY-SA 3.0)'
@@ -4149,6 +4182,7 @@ translations:
   Print setup failed: Не удалось подготовить печать
   'Print setup failed: internal error': 'Не удалось подготовить печать: внутренняя ошибка'
   Print status: Статус печати
+  Print the first-layer test?: Напечатать тест первого слоя?
   Print the test tower?: Напечатать тестовую башню?
   Print timed out waiting for completion: Время ожидания завершения печати истекло
   'Printed %d time': 'Напечатано %d раз'
@@ -4636,6 +4670,7 @@ translations:
   Review your configuration below, then click Finish to save: Проверьте конфигурацию ниже, затем нажмите «Готово» для сохранения
   Rewinding: Перемотка
   Ribs mean the cooling strokes run too low, or too much was rammed.: 'Рёбра значат, что охлаждающие ходы идут слишком низко или рэмминга слишком много.'
+  Ridges, rough, see-through: Валики, шершавая, просвечивает
   Right: 'Справа'
   Right belt: "Правый ремень"
   'Role:': 'Тип:'
@@ -4643,6 +4678,7 @@ translations:
   Rotating tips for using your printer: Сменяющиеся советы по печати
   Rotation: Поворот
   'Rotation: %d° - %ds remaining (or wait to retry)': 'Поворот: %d° - осталось %ds (или подождите для повтора)'
+  Round lines with gaps; peels off: Круглые линии с зазорами; отслаивается
   Round {}: "Раунд {}"
   Rounded: Скруглённый
   Run: Запуск
@@ -4657,6 +4693,7 @@ translations:
   Run a Klipper macro when preheating this material: Запускать макрос Klipper при преднагреве этого материала
   Run a bed mesh calibration and save it, or fix the profile name in the start G-code.: Выполните калибровку сетки стола и сохраните её или исправьте имя профиля в стартовом G-code.
   Run a cold pull or replace the nozzle: Выполните холодную протяжку или замените сопло
+  Run a fingernail across the strip and look at it closely, then compare.: Проведите ногтем по полоске, рассмотрите её вблизи и сравните.
   Run a macro you choose, in one tap: Выбранный макрос одним нажатием
   Run brush cleaning sequence: 'Запустить последовательность очистки щёткой'
   Run everything again · about {} min: 'Запустить всё снова · около {} мин'
@@ -4794,6 +4831,7 @@ translations:
   Saving calibration...: Сохранение калибровки...
   Saving config... Klipper will restart.: Сохранение конфигурации... Klipper перезапустится.
   Saving offsets...: Сохранение смещений...
+  Saving restarts Klipper, so it runs once the printer is idle.: Сохранение перезапускает Klipper, поэтому оно выполнится, когда принтер освободится.
   Saving the configuration: "Сохранение конфигурации"
   Saving the configuration failed.: "Не удалось сохранить конфигурацию."
   Saving the configuration...: "Сохранение конфигурации..."
@@ -4914,6 +4952,7 @@ translations:
   Sensor Response: Отклик датчика
   Sensor Source: Источник датчика
   Sensor Temperature: Температура датчика
+  Sensor fault: 'Неисправность датчика'
   Sensor mismatch — check extruder and CFS sensors: Расхождение датчиков. Проверьте датчики экструдера и CFS
   Sensor to Nozzle: 'Датчик до сопла'
   Sensors: Датчики
@@ -5208,6 +5247,7 @@ translations:
   Starting...: Запуск...
   Starts after the current print: Начнётся после текущей печати
   Starts automatically: 'Запустится автоматически'
+  Starts drying on its own when the box gets humid: 'Сам запускает сушку, когда в коробке становится влажно'
   Startup Brightness: Яркость при запуске
   Startup, auto-control, and macro devices: Запуск, автоуправление и макро-устройства
   State: Состояние
@@ -5215,6 +5255,7 @@ translations:
   Station: 'Станция'
   Station Clock: 'Вокзальные часы'
   Status: Статус
+  Status for companion displays: 'Статус для дополнительных дисплеев'
   Status icons: Иконки статуса
   Stay at the printer.: Оставайтесь у принтера.
   Stays on MPC: Остаётся на MPC
@@ -5278,6 +5319,7 @@ translations:
   Stow: Убрать
   Straighten the PTFE tube for that slot and read the tag again.: Выпрямите трубку PTFE этого слота и снова прочитайте метку.
   'Stretched thin: pull a little colder. Snapped: pull a little warmer. The pull temperature is on the setup step.': "Растянулся тонко: тяните чуть холоднее. Оборвался: тяните чуть горячее. Температура вытягивания задаётся на шаге настройки."
+  Strip {} of {}: Полоска {} из {}
   Subnet mask: 'Маска подсети'
   Subtle: Сдержанный
   Success: Успех
@@ -5496,6 +5538,7 @@ translations:
   The bed is too far out of level for automatic compensation.: 'Стол слишком сильно перекошен для автоматической компенсации.'
   The bed is too small for settling laps.: 'Стол слишком мал для кругов приработки.'
   The bed heater. Set its temperature and watch its graph on the bed temperature screen.: 'Нагреватель стола. Температура задается, а график виден на экране температуры стола.'
+  The bed is too small for the test strips, or its size is unknown.: Стол слишком мал для тестовых полосок, или его размер неизвестен.
   The bed is too small for the test tower, or its size is unknown.: Стол слишком мал для тестовой башни, или его размер неизвестен.
   The bed mesh profile '{1}' was never saved on this printer.: Профиль сетки стола '{1}' никогда не сохранялся на этом принтере.
   The bed no longer matches the saved mesh: Стол больше не соответствует сохранённой сетке
@@ -5528,6 +5571,8 @@ translations:
   ? The change takes effect after Klipper restarts. This will restart Klipper firmware. Any active operations will be interrupted.
   : Изменение вступает в силу после перезапуска Klipper. Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
   'The change was not applied: the current settings could not be saved for a revert.': 'Изменение не применено: не удалось сохранить текущие настройки для отката.'
+  ? 'The coach listens for a message the printer sends as each strip starts, and this printer''s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]'
+  : 'Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]'
   The colors this head was printed in: 'Цвета, в которых напечатана эта печатающая головка'
   The colors this unit was printed in: 'Цвета, в которых напечатан этот блок'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
@@ -5549,6 +5594,9 @@ translations:
   'The driver for {1} saw a short in the motor wiring: a damaged motor cable, connector or motor, or a failed driver.': 'Драйвер {1} обнаружил замыкание в проводке мотора: повреждён кабель, разъём или сам мотор либо неисправен драйвер.'
   ? 'The driver for {1} saw its motor power drop or reset while the board kept running: the motor power supply is off, an emergency-stop relay is open, or a power connector is loose.'
   : 'Драйвер {1} зафиксировал пропадание или сброс питания мотора при работающей плате: блок питания моторов выключен, разомкнуто реле аварийной остановки или ослаблен разъём питания.'
+  The dryer did not take the command.: 'Сушилка не приняла команду.'
+  The dryer is no longer reported by the printer.: 'Принтер больше не сообщает об этой сушилке.'
+  'The dryer is not answering. Set up ff-vds: {}': 'Сушилка не отвечает. Настройте ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.
@@ -5655,6 +5703,7 @@ translations:
   The loaded slot is not known yet: "Загруженный слот пока неизвестен"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : Загружена катушка {}, но файл нарезан для {}. Филамент с наполнителем печатается с меньшим потоком и требует закалённого сопла.
+  'The lowest strip you can pick: the one before you backed off.': 'Самая низкая полоска, которую можно выбрать: та, что перед подъёмом.'
   ? The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.
   : Макрос завершился ошибкой при выполнении. Обычно так бывает, когда макрос использует параметр, который слайсер не передал, или объект, которого нет у принтера.
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
@@ -5707,7 +5756,9 @@ translations:
   The print already moved to another toolhead: 'Печать уже перешла на другую печатающую головку'
   The print can no longer resume from here: 'Печать больше нельзя продолжить отсюда'
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
+  The print ended before the first strip. Nothing was changed.: Печать закончилась до первой полоски. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
+  The print is canceled and you judge the strips printed so far.: Печать будет отменена, и вы оцените уже напечатанные полоски.
   The print is canceled and you judge what has printed so far.: "Печать отменяется, а вы оцениваете то, что уже напечатано."
   The print is canceled and you pick the best band from what has printed so far.: Печать будет отменена, и вы выберете лучшую полосу из уже напечатанного.
   The print is no longer paused: 'Печать больше не на паузе'
@@ -5747,6 +5798,8 @@ translations:
   The printer finishes this measurement on its own.: 'Принтер завершит это измерение сам.'
   The printer halted this print and cannot resume it. Restart from the beginning?: Принтер остановил эту печать и не может её возобновить. Начать с начала?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность.'
+  The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: Принтер не подтвердил изменение. Используйте аварийную остановку, если сопло слишком низко.
+  The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: Принтер ещё не сообщил своё Смещение Z, поэтому помощник не знает, с чего начать. Попробуйте снова после подключения.
   The printer has not reported its axis limits yet.: 'Принтер ещё не сообщил пределы осей.'
   The printer has not reported its maximum velocity yet.: 'Принтер ещё не сообщил максимальную скорость.'
   The printer has not reported whether Auto-Replenish is on: 'Принтер не сообщил, включено ли автопополнение'
@@ -5825,6 +5878,7 @@ translations:
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "Остальные шаги не будут выполнены. Сначала принтер завершит текущую команду, нагреватели до тех пор останутся включены."
   The requested position is outside the printer's bounds: 'Запрошенная позиция находится за пределами рабочей области принтера'
+  The rest of the strips print at the start height.: Остальные полоски печатаются на стартовой высоте.
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "Результат потерян: Klipper перезапустился до сохранения. Запустите калибровку снова."
   The results say why.: "В результатах указана причина."
   The right RFID reader in this CFS unit may need service: Правому RFID-считывателю этого блока CFS может требоваться обслуживание
@@ -5939,6 +5993,7 @@ translations:
   The printer's status isn't known yet, so a print may be running.: 'Состояние принтера ещё неизвестно, возможно, идёт печать.'
   The probe was used before the printer was homed.: Зонд использован до парковки принтера.
   The queue prints this .3mf's default plate. Print this plate from here instead.: 'Очередь печатает стандартную пластину этого .3mf. Напечатайте эту пластину отсюда.'
+  The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: 'Плагин, управляющий этой сушилкой, остановлен. Уже идущий цикл продолжается на сушилке.'
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: 'Отключённые шаги подготовки нельзя применить к этому .3mf. Включите их снова, чтобы напечатать.'
   Filament Mapping at print start: 'Сопоставление филамента при запуске печати'
   Filament Mapping cannot rewrite this .3mf. Print it without remapping.: 'Сопоставление филамента не может переписать этот .3mf. Напечатайте его без переназначения.'
@@ -5948,6 +6003,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'Эта прошивка CFS не предоставляет слот для внешней катушки'
   This Happy Hare system does not support bypass mode: 'Эта система Happy Hare не поддерживает режим обхода'
   Needs a newer Moonraker to hold uploads.: "Нужен более новый Moonraker, чтобы задерживать загрузки."
+  This also stops the running cycle.: 'Это также остановит идущий цикл.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Применяется сразу. Предел экструзии Klipper изменится при следующем перезапуске."
   This button controls: Эта кнопка управляет
   This calibration cannot run on this printer.: "Эту калибровку нельзя запустить на этом принтере."
@@ -6008,6 +6064,8 @@ translations:
   This may take up to 30 seconds: Это может занять до 30 секунд
   Needs file analysis, which isn't running.: "Нужен анализ файлов, который не запущен."
   This nozzle size can't be changed here: "Размер этого сопла здесь изменить нельзя"
+  This one is best: Эта лучшая
+  'This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once.': 'Этот тест требует вашего присутствия. Оставайтесь у принтера и следите за каждой полоской во время печати: если какая-то пойдёт слишком низко, сразу поднимитесь.'
   This pass will: 'Этот проход'
   This plugin asks for no special permissions.: 'Этот плагин не запрашивает специальных разрешений.'
   This plugin lets HelixScreen control print start options like bed mesh and QGL.: 'Этот плагин позволяет HelixScreen управлять опциями начала печати, такими как сетка стола и QGL.'
@@ -6030,6 +6088,7 @@ translations:
   This printer has no such toolhead: "У этого принтера нет такой головки"
   This printer has no timezone, so its clock reads UTC. Pick yours.: "У этого принтера не задан часовой пояс, поэтому часы показывают UTC. Выберите свой."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'У этого принтера нет команды {}, поэтому Z-смещение нельзя сохранить.'
+  'This printer keeps the Z offset on its own: nothing to save.': 'Этот принтер сам хранит Смещение Z: сохранять нечего.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Этот принтер похож на {} (уверенность {}%), но настроен как {}. Неверный тип применяет неправильные параметры перед печатью и пресеты.
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
@@ -6037,6 +6096,7 @@ translations:
   "This printer's INDX macros are missing: {}": "В макросах INDX этого принтера отсутствует: {}"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Moonraker этого принтера отклонил его API-ключ. Проверьте ключ в Настройки > Соединение.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Moonraker этого принтера требует входа. Добавьте его API-ключ в Настройки > Соединение.'
+  This printer's Z limits leave no room for the test strips.: Пределы по Z у этого принтера не оставляют места для тестовых полосок.
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: 'Акселерометр этого принтера измеряет до {0:.0f} Hz, поэтому более быстрые пульсации не показаны.'
   This printer's firmware has its own power-loss recovery.: "Прошивка этого принтера имеет собственное восстановление после отключения питания."
   This printer's firmware offers updates by itself when one is available.: 'Прошивка этого принтера сама предлагает обновления, когда они появляются.'
@@ -6067,6 +6127,7 @@ translations:
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'
+  This strip did not print.: Эта полоска не напечаталась.
   This system does not support bypass mode: 'Эта система не поддерживает режим обхода'
   This theme: Эта тема
   'This tool has no number with a T command: assign it one first': 'У этого инструмента нет номера с командой T: сначала назначьте его'
@@ -6163,8 +6224,12 @@ translations:
   Toggle this tool's toolhead LED: "Переключить LED печатающей головки этого инструмента"
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
+  Too high: Слишком высоко
+  'Too high: lines not sticking': 'Слишком высоко: не липнет'
   Too humid: Слишком влажно
   Too little: "Слишком мало"
+  Too low: Слишком низко
+  'Too low: scraped, see-through': 'Слишком низко: процарапано, просвечивает'
   ? "Too many wrong PINs.\nTry again in {}"
   : "Слишком много неверных PIN.\nПовторите через {}"
   Too much: "Слишком много"
@@ -6245,6 +6310,8 @@ translations:
   Try again: 'Повторить'
   Try again in a moment.: 'Повторите попытку через минуту.'
   Try again. If it keeps happening, reseat the accelerometer cable.: Попробуйте снова. Если ошибка повторяется, переподключите кабель акселерометра.
+  Try higher: Попробовать выше
+  Try lower: Попробовать ниже
   Try the operation again. If it persists, check for mechanical issues.: Повторите операцию. Если проблема не исчезает, проверьте механические неисправности.
   Try the setting again, and restart the printer if it keeps failing.: 'Попробуйте применить настройку снова и перезапустите принтер, если ошибка повторяется.'
   Try {0} mm/s: 'Попробуйте {0} mm/s'
@@ -6272,6 +6339,8 @@ translations:
   Turn On Toolhead LED: "Включить LED печатающей головки"
   Turn it off in the slicer: "Отключите в слайсере"
   Turn it on: 'Включить'
+  Turn off: 'Выключить'
+  'Turn off Keep dry?': 'Выключить «Поддерживать сухость»?'
   Turn off arc fitting in the slicer and slice the file again.: Отключите аппроксимацию дугами в слайсере и заново нарежьте файл.
   Turn off arc fitting in the slicer, then slice the file again.: 'Выключите аппроксимацию дугами в слайсере, затем нарежьте файл заново.'
   Turn off bed check: 'Отключить проверку стола'
@@ -6279,6 +6348,7 @@ translations:
   Turn off detection: Отключить обнаружение
   Turn off flow calibration for this print, or use a larger nozzle.: 'Выключите калибровку потока для этой печати или используйте сопло побольше.'
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
@@ -6287,6 +6357,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: "Выключите принтер, подождите десять секунд и снова включите его."
   Turn the printer's lights on or off: Включить или выключить подсветку
   Turn the screws, then probe again until the bed is level: 'Поверните винты и измеряйте снова, пока стол не станет ровным'
+  Two Tools on One Toolhead: 'Два инструмента на одной печатающей головке'
   Two belt paths: Два пути ремней
   Two configuration sections define the same command.: 'Две секции конфигурации определяют одну и ту же команду.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper.
@@ -6654,6 +6725,7 @@ translations:
   'Yes': Да
   You are needed for the first {} min: Вы нужны первые {} мин
   You are needed for the first {} min, then it runs on its own: Вы нужны первые {} мин, дальше всё идёт само
+  'You backed off while this strip printed: it is the too-low one. Pick from the strips before it.': 'Вы поднялись во время печати этой полоски: это слишком низкая. Выберите из полосок перед ней.'
   You can skip this and calibrate later in Settings.: Вы можете пропустить это и откалибровать позже в настройках.
   You have unsaved changes. Discard them?: У вас есть несохранённые изменения. Отменить их?
   You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: 'Вы щипаете каждый передний ремень, и акселерометр слышит его тон. Согласованные ремни звучат на одной высоте.'
@@ -6666,6 +6738,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: 'Ваши файлы'
+  Your first layer today: Ваш первый слой сегодня
   Your icons: 'Ваши иконки'
   Your print keeps running.: 'Печать продолжается.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга.'
@@ -6707,6 +6780,7 @@ translations:
   Z offset by material: "Z-Offset по материалу"
   "Z offset found": "Смещение Z найдено"
   Z offset not set: 'Смещение Z не задано'
+  Z offset now: Смещение Z сейчас
   Z probes for bed leveling and mesh generation: Z-зонды для выравнивания стола и создания сетки
   Z tilt: Наклон Z
   Z {:.2f} mm: Z {:.2f} мм
@@ -6960,6 +7034,7 @@ translations:
   waiting for the printer: "ожидание принтера"
   was {:.0f}%: 'было {:.0f}%'
   was {}: "было {}"
+  watch each strip, then judge: следите за каждой полоской, затем оцените
   what you turned: "сколько повернули"
   within one bin: "в пределах одного бина"
   wpa_supplicant is not running. WiFi features unavailable.: wpa_supplicant не запущен. Функции WiFi недоступны.
@@ -7003,6 +7078,8 @@ translations:
   '{} accelerometers': 'Акселерометров: {}'
   '{} and {}': '{} и {}'
   '{} and {} are both mapped here': '{} и {} оба назначены сюда'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} и {} печатали бы одной и той же печатающей головкой. Этот принтер даёт каждой печатающей головке один номер инструмента, поэтому один из них печатал бы не той печатающей головкой, что показана. Выберите другую печатающую головку для одного из них в разделе «Сопоставление филамента».'
   '{} at {:.1f} mm': "{} на {:.1f} мм"
   '{} auto-feed setting not applied': '{}: настройка автоподачи не применена'
   '{} available': Доступна версия {}
@@ -7179,6 +7256,7 @@ translations:
   '{} steps · about {} min': 'Шагов: {} · около {} мин'
   '{} steps · {} min': 'Шагов: {} · {} мин'
   '{} stopped': "{}: остановлено"
+  '{} is no longer connected. A cycle already running continues on the dryer.': '{} больше не подключен. Уже идущий цикл продолжается на сушилке.'
   '{} target set to {}°C': Целевая температура {} — {}°C
   '{} temperature reading failed': '{}: ошибка датчика температуры'
   '{} things left to confirm': 'Осталось подтвердить пунктов: {}'

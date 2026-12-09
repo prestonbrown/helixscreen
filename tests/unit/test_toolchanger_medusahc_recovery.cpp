@@ -19,6 +19,7 @@
 #include "core/update_queue.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "toolchanger_addon.h"
 
 #include <optional>

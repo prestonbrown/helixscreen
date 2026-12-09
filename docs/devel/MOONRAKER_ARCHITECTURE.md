@@ -251,6 +251,16 @@ two minutes pass (`include/moonraker_client.h#KlippyStatePoll`). `startup` and M
 recovery dialog like any other state change, and an answer from before the socket last closed is
 dropped by the Klippy epoch.
 
+**A discovery pass ends in a result or is started again.** Every step of a pass sends the next
+request or ends the pass (subscribed, deferred by the Klippy gate, failed, socket closed), and the
+pass records which request it is waiting on. A pass that has waited on one request past the request
+timeout plus two health ticks lost a reply or a step that never continued, and without its subscribe
+the screen shows nothing live, so the health tick logs the request it waited on and starts the pass
+again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#restart_if_stalled`,
+prestonbrown/helixscreen#2273). Each restart doubles the wait before the next, and a pass still
+stuck after three fails as `DISCOVERY_FAILED`; a pass started from outside (connect,
+`notify_klippy_*`, the wizard) begins the count again.
+
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
 `printer.info` answer to verify a restart instead of trusting that Moonraker accepted it:
 `firmware_restart`, then a poll for `ready`, escalating once to the platform's

@@ -159,6 +159,7 @@ bool join_saved_network() {
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     if (!s_net_events || !s_netif || esp_wifi_init(&init) != ESP_OK)
         return false;
+    helix::wifi_backend_esp_keep_driver_config_in_ram();
     esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &on_net_event, nullptr);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_net_event, nullptr);
     wifi_config_t config = {};

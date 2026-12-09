@@ -302,9 +302,13 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
      * @brief The runout recovery Purge button's gcode.
      *
      * Over the bin with the stock purge when the printer has both, else a bare
-     * extruder move in place. Never homes: a runout is a paused job.
+     * extruder move in place. Never homes: a runout is a paused job. The
+     * in-place move runs at 10 mm/s, lowered until a @p filament_diameter_mm
+     * strand flows no more than @p max_flow_mm3_s (0 = unknown, no change).
      */
-    [[nodiscard]] static std::string runout_purge_gcode(const BinPurgeMacros& macros);
+    [[nodiscard]] static std::string runout_purge_gcode(const BinPurgeMacros& macros,
+                                                        float max_flow_mm3_s = 0.0f,
+                                                        float filament_diameter_mm = 1.75f);
 
     /// What the runout recovery dialog offers, from the state it is built in.
     struct RunoutRecoveryInputs {
@@ -839,7 +843,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     void parse_head_sensor(bool detected);
     // Belt-and-suspenders head-loaded derivation from GET_ZCOLOR's "Extruder:"
     // summary, for native Z-Mod where the head switch sensor may not stream
-    // under the stock filament_*_sensor sections (BUG-B, #1065). Asserts loaded
+    // under the stock filament_*_sensor sections (#1065). Asserts loaded
     // on "Extruder: N" and clears on "Extruder: None" ONLY when physical presence
     // corroborates an empty head — never strands seated filament on a firmware
     // that drops the extruder pointer post-runout (C1/#995) nor clobbers a real
@@ -1702,7 +1706,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     std::mutex zcolor_buffer_mutex_;
     std::vector<std::string> zcolor_response_buffer_;
     // Diagnostic counter — incremented on every schedule_zcolor_query() call.
-    // Exposed via Ad5xIfsTestAccess so the listener-feedback regression test
+    // Exposed via Ad5xIfsTestAccess so the listener-feedback test
     // can assert that buffered response lines never re-arm a query.
     std::atomic<uint32_t> zcolor_schedule_count_{0};
     // Diagnostic counter — incremented only when a debounce worker is actually

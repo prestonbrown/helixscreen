@@ -15,6 +15,8 @@
 #include "ui_filament_path_internal.h"
 #include "ui_filament_path_plan.h"
 #include "ui_fonts.h"
+#include "ui_settings_toolhead.h"
+#include "ui_utils.h"
 
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
@@ -112,6 +114,7 @@ static void load_theme_sizes(FilamentPathData* data) {
     theme.tool_tag_h = tag.height;
     theme.tool_tag_w = helix::ui::tool_badge_width(tag, "T00");
     theme.tool_tag_inset = tag.inset;
+    theme.tool_tag_step = helix::ui::tool_badge_row_step(tag);
 
     // Get responsive font from globals.xml (font_small → responsive variant)
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
@@ -256,6 +259,26 @@ static void filament_path_draw_cb(lv_event_t* e) {
     redraw_lane_badges(layer, data);
 }
 
+// What a point on a parallel-topology canvas lands on: a head, a lane, or nothing.
+static helix::ui::ParallelTap parallel_tap_for(lv_obj_t* obj, FilamentPathData* data,
+                                               lv_point_t point) {
+    const BaseGeometry g = compute_base_geometry(obj, data);
+    const ParallelRows rows = parallel_rows(*data, g);
+    const helix::ui::GlyphBounds glyph = toolhead_glyph_bounds(
+        path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx, rows.toolhead_y, rows.tool_scale);
+    int32_t head_x[FilamentPathData::kMaxSlots] = {};
+    for (int i = 0; i < g.slot_count && i < FilamentPathData::kMaxSlots; ++i)
+        head_x[i] = parallel_head_x(*data, g, rows, i);
+    helix::ui::ParallelTapLayout layout;
+    layout.slot_x = g.slot_x;
+    layout.head_x = head_x;
+    layout.slot_count = g.slot_count;
+    layout.sensor_y = rows.sensor_y;
+    layout.lane_half_width = LV_MAX(20, rows.tool_scale * 3);
+    layout.head = {glyph.left, glyph.top, glyph.right, glyph.bottom};
+    return helix::ui::parallel_tap_at(point, layout);
+}
+
 static void filament_path_click_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     FilamentPathData* data = get_data(obj);
@@ -275,22 +298,7 @@ static void filament_path_click_cb(lv_event_t* e) {
     // For PARALLEL topology (tool changers), accept clicks on toolheads AND the
     // filament line/spool area (top half of canvas, above the sensor dots)
     if (data->topology == static_cast<int>(helix::PathTopology::PARALLEL) && data->slot_callback) {
-        const BaseGeometry g = compute_base_geometry(obj, data);
-        const ParallelRows rows = parallel_rows(*data, g);
-        const helix::ui::GlyphBounds glyph =
-            toolhead_glyph_bounds(path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx,
-                                  rows.toolhead_y, rows.tool_scale);
-        int32_t head_x[FilamentPathData::kMaxSlots] = {};
-        for (int i = 0; i < g.slot_count && i < FilamentPathData::kMaxSlots; ++i)
-            head_x[i] = parallel_head_x(*data, g, rows, i);
-        helix::ui::ParallelTapLayout layout;
-        layout.slot_x = g.slot_x;
-        layout.head_x = head_x;
-        layout.slot_count = g.slot_count;
-        layout.sensor_y = rows.sensor_y;
-        layout.lane_half_width = LV_MAX(20, rows.tool_scale * 3);
-        layout.head = {glyph.left, glyph.top, glyph.right, glyph.bottom};
-        const helix::ui::ParallelTap tap = helix::ui::parallel_tap_at(point, layout);
+        const helix::ui::ParallelTap tap = parallel_tap_for(obj, data, point);
         if (tap.target == helix::ui::ParallelTapTarget::Toolhead) {
             spdlog::debug("[FilamentPath] Toolhead {} clicked (parallel topology)", tap.slot);
             if (data->toolhead_callback) {
@@ -394,6 +402,62 @@ static void filament_path_click_cb(lv_event_t* e) {
     }
 }
 
+// A hold on a head opens that head's Colors row. A tool changer's heads each stand in their own
+// column (the extruder of the lane it feeds); any other path has the one head, the active
+// tool's. A hold that opens the colors is not also a tap on the head.
+static void filament_path_long_press_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    FilamentPathData* data = get_data(obj);
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!data || !indev)
+        return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
+
+    std::string extruder;
+    bool on_head = false;
+    if (data->topology == static_cast<int>(helix::PathTopology::PARALLEL)) {
+        const helix::ui::ParallelTap tap = parallel_tap_for(obj, data, point);
+        if (tap.target == helix::ui::ParallelTapTarget::Toolhead && tap.slot >= 0 &&
+            tap.slot < FilamentPathData::kMaxSlots) {
+            // A head whose extruder is unknown is not the active tool's.
+            extruder = data->head_extruder[tap.slot];
+            on_head = !extruder.empty();
+        }
+    } else if (data->topology == static_cast<int>(helix::PathTopology::MIXED)) {
+        // Each direct lane has a head of its own; the hub lanes share one, the active tool's.
+        const BaseGeometry g = compute_base_geometry(obj, data);
+        const MixedFrame f = compute_mixed_frame(*data, g);
+        const int32_t inlet = path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx;
+        const helix::ToolheadStyle style =
+            helix::SettingsManager::instance().get_effective_toolhead_style();
+        const auto on = [&](int32_t head_x) {
+            return helix::ui::toolhead_hit(style, point, head_x + inlet, f.toolhead_y, f.tool_scale,
+                                           helix::ui::kToolheadTapMarginPx);
+        };
+        const int slots = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
+        for (int i = 0; i < slots && !on_head; ++i) {
+            if (!data->slot_is_hub_routed[i] && on(f.head_x[i])) {
+                // A head whose extruder is unknown is not the active tool's.
+                extruder = data->head_extruder[i];
+                on_head = !extruder.empty();
+                break;
+            }
+        }
+        if (!on_head && f.hub_count > 0 && on(f.shared_head_x))
+            on_head = true;
+    } else {
+        lv_area_t head, coords;
+        lv_obj_get_coords(obj, &coords);
+        on_head =
+            ui_filament_path_canvas_get_toolhead_box(obj, &head) &&
+            helix::ui::recorded_box_hit(point, head, {coords.x1, coords.y1}, {coords.x1, coords.y1},
+                                        helix::ui::kToolheadTapMarginPx);
+    }
+    if (on_head && helix::settings::open_head_colors(extruder))
+        helix::ui::end_press(e);
+}
+
 static void filament_path_delete_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     if (FilamentPathData* registered = s_registry.get(obj)) {
@@ -433,6 +497,7 @@ static lv_obj_t* create_widget(lv_obj_t* parent) {
 
     lv_obj_add_event_cb(obj, filament_path_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, filament_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, filament_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_add_event_cb(obj, filament_path_delete_cb, LV_EVENT_DELETE, nullptr);
     lv_obj_add_event_cb(obj, layered_size_changed_cb, LV_EVENT_SIZE_CHANGED, nullptr);
 
@@ -970,6 +1035,10 @@ void ui_filament_path_canvas_set_lane_entry_rise(lv_obj_t* obj, int slot, int32_
     rise = std::max<int32_t>(0, rise);
     if (data->lane_entry_rise[slot] != rise) {
         data->lane_entry_rise[slot] = rise;
+        // A lane rising past the canvas's overhang widens it (layered_overhang()).
+        lv_obj_refresh_ext_draw_size(obj);
+        if (lv_obj_t* parent = lv_obj_get_parent(obj))
+            lv_obj_refresh_ext_draw_size(parent);
         layered_mark_dirty(obj);
     }
 }

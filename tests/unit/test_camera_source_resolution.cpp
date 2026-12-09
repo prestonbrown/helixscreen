@@ -10,6 +10,7 @@
  */
 
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #include "hv/json.hpp"
 

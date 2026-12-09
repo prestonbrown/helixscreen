@@ -260,8 +260,6 @@ class PaNonlinearOverlay : public OverlayBase {
     void on_pending_stop_failed();
     /// Judge a tower printed up to @p top_mm: the heights start inside it.
     void open_judgement(float top_mm);
-    void raise(int attempts_left);
-    static constexpr int kRaiseAttempts = 60;
 
     /// Move the judged height by @p step_tenths of a millimeter.
     void adjust_height(int step_tenths);

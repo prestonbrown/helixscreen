@@ -7,6 +7,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "print_control_buttons.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system_settings_manager.h"
 

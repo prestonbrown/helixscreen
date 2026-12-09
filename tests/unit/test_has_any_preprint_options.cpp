@@ -31,7 +31,11 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_timelapse_api.h"
 #include "pre_print_option.h"
+#include "printer_capabilities_state.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

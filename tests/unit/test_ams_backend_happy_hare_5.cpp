@@ -1014,15 +1014,16 @@ TEST_CASE("A drying_state-only frame reaches the UI", "[ams][happy_hare][dry_gat
     helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
     AmsBackendHappyHareTestHelper& helper = *helper_reg;
     helper.initialize_test_gates(4);
-    int state_events = 0;
-    helper.set_event_callback([&](const std::string& name, const std::string&) {
-        state_events += name == helix::AmsBackend::EVENT_STATE_CHANGED ? 1 : 0;
+    // Shared, not a local: the backend keeps the callback past the body, into teardown.
+    auto state_events = std::make_shared<int>(0);
+    helper.set_event_callback([state_events](const std::string& name, const std::string&) {
+        *state_events += name == helix::AmsBackend::EVENT_STATE_CHANGED ? 1 : 0;
     });
 
     helper.feed_mmu_status({{"drying_state", nlohmann::json::array({"", "active", "", ""})}});
 
     // EVENT_STATE_CHANGED is what makes AmsState resync every slot's subjects.
-    CHECK(state_events == 1);
+    CHECK(*state_events == 1);
     CHECK(helper.get_system_info().get_slot_global(1)->drying_state == ZoneDryingState::Active);
 }
 

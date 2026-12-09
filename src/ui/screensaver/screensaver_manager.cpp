@@ -17,6 +17,7 @@
 #include "screensaver_bounce.h"
 #include "screensaver_build_depth.h"
 #include "screensaver_clock_saver.h"
+#include "screensaver_eyes.h"
 #include "screensaver_fireflies.h"
 #include "screensaver_fireworks.h"
 #include "screensaver_flip_clock.h"
@@ -70,6 +71,7 @@ ScreensaverManager::ScreensaverManager()
     screensavers_.push_back(std::make_unique<helix::ui::HighFlyScreensaver>());
     screensavers_.push_back(std::make_unique<helix::ui::NixieClockScreensaver>());
     screensavers_.push_back(std::make_unique<helix::ui::AnalogClockScreensaver>());
+    screensavers_.push_back(std::make_unique<helix::ui::EyesScreensaver>());
     for (auto& saver : screensavers_) {
         if (helix::ui::ClockInputSink* sink = saver->clock_input_sink()) {
             sink->set_input_source([this] { return clock_input(); });

@@ -23,6 +23,7 @@
 #include "moonraker_client_mock.h"
 #include "motor_ripple_store.h"
 #include "print_start_inputs.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 
 #include <memory>

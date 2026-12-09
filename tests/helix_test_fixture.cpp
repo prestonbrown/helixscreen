@@ -34,6 +34,7 @@
 #include "filament_database.h"
 #include "filament_slot_override_store.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "hv/hlog.h"
 #include "lane_source_store.h"
 #include "led/led_controller.h"
 #include "logging_init.h"
@@ -45,6 +46,7 @@
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
 #include "printer_image_manager.h"
+#include "printer_print_state.h"
 #include "region_defaults.h"
 #include "rpc_error_correlation.h"
 #include "runtime_config.h"
@@ -60,13 +62,13 @@
 #include "system/crash_error_log_sink.h"
 #include "system_settings_manager.h"
 #include "target_tool.h"
-#include "temperature_sensor_manager.h"
 #include "test_helpers/ams_state_test_access.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/emergency_stop_test_access.h"
 #include "test_helpers/filament_sensor_manager_test_access.h"
 #include "test_helpers/layout_manager_test_access.h"
 #include "test_helpers/navigation_manager_test_access.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/print_control_buttons_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/test_sandbox.h"
@@ -129,6 +131,21 @@ struct ForceDummyVideoDriver {
     }
 };
 const ForceDummyVideoDriver g_force_dummy_video_driver;
+
+// Create libhv's default logger before main(), while this is the only thread.
+// libhv creates it lazily, with no lock, on its first log call
+// (hv_default_logger() in lib/libhv/base/hlog.c), and every hloop_new() logs.
+// A fixture that starts a libhv server (whose loop thread builds an event loop)
+// and then an event loop of its own on the main thread, as the first libhv user
+// in the process, sends both threads into that first call at once: both may
+// create a logger, and both run logger_create()'s timezone setup (tzset(),
+// gmtime()'s shared buffer, the static gmtoff) together (ThreadSanitizer, #2177). The app creates
+// it in logging::init_early().
+struct CreateLibhvLogger {
+    CreateLibhvLogger() : logger(hv_default_logger()) {}
+    logger_t* logger;
+};
+const CreateLibhvLogger g_create_libhv_logger;
 
 namespace fs = std::filesystem;
 
@@ -226,6 +243,10 @@ void restore_default_logger() {
 
 namespace helix::test {
 
+logger_s* libhv_logger_created_before_main() {
+    return g_create_libhv_logger.logger;
+}
+
 const std::string& config_sandbox_dir() {
     return g_config_sandbox.dir;
 }
@@ -258,6 +279,7 @@ void reset_config_singleton() {
     helix::ConfigTestAccess::data(*cfg) = nlohmann::json::object();
     helix::ConfigTestAccess::active_printer_id(*cfg).clear();
     helix::ConfigTestAccess::read_only_mode(*cfg) = false;
+    cfg->set_writes_shared_backups(true);
 
     // Drop any file a previous test's save() left behind, so a test that
     // re-init()s the singleton at this path sees a fresh install.
@@ -691,6 +713,10 @@ void HelixTestFixture::reset_all(bool case_start) {
     // real toast widgets, a notification row one test raised would read back in
     // the next, and a hook capturing a finished test's locals would still run.
     ToastManager::instance().deinit_subjects();
+    // The deinit hands the toast stack to a deferred delete, and no LVGL tick
+    // runs before the next case: left parked, its hidden toasts' close buttons
+    // are the first a lookup on the top layer finds.
+    helix::test::run_pending_object_deletes();
     helix::ui::clear_test_hooks();
     helix::PendingStartupWarnings::instance().clear();
     NotificationHistory::instance().clear();
@@ -936,21 +962,26 @@ void HelixTestFixture::reset_all(bool case_start) {
     // Config::df() regardless of which printer a prior test left active.
     helix::PanelWidgetManager::instance().clear_all_panel_configs();
 
-    // TemperatureSensorManager is a process singleton whose sensor list has no
-    // lifetime hook: only another discover() or deinit_subjects() clears it, and
-    // no fixture calls either. A widget built against an empty config
-    // auto-selects get_sensors_sorted().front(), so one sensor left behind makes
-    // a thermistor tile render a live reading and display name where a clean
-    // process renders its placeholders — wider content in the same tile, which
-    // is enough to clip the tightest layout the content-fits sweep measures.
+    // The sensor managers are process singletons whose sensor lists have no
+    // lifetime hook: a case that runs the discovery sequence fills every one of
+    // them with its printer's sensors, and only a printer switch forgets them.
+    // Left behind, they speak for the next case's printer. One temperature
+    // sensor makes a thermistor tile auto-select it and render a live reading
+    // and display name where a clean process renders its placeholders, wider
+    // content that clips the tightest layout the content-fits sweep measures.
+    // A scanning probe prices every bed mesh at the one minute a scan takes.
     //
-    // discover({}) and not TemperatureSensorManagerTestAccess::reset(): reset()
-    // also calls deinit_subjects(), which frees observer nodes on the temp
-    // subjects. Running that for EVERY fixture walks into the same
-    // observer-lifetime trap that keeps PrinterStateTestAccess::reset() out of
-    // this function. discover({}) clears the sensor list and touches no subject.
-    helix::sensors::TemperatureSensorManager::instance().discover({});
-    // discover() publishes through the UpdateQueue; nothing may stay queued past the fixture.
+    // forget_printer() and not a TestAccess reset(): reset() also calls
+    // deinit_subjects(), which frees observer nodes on the managers' subjects.
+    // Running that for EVERY fixture walks into the same observer-lifetime trap
+    // that keeps PrinterStateTestAccess::reset() out of this function.
+    // forget_printer() clears the sensor lists and never deinitializes the
+    // managers' own subjects. SensorState's list comes from Moonraker's
+    // server.sensors, not discovery, so its forget_printer() keeps it.
+    for (auto* manager : helix::sensors::sensor_managers()) {
+        manager->forget_printer();
+    }
+    // forget_printer() publishes through the UpdateQueue; nothing may stay queued past the fixture.
     helix::ui::UpdateQueue::instance().drain();
 
     // FilamentSensorManager's sensor list has the same lack of a lifetime hook,

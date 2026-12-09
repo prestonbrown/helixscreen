@@ -901,8 +901,7 @@ TEST_CASE_METHOD(HhHelperWithClient, "Happy Hare empty form_tip_macro shows no t
 
 TEST_CASE_METHOD(HhFourGates, "Happy Hare drying cycle reports its time left from end_time",
                  "[ams][happy_hare][dryer][drying_cycle]") {
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.test_parse_mmu_state({{"drying_state", {{"active", false}}}});
     const auto feed = [&](const nlohmann::json& mmu, double eventtime) {
         helper.feed_mmu_status_at(mmu, eventtime);
@@ -972,8 +971,7 @@ int heater_queries(const std::vector<std::string>& gcodes) {
 TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle started at the console shows its own time",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     // The report and the frame that shows the gates drying arrive in either order.
     if (GENERATE(true, false)) {
         helper.test_parse_mmu_state(kAllGatesDrying);
@@ -1006,8 +1004,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle started at the console shows its
 TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described shows no time and is asked once",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     // HelixScreen's own earlier cycle, finished at the printer an hour later.
     REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
     helper.test_parse_mmu_state(kAllGatesDrying);
@@ -1049,8 +1046,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described shows no time 
 TEST_CASE_METHOD(HhFourGates, "Happy Hare end-of-cycle line ends the cycle at once",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.test_parse_mmu_state(kAllGatesDrying);
     helper.feed_console(kConsoleDryStart);
     REQUIRE(helper.get_dryer_info(0).remaining_min == 299);
@@ -1071,10 +1067,10 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare end-of-cycle line ends the cycle at on
 TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described is not asked about mid-print",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
-    bool printing = true;
-    HappyHareTestAccess::job_running_fn(helper) = [&printing] { return printing; };
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
+    // Shared, not a local: the fixture's teardown drain may still ask whether a job runs.
+    auto printing = std::make_shared<bool>(true);
+    HappyHareTestAccess::job_running_fn(helper) = [printing] { return *printing; };
     helper.test_parse_mmu_state(kAllGatesDrying);
     for (int i = 0; i < 3; ++i) {
         wall += 5;
@@ -1083,7 +1079,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described is not asked a
     }
     CHECK(heater_queries(helper.captured_gcodes) == 0);
 
-    printing = false;
+    *printing = false;
     wall += 5;
     helper.test_parse_mmu_state({{"action", "Idle"}});
     helix::ui::UpdateQueue::instance().drain();
@@ -1093,8 +1089,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare cycle nothing described is not asked a
 TEST_CASE_METHOD(HhFourGates, "Happy Hare that publishes drying is never asked for a report",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.test_parse_mmu_state(
         {{"drying_state", {"active", "active", "active", "active"}}, {"drying", {nullptr}}});
     wall += 5;
@@ -1106,8 +1101,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare that publishes drying is never asked f
 TEST_CASE_METHOD(HhFourGates, "Happy Hare report missing a value keeps HelixScreen's own",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
     helper.test_parse_mmu_state(kAllGatesDrying);
     // Per-gate heaters with one gate waiting: Happy Hare names no length and no end.
@@ -1129,8 +1123,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare report missing a value keeps HelixScre
 TEST_CASE_METHOD(HhFourGates, "Happy Hare report with only its opening line describes nothing",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.test_parse_mmu_state(kAllGatesDrying);
     helper.feed_console("// MMU is in filament drying cycle:\n"
                         "// Drying filaments in gates: 0,1,2,3");
@@ -1143,8 +1136,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare report with only its opening line desc
 TEST_CASE_METHOD(HhFourGates, "Happy Hare query that fails to send is tried once more",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.fail_gcode = "MMU_HEATER";
     helper.test_parse_mmu_state(kAllGatesDrying);
     for (int i = 0; i < 4; ++i) {
@@ -1158,8 +1150,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare query that fails to send is tried once
 TEST_CASE_METHOD(HhFourGates, "HelixScreen's own restart survives the old cycle's end",
                  "[ams][happy_hare][dryer][drying_report]") {
     HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
     helper.test_parse_mmu_state(kAllGatesDrying);
 
@@ -1183,11 +1174,10 @@ TEST_CASE_METHOD(HhFourGates, "HelixScreen's own restart survives the old cycle'
 namespace {
 /// Two four-gate units, each with its own heater, both drying a cycle started elsewhere.
 struct HhTwoUnitsDrying : HhHelper {
-    std::time_t wall = 1'000'000;
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     HhTwoUnitsDrying() {
         helper.initialize_test_gates_multi({4, 4});
         HappyHareTestAccess::dryer_info(helper).supported = true;
-        helper.test_set_clock([this] { return wall; });
         helper.test_parse_mmu_state(
             {{"drying_state",
               {"active", "active", "active", "active", "active", "active", "active", "active"}}});
@@ -1239,8 +1229,7 @@ TEST_CASE_METHOD(HhTwoUnitsDrying, "Happy Hare end line on two drying units asks
 TEST_CASE_METHOD(HhFourGatesWithClient, "Happy Hare drying report arrives through the console",
                  "[ams][happy_hare][dryer][drying_report]") {
     connect_with_fixture(helper, client, happy_hare_fixture_at("4.2.0"));
-    std::time_t wall = 1'000'000;
-    helper.test_set_clock([&wall] { return wall; });
+    std::time_t& wall = helper.test_wall_clock(1'000'000);
     helper.test_parse_mmu_state(kAllGatesDrying);
 
     REQUIRE(client.fire_notification("notify_gcode_response",

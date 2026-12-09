@@ -14,6 +14,23 @@ namespace helix {
 /// getifaddrs() scan. Result cached per distinct host string.
 bool is_moonraker_on_same_host(std::string_view host);
 
+/// True when @p host is this machine's own host name or an address on one of its
+/// interfaces; loopback names are not counted. Checked live and never cached: until
+/// the network comes up the LAN address is on no interface, and a cached "no" would
+/// outlive that.
+[[nodiscard]] bool names_this_machine(std::string_view host);
+
+/// The host to connect to for a Moonraker saved as @p saved_host, where
+/// @p names_this_machine is names_this_machine(@p saved_host) and @p listeners are
+/// the addresses listening on its port, as "0.0.0.0:7125" or "[::]:7125". This
+/// machine saved under a LAN address or its host name is reached at "127.0.0.1", so
+/// the connection outlives a drop of that LAN link, unless the port's listeners are
+/// all bound where an IPv4 loopback connection cannot reach them. No listener at all
+/// means a Moonraker still starting on its default wildcard. Otherwise @p saved_host.
+[[nodiscard]] std::string moonraker_connect_host(const std::string& saved_host,
+                                                 bool names_this_machine,
+                                                 const std::vector<std::string>& listeners);
+
 /// This machine's host name from gethostname(); "" where there is none (ESP32).
 [[nodiscard]] std::string local_hostname();
 

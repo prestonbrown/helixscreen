@@ -20,6 +20,7 @@
 #include "lvgl.h"
 #include "panel_widget_registry.h"
 #include "print_control_buttons.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "widget_subjects.h"
 

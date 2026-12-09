@@ -94,7 +94,7 @@ function runningVersionField(kind: string): string {
 const FILTER_FIELD: Record<FilterKey, (kind: string) => string> = {
   platform: () => "app_platform",
   version: runningVersionField,
-  // Only session and hardware_profile report the detected printer model.
+  // Session, hardware_profile and the usage kinds report the detected printer model.
   model: () => "printer_model",
   board: () => "app_board",
 };
@@ -150,6 +150,7 @@ export const BLOCK_KINDS = {
   crashes: ["crash"],
   errors: ["error_encountered"],
   prints: ["print_outcome"],
+  wizard: ["wizard_run"],
   updates: ["update_failed", "update_success"],
   performance: ["performance_snapshot", "memory_snapshot"],
 } as const satisfies Record<string, readonly string[]>;
@@ -348,6 +349,8 @@ export const ENDPOINT_DELTA_KINDS = {
   engagement: PANEL_EVENT_KINDS,
   ux: ["panel_usage"],
   features: PANEL_EVENT_KINDS,
+  usage: PANEL_EVENT_KINDS,
+  friction: ["panel_usage", "disabled_tap", "touch_miss", "overlay_visit", "modal_open", "alert_outcome", "camera_stream"],
   reliability: ["connection_stability"],
   stability: ["connection_stability"],
 } as const satisfies Record<string, readonly string[]>;
@@ -788,37 +791,35 @@ export function engagementQueries(days: number, filters?: FilterParams): string[
   return [
     // 0: Panel time (exclude "home")
     `SELECT panel_name as panel, ${wSum("time_sec", DELTA_WEIGHT)} as total_time_sec FROM (${panels}) WHERE ${shownPanel} GROUP BY panel ORDER BY total_time_sec DESC`,
-    // 1: Panel visits (exclude "home")
-    `SELECT panel_name as panel, ${wSum("visits", DELTA_WEIGHT)} as total_visits FROM (${panels}) WHERE ${shownPanel} GROUP BY panel ORDER BY total_visits DESC`,
-    // 2: Session duration trend: per-boot average of the time each boot reported that day
+    // 1: Session duration trend: per-boot average of the time each boot reported that day
     `SELECT
       toDate(${WRITTEN_AT}) as date,
       ${perBootAvg("session_duration_sec")} as avg_session_sec
     FROM (${snapshots})
     GROUP BY date
     ORDER BY date`,
-    // 3: Theme distribution (deduplicated by device_id)
+    // 2: Theme distribution (deduplicated by device_id)
     settingsDistribution("theme_name"),
-    // 4: Locale distribution (deduplicated by device_id)
+    // 3: Locale distribution (deduplicated by device_id)
     settingsDistribution("locale"),
-    // 5: Brightness quantiles
+    // 4: Brightness quantiles
     `SELECT
       quantileExactWeighted(0.25)(${brightness}, _sample_interval) as p25,
       quantileExactWeighted(0.5)(${brightness}, _sample_interval) as p50,
       quantileExactWeighted(0.75)(${brightness}, _sample_interval) as p75
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_snapshot'${settingsF}`,
-    // 6: Dark vs Light mode distribution (deduplicated by device_id)
+    // 5: Dark vs Light mode distribution (deduplicated by device_id)
     settingsDistribution("theme"),
-    // 7: Widget placement (unique per device)
+    // 6: Widget placement (unique per device)
     `SELECT ${widgetPlacement("widget_id")} as widget, count(DISTINCT ${widgetPlacement("device_id")}) as devices FROM ${dataset} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'widget_placement' AND ${widgetPlacement("widget_id")} != ''${filterFor("widget_placement", filters)} GROUP BY widget ORDER BY devices DESC`,
-    // 8: Widget interactions
+    // 7: Widget interactions
     `SELECT widget_id as widget, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as interactions FROM (${deltaSource("widget_interaction", ["widget_id"], days, filters)}) WHERE widget_id != '' GROUP BY widget ORDER BY interactions DESC`,
-    // 9: Overlay visits
+    // 8: Overlay visits
     `SELECT overlay_name as overlay, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as total_visits FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' GROUP BY overlay ORDER BY total_visits DESC`,
-    // 10: Avg session duration over the whole window
+    // 9: Avg session duration over the whole window
     `SELECT ${perBootAvg("session_duration_sec")} as avg_session_sec FROM (${snapshots})`,
-    // 11: Devices on a delta-era client
+    // 10: Devices on a delta-era client
     deltaEraDevices(ENDPOINT_DELTA_KINDS.engagement, days, filters),
   ];
 }
@@ -1040,6 +1041,135 @@ export function featuresQueries(days: number, filters?: FilterParams): string[] 
   ];
 }
 
+/** The fields the Usage page can split feature reach by. */
+export const USAGE_SPLITS = { platform: "app_platform", model: "printer_model" } as const;
+export type UsageSplit = keyof typeof USAGE_SPLITS;
+
+/** Rows written in the range ("current") or in the same length of time before it ("previous"). */
+const period = (days: number, which: "current" | "previous") =>
+  `${WRITTEN_AT} ${which === "current" ? ">=" : "<"} NOW() - INTERVAL '${days}' DAY`;
+
+/**
+ * One row per device on a client that counts feature actions, with the version (and split
+ * value) it ran last in the period. Such a client reports awake time per panel, so any panel
+ * row with active_sec marks one; a device that never woke the display in the period is not
+ * eligible. Analytics Engine refuses a subquery inside a subquery, so the count per version
+ * happens in the worker (`usage.ts#eligibleRows`), not in an outer SELECT.
+ */
+function eligibleDevices(days: number, which: "current" | "previous", filters?: FilterParams, split?: UsageSplit): string {
+  const col = split ? USAGE_SPLITS[split] : null;
+  const dims = ["panel_name", "app_version", ...(col ? [col] : [])];
+  const src = deltaSource("panel_usage", dims, days * 2, filters);
+  return `SELECT device_id, argMax(app_version, ${WRITTEN_AT}) as version${col ? `, argMax(${col}, ${WRITTEN_AT}) as grp` : ""} FROM (${src}) WHERE active_sec > 0 AND ${period(days, which)} GROUP BY device_id`;
+}
+
+/** Devices and uses per feature action key in the period, optionally per split value. */
+function actionUse(days: number, which: "current" | "previous", filters?: FilterParams, split?: UsageSplit): string {
+  const col = split ? USAGE_SPLITS[split] : null;
+  const src = deltaSource("feature_action", ["action", ...(col ? [col] : [])], days * 2, filters);
+  const grp = col ? `, ${col} as grp` : "";
+  return `SELECT action${grp}, count(DISTINCT device_id) as devices, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as uses FROM (${src}) WHERE action != '' AND ${metricAlias("count")} > 0 AND ${period(days, which)} GROUP BY action${col ? ", grp" : ""}`;
+}
+
+/** Each action's devices and uses now and in the period before, and the devices eligible then and now. */
+export function usageReachQueries(days: number, filters?: FilterParams): string[] {
+  return [
+    // 0, 1: action use, current and previous
+    actionUse(days, "current", filters),
+    actionUse(days, "previous", filters),
+    // 2, 3: eligible devices by version, current and previous
+    eligibleDevices(days, "current", filters),
+    eligibleDevices(days, "previous", filters),
+  ];
+}
+
+/** Dialog opens and the devices that opened each. */
+export function modalOpensQuery(days: number, filters?: FilterParams): string {
+  return `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`;
+}
+
+/** Current action use and eligible devices per value of `split`. */
+export function usageSplitQueries(days: number, filters: FilterParams | undefined, split: UsageSplit): string[] {
+  return [actionUse(days, "current", filters, split), eligibleDevices(days, "current", filters, split)];
+}
+
+/**
+ * Awake time by screen: each main panel with nothing on top, each overlay on top, with the
+ * devices that showed it; and the idle and reported seconds over every window.
+ */
+export function screenTimeQueries(days: number, filters?: FilterParams): string[] {
+  const panels = deltaSource("panel_usage", ["panel_name"], days, filters);
+  return [
+    `SELECT panel_name as screen, ${wSum("active_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${panels}) WHERE panel_name != '' AND active_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
+    `SELECT overlay_name as screen, ${wSum("time_sec", DELTA_WEIGHT)} as awake_sec, count(DISTINCT device_id) as devices FROM (${deltaSource("overlay_visit", ["overlay_name"], days, filters)}) WHERE overlay_name != '' AND time_sec > 0 GROUP BY screen ORDER BY awake_sec DESC`,
+    `SELECT ${wSum("screen_idle_sec", DELTA_WEIGHT)} as idle_sec, ${wSum("session_duration_sec", DELTA_WEIGHT)} as window_sec FROM (${deltaSource("panel_usage", [], days, filters)})`,
+  ];
+}
+
+/** Devices on a delta-era client, over the kinds the Usage endpoints read. */
+export function usageEraQuery(days: number, filters?: FilterParams): string {
+  return deltaEraDevices(ENDPOINT_DELTA_KINDS.usage, days, filters);
+}
+
+/** Recent, as print_outcome stores a days-since field (days + 1): within the last 7 days. */
+const RECENT_DAYS_STORED = 8;
+
+/** Calibration runs whose age print_outcome carries, by their field. */
+export const CALIBRATION_AGES = { coach: "days_since_coach", pa_tower: "days_since_pa_tower", calibration: "days_since_calibration" } as const;
+export type CalibrationAge = keyof typeof CALIBRATION_AGES;
+
+/**
+ * Where people hit friction, in this order:
+ * 0 taps on the screen, as the touch-miss denominator;
+ * 1 taps on greyed-out controls by screen and control;
+ * 2 taps on nothing by screen size, UI scale and miss distance;
+ * 3, 4 overlay and dialog opens and quick closes by name and client version;
+ * 5 setup wizard runs by furthest and abandoned step and whether they finished;
+ * 6 prints on a client that reports calibration ages, first-layer cancels among them,
+ *   each split by a recent run of each calibration;
+ * 7 system alerts and how each was closed;
+ * 8 camera stream starts, failures, frame rates and still-image time by webcam service.
+ */
+export function frictionQueries(days: number, filters?: FilterParams): string[] {
+  const count = wSum(metricAlias("count"), DELTA_WEIGHT);
+  // A metric summed under a name of its own: an alias equal to a column name would
+  // shadow the column in the WHERE clause.
+  const sum = (field: string) => `${wSum(field, DELTA_WEIGHT)} as n_${field}`;
+  const devices = "count(DISTINCT device_id) as devices";
+  const opens = (kind: string, name: string) =>
+    `SELECT ${name} as name, app_version as version, ${count} as opens, ${sum("bounces")} FROM (${deltaSource(kind, [name, "app_version"], days, filters)}) WHERE ${name} != '' GROUP BY name, version`;
+
+  const wizard = colsOf("wizard_run");
+  const prints = colsOf("print_outcome");
+  const firstLayer = `${prints("cancelled_first_layer")} = 2`;
+  const recent = (field: string) => `${prints(field)} >= 1 AND ${prints(field)} <= ${RECENT_DAYS_STORED}`;
+  const anyRecent = `(${Object.values(CALIBRATION_AGES).map((f) => `(${recent(f)})`).join(" OR ")})`;
+  const byAge = Object.entries(CALIBRATION_AGES).flatMap(([key, field]) => [
+    `${wCountIf(recent(field))} as ${key}_recent_prints`,
+    `${wCountIf(`${recent(field)} AND ${firstLayer}`)} as ${key}_recent_first_layer`,
+  ]);
+
+  return [
+    `SELECT ${sum("tap_count")}, ${devices} FROM (${deltaSource("panel_usage", [], days, filters)}) WHERE tap_count > 0`,
+    `SELECT screen, control, ${count} as taps, ${devices} FROM (${deltaSource("disabled_tap", ["screen", "control"], days, filters)}) WHERE screen != '' GROUP BY screen, control ORDER BY taps DESC LIMIT ${FRICTION_TOP_CONTROLS}`,
+    `SELECT breakpoint, ui_scale, distance_bucket, ${count} as misses, ${devices} FROM (${deltaSource("touch_miss", ["breakpoint", "ui_scale", "distance_bucket"], days, filters)}) GROUP BY breakpoint, ui_scale, distance_bucket`,
+    opens("overlay_visit", "overlay_name"),
+    opens("modal_open", "modal_name"),
+    `SELECT ${wizard("furthest_step")} as furthest_step, ${wizard("abandoned_step")} as abandoned_step, ${wizard("completed")} as completed, ${wCount()} as runs, ${wCountIf(`${wizard("attempt")} > 1`)} as repeat_runs, ${wSum(wizard("duration_sec"))} as duration_sec
+    FROM ${DATASET}
+    WHERE ${inRange(days)} AND index1 = 'wizard_run'${filterFor("wizard_run", filters)}
+    GROUP BY furthest_step, abandoned_step, completed`,
+    `SELECT ${wCount()} as prints, ${wCountIf(`${prints("outcome")} = 'cancelled'`)} as cancels, ${wCountIf(firstLayer)} as first_layer, ${wCountIf(anyRecent)} as any_recent_prints, ${wCountIf(`${anyRecent} AND ${firstLayer}`)} as any_recent_first_layer, ${byAge.join(", ")}
+    FROM ${DATASET}
+    WHERE ${inRange(days)} AND index1 = 'print_outcome' AND ${prints("days_since_calibration")} > 0${filterFor("print_outcome", filters)}`,
+    `SELECT alert_id, ${sum("shown")}, ${sum("acted")}, ${sum("declined")}, ${sum("dismissed")}, ${devices} FROM (${deltaSource("alert_outcome", ["alert_id"], days, filters)}) WHERE alert_id != '' GROUP BY alert_id`,
+    `SELECT service, ${["starts", "start_failures", "fps_lt1", "fps_1_5", "fps_5_10", "fps_10_20", "fps_20_plus", "fallback_sec"].map(sum).join(", ")}, ${devices} FROM (${deltaSource("camera_stream", ["service"], days, filters)}) WHERE service != '' GROUP BY service`,
+  ];
+}
+
+/** The most greyed-out controls the friction view lists. */
+export const FRICTION_TOP_CONTROLS = 25;
+
 export function uxInsightsQueries(days: number, filters?: FilterParams): string[] {
   const dataset = "helixscreen_telemetry";
   const changeF = filterFor("settings_change", filters);
@@ -1047,42 +1177,33 @@ export function uxInsightsQueries(days: number, filters?: FilterParams): string[
   const panels = deltaSource("panel_usage", ["panel_name"], days, filters);
   const shownPanel = "panel_name != '' AND panel_name != 'home'";
   return [
-    // 0: Panel time distribution
-    `SELECT panel_name as panel, ${wSum("time_sec", DELTA_WEIGHT)} as total_time_sec
-    FROM (${panels})
-    WHERE ${shownPanel}
-    GROUP BY panel
-    ORDER BY total_time_sec DESC`,
-    // 1: Panel visit frequency
+    // 0: Panel visit frequency
     `SELECT panel_name as panel, ${wSum("visits", DELTA_WEIGHT)} as total_visits, count(DISTINCT device_id) as devices
     FROM (${panels})
     WHERE ${shownPanel}
     GROUP BY panel
     ORDER BY total_visits DESC`,
-    // 2: Settings change frequency
+    // 1: Settings change frequency
     `SELECT ${setting} as setting, ${wCount()} as change_count
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change' AND ${setting} != ''${changeF}
     GROUP BY setting
     ORDER BY change_count DESC`,
-    // 3: Settings defaults (devices that changed each setting)
+    // 2: Settings defaults (devices that changed each setting)
     `SELECT ${setting} as setting, count(DISTINCT ${settingsChange("device_id")}) as devices_changed
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change' AND ${setting} != ''${changeF}
     GROUP BY setting
     ORDER BY devices_changed DESC`,
-    // 4: Total devices for normalization
+    // 3: Total devices for normalization
     `SELECT count(DISTINCT ${session("device_id")}) as total_devices
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'session'${filterFor("session", filters)}`,
-    // 5: Avg session duration: per-boot average
-    `SELECT ${perBootAvg("session_duration_sec")} as avg_session_sec
-    FROM (${deltaSource("panel_usage", [], days, filters)})`,
-    // 6: Settings change rate
+    // 4: Settings change rate
     `SELECT ${wCount()} as total_changes, count(DISTINCT ${settingsChange("device_id")}) as devices
     FROM ${dataset}
     WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND index1 = 'settings_change'${changeF}`,
-    // 7: Devices on a delta-era client
+    // 5: Devices on a delta-era client
     deltaEraDevices(ENDPOINT_DELTA_KINDS.ux, days, filters),
   ];
 }
@@ -1162,7 +1283,7 @@ export function releasePrintsSql(when: string, versions?: string[], filters?: Fi
 }
 
 /** Analytics Engine keeps 90 days of rows. */
-const AE_RETENTION_DAYS = 90;
+export const AE_RETENTION_DAYS = 90;
 
 /**
  * Each device's latest session printer model and version before a window
@@ -1231,6 +1352,81 @@ export function releaseScorecardQueries(versions: string[], days: number, filter
     // 7: each device's session version, to attribute print outcomes (2)
     deviceSessionsSql(0, filters),
   ];
+}
+
+/** One version read over its own span of time, in epoch seconds, end exclusive. */
+export interface VersionWindow {
+  version: string;
+  fromSec: number;
+  toSec: number;
+}
+
+/**
+ * " (column = 'v1' AND t in w1) OR (column = 'v2' AND t in w2) ...": each version's rows only
+ * inside its own window, so two releases can be read at the same age since each went out.
+ */
+function versionWindowsClause(column: string, windows: readonly VersionWindow[]): string {
+  if (windows.length === 0) return SQL_FALSE;
+  const one = (w: VersionWindow) =>
+    `(${versionInClause(column, [w.version])} AND toUnixTimestamp(timestamp) >= ${Math.floor(w.fromSec)} AND toUnixTimestamp(timestamp) < ${Math.floor(w.toSec)})`;
+  return `(${windows.map(one).join(" OR ")})`;
+}
+
+/** Any of the windows' spans, whatever the version: for rows that carry no version of their own. */
+function anyWindowClause(windows: readonly VersionWindow[]): string {
+  if (windows.length === 0) return SQL_FALSE;
+  return `(${windows
+    .map((w) => `(toUnixTimestamp(timestamp) >= ${Math.floor(w.fromSec)} AND toUnixTimestamp(timestamp) < ${Math.floor(w.toSec)})`)
+    .join(" OR ")})`;
+}
+
+export type ReleaseWindowQueryKey = "stats" | "devices" | "prints" | "print_sessions" | "frame" | "rss";
+
+/**
+ * The release scorecard's counts for each version over its own window (release_sample.ts folds
+ * them): sessions, crashes and update outcomes; session and crash devices; print outcomes and the
+ * device sessions that attribute them; average p95 frame time; p95 RSS. Unfiltered: a release
+ * comparison is fleet-wide. Six queries however many versions.
+ */
+export function releaseWindowQueries(windows: readonly VersionWindow[]): Record<ReleaseWindowQueryKey, string> {
+  const versions = windows.map((w) => w.version);
+  const running = sharedCol(RELEASE_KINDS, runningVersionField);
+  const crashSession = sharedCol(["session", "crash"], () => "app_version");
+  const crashSessionDevice = sharedCol(["session", "crash"], () => "device_id");
+  const printVer = printOutcome("app_version");
+  const latest = Math.max(0, ...windows.map((w) => w.toSec));
+  const earliest = Math.min(...windows.map((w) => w.fromSec));
+  return {
+    stats: releaseStatsSql(versionWindowsClause(running, windows), versions),
+    devices: `SELECT
+      ${crashSession} as ver,
+      index1 as event,
+      count(DISTINCT ${crashSessionDevice}) as devices
+    FROM ${DATASET}
+    WHERE index1 IN ('session', 'crash') AND ${versionWindowsClause(crashSession, windows)}
+    GROUP BY ver, event`,
+    // A print row with an empty version is attributed through its device's sessions, so it is
+    // read in any window and kept only where its device's version matches that window's.
+    prints: releasePrintsSql(`(${versionWindowsClause(printVer, windows)} OR (${printVer} = '' AND ${anyWindowClause(windows)}))`),
+    print_sessions: `SELECT
+      ${session("device_id")} as device_id,
+      argMax(${session("app_version")}, timestamp) as ver
+    FROM ${DATASET}
+    WHERE index1 = 'session' AND toUnixTimestamp(timestamp) >= ${Math.floor(earliest)} AND toUnixTimestamp(timestamp) < ${Math.floor(latest)}
+    GROUP BY device_id`,
+    frame: `SELECT
+      ${perf("app_version")} as ver,
+      ${wAvg(perf("frame_time_p95_ms"))} as p95_frame_ms
+    FROM ${DATASET}
+    WHERE index1 = 'performance_snapshot' AND ${versionWindowsClause(perf("app_version"), windows)}
+    GROUP BY ver`,
+    rss: `SELECT
+      ${memSnap("app_version")} as ver,
+      quantileExactWeighted(0.95)(${memSnap("rss_kb")}, ${SAMPLE_WEIGHT}) as p95_rss_kb
+    FROM ${DATASET}
+    WHERE index1 = 'memory_snapshot' AND ${versionWindowsClause(memSnap("app_version"), windows)}
+    GROUP BY ver`,
+  };
 }
 
 /** First and last session day per device, for retention cohorts. */
@@ -1327,13 +1523,14 @@ const HEALTH_TOP_VERSIONS = 8;
 /** Days the Health tab's top_versions ranks over: the current window. */
 const HEALTH_WINDOW_DAYS = HEALTH_WINDOWS.cur[1];
 
-/** Complete days read for the data-health block: today's partial day, the latest day, and the 7 before it. */
-const HEALTH_KIND_DAYS = 9;
+/** Days read for the data-health block: today's partial day, the two judged days, and the 7 before them. */
+const HEALTH_KIND_DAYS = 10;
 
 /**
- * Crashes grouped by (signal, fault code, version, board) in window `w`:
- * sample-weighted count and distinct devices per cluster, as rows
- * { sig, fault, ver, board, count, devices }.
+ * Crashes grouped by (signal, fault code, version, board, first in-binary frame) in window
+ * `w`: sample-weighted count and distinct devices per cluster, as rows
+ * { sig, fault, ver, board, frame, count, devices }. A client that does not report the frame
+ * writes "", so its crashes keep one cluster per (signal, fault code, version, board).
  */
 export function crashClustersSql(w: readonly [number, number], filters?: FilterParams): string {
   return `SELECT
@@ -1341,11 +1538,12 @@ export function crashClustersSql(w: readonly [number, number], filters?: FilterP
       ${crash("fault_code_name")} as fault,
       ${crash("app_version")} as ver,
       ${crash("app_board")} as board,
+      ${crash("crash_frame")} as frame,
       ${wCount()} as count,
       count(DISTINCT ${crash("device_id")}) as devices
     FROM ${DATASET}
     WHERE ${windowClause(w)} AND index1 = 'crash'${filterFor("crash", filters)}
-    GROUP BY sig, fault, ver, board`;
+    GROUP BY sig, fault, ver, board, frame`;
 }
 
 /**
@@ -1482,19 +1680,21 @@ export function errorsByDeviceSql(w: readonly [number, number], filters?: Filter
 }
 
 /**
- * Failed self-updates grouped by (platform, reason) in window `w`, leaving out
- * the deferred-for-print reason: sample-weighted failures and distinct devices,
- * as rows { platform, reason, failures, devices }.
+ * Failed self-updates grouped by (platform, reason, running version, target version) in
+ * window `w`, leaving out the deferred-for-print reason: sample-weighted failures and
+ * distinct devices, as rows { platform, reason, from_ver, to_ver, failures, devices }.
  */
 export function updateFailureGroupsQuery(w: readonly [number, number]): string {
   return `SELECT
       ${updateFailed("app_platform")} as platform,
       ${updateFailed("reason")} as reason,
+      ${updateFailed("from_version")} as from_ver,
+      ${updateFailed("version")} as to_ver,
       ${wCount()} as failures,
       count(DISTINCT ${updateFailed("device_id")}) as devices
     FROM ${DATASET}
     WHERE ${windowClause(w)} AND index1 = 'update_failed' AND ${updateFailed("reason")} != '${UPDATE_DEFERRED_REASON}'
-    GROUP BY platform, reason`;
+    GROUP BY platform, reason, from_ver, to_ver`;
 }
 
 /**

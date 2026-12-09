@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "wizard_step.h"
 
+#include <string>
+
 namespace helix::wizard {
 
 const char* to_string(StepId id) {
@@ -39,6 +41,21 @@ const char* to_string(StepId id) {
         return "Calibration";
     }
     return "Unknown";
+}
+
+std::string telemetry_key(StepId id) {
+    std::string key;
+    for (const char* c = to_string(id); *c != '\0'; ++c) {
+        if (*c >= 'A' && *c <= 'Z') {
+            if (!key.empty()) {
+                key += '_';
+            }
+            key += static_cast<char>(*c - 'A' + 'a');
+        } else {
+            key += *c;
+        }
+    }
+    return key;
 }
 
 } // namespace helix::wizard

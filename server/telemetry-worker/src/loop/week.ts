@@ -15,7 +15,3 @@ export function isoWeek(date: Date): string {
 export function previousIsoWeek(date: Date): string {
   return isoWeek(new Date(date.getTime() - 7 * DAY_MS))
 }
-
-export function isMonday(date: Date): boolean {
-  return date.getUTCDay() === 1
-}

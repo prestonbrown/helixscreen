@@ -23,6 +23,7 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

@@ -32,8 +32,12 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_manager.h"
+#include "system/usage_actions.h"
 #include "thumbnail_cache.h"
 #include "ui/ui_cleanup_helpers.h"
 #include "ui/ui_widget_helpers.h"
@@ -1162,6 +1166,7 @@ void HistoryListPanel::handle_reprint() {
     }
 
     spdlog::info("[{}] Reprint requested for: {}", get_name(), job.filename);
+    helix::usage::count(helix::usage::Action::ReprintFromHistory);
 
     // Copied out before navigating: a queue drain during the panel switch runs
     // the pops below inline, and closing the list re-filters filtered_jobs_,

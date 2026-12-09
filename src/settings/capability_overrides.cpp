@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "core/text_io.h"
+#include "printer_discovery.h"
 #include "sound_manager.h"
 #include "standard_macros.h"
 
@@ -57,6 +58,10 @@ OverrideState CapabilityOverrides::get_override(const std::string& name) const {
 
 void CapabilityOverrides::set_override(const std::string& name, OverrideState state) {
     overrides_[name] = state;
+}
+
+bool CapabilityOverrides::is_kalico() const {
+    return hardware_ != nullptr && hardware_->is_kalico();
 }
 
 bool CapabilityOverrides::is_available(const std::string& name) const {

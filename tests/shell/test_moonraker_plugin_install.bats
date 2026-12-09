@@ -1424,6 +1424,51 @@ assert_updater_entry_stripped() {
     [ "$status" -eq 0 ] || fail "want 0 (current), got $status: $output"
 }
 
+# The link names a live install at ~/old-helixscreen: a copy run beside the
+# printer's install, or the tree a migration to a new install root left behind.
+setup_live_other_install() {
+    local home="$1"
+    setup_moved_install "$home"
+    mkdir -p "$home/old-helixscreen/moonraker-plugin" "$home/old-helixscreen/bin"
+    printf '# the other install\n' > "$home/old-helixscreen/moonraker-plugin/helix_print.py"
+    printf '' > "$home/old-helixscreen/bin/helix-screen"
+}
+
+@test "relink leaves a live link into another HelixScreen install alone" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_live_other_install "$home"
+    local c="$home/printer_data/config"
+    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$home/old-helixscreen/moonraker-plugin/helix_print.py" ] ||
+        fail "re-pointed: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
+}
+
+@test "relink-owner takes a live link back from another HelixScreen install" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_live_other_install "$home"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink-owner
+    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
+        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+}
+
+@test "relink re-points a live git checkout of the plugin, which is no install" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_git_clone_install "$home"
+    mkdir -p "$home/helix_print/moonraker-plugin"
+    printf '# a checkout\n' > "$home/helix_print/moonraker-plugin/helix_print.py"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
+        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+}
+
 @test "relink installs nothing where the plugin was never linked" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"
@@ -1475,6 +1520,25 @@ assert_updater_entry_stripped() {
     run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
         sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
     [ "$status" -eq 0 ] || fail "want 0 (current) on the second run, got $status: $output"
+}
+
+@test "relink judges a link into another install as Moonraker sees it, inside a Forge-X chroot" {
+    local root="$BATS_TEST_TMPDIR/fx"
+    setup_forgex_layout "$root"
+    forgex_install "$root"
+    local chroot="$root/data/.mod/.forge-x"
+    local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
+    local other=/opt/config/mod_data/old-helixscreen
+    # Live only inside the chroot: from outside it the link's text dangles.
+    mkdir -p "$chroot$other/moonraker-plugin" "$chroot$other/bin"
+    printf '# the other install\n' > "$chroot$other/moonraker-plugin/helix_print.py"
+    printf '' > "$chroot$other/bin/helix-screen"
+    ln -sf "$other/moonraker-plugin/helix_print.py" "$link"
+
+    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
+        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
+    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
+    [ "$(readlink "$link")" = "$other/moonraker-plugin/helix_print.py" ] || fail "link: $(readlink "$link")"
 }
 
 # The app on the host side of Forge-X's bind mount: its tree and the chroot's

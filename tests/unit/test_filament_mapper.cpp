@@ -1568,3 +1568,81 @@ TEST_CASE("pick_slot: Auto, or a lane no longer present, leaves no warnings",
     CHECK_FALSE(gone.material_mismatch);
     CHECK_FALSE(gone.color_mismatch);
 }
+
+// ============================================================================
+// The external spool as a pick (#2295)
+// ============================================================================
+
+namespace {
+
+AvailableSlot external_spool(uint32_t rgb, const std::string& material, bool empty = false) {
+    AvailableSlot s{helix::ui::kExternalSpoolSlot, 0, rgb, material, empty, -1};
+    s.unit_index = -1;
+    return s;
+}
+
+AvailableSlot lane(int index, uint32_t rgb, const std::string& material) {
+    AvailableSlot s{index, 0, rgb, material, false, -1};
+    s.local_slot_index = index;
+    return s;
+}
+
+ToolMapping picked(int tool, int slot) {
+    ToolMapping m;
+    m.tool_index = tool;
+    m.mapped_slot = slot;
+    m.mapped_backend = 0;
+    m.user_picked = true;
+    return m;
+}
+
+} // namespace
+
+TEST_CASE("the external spool names a source but not a lane", "[filament_mapper][2295]") {
+    CHECK(slot_names_source(0));
+    CHECK(slot_names_source(helix::ui::kExternalSpoolSlot));
+    CHECK_FALSE(slot_names_source(-1));
+    CHECK_FALSE(slot_names_source(-3));
+    const ToolMapping m = picked(0, helix::ui::kExternalSpoolSlot);
+    CHECK(m.names_source());
+    CHECK_FALSE(m.names_lane());
+}
+
+TEST_CASE("a pick of the external spool resolves, shows and is sent", "[filament_mapper][2295]") {
+    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"), lane(1, 0x00FF00, "PLA"),
+                                              external_spool(0x0000FF, "PETG")};
+    const std::vector<ToolMapping> mappings = {picked(0, 0),
+                                               picked(1, helix::ui::kExternalSpoolSlot)};
+
+    const AvailableSlot* resolved = FilamentMapper::resolve_mapped_slot(mappings[1], slots);
+    REQUIRE(resolved != nullptr);
+    CHECK(resolved->is_external_spool());
+    // The chip prints no lane number for it.
+    CHECK(FilamentMapper::mapped_lane_display_number(mappings[1], slots) == -1);
+    CHECK(FilamentMapper::slot_name(*resolved) == "External Spool");
+
+    // The file asks for another blue: the colour shown is the spool's.
+    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x123456, "PETG"}};
+    const auto colors = FilamentMapper::resolve_display_colors(tools, mappings, slots);
+    REQUIRE(colors.size() == 2);
+    CHECK(colors[1] == 0x0000FF);
+
+    const auto remap =
+        FilamentMapper::identity_filtered_remap(mappings, FirmwareRouting::identity());
+    CHECK(remap == std::map<int, int>{{1, helix::ui::kExternalSpoolSlot}});
+}
+
+TEST_CASE("a seed never puts a tool on the external spool", "[filament_mapper][2295]") {
+    // The external spool is the only exact colour, and the only free filament.
+    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"),
+                                              external_spool(0x0000FF, "PLA")};
+    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x0000FF, "PLA"}};
+    const auto mappings = FilamentMapper::compute_defaults(
+        tools, slots, FirmwareRouting::identity(), FreeLaneGuess::Allowed);
+    REQUIRE(mappings.size() == 2);
+    for (const auto& m : mappings) {
+        CHECK(m.mapped_slot != helix::ui::kExternalSpoolSlot);
+    }
+    CHECK(FilamentMapper::find_closest_color_slot(0x0000FF, "PLA", slots).first !=
+          helix::ui::kExternalSpoolSlot);
+}

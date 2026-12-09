@@ -15,6 +15,8 @@
 #include "ethernet_manager.h"
 #include "ipv4_config_system.h"
 #include "misc/lv_timer_private.h" // timer_cb: each tick is fired by hand
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"

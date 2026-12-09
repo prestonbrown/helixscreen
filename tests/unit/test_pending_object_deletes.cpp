@@ -3,6 +3,8 @@
 // TEST_MIRROR_OK: cases for the test harness's own way of running LVGL's
 // deferred deletes (test_helpers/pending_object_deletes.h).
 
+#include "ui_toast_manager.h"
+
 #include "../test_fixtures.h"
 #include "../test_helpers/pending_object_deletes.h"
 #include "../test_helpers/xml_stand_in_subject.h"
@@ -137,4 +139,20 @@ TEST_CASE_METHOD(XMLTestFixture, "a case ends with its rebuilt branch parked",
 TEST_CASE_METHOD(XMLTestFixture, "the branch a case parked is gone when the next one starts",
                  "[fixture][pending-deletes]") {
     CHECK(lv_obj_find_by_name(lv_layer_top(), "pd_off") == nullptr);
+}
+
+// The fixture reset tears down a toast system a case left up, and the toast
+// stack it hands to a deferred delete is gone when the reset returns, so the
+// next case's own toast is the only one on the top layer to find and close.
+TEST_CASE_METHOD(XMLTestFixture, "a toast a case left up is gone once the fixture resets",
+                 "[fixture][pending-deletes][toast]") {
+    auto& toasts = ToastManager::instance();
+    toasts.init();
+    toasts.show(ToastSeverity::WARNING, "left up", 0);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(lv_obj_find_by_name(lv_layer_top(), "toast_stack") != nullptr);
+
+    HelixTestFixture::reset_all();
+
+    CHECK(lv_obj_find_by_name(lv_layer_top(), "toast_stack") == nullptr);
 }

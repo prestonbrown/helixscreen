@@ -24,6 +24,7 @@
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <lvgl.h>

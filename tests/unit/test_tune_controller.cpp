@@ -8,6 +8,7 @@
 #include "../../include/tune_controller.h"
 #include "../lvgl_test_fixture.h"
 #include "mock/moonraker_client_mock_impl.h"
+#include "printer_temperature_state.h"
 
 #include <cmath>
 

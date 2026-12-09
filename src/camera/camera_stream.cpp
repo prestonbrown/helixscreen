@@ -4,6 +4,7 @@
 
 #include "helix_thread.h"
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #if HELIX_HAS_CAMERA
 
@@ -188,6 +189,7 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     on_error_ = std::move(on_error);
     stream_fail_count_ = 0;
     snapshot_fail_count_ = 0;
+    fallback_since_ns_.store(0, std::memory_order_relaxed);
     running_.store(true);
     {
         std::lock_guard<std::mutex> reg(g_streams_mutex);
@@ -523,6 +525,10 @@ void CameraStream::stream_thread_func() {
                          stream_fail_count_);
             if (!snapshot_url_.empty()) {
                 report_error(thread_token, "Stream failed, trying snapshots...");
+                fallback_since_ns_.store(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                             std::chrono::steady_clock::now().time_since_epoch())
+                                             .count(),
+                                         std::memory_order_relaxed);
                 snapshot_poll_loop();
             } else {
                 report_error(thread_token, "Stream unavailable");

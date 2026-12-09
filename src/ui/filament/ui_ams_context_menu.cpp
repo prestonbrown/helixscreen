@@ -30,8 +30,10 @@
 #include "helix_psram_attr.h"
 #include "i_moonraker_api.h"
 #include "plugin_menu_context.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 #include "widget_subjects.h"
 

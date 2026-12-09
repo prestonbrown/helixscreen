@@ -63,38 +63,16 @@ APainter::APainter(const FrameTarget& frame, const DirtyRect& clip)
       clip_(clip.clipped(static_cast<int32_t>(frame.w), static_cast<int32_t>(frame.h))),
       writer_(frame) {}
 
-template <typename Cov>
-void APainter::shade(float x1, float y1, float x2, float y2, Rgb color, float alpha, Cov&& cov) {
-    if (clip_.empty() || alpha <= 0.0f) {
-        return;
-    }
-    DirtyRect box = apaint_box(x1, y1, x2, y2, 1.0f);
-    box = {std::max(box.x1, clip_.x1), std::max(box.y1, clip_.y1), std::min(box.x2, clip_.x2),
-           std::min(box.y2, clip_.y2)};
-    if (box.empty()) {
-        return;
-    }
-    for (int32_t y = box.y1; y <= box.y2; y++) {
-        const float py = static_cast<float>(y) + 0.5f;
-        for (int32_t x = box.x1; x <= box.x2; x++) {
-            const float c = cov(static_cast<float>(x) + 0.5f, py);
-            if (c <= 0.0f) {
-                continue;
-            }
-            const float a = c * alpha;
-            if (a >= 0.999f) {
-                writer_.put_dithered(x, y, color);
-            } else {
-                writer_.blend_over(x, y, color, a);
-            }
-        }
-    }
-}
-
 void APainter::disc(APt c, float r, Rgb color, const AEdge& e) {
     const float reach = r + e.grow + e.soft;
     shade(c.x - reach, c.y - reach, c.x + reach, c.y + reach, color, e.alpha,
           [&](float px, float py) { return edge_cover(len2d(px - c.x, py - c.y) - r, e); });
+}
+
+void APainter::ellipse(APt c, float rx, float ry, Rgb color, const AEdge& e) {
+    field(
+        c.x - rx, c.y - ry, c.x + rx, c.y + ry, color,
+        [&](float px, float py) { return ellipse_distance(px - c.x, py - c.y, rx, ry); }, e);
 }
 
 void APainter::ring(APt c, float r_in, float r_out, Rgb color, const AEdge& e) {

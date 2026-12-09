@@ -15,6 +15,9 @@
 
 #include "hold_repeat.h"
 #include "hold_repeat_timer.h"
+#include "printer_capabilities_state.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 

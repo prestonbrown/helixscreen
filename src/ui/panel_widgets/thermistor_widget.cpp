@@ -470,6 +470,7 @@ void ThermistorWidget::forget_tile_widgets() {
 }
 
 void ThermistorWidget::handle_clicked() {
+    record_interaction();
     if (is_carousel_mode()) {
         spdlog::info("[ThermistorWidget] Clicked carousel - showing configure picker");
         show_configure_picker();

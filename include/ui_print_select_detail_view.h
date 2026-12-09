@@ -591,6 +591,20 @@ class PrintSelectDetailView : public OverlayBase {
      */
     [[nodiscard]] std::set<int> get_tools_used() const;
 
+    /**
+     * @brief The shown .3mf plate's tools, from the slice summary its palette
+     *        was taken from (set_file_palette() or show()).
+     *
+     * Marks the palette as numbering the file's tools, until the next palette
+     * replaces it. A non-empty @p tools settles the used-tool question as a
+     * scan of the file would.
+     */
+    void set_archive_plate_tools(std::set<int> tools);
+
+    /// Whether the shown palette's index is the file's G-code tool number
+    /// (print_start::palette_numbers_tools()).
+    [[nodiscard]] bool palette_numbers_tools() const;
+
     /// Per-tool grams the slicer itself recorded, or empty when unknown.
     /// The only per-tool quantity in the pipeline with an unambiguous unit -
     /// the slicer labels the line `[g]`.
@@ -608,7 +622,8 @@ class PrintSelectDetailView : public OverlayBase {
      *
      * Built from the mapping card's current mappings. Contains ONLY real
      * remaps: an entry tool_index → mapped_slot is included only when
-     * mapped_slot >= 0 AND mapped_slot != the head the backend's FirmwareRouting
+     * the mapping names a source (a lane, or kExternalSpoolSlot for the
+     * external spool) AND mapped_slot != the head the backend's FirmwareRouting
      * gives that tool. Tools mapped to their identity
      * head are omitted (the firmware default already routes them).
      *
@@ -914,6 +929,7 @@ class PrintSelectDetailView : public OverlayBase {
     // recompute_preflight() so the gate has a fresh result even when the viewer
     // never parsed. See kick_off_headless_tools_scan().
     std::optional<std::set<int>> headless_tools_used_; // result of the streaming scan
+    bool palette_from_archive_ = false; // set_archive_plate_tools() named this palette's tools
 
     /// Per-tool grams from the G-code footer's `filament used [g]` line, when a
     /// footer read answered. Slot-aligned with tool index; empty when the scan

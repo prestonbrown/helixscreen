@@ -35,6 +35,10 @@ class GeometryBudgetManager {
     static constexpr size_t kTrisPerSegN16 = 53;
     static constexpr size_t kTrisPerSegN8 = 25;
     static constexpr size_t kTrisPerSegN4 = 11;
+    /// An outer-wall ribbon (GeometryBuilder::set_wall_ribbons): a wall strip and
+    /// a tread strip, two triangles each, a segment, with no caps. Exact, not
+    /// calibrated.
+    static constexpr size_t kTrisPerSegRibbon = 4;
 
     // Triangles per drawable segment a build makes at each tier's own
     // simplification tolerance, over the 18 files in assets/test_gcodes/
@@ -88,10 +92,8 @@ class GeometryBudgetManager {
     size_t read_system_available_kb() const;
     bool is_system_memory_critical() const;
 
-    // Kernel driver name backing the first DRM render node in @p drm_class_dir
-    // (basename of its device/driver symlink, e.g. "vc4-drm"); "" on any
-    // failure. Static so tests can point it at a scratch sysfs tree.
-    static std::string render_driver_name_at(const std::string& drm_class_dir);
+    // Kernel driver name backing the first DRM render node under /sys/class/drm
+    // (drm_render_driver_name_at()); "" on any failure.
     std::string read_render_driver_name() const;
 
     // The finest tier worth building: each tier's lightest-file byte estimate

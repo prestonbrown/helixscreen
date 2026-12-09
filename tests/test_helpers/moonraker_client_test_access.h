@@ -52,7 +52,16 @@ class MoonrakerClientTestAccess {
 
     // Run one health-timer tick, as the libhv timer does every 5s.
     static void health_tick(MoonrakerClient& c) {
-        c.on_health_tick();
+        c.on_health_tick(std::chrono::steady_clock::now());
+    }
+
+    // Run one health-timer tick as if the clock read @p now.
+    static void health_tick_at(MoonrakerClient& c, std::chrono::steady_clock::time_point now) {
+        c.on_health_tick(now);
+    }
+
+    static std::chrono::milliseconds discovery_stall_limit(const MoonrakerClient& c) {
+        return c.discovery_stall_limit();
     }
 
     static bool klippy_state_polling(const MoonrakerClient& c) {

@@ -12,15 +12,18 @@
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
 #include "notice.h"
-#include "pa_tuning.h"
 #include "print_completion_alert.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "screensaver.h"
 #include "sound_manager.h"
 #include "temperature_controller.h"
+#include "tuning_test_print.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <lvgl.h>
 
 using helix::gcode::get_job_display_name;
@@ -200,7 +203,7 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
         // screen is the result; an error still gets the modal and its reason.
         const bool on_print_status =
             (s_print_status_shown && s_print_status_shown()) ||
-            helix::pa::is_tuner_print(
+            helix::tuning::is_tuner_print(
                 get_printer_state().print_state().get_effective_print_filename());
 
         auto mode = AudioSettingsManager::instance().get_completion_alert_mode();
@@ -320,6 +323,23 @@ ObserverGuard init_preparing_exit_observer() {
                          on_preparing_epoch_changed, nullptr);
 }
 
+namespace {
+
+/// Whether @p path (gcodes-relative) sits in the HelixPrint plugin's link
+/// directory: `.helix_print`, the one the plugin's status names, or
+/// `helix_print`, the visible name its installer sets where Klipper skips
+/// dot-directories. The status may not have arrived when the sweep runs.
+bool is_plugin_link_path(const std::string& path) {
+    const size_t slash = path.find('/');
+    if (slash == std::string::npos) {
+        return false;
+    }
+    const std::string top = path.substr(0, slash);
+    return gcode::is_plugin_link_dir(top) || top == "helix_print";
+}
+
+} // namespace
+
 void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
     if (!api) {
         spdlog::warn("[PrintComplete] Cannot cleanup stale temp files - API not available");
@@ -336,6 +356,25 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
             "gcodes", dir, false,
             [api, dir](const std::vector<FileInfo>& files) {
                 const std::string prefix = dir + "/";
+
+                // A plugin link is a print the plugin still tracks, perhaps the
+                // one running now: Moonraker's in-use check names the link, not
+                // the copy behind it, and a copy deleted under its link leaves
+                // a dangling link that fails every later SDCARD_PRINT_FILE
+                // (#2298). Moonraker lists only links whose target exists, and
+                // gives no target, so any live link keeps every copy; the
+                // plugin removes its own once the print ends.
+                const auto live_link =
+                    std::find_if(files.begin(), files.end(), [](const FileInfo& f) {
+                        return !f.is_dir && is_plugin_link_path(f.path);
+                    });
+                if (live_link != files.end()) {
+                    spdlog::info("[PrintComplete] Keeping staged copies in {}: plugin print "
+                                 "link {} is live",
+                                 dir, live_link->path);
+                    return;
+                }
+
                 int cleanup_count = 0;
                 for (const auto& file : files) {
                     if (file.is_dir || file.path.rfind(prefix, 0) != 0) {

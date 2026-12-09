@@ -9,6 +9,10 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/debug_bundle_collector.h"
 
@@ -216,6 +220,7 @@ void EventJournalRecorder::on_print_state(int state) {
     e.kind = journal_kind::kPause;
     e.time = wall_now_s();
     e.detail = journal_pause_cause(journal_.snapshot(), e.time);
+    e.exception_json = get_printer_state().print_state().get_print_exception_json();
     record(std::move(e));
 }
 

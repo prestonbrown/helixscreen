@@ -23,7 +23,10 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "print_start_phase.h"
+#include "printer_calibration_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <algorithm>
 #include <memory>
@@ -165,5 +168,29 @@ TEST_CASE_METHOD(SilentSendFixture,
     drain();
 
     REQUIRE(sent_gcode_containing("SET_LED"));
+    CHECK(state.calibration_state().claim_busy_queue_toast());
+}
+
+TEST_CASE_METHOD(
+    SilentSendFixture,
+    "LedController: a restored look sends the strip's own color and restarts its effect",
+    "[led][chamber_light_sleep]") {
+    auto& ctrl = helix::led::LedController::instance();
+    ctrl.update_from_status({{"neopixel chamber_light", {{"color_data", {{0.3, 0.2, 0.1, 0.4}}}}},
+                             {"led_effect breathing", {{"enabled", true}}}});
+
+    const auto look = ctrl.capture_look("neopixel chamber_light");
+    REQUIRE(look.has_color);
+    CHECK(look.w == Catch::Approx(0.4));
+    REQUIRE(look.effects == std::vector<std::string>{"led_effect breathing"});
+
+    client.clear_gcode_script_history();
+    ctrl.restore_look("neopixel chamber_light", look, /*silent=*/true);
+    drain();
+
+    // The strip's own channels, not the controller's last look.
+    CHECK(sent_gcode_containing("RED=0.3"));
+    CHECK(sent_gcode_containing("WHITE=0.4"));
+    CHECK(sent_gcode_containing("SET_LED_EFFECT EFFECT=breathing"));
     CHECK(state.calibration_state().claim_busy_queue_toast());
 }

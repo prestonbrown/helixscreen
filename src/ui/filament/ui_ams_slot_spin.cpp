@@ -9,6 +9,8 @@
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "display_settings_manager.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spool_spin.h"
 #include "ui/ams_drawing_utils.h"

@@ -38,6 +38,7 @@
 #include "moonraker_client_mock.h"
 #include "preflight_validator.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "system/telemetry_manager.h"

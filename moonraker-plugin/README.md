@@ -148,7 +148,7 @@ Response:
     "symlink_dir": ".helix_print",
     "cleanup_delay": 86400,
     "active_prints": 0,
-    "version": "1.5.2",
+    "version": "1.5.3",
     "convert_3mf": true,
     "start_3mf_on_upload": true,
     "api": 2,
@@ -680,8 +680,8 @@ never a guess:
   extrusion as its polygon (`label`), else `none`.
 - `layers.index`: the layer index sidecar below, gcodes-relative.
 - `thumbnail`: set when the analyzer published one because Moonraker's metadata
-  had none: the largest PNG embedded in the file, else a top-down render of the
-  print. It is written where Moonraker keeps thumbnails
+  had none: the largest PNG embedded in the file, else a shaded isometric view
+  of the print, in each tool's color on a transparent background. It is written where Moonraker keeps thumbnails
   (`<dir>/.thumbs/<name>-300x300.png`) and added to the file's metadata, so
   every client shows it.
 
@@ -750,7 +750,7 @@ history had open, or null.
 | `mcu_disconnect` | a shutdown or failed start reports a lost MCU | the message and its class |
 | `klippy_disconnect` / `klippy_ready` | Klippy leaves or reaches ready | |
 | `firmware_restart` | a client sends `FIRMWARE_RESTART` | |
-| `pause` | a print pauses | `detail`: `runout`, `error`, `command` or `unknown` |
+| `pause` | a print pauses | `detail`: `runout`, `error`, `command` or `unknown`; when the firmware reports a cause (`print_stats.exception`, e.g. Snapmaker U1) the entry also carries it raw in `exception`, which the screen words. Absent on other firmware and on older entries |
 | `runout` | a runout sensor loses filament during a job: one defined in the printer's config with `pause_on_runout` on (Klipper's default) or a `runout_gcode` of its own. A filament system's own switches (Happy Hare's gates and tension switch, AFC lanes) are not journaled | `detail`: the sensor's name |
 | `gcode_error` | Klipper prints a `!!` line | the line and its class |
 | `job_end` | history finishes a job | `detail`: history's status |
@@ -1012,6 +1012,25 @@ JSON-RPC: `server.helix.signal_migration`. The last result, kept in Moonraker's 
 | `failed` | A file's write failed (`failed`, with the reason); the original stays in place |
 
 Paths in `planned`, `edited`, `skipped` and `failed` are relative to the config directory.
+
+### Companion Status
+
+Feature `companion_status` (`helix_companion.py`): HelixScreen posts the print status it shows
+(the PRINT_START phase, progress, ETA, layers) and the plugin rebroadcasts it, since Moonraker
+sends no notification for a database write. For companion displays such as helix-knomi.
+
+```
+POST /server/helix/companion_status
+{"status": {"version": 1, "phase": "HEATING_BED", "phase_progress": 40,
+            "phase_message": "Heating bed", "preprint_remaining_s": 90, "progress": 12,
+            "eta_s": 3600, "layer": null, "layers": null}}
+```
+
+JSON-RPC: `server.helix.companion_status`. A status that is not an object with `version` 1, or
+over 2048 bytes, is refused with 400. A valid one is kept in memory and broadcast as
+`notify_helix_companion_status` with params `[status]` when it differs from the last one
+broadcast. A request with no `status` answers `{"status": <the last copy, null when none or older than 60 s>}`. Keys and
+values: `docs/devel/HELIXPRINT_PLUGIN.md` § Companion Status.
 
 ## Visible symlink directory
 

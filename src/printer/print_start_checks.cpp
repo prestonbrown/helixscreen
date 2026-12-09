@@ -20,6 +20,7 @@
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_mapping_plan.h"
+#include "filament_op_dispatch.h"
 #include "filament_variants.h"
 #include "gcode_ops_detector.h"
 #include "macro_param_cache.h"
@@ -79,6 +80,12 @@ const char* detail_kind(MaterialVerdict v) {
     return v == MaterialVerdict::GradeChange ? "grade change" : "material mismatch";
 }
 
+/// @p r tagged as the system alert @p alert.
+CheckResult as_alert(CheckResult r, alerts::Alert alert) {
+    r.alert = alert;
+    return r;
+}
+
 /// Warning result with the dialog strings a gate mandates.
 CheckResult warn_result(std::string title, std::string body, std::string proceed_label) {
     CheckResult r;
@@ -110,7 +117,10 @@ const AvailableSlot* resolve_slot_for_display(const std::vector<AvailableSlot>& 
 std::string lane_display_label(const std::vector<AvailableSlot>& available_slots, int slot_index,
                                int backend_index) {
     if (const auto* slot = resolve_slot_for_display(available_slots, slot_index, backend_index)) {
-        return helix::ui::lane_label(slot->noun, slot->unit_display_name, slot->local_slot_index);
+        return FilamentMapper::slot_name(*slot);
+    }
+    if (slot_index == helix::ui::kExternalSpoolSlot) {
+        return FilamentMapper::external_spool_name();
     }
     return helix::ui::lane_label(helix::ui::LaneNoun::Slot, slot_index);
 }
@@ -171,22 +181,19 @@ CheckResult gate_insufficient_lane_weight(const PrintStartContext& ctx) {
     char body[512];
     if (shortfalls.size() == 1) {
         const auto& sf = shortfalls.front();
-        std::snprintf(
-            body, sizeof(body),
-            lv_tr("%s has about %.0fg but %s needs about %.0fg. "
-                  "Start anyway?"),
-            helix::ui::lane_label(sf.noun, sf.unit_display_name, sf.local_slot_index).c_str(),
-            sf.remaining_g, helix::ui::tool_label(sf.tool_index).c_str(), sf.needed_g);
+        std::snprintf(body, sizeof(body),
+                      lv_tr("%s has about %.0fg but %s needs about %.0fg. "
+                            "Start anyway?"),
+                      sf.lane_name.c_str(), sf.remaining_g,
+                      helix::ui::tool_label(sf.tool_index).c_str(), sf.needed_g);
     } else {
         // Name every short lane: the user's next move is to remap one of them,
         // and a count alone would not say which.
         std::string list;
         for (const auto& sf : shortfalls) {
             char one[128];
-            std::snprintf(
-                one, sizeof(one), lv_tr("%s: %.0fg of %.0fg needed"),
-                helix::ui::lane_label(sf.noun, sf.unit_display_name, sf.local_slot_index).c_str(),
-                sf.remaining_g, sf.needed_g);
+            std::snprintf(one, sizeof(one), lv_tr("%s: %.0fg of %.0fg needed"),
+                          sf.lane_name.c_str(), sf.remaining_g, sf.needed_g);
             if (!list.empty()) {
                 list += "\n";
             }
@@ -278,10 +285,11 @@ CheckResult gate_required_filament_present(const PrintStartContext& ctx) {
             spdlog::info("[PrintStartController] {} required tool(s) have an empty lane - "
                          "showing pre-print warning",
                          ctx.empty_required_lanes.size());
-            return warn_result(
-                lv_tr("No Filament Detected"),
-                build_empty_lane_message(ctx.empty_required_lanes, ctx.available_slots),
-                lv_tr("Start Print"));
+            return as_alert(
+                warn_result(lv_tr("No Filament Detected"),
+                            build_empty_lane_message(ctx.empty_required_lanes, ctx.available_slots),
+                            lv_tr("Start Print")),
+                alerts::Alert::EmptySlotBlock);
         }
         return pass_result();
     }
@@ -326,7 +334,8 @@ CheckResult gate_unresolved_tools(const PrintStartContext& ctx) {
     message += "\n";
     message += lv_tr("Load the required filaments or start anyway?");
 
-    return warn_result(lv_tr("Color Mismatch"), std::move(message), lv_tr("Start Anyway"));
+    return as_alert(warn_result(lv_tr("Color Mismatch"), std::move(message), lv_tr("Start Anyway")),
+                    alerts::Alert::ColorMismatch);
 }
 
 /// Dialog for mismatches that are ALL grade changes: same polymer, different
@@ -556,8 +565,10 @@ CheckResult gate_door_open(const PrintStartContext& ctx) {
             : lv_tr("{0} are open. {1} prints best in a warm, closed enclosure; an open door "
                     "cools the chamber and can cause warping or layer splits. Close them, or "
                     "start anyway.");
-    return warn_result(lv_tr("Door Open"), fmt::format(fmt::runtime(body), names, *material),
-                       lv_tr("Start Anyway"));
+    return as_alert(warn_result(lv_tr("Door Open"),
+                                fmt::format(fmt::runtime(body), names, *material),
+                                lv_tr("Start Anyway")),
+                    alerts::Alert::DoorOpenBeforePrint);
 }
 
 CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
@@ -576,7 +587,7 @@ CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
         lv_tr("Print Anyway"));
     r.alternatives = {{lv_tr("Use Hyperlapse"), GateChoice::TimelapseHyperlapse},
                       {lv_tr("Off for This Print"), GateChoice::TimelapseOff}};
-    return r;
+    return as_alert(std::move(r), alerts::Alert::NoTimelapseFrames);
 }
 
 CheckResult gate_outer_wall_speed(const PrintStartContext& ctx) {
@@ -608,6 +619,52 @@ CheckResult gate_outer_wall_speed(const PrintStartContext& ctx) {
                            "(Orca: Outer wall speed; PrusaSlicer: External perimeters).")),
         speed, band->lo_mm_s, band->hi_mm_s, advice);
     return warn_result(lv_tr("Wall Speed Shakes This Printer"), body, lv_tr("Start Anyway"));
+}
+
+std::optional<SharedLane> shared_lane_in(const PrintStartContext& ctx) {
+    if (!ctx.lane_answers_to_one_tool || !ctx.start_sends_tool_table) {
+        return std::nullopt;
+    }
+    std::map<int, int> tool_on_lane;
+    for (const int tool : ctx.tools_used) {
+        int lane = -1;
+        const auto row =
+            std::find_if(ctx.mappings.begin(), ctx.mappings.end(),
+                         [tool](const ToolMapping& m) { return m.tool_index == tool; });
+        // A row for another backend is sent nowhere.
+        if (row != ctx.mappings.end() && row->mapped_backend <= 0) {
+            lane = print_start_lane_sent(*row, ctx.pending_tool_lanes, ctx.palette_numbers_tools);
+        }
+        if (lane < 0 && tool >= 0 && tool < static_cast<int>(ctx.routed_tool_lanes.size())) {
+            lane = ctx.routed_tool_lanes[static_cast<size_t>(tool)];
+        }
+        if (lane < 0) {
+            continue;
+        }
+        const auto [it, inserted] = tool_on_lane.emplace(lane, tool);
+        if (!inserted) {
+            return SharedLane{lane, it->second, tool};
+        }
+    }
+    return std::nullopt;
+}
+
+CheckResult gate_shared_lane_remap(const PrintStartContext& ctx) {
+    const auto shared = shared_lane_in(ctx);
+    if (!shared) {
+        return pass_result();
+    }
+    CheckResult r;
+    r.verdict = CheckResult::Verdict::Block;
+    r.severity = GateSeverity::Error;
+    r.title = lv_tr("Two Tools on One Toolhead");
+    r.body = fmt::format(
+        fmt::runtime(lv_tr("{} and {} would both print from the same toolhead. This printer gives "
+                           "each toolhead one tool number, so one of them would print from a "
+                           "different toolhead than the one shown. Choose a different toolhead "
+                           "for one of them in Filament Mapping.")),
+        helix::ui::tool_label(shared->first_tool), helix::ui::tool_label(shared->second_tool));
+    return r;
 }
 
 CheckResult gate_printer_stopping_command(const PrintStartContext& ctx) {
@@ -648,9 +705,11 @@ CheckResult gate_fit_check(const PrintStartContext& ctx) {
         r.severity = GateSeverity::Error;
         r.title = lv_tr("File Does Not Fit This Printer");
         r.body = lines + "\n\n" + lv_tr("Re-slice the file with a profile made for this printer.");
-        return r;
+        return as_alert(std::move(r), alerts::Alert::FileDoesNotFit);
     }
-    return warn_result(lv_tr("Sliced for a Different Setup"), lines, lv_tr("Start Anyway"));
+    return as_alert(
+        warn_result(lv_tr("Sliced for a Different Setup"), lines, lv_tr("Start Anyway")),
+        alerts::Alert::FileDoesNotFit);
 }
 
 PrinterStopCheck printer_stop_check_in(const std::string& content, size_t limit) {
@@ -697,6 +756,14 @@ size_t print_lane_requirement(const std::set<int>& tools_used, size_t filament_c
         return tools_used.size();
     }
     return filament_color_count;
+}
+
+std::map<int, int> external_spool_print_remap(const std::set<int>& tools_used, bool bypass_active,
+                                              bool map_reaches_external, std::map<int, int> remap) {
+    if (bypass_active && map_reaches_external && tools_used.size() == 1) {
+        remap[*tools_used.begin()] = helix::ui::kExternalSpoolSlot;
+    }
+    return remap;
 }
 
 std::vector<int> unresolved_tools_in(const PrintStartContext& ctx) {
@@ -793,7 +860,7 @@ std::vector<LaneWeightShortfall> insufficient_lane_weights_in(const PrintStartCo
     const double file_total_g = ctx.metadata->filament_weight_total;
 
     for (const auto& m : ctx.mappings) {
-        if (m.tool_index < 0 || m.mapped_slot < 0) {
+        if (m.tool_index < 0 || !m.names_source()) {
             continue;
         }
         // Only tools the file actually prints with. tools_used is the slicer's
@@ -841,12 +908,10 @@ std::vector<LaneWeightShortfall> insufficient_lane_weights_in(const PrintStartCo
             sf.mapped_backend = m.mapped_backend;
             sf.needed_g = static_cast<float>(needed_g);
             sf.remaining_g = lane->remaining_weight_g;
-            // Carry the lane's display identity forward so the gate dialog
-            // labels it within its own unit instead of re-deriving from the
-            // global mapped_slot.
-            sf.noun = lane->noun;
-            sf.unit_display_name = lane->unit_display_name;
-            sf.local_slot_index = lane->local_slot_index;
+            // Carry the source's name forward so the gate dialog labels it
+            // within its own unit instead of re-deriving from the global
+            // mapped_slot.
+            sf.lane_name = FilamentMapper::slot_name(*lane);
             shortfalls.push_back(sf);
             spdlog::info("[PrintStartController] Lane short: tool {} -> slot {} needs {:.0f} g, "
                          "has {:.0f} g",
@@ -1118,6 +1183,8 @@ const std::vector<PrintStartGate>& default_print_start_gates() {
         {"bypass_engaged_lane_print", gate_bypass_engaged_lane_print},
         {"unaccounted_toolhead_filament", gate_unaccounted_toolhead_filament},
         {"required_filament_present", gate_required_filament_present},
+        // A map the backend cannot hold, before asking about the filament on it.
+        {"shared_lane_remap", gate_shared_lane_remap},
         {"unresolved_tools", gate_unresolved_tools},
         {"material_compatibility", gate_material_compatibility},
         // Last: a door is closed in a second, so it is asked after anything

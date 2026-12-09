@@ -2,6 +2,7 @@
 #include "calibration_run.h"
 
 #include "sort_small.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -160,6 +161,7 @@ void CalibrationRun::start() {
         return;
     }
     spdlog::info("[CalibrationRun] Starting {} step(s)", entries_.size());
+    helix::usage::count(helix::usage::Action::CalibrationRunStarted);
     phase_ = RunPhase::Running;
     current_ = -1;
     advance();

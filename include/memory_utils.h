@@ -189,6 +189,14 @@ bool release_free_heap(const char* reason = nullptr);
  */
 bool read_memory_stats(int64_t& rss_kb, int64_t& hwm_kb);
 
+/// Open file descriptors of this process (entries in /proc/self/fd). nullopt off Linux or
+/// when /proc is unreadable.
+std::optional<int> read_open_fd_count();
+
+/// Threads of this process (`Threads:` in /proc/self/status). nullopt off Linux or when
+/// /proc is unreadable.
+std::optional<int> read_thread_count();
+
 /**
  * @brief Read private dirty memory (Linux only)
  * @param private_dirty_kb Output: Private dirty pages in KB

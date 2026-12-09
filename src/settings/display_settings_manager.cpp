@@ -255,6 +255,13 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     // The analog clock saver's face: 0-4 the faces in AnalogStyle order, 5 Shuffle
     {"settings_screensaver_clock_face", "/display/screensaver_clock_face", Scope::Global, false, 0,
      0, 5, "screensaver_clock_face"},
+    // Off by default; the light follows the screen's sleep only for a printer that has one
+    {"settings_chamber_light_sleep", "/display/chamber_light_sleep", Scope::Global, true, 0, 0, 1,
+     "chamber_light_sleep"},
+    // Index into helix::led::kChamberLightSleepDelaysSec: how long after the screen sleeps
+    {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
+     false, helix::led::kChamberLightSleepDefaultDelayIndex, 0,
+     helix::led::kChamberLightSleepDelayCount - 1, "chamber_light_sleep_delay"},
 };
 
 DisplaySettingsManager& DisplaySettingsManager::instance() {
@@ -860,6 +867,10 @@ int DisplaySettingsManager::get_ui_scale_percent() const {
                                             helix::DisplayMetrics::kScaleSettingAutomatic);
 }
 
+bool DisplaySettingsManager::is_ui_scale_automatic() const {
+    return get_ui_scale_percent() == helix::DisplayMetrics::kScaleSettingAutomatic;
+}
+
 void DisplaySettingsManager::set_ui_scale_percent(int percent) {
     // Automatic, or a percentage the scale curve can actually produce. A value
     // outside the band is stored as Automatic rather than clamped, matching
@@ -1021,6 +1032,22 @@ std::string DisplaySettingsManager::get_timezone() const {
         return "";
     }
     return kTimezoneEntries[row - kTimezoneRowOffset].iana_id;
+}
+
+std::string DisplaySettingsManager::posix_tz_for(const std::string& iana_id,
+                                                 const std::string& system_tz) {
+    if (iana_id.empty()) {
+        return system_tz;
+    }
+    const int entry = find_timezone_entry(iana_id);
+    return entry < 0 ? std::string() : std::string(kTimezoneEntries[entry].posix_tz);
+}
+
+std::string DisplaySettingsManager::active_posix_tz() const {
+    const auto inherited = helix::timezone_env::inherited_tz();
+    return posix_tz_for(get_timezone(), helix::timezone_env::system_posix_tz(
+                                            inherited ? inherited->c_str() : nullptr)
+                                            .value_or(""));
 }
 
 void DisplaySettingsManager::set_timezone(const std::string& iana_id) {

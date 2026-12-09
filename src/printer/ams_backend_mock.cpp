@@ -1617,9 +1617,7 @@ void AmsBackendMock::set_toolchange_progress(int current, int total) {
     spdlog::debug("[AmsBackendMock] Toolchange progress set to {}/{}", current, total);
 }
 
-// ============================================================================
 // Environment sensor simulation
-// ============================================================================
 
 void AmsBackendMock::set_environment_mode(const std::string& mode) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2101,9 +2099,7 @@ AmsError AmsBackendMock::stop_drying(int unit) {
     return AmsError{AmsResult::SUCCESS};
 }
 
-// ============================================================================
 // Realistic mode implementation
-// ============================================================================
 
 void AmsBackendMock::set_realistic_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2511,9 +2507,7 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
         });
 }
 
-// ============================================================================
 // Endless spool implementation
-// ============================================================================
 
 helix::printer::EndlessSpoolCapabilities AmsBackendMock::get_endless_spool_capabilities() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2548,9 +2542,7 @@ AmsError AmsBackendMock::apply_endless_spool_backup(int slot_index, int backup_s
     return AmsErrorHelper::success();
 }
 
-// ============================================================================
 // Tool mapping implementation
-// ============================================================================
 
 AmsBackendMock::RemapStrategy AmsBackendMock::get_remap_strategy() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2592,13 +2584,9 @@ std::vector<int> AmsBackendMock::get_tool_mapping() const {
     return slots_.build_system_info().tool_to_slot_map;
 }
 
-// ============================================================================
 // Factory method implementations (in ams_backend.cpp, but included here for mock)
-// ============================================================================
 
-// ============================================================================
 // Device actions implementation
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendMock::get_device_sections() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2735,9 +2723,7 @@ void AmsBackendMock::set_initial_state_scenario(const std::string& scenario) {
     spdlog::debug("[AMS Mock] Initial state scenario set to '{}'", scenario);
 }
 
-// ============================================================================
 // Factory method implementations (in ams_backend.cpp, but included here for mock)
-// ============================================================================
 
 std::unique_ptr<AmsBackend> AmsBackend::create_mock(int slot_count) {
     return std::make_unique<AmsBackendMock>(slot_count);

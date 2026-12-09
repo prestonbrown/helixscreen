@@ -672,6 +672,7 @@ Printer Events button shows the plugin's journal. `HELIX_MOCK_PLR` adds the `plr
 | `photos` | on unless `plugin_features.photos` is `false`. `HELIX_MOCK_PHOTOS=unavailable` reports it `available: false`, `reason: "snapshot_unreachable: ..."`, so the screen takes the photos |
 | `file_analysis`, `server_edits`, `config_edit`, `storage` | always on, `Ready` |
 | `signal_macro_migration` | on, `Ready`; `server.helix.signal_migration` answers `state: "nothing"` |
+| `companion_status` | on, `Ready`; `server.helix.companion_status` answers `{"status": <the posted status>}` |
 
 The mock reports no `vendor_ad5x` or `vendor_ace` entry, so its AD5X and ACE backends poll as
 they do without the plugin. The mock has no `server.helix.config`, so a config edit falls back
@@ -1251,6 +1252,18 @@ the backend runs external-spool-only and the UI shows no filament system
 HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_BOXES=none ./build/bin/helix-screen --test -vv
 ```
 
+`HELIX_MOCK_CFS_FORK=1` publishes the community box.py's flat frame instead of the stock
+one: `api_version` 1, `api_revision` 4 (so tool remap is the `BOX_PRINT_MAP` pre-print send),
+one `slots[]` entry per bay of each box `HELIX_MOCK_CFS_BOXES` lists (box 1's four bays hold
+PLA, PLA, PETG and ABS; the others are empty), and the `external: true` holder numbered
+past the last bay, so Filament Mapping offers the external spool. The holder reads
+`present: false` with no material, as an empty one does. The box gcode is not simulated in
+this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus here.
+
+```bash
+HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 800x480 -vv
+```
+
 **Multi-extruder and tool testing:** Setting `HELIX_MOCK_AMS=toolchanger` also creates multiple tool definitions and extruders in the mock environment. Multiple extruders (extruder, extruder1, etc.) and tools are auto-discovered from Klipper objects at runtime, so no separate env var is needed to control extruder count. The toolchanger mock provides a complete multi-tool, multi-extruder test environment.
 
 **Per-tool offsets:** each `tool T{n}` serves live `gcode_x_offset` / `gcode_y_offset` / `gcode_z_offset`, seeded distinct per tool *and* per axis (T{n}: x = 0.100·n, y = −0.050·n, z = −0.025·n; T0 is zero everywhere) so a display that shows every tool the same number, or X where Z belongs, cannot look right. `SET_TOOL_PARAMETER T=<n> PARAMETER=gcode_{x,y,z}_offset VALUE=<mm>` moves one axis live and republishes only that field; `SAVE_TOOL_PARAMETER` stages it under `configfile.save_config_pending_items["tool T<n>"]`; `SAVE_CONFIG` commits and restarts; a restart (`RESTART` or `printer.restart`) reverts anything not committed. `tests/unit/test_mock_save_config.cpp` pins all of it.
@@ -1383,6 +1396,31 @@ interlock clear) are reachable in tests and `--test` runs.
 ```bash
 # Head 1 fails its load while heads 0 and 2 succeed
 HELIX_MOCK_BATCH_FAIL_SLOT=1 ./build/bin/helix-screen --test
+```
+
+### `HELIX_MOCK_FF_VDS`
+
+A Flashforge VDS dryer on the ff-vds Klipper module: the `ff_vds` status object, two chambers
+and the `VDS_DRY`, `VDS_STOP` and `VDS_AUTO_DEHUMIDIFY` commands (`CHAMBER=A|B|BOTH`, with
+ff-vds's own argument errors: `TEMP` 45..85, `MINUTES` 60..2880, `ENABLE` 0 or 1).
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` normal; `offline` (`connected: false`, `error: "no answer on /dev/ttyUSB0"`, no chamber readings); `fault` (chamber B reports `faults: ["thermistor"]`, `fault_codes: ["E007"]`) |
+| **Default** | Unset: no `ff_vds` object, every persona unchanged |
+| **File** | `src/mock/moonraker_client_mock_ff_vds.cpp` |
+
+Chambers start idle at 24 C and 40 % RH. While drying, the temperature climbs toward the target
+by 1 C per simulated 10 s, humidity falls 1 % RH per simulated minute and `remaining_minutes`
+counts down; the chamber goes idle at 0. Everything runs at the `--sim-speed` rate.
+`VDS_AUTO_DEHUMIDIFY ENABLE=1` runs a chamber as `dehumidifying` while its humidity is above
+the VDS limit (config A 50 %, B 30 %); `ENABLE=0` also stops a running chamber.
+
+```bash
+# The AD5X with its filament system plus a VDS
+HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
+# No filament system, only the VDS
+HELIX_MOCK_AMS=none HELIX_MOCK_FF_VDS=1 ./build/bin/helix-screen --test
 ```
 
 ### `HELIX_MOCK_DRYER`

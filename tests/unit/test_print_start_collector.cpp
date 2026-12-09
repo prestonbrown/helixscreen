@@ -13,6 +13,9 @@
 #include "../test_helpers/print_start_collector_test_access.h"
 #include "moonraker_manager.h"
 #include "print_start_profile.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
+#include "printer_temperature_state.h"
 
 #include <algorithm>
 #include <cmath>

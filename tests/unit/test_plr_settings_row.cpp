@@ -27,6 +27,7 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "plr_profile.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

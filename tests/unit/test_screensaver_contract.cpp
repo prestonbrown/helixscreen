@@ -12,6 +12,7 @@
 #include "screensaver_aqua.h"
 #include "screensaver_bounce.h"
 #include "screensaver_canvas.h"
+#include "screensaver_eyes.h"
 #include "screensaver_fireflies.h"
 #include "screensaver_fireworks.h"
 #include "screensaver_flip_clock.h"
@@ -34,6 +35,7 @@
 
 using helix::ui::AnalogClockScreensaver;
 using helix::ui::AquaScreensaver;
+using helix::ui::EyesScreensaver;
 using helix::ui::FirefliesScreensaver;
 using helix::ui::FireworksScreensaver;
 using helix::ui::FlipClockScreensaver;
@@ -70,6 +72,10 @@ template <> struct CanvasSaverTraits<HyperspaceScreensaver> {
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<FirefliesScreensaver> {
+    static constexpr lv_color_format_t kFormat = kSaverBuildCanvasFormat;
+    static constexpr bool kDefersLevel = false;
+};
+template <> struct CanvasSaverTraits<EyesScreensaver> {
     static constexpr lv_color_format_t kFormat = kSaverBuildCanvasFormat;
     static constexpr bool kDefersLevel = false;
 };
@@ -116,12 +122,13 @@ template <typename Saver> struct SaverFixture : LVGLTestFixture {};
     FlyingToasterScreensaver, StarfieldScreensaver, PipesScreensaver,                              \
         helix::BouncingPrinterScreensaver, helix::BouncingLogoScreensaver, FireworksScreensaver,   \
         MazeScreensaver, HyperspaceScreensaver, FlipClockScreensaver, FirefliesScreensaver,        \
-        AquaScreensaver, HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver
+        AquaScreensaver, HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver,        \
+        EyesScreensaver
 
 #define HELIX_CANVAS_SAVERS                                                                        \
     StarfieldScreensaver, PipesScreensaver, FireworksScreensaver, MazeScreensaver,                 \
         HyperspaceScreensaver, FlipClockScreensaver, FirefliesScreensaver, AquaScreensaver,        \
-        HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver
+        HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver, EyesScreensaver
 
 // ============================================================================
 // Every saver

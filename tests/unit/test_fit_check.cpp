@@ -22,6 +22,7 @@
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "../test_helpers/scoped_cache_dir.h"
+#include "../test_helpers/stored_zip.h"
 #include "app_globals.h"
 #include "file_analysis.h"
 #include "fit_check.h"
@@ -35,6 +36,7 @@
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
 #include "tools_used_cache.h"
@@ -780,6 +782,7 @@ TEST_CASE("a blocking finding stops the start and names only what blocks", "[plu
     CHECK(r.verdict == CheckResult::Verdict::Block);
     CHECK(r.severity == GateSeverity::Error);
     CHECK(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("230") != std::string::npos);
     CHECK(r.body.find("nozzle") == std::string::npos);
 }
@@ -790,6 +793,7 @@ TEST_CASE("warnings alone ask before starting", "[plugin_fitcheck]") {
     const CheckResult r = gate_fit_check(ctx_for(file));
     CHECK(r.verdict == CheckResult::Verdict::Warn);
     CHECK_FALSE(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("0.6") != std::string::npos);
 }
 
@@ -843,6 +847,24 @@ TEST_CASE("a one-extruder printer still stops a file that prints with two tools"
         CHECK(r.verdict == CheckResult::Verdict::Block);
         CHECK(r.body.find("T3") != std::string::npos);
     }
+}
+
+TEST_CASE("a one-extruder printer asks about two filaments in a file whose lines it cannot read",
+          "[plugin_fitcheck]") {
+    // A .3mf keeps its G-code inside the archive: a manual filament change
+    // there sends no T1, and nothing here can see that.
+    FitFile file;
+    file.tools = {0, 1};
+    file.sent_unreadable = true;
+    const CheckResult r = gate_fit_check(ctx_for(file));
+    CHECK(r.verdict == CheckResult::Verdict::Warn);
+    CHECK_FALSE(r.proceed_label.empty());
+
+    // What a read says still decides when there is one.
+    gcode::ToolsSent sent;
+    sent.tools = {0, 1};
+    file.sent = sent;
+    CHECK(gate_fit_check(ctx_for(file)).verdict == CheckResult::Verdict::Block);
 }
 
 TEST_CASE("a tool number past the last, on a printer with tools enough, starts anyway on a tap",
@@ -1000,6 +1022,43 @@ TEST_CASE_METHOD(FitDetailFixture, "the detail view shows a blocking finding and
     const PrintStartContext ctx = PrintStartControllerTestAccess::gather(*controller);
     REQUIRE(ctx.fit_machine.has_value());
     CHECK(gate_fit_check(ctx).verdict == CheckResult::Verdict::Block);
+}
+
+TEST_CASE_METHOD(FitDetailFixture,
+                 "a one-extruder printer asks before a .3mf plate printing two filaments",
+                 "[plugin_fitcheck][print_select][three_mf]") {
+    // An Orca plate on filaments 1 and 2 through manual filament changes, on a
+    // printer with no metadata for it: the archive names both filaments.
+    const std::string info = R"(<config><plate><metadata key="index" value="1"/>
+<filament id="1" type="PLA" color="#FF0000" used_m="1" used_g="3"/>
+<filament id="2" type="PLA" color="#00FF00" used_m="1" used_g="3"/>
+</plate></config>)";
+    PlantedGcode swap("Swap.gcode.3mf", "",
+                      test::stored_zip({{"Metadata/plate_1.gcode", "G1 X1 E1\nM600\nG1 X2 E1\n"},
+                                        {"Metadata/slice_info.config", info}}));
+    // The plate summary is read after the printer answers that it has no
+    // metadata for the file. Holding that answer opens the detail view first,
+    // the order a loaded machine reaches when the archive read is slow.
+    const int metadata_reads = mock_client_.call_count("server.files.metadata");
+    mock_client_.defer_next("server.files.metadata");
+    panel_->refresh_files(/*force=*/true);
+    drain();
+    REQUIRE(mock_client_.call_count("server.files.metadata") == metadata_reads + 1);
+    REQUIRE(panel_->select_file_by_name(swap.name()));
+    drain();
+    mock_client_.fire_deferred("server.files.metadata");
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->get_tools_used() == std::set<int>{0, 1};
+    }));
+
+    CHECK(severity() == 2);
+    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+    REQUIRE(controller != nullptr);
+    controller->set_file(swap.name(), "", {}, "");
+    const PrintStartContext ctx = PrintStartControllerTestAccess::gather(*controller);
+    REQUIRE(ctx.fit_machine.has_value());
+    CHECK(gate_fit_check(ctx).verdict == CheckResult::Verdict::Warn);
 }
 
 TEST_CASE_METHOD(FitDetailFixture, "without the printer's config the detail view shows nothing",

@@ -47,6 +47,7 @@
     X(PFNGLENABLEPROC, glEnable)                                                                   \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray)                                 \
     X(PFNGLFINISHPROC, glFinish)                                                                   \
+    X(PFNGLFLUSHPROC, glFlush)                                                                     \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer)                                 \
     X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D)                                       \
     X(PFNGLGENBUFFERSPROC, glGenBuffers)                                                           \
@@ -60,6 +61,7 @@
     X(PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog)                                             \
     X(PFNGLGETPROGRAMIVPROC, glGetProgramiv)                                                       \
     X(PFNGLGETSHADERINFOLOGPROC, glGetShaderInfoLog)                                               \
+    X(PFNGLGETSHADERPRECISIONFORMATPROC, glGetShaderPrecisionFormat)                               \
     X(PFNGLGETSHADERIVPROC, glGetShaderiv)                                                         \
     X(PFNGLGETSTRINGPROC, glGetString)                                                             \
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)                                           \

@@ -21,6 +21,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_cache_registry.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "remote_pointer.h"
 #include "remote_screen_control.h"

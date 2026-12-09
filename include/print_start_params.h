@@ -69,6 +69,14 @@ inline constexpr int kPluginStartToolsMinVersion = 1;
 [[nodiscard]] bool plugin_drops_tool_map(const PrintStartParams& params,
                                          PluginFeatureState plugin_start_tools);
 
+/// Whether a palette read for @p filename numbers the file's tools by index.
+/// A .3mf's palette does only when it came from the archive's slice summary
+/// (@p from_archive): a printer's metadata may list a plate's filaments in
+/// order with their ids dropped (Z-Mod's Moonraker does), where the plate's
+/// G-code numbers its tools by id. A start whose palette does not number the
+/// tools sends no tool map, and the printer maps the file itself.
+[[nodiscard]] bool palette_numbers_tools(const std::string& filename, bool from_archive);
+
 /// A print's full tool map, G-code tool -> 0-based slot: every row the card
 /// holds for the filament system (backend 0; -1 on a row means it too), picked
 /// or seeded, since a map taken at the start decides the whole print. An Auto

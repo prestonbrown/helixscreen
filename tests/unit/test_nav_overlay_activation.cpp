@@ -40,6 +40,7 @@
 #include "lvgl/lvgl.h"
 #include "panel_lifecycle.h"
 #include "platform_capabilities.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/telemetry_manager.h"
 

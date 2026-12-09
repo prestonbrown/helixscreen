@@ -277,10 +277,13 @@ EOF
     FAKE_VERDICTS="k1c:PASS:every screen passed|ad5m:PASS:ok|cc1:SKIPPED:offline" run "$NIGHTLY"
     [ "$status" -eq 0 ]
     # A payload right after its own build: ad5m and cc1 share build/armv7.
-    [ "$(grep '^make ' "$CALLS")" = "$(printf '%s\n' 'make mips-docker' 'make lab-payload LAB_PLATFORM=mips' \
+    [ "$(grep '^make ' "$CALLS")" = "$(printf '%s\n' 'make reset-patches' 'make mips-docker' 'make lab-payload LAB_PLATFORM=mips' \
         'make ad5m-docker' 'make lab-payload LAB_PLATFORM=ad5m' 'make cc1-docker' 'make lab-payload LAB_PLATFORM=cc1')" ]
     grep -q "^git -C $T/repo checkout -f -q --detach origin/main$" "$CALLS"
-    grep -q "^git -C $T/repo submodule update --init --recursive --force$" "$CALLS"
+    # The forced submodule update leaves the last apply's record behind; the reset that
+    # clears it comes right after, before any build reads it.
+    grep -A1 "^git -C $T/repo submodule update --init --recursive --force$" "$CALLS" | tail -n 1 |
+        grep -qx 'make reset-patches'
     grep -q "^git -C $T/repo archive $FAKE_SHA scripts config moonraker-plugin$" "$CALLS"
     run_dir=$(ls -d "$T/state/runs/"*)
     grep -qF "lab-farm cwd=$T/repo claim=$run_dir/runner/scripts/lab-farm/claim-via-gate.sh state=$T/state --devices ad5m,ad5x,c5pro,cc1,k1c --out $run_dir/out --payload-dir $T/repo/build/lab $FAKE_SHA" "$CALLS"
@@ -366,6 +369,15 @@ EOF
     [ "$status" -eq 4 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
     refute_grep "^make \|^lab-farm" "$CALLS"
+}
+
+@test "a failed patch reset stops the run before any build and reports it once" {
+    FAKE_MAKE_FAIL=reset-patches run "$NIGHTLY"
+    [ "$status" -eq 4 ]
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "resetting the submodule patches failed" "$(cat "$T/report.0")"
+    [ "$(grep '^make ' "$CALLS")" = 'make reset-patches' ]
+    refute_grep "^lab-farm" "$CALLS"
 }
 
 @test "a second run while one holds the lock exits 3 and touches nothing" {

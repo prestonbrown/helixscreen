@@ -10,6 +10,8 @@
 #include "core/http_executor.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 
@@ -95,6 +97,12 @@ void PluginSelfHeal::on_plugin_reported() {
     const std::string script = installer_.get_install_script_path();
     if (script.empty()) {
         spdlog::info("[PluginSelfHeal] No bundled install.sh; the plugin link is not checked");
+        return;
+    }
+    if (installer_.install_claim() == install_provenance::ServiceClaim::NamesAnotherInstall) {
+        spdlog::info("[PluginSelfHeal] {} is not the install this host's service starts; the "
+                     "plugin link and Moonraker are left to that install",
+                     script);
         return;
     }
     // The script blocks while it walks /proc and the config, so it runs off

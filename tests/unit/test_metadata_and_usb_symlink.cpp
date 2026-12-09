@@ -22,6 +22,7 @@
 #include "../test_helpers/scoped_try_reserve_failure.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "printer_state.h"
 
 #include <atomic>
 #include <chrono>

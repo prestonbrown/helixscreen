@@ -33,6 +33,7 @@
 #include "hardware_setup_prompter.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "wizard_config_paths.h"
 
 #include <memory>

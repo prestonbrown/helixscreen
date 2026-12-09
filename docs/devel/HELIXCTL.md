@@ -305,6 +305,23 @@ settings after `rmtree()`. Every value you thought you set is then the backup's.
 `settings.json` and edit it, or read the value back from the log rather than trusting the file
 you wrote.
 
+**A copy deployed beside the printer's install leaves the printer's shared state to that
+install.** A dev build in another directory on the printer (`make deploy-pi
+PI_DEPLOY_DIR=~/helixscreen-dev`, then started by hand, without `--test`) is not the install the
+host's service starts. The service definitions say which one is
+(`helix::install_provenance::is_printers_install`: the systemd unit's `WorkingDirectory=`, an
+init script's `DAEMON_DIR=`), and a copy they do not name, while they name another live install,
+neither runs `config/restore-user-config.sh` at startup (no links from its `config/` into
+`printer_data/config/helixscreen/`, no `.pre-restore` files) nor runs the plugin self-heal (no
+`install.sh --relink`, no Moonraker restart), and it never writes or removes the rolling settings
+backups in the state dir and `$HOME/.helixscreen`, though it still restores a missing config from
+them as described above. `install.sh --relink` itself never re-points a Moonraker plugin link
+that resolves into another live HelixScreen install. The app's self-heal runs `--relink-owner`,
+which takes such a link back (the tree a migration to a new install root left behind), and runs it
+only when no service definition names another install. A copy started this
+way still reads and writes its own `config/`, and it still talks to the real Moonraker, so a
+print command from it is a real one.
+
 `HELIX_CONFIG_DIR` is documented in `ENVIRONMENT_VARIABLES.md`.
 
 ## Commands

@@ -44,9 +44,12 @@
 #include "label_printer_settings.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "spool_assign.h"
 #include "spool_remaining_format.h"
 #include "spoolman_manager.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 #if HELIX_HAS_LABEL_PRINTER
 #include "ipp_print_modal.h"
@@ -4040,6 +4043,9 @@ void AmsEditOverlay::remember_saved_colors(const SaveCapture& cap) {
 }
 
 void AmsEditOverlay::deliver_commit(const SaveCapture& cap, const SlotInfo& committed) {
+    // Every save that reaches the slot passes here once, whether the editor
+    // stays open, closes after it, or closed before it finished.
+    helix::usage::count(helix::usage::Action::SlotEditSaved);
     if (cap.stay_open && save_is_live(cap)) {
 #if HELIX_HAS_LABEL_PRINTER
         // The editor stays open: no closing toast will carry the label.

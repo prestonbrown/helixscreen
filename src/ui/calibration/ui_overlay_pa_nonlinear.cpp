@@ -23,7 +23,11 @@
 #include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -944,8 +948,7 @@ void PaNonlinearOverlay::on_print_state(PrintJobState state) {
         set_stage(PRINTING);
         refresh_live();
         if (raise_on_start_) {
-            object_lifetime_.defer("PaNonlinearOverlay::raise",
-                                   [this]() { raise(kRaiseAttempts); });
+            object_lifetime_.defer("PaNonlinearOverlay::raise", [this]() { raise_to_top(); });
         }
         return;
     }
@@ -1155,22 +1158,6 @@ void PaNonlinearOverlay::on_pending_stop_failed() {
     } else {
         lv_subject_set_string(&live_text_, lv_tr("Starting the tower"));
     }
-}
-
-void PaNonlinearOverlay::raise(int attempts_left) {
-    lv_obj_t* root = get_root();
-    if (root && helix::nav::is_on_top(root)) {
-        return;
-    }
-    if (root && helix::nav::is_in_stack(root)) {
-        close();
-        if (attempts_left > 0) {
-            object_lifetime_.defer("PaNonlinearOverlay::raise",
-                                   [this, attempts_left]() { raise(attempts_left - 1); });
-        }
-        return;
-    }
-    show(lv_screen_active());
 }
 
 // JUDGE

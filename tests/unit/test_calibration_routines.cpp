@@ -27,6 +27,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "scripted_step.h"
 

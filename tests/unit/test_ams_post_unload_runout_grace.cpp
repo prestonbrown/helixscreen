@@ -48,6 +48,7 @@
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 

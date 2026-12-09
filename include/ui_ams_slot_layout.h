@@ -26,9 +26,19 @@ struct AmsSlotLayout {
     /// The row's width when it is wider than the width it was laid out in, so it scrolls
     /// sideways; 0 when it fits.
     int32_t content_width = 0;
+    /// Rows the spools stand in. A row of loose spools too long for one row at their full size
+    /// takes two, staggered (ams_slot_back_row()); everything else takes one.
+    int spool_rows = 1;
 };
 
 namespace helix::ui {
+/// Whether lane @p slot_index stands in the back row of @p layout. Of two spool rows, even
+/// lanes stand in front and odd lanes behind, each half a pitch along from the front lanes
+/// either side of it, so its tube runs down between them.
+inline bool ams_slot_back_row(const AmsSlotLayout& layout, int slot_index) {
+    return layout.spool_rows > 1 && slot_index % 2 == 1;
+}
+
 /// The smallest spool any spool layout shows of a lane (px): a spool drawn whole, or the part
 /// of an overlapped one its neighbour leaves in view. Below it a lane is not usable: the
 /// spool, its number and its material stop reading, so the lanes scroll instead.
@@ -96,6 +106,73 @@ inline AmsSlotLayout calculate_ams_slot_layout(int32_t available_width, int slot
 
 namespace helix::ui {
 
+/// The sizes a row of loose spools (no drawn unit around them) is laid out from, in pixels.
+struct AmsLooseSpoolSizes {
+    int32_t full = 0;  ///< the spool at its full drawn size
+    int32_t least = 0; ///< the smallest spool a staggered row draws before it scrolls instead
+    int32_t slack = 0; ///< what a spool takes beside its ring in a row: its badge's slack and a gap
+    /// The room a back lane's tube takes between two front spools: its width, halo included,
+    /// and a gap each side. A spool's badge stands inside its spool's square.
+    int32_t tube = 0;
+    /// The least step between neighbouring heads in the head row below the lanes: a tool tag
+    /// and a gap.
+    int32_t head = 0;
+};
+
+/// A row of loose spools laid out in two staggered rows, and the spool size it draws.
+struct AmsStaggeredSpoolRow {
+    AmsSlotLayout layout; ///< spool_rows 1 when one row holds every spool at full size
+    int32_t spool = 0;
+};
+
+/**
+ * @brief Two staggered rows for @p slot_count loose spools that one row of @p available_width
+ * cannot hold at full size (@p sizes.full and its slack apiece).
+ *
+ * Each slot is two pitches wide and overlaps each neighbour by one, so the lanes stand a pitch
+ * apart along the row and each row's spools two pitches apart: a back lane's tube runs down
+ * midway between two front spools, clear of both, their badges included. The spools grow to
+ * full size as far as that room allows.
+ *
+ * One rule decides whether the rows fit: every spool at least @p sizes.least, and every lane's
+ * head @p sizes.head from the next, the heads standing under their lanes or spread wider
+ * across the row. Where either fails, the lanes stand far enough apart for both, and never
+ * closer than a usable spool, so each head stands under its own lane; they start at the left
+ * and run past @p available_width: content_width is their width, and they scroll sideways.
+ *
+ * Three or more spools that one row holds at full size, and fewer than three, keep one row:
+ * the result's spool_rows is 1 and its layout is otherwise empty.
+ */
+inline AmsStaggeredSpoolRow calculate_ams_staggered_spool_row(int32_t available_width,
+                                                              int slot_count,
+                                                              const AmsLooseSpoolSizes& sizes) {
+    AmsStaggeredSpoolRow row;
+    if (slot_count < 3 || available_width <= 0 || sizes.full <= 0)
+        return row;
+    if ((int64_t)slot_count * (sizes.full + sizes.slack) <= available_width)
+        return row;
+    // Two pitches hold a front spool and a back lane's tube.
+    const auto spool_at = [&](int32_t pitch) {
+        return std::min(sizes.full, 2 * pitch - sizes.tube);
+    };
+    AmsSlotLayout& layout = row.layout;
+    layout.spool_rows = 2;
+    // n lanes a pitch apart, each slot two pitches wide: n + 1 pitches in all.
+    int32_t pitch = available_width / (slot_count + 1);
+    row.spool = spool_at(pitch);
+    if (row.spool < sizes.least || (int64_t)slot_count * sizes.head > available_width) {
+        // A row that scrolls cannot spread its heads: each stands under its own lane.
+        pitch = std::max({sizes.least, (sizes.least + sizes.tube + 1) / 2, sizes.head});
+        row.spool = spool_at(pitch);
+        layout.content_width = (slot_count + 1) * pitch;
+    } else {
+        layout.centering_offset = (available_width - (slot_count + 1) * pitch) / 2;
+    }
+    layout.slot_width = 2 * pitch;
+    layout.overlap = pitch;
+    return row;
+}
+
 /// Pixels trimmed off each side of a slot's tap area. An inset of 0 leaves the slot's own edge.
 struct AmsSlotHitBand {
     int32_t left_inset = 0;
@@ -106,6 +183,10 @@ struct AmsSlotHitBand {
     /// The slot-local heights at which the left and right insets are measured.
     int32_t left_y = 0;
     int32_t right_y = 0;
+    /// A strip under the slot it takes too: a staggered back lane's tube where it runs down past
+    /// the front row, @p tube_drop tall and @p tube_half either side of the slot's middle.
+    int32_t tube_drop = 0;
+    int32_t tube_half = 0;
 };
 
 /// Whether a tap at (@p x, @p y) falls in @p band of a slot whose left, top and right edges
@@ -118,6 +199,18 @@ inline bool ams_slot_hit_band_holds(const AmsSlotHitBand& band, int32_t x1, int3
     if (band.right_inset > 0 && (float)x > (float)(x2 - band.right_inset) + lean(band.right_y))
         return false;
     return true;
+}
+
+/// Whether a tap at (@p x, @p y) reaches a slot spanning @p x1..@p x2 and @p y1..@p y2 with
+/// @p band: inside the slot and its band, or in the strip under it (AmsSlotHitBand::tube_drop).
+/// The slot's tap area reaches past its edges only for that strip.
+inline bool ams_slot_takes_tap(const AmsSlotHitBand& band, int32_t x1, int32_t y1, int32_t x2,
+                               int32_t y2, int32_t x, int32_t y) {
+    if (band.tube_drop <= 0)
+        return ams_slot_hit_band_holds(band, x1, y1, x2, x, y);
+    if (y > y2)
+        return y <= y2 + band.tube_drop && std::abs(x - (x1 + x2) / 2) <= band.tube_half;
+    return x >= x1 && x <= x2 && y >= y1 && ams_slot_hit_band_holds(band, x1, y1, x2, x, y);
 }
 
 /// A drawn lane in screen pixels: its spool's middle and its outlet below.
@@ -161,12 +254,13 @@ inline AmsSlotHitBand ams_slot_lane_hit_band(const AmsLaneLine* lanes, int i, in
  *
  * Adjacent slots share @p layout.overlap pixels. Each shared strip is split at
  * its middle, so every slot claims one pitch centered on its own spool and a tap
- * never lands on a neighbour. The end slots keep their outer edges.
+ * never lands on a neighbour. The end slots keep their outer edges. Staggered rows share no
+ * strip: neighbours stand in different rows, so every slot keeps its whole width.
  */
 inline AmsSlotHitBand ams_slot_hit_band(const AmsSlotLayout& layout, int slot_index,
                                         int slot_count) {
     AmsSlotHitBand band;
-    if (layout.overlap <= 0 || slot_index < 0 || slot_index >= slot_count)
+    if (layout.overlap <= 0 || layout.spool_rows > 1 || slot_index < 0 || slot_index >= slot_count)
         return band;
     if (slot_index > 0)
         band.left_inset = layout.overlap - layout.overlap / 2;

@@ -270,12 +270,12 @@ inline float outer_wall_rim(float dx, float dy) {
 }
 
 /**
- * @brief Apply a depth-shading factor to one colour channel.
+ * @brief Apply a depth-shading factor to one color channel.
  *
  * compute_depth_brightness() returns roughly [0.34, 1.0], and applying that as
  * a plain multiply means shading can only ever DARKEN. At the brightest point
- * on the model the factor is 1.0, which returns the filament colour unchanged,
- * so the lightest any pixel can be IS the filament colour.
+ * on the model the factor is 1.0, which returns the filament color unchanged,
+ * so the lightest any pixel can be IS the filament color.
  *
  * For a black filament that is 0 * anything = 0 and the whole object renders as
  * a single tone. Measured on a stepped cone:
@@ -289,9 +289,9 @@ inline float outer_wall_rim(float dx, float dy) {
  * A slicer thumbnail of the same object reads properly because its lighting
  * ADDS light as well as subtracting it.
  *
- * So: keep the multiply, and add a second term proportional to the channel's
- * remaining HEADROOM (255 - c). That term is what makes this adaptive rather
- * than a trade:
+ * So: keep the multiply, and add a second term proportional to the color's
+ * remaining HEADROOM (255 - its brightest channel). That term is what makes
+ * this adaptive rather than a trade:
  *
  *   - black has all the headroom, so it gains a gradient where it had one flat
  *     tone, kept low (kLiftStrength) so the part still reads as black
@@ -303,11 +303,18 @@ inline float outer_wall_rim(float dx, float dy) {
  * as the highlight half compresses into the 15 levels it has left.
  * Proportional-to-headroom has no such trade.
  *
+ * The headroom is one number added equally to every channel, which is white
+ * light. Each channel's own headroom would add the complement of the
+ * filament's hue (cyan on red, red on teal), so a saturated part's shaded
+ * side and rim would turn another color; a saturated color has little
+ * headroom, so it is lit mostly by the multiply.
+ *
+ * @param r,g,b  The filament color, shaded in place
  * @param rim  Extra share of headroom to add (outer_wall_rim()), 0 elsewhere.
  *             Scaled by headroom like the lift, so it outlines a dark part and
  *             leaves a light one, already distinct, nearly as it was.
  */
-inline uint8_t apply_shading(uint8_t c, float brightness, float rim = 0.0f) {
+inline void apply_shading(uint8_t& r, uint8_t& g, uint8_t& b, float brightness, float rim = 0.0f) {
     constexpr float floor_b = depth_shading::kBrightnessFloor;
     float norm = (brightness - floor_b) / (1.0f - floor_b);
     if (norm < 0.0f) {
@@ -317,17 +324,22 @@ inline uint8_t apply_shading(uint8_t c, float brightness, float rim = 0.0f) {
         norm = 1.0f;
     }
 
-    const float base = static_cast<float>(c);
-    const float lift = (255.0f - base) * (norm * depth_shading::kLiftStrength + rim);
-    float out = base * brightness + lift;
-
-    if (out < 0.0f) {
-        out = 0.0f;
-    }
-    if (out > 255.0f) {
-        out = 255.0f;
-    }
-    return static_cast<uint8_t>(out + 0.5f);
+    const uint8_t brightest = std::max(r, std::max(g, b));
+    const float lift =
+        (255.0f - static_cast<float>(brightest)) * (norm * depth_shading::kLiftStrength + rim);
+    auto shade = [&](uint8_t c) {
+        float out = static_cast<float>(c) * brightness + lift;
+        if (out < 0.0f) {
+            out = 0.0f;
+        }
+        if (out > 255.0f) {
+            out = 255.0f;
+        }
+        return static_cast<uint8_t>(out + 0.5f);
+    };
+    r = shade(r);
+    g = shade(g);
+    b = shade(b);
 }
 
 /// Compute depth-based brightness factor for fake-3D shading in FRONT view.

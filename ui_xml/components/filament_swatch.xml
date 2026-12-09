@@ -112,6 +112,14 @@
                 src="help_circle" size="xs" variant="secondary" clickable="false" event_bubble="true">
             <bind_flag_if_not_eq subject="filament_chip_${index}_slot_state" flag="hidden" ref_value="4"/>
           </icon>
+          <!-- The external spool: its glyph where a lane shows its number. -->
+          <icon name="chip_external" src="arrow_left_right" size="xs" clickable="false" event_bubble="true">
+            <style name="theme_ink"/>
+            <bind_style_if_eq name="slot_block" subject="filament_chip_${index}_severity" ref_value="2"/>
+            <bind_style_if_eq name="ink_dark" subject="filament_chip_${index}_slot_ink" ref_value="1"/>
+            <bind_style_if_eq name="ink_light" subject="filament_chip_${index}_slot_ink" ref_value="2"/>
+            <bind_flag_if_not_eq subject="filament_chip_${index}_slot_external" flag="hidden" ref_value="1"/>
+          </icon>
           <!-- The lane number, in ink that reads on the spool's fill; red beside an empty
                lane's ring. -->
           <lv_label name="chip_slot"
@@ -121,7 +129,7 @@
             <bind_style_if_eq name="slot_block" subject="filament_chip_${index}_severity" ref_value="2"/>
             <bind_style_if_eq name="ink_dark" subject="filament_chip_${index}_slot_ink" ref_value="1"/>
             <bind_style_if_eq name="ink_light" subject="filament_chip_${index}_slot_ink" ref_value="2"/>
-            <bind_flag_if cond="filament_chip_${index}_slot_state eq 0 or filament_chip_${index}_slot_state ge 3"
+            <bind_flag_if cond="filament_chip_${index}_slot_state eq 0 or filament_chip_${index}_slot_state ge 3 or filament_chip_${index}_slot_external eq 1"
                           flag="hidden"/>
           </lv_label>
           <icon name="chip_caret" src="chevron_down" size="xs" variant="secondary" clickable="false" event_bubble="true">

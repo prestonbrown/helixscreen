@@ -11,6 +11,7 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "observe_language.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>

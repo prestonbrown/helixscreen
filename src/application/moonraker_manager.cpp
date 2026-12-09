@@ -43,7 +43,12 @@
 #include "moonraker_service.h"
 #include "power_device_state.h"
 #include "printer_discovery_list.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_retarget.h"
+#include "printer_temperature_state.h"
 #include "sensor_state.h"
 #include "unit_conversions.h"
 #ifdef HELIX_ENABLE_MOCKS
@@ -276,6 +281,7 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
     // waiting for in-flight callbacks before destroying api.
     // The alive flag provides early-out for callbacks queued during shutdown (#435, #628).
     auto alive = m_alive;
+    auto tok = lifetime_.token();
     return m_client->connect(
         websocket_url.c_str(),
         [client, api, alive]() {
@@ -298,10 +304,17 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
                 // so all discovery paths (startup + post-wizard) share one call.
             });
         },
-        [alive]() {
+        [client, alive, tok]() {
             if (!alive->load())
                 return;
-            // Disconnected - state changes are handled via notification queue
+            // Disconnected - state changes are handled via notification queue.
+            // A refused connect to this machine's Moonraker over loopback may mean it
+            // listens only on the LAN address; the main thread checks and falls back.
+            if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
+                tok.defer("MoonrakerManager::loopback_refused", [] {
+                    helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect);
+                });
+            }
         });
 }
 
@@ -713,6 +726,10 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
 
     case helix::MoonrakerEventRoute::LoginRefusedPrompt:
     case helix::MoonrakerEventRoute::LoginRefusedToast: {
+        // Refused over loopback: the saved address may be the one Moonraker trusts.
+        if (helix::leave_loopback_if_refused(helix::LoopbackRefusal::Login)) {
+            return;
+        }
         const char* title = lv_tr(decision.title_tag);
         const char* message = lv_tr(
             helix::login_refused_message(!helix::active_printer_credential().api_key.empty()));

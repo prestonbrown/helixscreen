@@ -155,6 +155,37 @@ def _http_download(url: str, dest: Path) -> Optional[int]:
         return -1
 
 
+# One build publishing a single binary for several boards. Which name a
+# version's symbol map carries depends on the release line: 1.1.x publishes
+# cc1.sym and ad5m.sym, 1.2 publishes the same CC1/AD5M binary once as
+# armv7.sym; the mips build likewise covers the K1 family and the AD5X.
+SHARED_BUILD_BOARDS = {
+    "armv7": ("cc1", "ad5m"),
+    "mips": ("k1", "ad5x"),
+}
+
+
+def symbol_platform_candidates(platform: str, board: Optional[str] = None) -> list[str]:
+    """Symbol map names to try for a crash, most specific first.
+
+    A board-named platform falls back to the shared build that covers it, and
+    a shared build's platform falls back to the crash's board, or to every board
+    it covers when the crash names none. A platform with a build of its own
+    (pi, pi32, k2, ...) has exactly one candidate.
+    """
+    candidates = [platform]
+    if platform in SHARED_BUILD_BOARDS:
+        boards = SHARED_BUILD_BOARDS[platform]
+        if not board:
+            candidates.extend(boards)
+        elif board in boards:
+            candidates.append(board)
+    for shared, boards in SHARED_BUILD_BOARDS.items():
+        if platform in boards:
+            candidates.append(shared)
+    return candidates
+
+
 class SymbolCache:
     """Downloads and caches symbol files from R2."""
 
@@ -166,7 +197,22 @@ class SymbolCache:
     def warnings(self) -> list[str]:
         return self._warnings
 
-    def get(self, version: str, platform: str) -> Optional[SymbolTable]:
+    def get(self, version: str, platform: str,
+            board: Optional[str] = None) -> Optional[SymbolTable]:
+        """The symbol map for a crash, under whichever name its version published.
+
+        Misses on a name the version never published are not reported when a
+        later candidate resolves.
+        """
+        warnings_before = len(self._warnings)
+        for candidate in symbol_platform_candidates(platform, board):
+            table = self._get_one(version, candidate)
+            if table is not None:
+                del self._warnings[warnings_before:]
+                return table
+        return None
+
+    def _get_one(self, version: str, platform: str) -> Optional[SymbolTable]:
         key = f"{version}/{platform}"
         if key in self._tables:
             return self._tables[key]
@@ -811,11 +857,20 @@ def build_device_platform_map(sessions: list[dict]) -> dict[str, str]:
         did = s.get("device_id")
         plat = (s.get("app") or {}).get("platform")
         if did and plat:
-            # Normalize rpi4_64bit → pi
-            if plat == "rpi4_64bit":
-                plat = "pi"
-            device_map[did] = plat
+            device_map[did] = _normalize_platform(plat)
     return device_map
+
+
+def _normalize_platform(plat: str) -> str:
+    return "pi" if plat == "rpi4_64bit" else plat
+
+
+def session_platform(session: Optional[dict]) -> str:
+    """The build a session ran, or "" when the session does not say."""
+    if not session:
+        return ""
+    plat = (session.get("app") or {}).get("platform") or session.get("app_platform") or ""
+    return _normalize_platform(plat)
 
 
 def get_platform(
@@ -823,9 +878,16 @@ def get_platform(
     device_map: dict[str, str],
     override: Optional[str] = None,
 ) -> str:
-    """Determine platform for a crash event."""
+    """Determine platform for a crash event.
+
+    The crash's own `app_platform` names the build that crashed; the device's
+    session map only knows its latest build, which differs after an update.
+    """
     if override:
         return override
+    own = _normalize_platform(crash.get("app_platform") or "")
+    if own:
+        return own
     did = crash.get("device_id", "")
     if did in device_map:
         return device_map[did]
@@ -871,7 +933,7 @@ def analyze_crashes(
         timestamp = crash.get("timestamp", "")
 
         # Get symbols
-        symbols = symbol_cache.get(version, platform)
+        symbols = symbol_cache.get(version, platform, crash.get("app_board"))
 
         # Resolve backtrace
         load_base = crash.get("load_base")
@@ -1132,7 +1194,7 @@ def analyze_anomalies(
         platform = platform_override
         if not platform:
             did = ev.get("device_id", "")
-            platform = device_platform_map.get(did, "")
+            platform = session_platform(sess) or device_platform_map.get(did, "")
             if not platform and bt_hex:
                 # Heuristic from the LR/bt addresses themselves
                 addrs = []
@@ -1145,7 +1207,8 @@ def analyze_anomalies(
             if not platform:
                 platform = "unknown"
 
-        symbols = symbol_cache.get(version, platform)
+        board = (sess or {}).get("app_board") or None
+        symbols = symbol_cache.get(version, platform, board)
 
         # Derive ASLR base honestly (static→0, PIE w/o anchors→None). Never
         # let resolve_backtrace's auto-detect fire on anomaly addresses —

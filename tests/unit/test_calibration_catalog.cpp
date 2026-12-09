@@ -56,10 +56,10 @@ CatalogInputs k2_jacobean() {
 
 } // namespace
 
-TEST_CASE("a printer with no calibration hardware still offers its heaters and PA tuning",
+TEST_CASE("a printer with no calibration hardware still offers its heaters and print tuners",
           "[calibration_catalog]") {
     CHECK(ids(applicable_steps(CatalogInputs{})) ==
-          std::vector<std::string>{"heaters", "pa_tuning"});
+          std::vector<std::string>{"heaters", "pa_tuning", "first_layer_coach"});
 }
 
 TEST_CASE("each step appears only with the capability that runs it", "[calibration_catalog]") {
@@ -198,12 +198,12 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
     in.supports_ripple_check = true;
     in.has_tip_forming_tuning = true;
     const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{"motor_calibration", "extruder_calibration",
-                                                 "belt_tension", "cutter", "probe_scan_calibration",
-                                                 "z_offset", "heaters", "bed_mesh", "input_shaper",
-                                                 "pressure_advance", "belt_compare", "bed_screws",
-                                                 "tool_offsets", "vertical_artifact", "pa_tuning",
-                                                 "vibration_check", "tip_forming"});
+    CHECK(ids(steps) ==
+          std::vector<std::string>{"motor_calibration", "extruder_calibration", "belt_tension",
+                                   "cutter", "probe_scan_calibration", "z_offset", "heaters",
+                                   "bed_mesh", "input_shaper", "pressure_advance", "belt_compare",
+                                   "bed_screws", "tool_offsets", "vertical_artifact", "pa_tuning",
+                                   "first_layer_coach", "vibration_check", "tip_forming"});
     for (size_t i = 1; i < steps.size(); ++i) {
         CHECK(steps[i - 1].order < steps[i].order);
     }
@@ -211,10 +211,10 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
 
 TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibration_catalog]") {
     const auto steps = applicable_steps(k2_jacobean());
-    CHECK(ids(steps) == std::vector<std::string>{"motor_calibration", "extruder_calibration",
-                                                 "belt_tension", "cutter", "probe_scan_calibration",
-                                                 "heaters", "bed_mesh", "input_shaper",
-                                                 "pressure_advance", "belt_compare", "pa_tuning"});
+    CHECK(ids(steps) == std::vector<std::string>{
+                            "motor_calibration", "extruder_calibration", "belt_tension", "cutter",
+                            "probe_scan_calibration", "heaters", "bed_mesh", "input_shaper",
+                            "pressure_advance", "belt_compare", "pa_tuning", "first_layer_coach"});
     const auto tier = [&](const char* id) {
         const StepInfo* s = step_named(steps, id);
         REQUIRE(s != nullptr);
@@ -381,6 +381,18 @@ TEST_CASE("a step the owner only judges counts its judging as hands-on, not the 
     CHECK(step_hands_minutes(walk) == 0);
     CHECK(hands_on_minutes({walk, judged, paper}) == 7);
     CHECK(total_minutes({walk, judged, paper}) == 42);
+}
+
+TEST_CASE("the first-layer coach in the catalog needs the owner for the whole print",
+          "[calibration_catalog][first_layer_coach]") {
+    const auto steps = applicable_steps(CatalogInputs{});
+    const StepInfo* coach = step_named(steps, "first_layer_coach");
+    REQUIRE(coach != nullptr);
+    CHECK(coach->tier == Tier::OnRequest);
+    CHECK(coach->needs_hands);
+    // Only the heating and homing is walk-away; the strips are watched.
+    CHECK(coach->minutes - step_hands_minutes(*coach) == kPaTowerHeatHomeMinutes);
+    CHECK(step_hands_minutes(*coach) > 10);
 }
 
 TEST_CASE("pressure advance tuning in the catalog is mostly walk-away",

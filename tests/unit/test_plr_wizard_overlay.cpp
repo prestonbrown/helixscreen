@@ -37,7 +37,12 @@
 #include "moonraker_client_mock.h"
 #include "plr_backend.h"
 #include "plr_offer_controller.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <algorithm>
 #include <array>
@@ -984,4 +989,48 @@ TEST_CASE("PLR wizard: every plugin progress step has words", "[plr][wizard_over
     CHECK(std::string(plr_progress_step_text("purge")) == "Purging nozzle");
     CHECK(std::string(plr_progress_step_text("move_to_resume")) == "Moving back to the print");
     CHECK(plr_progress_step_text("not_a_step") == nullptr);
+}
+
+TEST_CASE_METHOD(PlrWizardFixture,
+                 "PLR: the offer, a guided start, a resume and a discard each count once",
+                 "[plr][wizard_overlay][prompt][feature_actions]") {
+    using helix::usage::Action;
+    using helix::usage::pending;
+    const helix::PlrRecoveryPlan plan =
+        helix::plr_build_plan(helix::PlrBackendType::GENERIC, "part.gcode", {});
+    const uint32_t offered = pending(Action::PlrRecoveryOffered);
+    const uint32_t started = pending(Action::PlrRecoveryGuidedStarted);
+    const uint32_t resumed = pending(Action::PlrRecoveryGuidedResumed);
+    const uint32_t gcode_resumed = pending(Action::PlrRecoveryResumed);
+    const uint32_t discarded = pending(Action::PlrRecoveryDiscarded);
+
+    helix::ui::show_plr_recovery_prompt(&api, plan);
+    settle();
+    CHECK(pending(Action::PlrRecoveryOffered) == offered + 1);
+    Modal::hide(ModalStack::instance().top_dialog());
+    settle();
+
+    helix::ui::run_plr_resume(&api, plan);
+    settle();
+    CHECK(pending(Action::PlrRecoveryGuidedStarted) == started + 1);
+    CHECK(pending(Action::PlrRecoveryResumed) == gcode_resumed);
+
+    // Resume on the Z step counts only once it moves the wizard on.
+    REQUIRE(wizard_step() == PlrWizardStep::Checks);
+    set_subject("plr_ack_part", 1);
+    PlrWizardOverlayTestAccess::tap_continue(get_plr_wizard_overlay());
+    settle();
+    REQUIRE(run_past(PlrWizardStep::Preparing));
+    REQUIRE(wizard_step() == PlrWizardStep::ZStep);
+    CHECK(pending(Action::PlrRecoveryGuidedResumed) == resumed);
+    PlrWizardOverlayTestAccess::tap_resume(get_plr_wizard_overlay());
+    settle();
+    REQUIRE(wizard_step() == PlrWizardStep::Committing);
+    CHECK(pending(Action::PlrRecoveryGuidedResumed) == resumed + 1);
+    NavigationManager::instance().go_back();
+    settle();
+
+    helix::ui::run_plr_discard(&api, plan);
+    settle();
+    CHECK(pending(Action::PlrRecoveryDiscarded) == discarded + 1);
 }

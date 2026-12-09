@@ -10,27 +10,15 @@
 #include "capability_overrides.h"
 #include "chamber_air_state.h"
 #include "core/subject.h"
-#include "hardware_validator.h"
 #include "heater_type.h" // helix::HeaterType
+#include "helix_plugin_features.h"
 #include "json_fwd.h"
 #include "klippy_state.h"
 #include "lvgl/lvgl.h"
+#include "preprint_skip_wrappers.h"
+#include "print_job_state.h"
 #include "print_start_phase.h"
-#include "printer_calibration_state.h"
-#include "printer_capabilities_state.h"
-#include "printer_composite_visibility_state.h"
-#include "printer_detector.h"
-#include "printer_discovery.h"
-#include "printer_excluded_objects_state.h"
-#include "printer_fan_state.h"
-#include "printer_hardware_validation_state.h"
-#include "printer_motion_state.h"
-#include "printer_network_state.h"
-#include "printer_plugin_status_state.h"
-#include "printer_print_state.h"
-#include "printer_profile_state.h"
-#include "printer_temperature_state.h"
-#include "printer_versions_state.h"
+#include "signal_macro_names.h"
 #include "spdlog/spdlog.h"
 #include "state/subject_macros.h"
 #include "subject_managed_panel.h"
@@ -48,6 +36,23 @@
 #include <vector>
 
 namespace helix {
+
+class PrinterCalibrationState;
+class PrinterCapabilitiesState;
+class PrinterCompositeVisibilityState;
+class PrinterDiscovery;
+class PrinterExcludedObjectsState;
+class PrinterFanState;
+class PrinterHardwareValidationState;
+class PrinterMotionState;
+class PrinterNetworkState;
+class PrinterPluginStatusState;
+class PrinterPrintState;
+class PrinterProfileState;
+class PrinterTemperatureState;
+class PrinterVersionsState;
+struct StepperTravel;
+enum class MoonrakerLocality;
 
 /**
  * @brief Network connection status states
@@ -67,98 +72,6 @@ enum class PrinterStatus {
     PRINTING,     ///< Printer actively printing
     ERROR         ///< Printer in error state
 };
-
-/**
- * @brief Print job state (from Moonraker print_stats.state)
- *
- * Represents the state of the current print job as reported by Klipper/Moonraker.
- * This is the canonical enum for print job state throughout HelixScreen.
- *
- * @note Values match the integer print_state_ that MoonrakerClientMock stores;
- *       keep the two in sync.
- */
-enum class PrintJobState {
-    STANDBY = 0,   ///< No active print, printer idle (Moonraker: "standby")
-    PRINTING = 1,  ///< Actively printing (Moonraker: "printing")
-    PAUSED = 2,    ///< Print paused (Moonraker: "paused")
-    COMPLETE = 3,  ///< Print finished successfully (Moonraker: "complete")
-    CANCELLED = 4, ///< Print cancelled by user (Moonraker: "cancelled")
-    ERROR = 5      ///< Print failed with error (Moonraker: "error")
-};
-
-/**
- * @brief Has the printer taken a job?
- *
- * True for PRINTING and PAUSED: the two wire states reachable only from a job
- * Klipper has accepted. A pause is not a lesser form of idle - the job exists,
- * its clock runs, and `CANCEL_PRINT`/`PAUSE` land on something real.
- *
- * This is the wire-level half of the pair. Ask it when the decision turns on
- * what the PRINTER reports: whether a macro would reach a live job, whether a
- * sibling field like `print_filename` describes a running print, whether a
- * transition to a terminal state ended a real one.
- *
- * @warning NOT the same question as `job_holds_machine(PrintState)`, which also
- *          counts `Preparing`. Preparing is a job the app has committed to and
- *          the printer has not reported, so during a host-side pre-start block
- *          this predicate is false while the toolhead is genuinely moving. Ask
- *          `job_holds_machine()` for "would acting now fight the printer", and
- *          this one for "does the printer hold a job". Several callers depend on
- *          the narrower answer and say so at their call site.
- *
- * The 0/1 subject mirror of this predicate is `print_active`, set from
- * `PrinterPrintState::status_indicates_active_print()`, which asks the same
- * question of a raw status payload and is defined in terms of this function.
- */
-constexpr bool printer_has_job(PrintJobState state) {
-    return state == PrintJobState::PRINTING || state == PrintJobState::PAUSED;
-}
-
-/// True when the printer reports how its last job ended: complete, cancelled or error.
-constexpr bool job_has_ended(PrintJobState state) {
-    return state == PrintJobState::COMPLETE || state == PrintJobState::CANCELLED ||
-           state == PrintJobState::ERROR;
-}
-
-/**
- * @brief Terminal outcome of a print job (for UI persistence)
- *
- * Captures how the last print ended. Unlike PrintJobState (which always reflects
- * the current Moonraker state, including STANDBY after completion), PrintOutcome
- * persists the terminal state until a new print starts.
- *
- * This allows the UI to show "Print Complete!" or "Print Cancelled" badges and
- * Reprint buttons even after Moonraker transitions to STANDBY.
- *
- * @note NONE means either no print has occurred, or we're in the middle of a print.
- */
-enum class PrintOutcome {
-    NONE = 0,      ///< No completed print (printing, or never printed)
-    COMPLETE = 1,  ///< Last print finished successfully
-    CANCELLED = 2, ///< Last print was cancelled by user
-    ERROR = 3      ///< Last print failed with error
-};
-
-/**
- * @brief Parse Moonraker print state string to PrintJobState enum
- *
- * Converts Moonraker's print_stats.state string to the corresponding enum.
- * Unknown strings default to STANDBY.
- *
- * @param state_str Moonraker state string (e.g., "printing", "paused")
- * @return Corresponding PrintJobState enum value
- */
-PrintJobState parse_print_job_state(const char* state_str);
-
-/**
- * @brief Convert PrintJobState enum to display string
- *
- * Returns a human-readable string for UI display.
- *
- * @param state PrintJobState enum value
- * @return Display string (e.g., "Printing", "Paused")
- */
-const char* print_job_state_to_string(PrintJobState state);
 
 /**
  * @brief Whether a kinematics string names a round-bed machine
@@ -315,55 +228,55 @@ class PrinterState {
     // main thread.
     //
     helix::PrinterTemperatureState& temperature_state() {
-        return temperature_state_;
+        return *temperature_state_;
     }
     const helix::PrinterTemperatureState& temperature_state() const {
-        return temperature_state_;
+        return *temperature_state_;
     }
     helix::PrinterMotionState& motion_state() {
-        return motion_state_;
+        return *motion_state_;
     }
     const helix::PrinterMotionState& motion_state() const {
-        return motion_state_;
+        return *motion_state_;
     }
     helix::PrinterFanState& fan_state() {
-        return fan_state_;
+        return *fan_state_;
     }
     const helix::PrinterFanState& fan_state() const {
-        return fan_state_;
+        return *fan_state_;
     }
     helix::PrinterPrintState& print_state() {
-        return print_domain_;
+        return *print_domain_;
     }
     const helix::PrinterPrintState& print_state() const {
-        return print_domain_;
+        return *print_domain_;
     }
     helix::PrinterCapabilitiesState& capabilities_state() {
-        return capabilities_state_;
+        return *capabilities_state_;
     }
     const helix::PrinterCapabilitiesState& capabilities_state() const {
-        return capabilities_state_;
+        return *capabilities_state_;
     }
     helix::PrinterPluginStatusState& plugin_status_state() {
-        return plugin_status_state_;
+        return *plugin_status_state_;
     }
     const helix::PrinterPluginStatusState& plugin_status_state() const {
-        return plugin_status_state_;
+        return *plugin_status_state_;
     }
     helix::PrinterCalibrationState& calibration_state() {
-        return calibration_state_;
+        return *calibration_state_;
     }
     const helix::PrinterCalibrationState& calibration_state() const {
-        return calibration_state_;
+        return *calibration_state_;
     }
     helix::PrinterHardwareValidationState& hardware_validation_state() {
-        return hardware_validation_state_;
+        return *hardware_validation_state_;
     }
     const helix::PrinterHardwareValidationState& hardware_validation_state() const {
-        return hardware_validation_state_;
+        return *hardware_validation_state_;
     }
     helix::PrinterCompositeVisibilityState& composite_visibility_state() {
-        return composite_visibility_state_;
+        return *composite_visibility_state_;
     }
     /// Live chamber air readings and subjects (include/chamber_air_state.h).
     helix::ChamberAirState& chamber_air() {
@@ -373,54 +286,40 @@ class PrinterState {
         return chamber_air_state_;
     }
     const helix::PrinterCompositeVisibilityState& composite_visibility_state() const {
-        return composite_visibility_state_;
+        return *composite_visibility_state_;
     }
     helix::PrinterNetworkState& network_state() {
-        return network_state_;
+        return *network_state_;
     }
     const helix::PrinterNetworkState& network_state() const {
-        return network_state_;
+        return *network_state_;
     }
     helix::PrinterVersionsState& versions_state() {
-        return versions_state_;
+        return *versions_state_;
     }
     const helix::PrinterVersionsState& versions_state() const {
-        return versions_state_;
+        return *versions_state_;
     }
     helix::PrinterExcludedObjectsState& excluded_objects_state() {
-        return excluded_objects_state_;
+        return *excluded_objects_state_;
     }
     const helix::PrinterExcludedObjectsState& excluded_objects_state() const {
-        return excluded_objects_state_;
+        return *excluded_objects_state_;
     }
     helix::PrinterProfileState& profile_state() {
-        return profile_state_;
+        return *profile_state_;
     }
     const helix::PrinterProfileState& profile_state() const {
-        return profile_state_;
+        return *profile_state_;
     }
 
     /// Duty for one heater, so every surface renders the same number rather
     /// than each mapping heater type to subject on its own.
-    lv_subject_t* get_heater_power_subject(helix::HeaterType type) {
-        switch (type) {
-        case helix::HeaterType::Bed:
-            return temperature_state_.get_bed_power_subject();
-        case helix::HeaterType::Chamber:
-            return temperature_state_.get_chamber_power_subject();
-        case helix::HeaterType::Nozzle:
-        default:
-            return temperature_state_.get_extruder_power_subject();
-        }
-    }
+    lv_subject_t* get_heater_power_subject(helix::HeaterType type);
 
     /// Re-format the text this state translates as it discovers hardware
     /// (extruder and fan names, hardware-health texts) in the current language.
-    void refresh_translated_texts() {
-        temperature_state_.refresh_display_names();
-        fan_state_.refresh_display_names();
-        hardware_validation_state_.refresh_texts();
-    }
+    void refresh_translated_texts();
 
     /**
      * @brief Lifetime token covering EVERY subject reachable through PrinterState.
@@ -463,12 +362,7 @@ class PrinterState {
      * Convenience wrapper over the motion domain's persisted z-offset subjects for the
      * display/adjust helpers in helix::zoffset.
      */
-    std::optional<int> get_persisted_z_offset_microns() {
-        if (lv_subject_get_int(motion_state_.get_persisted_z_offset_valid_subject()) == 0) {
-            return std::nullopt;
-        }
-        return lv_subject_get_int(motion_state_.get_persisted_z_offset_subject());
-    }
+    std::optional<int> get_persisted_z_offset_microns();
 
     /**
      * @brief Set printer connection state (Moonraker WebSocket)
@@ -627,7 +521,7 @@ class PrinterState {
      * @return Reference to the live PrinterDiscovery
      */
     [[nodiscard]] const helix::PrinterDiscovery& get_discovery() const {
-        return discovery_;
+        return *discovery_;
     }
 
     /**
@@ -636,9 +530,7 @@ class PrinterState {
      * Reads the printer_has_spoolman subject value. Safe to call from any thread
      * (reads a single int).
      */
-    bool is_spoolman_available() const {
-        return lv_subject_get_int(capabilities_state_.subject(Capability::HasSpoolman)) == 1;
-    }
+    bool is_spoolman_available() const;
 
     /**
      * @brief Check if Moonraker's job_queue component is present
@@ -646,19 +538,13 @@ class PrinterState {
      * Reads the printer_has_job_queue subject value. Safe to call from any
      * thread (reads a single int).
      */
-    bool is_job_queue_available() const {
-        return lv_subject_get_int(capabilities_state_.subject(Capability::HasJobQueue)) == 1;
-    }
+    bool is_job_queue_available() const;
 
     /// Whether Moonraker lists its update_manager component. Any thread.
-    bool is_update_manager_available() const {
-        return lv_subject_get_int(capabilities_state_.subject(Capability::HasUpdateManager)) == 1;
-    }
+    bool is_update_manager_available() const;
 
     /// True if at least one enabled webcam has been detected
-    bool has_webcam() const {
-        return lv_subject_get_int(capabilities_state_.subject(Capability::HasWebcam)) == 1;
-    }
+    bool has_webcam() const;
 
     /**
      * @brief Set timelapse plugin availability status
@@ -950,29 +836,41 @@ class PrinterState {
   private:
     void unregister_registry_callbacks();
 
+    /// The live discovery, through the const overload in a const method.
+    helix::PrinterDiscovery& discovery() {
+        return *discovery_;
+    }
+    const helix::PrinterDiscovery& discovery() const {
+        return *discovery_;
+    }
+
     /// RAII manager for automatic subject cleanup - deinits all subjects on destruction
     SubjectManager subjects_;
 
+    // Each domain component is heap-owned so this header needs only a forward
+    // declaration. Member functions reach a domain through its accessor, whose
+    // const overload keeps a const method's view of the domain const.
+
     /// Temperature state component (extruder and bed temperatures)
-    helix::PrinterTemperatureState temperature_state_;
+    std::unique_ptr<helix::PrinterTemperatureState> temperature_state_;
 
     /// Motion state component (position, speed/flow, z-offset)
-    helix::PrinterMotionState motion_state_;
+    std::unique_ptr<helix::PrinterMotionState> motion_state_;
 
     /// Fan state component (fan speed, multi-fan tracking)
-    helix::PrinterFanState fan_state_;
+    std::unique_ptr<helix::PrinterFanState> fan_state_;
 
     /// Print state component (progress, state, timing, layers, print start)
-    helix::PrinterPrintState print_domain_;
+    std::unique_ptr<helix::PrinterPrintState> print_domain_;
 
     /// Capabilities state component (hardware capabilities, feature availability)
-    helix::PrinterCapabilitiesState capabilities_state_;
+    std::unique_ptr<helix::PrinterCapabilitiesState> capabilities_state_;
 
     /// Plugin status component (helix_plugin_installed, helix_macros_status)
-    helix::PrinterPluginStatusState plugin_status_state_;
+    std::unique_ptr<helix::PrinterPluginStatusState> plugin_status_state_;
 
     /// Calibration state component (firmware retraction, manual probe, motor state)
-    helix::PrinterCalibrationState calibration_state_;
+    std::unique_ptr<helix::PrinterCalibrationState> calibration_state_;
 
     /// App-initiated motion (jog) activity tracker for busy-guard attribution
     helix::AppMotionActivity app_motion_activity_;
@@ -985,24 +883,24 @@ class PrinterState {
     helix::BusyEpisodeOwner app_command_episode_;
 
     /// Hardware validation state component (issue counts, severity, status text)
-    helix::PrinterHardwareValidationState hardware_validation_state_;
+    std::unique_ptr<helix::PrinterHardwareValidationState> hardware_validation_state_;
 
     /// Composite visibility state component (has_any_preprint_options aggregate)
-    helix::PrinterCompositeVisibilityState composite_visibility_state_;
+    std::unique_ptr<helix::PrinterCompositeVisibilityState> composite_visibility_state_;
     helix::ChamberAirState chamber_air_state_;
 
     /// Network state component (connection, klippy, nav buttons)
-    helix::PrinterNetworkState network_state_;
-    std::atomic<int> moonraker_locality_{static_cast<int>(helix::MoonrakerLocality::Unknown)};
+    std::unique_ptr<helix::PrinterNetworkState> network_state_;
+    std::atomic<int> moonraker_locality_;
 
     /// Versions state component (klipper and moonraker version strings)
-    helix::PrinterVersionsState versions_state_;
+    std::unique_ptr<helix::PrinterVersionsState> versions_state_;
 
     /// Excluded objects state component (excluded_objects_version, excluded_objects set)
-    helix::PrinterExcludedObjectsState excluded_objects_state_;
+    std::unique_ptr<helix::PrinterExcludedObjectsState> excluded_objects_state_;
 
     /// Printer type, its pre-print option set and z-offset calibration strategy
-    helix::PrinterProfileState profile_state_;
+    std::unique_ptr<helix::PrinterProfileState> profile_state_;
 
     // Multi-printer subjects (owned directly by PrinterState)
     helix::Subject active_printer_name_{};
@@ -1029,8 +927,9 @@ class PrinterState {
     // Capability override layer (user config overrides for auto-detected capabilities)
     CapabilityOverrides capability_overrides_;
 
-    // Cached hardware discovery result (for UI access to heater/sensor lists)
-    helix::PrinterDiscovery discovery_;
+    // Cached hardware discovery result (for UI access to heater/sensor lists),
+    // heap-owned like the domain components above and reached through discovery().
+    std::unique_ptr<helix::PrinterDiscovery> discovery_;
 
     /// Last kinematics string (to skip redundant recomputation)
     std::string last_kinematics_;

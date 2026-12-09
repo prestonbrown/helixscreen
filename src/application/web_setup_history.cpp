@@ -8,6 +8,7 @@
 #include "hardware_inventory.h"
 #include "json_utils.h"
 #include "lvgl/lvgl.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 
 #include "hv/json.hpp"

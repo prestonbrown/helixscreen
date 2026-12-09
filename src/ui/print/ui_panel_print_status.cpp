@@ -63,11 +63,17 @@
 #include "print_start_checks.h"
 #include "print_status_layout_decision.h"
 #include "print_status_preview_decision.h"
+#include "printer_capabilities_state.h"
+#include "printer_fan_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "system/crash_handler.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "target_tool.h"
 #include "theme_manager.h"
 #include "tool_state.h"
@@ -1950,6 +1956,7 @@ void PrintStatusPanel::handle_reprint_button() {
 
     ui_set_button_enabled(btn_cancel_, false);
 
+    helix::usage::count(helix::usage::Action::ReprintFromStatus);
     reprint_through(print_start_controller_for(printer_state_, api_), target);
 }
 

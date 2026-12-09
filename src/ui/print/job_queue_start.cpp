@@ -11,6 +11,7 @@
 #include "app_globals.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "job_queue_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -35,6 +36,7 @@ void on_completion_start_next_cb(lv_event_t*) {
     // Leave the result dialog the same way OK does, then start the next job.
     lv_obj_t* top = Modal::get_top();
     if (top) {
+        Modal::answer_alert(top, helix::alerts::Outcome::Acted);
         Modal::hide(top);
     }
     start_next_queued_job();

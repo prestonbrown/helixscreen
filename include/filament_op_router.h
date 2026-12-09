@@ -133,7 +133,8 @@ nozzle_temp_prefill(FilamentMacroOp op, int extruder_target_c, std::optional<int
 [[nodiscard]] std::string filament_unload_fallback_gcode();
 
 /**
- * @brief Purge fallback: extrude a fixed 50mm at 10mm/s. M83 = relative
+ * @brief Purge fallback: extrude a fixed 50mm at 10mm/s, or slower where the loaded
+ *        material's max volumetric flow (helix::max_flow) is lower. M83 = relative
  *        extrusion. Purge has no plan_purge()/AmsBackend tier, so this is the
  *        whole tier-2 ladder alongside the configured macro, not "tier 3" of
  *        three.
@@ -143,6 +144,18 @@ nozzle_temp_prefill(FilamentMacroOp op, int extruder_target_c, std::optional<int
  * of the in-place extrude.
  */
 [[nodiscard]] std::string filament_purge_fallback_gcode(const AmsBackend* backend = nullptr);
+
+/**
+ * @brief filament_purge_fallback_gcode() with the flow limit given: the purge's
+ *        feed rate is lowered until a @p filament_diameter_mm strand flows no
+ *        more than @p max_flow_mm3_s. A limit of 0 (unknown) keeps the 10mm/s.
+ *
+ * The no-limit overload asks helix::max_flow for the loaded filament's limit on
+ * the active head, and the printer's own filament diameter.
+ */
+[[nodiscard]] std::string filament_purge_fallback_gcode(const AmsBackend* backend,
+                                                        float max_flow_mm3_s,
+                                                        float filament_diameter_mm);
 
 /**
  * @brief Relative extrusion of @p mm at @p speed_mm_min: `M83` then `G1 E.. F..`.

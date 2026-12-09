@@ -199,9 +199,9 @@ void MoonrakerFileAPI::get_archive_conversions(ArchiveConversionsCallback on_suc
     client_.send_jsonrpc(
         "server.helix.3mf_conversions", json::object(),
         [on_success](const json& response) {
-            const auto it = response.find("result");
+            const auto* it = helix::json_util::find_member(response, "result");
             const auto conversions =
-                helix::three_mf::parse_conversions(it != response.end() ? *it : json::object());
+                helix::three_mf::parse_conversions(it != nullptr ? *it : json::object());
             if (on_success) {
                 on_success(conversions);
             }

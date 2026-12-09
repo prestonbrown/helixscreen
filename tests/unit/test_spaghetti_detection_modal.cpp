@@ -3,6 +3,8 @@
 
 #include "ui_spaghetti_detection_modal.h"
 
+#include "printer_state.h"
+
 // LVGLUITestFixture registers ALL XML components (via
 // helix::register_xml_components()), including spaghetti_detection_modal.xml,
 // so the modal can be created from XML inside the test.

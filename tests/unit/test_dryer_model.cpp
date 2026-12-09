@@ -10,6 +10,10 @@
  * Run with: ./build/bin/helix-tests "[dryer][model]"
  */
 
+#include "ui_ams_environment_overlay.h"
+#include "ui_nav_manager.h"
+#include "ui_utils.h"
+
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/configfile_mock_client.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -20,10 +24,14 @@
 #include "bed_drying_controller.h"
 #include "moonraker_api.h"
 #include "panel_widget_manager.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/dryer_widget.h"
+#include "standalone_dryer.h"
 #include "temperature_controller.h"
 #include "test_helpers/backend_harness.h"
 
@@ -365,4 +373,91 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: the chamber row follows whole 
     // Less than a whole degree queues nothing.
     lv_subject_set_int(temps.get_chamber_temp_subject(), 614);
     CHECK(helix::ui::UpdateQueueTestAccess::queue_empty(helix::ui::UpdateQueue::instance()));
+}
+
+namespace {
+
+// Registers one two-chamber standalone dryer for the scope of a test and removes it again.
+struct StandaloneDryerScope {
+    static constexpr const char* kOwner = "plugin:model-test";
+
+    StandaloneDryerScope() {
+        standalone_dryer::StandaloneDryerRegistry::instance().init_subjects();
+    }
+    ~StandaloneDryerScope() {
+        auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+        registry.remove_owner(kOwner);
+        registry.deinit_subjects();
+    }
+
+    static std::string add() {
+        standalone_dryer::DryerSpec spec;
+        spec.id = "vds";
+        spec.name = "Test dryer";
+        spec.limits = {45.0f, 85.0f, 60, 2880};
+        spec.zones = {{"a", "Chamber A"}, {"b", "Chamber B"}};
+        standalone_dryer::DryerControl control;
+        control.start = [](const std::string&, int, int) { return AmsErrorHelper::success(); };
+        control.stop = [](const std::string&) { return AmsErrorHelper::success(); };
+        return standalone_dryer::StandaloneDryerRegistry::instance().add_dryer(
+            kOwner, std::move(spec), std::move(control));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    DryerModelFixture,
+    "dryer model: a standalone dryer makes the model available with no filament system",
+    "[dryer][model][standalone]") {
+    StandaloneDryerScope scope;
+    dryer_model::refresh(); // attach to the registry's subject, now that it is live
+    CHECK_FALSE(gate());
+
+    REQUIRE(StandaloneDryerScope::add().empty());
+    drain();
+
+    CHECK(gate());
+    const DryerSummary& s = dryer_model::summary();
+    REQUIRE(s.sources.size() == 2);
+    for (const auto& src : s.sources) {
+        CHECK(src.kind == DryerSourceKind::Box);
+        CHECK(src.host == printer::ZoneHostKind::Standalone);
+    }
+
+    // A row's tap opens that dryer's own box screen.
+    PanelWidgetManager::instance().init_widget_subjects();
+    PanelWidgetHarness<DryerWidget> tile(test_screen());
+    tile.resize(1, 1, 234, 232);
+    drain();
+    lv_obj_t* row = lv_obj_find_by_name(tile.root(), "dryer_row_0");
+    REQUIRE(row != nullptr);
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(NavigationManager::instance().is_panel_on_top(
+        helix::ui::get_ams_environment_overlay().get_root()));
+    while (NavigationManager::instance().has_open_overlays()) {
+        NavigationManager::instance().go_back();
+        drain();
+    }
+    helix::ui::destroy_static_panels();
+    drain();
+}
+
+TEST_CASE_METHOD(DryerModelFixture, "dryer model: a registry change moves the model's version",
+                 "[dryer][model][standalone]") {
+    StandaloneDryerScope scope;
+    dryer_model::refresh();
+    const int before = version();
+
+    REQUIRE(StandaloneDryerScope::add().empty());
+    drain();
+    CHECK(version() > before);
+
+    const int with_dryer = version();
+    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(
+        StandaloneDryerScope::kOwner);
+    drain();
+    CHECK(version() > with_dryer);
+    CHECK_FALSE(gate());
 }

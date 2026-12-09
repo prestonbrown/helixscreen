@@ -48,6 +48,7 @@
 #include "job_queue_state.h"
 #include "moonraker_api.h"
 #include "panel_widget_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "queued_job_options.h"
 #include "queued_job_start.h"

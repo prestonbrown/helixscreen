@@ -12,6 +12,10 @@
 
 #include "hv/json.hpp" // JSON_HPP_OK: json values held by value
 
+namespace helix::standalone_dryer {
+class IStandaloneDryerSink;
+} // namespace helix::standalone_dryer
+
 namespace helix::plugin {
 
 using json = nlohmann::json;
@@ -63,6 +67,9 @@ struct PluginBackend {
     /// Plays a named cue of the active sound theme through the app's sound manager, which
     /// applies the user's sound settings. Main thread only.
     std::function<void(const std::string& name, SoundPriority priority)> play_sound;
+    /// The standalone-dryer registry helix.dryer registers into. Null: every helix.dryer call
+    /// raises "helix.dryer is not available". Main thread only.
+    standalone_dryer::IStandaloneDryerSink* dryers = nullptr;
 };
 
 PluginBackend make_app_backend();

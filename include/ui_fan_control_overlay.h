@@ -10,13 +10,16 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "overlay_base.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "ui/animated_value.h"
 
 #include <memory>
 #include <optional>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 class IMoonrakerAPI;

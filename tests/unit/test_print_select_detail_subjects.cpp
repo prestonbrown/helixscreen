@@ -30,6 +30,7 @@
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "core/update_queue.h"
+#include "printer_versions_state.h"
 #include "system/subject_registry.h"
 #if HELIX_HAS_PLUGINS
 #include "../test_helpers/plugin_host_test_support.h"

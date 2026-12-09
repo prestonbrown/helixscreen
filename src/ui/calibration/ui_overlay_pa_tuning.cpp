@@ -37,9 +37,13 @@
 #include "pa_tower_plan.h"
 #include "pa_tower_start.h"
 #include "panel_widget_size.h"
+#include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_start_analyzer.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
 #include "tune_controller.h"
@@ -493,9 +497,9 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     }
     auto& state = get_printer_state();
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
-    p.macros = machine_macros();
+    p.macros = test_print_macros();
     p.skip_prime = start_macro_purges_;
-    if (const auto area = printable_area()) {
+    if (const auto area = test_print_area()) {
         p.bed_x_min = area->x_min;
         p.bed_x_max = area->x_max;
         p.bed_y_min = area->y_min;
@@ -528,52 +532,6 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
     helix::pa::hold_to_flow_limit(p);
     return p;
-}
-
-helix::pa::MachineMacros PaTuningOverlay::machine_macros() {
-    const auto& cache = MacroParamCache::instance();
-    const std::vector<std::string> starts(std::begin(PrintStartAnalyzer::kMacroNames),
-                                          std::end(PrintStartAnalyzer::kMacroNames));
-    const std::vector<std::string> ends(std::begin(PrintStartAnalyzer::kEndMacroNames),
-                                        std::end(PrintStartAnalyzer::kEndMacroNames));
-    return helix::pa::pick_machine_macros(
-        starts, ends, [&cache](const std::string& name) -> std::optional<std::vector<std::string>> {
-            if (!cache.has_macro(name)) {
-                return std::nullopt;
-            }
-            std::vector<std::string> params;
-            for (const auto& param : cache.get(name).params) {
-                params.push_back(param.name);
-            }
-            return params;
-        });
-}
-
-std::optional<helix::pa::PrintArea> PaTuningOverlay::printable_area() {
-    auto& state = get_printer_state();
-    const AxisBounds machine = state.motion_state().get_axis_bounds();
-    const AxisBounds gcode = state.motion_state().get_gcode_axis_bounds();
-    helix::pa::AreaSources src;
-    src.has_axes = gcode.has_x && gcode.has_y;
-    src.axis_x_min = gcode.x_min;
-    src.axis_x_max = gcode.x_max;
-    src.axis_y_min = gcode.y_min;
-    src.axis_y_max = gcode.y_max;
-    const auto& discovery = state.get_discovery();
-    src.round_bed = circular_bed_kinematics(discovery.kinematics());
-    const BuildVolume& volume = discovery.build_volume();
-    if (volume.plate_x_max > volume.plate_x_min && volume.plate_y_max > volume.plate_y_min) {
-        // The plate is declared in machine space; shift it by the same offset
-        // that turns the machine axes into gcode ones.
-        const float dx = gcode.x_min - machine.x_min;
-        const float dy = gcode.y_min - machine.y_min;
-        src.has_plate = true;
-        src.plate_x_min = volume.plate_x_min + dx;
-        src.plate_x_max = volume.plate_x_max + dx;
-        src.plate_y_min = volume.plate_y_min + dy;
-        src.plate_y_max = volume.plate_y_max + dy;
-    }
-    return helix::pa::printable_area(src);
 }
 
 void PaTuningOverlay::analyze_start_macro() {
@@ -911,7 +869,7 @@ void PaTuningOverlay::refresh_towers() {
     PaTowerModel pick = m;
     pick.fill = PaTowerFill::Full;
     for (const auto& b : session_.bands(kMaxBands)) {
-        pick.bands.push_back({b.z_low, b.z_high, helix::pa::format_k(b.k), PaBandState::Printed});
+        pick.bands.push_back({b.low, b.high, helix::pa::format_k(b.value), PaBandState::Printed});
     }
     pick.selected = picked_ >= 0 && picked_ < kMaxBands ? picked_ : -1;
     set("pa_tune_pick_tower", pick);
@@ -1039,7 +997,21 @@ void PaTuningOverlay::begin_upload() {
     set_stage(STARTING);
     refresh_running();
 
-    const std::string gcode = helix::pa::generate_test_gcode(params);
+    // The thumbnail renders off the UI thread; the upload starts once it is in
+    // the file, unless this run was given up or replaced meanwhile.
+    const unsigned run = ++upload_run_;
+    helix::thumbs::with_thumbnails_async(
+        helix::pa::generate_test_gcode(params), helix::pa::tower_shape(params),
+        helix::declared_color(helix::get_material_for_tool(params.tool)),
+        object_lifetime_.bg_cb("PaTuningOverlay::thumbnailed",
+                               [this, run](const std::string& gcode) {
+                                   if (stage_ == STARTING && run == upload_run_) {
+                                       upload_tower(gcode);
+                                   }
+                               }));
+}
+
+void PaTuningOverlay::upload_tower(const std::string& gcode) {
     spdlog::info("[{}] Uploading {} ({} bytes) for {}, K {} -> {}", get_name(), TEST_FILENAME,
                  gcode.size(), extruder_, helix::pa::format_k(ramp_.start_k),
                  helix::pa::format_k(ramp_.end_k));
@@ -1157,7 +1129,7 @@ void PaTuningOverlay::on_print_state(PrintJobState state) {
         // Print Status opens itself on every print start; the tuner is what
         // this print is for, so it goes back on top once that push has run.
         if (raise_on_start_) {
-            object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise(kRaiseAttempts); });
+            object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise_to_top(); });
         }
         return;
     }
@@ -1209,26 +1181,8 @@ void PaTuningOverlay::leave_print_status() {
         helix::nav::close_overlay(page);
     }
     if (raise_on_start_) {
-        object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise(kRaiseAttempts); });
+        object_lifetime_.defer("PaTuningOverlay::raise", [this]() { raise_to_top(); });
     }
-}
-
-void PaTuningOverlay::raise(int attempts_left) {
-    lv_obj_t* root = get_root();
-    if (root && helix::nav::is_on_top(root)) {
-        return;
-    }
-    if (root && helix::nav::is_in_stack(root)) {
-        // Buried under Print Status: drop it from the stack, then push it
-        // again once the navigation manager has let go of it.
-        close();
-        if (attempts_left > 0) {
-            object_lifetime_.defer("PaTuningOverlay::raise",
-                                   [this, attempts_left]() { raise(attempts_left - 1); });
-        }
-        return;
-    }
-    show(lv_screen_active());
 }
 
 void PaTuningOverlay::on_layer(int layer) {
@@ -1349,8 +1303,8 @@ void PaTuningOverlay::refresh_bands(bool newest_first) {
         if (i < n) {
             const auto& b = bands[static_cast<size_t>(i)];
             lv_subject_set_string(&band_range_[i],
-                                  fmt::format("{:.1f} - {:.1f} mm", b.z_low, b.z_high).c_str());
-            lv_subject_set_string(&band_k_[i], helix::pa::format_k(b.k).c_str());
+                                  fmt::format("{:.1f} - {:.1f} mm", b.low, b.high).c_str());
+            lv_subject_set_string(&band_k_[i], helix::pa::format_k(b.value).c_str());
         }
         lv_subject_set_int(&band_selected_[i], i == picked_ ? 1 : 0);
     }
@@ -1390,7 +1344,7 @@ void PaTuningOverlay::tower_tap(float height_mm) {
     }
     const auto bands = session_.bands(kMaxBands);
     for (size_t i = 0; i < bands.size(); ++i) {
-        if (height_mm >= bands[i].z_low && height_mm <= bands[i].z_high) {
+        if (height_mm >= bands[i].low && height_mm <= bands[i].high) {
             select_band(static_cast<int>(i));
             return;
         }
@@ -1409,11 +1363,11 @@ void PaTuningOverlay::refresh_pick_values() {
                               fmt::format(fmt::runtime(lv_tr("Band {}")), picked_ + 1).c_str());
         lv_subject_set_string(
             &pick_range_,
-            fmt::format(fmt::runtime(lv_tr("{:.1f} to {:.1f} mm")), b.z_low, b.z_high).c_str());
-        lv_subject_set_string(&pick_k_, helix::pa::format_k(b.k).c_str());
+            fmt::format(fmt::runtime(lv_tr("{:.1f} to {:.1f} mm")), b.low, b.high).c_str());
+        lv_subject_set_string(&pick_k_, helix::pa::format_k(b.value).c_str());
         lv_subject_set_string(
             &apply_text_,
-            fmt::format(fmt::runtime(lv_tr("Use {}")), helix::pa::format_k(b.k)).c_str());
+            fmt::format(fmt::runtime(lv_tr("Use {}")), helix::pa::format_k(b.value)).c_str());
     } else {
         const std::string k = helix::pa::format_k(session_.ending_k());
         lv_subject_set_string(&pick_band_, lv_tr("Band"));

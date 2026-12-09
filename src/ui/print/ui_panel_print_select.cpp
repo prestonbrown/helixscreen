@@ -65,6 +65,9 @@
 #include "print_lifecycle_state.h" // job_holds_machine()
 #include "print_start_analyzer.h"
 #include "print_start_inputs.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "published_hold.h"
 #include "queued_job_options.h"
@@ -72,6 +75,7 @@
 #include "runtime_config.h"
 #include "storage_report_service.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "thumbnail_cache.h"
 #include "try_reserve.h"
@@ -1407,6 +1411,7 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
             self->file_list_[d->index].filament_types = std::move(d->filament_types);
             self->file_list_[d->index].filament_names = std::move(d->filament_names);
             self->file_list_[d->index].filament_colors = std::move(d->filament_colors);
+            take_archive_palette(self->file_list_[d->index]);
 
             spdlog::trace(
                 "[{}] Updated metadata for {}: {}min, {}g, {} layers, {} types, {} colors",
@@ -2259,6 +2264,12 @@ void PrintSelectPanel::show_detail_view() {
                            selected_file_size_bytes_, selected_modified_timestamp_,
                            selected_gcode_end_byte_, selected_local_path_);
         detail_view_->update_history_status(selected_history_status_, selected_success_count_);
+        const auto shown = std::find_if(file_list_.begin(), file_list_.end(), [&](const auto& f) {
+            return !f.is_dir && f.filename == filename;
+        });
+        if (shown != file_list_.end()) {
+            show_archive_tools_in_detail(*shown);
+        }
     }
 }
 
@@ -3335,6 +3346,7 @@ void PrintSelectPanel::queue_file(const std::string& filename, const std::string
              tapped](const JobQueueStatus& status) {
                 queue_add_in_flight_ = false;
                 update_print_button_state();
+                helix::usage::count(helix::usage::Action::JobQueueAdded);
 
                 // A queued job carries no picks. Another file opened since the
                 // tap keeps its own.
@@ -3754,7 +3766,7 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         // than a second opinion about which head a tool defaults to.
         const helix::FirmwareRouting routing = AmsState::instance().collect_firmware_routing();
         for (const auto& m : updated) {
-            if (m.tool_index >= 0 && m.mapped_slot >= 0 &&
+            if (m.tool_index >= 0 && m.names_source() &&
                 m.mapped_slot != routing.head(m.tool_index)) {
                 spdlog::debug("[{}] pre-print remap applied: tool {} -> slot {}", get_name(),
                               m.tool_index, m.mapped_slot);

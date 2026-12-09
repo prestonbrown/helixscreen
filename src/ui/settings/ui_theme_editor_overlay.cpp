@@ -20,6 +20,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -544,6 +545,7 @@ void ThemeEditorOverlay::handle_save_clicked() {
     }
 
     if (helix::settings::save_and_apply_theme(editing_theme_)) {
+        helix::usage::count(helix::usage::Action::ThemeSaved);
         clear_dirty();
         original_theme_ = editing_theme_;
         // Close the editor overlay
@@ -828,6 +830,7 @@ void ThemeEditorOverlay::handle_save_as_confirm() {
         show_save_as_status(lv_tr("Failed to save theme file"));
         return;
     }
+    helix::usage::count(helix::usage::Action::ThemeSaved);
     editing_theme_ = saved;
 
     // Clear dirty state

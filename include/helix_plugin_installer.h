@@ -15,6 +15,7 @@
  * safer than client-side modification on memory-constrained devices.
  */
 
+#include "install_provenance.h"
 #include "system/process_runner.h"
 
 #include <atomic>
@@ -130,6 +131,12 @@ class HelixPluginInstaller {
      * Sixty seconds until this is called.
      */
     void set_script_timeout_seconds(int seconds);
+    /**
+     * @brief Where the host's service definitions are read for install_claim()
+     *
+     * A directory standing for "/". Until this is called, the real /etc is read.
+     */
+    void set_service_definition_root(const std::string& root);
 
     // === Detection ===
 
@@ -241,6 +248,17 @@ class HelixPluginInstaller {
     [[nodiscard]] std::string bundled_plugin_file() const;
 
     /**
+     * @brief What the host's service definitions say about the tree install.sh sits in
+     *
+     * helix::install_provenance::service_claim() for the root that holds
+     * moonraker-plugin/install.sh. Moonraker's plugin link and its service belong
+     * to the install the service starts: a copy the definitions do not name while
+     * they name another never relinks the plugin or restarts Moonraker for it.
+     * NamesNoInstall when no install.sh is found.
+     */
+    [[nodiscard]] install_provenance::ServiceClaim install_claim() const;
+
+    /**
      * @brief Get path to bundled install.sh script
      *
      * Looks in moonraker-plugin/ under the install root (board::resolve_install_root),
@@ -327,6 +345,8 @@ class HelixPluginInstaller {
     // that the install root is resolved from. Empty means /proc/self/exe.
     std::string running_exe_override_;
     std::string probe_root_ = "/";
+    // What stands for "/" when the service definitions are read; empty is "/".
+    std::string service_definition_root_;
     // How long install.sh may run before it is killed.
     int script_timeout_seconds_ = 60;
 
@@ -469,8 +489,12 @@ enum class PluginLinkCheck {
 };
 
 /**
- * @brief Run `install.sh --relink` at @p script_path and read its outcome
+ * @brief Run `install.sh --relink-owner` at @p script_path and read its outcome
  *
+ * The owner form also takes over a live link into another HelixScreen install
+ * (one a migration to a new install root left behind), which a hand-run
+ * `--relink` leaves alone. The app runs it only where no service definition
+ * names another install (HelixPluginInstaller::install_claim()).
  * Blocks while the script runs, up to @p timeout_seconds. Touches no
  * installer state, so any thread may call it. An empty path is Failed.
  */

@@ -22,6 +22,7 @@
 #include "led_wled_json.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "rest_response.h"
 #include "status_dispatch.h"
@@ -1765,6 +1766,39 @@ void LedController::set_power(const std::vector<std::string>& ids, bool on, bool
         // Nothing awaits a gcode ACK (WLED, macros, or no dispatch at all): read back now.
         // Otherwise note_command_settled() reads back once the last ACK lands.
         query_led_state();
+    }
+}
+
+LightLook LedController::capture_look(const std::string& id) const {
+    LightLook look;
+    if (backend_for_strip(id) == LedBackendType::NATIVE && native_.has_strip_color(id)) {
+        const auto c = native_.get_strip_color(id);
+        look.has_color = true;
+        look.r = c.r;
+        look.g = c.g;
+        look.b = c.b;
+        look.w = c.w;
+    }
+    for (const auto& effect : effects_.effects_for_strip(id)) {
+        if (effect.enabled) {
+            look.effects.push_back(effect.name);
+        }
+    }
+    return look;
+}
+
+void LedController::restore_look(const std::string& id, const LightLook& look, bool silent) {
+    const bool lit = look.r > 0.0 || look.g > 0.0 || look.b > 0.0 || look.w > 0.0;
+    if (!look.has_color || !lit || backend_for_strip(id) != LedBackendType::NATIVE) {
+        // Nothing exact to send: the controller's own on-look, then any effects.
+        set_power({id}, true, silent);
+    } else {
+        pending_query_ids_.insert(id);
+        native_.set_color(id, look.r, look.g, look.b, look.w, nullptr, nullptr, nullptr, silent);
+    }
+    for (const auto& effect : look.effects) {
+        effects_.activate_effect(effect, nullptr, nullptr, nullptr,
+                                 /*caller_surfaces_errors=*/false, silent);
     }
 }
 

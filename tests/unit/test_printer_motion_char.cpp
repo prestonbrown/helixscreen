@@ -27,6 +27,7 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -837,4 +838,19 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(user_data[1] == 15050); // 150.5mm in centimm
 
     lv_observer_delete(observer);
+}
+
+TEST_CASE_METHOD(
+    FreshPrinterState,
+    "A re-initialised printer state has no Z offset reading until the printer reports one",
+    "[characterization][motion][zoffset][first_layer_coach]") {
+    REQUIRE_FALSE(state.motion_state().z_offset_reported());
+    state.update_from_status({{"gcode_move", {{"homing_origin", {0.0, 0.0, -0.12}}}}});
+    REQUIRE(state.motion_state().z_offset_reported());
+
+    // A new session (another printer, a reconnect) starts from no reading: the
+    // coach must not start a run from the last printer's offset.
+    state.deinit_subjects();
+    state.init_subjects(false);
+    CHECK_FALSE(state.motion_state().z_offset_reported());
 }

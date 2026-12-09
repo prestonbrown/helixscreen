@@ -25,6 +25,11 @@ inline constexpr int kMaterialNozzleMaxC = 500;
 inline constexpr int kMaterialBedMaxC = 200;
 inline constexpr int kMaterialChamberMaxC = 120;
 
+/// Whether @p celsius is a chamber temperature a material may hold (0 = no chamber heat).
+[[nodiscard]] constexpr bool chamber_temp_in_range(int celsius) {
+    return celsius >= 0 && celsius <= kMaterialChamberMaxC;
+}
+
 /// One material as its edit view shows it: temperatures in degrees C.
 struct MaterialEdit {
     int nozzle_min = 0;

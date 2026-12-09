@@ -1,0 +1,39 @@
+diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
+--- a/src/indev/lv_indev.c
++++ b/src/indev/lv_indev.c
+@@ -157,6 +157,14 @@
+     }
+ #endif
+ 
++    /*HelixScreen: keeps lv_indev_active() and lv_indev_get_active_obj() from
++     *naming a freed device. Deleting a device from inside its own read stays
++     *unsupported: the read goes on using the device after this returns.*/
++    if(indev_act == indev) {
++        indev_act = NULL;
++        indev_obj_act = NULL;
++    }
++
+     /*Free the memory of the input device*/
+     lv_free(indev);
+ }
+@@ -213,8 +221,6 @@
+ 
+     LV_TRACE_INDEV("begin");
+ 
+-    indev_act = indev;
+-
+     /*Read and process all indevs*/
+     if(indev->disp == NULL) return; /*Not assigned to any displays*/
+ 
+@@ -227,6 +233,11 @@
+         return;
+     }
+ 
++    /*HelixScreen: active only past the early returns, which skip the reset to
++     *NULL below; a disabled device's read timer would otherwise leave
++     *lv_indev_active() naming it outside any read.*/
++    indev_act = indev;
++
+     LV_PROFILER_INDEV_BEGIN;
+ 
+     bool continue_reading;

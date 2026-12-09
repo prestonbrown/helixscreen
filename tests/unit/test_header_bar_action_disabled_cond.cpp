@@ -29,6 +29,7 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
+#include "printer_network_state.h"
 
 #include <fstream>
 #include <lvgl.h>

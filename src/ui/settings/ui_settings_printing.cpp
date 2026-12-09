@@ -30,6 +30,7 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_plugin_status_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "standard_macros.h"

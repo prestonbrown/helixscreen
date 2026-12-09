@@ -402,9 +402,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return t;
     }
 
-    // ========================================================================
     // Dryer (ACE Pro units run through AFC; every other unit reports none)
-    // ========================================================================
 
     /// The ACE unit's dryer, supported only once its object has published
     /// `ace_dryer`; every other unit, and AFC without ACE support, has none.
@@ -811,7 +809,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     friend class AfcTestAccess;
 
-    // --- AmsSubscriptionBackend hooks ---
+    // AmsSubscriptionBackend hooks
     void on_started() override;
     [[nodiscard]] const SlotInfo* slot_info_locked(int slot_index) const override {
         const auto* entry = slots_.get(slot_index);
@@ -832,7 +830,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// SET_SPOOL_ID does nothing without one and still answers OK.
     std::optional<bool> afc_spoolman_configured_;
 
-    // === User-attached slot identity (FilamentSlotOverrideStore) =============
+    // User-attached slot identity (FilamentSlotOverrideStore)
     //
     // AFC firmware cannot hold brand, color_name or the Spoolman filament/vendor
     // ids — verified against a live lane payload and its lane_data record — so
@@ -883,7 +881,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     void apply_state_string(const std::string& raw, const char* source);
 
-    // === Stuck-action timeout ==============================================
+    // Stuck-action timeout
     //
     // AFC's busy state is re-derived from the firmware-echoed state string on
     // every status frame. When the terminating frame never arrives — a macro
@@ -950,7 +948,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// have been applied. Caller holds mutex_.
     void apply_action_timeout_latch_locked();
 
-    // === Toolchange hold ====================================================
+    // Toolchange hold
     //
     // One CHANGE_TOOL reports Idle between its legs: at the end of TOOL_UNLOAD,
     // through the next extruder's heat wait, and between a toolchanger's dock
@@ -992,7 +990,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Drop the hold and show the Idle AFC reported. Caller holds mutex_.
     void release_toolchange_hold_locked();
 
-    // === Optimistic dispatch + macro-ack resolution ========================
+    // Optimistic dispatch + macro-ack resolution
     //
     // AFC answers a command it has nothing to do about — "lane3 already
     // loaded" — by acking in 4ms without ever entering a toolchange, so
@@ -1514,6 +1512,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// SET_FILAMENT_INFO is registered (AFC DEV): AFC holds a lane's vendor and
     /// filament name. Guarded by mutex_.
     bool has_filament_info_command_{false};
+    /// SET_FILAMENT_ID is registered: AFC holds the Orca filament id a lane's slicer
+    /// preset is matched by. Guarded by mutex_.
+    bool has_filament_id_command_{false};
 
     /// "AFC_stepper " or "AFC_lane ", learned from the first status frame that
     /// carries a lane. Only the prefix is learnable from a frame; the fields are
@@ -1986,7 +1987,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Helper to get macro variable as bool
     bool get_macro_var_bool(const std::string& key, bool default_val) const;
 
-    // ------------------------------------------------------------------
     // LANE_UNLOAD serialization
     //
     // Firing several LANE_UNLOAD macros back-to-back overlaps their lane LED
@@ -1996,7 +1996,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // run them one at a time — when the in-flight LANE_UNLOAD completes
     // (Moonraker fires our success/error callback), we pop the next from the
     // queue and dispatch it.
-    // ------------------------------------------------------------------
     std::mutex eject_queue_mutex_;
     std::deque<std::string> pending_eject_lanes_;
     bool eject_in_flight_{false};

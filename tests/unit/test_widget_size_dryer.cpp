@@ -623,3 +623,27 @@ TEST_CASE_METHOD(DryerFixture, "dryer: a row names its box, or numbers it, and c
     CHECK(subject_text("home_dryer_row_1_name") == "Box 3");
     CHECK(subject_text("home_dryer_row_1_detail").find("40% RH") != std::string::npos);
 }
+
+TEST_CASE_METHOD(DryerFixture, "dryer: a dryer that does not answer shows no stale reading",
+                 "[widget_size][dryer]") {
+    DryerSummaryInput in;
+    in.zones = {box(0, "Left Box", 31.0f), box(1, "Right Box", 40.0f)};
+    for (auto& z : in.zones) {
+        z.dryer.offline = true;
+    }
+    publish(in);
+    PanelWidgetHarness<DryerWidget> h(test_screen());
+
+    h.resize(1, 1, 234, 232);
+    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+    REQUIRE(subject_int("home_dryer_row_count") >= 2);
+    CHECK(subject_text("home_dryer_row_0_time") == lv_tr("Not connected"));
+    CHECK(subject_text("home_dryer_row_0_detail").empty());
+
+    // One source, idle: the tile's status says it is unreachable, not merely idle.
+    in.zones.pop_back();
+    publish(in);
+    h.resize(1, 1, 234, 113);
+    REQUIRE(subject_int("home_dryer_show_status") == 1);
+    CHECK(subject_text("home_dryer_status_text") == lv_tr("Not connected"));
+}
