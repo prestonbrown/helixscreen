@@ -7409,6 +7409,72 @@ json make_fork_box_with_boxes(const std::vector<int>& addresses, int loaded_slot
 
 } // namespace
 
+// box.py loads an unmapped T<n> from slot n, so a print reaches the external
+// spool only through the map. The firmware numbers that slot past the last bay
+// and reports it as the `index` of its `external: true` entry.
+TEST_CASE("CFS fork: the print map sends the external spool as the slot the box reports",
+          "[ams][cfs][fork][print_map][2295]") {
+    constexpr int kExternal = helix::ui::kExternalSpoolSlot;
+
+    SECTION("the format") {
+        CHECK(AmsBackendCfs::print_map_gcode({0}, {{0, kExternal}}, 4) == "BOX_PRINT_MAP MAP=0:4");
+        CHECK(AmsBackendCfs::print_map_gcode({0, 1}, {{1, kExternal}}, 8) ==
+              "BOX_PRINT_MAP MAP=0:0,1:8");
+        CHECK(AmsBackendCfs::print_map_gcode({}, {{2, kExternal}}, 4) == "BOX_PRINT_MAP MAP=2:4");
+        // No external slot reported: the entry cannot be sent.
+        CHECK(AmsBackendCfs::print_map_gcode({0}, {{0, kExternal}}) == "BOX_PRINT_MAP MAP=0:0");
+    }
+
+    CfsRemapHelper backend;
+    backend.mark_running();
+
+    SECTION("one box: the external spool is slot 4") {
+        json box = make_fork_box_with_boxes({1});
+        box["api_revision"] = 4;
+        CfsTestAccess::handle_status(backend, make_cfs_notification(box));
+        CHECK(backend.print_map_reaches_external_spool());
+        CHECK(backend.check_preprint_remap({0}, {{0, kExternal}}).success());
+        CHECK(backend.build_preprint_gcode({0}, {{0, kExternal}}) == "BOX_PRINT_MAP MAP=0:4");
+        CHECK(backend.build_preprint_gcode({0, 1}, {{0, kExternal}, {1, 2}}) ==
+              "BOX_PRINT_MAP MAP=0:4,1:2");
+    }
+
+    SECTION("two boxes: the external spool is slot 8") {
+        json box = make_fork_box_with_boxes({1, 2});
+        box["api_revision"] = 4;
+        CfsTestAccess::handle_status(backend, make_cfs_notification(box));
+        CHECK(backend.print_map_reaches_external_spool());
+        CHECK(backend.build_preprint_gcode({0}, {{0, kExternal}}) == "BOX_PRINT_MAP MAP=0:8");
+    }
+
+    SECTION("no external entry: the external spool is refused, not sent as a bay") {
+        json box = make_flat_fork_box();
+        box["api_revision"] = 4;
+        CfsTestAccess::handle_status(backend, make_cfs_notification(box));
+        REQUIRE(backend.requires_preprint_send());
+        CHECK_FALSE(backend.print_map_reaches_external_spool());
+        const auto err = backend.check_preprint_remap({0}, {{0, kExternal}});
+        CHECK(err.result == AmsResult::INVALID_SLOT);
+        CHECK(backend.build_preprint_gcode({0}, {{0, kExternal}}) == "BOX_PRINT_MAP MAP=");
+        // Everything else goes out as before.
+        CHECK(backend.build_preprint_gcode({0, 1}, {{0, 2}}) == "BOX_PRINT_MAP MAP=0:2,1:1");
+    }
+
+    SECTION("revision 3 has no print map to carry it") {
+        json box = make_fork_box_with_boxes({1});
+        box["api_revision"] = 3;
+        CfsTestAccess::handle_status(backend, make_cfs_notification(box));
+        CHECK_FALSE(backend.print_map_reaches_external_spool());
+        CHECK(backend.build_preprint_gcode({0}, {{0, kExternal}}).empty());
+    }
+
+    SECTION("a stock box has none") {
+        CfsTestAccess::handle_status(backend, make_cfs_notification(make_cfs_status_json()["box"]));
+        CHECK_FALSE(backend.print_map_reaches_external_spool());
+        CHECK(backend.build_preprint_gcode({0}, {{0, kExternal}}).empty());
+    }
+}
+
 // Per-bay state is keyed by the firmware slot, so a box leaving the chain does
 // not hand its bays' state to the box behind it, and a box coming back finds
 // its own (#1464).
