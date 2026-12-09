@@ -1397,8 +1397,8 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     // generate_ribbon_vertices() computes it). Interpolated across the strip
     // that sweeps the normal through each layer as a tube's side does, so the
     // wall carries the same per-layer light and dark bands and the specular
-    // breaks into thin highlights instead of one broad sheen. The tread keeps
-    // the plain side normal (see below).
+    // breaks into thin highlights instead of one broad sheen. The tread is the
+    // tube's top face (see below).
     const float half_width = width * 1.1f * 0.5f;
     const float half_height = layer_height_mm_ * 0.5f * static_cast<float>(height_layers);
     auto tilt = [&](const glm::vec3& side, float sign) {
@@ -1415,8 +1415,8 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         };
         set_normal(prev->bottom, tilt(shared, -1.0f));
         set_normal(prev->top, tilt(shared, 1.0f));
-        set_normal(prev->tread_a, shared);
-        set_normal(prev->tread_b, shared);
+        set_normal(prev->tread_a, tilt(-shared, 1.0f));
+        set_normal(prev->tread_b, tilt(shared, 1.0f));
         start_bottom = prev->bottom;
         start_top = prev->top;
         start_tread_a = prev->tread_a;
@@ -1425,14 +1425,14 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
         const glm::vec3 top = segment.start + top_offset * up;
         start_bottom = push_vertex(segment.start + bottom_offset * up, tilt(normal, -1.0f));
         start_top = push_vertex(top, tilt(normal, 1.0f));
-        start_tread_a = push_vertex(top - half_tread, normal);
-        start_tread_b = push_vertex(top + half_tread, normal);
+        start_tread_a = push_vertex(top - half_tread, tilt(-normal, 1.0f));
+        start_tread_b = push_vertex(top + half_tread, tilt(normal, 1.0f));
     }
     const glm::vec3 end_top_pos = segment.end + top_offset * up;
     const uint32_t end_bottom = push_vertex(segment.end + bottom_offset * up, tilt(normal, -1.0f));
     const uint32_t end_top = push_vertex(end_top_pos, tilt(normal, 1.0f));
-    const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, normal);
-    const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, normal);
+    const uint32_t end_tread_a = push_vertex(end_top_pos - half_tread, tilt(-normal, 1.0f));
+    const uint32_t end_tread_b = push_vertex(end_top_pos + half_tread, tilt(normal, 1.0f));
 
     const uint32_t rgb = compute_segment_color(segment);
     const uint8_t color_idx = add_to_color_palette(geometry, rgb);
@@ -1445,15 +1445,16 @@ GeometryBuilder::RibbonEnd GeometryBuilder::generate_wall_ribbon(const ToolpathS
     // The wall, then its tread: a flat top one bead wide along the path's top
     // edge. Without the tread, a wall that steps inward layer by layer (a
     // cone, the shoulder of a vase) shows the inside through the gaps between
-    // its strips. The tread carries the wall's side normal, not up: it is
-    // there to close the wall, and lit as a top it covers more of a vertical
-    // face than the wall strip does at the preview's 45 degree view, washing
-    // the wall out to the shade of a top surface. Strip order BL, BR, TL, TR
-    // (expand_strips).
+    // its strips. At the preview's 45 degree view each layer's tread hides
+    // most of the wall strip under it, so the tread is what a one-layer wall
+    // looks like: it takes the normals of a 4-sided tube's top corners, one
+    // per edge, and is one-sided so they stay apart. The sweep between them
+    // is the thin per-layer hatch the tube render shows. Strip order BL, BR,
+    // TL, TR (expand_strips).
     geometry.strips.push_back({start_bottom, end_bottom, start_top, end_top});
     geometry.strip_color_index.push_back(strip_color);
     geometry.strips.push_back({start_tread_a, end_tread_a, start_tread_b, end_tread_b});
-    geometry.strip_color_index.push_back(strip_color);
+    geometry.strip_color_index.push_back(color_idx | RibbonGeometry::kOuterWallStripFlag);
     geometry.extrusion_triangle_count += GeometryBudgetManager::kTrisPerSegRibbon;
 
     return {end_bottom, end_top, end_tread_a, end_tread_b, normal, length};
