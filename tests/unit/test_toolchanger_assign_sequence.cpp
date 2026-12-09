@@ -26,12 +26,14 @@
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "print_start_checks.h"
 #include "printer_state.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -42,32 +44,42 @@ using json = nlohmann::json;
 
 namespace {
 
+/// A tool's object suffix ("T2") and the number its [tool] section configures.
+using ToolSpec = std::vector<std::pair<std::string, int>>;
+
+ToolSpec numbered_tools(int tool_count) {
+    ToolSpec tools;
+    for (int i = 0; i < tool_count; ++i) {
+        tools.emplace_back("T" + std::to_string(i), i);
+    }
+    return tools;
+}
+
 /// klipper-toolchanger's tool.assign_tool() + toolchanger.assign_tool(), line
 /// for line, including the unconditional delete of the previous number's entry.
 class FakeToolchangerFirmware {
   public:
-    explicit FakeToolchangerFirmware(int tool_count) {
-        for (int i = 0; i < tool_count; ++i) {
-            const std::string name = "tool T" + std::to_string(i);
+    explicit FakeToolchangerFirmware(const ToolSpec& tools) {
+        for (const auto& [suffix, number] : tools) {
+            const std::string name = "tool " + suffix;
             own_number_[name] = -1;
-            assign(name, i);
+            if (number >= 0) {
+                assign(name, number);
+            }
         }
     }
 
-    /// Runs every ASSIGN_TOOL in @p gcodes, in order; anything else is ignored.
-    void run(const std::vector<std::string>& gcodes) {
-        for (const auto& g : gcodes) {
-            static const std::string kHead = "ASSIGN_TOOL TOOL=\"";
-            if (g.rfind(kHead, 0) != 0) {
-                continue;
+    /// Runs one script: each ASSIGN_TOOL line in order, anything else ignored.
+    void run(const std::string& script) {
+        scripts.push_back(script);
+        size_t begin = 0;
+        while (begin <= script.size()) {
+            size_t end = script.find('\n', begin);
+            if (end == std::string::npos) {
+                end = script.size();
             }
-            const size_t name_end = g.find('"', kHead.size());
-            const size_t n_pos = g.find(" N=", name_end);
-            REQUIRE(name_end != std::string::npos);
-            REQUIRE(n_pos != std::string::npos);
-            const std::string name = g.substr(kHead.size(), name_end - kHead.size());
-            REQUIRE(own_number_.count(name) == 1);
-            assign(name, std::atoi(g.c_str() + n_pos + 3));
+            run_line(script.substr(begin, end - begin));
+            begin = end + 1;
         }
     }
 
@@ -77,7 +89,7 @@ class FakeToolchangerFirmware {
             {"toolchanger", {{"tool_numbers", tool_numbers_}, {"tool_names", tool_names_}}}};
     }
 
-    /// Tool name -> the number `T<n>` selects it by, from the lookup table.
+    /// Number -> the tool `T<n>` selects, from the lookup table.
     std::map<int, std::string> lookup() const {
         return tools_;
     }
@@ -95,7 +107,23 @@ class FakeToolchangerFirmware {
         return failing;
     }
 
+    std::vector<std::string> scripts; ///< every script run, as sent
+
   private:
+    void run_line(const std::string& g) {
+        static const std::string kHead = "ASSIGN_TOOL TOOL=\"";
+        if (g.rfind(kHead, 0) != 0) {
+            return;
+        }
+        const size_t name_end = g.find('"', kHead.size());
+        REQUIRE(name_end != std::string::npos);
+        const size_t n_pos = g.find(" N=", name_end);
+        REQUIRE(n_pos != std::string::npos);
+        const std::string name = g.substr(kHead.size(), name_end - kHead.size());
+        REQUIRE(own_number_.count(name) == 1);
+        assign(name, std::atoi(g.c_str() + n_pos + 3));
+    }
+
     void assign(const std::string& name, int number) {
         const int prev = own_number_[name];
         own_number_[name] = number;
@@ -120,16 +148,18 @@ class FakeToolchangerFirmware {
 /// A klipper-toolchanger backend whose G-code reaches a FakeToolchangerFirmware.
 class FirmwareBackedToolChanger : public AmsBackendToolChanger {
   public:
-    explicit FirmwareBackedToolChanger(int tool_count)
-        : AmsBackendToolChanger(nullptr, nullptr), firmware(tool_count) {
+    explicit FirmwareBackedToolChanger(const ToolSpec& tools)
+        : AmsBackendToolChanger(nullptr, nullptr), firmware(tools) {
         std::vector<std::string> names;
-        for (int i = 0; i < tool_count; ++i) {
-            names.push_back("T" + std::to_string(i));
+        for (const auto& tool : tools) {
+            names.push_back(tool.first);
         }
         set_discovered_tools(std::move(names));
         running_ = true;
         echo();
     }
+    explicit FirmwareBackedToolChanger(int tool_count)
+        : FirmwareBackedToolChanger(numbered_tools(tool_count)) {}
     ~FirmwareBackedToolChanger() override {
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -141,7 +171,7 @@ class FirmwareBackedToolChanger : public AmsBackendToolChanger {
     }
 
     AmsError execute_gcode(const std::string& gcode) override {
-        firmware.run({gcode});
+        firmware.run(gcode);
         return AmsErrorHelper::success();
     }
 
@@ -154,6 +184,16 @@ std::map<int, std::string> identity_lookup(int tool_count) {
         table[i] = "tool T" + std::to_string(i);
     }
     return table;
+}
+
+/// A print start's context on a backend whose lanes each answer to one tool.
+PrintStartContext one_tool_lanes(std::set<int> tools_used, std::map<int, int> remap) {
+    PrintStartContext ctx;
+    ctx.lane_answers_to_one_tool = true;
+    ctx.routed_tool_lanes = {0, 1, 2, 3};
+    ctx.tools_used = std::move(tools_used);
+    ctx.effective_remap = std::move(remap);
+    return ctx;
 }
 
 } // namespace
@@ -172,6 +212,8 @@ TEST_CASE("toolchanger: a swap at print start assigns both numbers", "[toolchang
         {0, "tool T1"}, {1, "tool T0"}, {2, "tool T2"}, {3, "tool T3"}};
     CHECK(backend.firmware.lookup() == want);
     CHECK(backend.get_tool_mapping() == std::vector<int>{1, 0, 2, 3});
+    // Each remap went out as one script, so nothing ran between its lines.
+    CHECK(backend.firmware.scripts.size() == 2);
 }
 
 TEST_CASE("toolchanger: a remapped print's restore leaves every tool its own number",
@@ -205,6 +247,11 @@ TEST_CASE("toolchanger: a remapped print's restore leaves every tool its own num
         CHECK(backend->firmware.tools_failing_verify().empty());
         CHECK(backend->firmware.lookup() == identity_lookup(4));
         CHECK(backend->get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
+
+        // The print start asks the same backend whether a lane takes one tool.
+        const PrintStartContext ctx = PrintStartControllerTestAccess::gather(controller);
+        CHECK(ctx.lane_answers_to_one_tool);
+        CHECK(ctx.routed_tool_lanes == std::vector<int>{0, 1, 2, 3});
         helix::ui::UpdateQueue::instance().drain();
     }
     AmsState::instance().set_backend(nullptr);
@@ -223,4 +270,68 @@ TEST_CASE("toolchanger: a mapping reset leaves every tool its own number", "[too
 
     CHECK(backend.firmware.tools_failing_verify().empty());
     CHECK(backend.firmware.lookup() == identity_lookup(4));
+}
+
+TEST_CASE("toolchanger: gapped tool numbers remap and reset through the firmware",
+          "[toolchanger][2297]") {
+    // [tool T0] tool_number 0, [tool T2] 2, [tool T3] 3: slots 0, 1, 2.
+    FirmwareBackedToolChanger backend(ToolSpec{{"T0", 0}, {"T2", 2}, {"T3", 3}});
+    REQUIRE(backend.get_tool_mapping() == std::vector<int>{0, -1, 1, 2});
+
+    REQUIRE(backend.set_tool_mapping(0, 2).success()); // the file's T0 on tool T3
+    backend.echo();
+    CHECK(backend.firmware.tools_failing_verify().empty());
+    CHECK(backend.firmware.lookup() ==
+          std::map<int, std::string>{{0, "tool T3"}, {2, "tool T2"}, {3, "tool T0"}});
+
+    REQUIRE(backend.reset_tool_mappings().success());
+    backend.echo();
+    CHECK(backend.firmware.tools_failing_verify().empty());
+    CHECK(backend.firmware.lookup() ==
+          std::map<int, std::string>{{0, "tool T0"}, {2, "tool T2"}, {3, "tool T3"}});
+}
+
+TEST_CASE("toolchanger: a tool parked on the spare number is no row of the map",
+          "[toolchanger][2297]") {
+    FirmwareBackedToolChanger backend(4);
+    // A status frame between a plan's first line and the rest.
+    backend.firmware.run("ASSIGN_TOOL TOOL=\"tool T2\" N=1000");
+    backend.echo();
+    CHECK(backend.get_tool_mapping() == std::vector<int>{0, 1, -1, 3});
+}
+
+TEST_CASE("toolchanger: a remap that leaves two file tools on one toolhead is refused",
+          "[toolchanger][2297]") {
+    FirmwareBackedToolChanger backend(4);
+    CHECK(backend.lane_answers_to_one_tool());
+
+    SECTION("two tools picked onto one lane") {
+        const auto ctx = one_tool_lanes({0, 1}, {{0, 2}, {1, 2}});
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Block);
+    }
+    SECTION("one tool picked onto the lane another file tool routes to") {
+        const auto ctx = one_tool_lanes({0, 1}, {{0, 1}});
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Block);
+    }
+    SECTION("a swap, and a pick onto a lane the file does not use") {
+        CHECK(gate_shared_lane_remap(one_tool_lanes({0, 1}, {{0, 1}, {1, 0}})).verdict ==
+              CheckResult::Verdict::Pass);
+        CHECK(gate_shared_lane_remap(one_tool_lanes({0, 1}, {{0, 2}})).verdict ==
+              CheckResult::Verdict::Pass);
+    }
+    SECTION("a lane-multiplexing backend feeds one lane to both") {
+        auto ctx = one_tool_lanes({0, 1}, {{0, 2}, {1, 2}});
+        ctx.lane_answers_to_one_tool = false;
+        CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Pass);
+    }
+}
+
+TEST_CASE("toolchanger: a number given to a tool with none leaves its holder selectable",
+          "[toolchanger][2297]") {
+    // T2 has no tool_number of its own, so it has no number to give back.
+    FirmwareBackedToolChanger backend(ToolSpec{{"T0", 0}, {"T1", 1}, {"T2", -1}});
+    REQUIRE(backend.set_tool_mapping(0, 2).success());
+    backend.echo();
+    CHECK(backend.firmware.tools_failing_verify().empty());
+    CHECK(backend.firmware.lookup().at(0) == "tool T2");
 }

@@ -514,11 +514,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] AmsError can_set_tool_mapping_locked(int tool_number, int slot_index) const;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
 
-    /// Point G-code tool @p tool_number at the physical tool named
-    /// @p physical_tool_name, or refuse when this machine has no such command.
-    /// The one emitter, so the refusal cannot be reached around.
-    AmsError assign_tool(const std::string& physical_tool_name, int tool_number);
-
     /// One ASSIGN_TOOL: tool @p tool_name takes G-code number @p number.
     struct ToolAssignment {
         std::string tool_name;
@@ -535,8 +530,23 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// holds mutex_.
     std::vector<ToolAssignment> plan_tool_assignment_locked(int tool_number, int slot_index);
 
-    /// Send @p plan in order; the last refusal, or success.
+    /// The lowest spare number a plan parks a tool on: far past any slicer's
+    /// tool numbers, because Klipper keeps the T<n> command ASSIGN_TOOL
+    /// registers for it until a restart, and that command then selects no tool
+    /// (it docks the mounted one). The tool listing ignores numbers from here up.
+    static constexpr int kSpareToolNumberBase = 1000;
+
+    /// Send @p plan as ONE script, so Klipper runs its ASSIGN_TOOLs in order
+    /// with no status frame or other request between them, or refuse when this
+    /// machine has no ASSIGN_TOOL. The one emitter, so the refusal cannot be
+    /// reached around.
     AmsError send_tool_assignments(const std::vector<ToolAssignment>& plan);
+
+    /// A lane is one toolhead, and ASSIGN_TOOL gives each toolhead one G-code
+    /// number: two file tools cannot share one.
+    [[nodiscard]] bool lane_answers_to_one_tool() const override {
+        return !tool_commands_.present;
+    }
 
     // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
     AmsError reset_tool_mappings() override;

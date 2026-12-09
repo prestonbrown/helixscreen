@@ -1611,7 +1611,8 @@ bool AmsBackendToolChanger::apply_listing_to_tool_map_locked() {
     for (size_t i = 0; i < listed_tool_numbers_.size(); ++i) {
         const int number = listed_tool_numbers_[i];
         const int slot = find_slot_for_tool(listed_tool_object_name(listed_tool_names_[i]));
-        if (number < 0 || slot < 0) {
+        // A tool parked on a spare number mid-plan is no row of the map.
+        if (number < 0 || number >= kSpareToolNumberBase || slot < 0) {
             continue;
         }
         if (number >= static_cast<int>(forward.size())) {
@@ -3226,22 +3227,6 @@ void AmsBackendToolChanger::clear_override_fields(SlotInfo& slot) const {
     slot.color_mode.clear();
 }
 
-AmsError AmsBackendToolChanger::assign_tool(const std::string& physical_tool_name,
-                                            int tool_number) {
-    // ASSIGN_TOOL is klipper-toolchanger's. tool_commands_.present means this
-    // machine drives swaps with its own T<n> commands instead, and those name
-    // the physical tool outright - there is no tool-number indirection to
-    // rewrite. Klipper logs an unknown command and carries on, so sending it
-    // anyway reads as a successful remap and prints the firmware's own mapping.
-    if (tool_commands_.present) {
-        spdlog::warn("[AMS ToolChanger] {} has no tool-number remap; T{} -> {} not sent",
-                     tool_commands_.provider_name, tool_number, physical_tool_name);
-        return AmsErrorHelper::not_supported("Tool remapping");
-    }
-    return execute_gcode(
-        fmt::format("ASSIGN_TOOL TOOL={} N={}", tool_object_arg(physical_tool_name), tool_number));
-}
-
 AmsError AmsBackendToolChanger::can_set_tool_mapping(int tool_number, int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return can_set_tool_mapping_locked(tool_number, slot_index);
@@ -3322,34 +3307,52 @@ AmsBackendToolChanger::plan_tool_assignment_locked(int tool_number, int slot_ind
             break;
         }
     }
-    // A free number, the tool's own, or a tool that holds no number to give
-    // away: one ASSIGN_TOOL deletes only the moving tool's own entry.
-    if (holder < 0 || holder >= tool_count || holder == slot_index || old_number < 0) {
+    // A free number, or the tool's own: one ASSIGN_TOOL deletes only the
+    // moving tool's own entry.
+    if (holder < 0 || holder >= tool_count || holder == slot_index) {
         helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
         return {{name, tool_number}};
     }
     // The holder parks on a number no tool uses, so the moving tool's
     // ASSIGN_TOOL deletes only its own entry, then takes the moving tool's
-    // old number.
-    int spare = static_cast<int>(map.size());
+    // old number. A moving tool with no number has none to give: the holder
+    // stays parked, unnumbered here, and still selectable by its own entry.
+    int spare = std::max(kSpareToolNumberBase, static_cast<int>(map.size()));
     for (const int listed : listed_tool_numbers_) {
         spare = std::max(spare, listed + 1);
     }
     const std::string holder_name = tool_names_[static_cast<size_t>(holder)];
     helix::printer::assign_tool_slot(system_info_, tool_number, slot_index);
+    if (old_number < 0) {
+        return {{holder_name, spare}, {name, tool_number}};
+    }
     helix::printer::assign_tool_slot(system_info_, old_number, holder);
     return {{holder_name, spare}, {name, tool_number}, {holder_name, old_number}};
 }
 
 AmsError AmsBackendToolChanger::send_tool_assignments(const std::vector<ToolAssignment>& plan) {
-    AmsError last_error = AmsErrorHelper::success();
-    for (const auto& step : plan) {
-        auto err = assign_tool(step.tool_name, step.number);
-        if (!err.success()) {
-            last_error = err;
-        }
+    if (plan.empty()) {
+        return AmsErrorHelper::success();
     }
-    return last_error;
+    // ASSIGN_TOOL is klipper-toolchanger's. tool_commands_.present means this
+    // machine drives swaps with its own T<n> commands instead, and those name
+    // the physical tool outright - there is no tool-number indirection to
+    // rewrite. Klipper logs an unknown command and carries on, so sending it
+    // anyway reads as a successful remap and prints the firmware's own mapping.
+    if (tool_commands_.present) {
+        spdlog::warn("[AMS ToolChanger] {} has no tool-number remap; T{} -> {} not sent",
+                     tool_commands_.provider_name, plan.back().number, plan.back().tool_name);
+        return AmsErrorHelper::not_supported("Tool remapping");
+    }
+    std::string script;
+    for (const auto& step : plan) {
+        if (!script.empty()) {
+            script += '\n';
+        }
+        script +=
+            fmt::format("ASSIGN_TOOL TOOL={} N={}", tool_object_arg(step.tool_name), step.number);
+    }
+    return execute_gcode(script);
 }
 
 AmsError AmsBackendToolChanger::reset_tool_mappings() {
@@ -3363,11 +3366,11 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
         // A printer that lists its tools may number them with gaps (0, 2, 3),
         // so a slot index is not its tool's number: each tool goes back to its
         // configured number, or the one the first listing gave it.
-        const bool listed = !home_tool_numbers_.empty();
-        // With no ASSIGN_TOOL the listed badges stay the firmware's.
-        if (listed && tool_commands_.present) {
+        // With no ASSIGN_TOOL the badges stay the firmware's.
+        if (tool_commands_.present) {
             return AmsErrorHelper::not_supported("Tool remapping");
         }
+        const bool listed = !home_tool_numbers_.empty();
         for (int i = 0; i < tool_count; ++i) {
             const auto& name = tool_names_[static_cast<size_t>(i)];
             int home = -1;
