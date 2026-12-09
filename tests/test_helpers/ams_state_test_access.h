@@ -81,6 +81,11 @@ class AmsStateTestAccess {
         return ams.lanes_emptying_;
     }
 
+    /// The Klipper state AmsState last saw, set without its observer running.
+    static void set_last_klippy_state(AmsState& ams, int state) {
+        ams.last_klippy_state_ = state;
+    }
+
     /// The timer that ends the lane-empty settle, null while none is armed.
     static lv_timer_t* lanes_emptied_timer(const AmsState& ams) {
         return ams.lanes_emptied_timer_.get();

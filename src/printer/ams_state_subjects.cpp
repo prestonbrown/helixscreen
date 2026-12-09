@@ -690,7 +690,7 @@ void AmsState::install_klippy_state_observer() {
                 // A Klipper that is not ready runs no load or unload, and its
                 // lane readings are no lane truth.
                 self->clear_heat_hold();
-                self->rearm_lanes_emptying();
+                self->hold_lanes_while_klippy_down();
                 return;
             }
             const bool restarted = self->klippy_ready_seen_ && prev != -1 && prev != kReady;

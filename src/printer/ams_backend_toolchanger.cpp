@@ -397,6 +397,37 @@ void AmsBackendToolChanger::on_lane_records_read_locked() {
     }
 }
 
+void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    remembered_unstated_.insert(slot_index);
+    const auto record = overrides_.find(slot_index);
+    if (record != overrides_.end() && record->second.color_set &&
+        !record->second.material.empty()) {
+        remembered_spool_[slot_index] = {record->second.material,
+                                         record->second.color_rgb & 0xFFFFFFu};
+    } else {
+        remembered_spool_.erase(slot_index);
+    }
+}
+
+std::optional<bool> AmsBackendToolChanger::lane_holds_another_spool(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (remembered_unstated_.count(slot_index) != 0) {
+        return std::nullopt;
+    }
+    const auto remembered = remembered_spool_.find(slot_index);
+    if (remembered == remembered_spool_.end() || slot_index < 0 ||
+        static_cast<size_t>(slot_index) >= firmware_identity_.size()) {
+        return false;
+    }
+    const auto& stated = firmware_identity_[static_cast<size_t>(slot_index)];
+    if (!stated) {
+        return false;
+    }
+    return stated->first != remembered->second.first ||
+           (stated->second & 0xFFFFFFu) != remembered->second.second;
+}
+
 bool AmsBackendToolChanger::firmware_holds_identity_locked() const {
     return material_source_.present && material_source_.write_gcode && firmware_slots_seen_ &&
            firmware_palette_ && !firmware_palette_->empty();
@@ -1355,6 +1386,7 @@ void AmsBackendToolChanger::apply_material_reading_locked(
         if (!slot) {
             continue;
         }
+        remembered_unstated_.erase(static_cast<int>(i));
         // A head whose material or colour the firmware now states differently
         // was changed by something; its lane record may have changed with it.
         // The first statement is the boot state, not a change.

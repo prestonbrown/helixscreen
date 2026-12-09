@@ -451,6 +451,7 @@ void AmsState::clear_backends() {
     prev_backend_runout_ = false;
     lane_presence_seen_.clear();
     drop_lanes_emptying();
+    lanes_recheck_at_ready_.clear();
     runout_edge_armed_ = false;
     runout_prev_paused_ = false;
     runout_level_seeded_ = false;
@@ -1064,6 +1065,7 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
     if (!backend->lane_record_is_only_identity()) {
         lane_presence_seen_.clear();
         drop_lanes_emptying();
+        lanes_recheck_at_ready_.clear();
         return;
     }
     lane_presence_seen_.resize(static_cast<size_t>(std::max(info.total_slots, 0)));
@@ -1071,8 +1073,9 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
     const uint32_t settle_ms = settle ? settle->lane_empty_settle_ms() : 0;
     if (!settle) {
         rearm_lanes_emptying();
+        lanes_recheck_at_ready_.clear();
     } else if (!klippy_reads_ready(last_klippy_state_)) {
-        rearm_lanes_emptying();
+        hold_lanes_while_klippy_down();
         return;
     }
     const bool keep = helix::SettingsManager::instance().get_ams_keep_spool_info_on_eject();
@@ -1098,15 +1101,40 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
             }
             continue;
         }
+        const auto recheck =
+            std::find(lanes_recheck_at_ready_.begin(), lanes_recheck_at_ready_.end(), i);
+        if (recheck != lanes_recheck_at_ready_.end()) {
+            // A lane that held filament as Klipper went down: another spool in
+            // it now went in while Klipper was down.
+            const std::optional<bool> other =
+                *present ? settle->lane_holds_another_spool(i) : std::optional<bool>(false);
+            if (other) {
+                lanes_recheck_at_ready_.erase(recheck);
+            }
+            if (other == std::optional<bool>(true)) {
+                spdlog::info("[AMS State] lane {} holds another spool after Klipper was down; {} "
+                             "its record's spool",
+                             i, keep ? "keeping" : "clearing");
+                backend->lane_emptied(i, keep);
+            }
+        }
         const auto pending = std::find(lanes_emptying_.begin(), lanes_emptying_.end(), i);
         if (*present && pending != lanes_emptying_.end()) {
-            // Filament again inside the settle: the empty reading was a blink.
-            spdlog::info("[AMS State] lane {} reads filament again; its record stays", i);
             lanes_emptying_.erase(pending);
+            if (settle->lane_holds_another_spool(i).value_or(false)) {
+                spdlog::info("[AMS State] lane {} holds another spool inside the settle; {} its "
+                             "record's spool",
+                             i, keep ? "keeping" : "clearing");
+                backend->lane_emptied(i, keep);
+            } else {
+                // The same spool again: the empty reading was a blink.
+                spdlog::info("[AMS State] lane {} reads filament again; its record stays", i);
+            }
         } else if (edge && pending == lanes_emptying_.end()) {
             spdlog::info("[AMS State] lane {} reads empty; its record waits {} ms", i, settle_ms);
             lanes_emptying_.push_back(i);
             settle->lane_reads_empty(i);
+            settle->remember_lane_spool(i);
             armed = true;
         }
     }
@@ -1117,7 +1145,8 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
     if (!armed) {
         return;
     }
-    // One deadline for the lanes waiting; a lane that empties later restarts it.
+    // One deadline for every lane waiting: a lane that empties later restarts
+    // it for all of them.
     lanes_emptied_timer_.reset();
     if (!lv_is_initialized()) {
         return;
@@ -1136,7 +1165,7 @@ void AmsState::sync_lanes_emptied(AmsBackend* backend, const AmsSystemInfo& info
 void AmsState::finish_lanes_emptied() {
     assert_main_thread();
     if (!klippy_reads_ready(last_klippy_state_)) {
-        rearm_lanes_emptying();
+        hold_lanes_while_klippy_down();
         return;
     }
     std::vector<int> lanes;
@@ -1152,6 +1181,11 @@ void AmsState::finish_lanes_emptied() {
         const SlotInfo* slot = info.get_slot_global(i);
         if (!slot || info.slot_absent(i) ||
             slot_status_reports_filament(slot->status) != std::optional<bool>(false)) {
+            // No empty reading to act on: the lane counts as holding filament
+            // again, so its next empty reading starts a full settle.
+            if (static_cast<size_t>(i) < lane_presence_seen_.size()) {
+                lane_presence_seen_[static_cast<size_t>(i)] = true;
+            }
             continue;
         }
         spdlog::info("[AMS State] lane {} emptied; {} its record's spool", i,
@@ -1172,6 +1206,26 @@ void AmsState::rearm_lanes_emptying() {
         }
     }
     drop_lanes_emptying();
+}
+
+void AmsState::hold_lanes_while_klippy_down() {
+    rearm_lanes_emptying();
+    if (!lanes_recheck_at_ready_.empty()) {
+        return;
+    }
+    AmsBackend* backend = get_backend();
+    ILaneEmptySettle* settle = backend && backend->lane_record_is_only_identity()
+                                   ? active_lane_empty_settle(backend)
+                                   : nullptr;
+    if (!settle) {
+        return;
+    }
+    for (size_t i = 0; i < lane_presence_seen_.size(); ++i) {
+        if (lane_presence_seen_[i] == std::optional<bool>(true)) {
+            settle->remember_lane_spool(static_cast<int>(i));
+            lanes_recheck_at_ready_.push_back(static_cast<int>(i));
+        }
+    }
 }
 
 std::optional<AmsState::ToolLane> AmsState::lane_feeding_tool(int tool) const {

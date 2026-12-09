@@ -238,8 +238,9 @@ TEST_CASE("Z-Mod lane truth: an edit's translucency outlasts its colour's echo",
 namespace {
 
 /// A C5 frame whose head 0 reports @p has_filament.
-json head0_filament_frame(bool has_filament) {
+json head0_filament_frame(bool has_filament, const char* hex = "48358C") {
     json frame = zmod_color_frame("8C8C89");
+    frame["zmod_color"]["slots"][0]["HEX"] = hex;
     frame["zmod_color"]["slots"][0]["hasFilament"] = has_filament;
     return frame;
 }
@@ -421,26 +422,89 @@ TEST_CASE_METHOD(C5Emptied, "a lane that reads empty for a moment keeps its reco
     CHECK(backend().get_slot_info(0).spoolman_id == 42);
 }
 
-TEST_CASE_METHOD(C5Emptied,
-                 "a lane that empties while Klipper is down clears once Klipper is ready and the "
-                 "settle has passed",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    ScopedKlippy::set(KlippyState::SHUTDOWN);
-    feed(head0_filament_frame(false));
-    // However long Klipper stays down, its readings clear nothing.
-    if (lv_timer_t* timer = settle_timer(); timer && timer_still_armed(timer)) {
-        helix::test::fire_timer_once(timer);
-        Rig::settle();
+namespace {
+
+/// The Klipper state AmsState holds, set past its observer, so one gate is
+/// exercised without the observer's; READY again on the way out.
+class ScopedLastKlippyState {
+  public:
+    explicit ScopedLastKlippyState(KlippyState state) {
+        set(state);
     }
+    ~ScopedLastKlippyState() {
+        set(KlippyState::READY);
+    }
+    ScopedLastKlippyState(const ScopedLastKlippyState&) = delete;
+    ScopedLastKlippyState& operator=(const ScopedLastKlippyState&) = delete;
+
+    static void set(KlippyState state) {
+        AmsStateTestAccess::set_last_klippy_state(AmsState::instance(), static_cast<int>(state));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(C5Emptied, "a lane read empty while Klipper is not ready is no empty edge",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    ScopedLastKlippyState klippy_down(KlippyState::SHUTDOWN);
+    feed(head0_filament_frame(false));
+    CHECK(emptying().empty());
+    CHECK(settle_timer() == nullptr);
     CHECK(record()["spool_id"] == 42);
 
-    ScopedKlippy::set(KlippyState::READY);
+    // Ready again and still empty: a fresh edge and a full settle.
+    ScopedLastKlippyState::set(KlippyState::READY);
     feed(head0_filament_frame(false));
     CHECK(emptying() == std::vector<int>{0});
-    CHECK(backend().get_slot_info(0).spoolman_id == 42);
     end_settle();
     CHECK(record()["spool_id"].is_null());
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(C5Emptied, "a settle that ends while Klipper is not ready re-arms its lane",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    lv_timer_t* timer = settle_timer();
+    REQUIRE(timer != nullptr);
+    ScopedLastKlippyState klippy_down(KlippyState::SHUTDOWN);
+    REQUIRE(helix::test::fire_timer_once(timer));
+    Rig::settle();
+    CHECK(record()["spool_id"] == 42);
+    CHECK(emptying().empty());
+
+    ScopedLastKlippyState::set(KlippyState::READY);
+    feed(head0_filament_frame(false));
+    CHECK(emptying() == std::vector<int>{0});
+    end_settle();
+    CHECK(record()["spool_id"].is_null());
+}
+
+TEST_CASE_METHOD(C5Emptied, "another spool that goes in inside the settle clears the record",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    REQUIRE(emptying() == std::vector<int>{0});
+    feed(head0_filament_frame(true, "D584DE"));
+    CHECK(emptying().empty());
+    CHECK(record()["spool_id"].is_null());
+    CHECK(backend().get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(C5Emptied, "another spool put in while Klipper was down clears the record",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    ScopedKlippy::set(KlippyState::SHUTDOWN);
+    ScopedKlippy::set(KlippyState::READY);
+    feed(head0_filament_frame(true, "D584DE"));
+    CHECK(record()["spool_id"].is_null());
+    CHECK(backend().get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(C5Emptied, "the same spool after Klipper was down keeps the record",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    ScopedKlippy::set(KlippyState::SHUTDOWN);
+    ScopedKlippy::set(KlippyState::READY);
+    feed(head0_filament_frame(true));
+    CHECK(record()["spool_id"] == 42);
+    CHECK(backend().get_slot_info(0).spoolman_id == 42);
 }
 
 TEST_CASE_METHOD(C5Emptied,
@@ -468,8 +532,13 @@ TEST_CASE_METHOD(C5Emptied,
     CHECK(backend().get_slot_info(0).spoolman_id == 42);
 }
 
-TEST_CASE_METHOD(NoSettleEmptied, "a backend with no settle clears on the first empty frame",
+TEST_CASE_METHOD(NoSettleEmptied,
+                 "a backend with no settle clears on the first empty frame, Klipper ready or not",
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    const bool klippy_ready = GENERATE(true, false);
+    if (!klippy_ready) {
+        ScopedKlippy::set(KlippyState::SHUTDOWN);
+    }
     feed(head0_filament_frame(false));
     CHECK(record()["spool_id"].is_null());
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
