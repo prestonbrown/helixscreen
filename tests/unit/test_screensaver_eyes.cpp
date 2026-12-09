@@ -160,6 +160,51 @@ TEST_CASE("the pair of eyes stays wholly on screen at every frame size",
     CHECK(off_screen == 0);
 }
 
+TEST_CASE("the eyes and sparkles keep out of the clock's corner, which moves at each swap",
+          "[screensaver][eyes_sim]") {
+    const std::pair<uint32_t, uint32_t> sizes[] = {
+        {800, 480}, {480, 272}, {1024, 600}, {480, 800}, {321, 203}};
+    size_t overlaps = 0;
+    size_t off_screen = 0;
+    size_t swaps = 0;
+    size_t stayed = 0;
+    size_t sparkles = 0;
+    for (const auto& [w, h] : sizes) {
+        for (uint32_t seed = 1; seed <= 3; seed++) {
+            Behavior b(seed, w, h);
+            auto corner = b.sim().clock_corner();
+            uint32_t seen = b.sim().swaps();
+            for (int i = 0; i < 500; i++) {
+                b.advance(66);
+                const helix::ui::DirtyRect clock = b.sim().clock_box();
+                off_screen +=
+                    (clock.x1 < 0 || clock.y1 < 0 || clock.x2 >= static_cast<int32_t>(w) ||
+                     clock.y2 >= static_cast<int32_t>(h))
+                        ? 1
+                        : 0;
+                overlaps += b.sim().pair_box().intersects(clock) ? 1 : 0;
+                for (size_t k = 0; k < helix::ui::kEyesSparkles; k++) {
+                    const helix::ui::DirtyRect sp = b.sim().sparkle_box(k);
+                    sparkles += sp.empty() ? 0 : 1;
+                    overlaps += !sp.empty() && sp.intersects(clock) ? 1 : 0;
+                }
+                if (b.sim().swaps() != seen) {
+                    seen = b.sim().swaps();
+                    swaps++;
+                    stayed += b.sim().clock_corner() == corner ? 1 : 0;
+                    corner = b.sim().clock_corner();
+                }
+            }
+        }
+    }
+    // Enough swaps and sparkles went by for both rules to have had their chances.
+    CHECK(swaps > 40);
+    CHECK(sparkles > 1000);
+    CHECK(overlaps == 0);
+    CHECK(off_screen == 0);
+    CHECK(stayed == 0);
+}
+
 TEST_CASE("a pupil stays inside its eye's shape at every gaze", "[screensaver][eyes_sim]") {
     size_t escapes = 0;
     size_t checked = 0;

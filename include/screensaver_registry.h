@@ -104,7 +104,7 @@ inline constexpr ScreensaverInfo kScreensavers[] = {
     {ScreensaverType::ANALOG_CLOCK, "analog", TR_NOOP("Analog Clock"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
     {ScreensaverType::EYES, "eyes", TR_NOOP("Eyes"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::CARD},
+     PrintDisplay::SCENE},
 };
 
 inline constexpr size_t kScreensaverCount = std::size(kScreensavers);

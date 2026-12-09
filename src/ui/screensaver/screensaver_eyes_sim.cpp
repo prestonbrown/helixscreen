@@ -249,6 +249,18 @@ APt eyes_pupil_offset(const EyesStyle& style, float r, float gx, float gy) {
     return {dx * t, dy * t};
 }
 
+DirtyRect eyes_clock_box(int32_t w, int32_t h, EyesCorner corner) {
+    const auto margin = static_cast<int32_t>(
+        std::lround(kEyesClockMarginShare * static_cast<float>(std::min(w, h))));
+    const auto bw = static_cast<int32_t>(std::lround(kEyesClockWidthShare * static_cast<float>(w)));
+    const auto bh =
+        static_cast<int32_t>(std::lround(kEyesClockHeightShare * static_cast<float>(h)));
+    const bool bottom = corner == EyesCorner::BOTTOM_LEFT || corner == EyesCorner::BOTTOM_RIGHT;
+    const int32_t x1 = eyes_corner_right(corner) ? w - margin - bw : margin;
+    const int32_t y1 = bottom ? h - margin - bh : margin;
+    return {x1, y1, x1 + bw - 1, y1 + bh - 1};
+}
+
 // ---------------------------------------------------------------------------------------------
 // Setup
 
@@ -273,6 +285,7 @@ void EyesSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
     }
     field_.reserve(most);
 
+    corner_ = static_cast<EyesCorner>(random_below(rng, static_cast<int>(kEyesCornerCount)));
     apply_style(static_cast<size_t>(random_below(rng, static_cast<int>(kEyesStyleCount))));
     side_ = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
     place_pair(rng);
@@ -323,8 +336,18 @@ void EyesSim::apply_style(size_t style) {
     if (min_x_ > max_x_) {
         min_x_ = max_x_ = static_cast<float>(w_ / 2);
     }
-    if (min_y_ > max_y_) {
-        min_y_ = max_y_ = static_cast<float>(h_ / 2);
+    // The pair keeps out of the clock's band, top or bottom; a frame too short for both gives
+    // up the far edge rather than the clock.
+    const DirtyRect clock = clock_box();
+    const float gap = kEyesClockGapShare * static_cast<float>(std::min(w_, h_));
+    const bool clock_top =
+        clock_corner() == EyesCorner::TOP_LEFT || clock_corner() == EyesCorner::TOP_RIGHT;
+    if (clock_top) {
+        min_y_ = std::max(min_y_, static_cast<float>(clock.y2 + 1 + et_) + gap);
+        max_y_ = std::max(max_y_, min_y_);
+    } else {
+        max_y_ = std::min(max_y_, static_cast<float>(clock.y1 - eb_) - gap);
+        min_y_ = std::min(min_y_, max_y_);
     }
 
     // Where the shape's top edge is under each lash, found down the column from above.
@@ -525,6 +548,10 @@ void EyesSim::swap_style(std::minstd_rand& rng) {
     if (next >= style_) {
         next++;
     }
+    // The clock moves to one of the other three corners.
+    corner_ = static_cast<EyesCorner>((static_cast<int>(corner_) + 1 +
+                                       random_below(rng, static_cast<int>(kEyesCornerCount) - 1)) %
+                                      static_cast<int>(kEyesCornerCount));
     apply_style(next);
     side_ = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
     place_pair(rng);
@@ -733,6 +760,7 @@ EyesSim::Drawn EyesSim::drawn_now() const {
         d.iris_box[e] =
             intersect(box_round(d.eyes[e].pupil.x, d.eyes[e].pupil.y, reach, reach), d.eye_box[e]);
     }
+    d.clock = clock_box();
     for (size_t i = 0; i < kEyesSparkles; i++) {
         const Sparkle& sp = sparkles_[i];
         const float len = lv.sparkles ? sp.size * sparkle_scale(sp) : 0.0f;
@@ -742,7 +770,7 @@ EyesSim::Drawn EyesSim::drawn_now() const {
         const float cx = static_cast<float>(d.px) + sp.dx;
         const float cy = static_cast<float>(d.py) + sp.dy;
         const DirtyRect box = box_round(cx, cy, len + 2.0f, len + 2.0f);
-        if (box.x1 < 0 || box.y1 < 0 || box.x2 >= w_ || box.y2 >= h_) {
+        if (box.x1 < 0 || box.y1 < 0 || box.x2 >= w_ || box.y2 >= h_ || box.intersects(d.clock)) {
             continue;
         }
         d.sparkle_len[i] = len;
@@ -773,6 +801,10 @@ APt EyesSim::eye_center(size_t eye) const {
 
 APt EyesSim::pupil_center(size_t eye) const {
     return drawn_now().eyes[eye].pupil;
+}
+
+DirtyRect EyesSim::sparkle_box(size_t i) const {
+    return drawn_now().sparkle_box[i];
 }
 
 size_t EyesSim::sparkles_drawn() const {
@@ -809,6 +841,10 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
             dirty.push_back(drawn_.sparkle_box[i]);
             dirty.push_back(now.sparkle_box[i]);
         }
+        if (!(now.clock == drawn_.clock)) {
+            dirty.push_back(drawn_.clock);
+            dirty.push_back(now.clock);
+        }
     } else {
         for (size_t e = 0; e < 2; e++) {
             const EyeLook& a = drawn_.eyes[e];
@@ -841,6 +877,16 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
         std::remove_if(dirty.begin(), dirty.end(), [](const DirtyRect& r) { return r.empty(); }),
         dirty.end());
     drawn_ = now;
+}
+
+void EyesSim::restore(FrameTarget& frame, const DirtyRect& box,
+                      std::vector<DirtyRect>& dirty) const {
+    const DirtyRect clip = box.clipped(w_, h_);
+    if (clip.empty() || field_.empty()) {
+        return;
+    }
+    paint(frame, clip, drawn_);
+    dirty.push_back(clip);
 }
 
 void EyesSim::advance(uint32_t dt_ms, std::minstd_rand& rng) {

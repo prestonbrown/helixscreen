@@ -161,11 +161,6 @@ uint64_t fireflies_run(uint32_t seed, bool printing) {
     return saver_run(ss, seed, 150, 25, kUnevenFrameMs, &elapsed_ms);
 }
 
-uint64_t eyes_run(uint32_t seed) {
-    EyesScreensaver ss;
-    return saver_run(ss, seed, 120, 20, kUnevenFrameMs);
-}
-
 uint64_t maze_run(uint32_t seed) {
     MazeScreensaver ss;
     // The logo only: app art depends on what the test process happens to hold.
@@ -227,6 +222,14 @@ uint64_t highfly_run(uint32_t seed, bool printing) {
     uint32_t elapsed_ms = 0;
     ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
     return saver_run(ss, seed, 90, 15, kUnevenFrameMs, &elapsed_ms);
+}
+
+uint64_t eyes_run(uint32_t seed, bool printing = false) {
+    ClockSaverScope app;
+    EyesScreensaver ss;
+    uint32_t elapsed_ms = 0;
+    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
+    return saver_run(ss, seed, 120, 20, kUnevenFrameMs, &elapsed_ms);
 }
 
 std::string hex(uint64_t value) {
@@ -380,8 +383,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     SECTION("eyes") {
         const uint64_t other = eyes_run(26);
         const uint64_t run = eyes_run(25);
+        const uint64_t print = eyes_run(25, true);
         check_replay("eyes", run, [] { return eyes_run(25); });
+        check_replay("eyes_print", print, [] { return eyes_run(25, true); });
         CHECK(run != other);
+        CHECK(run != print);
     }
     SECTION("flip clock") {
         const uint64_t other = flip_clock_run(85, false);

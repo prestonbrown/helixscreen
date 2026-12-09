@@ -86,7 +86,7 @@ water at half resolution at 33 ms, then quarter resolution with fewer slices at 
 100 ms (no new splashes at 100 ms), and last a still frame that redraws only the clock every
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
-and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: sparkles at 16 and 33 ms, then no sparkles at 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
+and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: sparkles at 16 and 33 ms, then no sparkles at 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only the clock, blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
 the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
@@ -418,8 +418,8 @@ wandering every 8 to 15 s: stop, loop, glow, hyperspeed, split, merge and a wind
 ## Eyes
 
 A pair of cartoon eyes on a dark background, about two thirds of the screen wide, after a sheet
-of stock cartoon eyes (drawn procedurally, nothing traced). Everything is in `EyesSim`; the saver
-only logs each swap.
+of stock cartoon eyes (drawn procedurally, nothing traced), with a small clock in a corner. The
+eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock there.
 
 - **Styles are data.** `kEyesStyles` has 17 rows: shape (`EyeShape`: oval, pill, almond, cup),
   size and spacing, iris color and size, pupil, highlight, glossy or not, lashes, brows, the
@@ -444,7 +444,14 @@ only logs each swap.
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
   for the pair, new sparkles.
 - **Burn-in.** Between swaps the pair drifts at 2% of its scale a second, bouncing inside the range
-  that keeps it on screen.
+  that keeps it on screen and clear of the clock.
+- **Clock.** `eyes_clock_box` keeps 34% by 14% of the frame in one corner (`EyesCorner`) clear:
+  the pair's range stops short of that band, sparkles that would cross it are not drawn, and at
+  each swap the box moves to one of the other three corners. The saver draws the time (Time
+  Format setting) over the date, or over the print's ETA and time left while one runs, dim and
+  aligned to the corner's side. The sim repaints the old box when it moves, and `restore()` puts
+  the scene back under text that changes in place. The still rung redraws only the clock and
+  blinks.
 - **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
   changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
   lids or brows move, a sparkle while it twinkles, and the pair when it moves; a hold repaints
@@ -453,7 +460,7 @@ only logs each swap.
 
 ## Flip clock
 
-The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface and High Fly) are the ones that read app state.
+The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly and Eyes) are the ones that read app state.
 `SaverHost::print_status` hands them the print lifecycle, the remaining time the print status panel shows (`print_time_left`, smoothed
 by `PrintEtaEstimator`) and the displayed progress; `saver_clock_now()` adds the local time,
 the date and the Time Format setting. `ClockState` (shared with Aqua Surface and High Fly)
@@ -724,7 +731,7 @@ amber paused, green done and red failed or cancelled, live in `screensaver_print
 
 Pipes, fireworks, starfield, hyperspace, fireflies, the bouncing printer and logo, and the
 toasters also tell the print in their own scene. All eight keep the card (their registry rows
-stay `CARD`): the card carries the exact time, the scene the feel. The maze and Eyes have the card only.
+stay `CARD`): the card carries the exact time, the scene the feel. The maze has the card only.
 Every effect is a function of the one `ClockReading` `SaverBase` steps before `on_frame`
 (`SaverBase::print_reading`, passed by `SimSaver` to any sim whose `init` or `step` takes it),
 eased from `dt_ms`. With no print each scene draws and reads the random sequence exactly as

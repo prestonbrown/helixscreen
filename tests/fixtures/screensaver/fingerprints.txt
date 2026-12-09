@@ -1,7 +1,8 @@
 # Canvas pixel fingerprints; tests/unit/test_screensaver_fingerprint.cpp
 aqua 8afa8f2ef4be5be1
 aqua_print a73d62b39a6a0597
-eyes 75b81b37da315b00
+eyes b299221407f7fe81
+eyes_print d9403c7a954d077b
 fireflies 93decfb0c5ac455f
 fireflies_print 218eec1ba81a013b
 fireworks c971f5362a748339

@@ -25,6 +25,9 @@
  * moves, and the lids open on the new eyes. Between swaps the pair drifts slowly, against
  * burn-in. Gold four-point sparkles twinkle around them.
  *
+ * A corner of the screen is kept clear for a small clock, which the saver draws: the eyes and
+ * sparkles stay out of its box, and the box moves to another corner at each swap.
+ *
  * Styles are data (kEyesStyles): shape, iris, lids, brows, lashes and highlights. Every shape is
  * a signed distance, cached per pixel for the current style and shared by both eyes, since
  * every shape is symmetric left to right.
@@ -82,6 +85,26 @@ inline constexpr float kEyesWidthShare = 0.66f;
 inline constexpr float kEyesHeightShare = 0.62f;
 /// Drift speed of the pair, in units of its scale (eyes_scale()) per second.
 inline constexpr float kEyesDriftPerS = 0.02f;
+
+/// The clock's box: this share of the frame's width and height, kEyesClockMarginShare of the
+/// shorter side in from the two edges of its corner.
+inline constexpr float kEyesClockWidthShare = 0.34f;
+inline constexpr float kEyesClockHeightShare = 0.14f;
+inline constexpr float kEyesClockMarginShare = 0.03f;
+/// The pair keeps this share of the shorter side clear between itself and the clock's box.
+inline constexpr float kEyesClockGapShare = 0.03f;
+
+/// The corner the clock sits in.
+enum class EyesCorner : uint8_t { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT };
+inline constexpr size_t kEyesCornerCount = 4;
+
+/// True for the two right-hand corners.
+constexpr bool eyes_corner_right(EyesCorner c) {
+    return c == EyesCorner::TOP_RIGHT || c == EyesCorner::BOTTOM_RIGHT;
+}
+
+/// The clock's box in corner `corner` of a `w` by `h` frame.
+DirtyRect eyes_clock_box(int32_t w, int32_t h, EyesCorner corner);
 
 /// Sparkles alive at once, at most.
 inline constexpr size_t kEyesSparkles = 5;
@@ -267,6 +290,19 @@ class EyesSim {
     }
     /// Sparkles drawn this frame.
     size_t sparkles_drawn() const;
+    /// The box sparkle `i` takes this frame, empty when it is not drawn.
+    DirtyRect sparkle_box(size_t i) const;
+    /// The corner the clock sits in, and its box there, which nothing the sim draws enters.
+    EyesCorner clock_corner() const {
+        return corner_;
+    }
+    DirtyRect clock_box() const {
+        return eyes_clock_box(w_, h_, corner_);
+    }
+
+    /// Paints the scene as last drawn back into `box`, clipped to the frame, and adds what it
+    /// painted to `dirty`: the saver's way to take its text off.
+    void restore(FrameTarget& frame, const DirtyRect& box, std::vector<DirtyRect>& dirty) const;
 
     size_t heap_bytes() const;
     void clear();
@@ -317,6 +353,7 @@ class EyesSim {
         std::array<DirtyRect, 2> iris_box{}; ///< what the gaze moves, inside the eye's box
         std::array<DirtyRect, kEyesSparkles> sparkle_box{};
         std::array<float, kEyesSparkles> sparkle_len{}; ///< arm length drawn, 0 for none
+        DirtyRect clock{};                              ///< the box kept clear for the clock
     };
 
     // Behavior, one kEyesStepMs step.
@@ -361,6 +398,7 @@ class EyesSim {
     uint32_t swaps_ = 0;
     float r_ = 1.0f;
     float side_ = 1.0f; ///< which way the style's sideways gaze bias points
+    EyesCorner corner_ = EyesCorner::TOP_LEFT;
     uint64_t swap_due_ms_ = 0;
 
     // Placement: the pair's center and drift, and where the last swap put it.
