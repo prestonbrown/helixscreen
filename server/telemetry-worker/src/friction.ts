@@ -78,7 +78,7 @@ export interface AlertRow {
   acted: number;
   declined: number;
   dismissed: number;
-  /** Shown but closed some other way, such as leaving the screen. */
+  /** Shown with no answer: the app withdrew, swept away or rebuilt it. */
   other: number;
   acted_share: number | null;
   devices: number;

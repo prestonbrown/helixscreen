@@ -50,7 +50,7 @@ const PARTS = [
   { key: 'acted', label: 'Acted on' },
   { key: 'declined', label: 'Declined' },
   { key: 'dismissed', label: 'Dismissed (backdrop or Esc)' },
-  { key: 'other', label: 'Closed some other way' },
+  { key: 'other', label: 'Closed by the app, no answer' },
 ] as const
 const COLORS: Record<string, string> = {
   acted: 'var(--accent-green)',
