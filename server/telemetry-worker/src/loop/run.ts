@@ -299,8 +299,9 @@ async function runSync(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   }
   const report = JSON.parse(stored) as WeeklyReport
   const result: LoopResult = { mode: 'sync', week, findings: report.findings, alertsSent: [], issues: report.issues, skipped }
-  // A synced report is never synced again, so a re-run comments nowhere twice.
-  if (report.issues_synced_at) return { ...result, reused: true }
+  // A synced report is never synced again, so a re-run comments nowhere twice. A report with
+  // neither field was synced by a weekly run that filed issues itself.
+  if (report.issues_synced_at || report.issues_not_synced === undefined) return { ...result, reused: true }
   if (!deps.tracker) {
     skipped.push(GITHUB_NOT_CONFIGURED)
     return result

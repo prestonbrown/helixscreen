@@ -345,6 +345,18 @@ describe('runLoop sync', () => {
     expect(r.mailer.attempts).toHaveLength(1)
   })
 
+  it('leaves alone a report whose weekly run filed its issues itself', async () => {
+    const r = await afterWeekly()
+    const synced = { ...storedReport(r.store), issues: [{ fingerprint: 'fp', action: 'created' as const, issue: { number: 7, url: 'u7' } }] }
+    delete synced.issues_not_synced
+    r.store.data.set(reportKey(WEEK), JSON.stringify(synced))
+    const out = await runLoop('sync', r.deps, false)
+    expect(out.reused).toBe(true)
+    expect(r.tracker.calls).toEqual([])
+    expect(storedReport(r.store)).toEqual(synced)
+    expect(r.mailer.attempts).toEqual([])
+  })
+
   it('holds a finding whose create fails and still files and emails the rest', async () => {
     const r = await afterWeekly()
     r.tracker.failWhen = (call) => (call.op === 'create' && call.title.includes('SEGV_ACCERR') ? new Error('GitHub POST 502') : null)
