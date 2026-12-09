@@ -315,6 +315,7 @@ src/update/install_provenance.cpp  # telemetry, the startup config relink and pl
 src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/diagnostics/usage_history.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
 src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
 src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
@@ -504,3 +505,4 @@ src/ui/calibration/touch_calibration_session.cpp  # GT911 needs no calibration: 
 src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
 src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)
 src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
+src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry

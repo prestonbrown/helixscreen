@@ -86,6 +86,20 @@ std::vector<std::string> candidate_units(std::string_view service) {
     return out;
 }
 
+} // namespace
+
+std::string known_service(std::string_view service) {
+    const std::string key = normalize(service);
+    for (const auto& row : kServiceUnits) {
+        if (row.service == key) {
+            return key;
+        }
+    }
+    return {};
+}
+
+namespace {
+
 enum class Health { Unknown, Up, Down };
 
 /// A string member of a JSON object, or "" when absent or not a string.

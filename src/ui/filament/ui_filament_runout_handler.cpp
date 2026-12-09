@@ -399,6 +399,7 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
         spdlog::error("[FilamentRunoutHandler] Failed to create runout guidance modal");
         return;
     }
+    runout_modal_.set_alert(helix::alerts::Alert::FilamentRunout);
     // This dialog is the account of the runout: a toast saying the same would
     // cover it.
     helix::FilamentSensorManager::instance().set_runout_explained(runout_lane_);

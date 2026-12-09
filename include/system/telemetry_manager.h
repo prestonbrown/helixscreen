@@ -63,11 +63,13 @@
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
 #include "subject_managed_panel.h"
+#include "system/camera_stream_telemetry.h"
 #include "system/telemetry_outcomes.h"
 
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -284,9 +286,25 @@ struct PrintOutcomeDetail {
     std::string cancel_origin; ///< "in_app" or "external" for a cancel; empty omits
     /// telemetry::failure_class_name() of why it failed or was canceled; empty omits
     std::string failure_class;
+    /// 1 when a canceled job stopped on its first layer, 0 when later; -1 omits
+    /// (not canceled, or the slicer reported no layers).
+    int cancelled_first_layer = -1;
+    /// Whole days since the last First-Layer Coach, pressure advance tower and
+    /// guided calibration run, capped at kRunAgeCapDays; -1 omits.
+    int days_since_coach = -1;
+    int days_since_pa_tower = -1;
+    int days_since_calibration = -1;
 };
 
+/// A run older than this, or none at all, reports as this many days.
+inline constexpr int kRunAgeCapDays = 31;
+
 } // namespace helix
+
+namespace helix::telemetry {
+class UsageHistory;
+enum class TrackedRun;
+} // namespace helix::telemetry
 
 /**
  * @brief Anonymous, opt-in telemetry manager
@@ -588,6 +606,38 @@ class TelemetryManager {
      * Counts opens per modal component name. Main thread only.
      */
     void notify_modal_opened(const std::string& component_name);
+
+    /// Overlay @p overlay_name left the stack; @p by_user when the user's back
+    /// control or a backdrop tap closed it. A close the user made within
+    /// kBounceTime of the open counts as a bounce. Main thread only.
+    void notify_overlay_closed(const std::string& overlay_name, bool by_user);
+    /// The modal counterpart: @p by_user for a backdrop tap or ESC.
+    void notify_modal_closed(const std::string& component_name, bool by_user);
+    static constexpr std::chrono::milliseconds kBounceTime{3000};
+
+    /// A short tap on the display's own pointer (no scroll or drag). Main thread only.
+    void notify_tap();
+    /// A tap on a greyed-out control: @p control is its static XML name or
+    /// "other". Counted under "<screen>:<control>", the screen being the top
+    /// overlay or else the main panel. Main thread only.
+    void notify_disabled_tap(const std::string& control);
+    /// A tap on nothing tappable: @p key is "<breakpoint>:<scale>:<distance
+    /// bucket>" from tap_audit. Main thread only.
+    void notify_touch_miss(const std::string& key);
+    /// A camera view session on a stream from @p service (a known webcam
+    /// service name, or "other") ended. Main thread only.
+    void notify_camera_session(const std::string& service,
+                               const helix::camera_telemetry::Summary& summary);
+
+    /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
+    /// the @p order-th step. Kept on the device even while telemetry is off, so
+    /// a run can be reported once the user opts in. Main thread only.
+    void notify_wizard_step(const std::string& step, int order);
+
+    /// The full setup wizard finished. With telemetry on, this run and any
+    /// abandoned before it are queued as wizard_run events; with it off, the
+    /// wizard record is deleted. Main thread only.
+    void notify_wizard_finished();
 
     /**
      * @brief Record print start context when a print begins
@@ -891,6 +941,9 @@ class TelemetryManager {
      * empty state to disk. Use when the user wants to purge telemetry data.
      */
     void clear_queue();
+
+    /// Clear All Events: the queue and the usage history file both go.
+    void clear_all_data();
 
     // =========================================================================
     // TRANSMISSION (Phase 3)
@@ -1445,6 +1498,10 @@ class TelemetryManager {
 
     nlohmann::json build_filament_op_event(const FilamentOpTally& tally) const;
 
+    nlohmann::json build_wizard_run_event(const nlohmann::json& report) const;
+    /// Writes the usage history, or deletes it when telemetry is off and no
+    /// wizard run is waiting in it.
+    void persist_usage_history();
     nlohmann::json build_calibration_outcome_event(const std::string& type,
                                                    helix::telemetry::CalibrationOutcome outcome,
                                                    helix::telemetry::FailureClass failure_class,
@@ -1622,6 +1679,22 @@ class TelemetryManager {
     bool screen_idle_{false};
     std::chrono::steady_clock::time_point screen_segment_start_;
     std::unordered_map<std::string, int> modal_opens_;
+    /// When each overlay or modal id last opened, for the bounce check.
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> overlay_opened_at_;
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point> modal_opened_at_;
+    /// Closes the user made within kBounceTime of the open, per id.
+    std::unordered_map<std::string, int> overlay_bounces_;
+    std::unordered_map<std::string, int> modal_bounces_;
+    std::unordered_map<std::string, int> disabled_taps_;
+    std::unordered_map<std::string, int> touch_misses_;
+    /// "<service>:<field>" (camera_telemetry::kFieldKeys) to its count or seconds.
+    std::unordered_map<std::string, int> camera_streams_;
+    int tap_count_ = 0;
+    /// Counts a bounce of @p key into @p bounces when @p opened_at says it
+    /// opened within kBounceTime; forgets the open either way.
+    void
+    note_close(std::unordered_map<std::string, std::chrono::steady_clock::time_point>& opened_at,
+               std::unordered_map<std::string, int>& bounces, const std::string& key, bool by_user);
 
     // Screensaver runs, accumulated by ScreensaverManager.
     helix::SaverUsage* saver_usage_ = nullptr;
@@ -1667,6 +1740,22 @@ class TelemetryManager {
     /// returns it instead of steady_clock, so a window holds exactly the time a
     /// test steps and none of the real time the test spends running.
     std::optional<std::chrono::steady_clock::time_point> manual_clock_;
+
+    /// Set only by TelemetryManagerTestAccess: the UTC day today_day() returns.
+    std::optional<int64_t> manual_day_;
+    /// Set only by TelemetryManagerTestAccess: the Unix seconds wall_now_sec() returns.
+    std::optional<int64_t> manual_wall_sec_;
+    int64_t wall_now_sec() const;
+    /// Whole days since 1970-01-01 UTC, now.
+    int64_t today_day() const;
+
+    /// Dates kept across restarts (telemetry_usage_history.json). Main thread.
+    std::unique_ptr<helix::telemetry::UsageHistory> usage_history_;
+    /// Gives each feature_actions key in @p delta that was never used before
+    /// its days since the history began, as `feature_first_use_days`.
+    void add_first_use_days(nlohmann::json& delta);
+    /// Whole days since @p run last ran, capped at kRunAgeCapDays.
+    int days_since_run(helix::telemetry::TrackedRun run) const;
 
     // =========================================================================
     // PERIODIC SNAPSHOT STATE (LVGL/main thread only)

@@ -10,6 +10,7 @@
 #include "ui_filament_motion_glyph.h"
 #include "ui_humidity_drop.h"
 #include "ui_icon.h"
+#include "ui_nav.h"
 #include "ui_plate_glow.h"
 #include "ui_progress_bar.h"
 #include "ui_swatch.h"
@@ -229,6 +230,7 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // 5. Register no-op callbacks for event handlers in XML components
     lv_xml_register_event_cb(nullptr, "", xml_test_noop_event_callback);
     lv_xml_register_event_cb(nullptr, "on_header_back_clicked", xml_test_noop_event_callback);
+    helix::nav::register_user_back_callback();
 
     // nozzle_temp_panel / bed_temp_panel are `<view extends="overlay_panel">` and
     // draw the heater glyph with <nozzle_icon>. An unregistered dependency makes

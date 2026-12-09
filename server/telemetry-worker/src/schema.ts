@@ -80,6 +80,60 @@ const FAILURE_CLASSES = [
   "unknown",
 ];
 const CANCEL_ORIGINS = ["in_app", "external"];
+
+/** helix::alerts::Alert keys in order (HELIX_ALERT_IDS, include/system/alert_outcomes.h). */
+export const ALERT_IDS = [
+  "door_open_before_print",
+  "no_timelapse_frames",
+  "file_does_not_fit",
+  "color_mismatch",
+  "empty_slot_block",
+  "filament_runout",
+  "spaghetti_detected",
+  "print_complete",
+  "update_available",
+  "klippy_shutdown",
+  "chamber_stall",
+];
+
+/** Webcam services the client names (kServiceUnits, src/api/webcam_service_health.cpp), plus "other". */
+export const CAMERA_SERVICES = [
+  "mjpegstreamer",
+  "mjpegstreameradaptive",
+  "ustreamer",
+  "camerastreamer",
+  "uv4lmjpeg",
+  "webrtccamerastreamer",
+  "webrtcgo2rtc",
+  "webrtcmediamtx",
+  "hlsstream",
+  "other",
+];
+
+/** helix::UiBreakpoint names in order (kBreakpointNames, include/core/breakpoint.h). */
+export const UI_BREAKPOINTS = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"];
+/** Distance ranges a touch miss is reported under (kMissBuckets, include/system/tap_telemetry_keys.h). */
+export const MISS_BUCKETS = ["0-8", "8-24", "24-48", "48+", "none"];
+
+/** helix::wizard::StepId in order, as telemetry_key() names them (include/wizard_step.h). */
+export const WIZARD_STEPS = [
+  "touch_calibration",
+  "language",
+  "appearance",
+  "screen_power",
+  "wifi",
+  "connection",
+  "printer_identify",
+  "heater_select",
+  "fan_select",
+  "ams_identify",
+  "led_select",
+  "filament_sensor",
+  "preferences",
+  "summary",
+  "telemetry",
+  "calibration",
+];
 // Mirrors the telemetry_slug column of kAmsTypeTraits (include/ams_types.h).
 const AMS_TYPE_SLUGS = [
   "unknown",
@@ -133,6 +187,16 @@ export const USAGE_ACTIONS = [
   "spool_label_failed",
   "filament_mapping_confirmed",
   "filament_purge",
+  "filament_load_ui",
+  "filament_unload_ui",
+  "slot_edit_saved",
+  "home_layout_edited",
+  "plr_recovery_offered",
+  "plr_recovery_resumed",
+  "plr_recovery_guided_started",
+  "plr_recovery_guided_resumed",
+  "plr_recovery_discarded",
+  "printer_switched",
   "reprint_from_status",
   "reprint_from_history",
   "job_queue_added",
@@ -191,6 +255,21 @@ const allowlisted = (read: Reader, allowed: readonly string[]): Reader =>
     read.fallback,
   );
 
+/** @p read when its value matches @p shape, else "other". */
+const shaped = (read: Reader, shape: RegExp): Reader =>
+  reads(
+    read.paths,
+    (e, item) => {
+      const v = read(e, item);
+      if (v === undefined || v === null || v === "") return undefined;
+      return shape.test(String(v)) ? v : "other";
+    },
+    read.fallback,
+  );
+
+/** A screen, dialog or control id from the client's ui_xml names. */
+const ID_SHAPE = /^[a-z0-9_]{1,48}$/;
+
 const firstOf = (...readers: Reader[]): Reader =>
   reads(
     readers.flatMap((r) => r.paths),
@@ -217,9 +296,23 @@ const plusOne = (key: string): Reader =>
     return typeof v === "number" && v >= 0 ? v + 1 : undefined;
   });
 
+/** A yes/no field stored as 2 for yes and 1 for no, so that 0 means absent. */
+const yesNoPlusOne = (key: string): Reader =>
+  reads([key], (e) => {
+    const v = e[key];
+    return typeof v === "boolean" ? (v ? 2 : 1) : undefined;
+  });
+
 /** `item[key]`, where the fan-out built the item from the client fields `paths`. */
 const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
+
+/** fromItem stored as value + 1, as plusOne stores an event field. */
+const itemPlusOne = (key: string, ...paths: string[]): Reader =>
+  reads(paths, (_e, item) => {
+    const v = item?.[key];
+    return typeof v === "number" && v >= 0 ? v + 1 : undefined;
+  });
 
 const appVersion = nested("app", "version", "app_version", "version");
 // The hardware profile's detected model, which panel_usage carries for every usage kind.
@@ -517,6 +610,12 @@ const KINDS: PointKind[] = [
     blob(16, "failure_class", allowlisted(flat("failure_class"), FAILURE_CLASSES)),
     // 0 percent is a real reading, so stored + 1 (0 = absent).
     dbl(9, "progress_pct", plusOne("progress_pct")),
+    // A cancel on the first layer: 2 yes, 1 no, 0 not a cancel or no layer info.
+    dbl(10, "cancelled_first_layer", yesNoPlusOne("cancelled_first_layer")),
+    // Days since the last run, capped at 31 (31 also means never); stored + 1.
+    dbl(11, "days_since_coach", plusOne("days_since_coach")),
+    dbl(12, "days_since_pa_tower", plusOne("days_since_pa_tower")),
+    dbl(13, "days_since_calibration", plusOne("days_since_calibration")),
   ]),
 
   // One point per load, unload or tool change (#2167).
@@ -543,6 +642,19 @@ const KINDS: PointKind[] = [
     blob(6, "failure_class", allowlisted(flat("failure_class"), FAILURE_CLASSES)),
     blob(7, "duration_bucket", allowlisted(flat("duration_bucket"), SHORT_DURATION_BUCKETS)),
     blob(13, "app_board", appBoard),
+  ]),
+
+  // One point per full setup wizard run, sent once the user has opted in.
+  kind("wizard_run", [
+    device,
+    ...versionPlatform,
+    blob(4, "furthest_step", allowlisted(flat("furthest_step"), WIZARD_STEPS)),
+    // Empty for a finished run.
+    blob(5, "abandoned_step", allowlisted(flat("abandoned_step"), WIZARD_STEPS)),
+    blob(13, "app_board", appBoard),
+    dbl(1, "duration_sec"),
+    dbl(2, "completed"),
+    dbl(3, "attempt"),
   ]),
 
   // Written by the worker itself (src/flood_cap.ts), never by a client event: one device's
@@ -711,6 +823,8 @@ const KINDS: PointKind[] = [
     dbl(11, "active_sec", fromItem("active_sec", "panel_active_sec.*")),
     // The window's idle seconds (dimmed, asleep, screensaver): one value per event, on every row.
     dbl(12, "screen_idle_sec"),
+    // The window's short taps on the screen, for a touch-miss rate: one value per event, on every row.
+    dbl(13, "tap_count"),
   ]),
 
   kind("widget_interaction", [
@@ -726,24 +840,90 @@ const KINDS: PointKind[] = [
   kind("overlay_visit", [
     device,
     ...versionPlatform,
-    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*")),
+    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*", "overlay_bounces.*")),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "overlay_visits.*")),
     // Seconds the overlay was on top with the display awake.
     dbl(11, "time_sec", fromItem("time_sec", "overlay_time_sec.*")),
+    // Closes the user made (back button or backdrop) within 3 s of the open.
+    dbl(12, "bounces", fromItem("bounces", "overlay_bounces.*")),
   ]),
 
   // One point per modal dialog opened in the window.
   kind("modal_open", [
     device,
     ...versionPlatform,
-    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*")),
+    blob(4, "modal_name", fromItem("modal_name", "modal_opens.*", "modal_bounces.*")),
     ...deltaColumns,
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "modal_opens.*")),
+    // Backdrop taps or ESC within 3 s of the open.
+    dbl(11, "bounces", fromItem("bounces", "modal_bounces.*")),
+  ]),
+
+  // One point per greyed-out control tapped in the window, keyed "<screen>:<control>".
+  kind("disabled_tap", [
+    device,
+    ...versionPlatform,
+    blob(4, "screen", shaped(fromItem("screen", "disabled_taps.*"), ID_SHAPE)),
+    blob(5, "control", shaped(fromItem("control", "disabled_taps.*"), ID_SHAPE)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "disabled_taps.*")),
+  ]),
+
+  // One point per screen size, scale and miss distance with taps on nothing tappable.
+  kind("touch_miss", [
+    device,
+    ...versionPlatform,
+    blob(4, "breakpoint", allowlisted(fromItem("breakpoint", "touch_misses.*"), UI_BREAKPOINTS)),
+    blob(5, "ui_scale", shaped(fromItem("ui_scale", "touch_misses.*"), /^(auto|[0-9]{1,3})$/)),
+    blob(6, "distance_bucket", allowlisted(fromItem("distance_bucket", "touch_misses.*"), MISS_BUCKETS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "touch_misses.*")),
+  ]),
+
+  // One point per alert from the fixed list seen in the window, with what closed it.
+  kind("alert_outcome", [
+    device,
+    ...versionPlatform,
+    blob(4, "alert_id", allowlisted(fromItem("alert_id", "alert_outcomes.*"), ALERT_IDS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "shown", fromItem("shown", "alert_outcomes.*")),
+    // The primary or action button: went ahead with what the alert offered.
+    dbl(3, "acted", fromItem("acted", "alert_outcomes.*")),
+    // The cancel or second button, or a toast's close button.
+    dbl(4, "declined", fromItem("declined", "alert_outcomes.*")),
+    // Backdrop tap, ESC, a toast timing out or pushed off the stack.
+    dbl(5, "dismissed", fromItem("dismissed", "alert_outcomes.*")),
+  ]),
+
+  // One point per webcam service a camera view streamed from in the window.
+  kind("camera_stream", [
+    device,
+    ...versionPlatform,
+    blob(4, "service", allowlisted(fromItem("service", "camera_streams.*"), CAMERA_SERVICES)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "starts", fromItem("starts", "camera_streams.*")),
+    // No first frame within 10 s, or an error before one.
+    dbl(3, "start_failures", fromItem("start_failures", "camera_streams.*")),
+    // Sessions by frame rate reached; a session under 2 s past its first frame has none.
+    dbl(4, "fps_lt1", fromItem("fps_lt1", "camera_streams.*")),
+    dbl(5, "fps_1_5", fromItem("fps_1_5", "camera_streams.*")),
+    dbl(6, "fps_5_10", fromItem("fps_5_10", "camera_streams.*")),
+    dbl(7, "fps_10_20", fromItem("fps_10_20", "camera_streams.*")),
+    dbl(8, "fps_20_plus", fromItem("fps_20_plus", "camera_streams.*")),
+    dbl(11, "fallback_sec", fromItem("fallback_sec", "camera_streams.*")),
   ]),
 
   // One point per feature action used in the window; the key comes from a fixed list.
@@ -755,6 +935,9 @@ const KINDS: PointKind[] = [
     blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "feature_actions.*")),
+    // Whole days from the device's first telemetry day to this key's first use,
+    // sent once per device; 0 when this window holds no first use.
+    dbl(11, "first_use_days", itemPlusOne("first_use_days", "feature_first_use_days.*")),
   ]),
 
   // One point per saver in the event's saver maps.
@@ -913,7 +1096,17 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   memory_warning: ["memory_warning"],
   hardware_profile: ["hardware_profile"],
   settings_snapshot: ["settings_snapshot", "widget_placement"],
-  panel_usage: ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
+  panel_usage: [
+    "panel_usage",
+    "widget_interaction",
+    "overlay_visit",
+    "modal_open",
+    "feature_action",
+    "disabled_tap",
+    "touch_miss",
+    "alert_outcome",
+    "camera_stream",
+  ],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],
   print_start_context: ["print_start_context"],
@@ -924,6 +1117,7 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   async_lifetime_skips: ["async_lifetime_skips"],
   filament_op: ["filament_op"],
   calibration_outcome: ["calibration_outcome"],
+  wizard_run: ["wizard_run"],
 };
 
 function mergeLists(...groups: Array<Record<string, string[]>>): Record<string, string[]> {
@@ -962,6 +1156,7 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     async_lifetime_skips: ["boot_id", "schema_version", "app_board"],
     filament_op: ["boot_id", "schema_version"],
     calibration_outcome: ["boot_id", "schema_version"],
+    wizard_run: ["boot_id", "schema_version"],
   },
   // Update events store the two versions they move between, and app_platform;
   // app_version repeats one version and `platform` names the release's target.

@@ -239,7 +239,7 @@ position. Two things read it, so they cannot disagree about where a field lives:
 - Queries name columns with `server/telemetry-worker/src/schema.ts#"export function col"` (`col(kind, field)`), never a literal `blobN`.
 
 `server/telemetry-worker/src/schema.ts#"export const EVENT_FANOUT"` lists the point kinds each event type writes (`panel_usage` fans out to
-`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open` and `feature_action`; `screensaver_usage` to one
+`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open`, `feature_action`, `disabled_tap`, `touch_miss`, `alert_outcome` and `camera_stream`; `screensaver_usage` to one
 `screensaver_usage` point per saver and one `screensaver_level` point per saver and settled
 level; `settings_snapshot` to `settings_snapshot` and `widget_placement`; `settings_changes`
 to one `settings_change` point per change). `server/telemetry-worker/src/schema.ts#"export const R2_ONLY"` lists fields kept out of Analytics Engine on purpose.
@@ -780,7 +780,8 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | Event | Description | Key Fields |
 |-------|-------------|------------|
 | `session` | App startup | platform, board, version, printer_model, kinematics, display, ram, cpu_cores, gcode_render_mode, gpu_3d_blocked, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this process, else the last run's, kept in `/display/gl_identity`, with `gl_identity_prior_run`: true), host.board_model, host.soc, host.gpu_driver |
-| `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used |
+| `print_outcome` | Print completed/failed | outcome, filament_type, duration, temps, filament_used, cancelled_first_layer (double10: 2 yes, 1 no, 0 unknown), days_since_coach / days_since_pa_tower / days_since_calibration (doubles 11-13, days + 1, capped at 31) |
+| `wizard_run` | Setup wizard finished (sent only after opt-in) | furthest_step (blob4) and abandoned_step (blob5) from WIZARD_STEPS, duration_sec (double1), completed (double2), attempt (double3); abandonment comes only from devices that later opted in |
 | `crash` | App crash | signal_name, version, platform, board, uptime, backtrace_depth, crash_frame (first in-binary frame's offset from load_base, "" when none) |
 | `update_failed` | Update attempt failed | reason, version, from_version, platform, http_code |
 | `update_success` | Update completed | version, from_version, platform |
@@ -788,7 +789,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
-| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, feature_actions.*, printer.detected_model (written as `printer_model` on every usage kind) |
+| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), alert_outcomes.* (alert_outcome: one point per alert, blob4 alert_id, double2 shown, double3 acted, double4 declined, double5 dismissed), camera_streams.* (camera_stream: one point per service, blob4 service, double2 starts, double3 start_failures, double4-8 fps_lt1/fps_1_5/fps_5_10/fps_10_20/fps_20_plus, double11 fallback_sec), printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
@@ -836,6 +837,40 @@ stays wall time by main panel. `feature_actions` counts uses of the fixed list i
 mirrors it, a test holds them equal, and any other key is written as `unknown`. Plugin
 screens, dialogs and widgets report `plugin_overlay`, `plugin_dialog` and `plugin_widget`,
 and any id outside `[a-z0-9_]{1,48}` reports `other`.
+
+Taps come only from the display's own touch input (`src/ui/ui_tap_audit.cpp`); remote
+control and screen sharing are separate input devices and never count. A short tap (no
+scroll or drag) adds to `tap_count`. One on a greyed-out control counts in `disabled_taps`
+under `<screen>:<control>`: the control is its nearest named widget when that name is one of
+the static `name="..."` attributes in `ui_xml` (a list generated at build time by
+`scripts/gen-xml-names.sh`), else `other`, so a name built at runtime from user text never
+leaves the device. A tap on nothing that reacts counts in `touch_misses` under
+`<breakpoint>:<ui scale setting rounded to 10, or auto>:<dp to the nearest reachable
+control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control outside
+`[a-z0-9_]{1,48}` as `other` and a breakpoint or bucket off its list as `unknown`; tests hold
+`UI_BREAKPOINTS` and `MISS_BUCKETS` equal to the client's lists.
+
+`alert_outcomes` counts the system alerts in `include/system/alert_outcomes.h`
+(`HELIX_ALERT_IDS`; the worker's `ALERT_IDS` mirrors it and a test holds them equal) under
+`<alert>:<outcome>`. A showing counts once as `shown` and at most once more: `acted` (the
+confirm or action button, or any button that goes ahead), `declined` (the cancel or second
+button, or a toast's X), or `dismissed` (backdrop tap, ESC, a system sweep, a toast timing
+out or pushed off the stack). A dialog the app withdraws itself counts as shown only. The
+outcome is recorded in shared code: `Modal`'s button hooks, backdrop and ESC (a dialog
+whose buttons mean otherwise overrides `Modal::alert_outcome`), `ConfirmOptions::alert`,
+`AlertOptions::alert`, `CheckResult::alert` for print-start gates, and `show_with_action`'s
+`alert`. A dialog shown through `ComponentModal::show_owned` with XML button callbacks tags
+itself with `Modal::set_alert(dialog, ...)` and reports each answer with `Modal::answer_alert`.
+
+`camera_streams` counts camera view sessions (`CameraView`, the home widget and the
+fullscreen viewer) under `<service>:<field>`. The service is the webcam's Moonraker
+`service`, normalized, when `webcam::known_service` knows it (the worker's
+`CAMERA_SERVICES` mirrors that table), else `other`. Each session adds `starts`; a
+`start_failures` when no frame came within 10 s, or an error came before the first frame
+(a session closed sooner with neither is not a failure); one `fps_*` bucket by frames per
+second after the first frame, when the session ran 2 s past it; and `fallback_sec`, the
+seconds after the stream fell back to polling snapshots. The rules are
+`include/system/camera_stream_telemetry.h#summarize`.
 
 ### settings_snapshot adoption flags
 

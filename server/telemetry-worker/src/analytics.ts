@@ -83,6 +83,35 @@ function countedItems(
   }));
 }
 
+/**
+ * One item per entry of a count map keyed "a:b[:c]", the key split into @p parts.
+ * A key with another number of parts is skipped.
+ */
+function keyedItems(map: unknown, parts: string[]): Array<EventRecord | undefined> {
+  return Object.entries((map ?? {}) as Record<string, unknown>).flatMap(([key, count]) => {
+    const values = key.split(":");
+    if (values.length !== parts.length) return [];
+    const item: EventRecord = { count };
+    parts.forEach((part, i) => (item[part] = values[i]));
+    return [item];
+  });
+}
+
+/**
+ * One item per distinct first key part of a count map keyed "<id>:<field>",
+ * with each field's count under its own name and the id under @p idKey.
+ */
+function pivotItems(map: unknown, idKey: string): EventRecord[] {
+  const byId = new Map<string, EventRecord>();
+  for (const item of keyedItems(map, ["id", "field"])) {
+    const id = String(item?.id);
+    const row = byId.get(id) ?? { [idKey]: id };
+    row[String(item?.field)] = item?.count;
+    byId.set(id, row);
+  }
+  return [...byId.values()];
+}
+
 /** The panels named by either of panel_usage's per-panel maps. */
 function panelNames(event: EventRecord): Set<string> {
   const timeMap = (event.panel_time_sec ?? {}) as Record<string, unknown>;
@@ -125,19 +154,52 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
       if (panelNames(event).size === 0) return [];
       const visitMap = (event.overlay_visits ?? {}) as Record<string, unknown>;
       const timeMap = (event.overlay_time_sec ?? {}) as Record<string, unknown>;
-      const names = new Set([...Object.keys(visitMap), ...Object.keys(timeMap)]);
+      const bounceMap = (event.overlay_bounces ?? {}) as Record<string, unknown>;
+      const names = new Set([...Object.keys(visitMap), ...Object.keys(timeMap), ...Object.keys(bounceMap)]);
       return [...names].map((overlay_name) => ({
         overlay_name,
         count: visitMap[overlay_name],
         time_sec: timeMap[overlay_name],
+        bounces: bounceMap[overlay_name],
       }));
     }
 
-    case "modal_open":
-      return panelNames(event).size > 0 ? countedItems(event.modal_opens, "modal_name") : [];
+    case "modal_open": {
+      if (panelNames(event).size === 0) return [];
+      const openMap = (event.modal_opens ?? {}) as Record<string, unknown>;
+      const bounceMap = (event.modal_bounces ?? {}) as Record<string, unknown>;
+      const names = new Set([...Object.keys(openMap), ...Object.keys(bounceMap)]);
+      return [...names].map((modal_name) => ({
+        modal_name,
+        count: openMap[modal_name],
+        bounces: bounceMap[modal_name],
+      }));
+    }
 
-    case "feature_action":
-      return panelNames(event).size > 0 ? countedItems(event.feature_actions, "action") : [];
+    case "disabled_tap":
+      if (panelNames(event).size === 0) return [];
+      return keyedItems(event.disabled_taps, ["screen", "control"]);
+
+    case "touch_miss":
+      if (panelNames(event).size === 0) return [];
+      return keyedItems(event.touch_misses, ["breakpoint", "ui_scale", "distance_bucket"]);
+
+    case "alert_outcome":
+      if (panelNames(event).size === 0) return [];
+      return pivotItems(event.alert_outcomes, "alert_id");
+
+    case "camera_stream":
+      if (panelNames(event).size === 0) return [];
+      return pivotItems(event.camera_streams, "service");
+
+    case "feature_action": {
+      if (panelNames(event).size === 0) return [];
+      const firstUse = (event.feature_first_use_days ?? {}) as Record<string, unknown>;
+      return countedItems(event.feature_actions, "action").map((item) => ({
+        ...item,
+        first_use_days: firstUse[String(item?.action)],
+      }));
+    }
 
     case "screensaver_usage": {
       const map = (field: string) => (event[field] ?? {}) as Record<string, unknown>;

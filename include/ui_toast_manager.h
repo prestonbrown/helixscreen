@@ -8,11 +8,13 @@
 #include "core/notification_threshold.h"
 #include "core/toast_severity.h"
 #include "lvgl.h"
+#include "system/alert_outcomes.h"
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <list>
+#include <optional>
 #include <string>
 
 /**
@@ -87,12 +89,17 @@ class ToastManager {
      * @p second is an optional second button, shown before the action button;
      * a tap on either runs its own callback and dismisses the toast. @p detail
      * is an optional muted second line, as show_with_detail() draws it.
+     *
+     * @p alert tags a system alert from the fixed list (system/alert_outcomes.h):
+     * the action button counts as acted, the second button or the X as declined,
+     * the dismiss timer or being pushed off the stack as dismissed.
      */
     void show_with_action(ToastSeverity severity, const char* message, const char* action_text,
                           toast_action_callback_t action_callback, void* user_data,
                           uint32_t duration_ms = 5000,
                           toast_action_callback_t user_closed_callback = nullptr,
-                          helix::ToastAction second = {}, const char* detail = nullptr);
+                          helix::ToastAction second = {}, const char* detail = nullptr,
+                          std::optional<helix::alerts::Alert> alert = std::nullopt);
 
     /** Dismiss all currently visible toasts (animated). */
     void hide();
@@ -162,6 +169,7 @@ class ToastManager {
         void* action2_user_data = nullptr;
         bool closed_by_user = false;
         bool is_exiting = false;
+        helix::alerts::Tracker alert;
         ToastSeverity severity = ToastSeverity::INFO;
         std::string message; // for dedupe of rapid identical toasts
     };
@@ -171,7 +179,8 @@ class ToastManager {
                                uint32_t duration_ms, bool with_action,
                                toast_action_callback_t action_cb, void* action_user_data,
                                const char* action_text, toast_action_callback_t user_closed_cb,
-                               const helix::ToastAction& second = {});
+                               const helix::ToastAction& second = {},
+                               std::optional<helix::alerts::Alert> alert = std::nullopt);
     /** The X button's removal: a user decision, unlike hide() or a timer. */
     void user_close_toast(ToastList::iterator it);
     void ensure_stack_container();

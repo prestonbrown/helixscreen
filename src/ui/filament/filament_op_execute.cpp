@@ -27,6 +27,7 @@
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+#include "system/usage_actions.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 
@@ -749,6 +750,7 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         dispatch_load(backend, slot, surface, plan, 0);
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentLoadUi);
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::LoadFilament, backend);
     preheat_then(
         FilamentHeatOp::Load, skip, slot, surface,
@@ -910,6 +912,7 @@ void execute_filament_unload(AmsBackend* backend, int slot, bool target_is_loade
         dispatch_unload(backend, slot, surface, plan, 0);
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentUnloadUi);
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::UnloadFilament, backend);
     preheat_then(
         FilamentHeatOp::Unload, skip, slot, surface,
@@ -1017,6 +1020,7 @@ void execute_filament_purge(const char* log_tag) {
     if (!get_moonraker_api()) {
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentPurge);
     // A purge pushes whatever is already in the melt zone: the loaded lane names it.
     AmsBackend* backend = AmsState::instance().get_backend();
     FilamentOpSurface surface;

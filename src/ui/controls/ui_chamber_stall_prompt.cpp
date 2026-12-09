@@ -580,6 +580,7 @@ void ChamberStallPrompt::show_prompt() {
         spdlog::error("[ChamberStall] chamber_stall_modal failed to create");
         return;
     }
+    modal->set_alert(helix::alerts::Alert::ChamberStall);
     lv_obj_t* backdrop = modal->backdrop();
     ModalStack::instance().assume_ownership(backdrop, std::move(modal));
 }

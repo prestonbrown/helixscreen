@@ -75,6 +75,8 @@ Recorded when a print finishes (success, failure, or cancellation). Helps us tra
 | `progress_pct` | How far the print got, 0 to 100 | `37` |
 | `cancel_origin` | For a cancelled print: whether it was cancelled on this screen (`in_app`) or elsewhere, such as Mainsail, Fluidd or a macro (`external`) | `"in_app"` |
 | `failure_class` | For a failed or cancelled print: why it stopped, as one value from a fixed list (`none`, `thermal_runaway`, `heater`, `mcu_shutdown`, `emergency_stop`, `driver`, `homing_probe`, `move`, `accelerometer`, `config`, `gcode_error`, `runout`, `filament_system`, `timeout`, `klippy_shutdown`, `other`, `unknown`) | `"runout"` |
+| `cancelled_first_layer` | For a cancelled print: whether it stopped on its first layer. Left out when the slicer reports no layers | `true` |
+| `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31. 31 also means never | `4` |
 
 HelixScreen works out `failure_class` on the device from Klipper's message and state. The message itself is never sent.
 
@@ -186,7 +188,14 @@ Each report covers only the time since the previous one, not a running total, so
 | `overlay_time_sec` | Time each pop-up screen was on top with the display on (seconds) | `{"camera_fullscreen": 900}` |
 | `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
 | `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
+| `alert_outcomes` | For each warning on a fixed list (door open at print start, no timelapse frames, file does not fit, color mismatch, empty filament slot, filament runout, spaghetti detected, print finished, update available, Klipper shutdown, chamber heater stalled): how often it appeared, and whether you went ahead with it, declined it (its cancel button, or closing a pop-up notice with its X), or dismissed it (tapping outside it, Escape, or a notice timing out) | `{"door_open_before_print:shown": 2, "door_open_before_print:declined": 1}` |
+| `camera_streams` | For the camera view, per camera software type (a fixed list, or `other`): how often a stream started, how often it failed to show a picture within 10 seconds, how many views reached each frame rate range, and the seconds spent on still-image fallback. No images, addresses or camera names | `{"ustreamer:starts": 3, "ustreamer:fps_10_20": 2}` |
+| `tap_count` | How many short taps the screen took (no scrolls or drags) | `412` |
+| `disabled_taps` | Taps on buttons that were greyed out at the time, by screen and HelixScreen's internal button name. A button name the app builds at run time is sent as `other` | `{"controls:btn_home_all": 2}` |
+| `touch_misses` | Taps that landed on nothing tappable, by screen size class, display scale setting and how far the nearest button was (under 8, 8 to 24, 24 to 48 or over 48 display units, or none on screen). No touch positions are sent | `{"medium:auto:8-24": 3}` |
+| `overlay_bounces`, `modal_bounces` | How many times each pop-up screen or dialog was closed within 3 seconds of opening, by the back button, a tap outside it or the Escape key. A close the app makes itself, or a button choice in a dialog, is not counted | `{"camera_fullscreen": 1}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
+| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature | `{"coach_run_started": 12}` |
 
 Screens, dialogs and widgets are recorded by HelixScreen's own internal names; a plugin's screens, dialogs and widgets are all recorded as `plugin_overlay`, `plugin_dialog` and `plugin_widget`. Feature use is a count against a fixed list built into HelixScreen. No file names, macro names, G-code, object names, spool details, typed text or settings values are recorded.
 
@@ -236,7 +245,14 @@ Counted in Panel Usage as `feature_actions`: how many times each feature on a fi
 | `spool_tag_paired` | A spool tag is paired with a slot |
 | `spool_label_printed`, `spool_label_failed` | A spool label prints, or fails to |
 | `filament_mapping_confirmed` | A slot-to-tool mapping is confirmed before a print |
-| `filament_purge` | A purge runs from the filament screens |
+| `filament_purge` | A purge runs from the screen |
+| `filament_load_ui`, `filament_unload_ui` | A filament load or unload is started from the screen |
+| `slot_edit_saved` | A filament slot's edits are saved |
+| `home_layout_edited` | The home screen layout is changed in Edit Mode |
+| `plr_recovery_offered` | A resume after a power loss is offered |
+| `plr_recovery_resumed`, `plr_recovery_discarded` | The interrupted print is resumed, or discarded |
+| `plr_recovery_guided_started`, `plr_recovery_guided_resumed` | The guided resume opens, and resumes the print |
+| `printer_switched` | The screen is switched to another printer |
 | `reprint_from_status`, `reprint_from_history` | A finished print is started again from the print status screen or from history |
 | `job_queue_added`, `job_queue_started` | A file is added to the job queue, a queued job is started |
 | `exclude_object_during_print`, `exclude_object_before_start` | Objects are excluded during a print, or before it starts |
@@ -319,6 +335,20 @@ Recorded when a step of the guided calibration run ends. Helps us see which cali
 | `duration_bucket` | How long the step ran, as a range | `"5-15min"` |
 
 Measured results (shaper frequencies, PID values, offsets, meshes) stay on your printer.
+
+### Setup Wizard Runs
+
+Recorded when the setup wizard finishes. Helps us see which setup steps people get stuck on.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `furthest_step` | The furthest wizard step shown, by its fixed name (`touch_calibration`, `language`, `wifi`, `connection`, `telemetry`, and so on) | `"connection"` |
+| `abandoned_step` | For a run that never finished, the step it stopped on; empty for a finished run | `"wifi"` |
+| `completed` | Whether the run finished | `true` |
+| `duration_sec` | Seconds from the first step to the finish, or to the last step shown | `300` |
+| `attempt` | Which run this was on this screen, counting from 1 | `1` |
+
+Telemetry is off until you turn it on, and the switch is near the end of the wizard. So the run is kept on your device while it happens, and sent only if you turn telemetry on. A run that ended early, such as when the screen restarted mid-setup, is sent only once a later run ends with telemetry on. If you finish without turning it on, the record is deleted.
 
 ### Error Events
 
@@ -429,7 +459,7 @@ To delete all locally queued telemetry events:
 1. Go to **Settings > System > View Telemetry Data**
 2. Tap **Clear All Events**
 
-This permanently removes all queued events from your device. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
+This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
 
 ---
 
@@ -479,5 +509,5 @@ For developers and the technically curious:
 - **Implementation**: handled by the telemetry and crash-handling modules built into HelixScreen itself — no external agents, scripts, or third-party trackers are involved
 - **Crash handling**: written to keep working even while the app is crashing, so a crash is still captured and queued for sending
 - **Schema version**: `3` (all events include `schema_version` for forward compatibility)
-- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
+- **Local files**: telemetry_device.json (UUID + salt) in HelixScreen's state directory, kept out of the printer config folder that web UIs show and config backups upload (on a Raspberry Pi `/var/lib/helixscreen`, on printers the `helixscreen-state` directory beside the install); telemetry_usage_history.json in the same state directory, holding the setup wizard run in progress (kept even with telemetry off, deleted if you finish without turning it on) and otherwise dates only: the day this screen first shared usage data, the day each listed feature was first used, and the last day of a First-Layer Coach, pressure advance tower or guided calibration run; telemetry_queue.json (event queue) and telemetry_snapshot.json (usage not yet reported) in the config directory; the enabled state is a setting in settings.json
 - **Privacy policy**: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)

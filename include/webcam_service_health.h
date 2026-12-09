@@ -26,6 +26,7 @@
 #include "json_fwd.h"
 
 #include <string>
+#include <string_view>
 
 namespace helix::webcam {
 
@@ -70,5 +71,9 @@ namespace helix::webcam {
 [[nodiscard]] bool owning_service_is_down(const nlohmann::json& webcam_entry,
                                           const nlohmann::json& service_state,
                                           std::string* out_reason = nullptr);
+
+/// The normalized name of a webcam `service` identifier this module knows
+/// ("webrtc-go2rtc" is "webrtcgo2rtc"), or "" for one it does not.
+[[nodiscard]] std::string known_service(std::string_view service);
 
 } // namespace helix::webcam

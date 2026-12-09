@@ -79,6 +79,12 @@ const char* detail_kind(MaterialVerdict v) {
     return v == MaterialVerdict::GradeChange ? "grade change" : "material mismatch";
 }
 
+/// @p r tagged as the system alert @p alert.
+CheckResult as_alert(CheckResult r, alerts::Alert alert) {
+    r.alert = alert;
+    return r;
+}
+
 /// Warning result with the dialog strings a gate mandates.
 CheckResult warn_result(std::string title, std::string body, std::string proceed_label) {
     CheckResult r;
@@ -278,10 +284,11 @@ CheckResult gate_required_filament_present(const PrintStartContext& ctx) {
             spdlog::info("[PrintStartController] {} required tool(s) have an empty lane - "
                          "showing pre-print warning",
                          ctx.empty_required_lanes.size());
-            return warn_result(
-                lv_tr("No Filament Detected"),
-                build_empty_lane_message(ctx.empty_required_lanes, ctx.available_slots),
-                lv_tr("Start Print"));
+            return as_alert(
+                warn_result(lv_tr("No Filament Detected"),
+                            build_empty_lane_message(ctx.empty_required_lanes, ctx.available_slots),
+                            lv_tr("Start Print")),
+                alerts::Alert::EmptySlotBlock);
         }
         return pass_result();
     }
@@ -326,7 +333,8 @@ CheckResult gate_unresolved_tools(const PrintStartContext& ctx) {
     message += "\n";
     message += lv_tr("Load the required filaments or start anyway?");
 
-    return warn_result(lv_tr("Color Mismatch"), std::move(message), lv_tr("Start Anyway"));
+    return as_alert(warn_result(lv_tr("Color Mismatch"), std::move(message), lv_tr("Start Anyway")),
+                    alerts::Alert::ColorMismatch);
 }
 
 /// Dialog for mismatches that are ALL grade changes: same polymer, different
@@ -556,8 +564,10 @@ CheckResult gate_door_open(const PrintStartContext& ctx) {
             : lv_tr("{0} are open. {1} prints best in a warm, closed enclosure; an open door "
                     "cools the chamber and can cause warping or layer splits. Close them, or "
                     "start anyway.");
-    return warn_result(lv_tr("Door Open"), fmt::format(fmt::runtime(body), names, *material),
-                       lv_tr("Start Anyway"));
+    return as_alert(warn_result(lv_tr("Door Open"),
+                                fmt::format(fmt::runtime(body), names, *material),
+                                lv_tr("Start Anyway")),
+                    alerts::Alert::DoorOpenBeforePrint);
 }
 
 CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
@@ -576,7 +586,7 @@ CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
         lv_tr("Print Anyway"));
     r.alternatives = {{lv_tr("Use Hyperlapse"), GateChoice::TimelapseHyperlapse},
                       {lv_tr("Off for This Print"), GateChoice::TimelapseOff}};
-    return r;
+    return as_alert(std::move(r), alerts::Alert::NoTimelapseFrames);
 }
 
 CheckResult gate_outer_wall_speed(const PrintStartContext& ctx) {
@@ -648,9 +658,11 @@ CheckResult gate_fit_check(const PrintStartContext& ctx) {
         r.severity = GateSeverity::Error;
         r.title = lv_tr("File Does Not Fit This Printer");
         r.body = lines + "\n\n" + lv_tr("Re-slice the file with a profile made for this printer.");
-        return r;
+        return as_alert(std::move(r), alerts::Alert::FileDoesNotFit);
     }
-    return warn_result(lv_tr("Sliced for a Different Setup"), lines, lv_tr("Start Anyway"));
+    return as_alert(
+        warn_result(lv_tr("Sliced for a Different Setup"), lines, lv_tr("Start Anyway")),
+        alerts::Alert::FileDoesNotFit);
 }
 
 PrinterStopCheck printer_stop_check_in(const std::string& content, size_t limit) {

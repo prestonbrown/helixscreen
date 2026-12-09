@@ -43,6 +43,7 @@
 #include "subject_managed_panel.h"
 #include "system/crash_handler.h"
 #include "system/subject_registry.h"
+#include "system/telemetry_manager.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wizard_config_paths.h"
@@ -610,6 +611,11 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     }
 
     const int step_idx = static_cast<int>(step);
+    // The setup funnel follows full runs; a targeted reconfiguration is not one.
+    if (g_step_subset.empty()) {
+        TelemetryManager::instance().notify_wizard_step(helix::wizard::telemetry_key(step),
+                                                        step_idx);
+    }
 
     // Recompute the skip vector for progress + button state. should_skip(ctx)
     // queries live hardware/config state, so the vector is always current.
@@ -1022,6 +1028,8 @@ size_t ui_wizard_record_hardware(helix::Config* config) {
 
 void ui_wizard_complete() {
     spdlog::info("[Wizard] Completing wizard and transitioning to main UI");
+
+    TelemetryManager::instance().notify_wizard_finished();
 
     // Any full completion ends targeted mode unconditionally (defense in depth):
     // guarantees the next wizard run is never accidentally a subset session.

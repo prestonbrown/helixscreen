@@ -19,6 +19,9 @@ lv_obj_t* PrintGateChoiceModal::show_owned(Config config) {
     if (!modal->show(lv_screen_active(), attrs)) {
         return nullptr; // the unique_ptr frees the never-shown instance
     }
+    if (c.alert) {
+        modal->set_alert(*c.alert);
+    }
     lv_obj_t* dialog = modal->dialog();
     lv_obj_t* backdrop = modal->backdrop();
     ModalStack::instance().assume_ownership(backdrop, std::move(modal));

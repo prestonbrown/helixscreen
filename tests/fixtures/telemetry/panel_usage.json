@@ -1,16 +1,36 @@
 {
+  "alert_outcomes": {
+    "update_available:acted": 1,
+    "update_available:shown": 1
+  },
   "app_board": "<build>",
   "app_platform": "<build>",
   "app_version": "<build>",
   "boot_id": "<boot_id>",
+  "camera_streams": {
+    "ustreamer:fps_5_10": 1,
+    "ustreamer:starts": 1
+  },
   "device_id": "<device_id>",
+  "disabled_taps": {
+    "fan_control_overlay:back_button": 1
+  },
   "event": "panel_usage",
   "feature_actions": {
     "coach_run_started": 1
   },
+  "feature_first_use_days": {
+    "coach_run_started": 0
+  },
   "is_shutdown": false,
+  "modal_bounces": {
+    "job_queue_modal": 1
+  },
   "modal_opens": {
     "job_queue_modal": 1
+  },
+  "overlay_bounces": {
+    "fan_control_overlay": 1
   },
   "overlay_open_count": 1,
   "overlay_time_sec": {
@@ -37,7 +57,11 @@
   "screen_idle_sec": 5,
   "session_duration_sec": 0,
   "snapshot_seq": 0,
+  "tap_count": 1,
   "timestamp": "<timestamp>",
+  "touch_misses": {
+    "medium:auto:8-24": 1
+  },
   "widget_interactions": {
     "temperature": 1
   }

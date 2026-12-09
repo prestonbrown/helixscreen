@@ -602,7 +602,6 @@ void AmsContextMenu::handle_unload() {
 
 void AmsContextMenu::handle_purge() {
     spdlog::info("[AmsContextMenu] Purge requested");
-    helix::usage::count(helix::usage::Action::FilamentPurge);
     dispatch_ams_action(MenuAction::PURGE);
 }
 

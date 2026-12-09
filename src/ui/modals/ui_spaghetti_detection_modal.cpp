@@ -255,7 +255,10 @@ void present_detection(const DetectionEvent& e, DetectionPolicy p) {
     // own model (the K2 polls it directly) decline the button.
     if (DetectionManager::instance().source_can_tune(e.source_id))
         modal->set_on_tune([id = e.source_id] { DetectionManager::instance().tune_source(id); });
-    Modal::show_owned(std::move(modal), lv_screen_active());
+    SpaghettiDetectionModal* raw = modal.get();
+    if (Modal::show_owned(std::move(modal), lv_screen_active())) {
+        raw->set_alert(helix::alerts::Alert::SpaghettiDetected);
+    }
 }
 
 } // namespace helix::detection

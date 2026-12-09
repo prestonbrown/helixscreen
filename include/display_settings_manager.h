@@ -301,6 +301,9 @@ class DisplaySettingsManager {
      */
     int get_ui_scale_percent() const;
 
+    /** @brief True when the UI scale follows the panel (no explicit percentage) */
+    bool is_ui_scale_automatic() const;
+
     /** @brief Set the UI scale setting (persists; takes effect on next start) */
     void set_ui_scale_percent(int percent);
 

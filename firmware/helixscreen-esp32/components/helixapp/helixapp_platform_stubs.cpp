@@ -11,6 +11,7 @@
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_history.h"
 #include "temperature_controller.h"
 #include "usb_manager.h"
 

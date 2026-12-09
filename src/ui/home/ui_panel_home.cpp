@@ -35,6 +35,7 @@
 #include "spoolman_manager.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -1234,8 +1235,10 @@ void HomePanel::on_home_grid_long_press(lv_event_t* e) {
 
             // Enter edit mode on the active page container
             auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+            const std::string layout_before = config.published_pages().dump();
             if (container &&
                 panel.grid_edit_mode_.enter(container, &config, panel.active_page_index_)) {
+                panel.layout_at_edit_entry_ = layout_before;
                 // Enter() disarmed clicks on the entry page only; a swipe can
                 // settle on any other page mid-session, and its widgets must
                 // not fire their real handlers while edit mode is live.
@@ -1361,6 +1364,10 @@ void HomePanel::exit_grid_edit_mode() {
     // carried back to its page before the session is gone.
     grid_edit_mode_.end_gesture_uncommitted();
     grid_edit_mode_.exit();
+    if (helix::PanelWidgetManager::instance().get_widget_config("home").published_pages().dump() !=
+        layout_at_edit_entry_) {
+        helix::usage::count(helix::usage::Action::HomeLayoutEdited);
+    }
     // The widgets are left as edit mode arranged them; every page was disarmed
     // at entry, so every page is armed again.
     for (const CarouselPage& page : pages_) {

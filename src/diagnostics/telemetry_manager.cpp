@@ -13,6 +13,7 @@
 #include "audio_settings_manager.h"
 #include "board_identity.h"
 #include "config.h"
+#include "core/breakpoint.h"
 #include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/update_queue.h"
@@ -51,15 +52,19 @@
 #include "screen_locality.h"
 #include "screensaver_registry.h"
 #include "sensor_manager.h"
+#include "system/alert_outcomes.h"
+#include "system/camera_stream_telemetry.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
 #include "system/device_identity.h"
 #include "system/drm_render_driver.h"
 #include "system/ingest_client.h"
 #include "system/sha256_util.h"
+#include "system/tap_telemetry_keys.h"
 #include "system/telemetry_outcomes.h"
 #include "system/update_checker.h"
 #include "system/usage_actions.h"
+#include "system/usage_history.h"
 #include "system_settings_manager.h"
 #include "temperature_rules.h"
 #include "temperature_sensor_manager.h"
@@ -119,19 +124,22 @@ constexpr const char* kAccumulatorFile = "telemetry_snapshot.json";
 constexpr const char* kDeltaKinds[] = {"panel_usage", "connection_stability", "screensaver_usage"};
 
 /// Delta fields that add when two windows merge, and the one that takes the max.
-constexpr const char* kDeltaSummedFields[] = {
-    "session_duration_sec", "overlay_open_count",    "connect_count",
-    "disconnect_count",     "total_connected_sec",   "total_disconnected_sec",
-    "klippy_error_count",   "klippy_shutdown_count", "screen_idle_sec"};
+constexpr const char* kDeltaSummedFields[] = {"session_duration_sec", "overlay_open_count",
+                                              "connect_count",        "disconnect_count",
+                                              "total_connected_sec",  "total_disconnected_sec",
+                                              "klippy_error_count",   "klippy_shutdown_count",
+                                              "screen_idle_sec",      "tap_count"};
 constexpr const char* kDeltaSummedMaps[] = {
-    "panel_time_sec",   "panel_visits",        "widget_interactions", "overlay_visits",
-    "panel_active_sec", "overlay_time_sec",    "modal_opens",         "feature_actions",
-    "saver_shown_sec",  "saver_starts",        "saver_woke_by_touch", "saver_stopped_other",
-    "saver_too_heavy",  "saver_settled_levels"};
+    "panel_time_sec",         "panel_visits",        "widget_interactions", "overlay_visits",
+    "panel_active_sec",       "overlay_time_sec",    "modal_opens",         "feature_actions",
+    "feature_first_use_days", "overlay_bounces",     "modal_bounces",       "saver_shown_sec",
+    "saver_starts",           "saver_woke_by_touch", "saver_stopped_other", "saver_too_heavy",
+    "saver_settled_levels",   "disabled_taps",       "touch_misses",        "alert_outcomes",
+    "camera_streams"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
-    "panel_time_sec",   "panel_visits",     "widget_interactions", "overlay_visits",
-    "panel_active_sec", "overlay_time_sec", "modal_opens"};
+    "panel_time_sec",   "panel_visits", "widget_interactions", "overlay_visits", "panel_active_sec",
+    "overlay_time_sec", "modal_opens",  "overlay_bounces",     "modal_bounces"};
 constexpr const char* kDeltaMaxField = "longest_disconnect_sec";
 
 bool is_delta_event(const json& event) {
@@ -229,6 +237,49 @@ std::string screen_key(const std::string& id) {
     return is_telemetry_identifier(id, kMaxScreenIdLen) ? id : std::string("other");
 }
 
+/// Splits @p key at ':' into exactly @p n parts; empty when the count differs.
+std::vector<std::string> split_key(const std::string& key, size_t n) {
+    std::vector<std::string> parts;
+    size_t start = 0;
+    for (size_t colon; (colon = key.find(':', start)) != std::string::npos; start = colon + 1) {
+        parts.push_back(key.substr(start, colon - start));
+    }
+    parts.push_back(key.substr(start));
+    return parts.size() == n ? parts : std::vector<std::string>{};
+}
+
+/// "<screen>:<control>", both plain identifiers.
+bool is_disabled_tap_key(const std::string& key) {
+    const auto parts = split_key(key, 2);
+    return !parts.empty() && is_telemetry_identifier(parts[0], kMaxScreenIdLen) &&
+           is_telemetry_identifier(parts[1], kMaxScreenIdLen);
+}
+
+/// "<breakpoint>:<scale>:<bucket>" with every part from its fixed set.
+bool is_touch_miss_key(const std::string& key) {
+    const auto parts = split_key(key, 3);
+    if (parts.empty() || helix::breakpoint_from_name(parts[0].c_str()) < 0) {
+        return false;
+    }
+    const std::string& scale = parts[1];
+    const bool scale_ok =
+        scale == "auto" ||
+        (!scale.empty() && scale.size() <= 3 &&
+         std::all_of(scale.begin(), scale.end(), [](char c) { return c >= '0' && c <= '9'; }));
+    return scale_ok && std::any_of(std::begin(helix::tap_audit::kMissBuckets),
+                                   std::end(helix::tap_audit::kMissBuckets),
+                                   [&](const char* b) { return parts[2] == b; });
+}
+
+/// "<service>:<field>": a plain identifier and a field from camera_telemetry::kFieldKeys.
+bool is_camera_stream_key(const std::string& key) {
+    const auto parts = split_key(key, 2);
+    return !parts.empty() && is_telemetry_identifier(parts[0], kMaxScreenIdLen) &&
+           std::any_of(std::begin(helix::camera_telemetry::kFieldKeys),
+                       std::end(helix::camera_telemetry::kFieldKeys),
+                       [&](const char* f) { return parts[1] == f; });
+}
+
 /// The id a home widget is reported under. A plugin's widget is "plugin_widget"
 /// (its id is the plugin author's text); an id no built-in widget has is "other".
 std::string home_widget_key(const std::string& base_id) {
@@ -240,6 +291,22 @@ std::string home_widget_key(const std::string& base_id) {
         return "plugin_widget";
     }
     return screen_key(base_id);
+}
+
+/// The unreported alert outcome counts, nonzero ones only, keyed "<alert>:<outcome>".
+json alert_outcomes_json() {
+    json out = json::object();
+    for (size_t a = 0; a < helix::alerts::kAlertCount; ++a) {
+        for (size_t o = 0; o < helix::alerts::kOutcomeCount; ++o) {
+            const auto alert = static_cast<helix::alerts::Alert>(a);
+            const auto outcome = static_cast<helix::alerts::Outcome>(o);
+            if (const uint32_t n = helix::alerts::pending(alert, outcome); n > 0) {
+                out[std::string(helix::alerts::key(alert)) + ":" +
+                    std::string(helix::alerts::key(outcome))] = n;
+            }
+        }
+    }
+    return out;
 }
 
 /// The unreported feature-use counts, nonzero ones only.
@@ -254,7 +321,20 @@ json feature_actions_json() {
     return out;
 }
 
-/// Drop from a panel_usage payload every feature_actions key not on the fixed
+/// Keeps the keys of @p payload[@p map] that @p valid accepts.
+template <typename Valid> void keep_valid_keys(json& payload, const char* map, Valid valid) {
+    if (auto* ids = helix::json_util::find_object(payload, map)) {
+        json kept = json::object();
+        for (const auto& [k, v] : ids->items()) {
+            if (valid(k)) {
+                kept[k] = v;
+            }
+        }
+        payload[map] = std::move(kept);
+    }
+}
+
+/// Drop from a panel_usage payload every feature_actions or alert_outcomes key not on its fixed
 /// list and every id-map key that is not a plain identifier. The payload read
 /// back from disk is the one place such keys can come from.
 void sanitize_panel_usage(json& payload) {
@@ -268,16 +348,15 @@ void sanitize_panel_usage(json& payload) {
         payload["feature_actions"] = std::move(kept);
     }
     for (const char* map : kPanelUsageIdMaps) {
-        if (auto* ids = helix::json_util::find_object(payload, map)) {
-            json kept = json::object();
-            for (const auto& [k, v] : ids->items()) {
-                if (is_telemetry_identifier(k, kMaxScreenIdLen)) {
-                    kept[k] = v;
-                }
-            }
-            payload[map] = std::move(kept);
-        }
+        keep_valid_keys(payload, map, [](const std::string& k) {
+            return is_telemetry_identifier(k, kMaxScreenIdLen);
+        });
     }
+    keep_valid_keys(payload, "disabled_taps", is_disabled_tap_key);
+    keep_valid_keys(payload, "touch_misses", is_touch_miss_key);
+    keep_valid_keys(payload, "camera_streams", is_camera_stream_key);
+    keep_valid_keys(payload, "alert_outcomes",
+                    [](const std::string& k) { return helix::alerts::parse_key(k).has_value(); });
 }
 
 /// Keeps [A-Za-z0-9 .+_-] (and ',' when allowed), drops everything else, collapses
@@ -622,8 +701,21 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     top_overlay_.clear();
     screen_idle_ = false;
     modal_opens_.clear();
+    overlay_opened_at_.clear();
+    modal_opened_at_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    camera_streams_.clear();
+    tap_count_ = 0;
     for (auto& counter : helix::usage::counters()) {
         counter.store(0, std::memory_order_relaxed);
+    }
+    for (auto& per_alert : helix::alerts::counters()) {
+        for (auto& counter : per_alert) {
+            counter.store(0, std::memory_order_relaxed);
+        }
     }
     connect_count_ = 0;
     disconnect_count_ = 0;
@@ -673,6 +765,10 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
 
     load_queue();
 
+    usage_history_ = std::make_unique<helix::telemetry::UsageHistory>(
+        identity_dir_ + "/" + helix::telemetry::kUsageHistoryFile);
+    usage_history_->load();
+
     // Load enabled state from settings.json via Config singleton (the single
     // source of truth shared with SystemSettingsManager). A telemetry_config.json
     // left by older installs is folded in by migrate_v13_to_v14() in
@@ -687,6 +783,22 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
         spdlog::info("[TelemetryManager] Loaded enabled state: {}{}",
                      user_enabled ? "true" : "false",
                      user_enabled && !enabled_.load() ? " (inactive: mock printer)" : "");
+    }
+
+    // A wizard run the last process left open was abandoned there. With
+    // telemetry off it waits for a later run that ends with an opt-in, unless
+    // setup is already done and no such run is coming.
+    const bool had_wizard_state = usage_history_->has_wizard_state();
+    usage_history_->wizard_abandon_open();
+    if (enabled_.load()) {
+        for (const auto& report : usage_history_->take_wizard_reports()) {
+            enqueue_event(build_wizard_run_event(report));
+        }
+    } else if (Config::get_instance()->get<bool>("/wizard_completed", false)) {
+        usage_history_->take_wizard_reports();
+    }
+    if (had_wizard_state) {
+        persist_usage_history();
     }
 
     // Send what an unclean exit left unsent (respects opt-in)
@@ -757,7 +869,7 @@ void TelemetryManager::shutdown() {
 
 void TelemetryManager::set_enabled(bool enabled) {
     const bool active = enabled && !mock_printer_in_use();
-    enabled_.store(active);
+    const bool was_active = enabled_.exchange(active);
     spdlog::info("[TelemetryManager] Telemetry {}{}", enabled ? "enabled" : "disabled",
                  enabled && !active ? " (inactive: mock printer)" : "");
 
@@ -772,6 +884,11 @@ void TelemetryManager::set_enabled(bool enabled) {
         // Operations counted while it was on are not sent once it is off.
         std::lock_guard<std::mutex> lock(mutex_);
         filament_op_pool_.clear();
+    }
+    // Turning telemetry off forgets the dates it kept; the startup re-assert
+    // of an already-off setting is no turn-off.
+    if (was_active && !active && usage_history_) {
+        usage_history_->erase();
     }
 
     // NOTE: set_enabled() must be called from the LVGL thread since it
@@ -812,9 +929,13 @@ void TelemetryManager::record_print_outcome(const std::string& outcome, int dura
     }
 
     spdlog::debug("[TelemetryManager] Recording print outcome: {} ({}s)", outcome, duration_sec);
+    helix::PrintOutcomeDetail aged = detail;
+    aged.days_since_coach = days_since_run(helix::telemetry::TrackedRun::Coach);
+    aged.days_since_pa_tower = days_since_run(helix::telemetry::TrackedRun::PaTower);
+    aged.days_since_calibration = days_since_run(helix::telemetry::TrackedRun::Calibration);
     auto event =
         build_print_outcome_event(outcome, duration_sec, phases_completed, filament_used_mm,
-                                  filament_type, nozzle_temp, bed_temp, detail);
+                                  filament_type, nozzle_temp, bed_temp, aged);
     enqueue_event(std::move(event));
 }
 
@@ -911,6 +1032,7 @@ void TelemetryManager::notify_overlay_opened(const std::string& overlay_name) {
     overlay_open_count_++;
     const std::string key = screen_key(overlay_name);
     const int visits = ++overlay_visits_[key];
+    overlay_opened_at_[key] = tracker_now();
     spdlog::trace("[TelemetryManager] Overlay '{}' opened (total={}, visits={})", key,
                   overlay_open_count_, visits);
 }
@@ -942,7 +1064,68 @@ void TelemetryManager::notify_screen_idle(bool idle) {
 }
 
 void TelemetryManager::notify_modal_opened(const std::string& component_name) {
-    modal_opens_[screen_key(component_name)]++;
+    const std::string key = screen_key(component_name);
+    modal_opens_[key]++;
+    modal_opened_at_[key] = tracker_now();
+}
+
+void TelemetryManager::note_close(
+    std::unordered_map<std::string, std::chrono::steady_clock::time_point>& opened_at,
+    std::unordered_map<std::string, int>& bounces, const std::string& key, bool by_user) {
+    auto it = opened_at.find(key);
+    if (it == opened_at.end()) {
+        return;
+    }
+    if (by_user && tracker_now() - it->second < kBounceTime) {
+        bounces[key]++;
+    }
+    opened_at.erase(it);
+}
+
+void TelemetryManager::notify_tap() {
+    if (enabled_.load() && initialized_.load()) {
+        tap_count_++;
+    }
+}
+
+void TelemetryManager::notify_disabled_tap(const std::string& control) {
+    if (!enabled_.load() || !initialized_.load()) {
+        return;
+    }
+    const std::string& screen = top_overlay_.empty() ? current_panel_ : top_overlay_;
+    disabled_taps_[screen_key(screen) + ":" + screen_key(control)]++;
+}
+
+void TelemetryManager::notify_touch_miss(const std::string& key) {
+    if (enabled_.load() && initialized_.load() && is_touch_miss_key(key)) {
+        touch_misses_[key]++;
+    }
+}
+
+void TelemetryManager::notify_camera_session(const std::string& service,
+                                             const helix::camera_telemetry::Summary& summary) {
+    if (!enabled_.load() || !initialized_.load()) {
+        return;
+    }
+    const std::string prefix = screen_key(service) + ":";
+    camera_streams_[prefix + "starts"]++;
+    if (summary.failed) {
+        camera_streams_[prefix + "start_failures"]++;
+    }
+    if (summary.fps_bucket) {
+        camera_streams_[prefix + helix::camera_telemetry::kFpsBucketKeys[*summary.fps_bucket]]++;
+    }
+    if (summary.fallback_sec > 0) {
+        camera_streams_[prefix + "fallback_sec"] += static_cast<int>(summary.fallback_sec);
+    }
+}
+
+void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
+    note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
+}
+
+void TelemetryManager::notify_modal_closed(const std::string& component_name, bool by_user) {
+    note_close(modal_opened_at_, modal_bounces_, screen_key(component_name), by_user);
 }
 
 int* TelemetryManager::screen_time_bucket(std::unordered_map<std::string, int>& panel_active,
@@ -981,6 +1164,7 @@ void TelemetryManager::record_panel_usage() {
     const auto now = tracker_now();
     spdlog::debug("[TelemetryManager] Recording panel usage delta (seq={})", snapshot_seq_);
     json delta = panel_usage_delta(now);
+    add_first_use_days(delta);
     json event = build_delta_event("panel_usage", delta);
     // The model lets usage split by printer; it is the hardware profile's own value.
     json printer = json::object();
@@ -1022,7 +1206,14 @@ TelemetryManager::panel_usage_delta(std::chrono::steady_clock::time_point now) c
     delta["overlay_time_sec"] = json(overlay_time);
     delta["screen_idle_sec"] = idle;
     delta["modal_opens"] = json(modal_opens_);
+    delta["overlay_bounces"] = json(overlay_bounces_);
+    delta["modal_bounces"] = json(modal_bounces_);
+    delta["disabled_taps"] = json(disabled_taps_);
+    delta["touch_misses"] = json(touch_misses_);
+    delta["camera_streams"] = json(camera_streams_);
+    delta["tap_count"] = tap_count_;
     delta["feature_actions"] = feature_actions_json();
+    delta["alert_outcomes"] = alert_outcomes_json();
     return delta;
 }
 
@@ -1042,12 +1233,26 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
     overlay_time_sec_.clear();
     screen_idle_sec_ = 0;
     modal_opens_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    camera_streams_.clear();
+    tap_count_ = 0;
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {
         for (const auto& [k, v] : actions->items()) {
             if (const auto action = helix::usage::action_for_key(k)) {
                 helix::usage::consume(*action,
                                       static_cast<uint32_t>(helix::json_util::as_int64(v)));
+            }
+        }
+    }
+    if (const auto* alerts = helix::json_util::find_object(reported, "alert_outcomes")) {
+        for (const auto& [k, v] : alerts->items()) {
+            if (const auto parsed = helix::alerts::parse_key(k)) {
+                helix::alerts::consume(parsed->first, parsed->second,
+                                       static_cast<uint32_t>(helix::json_util::as_int64(v)));
             }
         }
     }
@@ -1299,6 +1504,13 @@ void TelemetryManager::clear_queue() {
     spdlog::info("[TelemetryManager] Queue cleared");
 }
 
+void TelemetryManager::clear_all_data() {
+    clear_queue();
+    if (usage_history_) {
+        usage_history_->erase();
+    }
+}
+
 // Transmission
 
 nlohmann::json TelemetryManager::build_batch() const {
@@ -1527,6 +1739,123 @@ void TelemetryManager::on_auto_send_tick() {
 
 std::chrono::steady_clock::time_point TelemetryManager::tracker_now() const {
     return manual_clock_ ? *manual_clock_ : std::chrono::steady_clock::now();
+}
+
+int64_t TelemetryManager::wall_now_sec() const {
+    return manual_wall_sec_ ? *manual_wall_sec_ : static_cast<int64_t>(std::time(nullptr));
+}
+
+int64_t TelemetryManager::today_day() const {
+    return manual_day_ ? *manual_day_
+                       : helix::telemetry::utc_day(static_cast<std::time_t>(wall_now_sec()));
+}
+
+void TelemetryManager::persist_usage_history() {
+    if (!usage_history_) {
+        return;
+    }
+    if (enabled_.load()) {
+        usage_history_->save();
+    } else if (usage_history_->has_wizard_state()) {
+        usage_history_->save();
+    } else {
+        usage_history_->erase();
+    }
+}
+
+void TelemetryManager::notify_wizard_step(const std::string& step, int order) {
+    if (shutting_down_.load() || !initialized_.load() || !usage_history_ ||
+        !is_telemetry_identifier(step)) {
+        return;
+    }
+    usage_history_->wizard_step(step, order, wall_now_sec());
+    persist_usage_history();
+}
+
+void TelemetryManager::notify_wizard_finished() {
+    if (shutting_down_.load() || !initialized_.load() || !usage_history_) {
+        return;
+    }
+    auto reports = usage_history_->wizard_finish(wall_now_sec());
+    if (!enabled_.load()) {
+        // Declined: nothing about this setup leaves the device or stays on it.
+        usage_history_->erase();
+        return;
+    }
+    for (const auto& report : reports) {
+        enqueue_event(build_wizard_run_event(report));
+    }
+    persist_usage_history();
+}
+
+nlohmann::json TelemetryManager::build_wizard_run_event(const nlohmann::json& report) const {
+    json event;
+    stamp_envelope(event);
+    event["event"] = "wizard_run";
+    event["device_id"] = get_hashed_device_id();
+    event["timestamp"] = get_timestamp();
+    for (const char* key :
+         {"furthest_step", "abandoned_step", "completed", "duration_sec", "attempt"}) {
+        if (const auto* v = helix::json_util::find_member(report, key)) {
+            event[key] = *v;
+        }
+    }
+    return event;
+}
+
+namespace {
+
+/// The feature_actions key that marks a run of @p run.
+helix::usage::Action run_action(helix::telemetry::TrackedRun run) {
+    switch (run) {
+    case helix::telemetry::TrackedRun::Coach:
+        return helix::usage::Action::CoachRunStarted;
+    case helix::telemetry::TrackedRun::PaTower:
+        return helix::usage::Action::PaTowerStarted;
+    case helix::telemetry::TrackedRun::Calibration:
+        return helix::usage::Action::CalibrationRunStarted;
+    }
+    return helix::usage::Action::CoachRunStarted;
+}
+
+constexpr helix::telemetry::TrackedRun kTrackedRuns[] = {helix::telemetry::TrackedRun::Coach,
+                                                         helix::telemetry::TrackedRun::PaTower,
+                                                         helix::telemetry::TrackedRun::Calibration};
+
+} // namespace
+
+int TelemetryManager::days_since_run(helix::telemetry::TrackedRun run) const {
+    // A run counted since the last report ran today; the history has not seen it yet.
+    if (helix::usage::pending(run_action(run)) > 0) {
+        return 0;
+    }
+    if (!usage_history_) {
+        return helix::kRunAgeCapDays;
+    }
+    return usage_history_->days_since(run, today_day(), helix::kRunAgeCapDays);
+}
+
+void TelemetryManager::add_first_use_days(nlohmann::json& delta) {
+    if (!usage_history_) {
+        return;
+    }
+    const int64_t today = today_day();
+    usage_history_->first_seen_day(today);
+    json first_use = json::object();
+    if (const auto* actions = helix::json_util::find_object(delta, "feature_actions")) {
+        for (const auto& [k, v] : actions->items()) {
+            if (const auto days = usage_history_->mark_first_use(k, today)) {
+                first_use[k] = *days;
+            }
+        }
+        for (const auto run : kTrackedRuns) {
+            if (actions->contains(std::string(helix::usage::key(run_action(run))))) {
+                usage_history_->mark_run(run, today);
+            }
+        }
+    }
+    delta["feature_first_use_days"] = std::move(first_use);
+    usage_history_->save();
 }
 
 void TelemetryManager::stop_auto_send() {
@@ -2279,6 +2608,17 @@ nlohmann::json TelemetryManager::build_print_outcome_event(
     }
     if (!detail.failure_class.empty()) {
         event["failure_class"] = detail.failure_class;
+    }
+    if (detail.cancelled_first_layer >= 0) {
+        event["cancelled_first_layer"] = detail.cancelled_first_layer == 1;
+    }
+    for (const auto& [key, days] :
+         {std::pair{"days_since_coach", detail.days_since_coach},
+          std::pair{"days_since_pa_tower", detail.days_since_pa_tower},
+          std::pair{"days_since_calibration", detail.days_since_calibration}}) {
+        if (days >= 0) {
+            event[key] = std::min(days, helix::kRunAgeCapDays);
+        }
     }
 
     return event;
@@ -3781,6 +4121,9 @@ void on_target_changed_for_telemetry(lv_observer_t* /*observer*/, lv_subject_t* 
 /// the file position before the printer reports the job over.
 int s_telemetry_peak_progress = 0;
 
+/// Highest layer the job reported; 0 when the slicer sent no layer info.
+int s_telemetry_peak_layer = 0;
+
 /// The loaded filament's material, as the filament database names it, seen
 /// while the job ran: the fallback for a file whose metadata names none. End
 /// gcode often unloads before the job is reported over.
@@ -3812,6 +4155,12 @@ uint32_t cancels_sent() {
 void sample_lane_material() {
     if (s_telemetry_lane_material.empty()) {
         s_telemetry_lane_material = active_material_type();
+    }
+}
+
+void on_layer_changed_for_telemetry(lv_observer_t* /*observer*/, lv_subject_t* subject) {
+    if (s_telemetry_first_update && printer_has_job(s_telemetry_prev_state)) {
+        s_telemetry_peak_layer = std::max(s_telemetry_peak_layer, lv_subject_get_int(subject));
     }
 }
 
@@ -3900,6 +4249,7 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
         // The previous job's progress is still published until this frame's
         // virtual_sdcard update, so the new job starts from zero.
         s_telemetry_peak_progress = 0;
+        s_telemetry_peak_layer = 0;
         s_telemetry_cancels_at_start = cancels_sent();
 
         // Reset filament cache (prevent stale data from previous print)
@@ -4014,6 +4364,12 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
         const bool canceled_in_app = cancels_sent() != s_telemetry_cancels_at_start;
         if (current == PrintJobState::CANCELLED) {
             detail.cancel_origin = canceled_in_app ? "in_app" : "external";
+            const int layer =
+                std::max(s_telemetry_peak_layer,
+                         lv_subject_get_int(ps.print_state().get_print_layer_current_subject()));
+            if (layer > 0) {
+                detail.cancelled_first_layer = layer <= 1 ? 1 : 0;
+            }
         }
         if (current != PrintJobState::COMPLETE) {
             detail.failure_class = print_failure_class(current);
@@ -4103,6 +4459,7 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
     s_telemetry_filament_type.clear();
     s_telemetry_filament_used_mm = 0.0f;
     s_telemetry_peak_progress = 0;
+    s_telemetry_peak_layer = 0;
     s_telemetry_lane_material.clear();
     reset_target_peaks();
 
@@ -4117,5 +4474,7 @@ std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
                         on_target_changed_for_telemetry, nullptr);
     guards.emplace_back(ps.print_state().get_print_progress_subject(),
                         on_progress_changed_for_telemetry, nullptr);
+    guards.emplace_back(ps.print_state().get_print_layer_current_subject(),
+                        on_layer_changed_for_telemetry, nullptr);
     return guards;
 }

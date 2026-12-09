@@ -360,15 +360,19 @@ describe("excludedBy", () => {
 describe("deltaSource", () => {
   const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col("panel_usage", f));
 
-  it("names the eight delta point kinds", () => {
+  it("names the twelve delta point kinds", () => {
     expect([...DELTA_KINDS].sort()).toEqual([
+      "alert_outcome",
+      "camera_stream",
       "connection_stability",
+      "disabled_tap",
       "feature_action",
       "modal_open",
       "overlay_visit",
       "panel_usage",
       "screensaver_level",
       "screensaver_usage",
+      "touch_miss",
       "widget_interaction",
     ]);
   });

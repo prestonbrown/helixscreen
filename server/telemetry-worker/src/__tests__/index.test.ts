@@ -876,11 +876,26 @@ describe("mapEventToDataPoints", () => {
     expect(dp.doubles![2]).toBe(60);
     expect(dp.doubles![3]).toBe(15000);
     expect(dp.doubles![4]).toBe(8);
-    expect(dp.doubles).toHaveLength(9);
+    expect(dp.doubles).toHaveLength(13);
     // A client too old to say why leaves the reason columns empty.
     expect(dp.blobs![14]).toBe("");
     expect(dp.blobs![15]).toBe("");
     expect(dp.doubles![8]).toBe(0);
+    expect(dp.doubles!.slice(9, 13)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("maps print_outcome's first-layer cancel and run ages, 0 meaning absent", () => {
+    const base = { event: "print_outcome", device_id: "dev-456", outcome: "cancelled" };
+    const first = mapEventToDataPoints({
+      ...base,
+      cancelled_first_layer: true,
+      days_since_coach: 0,
+      days_since_pa_tower: 31,
+      days_since_calibration: 4,
+    })[0];
+    expect(first.doubles!.slice(9, 13)).toEqual([2, 1, 32, 5]);
+    const later = mapEventToDataPoints({ ...base, cancelled_first_layer: false })[0];
+    expect(later.doubles![9]).toBe(1);
   });
 
   it("maps print_outcome's ending reason, refusing values outside its lists", () => {

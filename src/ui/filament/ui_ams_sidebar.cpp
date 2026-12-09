@@ -49,6 +49,7 @@
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"
+#include "system/usage_actions.h"
 #include "temperature_controller.h"
 #include "tool_change_request.h"
 #include "tool_state.h"
@@ -1809,6 +1810,7 @@ void AmsOperationSidebar::handle_unload(int slot_index, bool lane_in_toolhead) {
         heater && heater->refuse_while_heating(FilamentHeatOp::Unload, this, "[AmsSidebar]")) {
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentUnloadUi);
 
     // Build the UNLOAD stepper first (HEATING + correct step list).
     if (target_slot >= 0) {
@@ -2005,6 +2007,7 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {
         heater && heater->refuse_while_heating(FilamentHeatOp::Load, this, "[AmsSidebar]")) {
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentLoadUi);
     start_operation(plan.ams_call == helix::ui::AmsCall::Load ? StepOperationType::LOAD_FRESH
                                                               : StepOperationType::LOAD_SWAP,
                     slot_index);

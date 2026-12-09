@@ -95,6 +95,8 @@ Recorded when a print job reaches a terminal state (completion, failure, or canc
 | `progress_pct` | integer | How far the print got, 0 to 100 |
 | `cancel_origin` | string | For a cancelled print, `"in_app"` or `"external"` |
 | `failure_class` | string | For a failed or cancelled print, one value from a fixed list of reasons (see the [Telemetry documentation](TELEMETRY.md)); Klipper's message text is never sent |
+| `cancelled_first_layer` | boolean | For a cancelled print, whether it stopped on its first layer; left out when the layer is unknown |
+| `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | integer | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31 (31 also means never) |
 
 ### 4.3 Crash Reports
 
@@ -136,11 +138,12 @@ In addition to the three categories above, HelixScreen records the following dia
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |
 | Settings changes | Batched over 30 seconds after a change | The name of a changed setting and its old/new value — enumerated category values only, never free text |
-| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), with the detected printer model |
+| Panel usage | Every 4 hours and at close | Time spent on each screen and dialog, visit counts, how many times each pop-up screen or dialog was closed within 3 seconds of opening, for each warning on a fixed list how often it appeared and whether you acted on it, declined it or dismissed it, for the camera view the camera software type, how often a stream started or failed and its frame rate range (no images, addresses or camera names), the number of taps, taps on buttons that were greyed out at the time (by HelixScreen's internal button name), taps that landed on nothing tappable (with the screen size class, the display scale setting and how far the nearest button was, in four ranges; no touch positions), idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), for each listed feature how many whole days after you started sharing usage data you first used it (sent once), with the detected printer model |
 | Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts, and the graphics renderer name once known (no user content) |
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |
 | Filament operations | When a multi-material system finishes a load, unload or tool change; successes and repeated failures are sent as counts | The kind of system, the operation, whether it succeeded, failed or was cancelled, a failure reason from a fixed list, a duration range, whether a print was running and how many such operations the event counts; never lane names, spool details or the system's messages |
+| Setup wizard runs | When the setup wizard finishes, and only if you turned telemetry on | Which setup step you reached, whether setup finished, and how long it took. Recorded on your device during setup and sent only if you turn telemetry on; deleted if you do not |
 | Calibration outcomes | When a step of the guided calibration run ends | Which calibration it was, whether it completed, was stopped or failed, a failure reason from a fixed list and a duration range; never the measured results |
 | Error events | When a non-fatal error occurs (rate-limited) | An error category, code, and the operation being attempted; for a frozen screen, also which screen was open, the graphics renderer name, free memory and HelixScreen's count of memory reads from storage |
 
@@ -209,7 +212,7 @@ Under **GDPR Article 11**, because we cannot identify individual data subjects f
 
 ### 7.1 Local Storage
 
-Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. This file is protected by the device's filesystem permissions.
+Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. A second file, `telemetry_usage_history.json`, keeps the dates the usage reports are measured from: the day the device first shared usage data, the day each listed feature was first used, and the last day of each listed calibration run. It holds dates only, never times or content, apart from the setup wizard run in progress: the steps reached and when the run started. That record is kept during setup even with telemetry off, so it can be sent if you turn telemetry on at the end, and is deleted if you do not. Both files are protected by the device's filesystem permissions.
 
 ### 7.2 Transmission
 
@@ -252,11 +255,12 @@ You may withdraw consent at any time by navigating to **Settings > System > Shar
 
 - No new events are recorded
 - No queued events are transmitted
+- The usage history file (Section 7.1) is deleted
 - The preference is persisted and survives application restarts
 
 ### 9.2 Right to Erasure of Local Data
 
-You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events from your device.
+You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events and the usage history file from your device.
 
 ### 9.3 Server-Side Data and Article 11
 

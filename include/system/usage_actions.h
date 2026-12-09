@@ -44,6 +44,16 @@
     X(SpoolLabelFailed, "spool_label_failed")                                                      \
     X(FilamentMappingConfirmed, "filament_mapping_confirmed")                                      \
     X(FilamentPurge, "filament_purge")                                                             \
+    X(FilamentLoadUi, "filament_load_ui")                                                          \
+    X(FilamentUnloadUi, "filament_unload_ui")                                                      \
+    X(SlotEditSaved, "slot_edit_saved")                                                            \
+    X(HomeLayoutEdited, "home_layout_edited")                                                      \
+    X(PlrRecoveryOffered, "plr_recovery_offered")                                                  \
+    X(PlrRecoveryResumed, "plr_recovery_resumed")                                                  \
+    X(PlrRecoveryGuidedStarted, "plr_recovery_guided_started")                                     \
+    X(PlrRecoveryGuidedResumed, "plr_recovery_guided_resumed")                                     \
+    X(PlrRecoveryDiscarded, "plr_recovery_discarded")                                              \
+    X(PrinterSwitched, "printer_switched")                                                         \
     X(ReprintFromStatus, "reprint_from_status")                                                    \
     X(ReprintFromHistory, "reprint_from_history")                                                  \
     X(JobQueueAdded, "job_queue_added")                                                            \
