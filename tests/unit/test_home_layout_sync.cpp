@@ -24,6 +24,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "home_layout_share.h"
 #include "home_layout_sync.h"
+#include "lib/lvgl/src/misc/lv_timer_private.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_manager.h"
@@ -801,6 +802,65 @@ TEST_CASE_METHOD(SeedPopulateFixture, "late reply leaves an edited layout alone"
     CHECK_FALSE(home().is_unedited_default());
     CHECK(toasts.empty());
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
+}
+
+TEST_CASE_METHOD(SeedPopulateFixture, "late reply waits for an open dialog, then applies",
+                 "[home_layout_sync][seed]") {
+    const auto defaults = default_seats();
+    auto dialog_open = std::make_shared<bool>(true);
+    HomeLayoutSync::instance().set_ui_busy_probe([dialog_open] { return *dialog_open; });
+
+    connect_remote_with(valid_published_payload());
+
+    // The dialog stays up and the layout under it is untouched, however long it stays.
+    for (int i = 0; i < 5; ++i) {
+        lv_tick_inc(600);
+        lv_timer_handler_safe();
+        drain();
+    }
+    CHECK(seats() == defaults);
+    CHECK(home().is_unedited_default());
+    CHECK(toasts.empty());
+
+    *dialog_open = false;
+    lv_tick_inc(600);
+    lv_timer_handler_safe();
+    drain();
+
+    check_seeded_seats();
+    CHECK(toasts == std::vector<std::string>{kSeededToast});
+    CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
+}
+
+TEST_CASE_METHOD(SeedPopulateFixture, "a deferred seed dies with the connection",
+                 "[home_layout_sync][seed]") {
+    const auto defaults = default_seats();
+    auto dialog_open = std::make_shared<bool>(true);
+    HomeLayoutSync::instance().set_ui_busy_probe([dialog_open] { return *dialog_open; });
+    // Live one-shot polls: the retry timer is the only 500 ms one-shot this case creates.
+    const auto live_polls = [] {
+        int n = 0;
+        for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
+            if (t->timer_cb && t->period == 500 && t->repeat_count == 1) {
+                ++n;
+            }
+        }
+        return n;
+    };
+    const int before = live_polls();
+    connect_remote_with(valid_published_payload());
+    REQUIRE(live_polls() == before + 1);
+
+    HomeLayoutSync::instance().on_disconnected();
+    // The poll is cancelled, not left to find nothing held.
+    CHECK(live_polls() == before);
+    *dialog_open = false;
+    lv_tick_inc(600);
+    lv_timer_handler_safe();
+    drain();
+
+    CHECK(seats() == defaults);
+    CHECK(toasts.empty());
 }
 
 TEST_CASE_METHOD(SeedPopulateFixture, "late reply skips the import while home is being edited",

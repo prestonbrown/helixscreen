@@ -161,6 +161,17 @@ class IPanelLifecycle {
     }
 
     /**
+     * @brief A fixed id telemetry reports for this view in place of its root name
+     *
+     * nullptr (the default) reports the root's XML name. Views whose root is
+     * named by someone else's text (a plugin's component) return a fixed id,
+     * so that text never leaves the device.
+     */
+    virtual const char* telemetry_id() const {
+        return nullptr;
+    }
+
+    /**
      * @brief Re-apply C++-side content to a freshly rebuilt widget tree
      *
      * rebuild() re-runs setup()/create() and nothing else, so it reproduces

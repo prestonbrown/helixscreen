@@ -66,6 +66,9 @@ struct JournalEntry {
     std::string detail;  ///< job_end: status; pause: cause; runout: sensor name
     std::string job_id;  ///< the job history had open, if any
     std::string filename;
+    /// A pause's firmware descriptor (print_stats.exception) as JSON text;
+    /// empty when the firmware reported none. Worded by pause_descriptor.
+    std::string exception_json;
     bool recovered = false; ///< backfilled after a reconnect, not seen live
     int count = 1;          ///< occurrences this entry stands for (repeated `!!` lines)
     double last_time = 0.0; ///< the latest occurrence when count > 1, else 0

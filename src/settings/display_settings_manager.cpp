@@ -255,6 +255,13 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     // The analog clock saver's face: 0-4 the faces in AnalogStyle order, 5 Shuffle
     {"settings_screensaver_clock_face", "/display/screensaver_clock_face", Scope::Global, false, 0,
      0, 5, "screensaver_clock_face"},
+    // Off by default; the light follows the screen's sleep only for a printer that has one
+    {"settings_chamber_light_sleep", "/display/chamber_light_sleep", Scope::Global, true, 0, 0, 1,
+     "chamber_light_sleep"},
+    // Index into helix::led::kChamberLightSleepDelaysSec: how long after the screen sleeps
+    {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
+     false, helix::led::kChamberLightSleepDefaultDelayIndex, 0,
+     helix::led::kChamberLightSleepDelayCount - 1, "chamber_light_sleep_delay"},
 };
 
 DisplaySettingsManager& DisplaySettingsManager::instance() {
@@ -858,6 +865,10 @@ void DisplaySettingsManager::set_keep_navbar_visible(bool enabled) {
 int DisplaySettingsManager::get_ui_scale_percent() const {
     return Config::get_instance()->get<int>("/display/ui_scale_percent",
                                             helix::DisplayMetrics::kScaleSettingAutomatic);
+}
+
+bool DisplaySettingsManager::is_ui_scale_automatic() const {
+    return get_ui_scale_percent() == helix::DisplayMetrics::kScaleSettingAutomatic;
 }
 
 void DisplaySettingsManager::set_ui_scale_percent(int percent) {

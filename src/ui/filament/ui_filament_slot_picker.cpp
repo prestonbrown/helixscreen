@@ -310,8 +310,7 @@ void FilamentSlotPicker::fit_card_width(lv_obj_t* card) {
     // Rows fill the card (width 100%), and a percentage child gives a
     // content-sized parent nothing to measure. Lay the children out at their
     // natural width once, take the card's width from that, then let them fill
-    // it again. The card never runs past the screen less a margin each side;
-    // a row wider than that ellipsizes its label.
+    // it again. The card never runs past the screen less a margin each side.
     // A growing label claims only leftover space, so it adds nothing to a
     // content-sized row; it stops growing for the measure.
     std::vector<lv_obj_t*> filled;
@@ -325,23 +324,69 @@ void FilamentSlotPicker::fit_card_width(lv_obj_t* card) {
     if (lv_obj_t* rows = lv_obj_find_by_name(card, "filament_picker_rows")) {
         collect(rows);
     }
-    std::vector<std::pair<lv_obj_t*, uint8_t>> grown;
+    // Each slot row's position label and material, which line up as columns.
+    struct RowColumns {
+        lv_obj_t* label;
+        lv_obj_t* material;
+        lv_obj_t* reason;
+        uint8_t label_grow;
+    };
+    std::vector<RowColumns> columns;
     for (lv_obj_t* child : filled) {
         lv_obj_set_width(child, LV_SIZE_CONTENT);
-        if (lv_obj_t* label = lv_obj_find_by_name(child, "slot_label")) {
-            grown.emplace_back(label, lv_obj_get_style_flex_grow(label, LV_PART_MAIN));
-            lv_obj_set_flex_grow(label, 0);
+        lv_obj_t* label = lv_obj_find_by_name(child, "slot_label");
+        if (!label) {
+            continue;
+        }
+        columns.push_back({label, lv_obj_find_by_name(child, "slot_material"),
+                           lv_obj_find_by_name(child, "slot_reason"),
+                           static_cast<uint8_t>(lv_obj_get_style_flex_grow(label, LV_PART_MAIN))});
+        lv_obj_set_flex_grow(label, 0);
+    }
+    lv_obj_update_layout(card);
+
+    // Every row's label and material take the widest one's width, so the
+    // material and the reason after it start at one x on every row. The width
+    // is measured from the text the rows show, so it follows the breakpoint's
+    // font and the translation.
+    int32_t label_w = 0;
+    int32_t material_w = 0;
+    for (const RowColumns& c : columns) {
+        label_w = std::max(label_w, lv_obj_get_width(c.label));
+        if (c.material) {
+            material_w = std::max(material_w, lv_obj_get_width(c.material));
+        }
+    }
+    for (const RowColumns& c : columns) {
+        lv_obj_set_width(c.label, label_w);
+        if (c.material) {
+            lv_obj_set_width(c.material, material_w);
         }
     }
     lv_obj_update_layout(card);
+
     const int32_t margin = theme_manager_get_spacing("space_md");
     const int32_t max_w = LV_HOR_RES - 2 * margin;
     const int32_t natural_w = lv_obj_get_width(card);
     for (lv_obj_t* child : filled) {
         lv_obj_set_width(child, LV_PCT(100));
     }
-    for (const auto& [label, grow] : grown) {
-        lv_obj_set_flex_grow(label, grow);
+    const bool columns_fit = natural_w <= max_w;
+    for (const RowColumns& c : columns) {
+        if (columns_fit) {
+            // The reason takes a shorter row's leftover, keeping the columns
+            // before it in place.
+            if (c.reason) {
+                lv_obj_set_flex_grow(c.reason, 1);
+            }
+        } else {
+            // Too wide for the screen: the label shrinks and ellipsizes instead.
+            lv_obj_set_width(c.label, LV_SIZE_CONTENT);
+            lv_obj_set_flex_grow(c.label, c.label_grow);
+            if (c.material) {
+                lv_obj_set_width(c.material, LV_SIZE_CONTENT);
+            }
+        }
     }
     lv_obj_set_width(card, std::min(natural_w, max_w));
 }

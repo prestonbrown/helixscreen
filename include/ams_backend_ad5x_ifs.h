@@ -302,9 +302,13 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
      * @brief The runout recovery Purge button's gcode.
      *
      * Over the bin with the stock purge when the printer has both, else a bare
-     * extruder move in place. Never homes: a runout is a paused job.
+     * extruder move in place. Never homes: a runout is a paused job. The
+     * in-place move runs at 10 mm/s, lowered until a @p filament_diameter_mm
+     * strand flows no more than @p max_flow_mm3_s (0 = unknown, no change).
      */
-    [[nodiscard]] static std::string runout_purge_gcode(const BinPurgeMacros& macros);
+    [[nodiscard]] static std::string runout_purge_gcode(const BinPurgeMacros& macros,
+                                                        float max_flow_mm3_s = 0.0f,
+                                                        float filament_diameter_mm = 1.75f);
 
     /// What the runout recovery dialog offers, from the state it is built in.
     struct RunoutRecoveryInputs {

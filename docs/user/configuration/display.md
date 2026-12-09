@@ -17,6 +17,8 @@ Display keys live in the `display` section unless the table says otherwise.
 | `dim_brightness` | `30` | `1` to `100` | Brightness percentage while dimmed. |
 | `sleep_sec` | `3600` | `0`, `60`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen turns off. `0` never sleeps. Set it at **Settings > Display > Display Sleep**. A value that is not on this list snaps to the nearest one. |
 | `sleep_while_printing` | `true` | `true` or `false` | Whether the screen may dim and sleep during a print. Set `false` to keep it lit for the whole print. A print starting wakes the screen either way. **Settings > Display > Sleep While Printing**. |
+| `chamber_light_sleep` | `false` | `true` or `false` | Switch the chamber light off a while after the screen sleeps on an idle printer, and back on when it wakes. Never acts during a print or any other busy printer operation, and only for a light that was on. Wake restores the strip's color and brightness and restarts its LED effects; a WLED, macro or output-pin light comes back through its own on command, with no saved color. Shown only when the printer has a chamber light. **Settings > Display > Light Off With Screen**. |
+| `chamber_light_sleep_delay` | `1` | `0` 1 minute, `1` 5 minutes, `2` 10 minutes, `3` 30 minutes, `4` 1 hour | How long after the screen sleeps the light goes off. **Settings > Display > Light Off Delay**. |
 
 Dimming starts the screensaver at the same moment, so while a screensaver is selected the **Screen Dim** row is called **Screensaver after**. On a screen with no backlight control (an Android phone, for example) the screensaver is the only idle sign, and the row appears only while a screensaver is selected.
 
@@ -37,7 +39,7 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"nixie"`, `"analog"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
+| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"nixie"`, `"analog"`, `"eyes"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
 | `screensaver_print_progress` | `true` | `true` or `false` | Whether screensavers without a print display of their own (all but the clocks, Aqua Surface and High Fly) show a small progress card during a print. **Settings > Display > Show Print Progress**. A paused or finished print shows the card either way. |
 | `screensaver_clock_face` | `0` | `0` Chronograph, `1` Station Clock, `2` Neon, `3` Bauhaus, `4` Orrery, `5` Shuffle | Which face the Analog Clock screensaver shows; Shuffle picks a different one each time. **Settings > Display > Clock Face**. |
 | `screensaver_levels` | absent | written by HelixScreen | Do not edit. |

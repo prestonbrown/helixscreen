@@ -1936,6 +1936,7 @@ translations:
   Extruding prime line...: Extruyendo línea de cebado...
   Extruding...: "Extruyendo..."
   Extrusion too large for {}: 'Extrusión demasiado grande para {}'
+  Eyes: 'Ojos'
   FAILED: FALLIDO
   FILAMENT: FILAMENTO
   FILAMENT & TOOLHEAD: 'FILAMENTO Y CABEZAL'
@@ -2594,6 +2595,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Cuánto se empuja el filamento de vuelta a la caja al expulsar (mm)
   How fast filament is pushed back on eject: "Qué tan rápido se empuja el filamento de vuelta al expulsar"
   How fast the head moves while changing tools: Velocidad del cabezal durante el cambio de herramienta
+  How long after the screen sleeps the light goes off: 'Cuánto tiempo después de la suspensión de la pantalla se apaga la luz'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Cuánto hay que mantener pulsado para que cuente como pulsación larga, en ms (auméntalo si el modo de edición u otras acciones se activan por accidente)'
   How many labels to print: Cuántas etiquetas imprimir
@@ -2990,6 +2992,8 @@ translations:
   Lifting the nozzle clear of the print: Separando la boquilla de la impresión
   Light: Claro
   Light Mode: Modo Claro
+  Light Off Delay: 'Retardo de apagado de luz'
+  Light Off With Screen: 'Luz apagada con la pantalla'
   Light will switch when the current operation finishes: La luz cambiará cuando termine la operación actual
   Lights that follow the printer's state: Luces que siguen el estado de la impresora
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: 'Luces que la impresora puede controlar. Elige cuáles usa HelixScreen en los ajustes de LED.'
@@ -6256,6 +6260,7 @@ translations:
   Turn off detection: Desactivar detección
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desactiva la calibración de flujo para esta impresión, o usa una boquilla más grande.'
   Turn on the lights your light buttons control: Enciende las luces que controlan tus botones de luz
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga la luz de la cámara cuando la pantalla se suspende y la enciende al despertar. Solo con la impresora inactiva.'
   Turn the extruder heater off after a load or unload finishes: Apagar el calentador del extrusor al terminar una carga o descarga
   Turn the nozzle heater off first: Apague primero el calentador de la boquilla
   Turn the pairing code off on the printer's own screen.: 'Desactiva el código de emparejamiento en la propia pantalla de la impresora.'
@@ -6264,6 +6269,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: "Apaga la impresora, espera diez segundos y vuelve a encenderla."
   Turn the printer's lights on or off: Encender o apagar las luces
   Turn the screws, then probe again until the bed is level: 'Gire los tornillos y vuelva a medir hasta que la cama esté nivelada'
+  Two Tools on One Toolhead: 'Dos herramientas en un cabezal'
   Two belt paths: Dos recorridos de correa
   Two configuration sections define the same command.: 'Dos secciones de la configuración definen el mismo comando.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Dos funciones usan el mismo pin, o un pin está escrito de una forma que Klipper no acepta. El mensaje de Klipper indica el pin.
@@ -6980,6 +6986,8 @@ translations:
   '{} accelerometers': '{} acelerómetros'
   '{} and {}': '{} y {}'
   '{} and {} are both mapped here': '{} y {} están asignados aquí'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} y {} imprimirían con el mismo cabezal. Esta impresora asigna a cada cabezal un solo número de herramienta, así que una de ellas imprimiría con un cabezal distinto del que se muestra. Elige un cabezal distinto para una de ellas en Mapeo de Filamento.'
   '{} at {:.1f} mm': "{} a {:.1f} mm"
   '{} auto-feed setting not applied': '{}: ajuste de alimentación automática no aplicado'
   '{} available': '{} disponible'

@@ -782,6 +782,7 @@ TEST_CASE("a blocking finding stops the start and names only what blocks", "[plu
     CHECK(r.verdict == CheckResult::Verdict::Block);
     CHECK(r.severity == GateSeverity::Error);
     CHECK(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("230") != std::string::npos);
     CHECK(r.body.find("nozzle") == std::string::npos);
 }
@@ -792,6 +793,7 @@ TEST_CASE("warnings alone ask before starting", "[plugin_fitcheck]") {
     const CheckResult r = gate_fit_check(ctx_for(file));
     CHECK(r.verdict == CheckResult::Verdict::Warn);
     CHECK_FALSE(r.proceed_label.empty());
+    CHECK(r.alert == helix::alerts::Alert::FileDoesNotFit);
     CHECK(r.body.find("0.6") != std::string::npos);
 }
 
@@ -1034,12 +1036,17 @@ TEST_CASE_METHOD(FitDetailFixture,
     PlantedGcode swap("Swap.gcode.3mf", "",
                       test::stored_zip({{"Metadata/plate_1.gcode", "G1 X1 E1\nM600\nG1 X2 E1\n"},
                                         {"Metadata/slice_info.config", info}}));
+    // The plate summary is read after the printer answers that it has no
+    // metadata for the file. Holding that answer opens the detail view first,
+    // the order a loaded machine reaches when the archive read is slow.
+    const int metadata_reads = mock_client_.call_count("server.files.metadata");
+    mock_client_.defer_next("server.files.metadata");
     panel_->refresh_files(/*force=*/true);
     drain();
-    PrintSelectPanelTestAccess::fetch_metadata(*panel_, swap.name());
-    drain();
+    REQUIRE(mock_client_.call_count("server.files.metadata") == metadata_reads + 1);
     REQUIRE(panel_->select_file_by_name(swap.name()));
-    // The archive's plate summary is read on a worker thread.
+    drain();
+    mock_client_.fire_deferred("server.files.metadata");
     REQUIRE(wait_until([this]() {
         drain();
         return detail->get_tools_used() == std::set<int>{0, 1};

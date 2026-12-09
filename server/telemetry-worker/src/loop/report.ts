@@ -3,6 +3,9 @@
 // plus the storage key, so the dashboard can import it without Worker runtime types.
 
 import type { HealthPayload } from '../health'
+import type { ReleaseComparison } from '../release_sample'
+import type { UsageDigest } from '../usage'
+import type { FrictionDigest } from '../friction'
 import type { Finding } from './findings'
 import type { IssueOutcome } from './issues'
 
@@ -13,8 +16,17 @@ export interface WeeklyReport {
   health: HealthPayload
   findings: Finding[]
   issues: IssueOutcome[]
-  /** Why issues were not synced this week; absent when they were. */
+  /** Why issues were not synced this week, or that the issue sync has yet to run; absent once it has. */
   issues_not_synced?: string
+  /** When the issue sync filed this report's findings; absent until it has. */
+  issues_synced_at?: string
+  /** The newest releases against the stable before each, at the same age, as the run read them. */
+  releases?: ReleaseComparison[]
+  /** Where time went and what was used over the days before the run; absent when it could not be read. */
+  usage?: UsageDigest
+  /** Where people hit friction over the same days; absent when not read, and then `friction_skipped` says why. */
+  friction?: FrictionDigest
+  friction_skipped?: string
 }
 
 export const REPORT_PREFIX = 'reports/'

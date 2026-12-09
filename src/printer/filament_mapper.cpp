@@ -13,9 +13,18 @@
 
 namespace helix {
 
+std::string FilamentMapper::external_spool_name() {
+    return lv_tr("External Spool");
+}
+
+std::string FilamentMapper::slot_name(const AvailableSlot& slot) {
+    return slot.is_external_spool()
+               ? external_spool_name()
+               : helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+}
+
 std::string FilamentMapper::format_slot_label(const AvailableSlot& slot) {
-    std::string label =
-        helix::ui::lane_label(slot.noun, slot.unit_display_name, slot.local_slot_index);
+    std::string label = slot_name(slot);
 
     const char* material_str = nullptr;
     if (slot.is_empty) {
@@ -33,7 +42,7 @@ const AvailableSlot* FilamentMapper::resolve_mapped_slot(const ToolMapping& mapp
                                                          const std::vector<AvailableSlot>& slots) {
     // "Auto" is a deliberate absence of a mapping - the firmware picks at print
     // time - so there is no lane to name yet.
-    if (mapping.is_auto || mapping.mapped_slot < 0) {
+    if (mapping.is_auto || !mapping.names_source()) {
         return nullptr;
     }
 
@@ -69,7 +78,7 @@ const AvailableSlot* FilamentMapper::resolve_printing_slot(const ToolMapping& ma
 int FilamentMapper::mapped_lane_display_number(const ToolMapping& mapping,
                                                const std::vector<AvailableSlot>& slots) {
     const AvailableSlot* const s = resolve_mapped_slot(mapping, slots);
-    return s ? helix::ui::lane_number(s->local_slot_index) : -1;
+    return s && !s->is_external_spool() ? helix::ui::lane_number(s->local_slot_index) : -1;
 }
 
 int FilamentMapper::color_distance(uint32_t a, uint32_t b) {
@@ -137,7 +146,7 @@ std::map<int, int> FilamentMapper::identity_filtered_remap(const std::vector<Too
         if (m.mapped_backend > 0) {
             continue;
         }
-        if (m.mapped_slot >= 0 && m.mapped_slot != routing.head(m.tool_index)) {
+        if (m.names_source() && m.mapped_slot != routing.head(m.tool_index)) {
             remap[m.tool_index] = m.mapped_slot;
         }
     }
@@ -157,7 +166,7 @@ SlotKey FilamentMapper::find_closest_color_slot(uint32_t target_color,
         // routes the print to a lane the firmware will reject (the v0.91 "wrong
         // filament" report: a white tool matched the empty white lane instead of
         // being substituted to a loaded lane).
-        if (slot.is_empty) {
+        if (slot.is_empty || slot.is_external_spool()) {
             continue;
         }
         // Skip slots with incompatible materials (unless either side has no info)
@@ -294,10 +303,10 @@ std::vector<ToolMapping> FilamentMapper::compute_defaults(const std::vector<Gcod
             // known to be incompatible. Unknown/empty materials can't be proven incompatible, so
             // they stay eligible (backends that don't publish material keep this
             // fallback). If none qualifies the tool stays unmatched for preflight.
-            if (mapping.mapped_slot < 0 && guess == FreeLaneGuess::Allowed) {
+            if (!mapping.names_source() && guess == FreeLaneGuess::Allowed) {
                 for (const auto& slot : slots) {
                     auto key = slot.key();
-                    if (slot.is_empty ||
+                    if (slot.is_empty || slot.is_external_spool() ||
                         std::find(used_slots.begin(), used_slots.end(), key) != used_slots.end()) {
                         continue;
                     }
@@ -321,7 +330,7 @@ std::vector<ToolMapping> FilamentMapper::compute_defaults(const std::vector<Gcod
         }
 
         // If no priority matched, mark as AUTO (let firmware decide)
-        if (mapping.mapped_slot < 0) {
+        if (!mapping.names_source()) {
             mapping.is_auto = true;
             mapping.reason = ToolMapping::MatchReason::AUTO;
         }
@@ -343,7 +352,7 @@ FilamentMapper::resolve_display_colors(const std::vector<GcodeToolInfo>& tools,
         const auto& mapping = mappings[i];
         uint32_t color = (i < tools.size()) ? tools[i].color_rgb : 0x808080;
 
-        if (!mapping.is_auto && mapping.mapped_slot >= 0) {
+        if (!mapping.is_auto && mapping.names_source()) {
             for (const auto& s : slots) {
                 if (s.slot_index == mapping.mapped_slot &&
                     s.backend_index == mapping.mapped_backend) {
@@ -680,6 +689,25 @@ std::vector<int> FilamentMapper::find_unresolved_tools(const std::vector<ToolMap
         }
     }
     return unresolved;
+}
+
+int print_start_lane_sent(const ToolMapping& m, const std::vector<int>& pending,
+                          bool rows_name_tools) {
+    if (!rows_name_tools) {
+        return -1;
+    }
+    // A free-lane fallback is a guess with no colour behind it, so it never
+    // overwrites the printer's table (prestonbrown/helixscreen#1862).
+    if (!m.is_auto && m.names_lane() &&
+        (m.user_picked || m.reason == ToolMapping::MatchReason::COLOR_MATCH)) {
+        return m.mapped_slot;
+    }
+    if (!pending.empty() && !m.is_auto && m.names_lane() && m.mapped_backend == 0 &&
+        m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.size()) &&
+        pending[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
+        return m.mapped_slot;
+    }
+    return -1;
 }
 
 } // namespace helix

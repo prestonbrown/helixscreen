@@ -8,6 +8,7 @@ import { fingerprintInBody } from './fingerprint'
 import { ALL_ISSUE_LABELS, TELEMETRY_LABEL } from './issues'
 import type { ReleasedVersions } from './findings'
 import type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
+import type { GithubRelease } from '../release_index'
 
 export type { IssueRef, IssueTracker, Mailer, ObjectStore } from './types'
 
@@ -99,6 +100,27 @@ export function githubReleasedVersions(env: LoopEnv, deps: GithubDeps = {}): () 
   }
 }
 
+/** Pages of 100 releases the release index reads: the newest 300 releases, at one subrequest each. */
+export const RELEASE_LIST_PAGES = 3
+
+/** The repo's releases, newest first, up to RELEASE_LIST_PAGES pages; rejects when GitHub does not list them. */
+export function githubReleaseList(env: LoopEnv, deps: GithubDeps = {}): () => Promise<GithubRelease[]> {
+  const token = deps.getToken ?? githubToken(env)
+  const fetchImpl = deps.fetch ?? fetch
+  return async () => {
+    const out: GithubRelease[] = []
+    let path: string | null = `/repos/${env.GITHUB_REPO ?? ''}/releases?per_page=${LIST_PAGE}`
+    for (let page = 0; path && page < RELEASE_LIST_PAGES; page++) {
+      const res = await githubFetch(path, await token(), {}, USER_AGENT, fetchImpl)
+      const body: unknown = res.ok ? await res.json() : null
+      if (!Array.isArray(body)) throw new Error(`GitHub did not list the releases (${res.status})`)
+      out.push(...(body as GithubRelease[]))
+      path = nextPage(res.headers.get('Link'))
+    }
+    return out
+  }
+}
+
 export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTracker {
   const fetchImpl = deps.fetch ?? fetch
   const token = deps.getToken ?? githubToken(env)
@@ -137,8 +159,9 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
 
   // A label missing from the repo can make GitHub reject the create or drop the label.
   // One listing finds the missing ones, so a repo that has them all costs one request.
-  let labelsCreated = 0
-  const ensureLabels = once(async () => {
+  let missing: string[] | null = null
+  const listMissing = async (): Promise<string[]> => {
+    if (missing) return missing
     const present = new Set<string>()
     let path: string | null = `/repos/${repo}/labels?per_page=${LIST_PAGE}`
     while (path) {
@@ -146,17 +169,20 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
       for (const label of (await res.json()) as Array<{ name?: string }>) if (label.name) present.add(label.name)
       path = nextPage(res.headers.get('Link'))
     }
-    for (const name of ALL_ISSUE_LABELS) {
-      if (present.has(name)) continue
-      const labelsPath = `/repos/${repo}/labels`
+    missing = ALL_ISSUE_LABELS.filter((name) => !present.has(name))
+    return missing
+  }
+  const ensureLabels = async (): Promise<void> => {
+    const labelsPath = `/repos/${repo}/labels`
+    for (const name of [...(await listMissing())]) {
       const res = await send(labelsPath, jsonInit('POST', { name }))
-      labelsCreated++
-      if (res.ok) continue
-      const text = await res.text()
-      if (res.status === 422 && text.includes('already_exists')) continue
-      throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
+      if (!res.ok) {
+        const text = await res.text()
+        if (!(res.status === 422 && text.includes('already_exists'))) throw new Error(`GitHub POST ${labelsPath} ${res.status}: ${text}`)
+      }
+      missing = missing!.filter((m) => m !== name)
     }
-  })
+  }
 
   return {
     repo,
@@ -178,7 +204,7 @@ export function githubIssueTracker(env: LoopEnv, deps: GithubDeps = {}): IssueTr
     async reopen(issue) {
       await call(`/repos/${repo}/issues/${issue}`, jsonInit('PATCH', { state: 'open' }))
     },
-    labelWrites: () => labelsCreated,
+    missingLabels: async () => (await listMissing()).length,
   }
 }
 

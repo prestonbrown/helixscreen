@@ -2790,11 +2790,19 @@ void PrintSelectDetailView::refresh_print_cost() {
     // The lane the user picked for a tool prices it; unpicked tools follow the
     // printer's routing.
     const std::vector<helix::ToolMapping> mappings = effective_mappings();
+    // A pick of the external spool prices at its record's spool, or at no spool.
+    helix::print_cost::LanePick external;
+    if (const std::optional<SlotInfo> spool = AmsState::instance().get_external_spool_info()) {
+        external = helix::print_cost::LanePick{spool->spoolman_id, spool->material};
+    }
     const helix::print_cost::LaneLookup lanes =
-        [mappings](int tool) -> std::optional<helix::print_cost::LanePick> {
+        [mappings, external](int tool) -> std::optional<helix::print_cost::LanePick> {
         for (const auto& m : mappings) {
-            if (m.tool_index != tool || m.mapped_slot < 0) {
+            if (m.tool_index != tool || !m.names_source()) {
                 continue;
+            }
+            if (!m.names_lane()) {
+                return external;
             }
             // A slot number names a lane of the filament system, backend 0.
             const AmsBackend* backend =

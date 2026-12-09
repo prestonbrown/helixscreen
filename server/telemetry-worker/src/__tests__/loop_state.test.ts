@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi } from 'vitest'
-import { loadState, saveState, alertDue, type LoopState } from '../loop/state'
-import { githubIssueTracker, githubReleasedVersions, resendMailer, r2Store } from '../loop/ports'
+import { loadState, saveState, alertDue, loopHistory, type LoopState } from '../loop/state'
+import { githubIssueTracker, githubReleaseList, githubReleasedVersions, resendMailer, r2Store, RELEASE_LIST_PAGES } from '../loop/ports'
 import { markerFor } from '../loop/fingerprint'
 import { ALL_ISSUE_LABELS } from '../loop/issues'
 import { ALERT_REPEAT_DAYS } from '../loop/thresholds'
@@ -13,41 +13,69 @@ const dayPlus = (base: string, days: number) =>
 describe('loop state', () => {
   it('round-trips through the store', async () => {
     const store = new FakeStore()
-    const state: LoopState = { alerts: { 'a:b': '2026-10-01' }, issueComments: { 'a:b': '2026-W40' } }
+    const state: LoopState = { alerts: { 'a:b': '2026-10-01' }, issueComments: { 'a:b': '2026-W40' }, releaseMails: { '1.1.2': { '3d': '2026-12-06' } } }
     await saveState(store, state)
     expect(store.puts()).toEqual(['loop/state.json'])
     expect(await loadState(store)).toEqual(state)
   })
 
   it('gives an empty state when nothing is stored', async () => {
-    expect(await loadState(new FakeStore())).toEqual({ alerts: {}, issueComments: {} })
+    expect(await loadState(new FakeStore())).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
   })
 
   it('gives an empty state, logged, for corrupt JSON', async () => {
     const store = new FakeStore()
     store.data.set('loop/state.json', '{not json')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await loadState(store)).toEqual({ alerts: {}, issueComments: {} })
+    expect(await loadState(store)).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
     expect(warn).toHaveBeenCalledOnce()
     warn.mockRestore()
+  })
+
+  it('keeps the settled release emails and drops entries of the wrong shape', async () => {
+    const store = new FakeStore()
+    const releaseMails = { '1.1.2': { '1d': '2026-12-04', '3d': 7 }, '1.1.1': 'x' }
+    store.data.set('loop/state.json', JSON.stringify({ alerts: {}, issueComments: {}, releaseMails }))
+    expect((await loadState(store)).releaseMails).toEqual({ '1.1.2': { '1d': '2026-12-04' } })
   })
 
   it('drops fields of the wrong shape', async () => {
     const store = new FakeStore()
     store.data.set('loop/state.json', JSON.stringify({ alerts: { a: 5, b: '2026-10-01' }, issueComments: 'x' }))
-    expect(await loadState(store)).toEqual({ alerts: { b: '2026-10-01' }, issueComments: {} })
+    expect(await loadState(store)).toEqual({ alerts: { b: '2026-10-01' }, issueComments: {}, releaseMails: {} })
   })
 
   it('alertDue is true for a fingerprint never sent', () => {
-    expect(alertDue({ alerts: {}, issueComments: {} }, 'x', '2026-10-15')).toBe(true)
+    expect(alertDue({ alerts: {}, issueComments: {}, releaseMails: {} }, 'x', '2026-10-15')).toBe(true)
   })
 
   it('alertDue turns true only after ALERT_REPEAT_DAYS have passed', () => {
     const sent = '2026-09-01'
-    const state: LoopState = { alerts: { x: sent }, issueComments: {} }
+    const state: LoopState = { alerts: { x: sent }, issueComments: {}, releaseMails: {} }
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS - 1))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS))).toBe(false)
     expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS + 1))).toBe(true)
+  })
+})
+
+describe('loopHistory', () => {
+  it('lists every alert and release email with its date, newest first', () => {
+    const state: LoopState = {
+      alerts: { 'crash:old': '2026-11-02', 'crash:new': '2026-12-05' },
+      issueComments: { 'crash:old': '2026-W45' },
+      releaseMails: { '1.1.1': { '1d': '2026-11-21', '3d': '2026-11-23' }, '1.1.2': { '1d': '2026-12-05' } },
+    }
+    expect(loopHistory(state)).toEqual({
+      alerts: [
+        { fingerprint: 'crash:new', date: '2026-12-05' },
+        { fingerprint: 'crash:old', date: '2026-11-02' },
+      ],
+      releaseMails: [
+        { version: '1.1.2', email: '1d', date: '2026-12-05' },
+        { version: '1.1.1', email: '3d', date: '2026-11-23' },
+        { version: '1.1.1', email: '1d', date: '2026-11-21' },
+      ],
+    })
   })
 })
 
@@ -251,12 +279,14 @@ describe('githubIssueTracker request shape', () => {
 })
 
 describe('githubIssueTracker write count', () => {
-  it('counts each label it creates as a write, and the listing as none', async () => {
-    const { impl } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
+  it('names the labels the repo lacks before the create sends them, and none after', async () => {
+    const { impl, seen } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
     const t = githubIssueTracker(env, { fetch: impl, getToken })
-    expect(t.labelWrites()).toBe(0)
+    expect(await t.missingLabels()).toBe(2)
     await t.create('T', 'B', ['telemetry'])
-    expect(t.labelWrites()).toBe(2)
+    expect(seen.filter((r) => r.init.method === 'POST' && r.url.endsWith('/labels'))).toHaveLength(2)
+    expect(await t.missingLabels()).toBe(0)
+    expect(seen.filter((r) => r.url.includes('/labels?'))).toHaveLength(1)
   })
 })
 
@@ -276,6 +306,38 @@ describe('githubReleasedVersions', () => {
     for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
       const { impl } = fakeFetch([answer])
       await expect(githubReleasedVersions(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the release tags/)
+    }
+  })
+})
+
+describe('githubReleaseList', () => {
+  const releasesNext = (page: number) => ({
+    Link: `<https://api.github.com/repos/acme/widgets/releases?per_page=100&page=${page}>; rel="next"`,
+  })
+  const rel = (tag: string) => ({ tag_name: tag, published_at: '2026-12-01T00:00:00Z', prerelease: false, draft: false })
+
+  it('follows the next links and returns every page of releases', async () => {
+    const { impl, seen } = fakeFetch([{ json: [rel('v1.1.2')], headers: releasesNext(2) }, { json: [rel('v1.1.1')] }])
+    const list = await githubReleaseList(env, { fetch: impl, getToken })()
+    expect(list!.map((r) => r.tag_name)).toEqual(['v1.1.2', 'v1.1.1'])
+    expect(seen.map((s) => s.url)).toEqual([
+      'https://api.github.com/repos/acme/widgets/releases?per_page=100',
+      'https://api.github.com/repos/acme/widgets/releases?per_page=100&page=2',
+    ])
+  })
+
+  it('stops after the page cap, each page a subrequest', async () => {
+    const pages = Array.from({ length: RELEASE_LIST_PAGES + 2 }, (_, i) => ({ json: [rel(`v1.0.${i}`)], headers: releasesNext(i + 2) }))
+    const { impl, seen } = fakeFetch(pages)
+    const list = await githubReleaseList(env, { fetch: impl, getToken })()
+    expect(seen).toHaveLength(RELEASE_LIST_PAGES)
+    expect(list).toHaveLength(RELEASE_LIST_PAGES)
+  })
+
+  it('rejects when GitHub answers with anything but a release list', async () => {
+    for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
+      const { impl } = fakeFetch([answer])
+      await expect(githubReleaseList(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the releases/)
     }
   })
 })

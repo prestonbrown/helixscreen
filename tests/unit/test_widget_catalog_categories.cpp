@@ -1450,3 +1450,37 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     deliver_defs_change();
     settle();
 }
+
+TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
+                 "Widget catalog: a widget whose hidden_when_native object is native is left out",
+                 "[widget_catalog][widget_registry][plugin]") {
+    helix::ScopeExit cleanup([] {
+        unregister_runtime_widget_def("rt-retired-tile");
+        unregister_runtime_widget_def("rt-kept-tile");
+    });
+    auto retired = make_runtime_def("rt-retired-tile", "Qz Retired Tile");
+    retired.hidden_when_native = "ff_vds"; // a native dryer provider
+    auto kept = make_runtime_def("rt-kept-tile", "Qz Kept Tile");
+    kept.hidden_when_native = "no_such_klipper_object";
+    REQUIRE(register_runtime_widget_def(retired));
+    REQUIRE(register_runtime_widget_def(kept));
+
+    open_catalog();
+    build_search_rows();
+
+    std::vector<std::string> plugin_ids;
+    for (const auto* def : WidgetCatalogOverlay::widgets_in_category(WidgetCategory::Plugins)) {
+        plugin_ids.emplace_back(def->id);
+    }
+    CHECK(std::find(plugin_ids.begin(), plugin_ids.end(), "rt-retired-tile") == plugin_ids.end());
+    CHECK(std::find(plugin_ids.begin(), plugin_ids.end(), "rt-kept-tile") != plugin_ids.end());
+
+    type_query("Qz");
+    CHECK(visible_rows(search_results()) == 1);
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(search_results(), "rt-kept-tile")));
+
+    // The browse page of the Plugins category lists only the kept one.
+    type_query("");
+    dive_category(*find_widget_category(WidgetCategory::Plugins));
+    CHECK(visible_rows(category_scroll()) == 1);
+}

@@ -75,6 +75,7 @@
 #include "runtime_config.h"
 #include "storage_report_service.h"
 #include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "thumbnail_cache.h"
 #include "try_reserve.h"
@@ -3345,6 +3346,7 @@ void PrintSelectPanel::queue_file(const std::string& filename, const std::string
              tapped](const JobQueueStatus& status) {
                 queue_add_in_flight_ = false;
                 update_print_button_state();
+                helix::usage::count(helix::usage::Action::JobQueueAdded);
 
                 // A queued job carries no picks. Another file opened since the
                 // tap keeps its own.
@@ -3764,7 +3766,7 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         // than a second opinion about which head a tool defaults to.
         const helix::FirmwareRouting routing = AmsState::instance().collect_firmware_routing();
         for (const auto& m : updated) {
-            if (m.tool_index >= 0 && m.mapped_slot >= 0 &&
+            if (m.tool_index >= 0 && m.names_source() &&
                 m.mapped_slot != routing.head(m.tool_index)) {
                 spdlog::debug("[{}] pre-print remap applied: tool {} -> slot {}", get_name(),
                               m.tool_index, m.mapped_slot);

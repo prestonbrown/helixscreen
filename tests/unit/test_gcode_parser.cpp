@@ -4,6 +4,7 @@
 #include "gcode_parser.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -95,6 +96,31 @@ TEST_CASE("GCodeParser - Layer detection", "[gcode][parser]") {
         REQUIRE(file.find_layer_at_z(0.6f) == 2);
         REQUIRE(file.find_layer_at_z(0.3f) == 0); // Closest to 0.2
     }
+}
+
+TEST_CASE("GCodeParser - a file without layer markers splits at every Z change, z-hops included",
+          "[gcode][parser]") {
+    // No ;LAYER_CHANGE anywhere, three layers, each with a 0.6 mm z-hop and its
+    // return. Every Z change opens a layer, up or down: the hop and the return
+    // each open one, so 3 printed layers make 9 (0.2, 0.8, 0.2, 0.4, 1.0, 0.4,
+    // 0.6, 1.2, 0.6). Pinned because the streaming index splits the same file
+    // differently (a climb above the current layer only); changing either is a
+    // decision of its own.
+    GCodeParser parser;
+    const std::array<std::pair<const char*, const char*>, 3> layers{
+        {{"0.2", "0.8"}, {"0.4", "1.0"}, {"0.6", "1.2"}}};
+    for (const auto& [layer_z, hop_z] : layers) {
+        parser.parse_line(std::string("G1 Z") + layer_z);
+        parser.parse_line("G1 X10 Y10 E1");
+        parser.parse_line(std::string("G1 Z") + hop_z);
+        parser.parse_line("G1 X40 Y40");
+        parser.parse_line(std::string("G1 Z") + layer_z);
+        parser.parse_line("G1 X50 Y50 E2");
+    }
+    auto file = parser.finalize();
+    REQUIRE(file.layers.size() == 9);
+    CHECK(file.layers[1].z_height == Approx(0.8f));
+    CHECK(file.layers[2].z_height == Approx(0.2f));
 }
 
 TEST_CASE("GCodeParser - Coordinate extraction", "[gcode][parser]") {

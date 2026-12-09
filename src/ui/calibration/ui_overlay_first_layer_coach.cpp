@@ -25,6 +25,7 @@
 #include "max_flow.h"
 #include "nozzle_size.h"
 #include "pa_tower_start.h"
+#include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
@@ -32,6 +33,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "system/usage_actions.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -418,7 +420,21 @@ void FirstLayerCoachOverlay::begin_upload() {
     refresh_map();
     refresh_running();
 
-    const std::string gcode = helix::coach::generate_gcode(params, *layout);
+    // The thumbnail renders off the UI thread; the upload starts once it is in
+    // the file, unless this run was given up or replaced meanwhile.
+    const unsigned run = ++upload_run_;
+    helix::thumbs::with_thumbnails_async(
+        helix::coach::generate_gcode(params, *layout), helix::coach::strips_shape(params, *layout),
+        helix::declared_color(helix::get_material_for_tool(params.tool)),
+        object_lifetime_.bg_cb("FirstLayerCoachOverlay::thumbnailed",
+                               [this, start, run](const std::string& gcode) {
+                                   if (stage_ == STARTING && run == upload_run_) {
+                                       upload_test_file(gcode, start);
+                                   }
+                               }));
+}
+
+void FirstLayerCoachOverlay::upload_test_file(const std::string& gcode, int start) {
     const std::string file = helix::coach::upload_filename();
     spdlog::info("[{}] Uploading {} ({} bytes): {} strips from {} um, step {} um", get_name(), file,
                  gcode.size(), run_pass_.relative_microns.size(), start, run_pass_.step_microns);
@@ -439,6 +455,7 @@ void FirstLayerCoachOverlay::begin_upload() {
 }
 
 void FirstLayerCoachOverlay::start_uploaded_print() {
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
     auto on_failed = [this](const std::string& message) {
         stop_observing();
         session_.abandon();
@@ -843,6 +860,7 @@ void FirstLayerCoachOverlay::pick() {
 }
 
 void FirstLayerCoachOverlay::show_result() {
+    helix::usage::count(helix::usage::Action::CoachResultShown);
     set_stage(RESULT);
     refresh_map();
     if (!subjects_initialized_) {
@@ -895,6 +913,7 @@ void FirstLayerCoachOverlay::save() {
     if (stage_ != RESULT) {
         return;
     }
+    helix::usage::count(helix::usage::Action::CoachResultSaved);
     const auto timing =
         helix::zoffset::save_timing(helix::zoffset::current_save_route(), job_holds_machine_now());
     if (timing == helix::zoffset::SaveTiming::Now) {

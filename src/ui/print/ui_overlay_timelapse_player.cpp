@@ -13,6 +13,7 @@
 #include "core/http_executor.h"
 #include "core/static_panel_registry.h"
 #include "lv_draw_buf_guard.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -45,6 +46,7 @@ TimelapsePlayerOverlay& get_global_timelapse_player() {
 }
 
 void open_timelapse_player(const std::string& path, const std::string& title) {
+    helix::usage::count(helix::usage::Action::TimelapsePlayed);
     get_global_timelapse_player().play(path, title);
 }
 

@@ -1928,6 +1928,7 @@ translations:
   'Extruding prime line...': 'Extruding prime line...'
   Extruding...: Extruding...
   Extrusion too large for {}: Extrusion too large for {}
+  Eyes: Eyes
   FAILED: FAILED
   FILAMENT: FILAMENT
   FILAMENT & TOOLHEAD: FILAMENT & TOOLHEAD
@@ -2583,6 +2584,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): How far filament is pushed back into the box on eject (mm)
   How fast filament is pushed back on eject: How fast filament is pushed back on eject
   How fast the head moves while changing tools: How fast the head moves while changing tools
+  How long after the screen sleeps the light goes off: How long after the screen sleeps the light goes off
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   How many labels to print: How many labels to print
@@ -2967,6 +2969,8 @@ translations:
   Lifting the nozzle clear of the print: Lifting the nozzle clear of the print
   Light: Light
   Light Mode: Light Mode
+  Light Off Delay: Light Off Delay
+  Light Off With Screen: Light Off With Screen
   Light will switch when the current operation finishes: Light will switch when the current operation finishes
   Lights that follow the printer's state: Lights that follow the printer's state
   Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.: Lights the printer can control. Choose which ones HelixScreen uses in the LED settings.
@@ -6217,6 +6221,7 @@ translations:
   Turn off detection: Turn off detection
   Turn off flow calibration for this print, or use a larger nozzle.: Turn off flow calibration for this print, or use a larger nozzle.
   Turn on the lights your light buttons control: Turn on the lights your light buttons control
+  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes
   Turn the nozzle heater off first: Turn the nozzle heater off first
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
@@ -6225,6 +6230,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Turn the screws, then probe again until the bed is level: Turn the screws, then probe again until the bed is level
+  Two Tools on One Toolhead: Two Tools on One Toolhead
   Two belt paths: Two belt paths
   Two configuration sections define the same command.: Two configuration sections define the same command.
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.
@@ -6941,6 +6947,8 @@ translations:
   '{} accelerometers': '{} accelerometers'
   '{} and {}': '{} and {}'
   '{} and {} are both mapped here': '{} and {} are both mapped here'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
   '{} at {:.1f} mm': '{} at {:.1f} mm'
   '{} auto-feed setting not applied': '{} auto-feed setting not applied'
   '{} available': '{} available'

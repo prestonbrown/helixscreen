@@ -3552,7 +3552,7 @@ void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete
 MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
     const std::string& axis_param, const std::string& output_name,
     BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete, ErrorCallback on_error,
-    std::optional<calibration::BeltSweepWindow> window) {
+    std::optional<calibration::BeltSweepWindow> window, std::function<void()> on_script_answered) {
     spdlog::info("[MoonrakerAPI] Starting belt resonance test: axis={}, name={}", axis_param,
                  output_name);
 
@@ -3587,15 +3587,21 @@ MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
     // arriving, so the collector stays registered and the run finishes on its
     // terminal line. Anything else is Moonraker refusing the script.
     api_.execute_gcode(
-        gcode, []() {},
-        [collector](const MoonrakerError& err) {
+        gcode,
+        [on_script_answered]() {
+            if (on_script_answered)
+                on_script_answered();
+        },
+        [collector, on_script_answered](const MoonrakerError& err) {
             if (err.is_transport_loss()) {
                 spdlog::debug("[MoonrakerAPI] TEST_RESONANCES RPC lost to the transport ({}); "
                               "collector still listening - the sweep may still be running",
                               err.message);
-                return;
+            } else {
+                collector->complete_error(err.message);
             }
-            collector->complete_error(err.message);
+            if (on_script_answered)
+                on_script_answered();
         },
         IAdvancedAPI::kShaperTimeoutMs, /*silent=*/false, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/true);

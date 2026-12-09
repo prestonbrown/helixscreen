@@ -9,7 +9,10 @@
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
 #include "asset_manager.h"
+#include "display_settings_manager.h"
+#include "screensaver_analog_clock.h"
 #include "screensaver_aqua.h"
+#include "screensaver_eyes.h"
 #include "screensaver_fireflies.h"
 #include "screensaver_fireworks.h"
 #include "screensaver_flip_clock.h"
@@ -38,9 +41,12 @@
 // HELIX_SCREENSAVER_FINGERPRINT_WRITE set, a test records the value it computes and fails, so
 // a recording run can never pass as a comparison.
 
+using helix::ui::AnalogClockScreensaver;
+using helix::ui::AnalogStyle;
 using helix::ui::AquaScreensaver;
 using helix::ui::ClockInput;
 using helix::ui::ClockPrintPhase;
+using helix::ui::EyesScreensaver;
 using helix::ui::FirefliesScreensaver;
 using helix::ui::FireworksScreensaver;
 using helix::ui::FlipClockScreensaver;
@@ -222,6 +228,40 @@ uint64_t highfly_run(uint32_t seed, bool printing) {
     return saver_run(ss, seed, 90, 15, kUnevenFrameMs, &elapsed_ms);
 }
 
+/// Sets the Clock Face setting for a run and puts the old value back after it.
+struct ClockFaceScope {
+    explicit ClockFaceScope(AnalogStyle face)
+        : saved(helix::DisplaySettingsManager::instance().get_screensaver_clock_face()) {
+        helix::DisplaySettingsManager::instance().set_screensaver_clock_face(
+            static_cast<int>(face));
+    }
+    ~ClockFaceScope() {
+        helix::DisplaySettingsManager::instance().set_screensaver_clock_face(saved);
+    }
+    ClockFaceScope(const ClockFaceScope&) = delete;
+    ClockFaceScope& operator=(const ClockFaceScope&) = delete;
+    int saved;
+};
+
+/// Like the flip clock, a start time stands in for a seed. Nine seconds of 100 ms frames move
+/// every face's seconds hand through a tick, a sweep or a sprung step.
+uint64_t analog_run(AnalogStyle face, uint32_t start_offset_s, bool printing) {
+    ClockSaverScope app;
+    ClockFaceScope chosen(face);
+    AnalogClockScreensaver ss;
+    uint32_t elapsed_ms = start_offset_s * 1000;
+    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
+    return saver_run(ss, 1, 90, 15, kSteadyMs, &elapsed_ms);
+}
+
+uint64_t eyes_run(uint32_t seed, bool printing = false) {
+    ClockSaverScope app;
+    EyesScreensaver ss;
+    uint32_t elapsed_ms = 0;
+    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
+    return saver_run(ss, seed, 120, 20, kUnevenFrameMs, &elapsed_ms);
+}
+
 std::string hex(uint64_t value) {
     char text[17];
     std::snprintf(text, sizeof(text), "%016" PRIx64, value);
@@ -370,6 +410,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
         check_replay("maze", run, [] { return maze_run(17); });
         CHECK(run != other);
     }
+    SECTION("eyes") {
+        const uint64_t other = eyes_run(26);
+        const uint64_t run = eyes_run(25);
+        const uint64_t print = eyes_run(25, true);
+        check_replay("eyes", run, [] { return eyes_run(25); });
+        check_replay("eyes_print", print, [] { return eyes_run(25, true); });
+        CHECK(run != other);
+        CHECK(run != print);
+    }
     SECTION("flip clock") {
         const uint64_t other = flip_clock_run(85, false);
         const uint64_t run = flip_clock_run(25, false);
@@ -396,6 +445,22 @@ TEST_CASE_METHOD(LVGLTestFixture,
         const uint64_t print = aqua_run(19, true, every);
         check_replay("aqua", run, [every] { return aqua_run(19, false, every); });
         check_replay("aqua_print", print, [every] { return aqua_run(19, true, every); });
+        CHECK(run != other);
+        CHECK(run != print);
+    }
+    SECTION("analog clock") {
+        const AnalogStyle face =
+            GENERATE(AnalogStyle::CHRONOGRAPH, AnalogStyle::STATION, AnalogStyle::NEON,
+                     AnalogStyle::BAUHAUS, AnalogStyle::ORRERY);
+        constexpr const char* kFaceNames[] = {"chronograph", "station", "neon", "bauhaus",
+                                              "orrery"};
+        const std::string name = std::string("analog_") + kFaceNames[static_cast<int>(face)];
+        CAPTURE(name);
+        const uint64_t other = analog_run(face, 85, false);
+        const uint64_t run = analog_run(face, 25, false);
+        const uint64_t print = analog_run(face, 25, true);
+        check_replay(name, run, [face] { return analog_run(face, 25, false); });
+        check_replay(name + "_print", print, [face] { return analog_run(face, 25, true); });
         CHECK(run != other);
         CHECK(run != print);
     }

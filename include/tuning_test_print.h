@@ -137,14 +137,22 @@ std::vector<std::string> machine_finish_lines(const MachineSetup& m,
 bool hold_speed_to_flow(float& speed_mm_s, float max_flow_mm3_s, float layer_mm,
                         float line_width_mm);
 
+/// The prime line's speed before any flow limit, mm/s.
+inline constexpr float kPrimeSpeedMmS = 20.0f;
+
+/// The prime line's width as a multiple of the test print's line width.
+inline constexpr double kPrimeWidthFactor = 1.5;
+
 /// Retraction after the prime line, mm; the print undoes it before its first
 /// extrusion.
 inline constexpr double kPrimeRetractMm = 0.8;
 
 /// The prime line along the front edge of @p bed, clear of a test print
 /// centred on it: lift, travel, draw, retract and lift off. The nozzle is left
-/// kPrimeRetractMm retracted.
+/// kPrimeRetractMm retracted. The line prints kPrimeSpeedMmS, lowered (whole
+/// mm/s) until its flow fits @p max_flow_mm3_s; 0 leaves the speed alone.
 std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_layer_mm,
-                                          double line_width_mm, float filament_diameter_mm);
+                                          double line_width_mm, float filament_diameter_mm,
+                                          float max_flow_mm3_s = 0.0f);
 
 } // namespace helix::tuning

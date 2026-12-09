@@ -2192,6 +2192,17 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual bool is_bypass_active() const = 0;
 
+    /**
+     * @brief What the firmware itself reports about its external spool holder.
+     *
+     * Presence (SlotInfo::status) and any spool data the firmware keeps for the
+     * holder. nullopt when the firmware reports nothing about it, which is
+     * not the same as an empty holder: then nothing is known. Default: nullopt.
+     */
+    [[nodiscard]] virtual std::optional<SlotInfo> external_spool_reading() const {
+        return std::nullopt;
+    }
+
     // Environment zones
 
     /**
@@ -2612,6 +2623,19 @@ class AmsBackend : public AmsCapabilityHost {
      * whose table is identity but real.
      */
     [[nodiscard]] virtual bool owns_tool_mapping_table() const {
+        return false;
+    }
+
+    /**
+     * @brief Does each lane answer to at most one G-code tool number?
+     *
+     * True where the routing table gives a lane a single number, so two of a
+     * file's tools routed to one lane cannot both print from it: one of them
+     * would run on whatever lane the table moves it to. A print start refuses
+     * such a map (gate_shared_lane_remap()). Default false: a lane-multiplexing
+     * system feeds one lane to any number of tools.
+     */
+    [[nodiscard]] virtual bool lane_answers_to_one_tool() const {
         return false;
     }
 

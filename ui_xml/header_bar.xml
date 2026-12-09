@@ -93,6 +93,8 @@
       <bind_style_if_eq name="header_title_inset_micro" subject="ui_breakpoint" ref_value="0"/>
       <bind_style_if_ge name="header_title_inset" subject="ui_breakpoint" ref_value="1"/>
       <bind_flag_if_eq subject="$back_hidden_subject" flag="clickable" ref_value="0"/>
+      <!-- First, so the pop the back callback asks for is known to be the user's. -->
+      <event_cb trigger="clicked" callback="on_header_back_user_input"/>
       <event_cb trigger="clicked" callback="$back_button_callback"/>
       <icon name="back_icon" src="back" size="lg" variant="text" clickable="false" event_bubble="true">
         <bind_flag_if_eq subject="$back_hidden_subject" flag="hidden" ref_value="1"/>

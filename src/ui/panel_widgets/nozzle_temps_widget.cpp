@@ -727,6 +727,7 @@ void NozzleTempsWidget::extruder_row_clicked_cb(lv_event_t* e) {
     auto* self = panel_widget_from_event<NozzleTempsWidget>(e);
     const auto index = helix::ui::event_user_int(e);
     if (self && index) {
+        self->record_interaction();
         self->handle_extruder_row_clicked(*index);
     }
 }
@@ -734,6 +735,7 @@ void NozzleTempsWidget::extruder_row_clicked_cb(lv_event_t* e) {
 void NozzleTempsWidget::bed_row_clicked_cb(lv_event_t* e) {
     auto* self = panel_widget_from_event<NozzleTempsWidget>(e);
     if (self && self->parent_screen_) {
+        self->record_interaction();
         get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, self->parent_screen_);
     }
 }

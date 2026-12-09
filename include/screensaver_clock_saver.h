@@ -24,8 +24,9 @@ namespace helix::ui {
  *
  * `State` decides what the clock reads (ClockState, or a state that wraps it and exposes
  * face()); the sim draws that face: start() and each frame read the input, step the state and
- * pass clock_face() to the sim after the level or the rng. After the sim draws, the saver
- * puts its text back over what the frame rewrote through draw_clock_text(), with `under`
+ * pass clock_face() to the sim after the level or the rng. A sim whose init() and step() take
+ * no face draws only the scene, and the saver's text is the whole clock. After the sim draws, the
+ * saver puts its text back over what the frame rewrote through draw_clock_text(), with `under`
  * holding those boxes (empty at start). reset_clock_text() forgets the saver's labels, after
  * the sim is initialized at start and once it is cleared at stop.
  */
@@ -48,7 +49,11 @@ template <typename Sim, typename State = ClockState> class ClockSaver : public S
     bool on_start() override {
         clock_.reset();
         clock_.step(0, this->read_input());
-        this->start_sim(clock_face());
+        if constexpr (sim_inits_with_v<Sim, decltype(clock_face())>) {
+            this->start_sim(clock_face());
+        } else {
+            this->start_sim();
+        }
         under_.clear();
         under_.reserve(kSaverMaxDirtyAreas);
         text_.reset();
@@ -60,7 +65,11 @@ template <typename Sim, typename State = ClockState> class ClockSaver : public S
 
     void on_frame(uint32_t dt_ms, std::vector<DirtyRect>& dirty) override {
         clock_.step(dt_ms, this->read_input());
-        this->step_sim(dt_ms, dirty, clock_face());
+        if constexpr (sim_steps_with_v<Sim, decltype(clock_face())>) {
+            this->step_sim(dt_ms, dirty, clock_face());
+        } else {
+            this->step_sim(dt_ms, dirty);
+        }
         under_.assign(dirty.begin(), dirty.end());
         draw_clock_text(under_, dirty);
     }

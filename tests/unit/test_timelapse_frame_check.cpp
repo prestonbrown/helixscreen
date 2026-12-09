@@ -134,6 +134,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Layer mode print from a file with no frame 
                  "[timelapse][frame-check][print_start]") {
     const auto r = helix::gate_timelapse_frames(frameless_layer_print());
     REQUIRE(r.verdict == helix::CheckResult::Verdict::Warn);
+    CHECK(r.alert == helix::alerts::Alert::NoTimelapseFrames);
     CHECK(r.body.find("TIMELAPSE_TAKE_FRAME") != std::string::npos);
     CHECK_FALSE(r.proceed_label.empty());
     REQUIRE(r.alternatives.size() == 2);

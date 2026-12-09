@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." ja="プライムラインを押し出し中..."/>
   <translation tag="Extruding..." ja="押し出し中..."/>
   <translation tag="Extrusion too large for {}" ja="{} の押し出し量が大きすぎます"/>
+  <translation tag="Eyes" ja="目"/>
   <translation tag="FAILED" ja="失敗"/>
   <translation tag="FILAMENT" ja="フィラメント"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" ja="フィラメントとツールヘッド"/>
@@ -2477,6 +2478,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
   <translation tag="How fast filament is pushed back on eject" ja="取り出し時にフィラメントを押し戻す速度"/>
   <translation tag="How fast the head moves while changing tools" ja="ツール交換中のヘッドの移動速度"/>
+  <translation tag="How long after the screen sleeps the light goes off" ja="画面がスリープしてからライトが消えるまでの時間"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ja="長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください"/>
   <translation tag="How many labels to print" ja="印刷するラベル枚数"/>
   <translation tag="How much a load pushes through the nozzle" ja="ロード時にノズルから押し出す量"/>
@@ -2849,6 +2851,8 @@
   <translation tag="Lifting the nozzle clear of the print" ja="ノズルを印刷物から持ち上げています"/>
   <translation tag="Light" ja="ライト"/>
   <translation tag="Light Mode" ja="ライトモード"/>
+  <translation tag="Light Off Delay" ja="ライト消灯までの時間"/>
+  <translation tag="Light Off With Screen" ja="画面と連動してライトを消す"/>
   <translation tag="Light will switch when the current operation finishes" ja="現在の操作が完了したらライトを切り替えます"/>
   <translation tag="Lights that follow the printer&apos;s state" ja="プリンターの状態に応じて変わるライト"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." ja="プリンターが制御できるライト。HelixScreenが使うものはLED設定で選べます。"/>
@@ -6010,6 +6014,7 @@
   <translation tag="Turn off detection" ja="検出をオフにする"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ja="この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。"/>
   <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ja="画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>
   <translation tag="Turn the nozzle heater off first" ja="先にノズルヒーターをオフにしてください"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>
@@ -6018,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." ja="プリンターの電源を切り、10秒待ってから再び電源を入れてください。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
   <translation tag="Turn the screws, then probe again until the bed is level" ja="ネジを回し、ベッドが水平になるまで再測定"/>
+  <translation tag="Two Tools on One Toolhead" ja="1つのツールヘッドに2つのツール"/>
   <translation tag="Two belt paths" ja="2つのベルト経路"/>
   <translation tag="Two configuration sections define the same command." ja="2つの設定セクションが同じコマンドを定義しています。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ja="2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。"/>
@@ -6737,6 +6743,7 @@
   <translation tag="{} accelerometers" ja="加速度センサー {} 個"/>
   <translation tag="{} and {}" ja="{}と{}"/>
   <translation tag="{} and {} are both mapped here" ja="{} と {} の両方がここに割り当てられています"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." ja="{}と{}は同じツールヘッドで印刷することになります。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかは表示とは別のツールヘッドで印刷されてしまいます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。"/>
   <translation tag="{} at {:.1f} mm" ja="{}（{:.1f} mm）"/>
   <translation tag="{} auto-feed setting not applied" ja="{} の自動供給設定が適用されませんでした"/>
   <translation tag="{} available" ja="{} が利用可能"/>

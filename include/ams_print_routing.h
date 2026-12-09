@@ -119,6 +119,18 @@ class IPrintRouting {
     }
 
     /**
+     * @brief Can the pre-print send put a tool on the external spool?
+     *
+     * True when build_preprint_gcode() and check_preprint_remap() accept
+     * helix::ui::kExternalSpoolSlot as a tool's slot in the remap. A backend
+     * answering false loads tool n from its own lane whatever the remap says
+     * about the external spool. Default: false.
+     */
+    [[nodiscard]] virtual bool print_map_reaches_external_spool() const {
+        return false;
+    }
+
+    /**
      * @brief The user's standing per-print choices, for a print already running.
      *
      * A print some other client started (Mainsail, a slicer, Moonraker's job

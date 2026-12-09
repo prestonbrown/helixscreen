@@ -127,40 +127,160 @@ struct BandPlan {
 /// long as that share is at most half; past that they are strided with the shell. The mesh
 /// draws at 4 tube sides, so its triangles per segment are kTrisPerSegN4. A budget that
 /// holds every layer's exterior gets 1-layer bands: exterior features on every layer, which
-/// a fast GPU can afford and which still drops the infill. 0 budget (no planning rate at
-/// all) means no mesh, so the answer is the off value.
-inline BandPlan plan_bands(size_t shell_segments, size_t surface_segments,
-                           size_t budget_triangles) {
+/// a fast GPU can afford and which still drops the infill. `ribbon_segments` of the shell
+/// are outer walls built as flat wall ribbons (kTrisPerSegRibbon each, not kTrisPerSegN4),
+/// so the same budget holds them in thinner bands. 0 budget (no planning rate at all) means
+/// no mesh, so the answer is the off value.
+inline BandPlan plan_bands(size_t shell_segments, size_t surface_segments, size_t budget_triangles,
+                           size_t ribbon_segments = 0) {
     if (budget_triangles == 0) {
         return {1, false, false};
     }
     constexpr size_t kTris = GeometryBudgetManager::kTrisPerSegN4;
+    constexpr size_t kRibbonTris = GeometryBudgetManager::kTrisPerSegRibbon;
     auto layers_for = [](size_t triangles, size_t budget) {
         const size_t layers = (triangles + budget - 1) / budget; // ceil divide
         return static_cast<int>(layers < 1 ? 1 : layers);
     };
+    const size_t ribbons = ribbon_segments < shell_segments ? ribbon_segments : shell_segments;
+    const size_t shell_triangles = (shell_segments - ribbons) * kTris + ribbons * kRibbonTris;
     const size_t surface_triangles = surface_segments * kTris;
     if (surface_triangles * 2 <= budget_triangles) {
-        return {layers_for(shell_segments * kTris, budget_triangles - surface_triangles), true,
-                true};
+        return {layers_for(shell_triangles, budget_triangles - surface_triangles), true, true};
     }
-    return {layers_for((shell_segments + surface_segments) * kTris, budget_triangles), false, true};
+    return {layers_for(shell_triangles + surface_triangles, budget_triangles), false, true};
 }
 
-/// Deepest band a still image may use. Past this the steps read at fit zoom
-/// and the 2D view is the better picture.
-constexpr int kMaxStillBandLayers = 4;
+/// Tallest band a still image may use, in millimetres. The limit is a height
+/// rather than a layer count because the steps are what the eye reads at fit
+/// zoom, and their size in mm is the same whatever the layer height: 6 bands of
+/// 0.2 mm keep a tall lattice model readable, while 17 or more turn it into
+/// stacked blocks that the 2D view shows better.
+constexpr float kMaxStillBandHeightMm = 3.0f;
+/// Layer height a band limit assumes for a file that states none.
+constexpr float kFallbackLayerHeightMm = 0.2f;
+
+/// Deepest band, in layers, that stays within kMaxStillBandHeightMm at
+/// `layer_height_mm`. Never under 1: a 1-layer band is the exterior on every layer.
+inline int max_still_band_layers(float layer_height_mm) {
+    const float layer = layer_height_mm > 0.0f ? layer_height_mm : kFallbackLayerHeightMm;
+    // The epsilon keeps an exact fit whole when float division lands a hair under it.
+    const int layers = static_cast<int>(kMaxStillBandHeightMm / layer + 1e-3f);
+    return layers < 1 ? 1 : layers;
+}
+
+/// How far past kMaxStillBandHeightMm a still plan may reach and still be
+/// built at the limit. The plan counts every segment at its full triangle
+/// cost, but simplification merges some, so a build lands under its estimate
+/// (a 36 MB voronoi vase: 292k built against 324k planned). A plan within
+/// this share over the limit is clamped to it and the built count decides;
+/// one further over could not fit, so it goes to 2D without a build.
+constexpr int kStillEstimateSlackPercent = 25;
 
 /// Band plan for a still that the GPU triangle cap refused at full layer
-/// resolution: the same banding as the moving mesh, sized to the cap. A
-/// plan that is not exterior_only means no 3D still fits and the viewer stays 2D.
+/// resolution: the same banding as the moving mesh, sized to the cap, with
+/// bands no taller than kMaxStillBandHeightMm. The still draws its
+/// `ribbon_segments` outer walls as wall ribbons, which is what lets it keep
+/// thin bands, or none, where tubes would need deep ones. A plan that is not
+/// exterior_only means no 3D still fits and the viewer stays 2D.
 inline BandPlan plan_still_bands(size_t shell_segments, size_t surface_segments,
-                                 size_t max_triangles) {
-    const BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles);
-    if (p.band_layers > kMaxStillBandLayers) {
-        return {1, false, false};
+                                 size_t max_triangles, float layer_height_mm,
+                                 size_t ribbon_segments = 0) {
+    BandPlan p = plan_bands(shell_segments, surface_segments, max_triangles, ribbon_segments);
+    const int limit = max_still_band_layers(layer_height_mm);
+    if (p.band_layers > limit) {
+        if (p.band_layers * 100 > limit * (100 + kStillEstimateSlackPercent)) {
+            return {1, false, false};
+        }
+        p.band_layers = limit;
     }
     return p;
+}
+
+/// Deepest band at which a capped still keeps 4-sided tube walls. Tubes with
+/// the lit pass's per-layer band shading read closest to the full render, so
+/// they are worth the triangles while the bands stay this shallow; past it,
+/// wall ribbons buy thinner bands (or 3D at all) for the same cap.
+constexpr int kMaxTubeStillBandLayers = 2;
+
+/// A capped still's band plan and the wall shape it was costed for.
+struct StillPlan {
+    BandPlan bands;
+    bool wall_ribbons = false; ///< outer walls as wall ribbons (false = tubes)
+};
+
+/// Plan a capped still: tube walls when they fit at a band no deeper than
+/// kMaxTubeStillBandLayers, otherwise wall ribbons for its `ribbon_segments`
+/// outer walls, otherwise 2D (bands.exterior_only false).
+inline StillPlan plan_capped_still(size_t shell_segments, size_t surface_segments,
+                                   size_t max_triangles, float layer_height_mm,
+                                   size_t ribbon_segments) {
+    const BandPlan tubes =
+        plan_still_bands(shell_segments, surface_segments, max_triangles, layer_height_mm);
+    if (tubes.exterior_only && tubes.band_layers <= kMaxTubeStillBandLayers) {
+        return {tubes, false};
+    }
+    if (ribbon_segments == 0) {
+        return {tubes, false};
+    }
+    return {plan_still_bands(shell_segments, surface_segments, max_triangles, layer_height_mm,
+                             ribbon_segments),
+            true};
+}
+
+/// Band depth a capped build keeps once its real triangle count is known. The
+/// plans above are estimates from segment counts; the built count is the
+/// authority. Returns `band_layers` when the build fits `max_triangles` (0 =
+/// uncapped), a deeper band to rebuild at, scaled by the overshoot, or 0 when
+/// that band would pass kMaxStillBandHeightMm and the viewer should stay 2D.
+/// Skins do not shrink with depth, so the scaled band can still overshoot; the
+/// caller checks the rebuild with this same rule and takes 2D if it moves again.
+inline int band_layers_after_build(size_t built_triangles, size_t max_triangles, int band_layers,
+                                   float layer_height_mm) {
+    const int current = band_layers < 1 ? 1 : band_layers;
+    if (max_triangles == 0 || built_triangles <= max_triangles) {
+        return current;
+    }
+    // 64-bit: a 32-bit size_t overflows at a few million triangles times the depth.
+    const uint64_t scaled =
+        (static_cast<uint64_t>(built_triangles) * static_cast<uint64_t>(current) + max_triangles -
+         1) /
+        max_triangles;
+    const uint64_t deeper = scaled > static_cast<uint64_t>(current) ? scaled : current + 1;
+    if (deeper > static_cast<uint64_t>(max_still_band_layers(layer_height_mm))) {
+        return 0;
+    }
+    return static_cast<int>(deeper);
+}
+
+/// What a capped 3D build does once its real triangle count is known.
+enum class CapStep {
+    Fits,        ///< keep the build
+    DeeperBands, ///< a banded still over the cap: rebuild at `band_layers`
+    CoarserTier, ///< a full build over the cap: rebuild at the next coarser tier
+    TwoD,        ///< no 3D still fits: show the 2D view
+};
+struct CapCheck {
+    CapStep step;
+    int band_layers; ///< the band to rebuild at for DeeperBands, else unchanged
+};
+
+/// Check a built 3D model against the triangle cap (0 = uncapped). Only a
+/// banded still deepens its bands; a full build that came in over the cap
+/// steps to a coarser tier instead, so a fast GPU's model keeps its infill
+/// where a cheaper tier still fits.
+inline CapCheck check_build_against_cap(size_t built_triangles, size_t max_triangles,
+                                        bool banded_still, int band_layers, float layer_height_mm) {
+    if (max_triangles == 0 || built_triangles <= max_triangles) {
+        return {CapStep::Fits, band_layers};
+    }
+    if (!banded_still) {
+        return {CapStep::CoarserTier, band_layers};
+    }
+    const int deeper =
+        band_layers_after_build(built_triangles, max_triangles, band_layers, layer_height_mm);
+    return deeper > 0 ? CapCheck{CapStep::DeeperBands, deeper}
+                      : CapCheck{CapStep::TwoD, band_layers};
 }
 
 /// What the renderer does with its time-sliced job after a state change.

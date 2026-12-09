@@ -4,13 +4,15 @@
 // supplies the ISO week that scopes the findings that repeat weekly.
 
 import type { HealthPayload } from '../health'
+import type { ReleaseComparison } from '../release_sample'
+import { METRIC_NAMES } from '../release_verdict'
+import { fisherGreater } from '../stats'
 import { fingerprint, type FindingKind } from './fingerprint'
 import {
   CLUSTER_ALERT_DEVICES,
   CLUSTER_ISSUE_DEVICES,
   ERROR_ISSUE_DEVICES,
-  RELEASE_REGRESSION_CRASH_FREE_DROP,
-  RELEASE_REGRESSION_MIN_DEVICES,
+  RELEASE_COMPARE_ALPHA,
   UPDATE_FAILURE_ISSUE_DEVICES,
 } from './thresholds'
 
@@ -52,6 +54,12 @@ const isReleased = (released: ReleasedVersions, version: string): boolean => rel
 /** A version field that names no version: the client sends "" (or "unknown") when it has none to report. */
 const namesNoVersion = (version: string): boolean => version === '' || version === 'unknown'
 
+/** Every version the findings ask isReleased about: crash clusters, update failures and release comparisons. */
+export function versionsNamed(health: HealthPayload, groups: UpdateFailureGroup[], comparisons: readonly { version: string }[]): string[] {
+  const all = [...health.crash_clusters.map((c) => c.version), ...groups.flatMap((g) => [g.from, g.to]), ...comparisons.map((c) => c.version)]
+  return [...new Set(all.filter((v) => !namesNoVersion(v)))]
+}
+
 const NOT_A_RELEASE = ' (not a release)'
 const noTag = (version: string): string => `no v${version} tag`
 
@@ -60,9 +68,6 @@ interface Ranked {
   finding: Finding
   devices: number
 }
-
-/** Crash-free rates are fractions; compare at a precision where 0.97 - 0.95 equals 0.02. */
-const RATE_SCALE = 1e6
 
 const query = (params: Record<string, string>): string => {
   const q = new URLSearchParams(params).toString()
@@ -76,38 +81,67 @@ function actionsFor(alert: boolean, issue: boolean): Action[] {
 type CrashRow = HealthPayload['crash_clusters'][number]
 
 /**
- * One finding per (signal, fault, version). The payload splits a cluster by board, and
- * a device reports one board, so the per-board device counts are disjoint and sum
- * exactly. The aggregate is new only when no board saw it last week.
+ * Whether a crash seen on other versions this week is worse on `version`: its share of
+ * `version`'s devices against its pooled share of the other versions' devices, by Fisher's
+ * test. Versions without a device count in the payload cannot be pooled; with none left, a
+ * carried-over crash is never worse.
+ */
+function worseThanElsewhere(health: HealthPayload, version: string, devices: number, others: CrashRow[]): boolean {
+  const devicesOf = new Map(health.releases.map((r) => [r.version, r.cur.devices]))
+  const own = devicesOf.get(version) ?? 0
+  let elsewhere = 0
+  let pool = 0
+  for (const v of new Set(others.map((c) => c.version))) {
+    const n = devicesOf.get(v)
+    if (!n) continue
+    pool += n
+    elsewhere += others.filter((c) => c.version === v).reduce((s, c) => s + c.devices, 0)
+  }
+  if (own === 0 || pool === 0) return false
+  return fisherGreater(devices, own, elsewhere, pool) < RELEASE_COMPARE_ALPHA
+}
+
+/**
+ * One finding per (signal, fault, version, frame); a crash without a frame keys on the first
+ * three alone. The payload splits a cluster by board, and a device reports one board, so the
+ * per-board device counts are disjoint and sum exactly. A frame is an offset into one
+ * version's binary, so a crash is matched across versions by signal and fault only. A crash new to the week alerts at CLUSTER_ALERT_DEVICES. A crash other versions
+ * also show this week is carried over: a new release inherits it with a first week of zero,
+ * so it alerts and files only when its device share is significantly higher than elsewhere.
  */
 function crashFindings(health: HealthPayload, released: ReleasedVersions): Ranked[] {
   const groups = new Map<string, CrashRow[]>()
   for (const c of health.crash_clusters) {
-    const fp = fingerprint('crash_cluster', [c.signal, c.fault_code, c.version])
+    const fp = fingerprint('crash_cluster', [c.signal, c.fault_code, c.version, ...(c.frame ? [c.frame] : [])])
     groups.set(fp, [...(groups.get(fp) ?? []), c])
   }
   return [...groups].map(([fp, rows]) => {
-    const { signal, fault_code, version } = rows[0]
+    const { signal, fault_code, version, frame } = rows[0]
     const sum = (pick: (c: CrashRow) => number): number => rows.reduce((n, c) => n + pick(c), 0)
     const devices = sum((c) => c.devices)
     const prev = sum((c) => c.prev)
     const boards = [...new Set(rows.map((c) => c.board))].sort()
     const ours = isReleased(released, version)
+    const others = health.crash_clusters.filter((c) => c.signal === signal && c.fault_code === fault_code && c.version !== version)
+    const carried = others.length > 0
+    const stands = !carried || worseThanElsewhere(health, version, devices, others)
     return {
       devices,
       finding: {
         kind: 'crash_cluster',
         fingerprint: fp,
-        actions: ours ? actionsFor(devices >= CLUSTER_ALERT_DEVICES && prev === 0, devices >= CLUSTER_ISSUE_DEVICES) : ['report'],
-        title: `Crash ${signal} ${fault_code} in ${version}${ours ? '' : NOT_A_RELEASE}`,
+        actions: ours && stands ? actionsFor(devices >= CLUSTER_ALERT_DEVICES && prev === 0, devices >= CLUSTER_ISSUE_DEVICES) : ['report'],
+        title: `Crash ${signal} ${fault_code}${frame ? ` at ${frame}` : ''} in ${version}${ours ? '' : NOT_A_RELEASE}`,
         summary: {
           signal,
           fault_code,
+          ...(frame ? { frame } : {}),
           version,
           boards: boards.join(', '),
           crashes: sum((c) => c.cur),
           previous_crashes: prev,
           devices,
+          ...(carried ? { also_on: [...new Set(others.map((c) => c.version))].sort().join(', ') } : {}),
           ...(ours ? {} : { release: noTag(version) }),
         },
         dashboardPath: `/stability${query({ version, board: boards.join(',') })}`,
@@ -193,34 +227,39 @@ function updateFindings(groups: UpdateFailureGroup[], released: ReleasedVersions
   })
 }
 
-function releaseFindings(health: HealthPayload, week: string, released: ReleasedVersions): Ranked[] {
-  const out: Ranked[] = []
-  for (const r of health.releases) {
-    const cur = r.cur.crash_free
-    const prev = r.prev.crash_free
-    if (r.cur.devices < RELEASE_REGRESSION_MIN_DEVICES || cur === null || prev === null) continue
-    const drop = Math.round((prev - cur) * RATE_SCALE)
-    if (drop <= Math.round(RELEASE_REGRESSION_CRASH_FREE_DROP * RATE_SCALE)) continue
-    const ours = isReleased(released, r.version)
-    out.push({
-      devices: r.cur.devices,
-      finding: {
-        kind: 'release_regression',
-        fingerprint: fingerprint('release_regression', [r.version, week]),
-        actions: ours ? actionsFor(true, false) : ['report'],
-        title: `Crash-free rate of ${r.version} dropped${ours ? '' : NOT_A_RELEASE}`,
-        summary: {
-          version: r.version,
-          crash_free: cur,
-          previous_crash_free: prev,
-          devices: r.cur.devices,
-          ...(ours ? {} : { release: noTag(r.version) }),
+/**
+ * One finding per metric a release does worse on than the stable before it, read at the same
+ * age (release_sample.ts). A worse crash or hang metric alerts; any other is reported. The
+ * fingerprint names the version and metric, so a regression alerts once, not every day it lasts.
+ */
+function releaseFindings(comparisons: ReleaseComparison[], released: ReleasedVersions): Ranked[] {
+  return comparisons.flatMap((c) => {
+    const ours = isReleased(released, c.version)
+    return c.verdict.metrics
+      .filter((m) => m.call === 'worse')
+      .map((m): Ranked => ({
+        devices: c.a.session_devices,
+        finding: {
+          kind: 'release_regression',
+          fingerprint: fingerprint('release_regression', [c.version, m.metric]),
+          actions: ours ? actionsFor(m.severity === 'regression', false) : ['report'],
+          title: `${METRIC_NAMES[m.metric]} of ${c.version} is worse than ${c.baseline}${ours ? '' : NOT_A_RELEASE}`,
+          summary: {
+            version: c.version,
+            baseline: c.baseline,
+            age_days: c.age_days,
+            metric: METRIC_NAMES[m.metric],
+            value: m.a ?? 'n/a',
+            baseline_value: m.b ?? 'n/a',
+            ...(m.p !== undefined ? { p: Number(m.p.toPrecision(2)) } : {}),
+            devices: c.a.session_devices,
+            baseline_devices: c.b.session_devices,
+            ...(ours ? {} : { release: noTag(c.version) }),
+          },
+          dashboardPath: `/releases${query({ compare: `${c.version},${c.baseline}`, age: `${c.age_days}d` })}`,
         },
-        dashboardPath: `/releases${query({ version: r.version })}`,
-      },
-    })
-  }
-  return out
+      }))
+  })
 }
 
 /** The payload carries no date for a kind's latest day, so the week scopes the alert. */
@@ -251,12 +290,13 @@ export function findingsFromHealth(
   updateGroups: UpdateFailureGroup[],
   week: string,
   released: ReleasedVersions = null,
+  comparisons: ReleaseComparison[] = [],
 ): Finding[] {
   return [
     ...crashFindings(health, released),
     ...errorFindings(health),
     ...updateFindings(updateGroups, released),
-    ...releaseFindings(health, week, released),
+    ...releaseFindings(comparisons, released),
     ...dataHealthFindings(health, week),
   ]
     .sort((a, b) => rank(a.finding) - rank(b.finding) || b.devices - a.devices)

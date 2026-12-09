@@ -64,6 +64,10 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// Registers the XML callback a back control fires before its own, so the pop
+/// it causes counts as the user's (NavigationManager::mark_user_back()).
+void register_user_back_callback();
+
 /// Pop a specific overlay, decided in queue order. See NavigationManager::close_overlay().
 void close_overlay(lv_obj_t* overlay);
 

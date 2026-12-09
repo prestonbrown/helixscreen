@@ -134,6 +134,7 @@ src/application/ui_perf_report.cpp  # read only by ctl and the debug bundle, bot
 src/application/android_asset_extractor.cpp  # not in the v1 Core+AMS cut
 src/application/application.cpp  # not in the v1 Core+AMS cut
 src/application/asleep_status_wiring.cpp  # wires DisplayManager, which the firmware does not build
+src/application/chamber_light_sleep_wiring.cpp  # wires DisplayManager, which the firmware does not build
 src/application/application_sdl_shortcuts.cpp  # not in the v1 Core+AMS cut
 src/application/application_bootstrap.cpp  # Application members; application.cpp is excluded
 src/application/application_display.cpp  # Application members; application.cpp is excluded
@@ -268,6 +269,7 @@ src/rendering/geometry_budget_manager.cpp  # not in the v1 Core+AMS cut
 src/rendering/gl_entry_points.cpp  # not in the v1 Core+AMS cut
 src/rendering/gles2_loader.cpp  # not in the v1 Core+AMS cut
 src/rendering/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
+src/rendering/part_thumbnail.cpp  # generated test prints come from calibration overlays the firmware leaves out
 src/spoolman/spoolman_slot_saver.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/sound/alsa_sound_backend.cpp  # not in the v1 Core+AMS cut
 src/update/android_update_source.cpp  # Android only
@@ -311,10 +313,11 @@ src/diagnostics/screensaver_usage.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/screenshot.cpp  # not in the v1 Core+AMS cut
 src/sound/sdl_sound_backend.cpp  # not in the v1 Core+AMS cut
 src/sound/sound_synthesis.cpp  # not in the v1 Core+AMS cut
-src/update/install_provenance.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/update/install_provenance.cpp  # telemetry, the startup config relink and plugin self-heal, which read /etc service definitions the firmware has none of
 src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/diagnostics/usage_history.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
 src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
 src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
@@ -504,3 +507,4 @@ src/ui/calibration/touch_calibration_session.cpp  # GT911 needs no calibration: 
 src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
 src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)
 src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
+src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry

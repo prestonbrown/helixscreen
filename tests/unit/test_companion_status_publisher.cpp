@@ -156,7 +156,9 @@ TEST_CASE_METHOD(PublisherFixture,
     connect(p);
     REQUIRE_NOTHROW(p.evaluate(1000));
     REQUIRE(sent.size() == 1);
-    CHECK(sent.back()["phase_message"] == inputs.phase_message);
+    // Compared as a string: printing the json value would dump() it, and dump()
+    // throws on the incomplete character.
+    CHECK(sent.back()["phase_message"].get<std::string>() == inputs.phase_message);
 }
 
 TEST_CASE_METHOD(PublisherFixture, "companion status: a feature that is not Ready gets nothing",

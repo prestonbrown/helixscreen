@@ -397,3 +397,20 @@ TEST_CASE("an Auto mapping is judged against the lane its tool routes to",
         CHECK(r.has_block());
     }
 }
+
+TEST_CASE("a tool picked onto the external spool is judged against that spool",
+          "[preflight_validator][2295]") {
+    std::vector<GcodeToolInfo> tools = {{0, 0xED1C24, "PLA"}};
+    AvailableSlot ext{helix::ui::kExternalSpoolSlot, 0, 0xED1C24, "PLA", false, -1};
+    std::vector<AvailableSlot> slots = {{0, 0, 0x000000, "", true, -1, 0, 0, ""}, ext};
+    ToolMapping m{0,     helix::ui::kExternalSpoolSlot, 0, false,
+                  false, ToolMapping::MatchReason::AUTO};
+    auto r = PreflightValidator::validate(tools, slots, {m}, helix::FirmwareRouting::identity(),
+                                          false, false);
+    CHECK(r.checks[0].severity == Severity::Ok);
+
+    slots[1].is_empty = true;
+    r = PreflightValidator::validate(tools, slots, {m}, helix::FirmwareRouting::identity(), false,
+                                     false);
+    CHECK(r.checks[0].severity == Severity::EmptySlot);
+}

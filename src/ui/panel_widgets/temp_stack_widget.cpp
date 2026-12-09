@@ -369,16 +369,19 @@ void TempStackWidget::detach() {
 }
 
 void TempStackWidget::handle_nozzle_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Nozzle clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Nozzle, parent_screen_);
 }
 
 void TempStackWidget::handle_bed_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Bed clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, parent_screen_);
 }
 
 void TempStackWidget::handle_chamber_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Chamber clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Chamber, parent_screen_);
 }

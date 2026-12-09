@@ -17,6 +17,7 @@
 
 #include "banded_tuning.h"
 #include "json_fwd.h"
+#include "state/part_shape.h"
 #include "tuning_test_print.h"
 
 #include <cstddef>
@@ -133,6 +134,10 @@ struct TestPrintParams : tuning::MachineSetup {
 /// and heats itself), primes, prints, and ends through the end macro (or cools
 /// down itself); reports layers with SET_PRINT_STATS_INFO; never sets K.
 std::string generate_test_gcode(const TestPrintParams& p);
+
+/// The tower generate_test_gcode() prints, as boxes for its thumbnail: the
+/// walls to the top layer and the brim around their foot.
+std::vector<shape::Box> tower_shape(const TestPrintParams& p);
 
 using tuning::JobEnd;
 using tuning::machine_finish_lines;

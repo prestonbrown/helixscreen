@@ -30,7 +30,8 @@ enum class ChipSeverity { Ok, Warn, Block };
 /// The slot label a chip prints for @p slot: its 1-based position in its unit ("3") when
 /// @p all_slots spans one unit, otherwise "<unit>·<position>" ("2·1"), where <unit> is the
 /// 1-based position of (backend_index, unit_index) in the order the slots first appear in
-/// @p all_slots. Uses display_numbering.h's lane_number() and kUnitSeparator.
+/// @p all_slots. Uses display_numbering.h's lane_number() and kUnitSeparator. The external
+/// spool prints nothing (the chip marks it with its glyph) and counts as no unit.
 [[nodiscard]] std::string chip_slot_label(const AvailableSlot& slot,
                                           const std::vector<AvailableSlot>& all_slots);
 
@@ -43,7 +44,7 @@ enum class ChipSeverity { Ok, Warn, Block };
 /// The dropdown row naming @p slot, in agreement with its chip_slot_label(): "Lane 3" across one
 /// unit; "Turtle 2 · Lane 1" (the unit's own name) across several units of one backend; and
 /// "2 · Lane 1" (chip_unit_number()) across several backends, whose unit names repeat or are
-/// empty.
+/// empty. The external spool's row is FilamentMapper::slot_name().
 [[nodiscard]] std::string slot_row_label(const AvailableSlot& slot,
                                          const std::vector<AvailableSlot>& all_slots);
 

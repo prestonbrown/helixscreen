@@ -16,6 +16,7 @@
 #include "printer_excluded_objects_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -313,6 +314,7 @@ void PrintExcludeObjectManager::exclude_undo_timer_cb(lv_timer_t* timer) {
     // and surfacing an error toast.
     self->awaiting_confirmation_.insert(object_name);
     if (self->api_) {
+        helix::usage::count(helix::usage::Action::ExcludeObjectDuringPrint);
         self->api_->exclude_object(
             object_name,
             [object_name]() {

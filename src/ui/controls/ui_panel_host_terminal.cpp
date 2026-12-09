@@ -13,6 +13,7 @@
 #include "display_settings_manager.h"
 #include "lvgl.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -304,6 +305,7 @@ void HostTerminalPanel::start_session() {
         return;
     }
     session_ = std::move(session);
+    helix::usage::count(helix::usage::Action::HostTerminalSession);
     spdlog::info("[HostTerminal] Session started: {} as {} (pid {}, {}x{})", shell,
                  current_user_name(), session_->pid(), grid.cols, grid.rows);
     set_status("");

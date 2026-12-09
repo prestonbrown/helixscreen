@@ -7,6 +7,7 @@
 
 #include "gcode_camera.h"
 #include "gcode_color_palette.h"
+#include "gcode_draw_batch.h"
 #include "gcode_geometry_builder.h"
 #include "gcode_ghost_mode.h"
 #include "gcode_parser.h"
@@ -60,6 +61,13 @@ constexpr float kAmbientIntensity = 0.25f;
 constexpr float kLiftStrength = 0.12f;
 constexpr float kOuterWallRimStrength = 0.45f;
 constexpr float kOuterWallRimPower = 5.0f;
+
+/// The lit pass's fragment shader sources to try, in order. With highp in the
+/// fragment stage the first carries the per-layer band shading
+/// (HELIX_FS_HIGHP); the plain source follows it, so a driver that advertises
+/// highp but rejects that variant still gets a 3D preview, without the band
+/// shading.
+std::vector<std::string> lit_fragment_shader_sources(bool fragment_highp);
 
 // Still and incremental frames render into an FBO this many times the widget
 // size and come back down through a 2x2 box filter (read_frame); moving
@@ -383,6 +391,9 @@ class GCodeGLESRenderer {
     /// nicety), no job. Returns true when `out` holds the frame.
     bool render_moving(const ParsedGCodeFile& gcode, const GCodeCamera& camera, int widget_w,
                        int widget_h, RenderFrame& out);
+    /// Draws vertices [first, first + count) of the bound buffer as GL_TRIANGLES, split
+    /// and flushed per draw_batch_.
+    void draw_triangles(size_t first, size_t count);
     /// Draws layers [layer_start, layer_end] at `stride`, stopping once `max_triangles`
     /// have been submitted. Returns the next layer that was not drawn (layer_end + 1
     /// when finished).
@@ -538,6 +549,8 @@ class GCodeGLESRenderer {
 
     // ====== GPU crash fallback (issues #966 / #1084 / #1085) ======
     bool gpu_checked_ = false;       // GL_RENDERER denylist evaluated once per session
+    BoundedDrawBatch draw_batch_;    // Worker thread: draws split at kMaxDrawVertices, flushed by
+                                     // kFlushEveryVertices
     bool gpu_guard_armed_ = false;   // Crash-loop guard file written before first GPU draw
     bool gpu_guard_cleared_ = false; // Guard file removed after first successful frame
 
@@ -571,6 +584,9 @@ class GCodeGLESRenderer {
     int u_lift_strength_ = -1;
     int u_rim_strength_ = -1;
     int u_rim_power_ = -1;
+    int u_band_layer_tilt_ = -1;
+    int u_up_view_ = -1;
+    int u_layer_coord_ = -1;
     // Attribute locations
     int a_position_ = -1;
     int a_normal_ = -1;
@@ -726,6 +742,7 @@ class GCodeGLESRenderer {
         int solid_end_limit = -1; ///< an Extend never runs past the job's last drawn layer
         int slices = 0;
         float max_slice_ms = 0.0f;
+        size_t flushes_at_start = 0; ///< draw_batch_.flushes() when the job started
         std::chrono::steady_clock::time_point started;
     };
     RefineJob job_;

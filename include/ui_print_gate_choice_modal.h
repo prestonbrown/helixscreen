@@ -4,6 +4,7 @@
 #include "ui_modal.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace helix::ui {
@@ -27,6 +28,8 @@ class PrintGateChoiceModal : public Modal {
         std::function<void()> on_second;
         std::function<void()> on_proceed;
         std::function<void()> on_cancel;
+        /// Set when the dialog is a system alert from the fixed list.
+        std::optional<helix::alerts::Alert> alert;
     };
 
     explicit PrintGateChoiceModal(Config config) : config_(std::move(config)) {}

@@ -32,7 +32,6 @@ RegistryKey g_dryer_state_key{"dryer_state"};
 const char kDryerMeta[] = "helix.dryer";
 
 constexpr const char* kUnavailable = "helix.dryer is not available";
-constexpr size_t kMaxNativeObjectBytes = 64;
 constexpr double kMaxIntegerInput = 1e9;
 
 /// One registered dryer: the Lua functions its closures call. The closures hold their own
@@ -461,12 +460,9 @@ void release_entry(LuaRuntime& rt, DryerEntry& e) {
 int dryer_native(lua_State* L) {
     sd::IStandaloneDryerSink& sink = sink_of(L);
     const std::string object = lua_string_arg(L, 1, "helix.dryer.native: object");
-    bool printable = !object.empty() && object.size() <= kMaxNativeObjectBytes;
-    for (unsigned char c : object)
-        printable = printable && c >= 0x20 && c < 0x7f;
-    if (!printable)
+    if (!sd::is_valid_native_object(object))
         return luaL_error(L, "helix.dryer.native: object must be 1 to %d printable ASCII bytes",
-                          static_cast<int>(kMaxNativeObjectBytes));
+                          static_cast<int>(sd::kMaxNativeObjectBytes));
     lua_pushboolean(L, sink.handled_natively(object) ? 1 : 0);
     return 1;
 }

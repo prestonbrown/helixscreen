@@ -35,12 +35,23 @@ import {
   notApplicableFor,
   type QueryConfig,
   type FilterParams,
+  modalOpensQuery,
+  usageSplitQueries,
+  usageEraQuery,
+  USAGE_SPLITS,
+  type UsageSplit,
 } from "./queries";
 import { buildDeviceList, buildDevicePage, isDeviceId, type DeviceCountColumn } from "./devices";
 import { releaseRates } from "./health";
 import { fetchHealth } from "./health_source";
-import { loopDeps, queryConfigOf, runScheduledLoop } from "./loop/wiring";
-import { runLoop } from "./loop/run";
+import { loopDeps, queryConfigOf, refreshReleaseIndexScheduled, updateFirstSeenScheduled, runScheduledLoop } from "./loop/wiring";
+import { loadReleaseIndex } from "./release_index";
+import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
+import { loadState, loopHistory } from "./loop/state";
+import { fetchFrictionReport } from "./friction";
+import { eligibleRows, fetchFeatureReport, fetchTimeReport, splitReport, useRows } from "./usage";
+import { CompareRequestError, compareView } from "./release_sample";
+import { runLoop, type LoopMode } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
 import { reportKey, reportWeeks, REPORT_PREFIX, WEEK_PATTERN } from "./loop/report";
 import { num, rowsOf, str, type EventRecord } from "./schema";
@@ -314,12 +325,23 @@ async function captureCdnFleetDay(env: Env, date: string): Promise<FleetDaySnaps
 
 /**
  * The schedules in wrangler.toml [triggers]: scheduled() runs the CDN snapshot on CDN_CRON,
- * the daily loop on LOOP_CRON and the weekly loop on WEEKLY_LOOP_CRON. Workers cron numbers
+ * the daily loop on LOOP_CRON, the weekly loop on WEEKLY_LOOP_CRON, the release run on
+ * RELEASE_CRON and the issue sync on ISSUE_SYNC_CRON. Workers cron numbers
  * weekdays from 1 = Sunday, so a weekday is written by name.
  */
 export const CDN_CRON = "10 2 * * *";
 export const LOOP_CRON = "0 13 * * *";
-export const WEEKLY_LOOP_CRON = "30 13 * * MON";
+export const WEEKLY_LOOP_CRON = "0 14 * * MON";
+export const RELEASE_CRON = "0 14 * * *";
+export const ISSUE_SYNC_CRON = "30 14 * * MON";
+
+/** The feedback-loop run each cron starts; the CDN cron starts none. */
+const LOOP_MODES = new Map<string, LoopMode>([
+  [LOOP_CRON, "daily"],
+  [WEEKLY_LOOP_CRON, "weekly"],
+  [RELEASE_CRON, "release"],
+  [ISSUE_SYNC_CRON, "sync"],
+]);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -532,10 +554,23 @@ export default {
           }
           const sortedDates = [...newPerDay.keys()].sort();
           let cumulative = 0;
-          const cumulativeGrowth = sortedDates.map((date) => {
+          let growth = sortedDates.map((date) => {
             cumulative += newPerDay.get(date)!;
             return { date, total: cumulative };
           });
+          // Unfiltered, the first-seen register counts devices new to the fleet; the window's
+          // own first sessions count devices new to the window. The register has no
+          // platform, version, model or board, so a filtered view keeps the window count.
+          let growthBasis: { basis: "first_ever"; since: string } | { basis: "window" } = { basis: "window" };
+          if (Object.keys(filters).length === 0) {
+            const register = await loadFirstSeen(r2Store(env.TELEMETRY_BUCKET));
+            if (register) {
+              const today = new Date().toISOString().slice(0, 10);
+              const from = new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+              growth = cumulativeGrowth(register, from, today);
+              growthBasis = { basis: "first_ever", since: register.since };
+            }
+          }
 
           return json({
             active_devices: devicesData.data?.[0]?.active_devices ?? 0,
@@ -553,7 +588,8 @@ export default {
               date: r.date,
               devices: r.devices,
             })),
-            cumulative_devices: cumulativeGrowth,
+            cumulative_devices: growth,
+            cumulative_basis: growthBasis,
             // Fleet estimate from CDN update-manifest polls. Independent of the
             // opt-in telemetry above, so it sees installs `active_devices`
             // never will. Latest closed day is the headline; the series backs
@@ -1027,7 +1063,7 @@ export default {
         // GET /v1/dashboard/engagement
         if (url.pathname === "/v1/dashboard/engagement") {
           const queries = engagementQueries(days, filters);
-          const [panelTimeRes, panelVisitsRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes] =
+          const [panelTimeRes, sessionTrendRes, themeRes, localeRes, brightnessRes, darkLightRes, widgetPlacementRes, widgetInteractionRes, overlayVisitsRes, avgSessionRes, deltaEraRes] =
             await Promise.all(queries.map((q) => executeQuery(queryConfig, q)));
           const deltaEraDevices = deltaEraCount(deltaEraRes);
           const avgSession = avgSessionRes as { data: Array<{ avg_session_sec: number }> };
@@ -1038,7 +1074,6 @@ export default {
           };
 
           const panelTimeData = panelTimeRes as { data: Array<{ panel: string; total_time_sec: number }> };
-          const panelVisitsData = panelVisitsRes as { data: Array<{ panel: string; total_visits: number }> };
           const sessionTrendData = sessionTrendRes as { data: Array<{ date: string; avg_session_sec: number }> };
           const brightnessData = brightnessRes as { data: Array<{ p25: number; p50: number; p75: number }> };
           const brightnessRow = brightnessData.data?.[0] ?? { p25: 0, p50: 0, p75: 0 };
@@ -1068,10 +1103,6 @@ export default {
             panel_time: (panelTimeData.data ?? []).map((r) => ({
               panel: r.panel,
               total_time_sec: r.total_time_sec,
-            })),
-            panel_visits: (panelVisitsData.data ?? []).map((r) => ({
-              panel: r.panel,
-              total_visits: r.total_visits,
             })),
             session_duration_trend: (sessionTrendData.data ?? []).map((r) => ({
               date: r.date,
@@ -1201,7 +1232,7 @@ export default {
 
           const dedupedCrashes = deduplicateCrashes(crashListRes.data ?? []);
           const clusterRes = allResults[13] as {
-            data?: Array<{ sig: string; fault: string; ver: string; board: string; count: number; devices: number }>;
+            data?: Array<{ sig: string; fault: string; ver: string; board: string; frame?: string; count: number; devices: number }>;
           };
           const errorsByVerRes = allResults[14] as {
             data?: Array<{ category: string; code: string; version: string; count: number; devices: number }>;
@@ -1293,6 +1324,7 @@ export default {
                 fault_code: String(r.fault ?? ""),
                 version: String(r.ver ?? ""),
                 board: String(r.board ?? ""),
+                frame: String(r.frame ?? ""),
                 count: Number(r.count),
                 devices: Number(r.devices),
               }))
@@ -1490,36 +1522,72 @@ export default {
           });
         }
 
+        // GET /v1/dashboard/usage/features?split=platform|model: feature reach among the
+        // devices that could use each, against the period before; funnels; dialog opens
+        if (url.pathname === "/v1/dashboard/usage/features") {
+          const raw = url.searchParams.get("split");
+          if (raw !== null && !(raw in USAGE_SPLITS)) return json({ error: `split must be one of ${Object.keys(USAGE_SPLITS).join(", ")}` }, 400);
+          const split = (raw ?? undefined) as UsageSplit | undefined;
+          const [report, modalRes, splitRes] = await Promise.all([
+            fetchFeatureReport(queryConfig, days, filters),
+            executeQuery(queryConfig, modalOpensQuery(days, filters)),
+            split ? Promise.all(usageSplitQueries(days, filters, split).map((q) => executeQuery(queryConfig, q))) : null,
+          ]);
+          return json({
+            ...deltaEraFields("usage", report.eligible, filters),
+            ...report,
+            modal_opens: rowsOf<{ modal: string; opens: number; devices: number }>(modalRes).map((r) => ({ modal: String(r.modal), opens: num(r.opens), devices: num(r.devices) })),
+            split: split && splitRes ? { by: split, ...splitReport(useRows(splitRes[0]), eligibleRows(splitRes[1])) } : null,
+          });
+        }
+
+        // GET /v1/dashboard/usage/time: shares of reported time by screen, idle and unattributed
+        if (url.pathname === "/v1/dashboard/usage/time") {
+          const [time, deltaEraRes] = await Promise.all([
+            fetchTimeReport(queryConfig, days, filters),
+            executeQuery(queryConfig, usageEraQuery(days, filters)),
+          ]);
+          return json({ ...deltaEraFields("usage", deltaEraCount(deltaEraRes), filters), ...time });
+        }
+
+        // GET /v1/dashboard/friction: greyed-out controls tapped, taps on nothing, quick closes,
+        // setup wizard stops, first-layer cancels, system alert outcomes and camera streams.
+        // delta_era_devices counts the devices whose client reports taps.
+        if (url.pathname === "/v1/dashboard/friction") {
+          const report = await fetchFrictionReport(queryConfig, days, filters);
+          return json({
+            ...deltaEraFields("friction", report.touch_misses.tap_devices, filters),
+            not_applicable: notApplicableFor(["prints", "wizard"], filters),
+            ...report,
+          });
+        }
+
         // GET /v1/dashboard/ux
         if (url.pathname === "/v1/dashboard/ux") {
           const queries = uxInsightsQueries(days, filters);
-          const [panelTimeRes, panelVisitRes, settingsFreqRes, settingsDefaultsRes,
-                 totalDevicesRes, avgSessionRes, changeRateRes, deltaEraRes] =
+          const [panelVisitRes, settingsFreqRes, settingsDefaultsRes, totalDevicesRes, changeRateRes, deltaEraRes] =
             await Promise.all(queries.map((q) => executeQuery(queryConfig, q)));
           const deltaEraDevices = deltaEraCount(deltaEraRes);
 
-          const panelTime = panelTimeRes as { data: Array<{ panel: string; total_time_sec: number }> };
           const panelVisits = panelVisitRes as { data: Array<{ panel: string; total_visits: number; devices: number }> };
           const settingsFreq = settingsFreqRes as { data: Array<{ setting: string; change_count: number }> };
           const settingsDefaults = settingsDefaultsRes as { data: Array<{ setting: string; devices_changed: number }> };
           const totalDevices = totalDevicesRes as { data: Array<{ total_devices: number }> };
-          const avgSession = avgSessionRes as { data: Array<{ avg_session_sec: number }> };
           const changeRate = changeRateRes as { data: Array<{ total_changes: number; devices: number }> };
 
           const total = totalDevices.data?.[0]?.total_devices ?? 0;
           const cr = changeRate.data?.[0] ?? { total_changes: 0, devices: 0 };
-          const panels = panelTime.data ?? [];
-          const mostVisited = panels[0]?.panel ?? "";
-          const leastVisited = panels.length > 0 ? panels[panels.length - 1].panel : "";
+          // Most and least visited by visits; the time ranking answers a different question.
+          const byVisits = [...(panelVisits.data ?? [])].sort((a, b) => b.total_visits - a.total_visits);
+          const mostVisited = byVisits[0]?.panel ?? "";
+          const leastVisited = byVisits[byVisits.length - 1]?.panel ?? "";
 
           return json({
             ...deltaEraFields("ux", deltaEraDevices, filters),
-            avg_session_sec: deltaValue(deltaEraDevices, avgSession.data?.[0]?.avg_session_sec),
             most_visited_panel: mostVisited,
             least_visited_panel: leastVisited,
             settings_change_rate_per_device_per_week:
               cr.devices > 0 ? (cr.total_changes / cr.devices) * (7 / Math.max(days, 1)) : 0,
-            panel_time: (panelTime.data ?? []).map(r => ({ panel: r.panel, total_time_sec: r.total_time_sec })),
             panel_visits: (panelVisits.data ?? []).map(r => ({
               panel: r.panel, total_visits: r.total_visits, visits_per_device: r.devices > 0 ? r.total_visits / r.devices : 0,
             })),
@@ -1535,6 +1603,28 @@ export default {
         // GET /v1/dashboard/health
         if (url.pathname === "/v1/dashboard/health") {
           return json(await fetchHealth(queryConfig, new Date().toISOString().slice(0, 10), filters));
+        }
+
+        // GET /v1/dashboard/releases/index: the stored release index, or none yet
+        if (url.pathname === "/v1/dashboard/releases/index") {
+          return json({ index: await loadReleaseIndex(r2Store(env.TELEMETRY_BUCKET)) });
+        }
+
+        // GET /v1/dashboard/releases/compare?a=<version>&b=<version>&age=<days>: one release
+        // against another at the same age since release, from a snapshot when one exists
+        if (url.pathname === "/v1/dashboard/releases/compare") {
+          const q = url.searchParams;
+          try {
+            return json(await compareView(r2Store(env.TELEMETRY_BUCKET), queryConfig, { a: q.get("a"), b: q.get("b"), age: q.get("age") }, new Date()));
+          } catch (err) {
+            if (err instanceof CompareRequestError) return json({ error: err.message }, 400);
+            throw err;
+          }
+        }
+
+        // GET /v1/dashboard/ops: the alerts and release emails the loop has sent, newest first
+        if (url.pathname === "/v1/dashboard/ops") {
+          return json(loopHistory(await loadState(r2Store(env.TELEMETRY_BUCKET))));
         }
 
         // GET /v1/dashboard/reports
@@ -1581,7 +1671,7 @@ export default {
 
     // Runs the feedback loop with real reads. Nothing is sent, filed or written unless
     // dry=0 is explicit.
-    // POST /v1/admin/loop/run?mode=daily|weekly[&dry=0]
+    // POST /v1/admin/loop/run?mode=daily|weekly|sync|release[&dry=0]
     if (url.pathname === "/v1/admin/loop/run" && request.method === "POST") {
       const apiKey = request.headers.get("x-api-key") ?? "";
       if (!env.ADMIN_API_KEY || apiKey !== env.ADMIN_API_KEY) {
@@ -1589,8 +1679,8 @@ export default {
       }
 
       const mode = url.searchParams.get("mode");
-      if (mode !== "daily" && mode !== "weekly") {
-        return json({ error: "mode must be daily or weekly" }, 400);
+      if (mode !== "daily" && mode !== "weekly" && mode !== "sync" && mode !== "release") {
+        return json({ error: "mode must be daily, weekly, sync or release" }, 400);
       }
 
       const config = queryConfigOf(env);
@@ -1721,8 +1811,9 @@ export default {
   },
 
   /**
-   * Cron dispatch (see wrangler.toml [triggers]). The 13:00 UTC cron runs the feedback
-   * loop; every other one is the daily CDN fleet snapshot.
+   * Cron dispatch (see wrangler.toml [triggers]). The 13:00 UTC cron runs the daily loop,
+   * 14:00 the release run, and 14:00 on Mondays the weekly one, as its own invocation; the
+   * 02:10 one is the daily CDN fleet snapshot.
    *
    * The CDN snapshot snapshots the UTC day that just closed. Zone analytics retain
    * roughly 8 days, so a missed run is recoverable via POST /v1/admin/cdn-snapshot for
@@ -1736,8 +1827,8 @@ export default {
    * opposite: it logs its own failures and never rejects.
    */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (event.cron === LOOP_CRON || event.cron === WEEKLY_LOOP_CRON) {
-      const mode = event.cron === LOOP_CRON ? "daily" : "weekly";
+    const mode = LOOP_MODES.get(event.cron);
+    if (mode) {
       ctx.waitUntil(runScheduledLoop(env, new Date(event.scheduledTime), mode));
       return;
     }
@@ -1751,6 +1842,8 @@ export default {
         console.log(`${new Date().toISOString()} [caps] purge failed: ${e instanceof Error ? e.message : String(e)}`),
       ),
     );
+    ctx.waitUntil(refreshReleaseIndexScheduled(env, new Date(event.scheduledTime)));
+    ctx.waitUntil(updateFirstSeenScheduled(env, new Date(event.scheduledTime)));
     const date = previousUtcDay(new Date());
     ctx.waitUntil(captureCdnFleetDay(env, date));
   },

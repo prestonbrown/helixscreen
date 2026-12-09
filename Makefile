@@ -1498,6 +1498,15 @@ $(GIT_HASH_H): force-git-hash
 # written. OBJ_DIR follows the sanitizer variants, so this covers those too.
 $(OBJ_DIR)/core/helix_version.o: $(GIT_HASH_H)
 
+# Generated list of the static name="..." attributes in ui_xml, which tap
+# telemetry accepts as control names. Rewritten only when the list changes.
+XML_NAMES_INC := $(BUILD_DIR)/generated/xml_static_names.inc
+
+$(XML_NAMES_INC): $(shell find ui_xml -name '*.xml' 2>/dev/null) scripts/gen-xml-names.sh
+	$(Q)BUILD_DIR=$(BUILD_DIR) ./scripts/gen-xml-names.sh
+
+$(OBJ_DIR)/ui/ui_tap_audit.o: $(XML_NAMES_INC)
+
 # Refresh CONTRIBUTORS.txt from git history (respects .mailmap).
 # Unions primary authors (%aN) with Co-authored-by trailer names so pair- and
 # co-authored work is credited too. Run before release to pick up new
@@ -1627,7 +1636,7 @@ $(foreach f,$(filter $(TEST_DIR)/%,$(F)),$(eval print-compile-command/$(f).pcc: 
 # generated headers under $(BUILD_DIR)/generated. A syntax-only check of a tree
 # that was never built makes this and nothing else.
 .PHONY: compile-prereqs
-compile-prereqs: lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) $(PATCH_MARKER_STAMP) $(CONTRIBUTORS_H) $(GIT_HASH_H)
+compile-prereqs: lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) $(PATCH_MARKER_STAMP) $(CONTRIBUTORS_H) $(GIT_HASH_H) $(XML_NAMES_INC)
 
 # =============================================================================
 # Install target — stages binary + assets under $(DESTDIR)/opt/helixscreen/

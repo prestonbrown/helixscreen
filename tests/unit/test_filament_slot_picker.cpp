@@ -268,3 +268,32 @@ TEST_CASE_METHOD(SlotPickerFixture, "A translucent slot's row paints its swatch 
     CHECK(helix::ui::swatch_paint_translucent(clear));
     CHECK_FALSE(helix::ui::swatch_paint_translucent(opaque));
 }
+
+TEST_CASE_METHOD(SlotPickerFixture, "The material and reason columns start at one x on every row",
+                 "[slot_picker]") {
+    // Labels, materials and reasons of different widths on each row.
+    std::vector<AvailableSlot> s = slots(3);
+    s[0].material = "PLA";
+    s[1].material = "PETG-CF";
+    s[2].material = "ABS";
+    s[2].unit_display_name = "Turtle 2";
+    FilamentSlotPicker::Options options;
+    options.order = {0, 1, 2};
+    options.reasons = {"color differs, also T1", "", "material differs"};
+    show(s, options);
+    process_lvgl(10);
+
+    const auto x_of = [](int row, const char* name) {
+        lv_obj_t* r = find("filament_picker_row_" + std::to_string(row));
+        REQUIRE(r != nullptr);
+        lv_obj_t* obj = lv_obj_find_by_name(r, name);
+        REQUIRE(obj != nullptr);
+        lv_area_t a;
+        lv_obj_get_coords(obj, &a);
+        return a.x1;
+    };
+    for (int row = 1; row < 3; ++row) {
+        CHECK(x_of(row, "slot_material") == x_of(0, "slot_material"));
+        CHECK(x_of(row, "slot_reason") == x_of(0, "slot_reason"));
+    }
+}

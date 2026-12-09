@@ -29,9 +29,7 @@ class StagingFileAPI : public MoonrakerFileAPI {
                     FileListCallback on_success, ErrorCallback /*on_error*/) override {
         listed.push_back(root + ":" + path);
         std::vector<FileInfo> files;
-        for (const char* p :
-             {".helix_temp/modified_1p_a.gcode", "helix_staging/modified_2p_b.gcode",
-              "helix_print/full/c.gcode", "parts/d.gcode", "e.gcode"}) {
+        for (const std::string& p : tree) {
             FileInfo f;
             f.path = p;
             f.filename = p;
@@ -48,6 +46,9 @@ class StagingFileAPI : public MoonrakerFileAPI {
         }
     }
 
+    std::vector<std::string> tree = {".helix_temp/modified_1p_a.gcode",
+                                     "helix_staging/modified_2p_b.gcode", "parts/d.gcode",
+                                     "e.gcode"};
     std::vector<std::string> listed;
     std::vector<std::string> deleted;
 };
@@ -79,4 +80,22 @@ TEST_CASE("the startup sweep empties every staging directory and nothing else",
     std::sort(deleted.begin(), deleted.end());
     CHECK(deleted == std::vector<std::string>{"gcodes/.helix_temp/modified_1p_a.gcode",
                                               "gcodes/helix_staging/modified_2p_b.gcode"});
+}
+
+TEST_CASE("the startup sweep keeps every staged copy while a plugin print link is live",
+          "[print_completion][staging]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    StagingAPI api(client, state);
+    // Moonraker lists only links whose target exists; the hidden default and
+    // the installer's visible name both hold the plugin's links.
+    const std::string link =
+        GENERATE(std::string(".helix_print/full/parts/d.gcode"),
+                 std::string("helix_print/full/e.gcode"), std::string(".helix_print/legacy.gcode"));
+    api.staging->tree.push_back(link);
+
+    cleanup_stale_helix_temp_files(&api);
+
+    CHECK(api.staging->deleted.empty());
 }

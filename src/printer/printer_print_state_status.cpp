@@ -331,6 +331,9 @@ void PrinterPrintState::apply_pause_cause(const nlohmann::json& stats, bool fram
         print_exception_code_ = cause->code;
         print_exception_message_ = std::move(cause->message);
         print_exception_reason_ = std::move(cause->reason);
+        const nlohmann::json* raw = json_util::find_member(stats, "exception");
+        print_exception_json_ =
+            raw != nullptr && raw->is_object() && !raw->empty() ? raw->dump() : std::string();
         print_exception_runout_lane_ = cause->runout_lane;
     }
     if (lv_subject_get_int(&print_exception_) != print_exception_code_) {

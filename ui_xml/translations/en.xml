@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." en="Extruding prime line..."/>
   <translation tag="Extruding..." en="Extruding..."/>
   <translation tag="Extrusion too large for {}" en="Extrusion too large for {}"/>
+  <translation tag="Eyes" en="Eyes"/>
   <translation tag="FAILED" en="FAILED"/>
   <translation tag="FILAMENT" en="FILAMENT"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" en="FILAMENT &amp; TOOLHEAD"/>
@@ -2477,6 +2478,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" en="How far filament is pushed back into the box on eject (mm)"/>
   <translation tag="How fast filament is pushed back on eject" en="How fast filament is pushed back on eject"/>
   <translation tag="How fast the head moves while changing tools" en="How fast the head moves while changing tools"/>
+  <translation tag="How long after the screen sleeps the light goes off" en="How long after the screen sleeps the light goes off"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" en="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)"/>
   <translation tag="How many labels to print" en="How many labels to print"/>
   <translation tag="How much a load pushes through the nozzle" en="How much a load pushes through the nozzle"/>
@@ -2849,6 +2851,8 @@
   <translation tag="Lifting the nozzle clear of the print" en="Lifting the nozzle clear of the print"/>
   <translation tag="Light" en="Light"/>
   <translation tag="Light Mode" en="Light Mode"/>
+  <translation tag="Light Off Delay" en="Light Off Delay"/>
+  <translation tag="Light Off With Screen" en="Light Off With Screen"/>
   <translation tag="Light will switch when the current operation finishes" en="Light will switch when the current operation finishes"/>
   <translation tag="Lights that follow the printer&apos;s state" en="Lights that follow the printer&apos;s state"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." en="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings."/>
@@ -6010,6 +6014,7 @@
   <translation tag="Turn off detection" en="Turn off detection"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." en="Turn off flow calibration for this print, or use a larger nozzle."/>
   <translation tag="Turn on the lights your light buttons control" en="Turn on the lights your light buttons control"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." en="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" en="Turn the extruder heater off after a load or unload finishes"/>
   <translation tag="Turn the nozzle heater off first" en="Turn the nozzle heater off first"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." en="Turn the pairing code off on the printer&apos;s own screen."/>
@@ -6018,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." en="Turn the printer off, wait ten seconds, then turn it back on."/>
   <translation tag="Turn the printer&apos;s lights on or off" en="Turn the printer&apos;s lights on or off"/>
   <translation tag="Turn the screws, then probe again until the bed is level" en="Turn the screws, then probe again until the bed is level"/>
+  <translation tag="Two Tools on One Toolhead" en="Two Tools on One Toolhead"/>
   <translation tag="Two belt paths" en="Two belt paths"/>
   <translation tag="Two configuration sections define the same command." en="Two configuration sections define the same command."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." en="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin."/>
@@ -6737,6 +6743,7 @@
   <translation tag="{} accelerometers" en="{} accelerometers"/>
   <translation tag="{} and {}" en="{} and {}"/>
   <translation tag="{} and {} are both mapped here" en="{} and {} are both mapped here"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." en="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping."/>
   <translation tag="{} at {:.1f} mm" en="{} at {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" en="{} auto-feed setting not applied"/>
   <translation tag="{} available" en="{} available"/>

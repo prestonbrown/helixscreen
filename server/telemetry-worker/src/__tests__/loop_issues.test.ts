@@ -31,7 +31,7 @@ function finding(n: number, actions: Finding['actions'] = ['issue', 'report']): 
     dashboardPath: '/stability?version=1.0.1',
   }
 }
-const fresh = (): LoopState => ({ alerts: {}, issueComments: {} })
+const fresh = (): LoopState => ({ alerts: {}, issueComments: {}, releaseMails: {} })
 
 describe('issueBody', () => {
   it('starts with the marker and carries no 64-hex string', () => {
@@ -141,7 +141,7 @@ describe('syncIssues', () => {
     const t = new FakeTracker()
     const f = finding(1)
     t.seed(markerFor(f.fingerprint))
-    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 } }
+    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 }, releaseMails: {} }
     const out = await syncIssues([f], t, state, W2, URL, false)
     expect(out[0].action).toBe('commented')
     expect(t.callsOf('comment')).toHaveLength(1)
@@ -225,6 +225,16 @@ describe('syncIssues', () => {
     const writes = t.callsOf('comment').length + t.callsOf('create').length + t.labelWrites()
     expect(writes).toBe(ISSUE_WRITES_PER_RUN)
     expect(out.filter((o) => o.action === 'held')).toHaveLength(3)
+  })
+
+  it('a dry run charges the missing labels once, as the real run does', async () => {
+    const run = async (dry: boolean) => {
+      const t = new FakeTracker()
+      t.labelsToCreate = 3
+      return (await syncIssues(Array.from({ length: 3 }, (_, i) => finding(i)), t, fresh(), W1, URL, dry)).map((o) => o.action)
+    }
+    expect(await run(false)).toEqual(['created', 'created', 'created'])
+    expect(await run(true)).toEqual(['created', 'created', 'created'])
   })
 
   it('a dry run holds what the write cap would hold', async () => {

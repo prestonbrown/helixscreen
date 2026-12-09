@@ -102,6 +102,11 @@ class ConfigPluginMockClient : public MoonrakerClientMock {
     ConfigPluginMockClient() {
         set_simulation_speedup(1000.0);
     }
+    // The base destructor joins the mock's restart thread, and that thread calls
+    // this object's virtuals: stop it while this part of the object still exists.
+    ~ConfigPluginMockClient() override {
+        impl().shutdown();
+    }
 
     json config_reply;
     json edit_reply = {{"dry_run", false}, {"files", json::array()}, {"backups", json::array()}};

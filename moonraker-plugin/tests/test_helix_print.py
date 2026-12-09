@@ -1698,10 +1698,15 @@ class TestNamespacePersistence093:
 
     @pytest.mark.asyncio
     async def test_a_record_left_nested_by_a_string_key_is_rekeyed_and_cleaned(
-        self, component, temp_gcodes_dir, db
+        self, component, mock_server, temp_gcodes_dir, db
     ):
         """A temp dir without a leading dot let a string key store: split on
         its dots, the record sits nested under the first segment."""
+        # Built over the fixture's components, configured as that printer was
+        dotless = load_component(MockConfigHelper(mock_server, {
+            "temp_dir": "helix_temp", "symlink_dir": ".helix_print",
+            "cleanup_delay": 3600, "enabled": True,
+        }))
         gcodes = Path(temp_gcodes_dir)
         (gcodes / "helix_temp").mkdir()
         (gcodes / "helix_temp" / "modified_1_benchy.gcode").write_text("G28\n")
@@ -1713,9 +1718,9 @@ class TestNamespacePersistence093:
         }
         await db.insert_item(HELIX_NAMESPACE, "helix_temp/modified_1_benchy.gcode", record)
         assert "helix_temp/modified_1_benchy" in db.ns[HELIX_NAMESPACE]
-        await component.component_init()
+        await dotless.component_init()
 
-        await component._startup_cleanup()
+        await dotless._startup_cleanup()
 
         store = db.ns[HELIX_NAMESPACE]
         assert "helix_temp/modified_1_benchy" not in store
@@ -1734,3 +1739,258 @@ class TestNamespacePersistence093:
 
         assert db.ns[HELIX_NAMESPACE]["junk"] == "not a record"
         assert db.ns[HELIX_NAMESPACE]["nested"] == {"a": {"b": 1}}
+
+
+# ============================================================================
+# Dangling print links (#2298): Klipper stats every file under gcodes when a
+# print starts, so one link to a deleted copy fails every later print.
+# ============================================================================
+
+class TestDanglingPrintLinks:
+    @staticmethod
+    def _restart(mock_server: MockServer) -> HelixPrint:
+        """A second component over the same database and gcodes directory, as
+        Moonraker builds after a restart."""
+        server = MockServer()
+        server.components = mock_server.components
+        return load_component(MockConfigHelper(server, {
+            "temp_dir": ".helix_temp", "symlink_dir": ".helix_print",
+            "cleanup_delay": 3600, "enabled": True,
+        }))
+
+    @staticmethod
+    def _stage(gcodes: Path, name: str = "benchy") -> MockWebRequest:
+        (gcodes / f"{name}.gcode").write_text("G28\n")
+        (gcodes / ".helix_temp").mkdir(exist_ok=True)
+        (gcodes / ".helix_temp" / f"modified_1_{name}.gcode").write_text("G28\nG1\n")
+        return MockWebRequest({
+            "original_filename": f"{name}.gcode",
+            "temp_file_path": f".helix_temp/modified_1_{name}.gcode",
+            "modifications": ["remap"],
+        })
+
+    @pytest.mark.asyncio
+    async def test_a_print_that_spans_a_restart_still_removes_its_link(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        result = await mock_server.endpoints["/server/helix/print_modified"](
+            self._stage(gcodes))
+        link = result["print_filename"]
+
+        restarted = self._restart(mock_server)
+        await restarted.component_init()
+        await restarted._on_job_state_changed(
+            None, {"state": "printing", "filename": link},
+            {"state": "complete", "filename": link})
+
+        assert not (gcodes / link).is_symlink()
+        assert link not in restarted.active_prints
+        db = mock_server.components["database"]
+        record = db.namespaces[HELIX_NAMESPACE][".helix_temp/modified_1_benchy.gcode"]
+        assert record["status"] == "pending_cleanup"
+
+    @pytest.mark.asyncio
+    async def test_a_stored_record_outside_the_plugin_dirs_is_never_tracked(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        (gcodes / "parts").mkdir()
+        (gcodes / "parts" / "mine.gcode").write_text("G28\n")
+        (gcodes / ".helix_print" / "full").mkdir(parents=True)
+        (gcodes / ".helix_print" / "full" / "mine.gcode").symlink_to(
+            gcodes / "parts" / "mine.gcode")
+        (gcodes / "parts" / "link.gcode").symlink_to(gcodes / "parts" / "mine.gcode")
+        db = mock_server.components["database"]
+        for temp, link in ((".helix_temp/../parts/mine.gcode", ".helix_print/full/mine.gcode"),
+                           ("parts/mine.gcode", ".helix_print/full/mine.gcode"),
+                           (".helix_temp/a.gcode", "parts/link.gcode")):
+            await db.insert_item(HELIX_NAMESPACE, [temp], {
+                "original_filename": "mine.gcode", "temp_filename": temp,
+                "symlink_filename": link, "modifications": [], "status": "active",
+                "created_at": time.time()})
+
+        await helix_print_component.component_init()
+
+        assert helix_print_component.active_prints == {}
+
+    @pytest.mark.asyncio
+    async def test_a_dangling_link_is_swept_before_a_print_starts(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        stale = gcodes / ".helix_print" / "full" / "old" / "sleeve.gcode"
+        stale.parent.mkdir(parents=True)
+        stale.symlink_to(gcodes / ".helix_temp" / "modified_0_sleeve.gcode")
+
+        await mock_server.endpoints["/server/helix/print_modified"](self._stage(gcodes))
+
+        assert not stale.is_symlink()
+        assert not stale.parent.exists()
+        assert (gcodes / ".helix_print" / "full" / "benchy.gcode").is_symlink()
+
+    @pytest.mark.asyncio
+    async def test_a_deleted_copy_takes_its_link_along(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        await mock_server.endpoints["/server/helix/print_modified"](self._stage(gcodes, "a"))
+        await mock_server.endpoints["/server/helix/print_modified"](self._stage(gcodes, "b"))
+        (gcodes / ".helix_temp" / "modified_1_a.gcode").unlink()
+
+        handlers = mock_server.event_handlers["file_manager:filelist_changed"]
+        for handler in handlers:
+            await handler({"action": "delete_file",
+                           "item": {"root": "gcodes", "path": ".helix_temp/modified_1_a.gcode"}})
+
+        assert not (gcodes / ".helix_print" / "full" / "a.gcode").is_symlink()
+        assert (gcodes / ".helix_print" / "full" / "b.gcode").is_symlink()
+
+    @pytest.mark.asyncio
+    async def test_a_delete_outside_staging_sweeps_nothing(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        stale = gcodes / ".helix_print" / "full" / "sleeve.gcode"
+        stale.parent.mkdir(parents=True)
+        stale.symlink_to(gcodes / ".helix_temp" / "gone.gcode")
+
+        await helix_print_component._on_filelist_changed(
+            {"action": "delete_file", "item": {"root": "gcodes", "path": "parts/x.gcode"}})
+
+        assert stale.is_symlink()
+
+    @staticmethod
+    def _klipper_reports(mock_server: MockServer, filename: str, state: str) -> None:
+        mock_server.components["klippy_apis"].query_objects.return_value = {
+            "print_stats": {"filename": filename, "state": state}}
+
+    @pytest.mark.asyncio
+    async def test_a_print_that_ended_unseen_is_cleaned_up_when_klipper_is_ready(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        result = await mock_server.endpoints["/server/helix/print_modified"](
+            self._stage(gcodes))
+        link = result["print_filename"]
+        restarted = self._restart(mock_server)
+        await restarted.component_init()
+        self._klipper_reports(mock_server, link, "error")
+
+        await restarted._on_klippy_ready()
+
+        assert not (gcodes / link).is_symlink()
+        assert link not in restarted.active_prints
+        db = mock_server.components["database"]
+        record = db.namespaces[HELIX_NAMESPACE][".helix_temp/modified_1_benchy.gcode"]
+        assert record["status"] == "pending_cleanup"
+
+    @pytest.mark.asyncio
+    async def test_the_print_running_across_a_restart_is_kept_when_klipper_is_ready(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        result = await mock_server.endpoints["/server/helix/print_modified"](
+            self._stage(gcodes))
+        link = result["print_filename"]
+        restarted = self._restart(mock_server)
+        await restarted.component_init()
+        self._klipper_reports(mock_server, link, "paused")
+
+        await restarted._on_klippy_ready()
+
+        assert (gcodes / link).is_symlink()
+        assert link in restarted.active_prints
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("state, released", [("standby", True), ("printing", False)])
+    async def test_a_print_started_this_run_ends_with_a_klipper_restart(
+        self, helix_print_component, mock_server, temp_gcodes_dir, state, released
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        result = await mock_server.endpoints["/server/helix/print_modified"](
+            self._stage(gcodes))
+        link = result["print_filename"]
+        self._klipper_reports(mock_server, link, state)
+
+        await helix_print_component._on_klippy_ready()
+
+        assert (link in helix_print_component.active_prints) is not released
+        assert (gcodes / link).is_symlink() is not released
+
+    @pytest.mark.asyncio
+    async def test_an_old_link_no_print_owns_is_removed_when_klipper_is_ready(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        await helix_print_component.component_init()
+        copy = gcodes / ".helix_temp" / "modified_0_x.gcode"
+        copy.write_text("G28\n")
+        full = gcodes / ".helix_print" / "full"
+        full.mkdir(parents=True)
+        old = time.time() - 2 * 3600
+        links = {name: full / f"{name}.gcode" for name in ("stale", "young", "current")}
+        for name, link in links.items():
+            link.symlink_to(copy)
+            if name != "young":
+                os.utime(link, (old, old), follow_symlinks=False)
+        self._klipper_reports(mock_server, ".helix_print/full/current.gcode", "printing")
+
+        await helix_print_component._on_klippy_ready()
+
+        assert not links["stale"].is_symlink()
+        assert links["young"].is_symlink()
+        assert links["current"].is_symlink()
+        assert copy.exists()
+
+    @pytest.mark.asyncio
+    async def test_restore_tracks_only_the_record_its_link_points_at(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        (gcodes / ".helix_temp").mkdir()
+        for n in ("1", "2"):
+            (gcodes / ".helix_temp" / f"modified_{n}_b.gcode").write_text("G28\n")
+        (gcodes / ".helix_print" / "full").mkdir(parents=True)
+        (gcodes / ".helix_print" / "full" / "b.gcode").symlink_to(
+            gcodes / ".helix_temp" / "modified_2_b.gcode")
+        db = mock_server.components["database"]
+        for n in ("2", "1"):
+            temp = f".helix_temp/modified_{n}_b.gcode"
+            await db.insert_item(HELIX_NAMESPACE, [temp], {
+                "original_filename": "b.gcode", "temp_filename": temp,
+                "symlink_filename": ".helix_print/full/b.gcode", "modifications": [],
+                "status": "active", "created_at": time.time()})
+
+        await helix_print_component.component_init()
+
+        info = helix_print_component.active_prints[".helix_print/full/b.gcode"]
+        assert info.temp_filename == ".helix_temp/modified_2_b.gcode"
+
+    @pytest.mark.asyncio
+    async def test_startup_cleanup_deletes_nothing_outside_the_plugin_dirs(
+        self, helix_print_component, mock_server, temp_gcodes_dir
+    ):
+        gcodes = Path(temp_gcodes_dir)
+        (gcodes / "parts").mkdir()
+        precious = [gcodes / "parts" / "a.gcode", gcodes / "parts" / "b.gcode"]
+        for p in precious:
+            p.write_text("G28\n")
+        db = mock_server.components["database"]
+        for temp in (str(precious[0]), ".helix_temp/../parts/b.gcode"):
+            await db.insert_item(HELIX_NAMESPACE, [temp], {
+                "temp_filename": temp, "symlink_filename": ".helix_print/full/a.gcode",
+                "status": "pending_cleanup", "cleanup_scheduled_at": time.time() - 1,
+                "created_at": time.time()})
+        await helix_print_component.component_init()
+
+        await helix_print_component._startup_cleanup()
+
+        assert all(p.exists() for p in precious)

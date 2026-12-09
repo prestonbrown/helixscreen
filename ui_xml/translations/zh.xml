@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." zh="正在挤出引导线..."/>
   <translation tag="Extruding..." zh="正在挤出..."/>
   <translation tag="Extrusion too large for {}" zh="{} 挤出量过大"/>
+  <translation tag="Eyes" zh="眼睛"/>
   <translation tag="FAILED" zh="失败"/>
   <translation tag="FILAMENT" zh="耗材"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" zh="耗材与工具头"/>
@@ -2477,6 +2478,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="弹出时耗材被推回料盒的距离（mm）"/>
   <translation tag="How fast filament is pushed back on eject" zh="弹出时耗材被推回的速度"/>
   <translation tag="How fast the head moves while changing tools" zh="换工具时打印头的移动速度"/>
+  <translation tag="How long after the screen sleeps the light goes off" zh="屏幕休眠后多久关闭灯光"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" zh="按住多久才算长按（毫秒）。若编辑模式等误触发，请调大"/>
   <translation tag="How many labels to print" zh="打印多少张标签"/>
   <translation tag="How much a load pushes through the nozzle" zh="装载时从喷嘴挤出多少耗材"/>
@@ -2849,6 +2851,8 @@
   <translation tag="Lifting the nozzle clear of the print" zh="正在将喷嘴抬离打印件"/>
   <translation tag="Light" zh="浅色"/>
   <translation tag="Light Mode" zh="浅色模式"/>
+  <translation tag="Light Off Delay" zh="关灯延迟"/>
+  <translation tag="Light Off With Screen" zh="随屏幕关闭灯光"/>
   <translation tag="Light will switch when the current operation finishes" zh="灯光将在当前操作完成后切换"/>
   <translation tag="Lights that follow the printer&apos;s state" zh="跟随打印机状态变化的灯光"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." zh="打印机可控制的灯。在 LED 设置中选择 HelixScreen 使用哪些。"/>
@@ -6010,6 +6014,7 @@
   <translation tag="Turn off detection" zh="关闭检测"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." zh="请为本次打印关闭流量校准，或使用更大的喷嘴。"/>
   <translation tag="Turn on the lights your light buttons control" zh="开启灯光按钮所控制的灯光"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." zh="屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" zh="加载或卸载完成后关闭挤出机加热器"/>
   <translation tag="Turn the nozzle heater off first" zh="请先关闭喷嘴加热器"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." zh="请在打印机本身的屏幕上关闭配对码。"/>
@@ -6018,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." zh="关闭打印机，等待十秒，然后重新开机。"/>
   <translation tag="Turn the printer&apos;s lights on or off" zh="开启或关闭打印机灯光"/>
   <translation tag="Turn the screws, then probe again until the bed is level" zh="拧动螺丝，再次探测，直到热床调平"/>
+  <translation tag="Two Tools on One Toolhead" zh="两个工具使用同一个工具头"/>
   <translation tag="Two belt paths" zh="两条皮带路径"/>
   <translation tag="Two configuration sections define the same command." zh="两个配置段定义了同一个命令。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." zh="两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。"/>
@@ -6737,6 +6743,7 @@
   <translation tag="{} accelerometers" zh="{} 个加速度传感器"/>
   <translation tag="{} and {}" zh="{} 和 {}"/>
   <translation tag="{} and {} are both mapped here" zh="{} 和 {} 都映射到这里"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." zh="{}和{}将使用同一个工具头打印。此打印机为每个工具头只分配一个工具编号，因此其中一个会使用与显示不同的工具头打印。请在耗材映射中为其中一个选择其他工具头。"/>
   <translation tag="{} at {:.1f} mm" zh="{}（{:.1f} mm）"/>
   <translation tag="{} auto-feed setting not applied" zh="{} 自动送料设置未应用"/>
   <translation tag="{} available" zh="{} 可用"/>

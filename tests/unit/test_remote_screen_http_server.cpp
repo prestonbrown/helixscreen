@@ -13,6 +13,7 @@
 #include "remote_screen_control.h"
 #include "remote_screen_http_server.h"
 #include "remote_screen_server_sink.h"
+#include "system/usage_actions.h"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -918,4 +919,41 @@ TEST_CASE("viewer: the served page sends its frame's tag back", "[remote_screen]
     REQUIRE(r.status == 200);
     CHECK(r.body.find("\"If-None-Match\"") != std::string::npos);
     CHECK(r.body.find("r.status === 304") != std::string::npos);
+}
+
+TEST_CASE("http: a Web Setup page saved counts its feature action; a read or a refusal does not",
+          "[remote_screen][http][web_setup][feature_actions]") {
+    using helix::usage::Action;
+    auto store = std::make_shared<ScreenFrameStore>();
+    static constexpr const char* kToken = "0123456789abcdef0123456789abcdef";
+    ScreenServerHooks hooks;
+    hooks.request_full_redraw = [] {};
+    hooks.is_printing = [] { return false; };
+    hooks.pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{kToken},
+                                                   PairingStore::Persist{});
+    std::atomic<int> reply_status{200};
+    hooks.web_setup = [&](SetupRoute, const std::string&, const std::string&, const std::string&) {
+        return SetupReply(reply_status.load(), "{}");
+    };
+    ScreenHttpServer server(store, hooks);
+    ScreenServerConfig cfg;
+    cfg.bind_host = "127.0.0.1";
+    cfg.port = 0;
+    REQUIRE(server.start(cfg));
+
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}, {"X-Helix-Pair", kToken}};
+    const uint32_t before = helix::usage::pending(Action::WebSetupLayoutApplied);
+
+    REQUIRE(raw_http(server.port(), "GET", "/setup/api/layout", h).status == 200);
+    CHECK(helix::usage::pending(Action::WebSetupLayoutApplied) == before);
+
+    reply_status = 409;
+    REQUIRE(raw_http(server.port(), "POST", "/setup/api/layout", h, "{}").status == 409);
+    CHECK(helix::usage::pending(Action::WebSetupLayoutApplied) == before);
+
+    reply_status = 200;
+    REQUIRE(raw_http(server.port(), "POST", "/setup/api/layout", h, "{}").status == 200);
+    CHECK(helix::usage::pending(Action::WebSetupLayoutApplied) == before + 1);
+    server.stop();
 }

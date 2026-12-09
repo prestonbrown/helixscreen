@@ -7,7 +7,9 @@
 #include "json_fwd.h"
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
+#include "system/alert_outcomes.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
 #include "telemetry_manager_test_access.h"
 
 #include <chrono>
@@ -26,6 +28,9 @@
  */
 class TelemetryTestFixture {
   public:
+    /// The UTC day every test starts on: 2026-12-08.
+    static constexpr int64_t kFixtureDay = 20795;
+
     TelemetryTestFixture() {
         // Create unique temp directory per test run
         temp_dir_ = std::filesystem::temp_directory_path() /
@@ -59,6 +64,7 @@ class TelemetryTestFixture {
         // Frozen before init() so every window starts on the manual clock and
         // holds only the time a test steps, however slowly the test runs.
         TelemetryManagerTestAccess::freeze_clock(tm);
+        TelemetryManagerTestAccess::set_today(tm, kFixtureDay);
         tm.init(temp_dir_.string());
         tm.set_enabled(false);
         tm.clear_queue();
@@ -73,6 +79,8 @@ class TelemetryTestFixture {
 
         TelemetryManager::instance().shutdown();
         TelemetryManagerTestAccess::unfreeze_clock(TelemetryManager::instance());
+        TelemetryManagerTestAccess::set_today(TelemetryManager::instance(), std::nullopt);
+        TelemetryManagerTestAccess::set_wall_time(TelemetryManager::instance(), std::nullopt);
 
         // Clean up temp directory - best effort
         std::error_code ec;
@@ -140,6 +148,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     outcome_detail.progress_pct = 42;
     outcome_detail.cancel_origin = "in_app";
     outcome_detail.failure_class = "none";
+    outcome_detail.cancelled_first_layer = 1;
     tm.record_print_outcome("cancelled", 600, 5, 300.0f, "PLA", 200, 60, outcome_detail);
     collect();
     TelemetryManager::UpdateFailureDetail update_detail;
@@ -171,7 +180,24 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     TelemetryManagerTestAccess::advance_clock(tm, 90s);
     tm.notify_panel_changed("controls");
     tm.notify_overlay_opened("fan_control_overlay");
+    tm.notify_top_overlay_changed("fan_control_overlay");
     tm.notify_widget_interaction("temperature");
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", true);
+    tm.notify_tap();
+    tm.notify_disabled_tap("back_button");
+    tm.notify_touch_miss("medium:auto:8-24");
+    helix::camera_telemetry::Summary camera;
+    camera.fps_bucket = 2;
+    tm.notify_camera_session("ustreamer", camera);
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Shown);
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Acted);
+    tm.notify_overlay_closed("fan_control_overlay", true);
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    TelemetryManagerTestAccess::advance_clock(tm, 10s);
+    tm.notify_screen_idle(true);
+    TelemetryManagerTestAccess::advance_clock(tm, 5s);
+    tm.notify_screen_idle(false);
     tm.record_panel_usage();
     collect();
 
@@ -219,6 +245,13 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     collect();
     tm.record_calibration_outcome("input_shaper", helix::telemetry::CalibrationOutcome::Failed,
                                   helix::telemetry::FailureClass::Accelerometer, 400);
+    collect();
+    TelemetryManagerTestAccess::set_wall_time(tm, 1000);
+    tm.notify_wizard_step("wifi", 4);
+    TelemetryManagerTestAccess::set_wall_time(tm, 1240);
+    TelemetryManagerTestAccess::advance_clock(tm, 240s);
+    tm.notify_wizard_finished();
+    TelemetryManagerTestAccess::set_wall_time(tm, std::nullopt);
     collect();
     // error_encountered's richest shape: a hang adds the screen, the renderer
     // and what its main thread was waiting on.

@@ -18,6 +18,8 @@
 #include "dryer_request.h"
 #include "error_wording.h"
 #include "fault_path_position.h"
+#include "filament_slot_override.h"
+#include "filament_slot_override_store.h"
 #include "filament_variants.h"
 #include "gcode_help.h"
 #include "gcode_response_lines.h"
@@ -4243,17 +4245,20 @@ bool AmsBackendAfc::apply_gcode_help_response(const nlohmann::json& response) {
     // under the bare name.
     const bool has_spool_temp = gcode_help_lists(response, "AFC_SET_SPOOL_TEMP").value_or(false);
     const bool has_filament_info = gcode_help_lists(response, "SET_FILAMENT_INFO").value_or(false);
+    const bool has_filament_id = gcode_help_lists(response, "SET_FILAMENT_ID").value_or(false);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         has_toolhead_calibration_ = *has_toolhead_cal;
         has_spool_temp_command_ = has_spool_temp;
         has_filament_info_command_ = has_filament_info;
+        has_filament_id_command_ = has_filament_id;
     }
     spdlog::debug("[AMS AFC] AFC_TOOLHEAD_CALIBRATION {}, AFC_SET_SPOOL_TEMP {}, "
-                  "SET_FILAMENT_INFO {}",
+                  "SET_FILAMENT_INFO {}, SET_FILAMENT_ID {}",
                   *has_toolhead_cal ? "available" : "not registered",
                   has_spool_temp ? "available" : "not registered",
-                  has_filament_info ? "available" : "not registered");
+                  has_filament_info ? "available" : "not registered",
+                  has_filament_id ? "available" : "not registered");
     return true;
 }
 
@@ -6382,6 +6387,15 @@ std::string set_weight_command(const std::string& lane_name, float remaining_wei
                        set_weight_grams(remaining_weight_g));
 }
 
+/// The OrcaSlicer filament preset id AFC's lane carries for @p info: the linked
+/// spool's own id, else the catalog product's. A family's Generic preset is a
+/// material claim the lane's own type already makes, so it is empty here.
+std::string afc_filament_id(const SlotInfo& info) {
+    const auto orca = helix::ams::orca_filament_id_for(
+        helix::ams::user_override_from_slot_info(info, info.material, nullptr));
+    return orca.generic ? std::string() : orca.id;
+}
+
 /// AFC_SET_SPOOL_TEMP for an edit that changed a stated temperature, or for any
 /// edit when @p resend (AFC has just wiped the lane's), naming only the
 /// temperatures the edit states; nullopt when there is nothing to send.
@@ -6591,6 +6605,24 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
                                           quoted(info.brand),
                                           quoted(info.firmware_filament_name())));
+            }
+
+            // The Orca filament id, where AFC has a lane field for it. Only an
+            // id the edit changed goes out, or one AFC just wiped (a spool fetch
+            // rewrites the lane, an unlink runs clear_values()). An empty id
+            // clears the field.
+            if (has_filament_id_command_) {
+                const std::string filament_id = afc_filament_id(info);
+                const bool wiped = fetch_spool || unlinking;
+                if (filament_id != afc_filament_id(before) || (wiped && !filament_id.empty())) {
+                    if (filament_id.empty() || IMoonrakerAPI::is_safe_gcode_param(filament_id)) {
+                        execute_gcode(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}",
+                                                  lane_name, filament_id));
+                    } else {
+                        spdlog::warn("[AMS AFC] Skipping SET_FILAMENT_ID - unsafe id: {}",
+                                     filament_id);
+                    }
+                }
             }
 
             // Tool mapping (lane → tool number) via SET_MAP.

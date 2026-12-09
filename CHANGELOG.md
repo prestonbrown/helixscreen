@@ -5,6 +5,45 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.8] - 2026-12-09
+
+The eighth alpha of the 1.2 line, published to the dev channel only. It brings standalone filament dryers, the Eyes screensaver, a First-Layer Coach, a coarser 3D preview instead of the 2D fallback on slow GPUs, the 3D preview back on Mali boards that use the panfrost driver, and an external-spool option for the K2 Plus on the community firmware, along with the fixes headed for stable 1.1.3. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+- **Standalone filament dryers** - dryers that are not part of a filament system now appear in HelixScreen. The Flashforge VDS is read natively from Klipper, plugins can add their own dryers through the new `helix.dryer` API, and the Dryer widget and the box list show every dryer with its zones. The box screen starts, stops and keeps a dryer dry, words offline states and faults, and refuses targets above the dryer's own limits, with a host ceiling of 120 °C and 48 hours. When the filament system has no box of its own, the Filament panel offers the standalone dryers instead.
+- **Eyes screensaver** - a pair of cartoon eyes that dart, blink and change style, in 24 styles with short animated beats. The mood follows the print, and a small clock sits in a corner and moves at each style change.
+- **First-Layer Coach** (#1840) - a guided screen that asks what the first layer looks like, prints a strip map with back-off, walks you through judging the strips, refines the offset and saves it.
+- **Coarser 3D preview instead of 2D on slow GPUs** - when a G-code file has too many triangles for the GPU to draw in time, the preview now builds a lighter 3D model rather than falling back to the 2D view. It draws every few layers as a band, up to 3 mm deep, and on files that need it draws outer walls as flat ribbons that cost far fewer triangles than tubes. Bands are shaded per printed layer so they still look like layers.
+- **External spool on the K2 Plus community firmware** (#2295) - on Jacobean's community firmware, a print running from the engaged external spool is mapped onto it on a normal start, a reprint and a restart from the beginning. Filament Mapping also offers the external spool for any tool of a multi-tool print, reads what the firmware reports in the holder, and names it in warnings. Stock CFS firmware behaves as before.
+- **Pause causes in Printer Events** (#2256) - when the firmware says why a print paused, Printer Events records the cause and words it.
+- **Chamber light follows the screen's sleep** (#2255) - an option, off by default, turns the chamber light off when the screen sleeps on an idle printer and back on when it wakes.
+- **Max volumetric flow per material** (#2178) - purges and the prime line stay within the material's max volumetric flow, read from the lane's catalog product and the printer's filament diameter.
+- **Thumbnails for calibration prints and thumbnail-less files** (#2172) - generated test prints embed Orca-style isometric thumbnails, and files without a thumbnail get a shaded isometric one.
+- **Orca filament ID for AFC** (#2171) - HelixScreen sends the Orca filament ID to a lane when AFC supports SET_FILAMENT_ID.
+- **Chamber temperature in the product editor** (#2277) - the filament product edit modal takes a chamber temperature.
+
+### Fixed
+
+**3D preview**
+
+- **3D preview back on panfrost Mali boards** (#966) - boards such as the Orange Pi 4 (RK3399) and BTT CB1 that use Mesa's panfrost driver were refused the 3D preview after driver crashes. The crash was Mesa before 25.0 failing to allocate a draw's buffer. Draws are now split so no single allocation is large, and the GPU is flushed between layers, so these boards draw 3D again.
+- **Filament colors in the preview** - the 3D lighting no longer tints a saturated filament toward its opposite hue, and on GPUs with low-precision shaders walls no longer all glow at their edges. The 2D view keeps the filament's hue the same way.
+- **Spiral vase files** - a spiral vase that climbs only a tiny amount per move now splits into its layers.
+
+**Printing, filament and setup**
+
+- **.3mf plate colors on slow reads** - when a .3mf file's summary arrived after its detail view had already opened, the view never got the plate's colors and tools. It does now.
+- **Belt Tension keeps the E-Stop** (#2243) - a resonance sweep counts as motion in flight, so Back keeps the E-Stop available.
+- **Home layout and open dialogs** (#2232) - a late layout update no longer closes a dialog that is open on the home screen.
+- **Slot picker columns line up** - the material and reason columns in the Filament Mapping slot picker align across rows.
+- **Plugins read print history** (#2289) - plugins can read Moonraker's print history without write permission; deleting a job or resetting totals still needs it.
+- **A second HelixScreen copy leaves the printer alone** - a copy run beside the printer's installed HelixScreen, such as a test build, no longer links its settings into the printer's config, writes the shared settings backups, or points Moonraker's plugin at itself.
+
+### Changed
+
+- **Telemetry** - telemetry, when you have turned it on, now also counts screen time, feature use, dialogs closed within a few seconds, taps on greyed-out controls, how system alerts are answered, camera stream health and setup wizard progress. Session reports name the board, SoC and GPU driver. Every field is a count or a value from a fixed list: no text, file names, printer names or network details. The privacy policy and docs/user/TELEMETRY.md list every field.
+
 ## [1.2.0-alpha.7] - 2026-12-07
 
 The seventh alpha of the 1.2 line, published to the dev channel only. It brings an E-Stop on the lock screen that fires only on a hold, colors for printed toolheads, staggered spool rows for tool changers, a shared screen for calibration routines and a UI scale that lays out the whole screen, along with the fixes headed for stable 1.1.3. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11356,6 +11395,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.7...v1.2.0-alpha.8
 [1.2.0-alpha.7]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.6...v1.2.0-alpha.7
 [1.2.0-alpha.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.5...v1.2.0-alpha.6
 [1.2.0-alpha.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.4...v1.2.0-alpha.5

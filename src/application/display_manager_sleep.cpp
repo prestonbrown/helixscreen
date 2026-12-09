@@ -13,6 +13,8 @@
  * @threading Main thread only
  */
 
+#include "ui_tap_audit.h"
+
 #include "config.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
@@ -161,6 +163,7 @@ void DisplayManager::sleep_aware_read_cb(lv_indev_t* indev, lv_indev_data_t* dat
 
     // After the wake handling, so a suppressed press can never cost a wake request.
     dm->m_scroll_guard.filter(data->state, data->point, lv_tick_get());
+    helix::tap_audit::on_pointer_sample(indev, data->state == LV_INDEV_STATE_PRESSED, data->point);
 }
 
 void DisplayManager::install_sleep_aware_input_wrapper() {

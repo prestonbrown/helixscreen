@@ -1830,6 +1830,7 @@
   <translation tag="Extruding prime line..." tr="İlk filament çizgisi basılıyor..."/>
   <translation tag="Extruding..." tr="Filament sürülüyor..."/>
   <translation tag="Extrusion too large for {}" tr="{} için ekstrüzyon miktarı çok fazla"/>
+  <translation tag="Eyes" tr="Gözler"/>
   <translation tag="FAILED" tr="BAŞARISIZ"/>
   <translation tag="FILAMENT" tr="FİLAMENT"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" tr="FİLAMENT VE BASKI KAFASI"/>
@@ -2477,6 +2478,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" tr="Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"/>
   <translation tag="How fast filament is pushed back on eject" tr="Çıkarma sırasında filamentin geri itilme hızı"/>
   <translation tag="How fast the head moves while changing tools" tr="Kafa değişimi sırasında hareket hızı"/>
+  <translation tag="How long after the screen sleeps the light goes off" tr="Ekran uykuya geçtikten ne kadar sonra ışığın kapanacağı"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" tr="Basmanın uzun basış sayılması için gereken süre (ms). Yanlışlıkla tetikleniyorsa artırın."/>
   <translation tag="How many labels to print" tr="Yazdırılacak etiket sayısı"/>
   <translation tag="How much a load pushes through the nozzle" tr="Yükleme sırasında nozuldan sürülen filament miktarı"/>
@@ -2849,6 +2851,8 @@
   <translation tag="Lifting the nozzle clear of the print" tr="Nozul baskıdan uzaklaştırılarak kaldırılıyor"/>
   <translation tag="Light" tr="Açık"/>
   <translation tag="Light Mode" tr="Aydınlık Mod"/>
+  <translation tag="Light Off Delay" tr="Işık Kapanma Gecikmesi"/>
+  <translation tag="Light Off With Screen" tr="Işığı Ekranla Birlikte Kapat"/>
   <translation tag="Light will switch when the current operation finishes" tr="Mevcut işlem bitince ışık değişecek"/>
   <translation tag="Lights that follow the printer&apos;s state" tr="Yazıcının durumuna göre değişen ışıklar"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." tr="Yazıcının kontrol edebildiği ışıklardır. HelixScreen’in kullanacaklarını LED ayarlarından seçin."/>
@@ -6010,6 +6014,7 @@
   <translation tag="Turn off detection" tr="Algılamayı kapat"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." tr="Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."/>
   <translation tag="Turn on the lights your light buttons control" tr="Işık düğmelerinin kontrol ettiği ışıkları açın"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." tr="Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" tr="Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"/>
   <translation tag="Turn the nozzle heater off first" tr="Önce nozul ısıtıcısını kapat"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." tr="Eşleştirme kodunu yazıcının kendi ekranından kapatın."/>
@@ -6018,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." tr="Yazıcıyı kapatın, on saniye bekleyin ve yeniden açın."/>
   <translation tag="Turn the printer&apos;s lights on or off" tr="Yazıcının ışıklarını aç veya kapat"/>
   <translation tag="Turn the screws, then probe again until the bed is level" tr="Vidaları çevirin, ardından tabla düz olana kadar yeniden ölçün"/>
+  <translation tag="Two Tools on One Toolhead" tr="Bir Baskı Kafasında İki Kafa Numarası"/>
   <translation tag="Two belt paths" tr="İki kayış güzergâhı"/>
   <translation tag="Two configuration sections define the same command." tr="İki yapılandırma bölümü aynı komutu tanımlıyor."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." tr="İki özellik aynı pini kullanıyor veya pin Klipper&apos;ın kabul etmediği biçimde yazılmış. Klipper mesajında ilgili pin belirtilir."/>
@@ -6737,6 +6743,7 @@
   <translation tag="{} accelerometers" tr="{} ivmeölçer"/>
   <translation tag="{} and {}" tr="{} ve {}"/>
   <translation tag="{} and {} are both mapped here" tr="{} ve {} burada aynı yere eşleştirilmiş"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." tr="{} ve {} aynı baskı kafasından basılırdı. Bu yazıcı her baskı kafasına tek bir kafa numarası verir; bu yüzden biri gösterilenden farklı bir baskı kafasından basardı. Filament Eşleştirmesi&apos;nde ikisinden biri için farklı bir baskı kafası seçin."/>
   <translation tag="{} at {:.1f} mm" tr="{} konumunda {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" tr="{} otomatik besleme ayarı uygulanmadı"/>
   <translation tag="{} available" tr="{} kullanılabilir"/>

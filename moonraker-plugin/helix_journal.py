@@ -64,6 +64,10 @@ KINDS = (
 # A pause is put down to an event this recent before it
 PAUSE_CAUSE_WINDOW_S = 10.0
 
+# print_stats key a firmware publishes its structured pause cause under
+# (Snapmaker U1: {id, index, code, message, level}); the app words it.
+PAUSE_DESCRIPTOR_FIELD = "exception"
+
 RUNOUT_SENSOR_PREFIXES = ("filament_switch_sensor ", "filament_motion_sensor ")
 
 
@@ -126,8 +130,19 @@ def classify_error(line: str) -> str:
     return "other"
 
 
+def pause_descriptor(print_stats: Any) -> Optional[Dict[str, Any]]:
+    """The structured pause cause a print_stats frame carries, or None when
+    the firmware publishes none or the descriptor is empty."""
+    if not isinstance(print_stats, dict):
+        return None
+    descriptor = print_stats.get(PAUSE_DESCRIPTOR_FIELD)
+    return dict(descriptor) if isinstance(descriptor, dict) and descriptor else None
+
+
 def pause_cause(
-    entries: List[Dict[str, Any]], commands: List[Tuple[float, str]], now: float
+    entries: List[Dict[str, Any]],
+    commands: List[Tuple[float, str]],
+    now: float,
 ) -> str:
     """Why a print paused at `now`: "runout" or "error" when the journal
     recorded one within PAUSE_CAUSE_WINDOW_S, "command" when a client sent a
@@ -262,6 +277,7 @@ class JournalStore:
         job: Optional[Dict[str, Any]] = None,
         cls: Optional[str] = None,
         detail: Optional[str] = None,
+        extra: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Dict[str, Any], List[int]]:
         """Add an entry; (it, evicted ids). A repeated `!!` line returns the
         entry it counts on, with nothing evicted."""
@@ -279,6 +295,8 @@ class JournalStore:
             "detail": detail,
             "job": dict(job) if job else None,
         }
+        if extra:
+            entry.update(extra)
         self.next_id += 1
         self.entries.append(entry)
         return entry, self.prune(now)
@@ -398,8 +416,10 @@ class HelixJournal:
         cls: Optional[str] = None,
         detail: Optional[str] = None,
         job: Optional[Dict[str, Any]] = None,
+        extra: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Append an entry when the feature is on. `job` defaults to the
+        """Append an entry when the feature is on. `extra` adds fields beside
+        the common ones (a pause's "exception" descriptor). `job` defaults to the
         active one; a caller that awaits before recording passes the job it
         captured first, since history may finish it in between."""
         if job is None:
@@ -407,7 +427,7 @@ class HelixJournal:
         if not await self.helix.feature_enabled(JOURNAL_FEATURE):
             return None
         now = self.clock()
-        entry, evicted = self.store.append(kind, now, text, job, cls, detail)
+        entry, evicted = self.store.append(kind, now, text, job, cls, detail, extra)
         if entry.get("count", 1) > 1:
             # A repeat: written back now and then, never broadcast again.
             if now - self._saved_at.get(entry["id"], now) >= REPEAT_PERSIST_S:
@@ -518,8 +538,28 @@ class HelixJournal:
     ) -> None:
         if new_stats.get("state") != "paused" or prev_stats.get("state") == "paused":
             return
+        job = self.job
         cause = pause_cause(self.store.entries, list(self.commands), self.clock())
-        await self.record(KIND_PAUSE, detail=cause)
+        # The frame carries the whole print_stats; only a frame that leaves the
+        # key out sends the plugin to Klipper for it.
+        if isinstance(new_stats, dict) and PAUSE_DESCRIPTOR_FIELD in new_stats:
+            descriptor = pause_descriptor(new_stats)
+        else:
+            descriptor = await self._query_pause_descriptor()
+        extra = {PAUSE_DESCRIPTOR_FIELD: descriptor} if descriptor else None
+        await self.record(KIND_PAUSE, detail=cause, job=job, extra=extra)
+
+    async def _query_pause_descriptor(self) -> Optional[Dict[str, Any]]:
+        """The descriptor Klipper holds now, for a state change whose frame
+        did not carry it."""
+        apis = self.helix.klippy_apis
+        if apis is None:
+            return None
+        try:
+            result = await apis.query_objects({"print_stats": [PAUSE_DESCRIPTOR_FIELD]})
+        except Exception:
+            return None
+        return pause_descriptor((result or {}).get("print_stats") if isinstance(result, dict) else None)
 
     async def on_history_changed(self, payload: Dict[str, Any], *args: Any) -> None:
         job = payload.get("job") if isinstance(payload, dict) else None

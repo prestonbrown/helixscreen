@@ -89,6 +89,9 @@ class PluginOverlayHost {
         const char* get_name() const override {
             return "plugin-overlay";
         }
+        const char* telemetry_id() const override {
+            return "plugin_overlay";
+        }
     };
     /// The single process-lifetime instance every record registers. Navigation
     /// keeps these registrations for as long as the widget exists, which can

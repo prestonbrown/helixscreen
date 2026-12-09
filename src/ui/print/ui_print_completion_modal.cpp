@@ -211,6 +211,7 @@ static void show_rich_completion_modal(PrintJobState state, const char* filename
         return;
     }
 
+    ::Modal::set_alert(dialog, helix::alerts::Alert::PrintComplete);
     s_completion_modal = dialog;
 
     // Celebrate successful prints with confetti (respects animations setting)

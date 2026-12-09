@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 
 // Screen size presets for CLI (-s flag) — named to match responsive breakpoints
 #define UI_SCREEN_MICRO_W 480
@@ -127,6 +128,11 @@ inline UiBreakpoint as_breakpoint(int32_t raw) {
     return static_cast<UiBreakpoint>(raw);
 }
 
+/// Lowercase names of the breakpoints, indexed by their int value.
+inline constexpr const char* kBreakpointNames[] = {"micro", "tiny",   "small",  "medium",
+                                                   "large", "xlarge", "xxlarge"};
+static_assert(std::size(kBreakpointNames) == to_int(UiBreakpoint::XXLarge) + 1);
+
 /// Parse a lowercase breakpoint name ("micro" | "tiny" | "small" | "medium" |
 /// "large" | "xlarge" | "xxlarge") into its UiBreakpoint int. Returns -1 for
 /// nullptr, empty, or unrecognized input — callers use that as a "not set"
@@ -135,21 +141,16 @@ inline UiBreakpoint as_breakpoint(int32_t raw) {
 inline int breakpoint_from_name(const char* s) {
     if (!s || s[0] == '\0')
         return -1;
-    struct Entry {
-        const char* name;
-        UiBreakpoint bp;
-    };
-    constexpr Entry table[] = {
-        {"micro", UiBreakpoint::Micro},     {"tiny", UiBreakpoint::Tiny},
-        {"small", UiBreakpoint::Small},     {"medium", UiBreakpoint::Medium},
-        {"large", UiBreakpoint::Large},     {"xlarge", UiBreakpoint::XLarge},
-        {"xxlarge", UiBreakpoint::XXLarge},
-    };
-    for (const auto& e : table) {
-        if (std::strcmp(s, e.name) == 0)
-            return to_int(e.bp);
+    for (size_t i = 0; i < std::size(kBreakpointNames); ++i) {
+        if (std::strcmp(s, kBreakpointNames[i]) == 0)
+            return static_cast<int>(i);
     }
     return -1;
+}
+
+/// The lowercase name breakpoint_from_name() parses back to @p bp.
+constexpr const char* breakpoint_name(UiBreakpoint bp) {
+    return kBreakpointNames[to_int(bp)];
 }
 
 } // namespace helix

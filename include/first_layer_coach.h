@@ -34,6 +34,7 @@
 // and sends the adjustments it asks for.
 
 #include "banded_tuning.h"
+#include "state/part_shape.h"
 #include "tuning_test_print.h"
 
 #include <climits>
@@ -209,6 +210,9 @@ std::string upload_filename();
 /// offset back (p.restore_offset_microns), and finishes through the shared
 /// machine lines. No strip's offset is in the file: HelixScreen sends those.
 std::string generate_gcode(const PrintParams& p, const StripLayout& layout);
+
+/// The strips generate_gcode() prints, as boxes for its thumbnail: both layers.
+std::vector<shape::Box> strips_shape(const PrintParams& p, const StripLayout& layout);
 
 // ============================================================================
 // Strip markers

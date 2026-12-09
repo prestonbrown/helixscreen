@@ -1836,6 +1836,7 @@
   <translation tag="Extruding prime line..." fr="Extrusion de la ligne d&apos;amorçage..."/>
   <translation tag="Extruding..." fr="Extrusion..."/>
   <translation tag="Extrusion too large for {}" fr="Extrusion trop importante pour {}"/>
+  <translation tag="Eyes" fr="Yeux"/>
   <translation tag="FAILED" fr="ÉCHOUÉ"/>
   <translation tag="FILAMENT" fr="FILAMENT"/>
   <translation tag="FILAMENT &amp; TOOLHEAD" fr="FILAMENT &amp; TÊTE D&apos;OUTIL"/>
@@ -2483,6 +2484,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" fr="À quelle distance le filament est repoussé dans la boîte lors de l&apos;éjection (mm)"/>
   <translation tag="How fast filament is pushed back on eject" fr="Vitesse de recul du filament à l&apos;éjection"/>
   <translation tag="How fast the head moves while changing tools" fr="Vitesse de la tête pendant le changement d&apos;outil"/>
+  <translation tag="How long after the screen sleeps the light goes off" fr="Délai après la mise en veille de l&apos;écran avant l&apos;extinction de la lumière"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" fr="Durée de maintien avant qu&apos;un appui compte comme un appui long, en ms (augmentez si le mode édition ou d&apos;autres actions se déclenchent par accident)"/>
   <translation tag="How many labels to print" fr="Combien d&apos;étiquettes imprimer"/>
   <translation tag="How much a load pushes through the nozzle" fr="Quantité qu&apos;un chargement pousse à travers la buse"/>
@@ -2855,6 +2857,8 @@
   <translation tag="Lifting the nozzle clear of the print" fr="Levée de la buse au-dessus de l&apos;impression"/>
   <translation tag="Light" fr="Clair"/>
   <translation tag="Light Mode" fr="Mode clair"/>
+  <translation tag="Light Off Delay" fr="Délai d&apos;extinction de la lumière"/>
+  <translation tag="Light Off With Screen" fr="Lumière éteinte avec l&apos;écran"/>
   <translation tag="Light will switch when the current operation finishes" fr="La lumière basculera dès que l&apos;opération en cours sera terminée."/>
   <translation tag="Lights that follow the printer&apos;s state" fr="Lumières qui suivent l&apos;état de l&apos;imprimante"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." fr="Éclairages que l&apos;imprimante peut commander. Choisissez ceux qu&apos;utilise HelixScreen dans les paramètres LED."/>
@@ -6016,6 +6020,7 @@
   <translation tag="Turn off detection" fr="Désactiver la détection"/>
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." fr="Désactivez la calibration du débit pour cette impression, ou utilisez une buse plus grande."/>
   <translation tag="Turn on the lights your light buttons control" fr="Allume les lumières que vos boutons lumière contrôlent"/>
+  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." fr="Éteint l&apos;éclairage de la chambre quand l&apos;écran se met en veille et le rallume au réveil. Imprimante inactive seulement."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" fr="Éteindre le chauffage de l&apos;extrudeur après un chargement ou un déchargement"/>
   <translation tag="Turn the nozzle heater off first" fr="Éteignez d&apos;abord le chauffage de la buse"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." fr="Désactivez le code d&apos;appairage sur l&apos;écran de l&apos;imprimante elle-même."/>
@@ -6024,6 +6029,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." fr="Éteignez l&apos;imprimante, attendez dix secondes, puis rallumez-la."/>
   <translation tag="Turn the printer&apos;s lights on or off" fr="Allumer ou éteindre les lumières"/>
   <translation tag="Turn the screws, then probe again until the bed is level" fr="Tournez les vis, puis palpez à nouveau jusqu&apos;à ce que le plateau soit de niveau"/>
+  <translation tag="Two Tools on One Toolhead" fr="Deux outils sur une tête d&apos;outil"/>
   <translation tag="Two belt paths" fr="Deux trajets de courroie"/>
   <translation tag="Two configuration sections define the same command." fr="Deux sections de la configuration définissent la même commande."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." fr="Deux fonctions utilisent la même broche, ou une broche est écrite sous une forme que Klipper n&apos;accepte pas. Le message de Klipper indique la broche."/>
@@ -6743,6 +6749,7 @@
   <translation tag="{} accelerometers" fr="{} accéléromètres"/>
   <translation tag="{} and {}" fr="{} et {}"/>
   <translation tag="{} and {} are both mapped here" fr="{} et {} sont tous deux affectés ici"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." fr="{} et {} imprimeraient tous deux avec la même tête d&apos;outil. Cette imprimante donne un seul numéro d&apos;outil à chaque tête d&apos;outil, donc l&apos;un d&apos;eux imprimerait avec une autre tête d&apos;outil que celle affichée. Choisissez une autre tête d&apos;outil pour l&apos;un d&apos;eux dans Mappage du filament."/>
   <translation tag="{} at {:.1f} mm" fr="{} à {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" fr="{} : réglage d&apos;alimentation auto non appliqué"/>
   <translation tag="{} available" fr="{} disponible"/>

@@ -110,7 +110,9 @@ class FilamentSlotPicker {
     void publish(const Options& options, const std::vector<std::string>& reasons);
     void on_row(const char* choice);
     void select(const Selection& sel);
-    /// Size the card to its widest row, capped at the screen width.
+    /// Size the card to its widest row, capped at the screen width, with every
+    /// row's label and material at the widest one's width so they align as
+    /// columns. A card the screen caps keeps growing labels that ellipsize.
     void fit_card_width(lv_obj_t* card);
     void position_card(lv_obj_t* card);
     void scroll_to_selected(lv_obj_t* card);

@@ -3159,6 +3159,44 @@ TEST_CASE("Config::save() refreshes the rolling backup only for a finished produ
     }
 }
 
+// The rolling backups belong to the printer's installed HelixScreen. A copy
+// beside it (set_writes_shared_backups(false), as Application sets it) still
+// restores a missing config from them, and never writes or removes them.
+TEST_CASE("Config: a copy that is not the printer's install leaves its rolling backups alone",
+          "[core][config][backup-isolation][side_install]") {
+    BackupSandbox env("side_install_backup");
+    ConfigDirEnvGuard config_dir_guard;
+    ConfigTestModeGuard test_mode(false);
+    env.write_primary_backup(production_backup_json());
+    const std::string env_backup = app_constants::update::env_backup_primary();
+
+    SECTION("init, save and a factory reset write nothing there") {
+        std::ofstream(env.config_path()) << wizard_state_config_json(true).dump(2);
+        std::ofstream(std::filesystem::path(env.config_path()).parent_path() / "helixscreen.env")
+            << "HELIX_LOG_LEVEL=debug\n";
+        Config test_config;
+        test_config.set_writes_shared_backups(false);
+        test_config.init(env.config_path());
+        test_config.set("/brightness", 9);
+        REQUIRE(test_config.save());
+
+        CHECK(env.read_primary_backup().value("brightness", 0) == 42);
+        CHECK_FALSE(std::filesystem::exists(app_constants::update::config_backup_fallback()));
+        CHECK_FALSE(std::filesystem::exists(env_backup));
+
+        test_config.reset_to_defaults();
+        CHECK(env.primary_backup_exists());
+    }
+
+    SECTION("a missing config is still restored from them") {
+        Config test_config;
+        test_config.set_writes_shared_backups(false);
+        test_config.init(env.config_path());
+
+        CHECK(test_config.get<std::string>("/active_printer_id", "") == "real-production-printer");
+    }
+}
+
 TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the filename",
           "[core][config]") {
     ConfigDirEnvGuard config_dir_guard; // start from a known-unset env

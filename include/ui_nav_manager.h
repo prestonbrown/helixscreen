@@ -19,6 +19,7 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -322,6 +323,12 @@ class NavigationManager {
      */
     void activate_initial_panel();
 
+    /// The id panel_usage reports @p overlay under: the lifecycle's telemetry_id()
+    /// when it fixes one, else overlay_telemetry_id() of its root name.
+    static std::string overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc);
+    /// The lifecycle paired with @p overlay, persistent or not; nullptr when none.
+    const IPanelLifecycle* lifecycle_of(lv_obj_t* overlay) const;
+
     /**
      * @brief Register C++ overlay instance for lifecycle callbacks
      *
@@ -518,6 +525,11 @@ class NavigationManager {
      */
     bool go_back();
 
+    /// The user pressed a back control (the header's back button) on the top
+    /// overlay. A go_back() or close_overlay() of that overlay asked for in the
+    /// same click is recorded as a close the user made; any other is the app's own.
+    void mark_user_back();
+
     /**
      * @brief Pop a specific overlay, decided in queue order
      *
@@ -711,7 +723,9 @@ class NavigationManager {
     // The body behind go_back()'s queued operation: pop panel_stack_.back()
     // with the full deactivate/animate/restore sequence. Runs on the UI thread
     // inside a queue callback (go_back, close_overlay).
-    void go_back_now();
+    /// @p user_target: the overlay a user's back press asked to pop, if any. The
+    /// pop is the user's only when that overlay is the one on top.
+    void go_back_now(lv_obj_t* user_target = nullptr);
 
     // Cancel every queued push of @p panel and retire it as if it had closed.
     void cancel_pending_push(lv_obj_t* panel);
@@ -916,6 +930,12 @@ class NavigationManager {
     // Exactly-once latch for the restored panel/overlay activation of one
     // overlay close. See activate_restored_target().
     bool restore_activation_pending_ = false;
+
+    /// The overlay a back press in the current click was on; cleared by the
+    /// next pop request and at the next queue drain.
+    helix::ui::WeakWidget user_back_target_;
+    /// The pending back-press target, cleared.
+    lv_obj_t* take_user_back();
 
     // True while the active main panel sits deactivated underneath an overlay.
     // Set when the first overlay covers it, cleared by whoever activates a main

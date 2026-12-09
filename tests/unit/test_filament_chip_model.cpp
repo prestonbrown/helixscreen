@@ -298,3 +298,15 @@ TEST_CASE("loaded_severity: unknown and Swap are Ok; a Loaded material that diff
     petg_blue.color_known = false;
     CHECK(loaded_severity(tool, petg_blue, LoadedRole::Loaded) == ChipSeverity::Ok);
 }
+
+TEST_CASE("the external spool chip and row name it, not a lane", "[filament_chip][2295]") {
+    AvailableSlot ext{helix::ui::kExternalSpoolSlot, 0, 0x0000FF, "PLA", false, -1};
+    ext.unit_index = -1;
+    const std::vector<AvailableSlot> slots = {make_slot(0, 0xFF0000, "PLA"),
+                                              make_slot(1, 0x00FF00, "PLA"), ext};
+    CHECK(chip_slot_label(ext, slots).empty());
+    CHECK(slot_row_label(ext, slots) == "External Spool");
+    // It is no unit: the lanes of the one box keep their bare numbers.
+    CHECK(chip_unit_number(slots[0], slots) == 0);
+    CHECK(chip_slot_label(slots[1], slots) == helix::ui::lane_number_text(1));
+}

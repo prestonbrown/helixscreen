@@ -157,6 +157,7 @@ Each `widgets` entry:
 | `colspan`, `rowspan` | number | `1` | 1 to 8 grid cells; whole cells unless `half_cells` |
 | `max_colspan`, `max_rowspan` | number | `0` | `0` = not resizable on that axis; otherwise `colspan` to 8 |
 | `half_cells` | boolean | `false` | resizes in half cells, and the spans above may be written as halves (`1.5`) |
+| `hidden_when_native` | string | absent | a Klipper object (1-64 printable ASCII bytes, e.g. `ff_vds`). While HelixScreen reads it natively (the rule of `helix.dryer.native`), the tile is out of the catalog and home does not draw it, even where a user placed it. The saved placement stays and returns when the object is no longer native. An invalid value rejects the manifest |
 
 Widget tiles appear in the home panel's widget catalog under the Plugins category, never
 enabled by default, one instance each. A tile's saved placement survives a disabled or
@@ -778,6 +779,9 @@ if not (helix.dryer and helix.dryer.native("ff_vds")) then register_vds() end
 ```
 
 Guard on `helix.dryer` itself so the plugin keeps loading on a build without it.
+
+To retire a plugin's own tile for the same dryer, set `"hidden_when_native": "ff_vds"` on the
+widget entry in `manifest.json` (§5): the tile disappears while HelixScreen provides the dryer.
 
 ### helix.widget (`src/plugin/lua_bind_widget.cpp`)
 

@@ -264,50 +264,73 @@ describe("buildHealth", () => {
     r.crashes_prev = [{ sig: "SIGSEGV", fault: "", ver: "1.0.4", board: "pi", count: 1, devices: 1 }];
     const c = buildHealth(r, "2026-10-15").crash_clusters;
     expect(c.map((x) => x.signal)).toEqual(["SIGABRT", "SIGSEGV"]);
-    expect(c[1]).toEqual({ signal: "SIGSEGV", fault_code: "", version: "1.0.4", board: "pi", cur: 2, prev: 1, devices: 2 });
+    expect(c[1]).toEqual({ signal: "SIGSEGV", fault_code: "", version: "1.0.4", board: "pi", frame: "", cur: 2, prev: 1, devices: 2 });
+  });
+
+  it("keeps crashes at two frames apart, each matched to its own previous week", () => {
+    const r = emptyRows();
+    const at = (frame: string, count: number) => ({ sig: "SIGSEGV", fault: "SEGV_MAPERR", ver: "1.2.0", board: "pi", frame, count, devices: count });
+    r.crashes_cur = [at("0x1a2b0", 5), at("0x88f4", 3)];
+    r.crashes_prev = [at("0x88f4", 2)];
+    const c = buildHealth(r, "2026-10-15").crash_clusters;
+    expect(c.map((x) => [x.frame, x.cur, x.prev])).toEqual([["0x1a2b0", 5, 0], ["0x88f4", 3, 2]]);
   });
 
   describe("data health", () => {
-    // today is 2026-10-15: latest is 10-14, the median covers 10-07 .. 10-13.
+    // today is 2026-10-15: latest is 10-14, previous 10-13, the median covers 10-06 .. 10-12.
     const day = (n: number) => `2026-10-${String(n).padStart(2, "0")}`;
     const rowsFor = (kind: string, byDay: Record<number, number>) =>
       Object.entries(byDay).map(([d, count]) => ({ day: day(Number(d)), event: kind, count }));
-    const steady = (latest: number) => ({ 14: latest, 13: 100, 12: 100, 11: 100, 10: 100, 9: 100, 8: 100, 7: 100 });
+    const steady = (latest: number, previous = latest) => ({
+      14: latest, 13: previous, 12: 100, 11: 100, 10: 100, 9: 100, 8: 100, 7: 100, 6: 100,
+    });
     const run = (rows: unknown[]) => {
       const r = emptyRows();
       r.kind_days = rows;
       return buildHealth(r, "2026-10-15").data_health;
     };
-    it("flags 40 against a median of 100", () => {
-      expect(run(rowsFor("session", steady(40)))).toEqual([{ kind: "session", latest: 40, median: 100, low: true }]);
+    it("flags two days of 40 against a median of 100", () => {
+      expect(run(rowsFor("session", steady(40)))).toEqual([{ kind: "session", latest: 40, previous: 40, median: 100, low: true }]);
+    });
+    it("does not flag one low day after a normal one, or the other way round", () => {
+      expect(run(rowsFor("session", steady(40, 100)))[0].low).toBe(false);
+      expect(run(rowsFor("session", steady(100, 40)))[0].low).toBe(false);
+    });
+    it("does not flag a kind that swings that low on its ordinary days", () => {
+      const swinging = { 14: 1, 13: 8, 12: 24, 11: 4, 10: 31, 9: 3, 8: 13, 7: 21, 6: 25 };
+      expect(run(rowsFor("session", swinging))[0]).toMatchObject({ median: 21, low: false });
+      expect(run(rowsFor("session", { ...swinging, 13: 2 }))[0].low).toBe(true);
     });
     it("does not flag 60 against a median of 100", () => {
       expect(run(rowsFor("session", steady(60)))[0].low).toBe(false);
     });
-    it("flags a kind with rows on the 7 prior days and none yesterday, latest 0", () => {
-      const { 14: _y, ...prior } = steady(0);
-      expect(run(rowsFor("session", prior))).toEqual([{ kind: "session", latest: 0, median: 100, low: true }]);
+    it("flags a kind with rows on the 7 median days and none on the two judged days", () => {
+      const { 14: _y, 13: _p, ...prior } = steady(0);
+      expect(run(rowsFor("session", prior))).toEqual([{ kind: "session", latest: 0, previous: 0, median: 100, low: true }]);
     });
     it("never flags a kind whose median is under LOW_MIN_MEDIAN, even at 0", () => {
       const low = (median: number) => {
-        const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [7 + i, median]));
-        return run(rowsFor("update_failed", days))[0];
+        const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [6 + i, median]));
+        return run(rowsFor("session", days))[0];
       };
-      expect(low(2)).toEqual({ kind: "update_failed", latest: 0, median: 2, low: false });
+      expect(low(2)).toEqual({ kind: "session", latest: 0, previous: 0, median: 2, low: false });
       expect(low(LOW_MIN_MEDIAN - 1).low).toBe(false);
       expect(low(LOW_MIN_MEDIAN).low).toBe(true);
     });
-    it("never flags a kind with sporadic rows (median 0)", () => {
-      expect(run(rowsFor("crash", { 14: 1, 9: 2 }))[0]).toEqual({ kind: "crash", latest: 1, median: 0, low: false });
-      expect(run(rowsFor("crash", { 13: 5 }))[0].low).toBe(false);
+    it.each(["update_success", "update_failed", "feature_adoption"])("lists %s but never flags it", (kind) => {
+      expect(run(rowsFor(kind, steady(0)))).toEqual([{ kind, latest: 0, previous: 0, median: 100, low: false }]);
     });
-    it("ignores today's partial row and the partial today-9 row", () => {
-      const rows = [...rowsFor("session", steady(100)), ...rowsFor("session", { 15: 1, 6: 1 })];
-      expect(run(rows)).toEqual([{ kind: "session", latest: 100, median: 100, low: false }]);
+    it("never flags a kind with sporadic rows (median 0)", () => {
+      expect(run(rowsFor("crash", { 14: 1, 9: 2 }))[0]).toEqual({ kind: "crash", latest: 1, previous: 0, median: 0, low: false });
+      expect(run(rowsFor("crash", { 12: 5 }))[0].low).toBe(false);
+    });
+    it("ignores today's partial row and the partial today-10 row", () => {
+      const rows = [...rowsFor("session", steady(100)), ...rowsFor("session", { 15: 1, 5: 1 })];
+      expect(run(rows)).toEqual([{ kind: "session", latest: 100, previous: 100, median: 100, low: false }]);
     });
     it("counts a missing day inside the median window as 0", () => {
-      // 10-07 .. 10-13 holds 3 days of 100 and 4 missing: median 0
-      const h = run(rowsFor("session", { 14: 1, 13: 100, 12: 100, 11: 100 }));
+      // 10-06 .. 10-12 holds 3 days of 100 and 4 missing: median 0
+      const h = run(rowsFor("session", { 14: 1, 13: 1, 12: 100, 11: 100, 10: 100 }));
       expect(h[0].median).toBe(0);
       expect(h[0].low).toBe(false);
     });

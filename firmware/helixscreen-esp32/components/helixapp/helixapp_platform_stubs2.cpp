@@ -6,6 +6,7 @@
 #include "ui_overlay_ipv4_settings.h"
 #include "ui_panel_spoolman.h"
 #include "ui_spoolman_overlay.h"
+#include "ui_tap_audit.h"
 
 #include "app_globals.h"
 #include "bluetooth_loader.h"
@@ -69,6 +70,13 @@ void note(const char*, const char*, long) noexcept {}
 // demanded hooks here.
 void TelemetryManager::record_error(const std::string&, const std::string&, const std::string&) {}
 void TelemetryManager::notify_overlay_opened(const std::string&) {}
+void TelemetryManager::notify_top_overlay_changed(const std::string&) {}
+void TelemetryManager::notify_screen_idle(bool) {}
+void TelemetryManager::notify_modal_opened(const std::string&) {}
+void TelemetryManager::notify_overlay_closed(const std::string&, bool) {}
+void TelemetryManager::notify_modal_closed(const std::string&, bool) {}
+void TelemetryManager::notify_wizard_step(const std::string&, int) {}
+void TelemetryManager::notify_wizard_finished() {}
 void TelemetryManager::notify_connection_state_changed(int) {}
 void TelemetryManager::record_hardware_profile() {}
 
@@ -817,3 +825,8 @@ nlohmann::json TelemetryManager::get_queue_snapshot() const {
 std::vector<UsbGcodeFile> UsbManager::scan_for_gcode(const std::string&, int) const {
     return {};
 }
+
+// The firmware sends no telemetry, so taps are not audited.
+namespace helix::tap_audit {
+void on_pointer_sample(lv_indev_t*, bool, lv_point_t) {}
+} // namespace helix::tap_audit

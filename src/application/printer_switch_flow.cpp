@@ -24,6 +24,7 @@
 #include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -322,6 +323,10 @@ bool PrinterSwitchFlow::switch_printer(const std::string& printer_id) {
     }
     // A wizard left by a switch has nothing for a late cancel to restore.
     clear_wizard_previous_printer_id();
+    // Reconnecting the printer already chosen is not a switch.
+    if (printer_id != previous_id) {
+        helix::usage::count(helix::usage::Action::PrinterSwitched);
+    }
 
     // Per-printer state lives at /printers/<active>/… and is reached via Config::df().
     // The active printer just changed, so df() now points at the new printer — fire every

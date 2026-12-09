@@ -14,6 +14,7 @@
 #include "i_moonraker_api.h"
 #include "job_queue_state.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <lvgl/lvgl.h>
 #include <spdlog/fmt/fmt.h>
@@ -283,6 +284,7 @@ void JobQueueModal::start_job(const std::string& job_id, const std::string& file
         return;
 
     spdlog::info("[JobQueueModal] Starting queued job {}: {}", job_id, filename);
+    helix::usage::count(helix::usage::Action::JobQueueStarted);
 
     // The start walks the print select panel's entry point: the busy guard,
     // the saved option states and the printer-stopping command check all

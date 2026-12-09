@@ -4,10 +4,12 @@
 #pragma once
 
 #include "remote_screen_control.h"
+#include "system/usage_actions.h"
 
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -91,6 +93,10 @@ enum class SetupRoute {
 
 /// Whether @p route changes something, so it must pass touch's cross-site rules.
 bool setup_route_changes_state(SetupRoute route);
+
+/// The feature use a successful @p route counts (a Web Setup page applying its
+/// changes), or nullopt for a route that counts none.
+std::optional<usage::Action> setup_route_usage_action(SetupRoute route);
 
 /**
  * @brief A response body handed out a piece at a time (a log, a bundle)
