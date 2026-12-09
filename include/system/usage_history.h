@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "json_fwd.h"
+
 #include <cstdint>
 #include <ctime>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "hv/json.hpp"
 
 namespace helix::telemetry {
 
@@ -32,7 +33,7 @@ enum class TrackedRun { Coach, PaTower, Calibration };
 /// opts in. Not thread-safe: the main thread owns it.
 class UsageHistory {
   public:
-    explicit UsageHistory(std::string path = {}) : path_(std::move(path)) {}
+    explicit UsageHistory(std::string path = {});
 
     void set_path(std::string path) {
         path_ = std::move(path);
@@ -86,10 +87,11 @@ class UsageHistory {
   private:
     std::string path_;
     std::optional<int64_t> first_seen_;
-    nlohmann::json first_use_ = nlohmann::json::object();
-    nlohmann::json last_run_ = nlohmann::json::object();
-    /// {"attempts": n, "run": {...open run...}, "reports": [...]}
-    nlohmann::json wizard_ = nlohmann::json::object();
+    /// The file's JSON sections, kept out of this header. The constructor sets
+    /// the deleter, so destroying one needs nothing from usage_history.cpp (the
+    /// firmware, which leaves that file out, still destroys an unbuilt one).
+    struct Sections;
+    std::unique_ptr<Sections, void (*)(Sections*)> sections_{nullptr, nullptr};
 };
 
 } // namespace helix::telemetry

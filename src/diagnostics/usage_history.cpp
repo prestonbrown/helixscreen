@@ -13,9 +13,21 @@
 #include <filesystem>
 #include <system_error>
 
+#include "hv/json.hpp"
+
 namespace helix::telemetry {
 
 using nlohmann::json;
+
+struct UsageHistory::Sections {
+    json first_use = json::object();
+    json last_run = json::object();
+    /// {"attempts": n, "run": {...open run...}, "reports": [...]}
+    json wizard = json::object();
+};
+
+UsageHistory::UsageHistory(std::string path)
+    : path_(std::move(path)), sections_(new Sections, [](Sections* s) { delete s; }) {}
 
 namespace {
 
@@ -114,9 +126,9 @@ std::optional<int64_t> parse_day(std::string_view s) {
 
 void UsageHistory::load() {
     first_seen_.reset();
-    first_use_ = json::object();
-    last_run_ = json::object();
-    wizard_ = json::object();
+    sections_->first_use = json::object();
+    sections_->last_run = json::object();
+    sections_->wizard = json::object();
     if (path_.empty()) {
         return;
     }
@@ -130,10 +142,10 @@ void UsageHistory::load() {
         return;
     }
     first_seen_ = parse_day(helix::json_util::safe_string(data, "first_seen_day"));
-    first_use_ = day_map(helix::json_util::find_object(data, "first_use_day"));
-    last_run_ = day_map(helix::json_util::find_object(data, "last_run_day"));
+    sections_->first_use = day_map(helix::json_util::find_object(data, "first_use_day"));
+    sections_->last_run = day_map(helix::json_util::find_object(data, "last_run_day"));
     if (const auto* wizard = helix::json_util::find_object(data, "wizard")) {
-        wizard_ = *wizard;
+        sections_->wizard = *wizard;
     }
 }
 
@@ -145,10 +157,10 @@ bool UsageHistory::save() const {
     if (first_seen_) {
         data["first_seen_day"] = day_string(*first_seen_);
     }
-    data["first_use_day"] = first_use_;
-    data["last_run_day"] = last_run_;
-    if (!wizard_.empty()) {
-        data["wizard"] = wizard_;
+    data["first_use_day"] = sections_->first_use;
+    data["last_run_day"] = sections_->last_run;
+    if (!sections_->wizard.empty()) {
+        data["wizard"] = sections_->wizard;
     }
     const bool ok = helix::text_io::write_file_atomic(path_, helix::json_util::safe_dump(data, 2));
     if (!ok) {
@@ -159,9 +171,9 @@ bool UsageHistory::save() const {
 
 void UsageHistory::erase() {
     first_seen_.reset();
-    first_use_ = json::object();
-    last_run_ = json::object();
-    wizard_ = json::object();
+    sections_->first_use = json::object();
+    sections_->last_run = json::object();
+    sections_->wizard = json::object();
     if (path_.empty()) {
         return;
     }
@@ -178,16 +190,16 @@ int64_t UsageHistory::first_seen_day(int64_t today) {
 
 std::optional<int> UsageHistory::mark_first_use(std::string_view key, int64_t today) {
     const std::string k(key);
-    if (first_use_.contains(k)) {
+    if (sections_->first_use.contains(k)) {
         return std::nullopt;
     }
     const int64_t since = first_seen_day(today);
-    first_use_[k] = day_string(today);
+    sections_->first_use[k] = day_string(today);
     return static_cast<int>(std::max<int64_t>(0, today - since));
 }
 
 void UsageHistory::mark_run(TrackedRun run, int64_t today) {
-    last_run_[run_key(run)] = day_string(today);
+    sections_->last_run[run_key(run)] = day_string(today);
 }
 
 namespace {
@@ -222,14 +234,14 @@ void advance_wizard_run(json& run, const UsageHistory::WizardTime& at) {
 } // namespace
 
 void UsageHistory::wizard_step(std::string_view step, int order, const WizardTime& at) {
-    json* run = helix::json_util::find_object(wizard_, "run");
+    json* run = helix::json_util::find_object(sections_->wizard, "run");
     if (run == nullptr) {
-        const int attempt = helix::json_util::safe_int(wizard_, "attempts") + 1;
-        wizard_["attempts"] = attempt;
-        wizard_["run"] = {{"attempt", attempt},  {"furthest_order", -1},
-                          {"elapsed", 0},        {"process", at.process},
-                          {"mono", at.mono_sec}, {"last_change", at.wall_sec}};
-        run = helix::json_util::find_object(wizard_, "run");
+        const int attempt = helix::json_util::safe_int(sections_->wizard, "attempts") + 1;
+        sections_->wizard["attempts"] = attempt;
+        sections_->wizard["run"] = {{"attempt", attempt},  {"furthest_order", -1},
+                                    {"elapsed", 0},        {"process", at.process},
+                                    {"mono", at.mono_sec}, {"last_change", at.wall_sec}};
+        run = helix::json_util::find_object(sections_->wizard, "run");
     }
     advance_wizard_run(*run, at);
     (*run)["step"] = std::string(step);
@@ -241,43 +253,43 @@ void UsageHistory::wizard_step(std::string_view step, int order, const WizardTim
 
 std::vector<json> UsageHistory::wizard_finish(const WizardTime& at) {
     std::vector<json> reports = take_wizard_reports();
-    if (json* run = helix::json_util::find_object(wizard_, "run")) {
+    if (json* run = helix::json_util::find_object(sections_->wizard, "run")) {
         advance_wizard_run(*run, at);
         reports.push_back(wizard_report(*run, true));
-        wizard_.erase("run");
+        sections_->wizard.erase("run");
     }
     return reports;
 }
 
 void UsageHistory::wizard_abandon_open() {
-    const json* run = helix::json_util::find_object(wizard_, "run");
+    const json* run = helix::json_util::find_object(sections_->wizard, "run");
     if (run == nullptr) {
         return;
     }
     json report = wizard_report(*run, false);
-    if (!wizard_["reports"].is_array()) {
-        wizard_["reports"] = json::array();
+    if (!sections_->wizard["reports"].is_array()) {
+        sections_->wizard["reports"] = json::array();
     }
-    wizard_["reports"].push_back(std::move(report));
-    wizard_.erase("run");
+    sections_->wizard["reports"].push_back(std::move(report));
+    sections_->wizard.erase("run");
 }
 
 std::vector<json> UsageHistory::take_wizard_reports() {
     std::vector<json> out;
-    if (const json* reports = helix::json_util::find_array(wizard_, "reports")) {
+    if (const json* reports = helix::json_util::find_array(sections_->wizard, "reports")) {
         out.assign(reports->begin(), reports->end());
     }
-    wizard_.erase("reports");
+    sections_->wizard.erase("reports");
     return out;
 }
 
 bool UsageHistory::has_wizard_state() const {
-    return helix::json_util::find_object(wizard_, "run") != nullptr ||
-           helix::json_util::find_array(wizard_, "reports") != nullptr;
+    return helix::json_util::find_object(sections_->wizard, "run") != nullptr ||
+           helix::json_util::find_array(sections_->wizard, "reports") != nullptr;
 }
 
 int UsageHistory::days_since(TrackedRun run, int64_t today, int cap) const {
-    const auto day = parse_day(helix::json_util::safe_string(last_run_, run_key(run)));
+    const auto day = parse_day(helix::json_util::safe_string(sections_->last_run, run_key(run)));
     if (!day) {
         return cap;
     }
