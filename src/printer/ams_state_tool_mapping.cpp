@@ -10,12 +10,14 @@
  */
 
 #include "ams_lane_state.h"
+#include "ams_print_routing.h"
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "ams_tool_topology.h"
 #include "ams_unit_link.h"
 #include "display_numbering.h"
+#include "external_spool_slot.h"
 #include "filament_mapper.h"
 #include "settings_manager.h"
 
@@ -144,6 +146,28 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
             }
             slots.push_back(std::move(as));
         }
+    }
+    // The external spool is a pick only where the pre-print map can name it.
+    if (const IPrintRouting* const routing = backend->as<IPrintRouting>();
+        routing && routing->print_map_reaches_external_spool()) {
+        const std::optional<SlotInfo> spool = get_external_spool_info();
+        helix::AvailableSlot as;
+        as.slot_index = helix::ui::kExternalSpoolSlot;
+        as.backend_index = 0;
+        as.unit_index = -1;
+        as.current_tool_mapping = -1;
+        // Nothing recorded and nothing feeding: no filament anyone knows of.
+        as.is_empty = !spool && !any_bypass_active();
+        if (spool) {
+            as.color_rgb = spool->color_rgb;
+            as.multi_color_hexes = spool->multi_color_hexes;
+            as.finish = spool->finish();
+            as.translucent = spool->translucent;
+            as.material = spool->material;
+            as.remaining_weight_g = spool->remaining_weight_g;
+        }
+        as.noun = backend->lane_noun();
+        slots.push_back(std::move(as));
     }
     spdlog::debug("[AmsState] Collected {} available slots", slots.size());
     return slots;

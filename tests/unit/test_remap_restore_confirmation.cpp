@@ -1918,6 +1918,62 @@ TEST_CASE("an engaged external spool goes out in every start's print map",
     AmsState::instance().set_backend(nullptr);
 }
 
+// The external spool is offered beside the lanes only where the print map can
+// name it, and a pick of it goes out as the box's external slot.
+TEST_CASE("the mapping offers the external spool only where the print map reaches it",
+          "[print-start][print_map][2295]") {
+    LVGLTestFixture fx;
+    AmsState::instance().init_subjects(true);
+    auto owned = std::make_unique<helix::test::WiredBackend<CapturingCfsBackend>>();
+    auto* cfs = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+    REQUIRE(cfs->start().success());
+    const auto offers_external = [] {
+        const auto slots = AmsState::instance().collect_available_slots();
+        return std::count_if(slots.begin(), slots.end(),
+                             [](const helix::AvailableSlot& s) { return s.is_external_spool(); });
+    };
+
+    SECTION("a box reporting its external slot: one entry, and a pick of it is sent") {
+        cfs->fire_status(fork_external_frame(false));
+        CHECK(offers_external() == 1);
+
+        helix::ToolMapping t1;
+        t1.tool_index = 1;
+        t1.mapped_slot = helix::ui::kExternalSpoolSlot;
+        t1.mapped_backend = 0;
+        t1.user_picked = true;
+        helix::ToolMapping t0;
+        t0.tool_index = 0;
+        t0.mapped_slot = 0;
+        t0.mapped_backend = 0;
+        const auto remap = helix::FilamentMapper::identity_filtered_remap(
+            {t0, t1}, AmsState::instance().collect_firmware_routing());
+
+        Harness h;
+        h.client.clear_gcode_script_history();
+        bool done = false;
+        PrintStartControllerTestAccess::send_preprint(
+            h.controller, {0, 1}, remap, [&] { done = true; }, [] {});
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(done);
+        CHECK(print_map_lines(h.client) == std::vector<std::string>{"BOX_PRINT_MAP MAP=0:0,1:4"});
+    }
+
+    SECTION("a box reporting none: no entry") {
+        cfs->fire_status(fork_external_frame(false, /*reports_external=*/false));
+        CHECK(offers_external() == 0);
+    }
+
+    SECTION("a stock box: no entry") {
+        cfs->fire_status(cfs_box_frame(1));
+        CHECK(offers_external() == 0);
+    }
+
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().set_backend(nullptr);
+}
+
 TEST_CASE("remap send: a pick on a second backend is never sent to the first",
           "[print_start][remap-restore][multi_backend]") {
     LVGLTestFixture fx;

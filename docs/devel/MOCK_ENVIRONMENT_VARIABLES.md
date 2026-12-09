@@ -1252,6 +1252,17 @@ the backend runs external-spool-only and the UI shows no filament system
 HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_BOXES=none ./build/bin/helix-screen --test -vv
 ```
 
+`HELIX_MOCK_CFS_FORK=1` publishes the community box.py's flat frame instead of the stock
+one: `api_version` 1, `api_revision` 4 (so tool remap is the `BOX_PRINT_MAP` pre-print send),
+one `slots[]` entry per bay of each box `HELIX_MOCK_CFS_BOXES` lists (box 1's four bays hold
+PLA, PLA, PETG and ABS; the others are empty), and the `external: true` holder numbered
+past the last bay, so Filament Mapping offers the external spool. The box gcode is not
+simulated in this mode.
+
+```bash
+HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 800x480 -vv
+```
+
 **Multi-extruder and tool testing:** Setting `HELIX_MOCK_AMS=toolchanger` also creates multiple tool definitions and extruders in the mock environment. Multiple extruders (extruder, extruder1, etc.) and tools are auto-discovered from Klipper objects at runtime, so no separate env var is needed to control extruder count. The toolchanger mock provides a complete multi-tool, multi-extruder test environment.
 
 **Per-tool offsets:** each `tool T{n}` serves live `gcode_x_offset` / `gcode_y_offset` / `gcode_z_offset`, seeded distinct per tool *and* per axis (T{n}: x = 0.100·n, y = −0.050·n, z = −0.025·n; T0 is zero everywhere) so a display that shows every tool the same number, or X where Z belongs, cannot look right. `SET_TOOL_PARAMETER T=<n> PARAMETER=gcode_{x,y,z}_offset VALUE=<mm>` moves one axis live and republishes only that field; `SAVE_TOOL_PARAMETER` stages it under `configfile.save_config_pending_items["tool T<n>"]`; `SAVE_CONFIG` commits and restarts; a restart (`RESTART` or `printer.restart`) reverts anything not committed. `tests/unit/test_mock_save_config.cpp` pins all of it.

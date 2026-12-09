@@ -1309,7 +1309,7 @@ namespace {
 // overwrite it. A free-lane fallback is a guess with no colour behind it, so it
 // never overwrites the printer's table either (prestonbrown/helixscreen#1862).
 bool sends_remap(const helix::ToolMapping& m) {
-    return !m.is_auto && m.mapped_slot >= 0 &&
+    return !m.is_auto && m.names_lane() &&
            (m.user_picked || m.reason == helix::ToolMapping::MatchReason::COLOR_MATCH);
 }
 
@@ -1373,7 +1373,7 @@ bool PrintStartController::apply_filament_remaps() {
         if (sends_remap(m)) {
             return m.mapped_slot;
         }
-        if (!pending.empty() && !m.is_auto && m.mapped_slot >= 0 && m.mapped_backend == 0 &&
+        if (!pending.empty() && !m.is_auto && m.names_lane() && m.mapped_backend == 0 &&
             m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.mapping.size()) &&
             pending.mapping[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
             return m.mapped_slot;

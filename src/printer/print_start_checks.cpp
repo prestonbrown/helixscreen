@@ -802,7 +802,7 @@ std::vector<LaneWeightShortfall> insufficient_lane_weights_in(const PrintStartCo
     const double file_total_g = ctx.metadata->filament_weight_total;
 
     for (const auto& m : ctx.mappings) {
-        if (m.tool_index < 0 || m.mapped_slot < 0) {
+        if (m.tool_index < 0 || !m.names_source()) {
             continue;
         }
         // Only tools the file actually prints with. tools_used is the slicer's

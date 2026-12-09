@@ -2793,7 +2793,7 @@ void PrintSelectDetailView::refresh_print_cost() {
     const helix::print_cost::LaneLookup lanes =
         [mappings](int tool) -> std::optional<helix::print_cost::LanePick> {
         for (const auto& m : mappings) {
-            if (m.tool_index != tool || m.mapped_slot < 0) {
+            if (m.tool_index != tool || !m.names_lane()) {
                 continue;
             }
             // A slot number names a lane of the filament system, backend 0.

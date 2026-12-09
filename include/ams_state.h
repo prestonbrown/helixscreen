@@ -536,6 +536,10 @@ class AmsState {
      * for non-editable backends (Snapmaker U1 / ACE), so its own cache is empty
      * for exactly those backends, but this accessor still reports their slots.
      *
+     * A backend whose pre-print map can name the external spool
+     * (IPrintRouting::print_map_reaches_external_spool()) also gets one entry
+     * for it, last, at helix::ui::kExternalSpoolSlot.
+     *
      * @return One AvailableSlot per slot, backend_index 0 (empty with no backend).
      */
     [[nodiscard]] std::vector<helix::AvailableSlot> collect_available_slots() const;

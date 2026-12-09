@@ -253,16 +253,7 @@ lv_obj_t* FilamentMappingModal::create_tool_row(int tool_index) {
 
 const helix::AvailableSlot*
 FilamentMappingModal::find_mapped_slot(const helix::ToolMapping& mapping) const {
-    if (mapping.is_auto || mapping.mapped_slot < 0) {
-        return nullptr;
-    }
-    for (const auto& slot : available_slots_) {
-        if (slot.slot_index == mapping.mapped_slot &&
-            slot.backend_index == mapping.mapped_backend) {
-            return &slot;
-        }
-    }
-    return nullptr;
+    return helix::FilamentMapper::resolve_mapped_slot(mapping, available_slots_);
 }
 
 std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping& mapping) const {
@@ -270,7 +261,7 @@ std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping
         return lv_tr("Auto");
     }
 
-    if (mapping.mapped_slot < 0) {
+    if (!mapping.names_source()) {
         return lv_tr("Unmapped");
     }
 
