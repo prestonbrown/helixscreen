@@ -426,11 +426,11 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         }
     };
 
-    // A print running from the engaged external spool is mapped onto it.
+    // A print running from this backend's engaged external spool is mapped onto
+    // it: the map goes to this backend, so only its own bypass decides.
     const std::map<int, int> sent_remap =
         routed
-            ? helix::external_spool_print_remap(tools_used,
-                                                AmsState::instance().any_bypass_active(),
+            ? helix::external_spool_print_remap(tools_used, backend->is_bypass_active(),
                                                 backend->print_map_reaches_external_spool(), remap)
             : remap;
 

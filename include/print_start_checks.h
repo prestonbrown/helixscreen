@@ -63,8 +63,10 @@ namespace helix {
  * is put there: a map naming a tool the file does not use is refused.
  *
  * @param tools_used           Tools the file uses; empty = not known.
- * @param bypass_active        AmsState::any_bypass_active().
- * @param map_reaches_external IPrintRouting::print_map_reaches_external_spool().
+ * @param bypass_active        The routing backend's own AmsBackend::is_bypass_active(): the
+ *                             map goes to that backend, so another backend's bypass says
+ *                             nothing about it.
+ * @param map_reaches_external AmsBackend::print_map_reaches_external_spool().
  * @param remap                The remap the start would send otherwise.
  * @return @p remap with the file's one tool on helix::ui::kExternalSpoolSlot
  *         when all three hold, else @p remap unchanged.

@@ -401,6 +401,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     [[nodiscard]] AmsError check_preprint_remap(const std::set<int>& tools_used,
                                                 const std::map<int, int>& remap) const override;
 
+  private:
+    /// check_preprint_remap() against @p external_slot, the external slot index
+    /// the caller read under the same hold of `mutex_`. Caller holds `mutex_`.
+    [[nodiscard]] AmsError check_preprint_remap_locked(const std::set<int>& tools_used,
+                                                       const std::map<int, int>& remap,
+                                                       int external_slot) const;
+
+  public:
     /// The Fork map for the next print, in BOX_PRINT_START's MAP= format: file
     /// tool, then global slot (our bay index). A tool remapped to
     /// kExternalSpoolSlot goes out as @p external_slot, the `index` the
