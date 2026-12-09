@@ -192,3 +192,7 @@ docs/superpowers/
 # Advisory inter-session resource claims (see scripts/helix-claim)
 .helix-claims/
 
+
+# Wrangler local secrets
+.dev.vars
+.dev.vars.*
