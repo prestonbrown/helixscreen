@@ -12,6 +12,9 @@ nothing about behaviour: run the suite for that.
     scripts/syntax_check.py src/ui/*.cpp
     scripts/syntax_check.py --jobs 8 src/ui/*.cpp
 
+--no-mocks drops -DHELIX_ENABLE_MOCKS from each file's flags, the way the release
+builds (ENABLE_MOCKS=no) compile it; a file the release build leaves out can fail.
+
 --jobs compiles that many files at once and still reports them in the order given.
 It defaults to 1. A caller sizes it the way it sizes any non-make work: under
 `scripts/helix-claim hold`, from JOBPOOL_SLOTS.
@@ -48,8 +51,10 @@ from compile_command import (  # noqa: E402
 from merge_compile_commands import entry_argv, recorded_version  # noqa: E402
 
 
-def flags_for(entry: dict) -> list[str]:
+def flags_for(entry: dict, no_mocks: bool = False) -> list[str]:
     argv = entry_argv(entry)
+    if no_mocks:
+        argv = [a for a in argv if a != "-DHELIX_ENABLE_MOCKS"]
     out: list[str] = []
     skip = False
     for arg in argv:
@@ -96,7 +101,7 @@ def leading_guard(path: str) -> str | None:
     return guard
 
 
-def check_unit(rel: str, choice, root: pathlib.Path) -> tuple[str, str, str]:
+def check_unit(rel: str, choice, root: pathlib.Path, no_mocks: bool = False) -> tuple[str, str, str]:
     """Compile one file. Returns (outcome, its status line, the compiler's stderr)."""
     if choice is None:
         return "skipped", f"{rel}: skipped, no native build compiles it", ""
@@ -107,7 +112,7 @@ def check_unit(rel: str, choice, root: pathlib.Path) -> tuple[str, str, str]:
     elif choice.source == STALE:
         borrowed = f" (stale compile command, recorded at {recorded_version(entry)})"
 
-    flags = flags_for(entry)
+    flags = flags_for(entry, no_mocks)
     # A file wholly inside a guard the native build never defines would
     # otherwise compile as an empty translation unit and pass regardless of
     # its contents. Turn the guard on so the code is what gets checked.
@@ -148,6 +153,7 @@ def check_unit(rel: str, choice, root: pathlib.Path) -> tuple[str, str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--no-mocks", action="store_true")
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
     if not args.files:
@@ -186,7 +192,7 @@ def main() -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
         # map yields in submission order, so a run's report reads the same at any --jobs.
         results = pool.map(
-            lambda item: check_unit(item[0], choices.get(item[1]), root), targets.items()
+            lambda item: check_unit(item[0], choices.get(item[1]), root, args.no_mocks), targets.items()
         )
         for outcome, line, stderr in results:
             # Flushed so a unit's stderr lands under its own line when both share a log.
