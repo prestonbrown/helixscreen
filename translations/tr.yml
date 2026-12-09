@@ -5912,6 +5912,7 @@ translations:
   "This printer's Moonraker requires a login. Add its API key in Settings > Connection.": "Bu yazıcının Moonraker'ı oturum açılmasını gerektiriyor. API anahtarını Ayarlar > Bağlantı bölümüne ekleyin."
   "This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.": "Bu yazıcının ivmeölçeri en fazla {0:.0f} Hz ölçebiliyor; daha hızlı titreşimler gösterilmiyor."
   "This printer's firmware has its own power-loss recovery.": "Bu yazıcının ürün yazılımında kendi elektrik kesintisi kurtarma özelliği bulunuyor."
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Bu yazıcının firmware''i Moonraker''ı salt okunur tutuyor, bu nedenle HelixPrint eklentisi bu yazıcıya kurulamaz.'
   "This printer's firmware offers updates by itself when one is available.": "Bu yazıcının firmware’i, güncelleme olduğunda bunu kendi arayüzünden sunar."
   "This printer's gantry drops when the power is cut, so a print can't be resumed.": "Bu yazıcıda elektrik kesilince köprü aşağı düştüğünden baskı devam ettirilemiyor."
   "This printer's homing override homes Z along with X and Y, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, X ve Y ile birlikte Z'yi de referansladığından baskı devam ettirilemiyor."

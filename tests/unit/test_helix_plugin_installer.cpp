@@ -616,6 +616,16 @@ TEST_CASE("HelixPluginInstaller a local install runs the script it finds", "[plu
         CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
     }
 
+    SECTION("the read-only exit names its cause, not the generic failure") {
+        sandbox.write_script("exit 1");
+        const auto generic = install_to_completion(installer);
+        sandbox.write_script("echo 'Cannot write to components directory'\nexit 5");
+        const auto result = install_to_completion(installer);
+        CHECK_FALSE(result.success);
+        CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
+        CHECK(result.message != generic.message);
+    }
+
     SECTION("a script that outlives the timeout is killed and reported as timed out") {
         sandbox.write_script_past_timeout();
         const auto started = std::chrono::steady_clock::now();

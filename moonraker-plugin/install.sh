@@ -40,6 +40,20 @@ EXIT_RELINK_CURRENT=0
 EXIT_RELINK_DONE=3
 EXIT_RELINK_NOT_OURS=4
 
+# Exit code for --auto when Moonraker's components directory is read-only and
+# this host offers no writable layer over it (HelixPluginInstaller reads it).
+# Every other failed install exits 1.
+EXIT_INSTALL_READ_ONLY=5
+
+# COSMOS (OpenCentauri) ships Moonraker on a read-only squashfs. The plugin
+# goes into an overlay over its components directory, whose writable layer
+# lives under COMPONENTS_OVERLAY_DIR on the persistent /data partition, and
+# the overlay is listed in FSTAB (a persistent /etc overlay there) so it is
+# mounted again at boot, the way COSMOS mounts Klipper's plugins directory.
+OS_RELEASE="${HELIX_OS_RELEASE:-/etc/os-release}"
+FSTAB="${HELIX_FSTAB:-/etc/fstab}"
+COMPONENTS_OVERLAY_DIR="${HELIX_COMPONENTS_OVERLAY_DIR:-/data/helix/moonraker-components}"
+
 # Exit codes for --restart-moonraker (HelixPluginInstaller reads them), those
 # of moonraker_restart in helix_print_conf.sh:
 #   0 - Moonraker restarted and runs this tree's plugin
@@ -65,9 +79,10 @@ warn() {
     printf "${YELLOW}[WARN]${NC} %s\n" "$1"
 }
 
+# Print @1 and exit with @2, default 1.
 error() {
     printf "${RED}[ERROR]${NC} %s\n" "$1"
-    exit 1
+    exit "${2:-1}"
 }
 
 # helix_print_section_files and friends: which config files hold our sections.
@@ -236,15 +251,47 @@ can_link_in() {
     rm -f "$probe"
 }
 
+# Whether this host is COSMOS, the only firmware given an overlay over a
+# read-only components directory.
+host_is_cosmos() {
+    [ -r "$OS_RELEASE" ] && grep -qx 'ID="\{0,1\}cosmos"\{0,1\}' "$OS_RELEASE"
+}
+
+# Mount a writable overlay over components directory @1 and list it in FSTAB
+# so it comes back at boot. COSMOS only; fails, changing nothing in FSTAB,
+# when the host is another, the kernel has no overlayfs, or the mount fails.
+mount_components_overlay() {
+    host_is_cosmos || return 1
+    grep -qw overlay "${HELIX_PROC_ROOT:-/proc}/filesystems" 2>/dev/null || return 1
+    _mco_opts="lowerdir=$1,upperdir=$COMPONENTS_OVERLAY_DIR/upper,workdir=$COMPONENTS_OVERLAY_DIR/work"
+    _mco_line="overlay $1 overlay $_mco_opts 0 0"
+    if ! grep -qxF "$_mco_line" "$FSTAB" 2>/dev/null; then
+        [ -w "$FSTAB" ] || return 1
+    fi
+    mkdir -p "$COMPONENTS_OVERLAY_DIR/upper" "$COMPONENTS_OVERLAY_DIR/work" || return 1
+    mount -t overlay overlay -o "$_mco_opts" "$1" || return 1
+    if ! grep -qxF "$_mco_line" "$FSTAB"; then
+        printf '%s\n%s\n' "# HelixPrint plugin: a writable layer over Moonraker's components" \
+            "$_mco_line" >> "$FSTAB" || { umount "$1"; return 1; }
+    fi
+    info "Mounted a writable overlay on $1 (layer in $COMPONENTS_OVERLAY_DIR, listed in $FSTAB)"
+}
+
 # The pre-flights every link to a component takes before it is made in
-# components directory @1: a link can be made there, Moonraker sees the
+# components directory @1: a link can be made there (on COSMOS, through the
+# overlay mount_components_overlay puts over it), Moonraker sees the
 # component (@2, default the plugin) from its root, and it can read what the
 # link names. Sets link_to to the component's path as Moonraker names it, which
 # differs from ours when Moonraker runs in a chroot. Stops through error() when
-# one fails.
+# one fails, with EXIT_INSTALL_READ_ONLY when no link can be made.
 check_plugin_link() {
     _cpl_file="${2:-$PLUGIN_FILE}"
-    can_link_in "$1" "$_cpl_file" || error "Cannot write to components directory: $1"
+    if ! can_link_in "$1" "$_cpl_file"; then
+        if ! mount_components_overlay "$1" || ! can_link_in "$1" "$_cpl_file"; then
+            error "Cannot write to components directory: $1
+Moonraker's components are read-only on this printer and it has no writable place for plugins, so the HelixPrint plugin cannot be installed here." "$EXIT_INSTALL_READ_ONLY"
+        fi
+    fi
     # shellcheck disable=SC2034  # read by the caller that makes the link
     link_to=$(moonraker_visible_path "$_cpl_file") ||
         error "Moonraker cannot see $_cpl_file from its root ($(running_moonraker_root))"

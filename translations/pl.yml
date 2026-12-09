@@ -6104,6 +6104,7 @@ translations:
   This printer's Z limits leave no room for the test strips.: Limity Z tej drukarki nie zostawiają miejsca na paski testowe.
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: Akcelerometr tej drukarki mierzy do {0:.0f} Hz, więc szybsze falowania nie są pokazane.
   This printer's firmware has its own power-loss recovery.: Firmware tej drukarki ma własne odzyskiwanie po zaniku zasilania.
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Firmware tej drukarki utrzymuje Moonraker w trybie tylko do odczytu, więc nie można na niej zainstalować wtyczki HelixPrint.'
   This printer's firmware offers updates by itself when one is available.: Firmware tej drukarki samo proponuje aktualizacje, gdy są dostępne.
   This printer's gantry drops when the power is cut, so a print can't be resumed.: Brama tej drukarki opada po odcięciu zasilania, więc nie można wznowić wydruku.
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: Nadpisanie bazowania tej drukarki bazuje Z razem z X i Y, więc nie można wznowić wydruku.

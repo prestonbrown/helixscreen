@@ -57,6 +57,13 @@ most, because it is the one that is not always connected and cannot afford to re
   (`src/update/helix_plugin_installer.cpp#firmware_owns_plugin`). The package tree is
   unreadable to Moonraker's user and the components directory is reset at every boot, so an
   install from the screen could not work there anyway (#2136, #2154).
+- **A read-only Moonraker gets the plugin through an overlay on COSMOS only.** COSMOS ships
+  Moonraker's components on a read-only squashfs, so `install.sh` mounts an overlay over that
+  directory (writable layer under `/data/helix/moonraker-components`) and lists it in the
+  persistent `/etc/fstab`, as COSMOS mounts Klipper's plugins
+  (`moonraker-plugin/install.sh#mount_components_overlay`). Elsewhere a components directory
+  that takes no link exits `EXIT_INSTALL_READ_ONLY` (5), and the install dialog says the
+  firmware keeps Moonraker read-only.
 - **App-only work stays in the app.** Learned ETA correction reads history the app already
   has, so it is not a plugin feature.
 

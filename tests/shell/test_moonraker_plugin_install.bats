@@ -1000,21 +1000,73 @@ count_helix_sections() {
     [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
-@test "auto install refuses a components dir it cannot write, and writes nothing" {
+# A host whose components dir rejects a link, as on a read-only squashfs:
+# an os-release naming firmware $2, an fstab, a kernel with overlayfs, and a
+# mount that logs its argv and makes its target writable, as an overlay does.
+setup_read_only_components() {
+    local home="$1" os_id="$2"
+    setup_plain_home "$home"
+    printf 'ID=%s\nNAME="test"\n' "$os_id" > "$BATS_TEST_TMPDIR/os-release"
+    printf '/dev/root / auto ro 1 0\n' > "$BATS_TEST_TMPDIR/fstab"
+    mkdir -p "$BATS_TEST_TMPDIR/proc"
+    printf 'nodev\tproc\nnodev\toverlay\n' > "$BATS_TEST_TMPDIR/proc/filesystems"
+    mock_command_script "mount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/mount.log'
+for last; do :; done
+chmod 0755 \"\$last\""
+    chmod 0555 "$home/moonraker/moonraker/components"
+}
+
+# install.sh, auto, against the host setup_read_only_components built.
+run_read_only_install() {
+    local home="$1"
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" \
+        sh "$SCRIPT" --no-restart --auto
+    chmod 0755 "$home/moonraker/moonraker/components"
+}
+
+@test "auto install refuses a components dir it cannot write off COSMOS, and writes nothing" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
     local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
+    setup_read_only_components "$home" debian
     local c="$home/printer_data/config"
     cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-    chmod 0555 "$home/moonraker/moonraker/components"
+    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
 
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    chmod 0755 "$home/moonraker/moonraker/components"
+    run_read_only_install "$home"
 
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
     contains "Cannot write to components directory" "$output"
     [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
+    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted on a host that is not COSMOS"
+    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
     diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
+}
+
+@test "on COSMOS, auto install puts an overlay over read-only components, lists it in fstab, and links the plugin" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" cosmos
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    local opts="lowerdir=$comp,upperdir=$ov/upper,workdir=$ov/work"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    [ "$(cat "$BATS_TEST_TMPDIR/mount.log")" = "-t overlay overlay -o $opts $comp" ] \
+        || fail "mount ran as: $(cat "$BATS_TEST_TMPDIR/mount.log")"
+    [ -d "$ov/upper" ] && [ -d "$ov/work" ] || fail "no overlay layer dirs under $ov"
+    grep -qxF "overlay $comp overlay $opts 0 0" "$BATS_TEST_TMPDIR/fstab" \
+        || fail "fstab has no matching overlay line: $(cat "$BATS_TEST_TMPDIR/fstab")"
+    [ -L "$comp/helix_print.py" ] || fail "no plugin link"
+    grep -q '^\[helix_print\]' "$home/printer_data/config/moonraker.conf"
+
+    # A second install over a fresh read-only mount lists the overlay once.
+    chmod 0555 "$comp"
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "re-install failed: $output"
+    [ "$(grep -c '^overlay ' "$BATS_TEST_TMPDIR/fstab")" -eq 1 ] || fail "fstab lists the overlay twice"
 }
 
 @test "auto install refuses a moonraker.conf it cannot write, and writes nothing" {
@@ -1665,7 +1717,7 @@ printf '\\n200'"
     mock_command_script "ln" "for a; do case \"\$a\" in */components/*) echo \"ln: \$a: Read-only file system\" >&2; exit 1;; esac; done; exec '$real_ln' \"\$@\""
 
     run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
     contains "Cannot write to components directory" "$output"
     [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
     diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
@@ -1902,7 +1954,7 @@ run_perm_install() {
     real_ln=$(command -v ln)
     mock_command_script "ln" "for a; do case \"\$a\" in */components/*) echo \"ln: \$a: Read-only file system\" >&2; exit 1;; esac; done; exec '$real_ln' \"\$@\""
     run_perm_install "$home"
-    [ "$status" -eq 1 ] || fail "read-only: want 1, got $status: $output"
+    [ "$status" -eq 5 ] || fail "read-only: want 5, got $status: $output"
     contains "Cannot write to components directory" "$output"
 }
 

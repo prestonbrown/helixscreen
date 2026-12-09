@@ -5773,6 +5773,7 @@
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." zh="这台打印机的 Z 范围没有留给测试条的空间。"/>
   <translation tag="This printer&apos;s accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown." zh="此打印机的加速度传感器最高测量 {0:.0f} Hz，因此不显示更快的纹波。"/>
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." zh="此打印机的固件自带断电恢复。"/>
+  <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." zh="此打印机的固件将 Moonraker 设为只读，因此无法在其上安装 HelixPrint 插件。"/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." zh="此打印机的固件会在有可用更新时自行提供更新。"/>
   <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." zh="此打印机的龙门在断电时会下落，因此无法恢复打印。"/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." zh="此打印机的 homing override 会在 X 和 Y 轴归零时一并将 Z 轴归零，因此无法恢复打印。"/>

@@ -6011,6 +6011,7 @@ translations:
   This printer's Z limits leave no room for the test strips.: Os limites Z desta impressora não deixam espaço para as faixas de teste.
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: 'O acelerômetro desta impressora mede até {0:.0f} Hz, então ondulações mais rápidas não são mostradas.'
   This printer's firmware has its own power-loss recovery.: "O firmware desta impressora tem a sua própria recuperação após queda de energia."
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'O firmware desta impressora mantém o Moonraker somente leitura, então o plugin HelixPrint não pode ser instalado nela.'
   This printer's firmware offers updates by itself when one is available.: 'O firmware desta impressora oferece atualizações por conta própria quando há uma disponível.'
   This printer's gantry drops when the power is cut, so a print can't be resumed.: "O pórtico desta impressora cai quando a energia é cortada, então uma impressão não pode ser retomada."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "O homing override desta impressora faz home de Z junto com X e Y, então uma impressão não pode ser retomada."

@@ -5975,6 +5975,7 @@ translations:
   This printer's Z limits leave no room for the test strips.: ''
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: ''
   This printer's firmware has its own power-loss recovery.: ''
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: ''
   This printer's firmware offers updates by itself when one is available.: ''
   This printer's gantry drops when the power is cut, so a print can't be resumed.: ''
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: ""
