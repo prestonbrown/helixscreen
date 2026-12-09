@@ -366,7 +366,18 @@ template <typename BackendT> class EmptiedFixture : public LVGLTestFixture {
     }
 };
 
+/// A C5 changer whose lane record can stop being a tool's only identity.
+class IdentityToggleChanger : public StoreBackedChanger {
+  public:
+    IdentityToggleChanger(IMoonrakerAPI* api, bool creator5) : StoreBackedChanger(api, creator5) {}
+    [[nodiscard]] bool lane_record_is_only_identity() const override {
+        return record_is_identity;
+    }
+    bool record_is_identity = true;
+};
+
 using C5Emptied = EmptiedFixture<StoreBackedChanger>;
+using ToggleEmptied = EmptiedFixture<IdentityToggleChanger>;
 using NoSettleEmptied = EmptiedFixture<NoSettleChanger>;
 
 } // namespace
@@ -566,6 +577,67 @@ TEST_CASE_METHOD(NoSettleEmptied,
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
     CHECK(emptying().empty());
     CHECK(settle_timer() == nullptr);
+}
+
+TEST_CASE_METHOD(C5Emptied, "a backend that stops asking for a settle empties its waiting lane",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    REQUIRE(emptying() == std::vector<int>{0});
+    REQUIRE(settle_timer() != nullptr);
+
+    // The Z-Mod row goes away, which leaves no settle to wait out.
+    backend().set_tool_sensor(toolchanger_addon::ToolSensor{});
+    REQUIRE(backend().lane_empty_settle_ms() == 0);
+    feed(head0_filament_frame(false));
+
+    CHECK(emptying().empty());
+    CHECK(settle_timer() == nullptr);
+    CHECK(record()["spool_id"].is_null());
+    CHECK(backend().get_slot_info(0).spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(ToggleEmptied, "a record that stops being only identity drops the waiting lanes",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    REQUIRE(emptying() == std::vector<int>{0});
+    lv_timer_t* timer = settle_timer();
+    REQUIRE(timer != nullptr);
+
+    backend().record_is_identity = false;
+    feed(head0_filament_frame(false));
+
+    CHECK(emptying().empty());
+    CHECK(settle_timer() == nullptr);
+    CHECK_FALSE(timer_still_armed(timer));
+    CHECK(record()["spool_id"] == 42);
+}
+
+TEST_CASE_METHOD(C5Emptied,
+                 "a settle that ends on a lane that reads filament again keeps its record",
+                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    feed(head0_filament_frame(false));
+    lv_timer_t* timer = settle_timer();
+    REQUIRE(timer != nullptr);
+    REQUIRE(emptying() == std::vector<int>{0});
+
+    // The backend hears of the filament before AmsState does, so the deadline
+    // reaches a lane that no longer reads empty.
+    ToolChangerTestAccess::handle_status(
+        backend(), json{{"method", "notify_status_update"},
+                        {"params", json::array({head0_filament_frame(true), 0.0})}});
+    REQUIRE(backend().get_slot_info(0).status != SlotStatus::EMPTY);
+    REQUIRE(emptying() == std::vector<int>{0});
+    // No drain: AmsState must not hear of the filament before the deadline does.
+    REQUIRE(helix::test::fire_timer_once(timer));
+    CHECK(record()["spool_id"] == 42);
+    CHECK(emptying().empty());
+
+    // The lane counts as holding filament, so its next empty reading is an
+    // edge that starts a full settle.
+    feed(head0_filament_frame(false));
+    CHECK(emptying() == std::vector<int>{0});
+    end_settle();
+    CHECK(record()["spool_id"].is_null());
 }
 
 TEST_CASE_METHOD(C5Emptied, "clearing the backends drops the lanes waiting out the settle",
