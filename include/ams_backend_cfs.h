@@ -314,6 +314,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
+    /// The Flat payload's `external: true` entry: its presence and whatever
+    /// spool data the box holds for it. nullopt on the stock schema.
+    [[nodiscard]] std::optional<SlotInfo> external_spool_reading() const override;
 
     // Capabilities
 
@@ -1031,6 +1034,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// since the optimistic path writes system_info_ via assign_tool_slot()
     /// and never touches this (#1270).
     uint64_t firmware_map_generation_ = 0;
+
+    /// The last Flat payload's external-holder entry (external_spool_reading()).
+    std::optional<SlotInfo> external_spool_reading_;
 
     /// Box schema last seen on the wire, latched by handle_status.
     ///

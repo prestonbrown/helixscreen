@@ -2088,6 +2088,22 @@ TEST_CASE("another backend's bypass leaves the offered external spool empty",
         CHECK_FALSE(external_empty());
     }
 
+    SECTION("this backend's firmware reads a spool in the holder") {
+        auto frame = fork_external_frame(false);
+        auto& ext = frame["params"][0]["box"]["slots"][4];
+        ext["present"] = true;
+        ext["material"] = "PETG";
+        ext["color"] = "#00FF00";
+        cfs->fire_status(frame);
+        CHECK_FALSE(external_empty());
+        for (const auto& s : AmsState::instance().collect_available_slots()) {
+            if (s.is_external_spool()) {
+                CHECK(s.material == "PETG");
+                CHECK(s.color_rgb == 0x00FF00u);
+            }
+        }
+    }
+
     SECTION("only another backend's bypass") {
         cfs->fire_status(fork_external_frame(false));
         REQUIRE(AmsState::instance().add_backend(std::make_unique<BypassedMockBackend>()) == 1);

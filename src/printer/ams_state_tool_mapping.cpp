@@ -151,20 +151,29 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
     if (const IPrintRouting* const routing = backend->as<IPrintRouting>();
         routing && routing->print_map_reaches_external_spool()) {
         const std::optional<SlotInfo> spool = get_external_spool_info();
+        const std::optional<SlotInfo> reading = backend->external_spool_reading();
         helix::AvailableSlot as;
         as.slot_index = helix::ui::kExternalSpoolSlot;
         as.backend_index = 0;
         as.unit_index = -1;
         as.current_tool_mapping = -1;
-        // Nothing recorded and this backend's external spool not feeding: no
-        // filament anyone knows of. Another backend's bypass is a different spool.
-        as.is_empty = !spool && !backend->is_bypass_active();
+        as.color_rgb = kAmsDefaultSlotColor;
+        // Empty only when this backend's holder is not feeding and its firmware
+        // reads no spool there. A holder nothing reports on is unknown, not empty.
+        as.is_empty = !backend->is_bypass_active() && reading.has_value() &&
+                      reading->status == SlotStatus::EMPTY;
+        // The spool recorded here names it; without one, what the firmware holds.
+        const SlotInfo* named = spool && spool->has_filament_info()       ? &*spool
+                                : reading && reading->has_filament_info() ? &*reading
+                                                                          : nullptr;
+        if (named) {
+            as.color_rgb = named->color_rgb;
+            as.multi_color_hexes = named->multi_color_hexes;
+            as.finish = named->finish();
+            as.translucent = named->translucent;
+            as.material = named->material;
+        }
         if (spool) {
-            as.color_rgb = spool->color_rgb;
-            as.multi_color_hexes = spool->multi_color_hexes;
-            as.finish = spool->finish();
-            as.translucent = spool->translucent;
-            as.material = spool->material;
             as.remaining_weight_g = spool->remaining_weight_g;
         }
         as.noun = backend->lane_noun();
