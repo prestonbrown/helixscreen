@@ -4,6 +4,9 @@
   "app_version": "<build>",
   "boot_id": "<boot_id>",
   "device_id": "<device_id>",
+  "disabled_taps": {
+    "fan_control_overlay:back_button": 1
+  },
   "event": "panel_usage",
   "feature_actions": {
     "coach_run_started": 1
@@ -46,7 +49,11 @@
   "screen_idle_sec": 5,
   "session_duration_sec": 0,
   "snapshot_seq": 0,
+  "tap_count": 1,
   "timestamp": "<timestamp>",
+  "touch_misses": {
+    "medium:auto:8-24": 1
+  },
   "widget_interactions": {
     "temperature": 1
   }

@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "hv/json.hpp"
+
 // Test-only seam. TelemetryManager declares this class as a friend, so a test
 // can observe whether try_send() cleared its send-interval gate.
 //

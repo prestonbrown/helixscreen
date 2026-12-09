@@ -83,6 +83,20 @@ function countedItems(
   }));
 }
 
+/**
+ * One item per entry of a count map keyed "a:b[:c]", the key split into @p parts.
+ * A key with another number of parts is skipped.
+ */
+function keyedItems(map: unknown, parts: string[]): Array<EventRecord | undefined> {
+  return Object.entries((map ?? {}) as Record<string, unknown>).flatMap(([key, count]) => {
+    const values = key.split(":");
+    if (values.length !== parts.length) return [];
+    const item: EventRecord = { count };
+    parts.forEach((part, i) => (item[part] = values[i]));
+    return [item];
+  });
+}
+
 /** The panels named by either of panel_usage's per-panel maps. */
 function panelNames(event: EventRecord): Set<string> {
   const timeMap = (event.panel_time_sec ?? {}) as Record<string, unknown>;
@@ -146,6 +160,14 @@ function fanOutItems(kind: string, event: EventRecord): Array<EventRecord | unde
         bounces: bounceMap[modal_name],
       }));
     }
+
+    case "disabled_tap":
+      if (panelNames(event).size === 0) return [];
+      return keyedItems(event.disabled_taps, ["screen", "control"]);
+
+    case "touch_miss":
+      if (panelNames(event).size === 0) return [];
+      return keyedItems(event.touch_misses, ["breakpoint", "ui_scale", "distance_bucket"]);
 
     case "feature_action": {
       if (panelNames(event).size === 0) return [];

@@ -614,6 +614,16 @@ class TelemetryManager {
     void notify_modal_closed(const std::string& component_name, bool by_user);
     static constexpr std::chrono::milliseconds kBounceTime{3000};
 
+    /// A short tap on the display's own pointer (no scroll or drag). Main thread only.
+    void notify_tap();
+    /// A tap on a greyed-out control: @p control is its static XML name or
+    /// "other". Counted under "<screen>:<control>", the screen being the top
+    /// overlay or else the main panel. Main thread only.
+    void notify_disabled_tap(const std::string& control);
+    /// A tap on nothing tappable: @p key is "<breakpoint>:<scale>:<distance
+    /// bucket>" from tap_audit. Main thread only.
+    void notify_touch_miss(const std::string& key);
+
     /// A full setup wizard run showed @p step (a helix::wizard::telemetry_key()),
     /// the @p order-th step. Kept on the device even while telemetry is off, so
     /// a run can be reported once the user opts in. Main thread only.
@@ -1670,6 +1680,9 @@ class TelemetryManager {
     /// Closes the user made within kBounceTime of the open, per id.
     std::unordered_map<std::string, int> overlay_bounces_;
     std::unordered_map<std::string, int> modal_bounces_;
+    std::unordered_map<std::string, int> disabled_taps_;
+    std::unordered_map<std::string, int> touch_misses_;
+    int tap_count_ = 0;
     /// Counts a bounce of @p key into @p bounces when @p opened_at says it
     /// opened within kBounceTime; forgets the open either way.
     void

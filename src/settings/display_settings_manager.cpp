@@ -860,6 +860,10 @@ int DisplaySettingsManager::get_ui_scale_percent() const {
                                             helix::DisplayMetrics::kScaleSettingAutomatic);
 }
 
+bool DisplaySettingsManager::is_ui_scale_automatic() const {
+    return get_ui_scale_percent() == helix::DisplayMetrics::kScaleSettingAutomatic;
+}
+
 void DisplaySettingsManager::set_ui_scale_percent(int percent) {
     // Automatic, or a percentage the scale curve can actually produce. A value
     // outside the band is stored as Automatic rather than clamped, matching

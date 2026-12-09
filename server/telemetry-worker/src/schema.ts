@@ -81,6 +81,11 @@ const FAILURE_CLASSES = [
 ];
 const CANCEL_ORIGINS = ["in_app", "external"];
 
+/** helix::UiBreakpoint names in order (kBreakpointNames, include/core/breakpoint.h). */
+export const UI_BREAKPOINTS = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"];
+/** Distance ranges a touch miss is reported under (kMissBuckets, include/system/tap_telemetry_keys.h). */
+export const MISS_BUCKETS = ["0-8", "8-24", "24-48", "48+", "none"];
+
 /** helix::wizard::StepId in order, as telemetry_key() names them (include/wizard_step.h). */
 export const WIZARD_STEPS = [
   "touch_calibration",
@@ -220,6 +225,21 @@ const allowlisted = (read: Reader, allowed: readonly string[]): Reader =>
     },
     read.fallback,
   );
+
+/** @p read when its value matches @p shape, else "other". */
+const shaped = (read: Reader, shape: RegExp): Reader =>
+  reads(
+    read.paths,
+    (e, item) => {
+      const v = read(e, item);
+      if (v === undefined || v === null || v === "") return undefined;
+      return shape.test(String(v)) ? v : "other";
+    },
+    read.fallback,
+  );
+
+/** A screen, dialog or control id from the client's ui_xml names. */
+const ID_SHAPE = /^[a-z0-9_]{1,48}$/;
 
 const firstOf = (...readers: Reader[]): Reader =>
   reads(
@@ -774,6 +794,8 @@ const KINDS: PointKind[] = [
     dbl(11, "active_sec", fromItem("active_sec", "panel_active_sec.*")),
     // The window's idle seconds (dimmed, asleep, screensaver): one value per event, on every row.
     dbl(12, "screen_idle_sec"),
+    // The window's short taps on the screen, for a touch-miss rate: one value per event, on every row.
+    dbl(13, "tap_count"),
   ]),
 
   kind("widget_interaction", [
@@ -811,6 +833,31 @@ const KINDS: PointKind[] = [
     dbl(2, "count", fromItem("count", "modal_opens.*")),
     // Backdrop taps or ESC within 3 s of the open.
     dbl(11, "bounces", fromItem("bounces", "modal_bounces.*")),
+  ]),
+
+  // One point per greyed-out control tapped in the window, keyed "<screen>:<control>".
+  kind("disabled_tap", [
+    device,
+    ...versionPlatform,
+    blob(4, "screen", shaped(fromItem("screen", "disabled_taps.*"), ID_SHAPE)),
+    blob(5, "control", shaped(fromItem("control", "disabled_taps.*"), ID_SHAPE)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "disabled_taps.*")),
+  ]),
+
+  // One point per screen size, scale and miss distance with taps on nothing tappable.
+  kind("touch_miss", [
+    device,
+    ...versionPlatform,
+    blob(4, "breakpoint", allowlisted(fromItem("breakpoint", "touch_misses.*"), UI_BREAKPOINTS)),
+    blob(5, "ui_scale", shaped(fromItem("ui_scale", "touch_misses.*"), /^(auto|[0-9]{1,3})$/)),
+    blob(6, "distance_bucket", allowlisted(fromItem("distance_bucket", "touch_misses.*"), MISS_BUCKETS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "touch_misses.*")),
   ]),
 
   // One point per feature action used in the window; the key comes from a fixed list.
@@ -983,7 +1030,15 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   memory_warning: ["memory_warning"],
   hardware_profile: ["hardware_profile"],
   settings_snapshot: ["settings_snapshot", "widget_placement"],
-  panel_usage: ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
+  panel_usage: [
+    "panel_usage",
+    "widget_interaction",
+    "overlay_visit",
+    "modal_open",
+    "feature_action",
+    "disabled_tap",
+    "touch_miss",
+  ],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],
   print_start_context: ["print_start_context"],

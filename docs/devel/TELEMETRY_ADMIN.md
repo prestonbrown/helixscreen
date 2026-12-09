@@ -237,7 +237,7 @@ position. Two things read it, so they cannot disagree about where a field lives:
 - Queries name columns with `server/telemetry-worker/src/schema.ts#"export function col"` (`col(kind, field)`), never a literal `blobN`.
 
 `server/telemetry-worker/src/schema.ts#"export const EVENT_FANOUT"` lists the point kinds each event type writes (`panel_usage` fans out to
-`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open` and `feature_action`; `screensaver_usage` to one
+`panel_usage`, `widget_interaction`, `overlay_visit`, `modal_open`, `feature_action`, `disabled_tap` and `touch_miss`; `screensaver_usage` to one
 `screensaver_usage` point per saver and one `screensaver_level` point per saver and settled
 level; `settings_snapshot` to `settings_snapshot` and `widget_placement`; `settings_changes`
 to one `settings_change` point per change). `server/telemetry-worker/src/schema.ts#"export const R2_ONLY"` lists fields kept out of Analytics Engine on purpose.
@@ -768,7 +768,7 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `memory_warning` | Memory threshold breach | level, reason, rss_kb, vm_size_kb, vm_hwm_kb, vm_swap_kb, system_total_mb, system_available_mb, growth_5min_kb, private_dirty_kb, pss_kb; top_processes[] (name, rss_mb) at warning and critical |
 | `hardware_profile` | Hardware/feature inventory | printer.*, mcus.*, extruders.*, fans.*, steppers.*, leds.*, sensors.*, probe.*, capabilities.*, ams.*, tools.*, macros.*, printer_objects[] |
 | `settings_snapshot` | User configuration | theme, theme_name, brightness_pct, screensaver_timeout_sec, screen_blank_timeout_sec, screensaver_type, locale, sound_enabled, auto_update_channel, animations_enabled, time_format, home_widgets[], spoolman_configured, theme_changed, multi_printer |
-| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), printer.detected_model (written as `printer_model` on every usage kind) |
+| `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
@@ -816,6 +816,18 @@ stays wall time by main panel. `feature_actions` counts uses of the fixed list i
 mirrors it, a test holds them equal, and any other key is written as `unknown`. Plugin
 screens, dialogs and widgets report `plugin_overlay`, `plugin_dialog` and `plugin_widget`,
 and any id outside `[a-z0-9_]{1,48}` reports `other`.
+
+Taps come only from the display's own touch input (`src/ui/ui_tap_audit.cpp`); remote
+control and screen sharing are separate input devices and never count. A short tap (no
+scroll or drag) adds to `tap_count`. One on a greyed-out control counts in `disabled_taps`
+under `<screen>:<control>`: the control is its nearest named widget when that name is one of
+the static `name="..."` attributes in `ui_xml` (a list generated at build time by
+`scripts/gen-xml-names.sh`), else `other`, so a name built at runtime from user text never
+leaves the device. A tap on nothing that reacts counts in `touch_misses` under
+`<breakpoint>:<ui scale setting rounded to 10, or auto>:<dp to the nearest reachable
+control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control outside
+`[a-z0-9_]{1,48}` as `other` and a breakpoint or bucket off its list as `unknown`; tests hold
+`UI_BREAKPOINTS` and `MISS_BUCKETS` equal to the client's lists.
 
 ### settings_snapshot adoption flags
 

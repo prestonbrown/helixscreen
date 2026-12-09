@@ -13,6 +13,7 @@
 #include "audio_settings_manager.h"
 #include "board_identity.h"
 #include "config.h"
+#include "core/breakpoint.h"
 #include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/update_queue.h"
@@ -57,6 +58,7 @@
 #include "system/drm_render_driver.h"
 #include "system/ingest_client.h"
 #include "system/sha256_util.h"
+#include "system/tap_telemetry_keys.h"
 #include "system/telemetry_outcomes.h"
 #include "system/update_checker.h"
 #include "system/usage_actions.h"
@@ -120,16 +122,17 @@ constexpr const char* kAccumulatorFile = "telemetry_snapshot.json";
 constexpr const char* kDeltaKinds[] = {"panel_usage", "connection_stability", "screensaver_usage"};
 
 /// Delta fields that add when two windows merge, and the one that takes the max.
-constexpr const char* kDeltaSummedFields[] = {
-    "session_duration_sec", "overlay_open_count",    "connect_count",
-    "disconnect_count",     "total_connected_sec",   "total_disconnected_sec",
-    "klippy_error_count",   "klippy_shutdown_count", "screen_idle_sec"};
+constexpr const char* kDeltaSummedFields[] = {"session_duration_sec", "overlay_open_count",
+                                              "connect_count",        "disconnect_count",
+                                              "total_connected_sec",  "total_disconnected_sec",
+                                              "klippy_error_count",   "klippy_shutdown_count",
+                                              "screen_idle_sec",      "tap_count"};
 constexpr const char* kDeltaSummedMaps[] = {
     "panel_time_sec",         "panel_visits",        "widget_interactions", "overlay_visits",
     "panel_active_sec",       "overlay_time_sec",    "modal_opens",         "feature_actions",
     "feature_first_use_days", "overlay_bounces",     "modal_bounces",       "saver_shown_sec",
     "saver_starts",           "saver_woke_by_touch", "saver_stopped_other", "saver_too_heavy",
-    "saver_settled_levels"};
+    "saver_settled_levels",   "disabled_taps",       "touch_misses"};
 /// panel_usage maps keyed by a screen, dialog or widget id.
 constexpr const char* kPanelUsageIdMaps[] = {
     "panel_time_sec",   "panel_visits", "widget_interactions", "overlay_visits", "panel_active_sec",
@@ -231,6 +234,40 @@ std::string screen_key(const std::string& id) {
     return is_telemetry_identifier(id, kMaxScreenIdLen) ? id : std::string("other");
 }
 
+/// Splits @p key at ':' into exactly @p n parts; empty when the count differs.
+std::vector<std::string> split_key(const std::string& key, size_t n) {
+    std::vector<std::string> parts;
+    size_t start = 0;
+    for (size_t colon; (colon = key.find(':', start)) != std::string::npos; start = colon + 1) {
+        parts.push_back(key.substr(start, colon - start));
+    }
+    parts.push_back(key.substr(start));
+    return parts.size() == n ? parts : std::vector<std::string>{};
+}
+
+/// "<screen>:<control>", both plain identifiers.
+bool is_disabled_tap_key(const std::string& key) {
+    const auto parts = split_key(key, 2);
+    return !parts.empty() && is_telemetry_identifier(parts[0], kMaxScreenIdLen) &&
+           is_telemetry_identifier(parts[1], kMaxScreenIdLen);
+}
+
+/// "<breakpoint>:<scale>:<bucket>" with every part from its fixed set.
+bool is_touch_miss_key(const std::string& key) {
+    const auto parts = split_key(key, 3);
+    if (parts.empty() || helix::breakpoint_from_name(parts[0].c_str()) < 0) {
+        return false;
+    }
+    const std::string& scale = parts[1];
+    const bool scale_ok =
+        scale == "auto" ||
+        (!scale.empty() && scale.size() <= 3 &&
+         std::all_of(scale.begin(), scale.end(), [](char c) { return c >= '0' && c <= '9'; }));
+    return scale_ok && std::any_of(std::begin(helix::tap_audit::kMissBuckets),
+                                   std::end(helix::tap_audit::kMissBuckets),
+                                   [&](const char* b) { return parts[2] == b; });
+}
+
 /// The id a home widget is reported under. A plugin's widget is "plugin_widget"
 /// (its id is the plugin author's text); an id no built-in widget has is "other".
 std::string home_widget_key(const std::string& base_id) {
@@ -259,6 +296,19 @@ json feature_actions_json() {
 /// Drop from a panel_usage payload every feature_actions key not on the fixed
 /// list and every id-map key that is not a plain identifier. The payload read
 /// back from disk is the one place such keys can come from.
+/// Keeps the keys of @p payload[@p map] that @p valid accepts.
+template <typename Valid> void keep_valid_keys(json& payload, const char* map, Valid valid) {
+    if (auto* ids = helix::json_util::find_object(payload, map)) {
+        json kept = json::object();
+        for (const auto& [k, v] : ids->items()) {
+            if (valid(k)) {
+                kept[k] = v;
+            }
+        }
+        payload[map] = std::move(kept);
+    }
+}
+
 void sanitize_panel_usage(json& payload) {
     if (auto* actions = helix::json_util::find_object(payload, "feature_actions")) {
         json kept = json::object();
@@ -270,16 +320,12 @@ void sanitize_panel_usage(json& payload) {
         payload["feature_actions"] = std::move(kept);
     }
     for (const char* map : kPanelUsageIdMaps) {
-        if (auto* ids = helix::json_util::find_object(payload, map)) {
-            json kept = json::object();
-            for (const auto& [k, v] : ids->items()) {
-                if (is_telemetry_identifier(k, kMaxScreenIdLen)) {
-                    kept[k] = v;
-                }
-            }
-            payload[map] = std::move(kept);
-        }
+        keep_valid_keys(payload, map, [](const std::string& k) {
+            return is_telemetry_identifier(k, kMaxScreenIdLen);
+        });
     }
+    keep_valid_keys(payload, "disabled_taps", is_disabled_tap_key);
+    keep_valid_keys(payload, "touch_misses", is_touch_miss_key);
 }
 
 /// Keeps [A-Za-z0-9 .+_-] (and ',' when allowed), drops everything else, collapses
@@ -628,6 +674,9 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     modal_opened_at_.clear();
     overlay_bounces_.clear();
     modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    tap_count_ = 0;
     for (auto& counter : helix::usage::counters()) {
         counter.store(0, std::memory_order_relaxed);
     }
@@ -996,6 +1045,26 @@ void TelemetryManager::note_close(
     opened_at.erase(it);
 }
 
+void TelemetryManager::notify_tap() {
+    if (enabled_.load() && initialized_.load()) {
+        tap_count_++;
+    }
+}
+
+void TelemetryManager::notify_disabled_tap(const std::string& control) {
+    if (!enabled_.load() || !initialized_.load()) {
+        return;
+    }
+    const std::string& screen = top_overlay_.empty() ? current_panel_ : top_overlay_;
+    disabled_taps_[screen_key(screen) + ":" + screen_key(control)]++;
+}
+
+void TelemetryManager::notify_touch_miss(const std::string& key) {
+    if (enabled_.load() && initialized_.load() && is_touch_miss_key(key)) {
+        touch_misses_[key]++;
+    }
+}
+
 void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
     note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
 }
@@ -1084,6 +1153,9 @@ TelemetryManager::panel_usage_delta(std::chrono::steady_clock::time_point now) c
     delta["modal_opens"] = json(modal_opens_);
     delta["overlay_bounces"] = json(overlay_bounces_);
     delta["modal_bounces"] = json(modal_bounces_);
+    delta["disabled_taps"] = json(disabled_taps_);
+    delta["touch_misses"] = json(touch_misses_);
+    delta["tap_count"] = tap_count_;
     delta["feature_actions"] = feature_actions_json();
     return delta;
 }
@@ -1106,6 +1178,9 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
     modal_opens_.clear();
     overlay_bounces_.clear();
     modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    tap_count_ = 0;
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {
         for (const auto& [k, v] : actions->items()) {
