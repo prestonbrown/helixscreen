@@ -469,9 +469,18 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         }
     };
 
+    // A print running from this backend's engaged external spool is mapped onto
+    // it: the map goes to this backend, so only its own bypass decides.
+    const std::map<int, int> sent_remap =
+        routed
+            ? helix::external_spool_print_remap(tools_used, backend->is_bypass_active(),
+                                                print_routing->print_map_reaches_external_spool(),
+                                                remap)
+            : remap;
+
     // A remap the backend cannot honor stops the print here, before anything
     // is sent, with the same report a printer-side refusal gets below.
-    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, remap);
+    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, sent_remap);
         !refused.success()) {
         LOG_ERROR_INTERNAL("[PrintStartController] pre-print remap refused: {}",
                            refused.technical_msg);
@@ -482,7 +491,7 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         return;
     }
 
-    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, remap)
+    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, sent_remap)
                                : print_routing->build_unrouted_preprint_gcode(tools_used);
 
     if (gcode.empty()) {

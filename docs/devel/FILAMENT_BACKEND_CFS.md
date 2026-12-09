@@ -80,6 +80,18 @@ start left pending, or the clear when the file's tools are unknown. A restart fr
 beginning (`restart_print_from_beginning()`) carries no routing and sends the clear
 after its cancel.
 
+**External spool in the map.** box.py loads an unmapped `T<n>` from slot `n`, so a print
+reaches the external spool only through the map, at the `index` of the `external: true`
+entry (`external_slot_index_`: 4 with one box, 8 with two). The remap names it with the
+`kExternalSpoolSlot` (-2) sentinel and `print_map_gcode()` sends that index in its place.
+`print_map_reaches_external_spool()` answers true only with `BOX_PRINT_MAP` and a reported
+external entry; without the entry a remap to -2 is refused by `check_preprint_remap()`.
+With the external spool engaged (`loaded_slot` naming the entry), a print whose file uses
+one known tool runs from that spool (`helix::external_spool_print_remap()`), and the normal
+start, the reprint and the restart from the beginning all send that tool at the external
+index; the restart reads the file's tools for it. A stock box has no print map and is
+unchanged.
+
 A `Flat` box whose module we cannot identify still has its control paths refused by `reject_if_flat_schema()`. Full field mapping, command signatures and remaining gaps: `printer-research/CREALITY_CFS_K2_INTERNALS.md` § "Community Kalico port".
 
 [`Jacob10383/kalico`](https://github.com/Jacob10383/kalico) is the Kalico (Danger-Klipper) fork the port builds on — it is the firmware *base*, and it does **not** contain the CFS modules. box.py and its siblings are dropped in by the port's installer and are not committed to any public repo, so the repo link is context rather than a source for the command surface. To read the modules themselves, fetch them from the port's content-addressed firmware store: `printer-research/CREALITY_CFS_K2_INTERNALS.md` § "Getting the module source".

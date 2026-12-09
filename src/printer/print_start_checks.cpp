@@ -20,6 +20,7 @@
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_mapping_plan.h"
+#include "filament_op_dispatch.h"
 #include "filament_variants.h"
 #include "gcode_ops_detector.h"
 #include "macro_param_cache.h"
@@ -697,6 +698,14 @@ size_t print_lane_requirement(const std::set<int>& tools_used, size_t filament_c
         return tools_used.size();
     }
     return filament_color_count;
+}
+
+std::map<int, int> external_spool_print_remap(const std::set<int>& tools_used, bool bypass_active,
+                                              bool map_reaches_external, std::map<int, int> remap) {
+    if (bypass_active && map_reaches_external && tools_used.size() == 1) {
+        remap[*tools_used.begin()] = helix::ui::kExternalSpoolSlot;
+    }
+    return remap;
 }
 
 std::vector<int> unresolved_tools_in(const PrintStartContext& ctx) {
