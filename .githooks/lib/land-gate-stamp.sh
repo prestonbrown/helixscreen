@@ -76,10 +76,11 @@ land_gate_stamp_remove() {
 # land_gate_passed SHA: true when make land-gate passed exactly SHA, in this
 # clone or in another clone on this host.
 land_gate_passed() {
-    local dir
+    local dir sha
     land_gate_sha_ok "$1" || return 1
+    sha=$(git rev-parse --verify -q "$1^{commit}" || echo "$1")
     dir=$(land_gate_stamp_dir) || return 1
-    [ -f "$dir/$1" ] || [ -f "$(land_gate_shared_stamp_dir)/$1" ]
+    [ -f "$dir/$sha" ] || [ -f "$(land_gate_shared_stamp_dir)/$sha" ]
 }
 
 # land_gate_ask_hosts SHA: ask each host in HELIX_LAND_GATE_HOSTS (a

@@ -90,6 +90,19 @@ run_hook() { # push TIP to a remote that has BASE
     contains "ran: check_patch_drift" "$output"
 }
 
+@test "an annotated tag on a stamped commit counts as gated" {
+    stamp "$TIP"
+    git -C "$ROOT" tag -a -m rel v1 "$TIP"
+    TAG_OBJ=$(git -C "$ROOT" rev-parse v1)
+    [ "$TAG_OBJ" != "$TIP" ]
+    run env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY \
+        bash -c 'cd "$1" && printf "refs/tags/v1 %s refs/tags/v1 %s\n" "$2" "$3" | bash "$4"' \
+        _ "$ROOT" "$TAG_OBJ" "0000000000000000000000000000000000000000" "$HOOK"
+    [ "$status" -eq 0 ]
+    contains "make land-gate passed ${TIP:0:9}" "$output"
+    lacks "ran: quality-checks" "$output"
+}
+
 @test "a stamp for another commit skips nothing" {
     stamp "$BASE"
     run_hook

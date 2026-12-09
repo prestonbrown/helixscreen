@@ -78,7 +78,11 @@ PROTECTED_SHAS=""
 while read -r _local_ref local_sha remote_ref remote_sha; do
     # All zeros is a branch deletion: it publishes no content to gate.
     case "$local_sha" in
-        "" | *[!0]*) TARGET="$local_sha" REMOTE_SHA="$remote_sha" ;;
+        "" | *[!0]*)
+            # An annotated tag pushes its tag object; the stamp names the commit.
+            local_sha=$(git rev-parse --verify -q "${local_sha}^{commit}" || echo "$local_sha")
+            TARGET="$local_sha" REMOTE_SHA="$remote_sha"
+            ;;
         *) continue ;;
     esac
     case "$remote_ref" in
