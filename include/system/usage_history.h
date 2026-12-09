@@ -59,12 +59,23 @@ class UsageHistory {
     /// Whole days since @p run last ran, capped at @p cap; @p cap when it never ran.
     int days_since(TrackedRun run, int64_t today, int cap) const;
 
+    /// When a wizard event happened. A run's duration adds up monotonic time
+    /// within one process (@p process, unique per process); the wall clock,
+    /// which setup itself may set, only bridges a restart, capped at
+    /// kWizardRestartBridgeSec.
+    struct WizardTime {
+        int64_t wall_sec = 0;
+        int64_t mono_sec = 0;
+        std::string process;
+    };
+    static constexpr int64_t kWizardRestartBridgeSec = 3600;
+
     /// A full setup wizard run showed @p step, the @p order-th step of the
-    /// wizard, at @p now_sec (Unix seconds). The first step of a run starts it.
-    void wizard_step(std::string_view step, int order, int64_t now_sec);
-    /// Ends the open run as finished and hands back every run waiting to be
-    /// reported, oldest first; they are forgotten here.
-    std::vector<nlohmann::json> wizard_finish(int64_t now_sec);
+    /// wizard, at @p at. The first step of a run starts it.
+    void wizard_step(std::string_view step, int order, const WizardTime& at);
+    /// Ends the open run as finished at @p at and hands back every run waiting
+    /// to be reported, oldest first; they are forgotten here.
+    std::vector<nlohmann::json> wizard_finish(const WizardTime& at);
     /// A run the last process left open ends as abandoned at the step it showed.
     void wizard_abandon_open();
     /// The abandoned runs waiting to be reported, oldest first; forgotten here.

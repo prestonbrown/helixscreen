@@ -188,14 +188,14 @@ Each report covers only the time since the previous one, not a running total, so
 | `overlay_time_sec` | Time each pop-up screen was on top with the display on (seconds) | `{"camera_fullscreen": 900}` |
 | `screen_idle_sec` | Time the display was dimmed, asleep or showing a screensaver (seconds) | `9000` |
 | `modal_opens` | How many times each dialog opened | `{"job_queue_modal": 2}` |
-| `alert_outcomes` | For each warning on a fixed list (door open at print start, no timelapse frames, file does not fit, color mismatch, empty filament slot, filament runout, spaghetti detected, print finished, update available, Klipper shutdown, chamber heater stalled): how often it appeared, and whether you went ahead with it, declined it (its cancel button, or closing a pop-up notice with its X), or dismissed it (tapping outside it, Escape, or a notice timing out) | `{"door_open_before_print:shown": 2, "door_open_before_print:declined": 1}` |
+| `alert_outcomes` | For each warning on a fixed list (door open at print start, no timelapse frames, file does not fit, color mismatch, empty filament slot, filament runout, spaghetti detected, print finished, update available, Klipper shutdown, chamber heater stalled): how often it appeared, and whether you went ahead with it, declined it (its cancel button), or dismissed it (tapping outside it, or Escape) | `{"door_open_before_print:shown": 2, "door_open_before_print:declined": 1}` |
 | `camera_streams` | For the camera view, per camera software type (a fixed list, or `other`): how often a stream started, how often it failed to show a picture within 10 seconds, how many views reached each frame rate range, and the seconds spent on still-image fallback. No images, addresses or camera names | `{"ustreamer:starts": 3, "ustreamer:fps_10_20": 2}` |
 | `tap_count` | How many short taps the screen took (no scrolls or drags) | `412` |
 | `disabled_taps` | Taps on buttons that were greyed out at the time, by screen and HelixScreen's internal button name. A button name the app builds at run time is sent as `other` | `{"controls:btn_home_all": 2}` |
 | `touch_misses` | Taps that landed on nothing tappable, by screen size class, display scale setting and how far the nearest button was (under 8, 8 to 24, 24 to 48 or over 48 display units, or none on screen). No touch positions are sent | `{"medium:auto:8-24": 3}` |
 | `overlay_bounces`, `modal_bounces` | How many times each pop-up screen or dialog was closed within 3 seconds of opening, by the back button, a tap outside it or the Escape key. A close the app makes itself, or a button choice in a dialog, is not counted | `{"camera_fullscreen": 1}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
-| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature | `{"coach_run_started": 12}` |
+| `feature_first_use_days` | For a feature on the list used for the first time, how many whole days after this screen first shared usage data. Sent once per feature, and again after you clear telemetry data | `{"coach_run_started": 12}` |
 
 Screens, dialogs and widgets are recorded by HelixScreen's own internal names; a plugin's screens, dialogs and widgets are all recorded as `plugin_overlay`, `plugin_dialog` and `plugin_widget`. Feature use is a count against a fixed list built into HelixScreen. No file names, macro names, G-code, object names, spool details, typed text or settings values are recorded.
 
@@ -419,7 +419,7 @@ This double-hash design means:
 
 ## Default State
 
-Telemetry is **OFF by default**. No data is collected, queued, or transmitted until you explicitly enable it through the Settings panel.
+Telemetry is **OFF by default**. Nothing is queued or transmitted until you explicitly enable it through the Settings panel, and nothing you do while it is off is counted in a later report. The one record kept on your device while it is off is the setup wizard run in progress, described under Setup Wizard Runs above: it is deleted if you finish setup without turning telemetry on.
 
 ---
 

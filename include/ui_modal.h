@@ -547,12 +547,6 @@ class ModalStack {
     // frame is still on the stack).
     void remove(lv_obj_t* backdrop, bool free_owned_now = false);
 
-    /// The user dismissed the top modal without a button (a backdrop tap or
-    /// ESC). The next remove(), if it comes within kUserDismissWindow, is
-    /// recorded as the user's close; any other is the app's own or a choice.
-    void mark_user_dismiss();
-    static constexpr std::chrono::milliseconds kUserDismissWindow{2000};
-
     /// Return the Modal instance that owns this dialog, or nullptr when the
     /// dialog is untracked or was created through the static factory.
     Modal* owner_for(lv_obj_t* dialog) const;
@@ -652,7 +646,9 @@ class ModalStack {
 
     // Mark a modal as exiting (animation in progress, ignore further hide() calls)
     // Returns true if found and marked, false if not found or already exiting
-    bool mark_exiting(lv_obj_t* backdrop);
+    // A close for a backdrop tap or ESC (@p reason) is the user's dismissal; any
+    // other is a button choice or the app's own.
+    bool mark_exiting(lv_obj_t* backdrop, ModalCloseReason reason = ModalCloseReason::Programmatic);
 
     /// Takes the input group's focus out of @p backdrop's dialog before the dialog leaves
     /// the group, so LVGL never moves it on itself: that move focuses the previous group
@@ -695,10 +691,8 @@ class ModalStack {
         helix::ui::WeakWidget focus_before;
         /// The id panel_usage counts this dialog under.
         std::string usage_id;
+        bool closed_by_user = false; /**< closing for a backdrop tap or ESC */
     };
-
-    /// When mark_user_dismiss() last ran; cleared by the remove() that reads it.
-    std::optional<std::chrono::steady_clock::time_point> user_dismiss_at_;
 
     std::vector<ModalEntry> stack_;
     int external_covers_ = 0;

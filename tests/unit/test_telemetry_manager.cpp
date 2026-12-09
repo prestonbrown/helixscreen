@@ -4193,7 +4193,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "Wizard funnel: a run that opts in reports how far it got and how long it took",
                  "[telemetry][wizard_run]") {
     auto& tm = TelemetryManager::instance();
-    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
 
     at(1000);
     tm.notify_wizard_step("touch_calibration", 0);
@@ -4222,7 +4228,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "[telemetry][wizard_run]") {
     ScopedWizardCompleted not_done(false);
     auto& tm = TelemetryManager::instance();
-    auto at = [&](int64_t sec) { TelemetryManagerTestAccess::set_wall_time(tm, sec); };
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
 
     at(100);
     tm.notify_wizard_step("language", 1);
@@ -4364,10 +4376,11 @@ TEST_CASE_METHOD(TelemetryModalFixture,
         helix::ui::UpdateQueue::instance().drain_until_empty();
         REQUIRE(nav.is_panel_on_top(root));
         if (by_back_button) {
+            // The header's own back callback asks for the pop in this click.
             lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-            REQUIRE(NavigationManagerTestAccess::user_back_marked(nav));
+        } else {
+            nav.go_back();
         }
-        nav.go_back();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         process_lvgl(50);
     };

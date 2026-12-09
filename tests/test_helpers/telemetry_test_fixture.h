@@ -249,6 +249,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     TelemetryManagerTestAccess::set_wall_time(tm, 1000);
     tm.notify_wizard_step("wifi", 4);
     TelemetryManagerTestAccess::set_wall_time(tm, 1240);
+    TelemetryManagerTestAccess::advance_clock(tm, 240s);
     tm.notify_wizard_finished();
     TelemetryManagerTestAccess::set_wall_time(tm, std::nullopt);
     collect();

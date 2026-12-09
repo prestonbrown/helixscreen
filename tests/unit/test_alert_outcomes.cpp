@@ -3,22 +3,21 @@
 /**
  * @file test_alert_outcomes.cpp
  * @brief A tagged system alert counts once as shown and once by what closed it,
- *        through a confirmation, an action toast or a Modal subclass, and the
+ *        through a confirmation or a Modal subclass, and the
  *        counts ride panel_usage until reported.
  */
 
 #include "ui_modal.h"
 #include "ui_spaghetti_detection_modal.h"
-#include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
-#include "../test_helpers/toast_manager_test_access.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "system/alert_outcomes.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -46,7 +45,27 @@ std::array<uint32_t, 4> counts(Alert a) {
 
 using Counts = std::array<uint32_t, 4>;
 
-void noop(void*) {}
+/// A dialog that closes on ESC the default way, or ignores the key when @p declines.
+class EscModal : public Modal {
+  public:
+    explicit EscModal(bool declines) : declines_(declines) {}
+    const char* get_name() const override {
+        return "Esc";
+    }
+    const char* component_name() const override {
+        return "modal_dialog";
+    }
+
+  protected:
+    void on_escape() override {
+        if (!declines_) {
+            Modal::on_escape();
+        }
+    }
+
+  private:
+    bool declines_;
+};
 
 class AlertFixture : public LVGLUITestFixture {
   protected:
@@ -55,12 +74,8 @@ class AlertFixture : public LVGLUITestFixture {
             helix::DisplaySettingsManager::instance().get_animations_enabled();
         helix::DisplaySettingsManager::instance().set_animations_enabled(false);
         zero_alert_counts();
-        ToastManagerTestAccess::clear(ToastManager::instance());
-        ToastManager::instance().init();
     }
     ~AlertFixture() override {
-        ToastManager::instance().deinit_subjects();
-        ToastManagerTestAccess::clear(ToastManager::instance());
         helix::DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
         settle();
         zero_alert_counts();
@@ -86,14 +101,6 @@ class AlertFixture : public LVGLUITestFixture {
         lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
     }
 
-    void show_toast(std::optional<Alert> alert, uint32_t duration_ms = 0) {
-        ToastManager::instance().show_with_action(
-            ToastSeverity::WARNING, "Update available", "Install", noop, this, duration_ms, nullptr,
-            helix::ToastAction{"Later", noop, nullptr}, nullptr, alert);
-        settle();
-        REQUIRE(ToastManager::instance().is_visible());
-    }
-
     bool animations_were_enabled_ = true;
 };
 
@@ -108,9 +115,10 @@ TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a confirmation counts by the but
     CHECK(counts(Alert::DoorOpenBeforePrint) == Counts{2, 1, 1, 0});
 }
 
-TEST_CASE_METHOD(AlertFixture,
-                 "Alert outcomes: a backdrop tap dismisses; the app's own close adds nothing",
-                 "[telemetry][alert_outcomes]") {
+TEST_CASE_METHOD(
+    AlertFixture,
+    "Alert outcomes: a backdrop tap dismisses; the app's own close or a sweep adds nothing",
+    "[telemetry][alert_outcomes]") {
     lv_obj_t* dialog = confirm(Alert::ChamberStall);
     lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
     REQUIRE(backdrop != nullptr);
@@ -121,11 +129,15 @@ TEST_CASE_METHOD(AlertFixture,
     helix::ui::modal_hide(confirm(Alert::ChamberStall));
     settle();
     CHECK(counts(Alert::ChamberStall) == Counts{2, 0, 0, 1});
+    // A system sweep (a new print closing the print-complete dialog) is not the user.
+    Modal::hide(confirm(Alert::ChamberStall), ModalCloseReason::External);
+    settle();
+    CHECK(counts(Alert::ChamberStall) == Counts{3, 0, 0, 1});
 
     // An untagged confirmation counts nothing.
     click(confirm(std::nullopt), "btn_primary");
     settle();
-    CHECK(counts(Alert::ChamberStall) == Counts{2, 0, 0, 1});
+    CHECK(counts(Alert::ChamberStall) == Counts{3, 0, 0, 1});
 }
 
 TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",
@@ -145,43 +157,6 @@ TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",
     click(open(), "btn_secondary"); // Abort: acts on the detection
     settle();
     CHECK(counts(Alert::SpaghettiDetected) == Counts{2, 1, 1, 0});
-}
-
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: an action toast counts each way it can go",
-                 "[telemetry][alert_outcomes]") {
-    auto* layer = lv_layer_top();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_action_below_btn");
-    settle();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_action2_btn");
-    settle();
-    show_toast(Alert::UpdateAvailable);
-    click(layer, "toast_close_btn");
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{3, 1, 2, 0});
-
-    show_toast(Alert::UpdateAvailable, 1000);
-    process_lvgl(1500);
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{4, 1, 2, 1});
-
-    // The caller withdrawing its toast is no outcome.
-    show_toast(Alert::UpdateAvailable);
-    ToastManager::instance().hide(noop, this);
-    settle();
-    CHECK(counts(Alert::UpdateAvailable) == Counts{5, 1, 2, 1});
-}
-
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a toast pushed off the stack is dismissed",
-                 "[telemetry][alert_outcomes]") {
-    show_toast(Alert::FilamentRunout);
-    for (size_t i = 0; i < 5; ++i) {
-        const std::string text = "Info " + std::to_string(i);
-        ToastManager::instance().show(ToastSeverity::INFO, text.c_str(), 0);
-        settle();
-    }
-    CHECK(counts(Alert::FilamentRunout) == Counts{1, 0, 0, 1});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -234,4 +209,71 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(recovered.contains("alert_outcomes"));
     CHECK(recovered["alert_outcomes"] == json{{"chamber_stall:shown", 1}});
     zero_alert_counts();
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Telemetry off: nothing done while it is off reaches a report",
+                 "[telemetry][alert_outcomes][usage_off]") {
+    zero_alert_counts();
+    auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    auto use_while_off = [&] {
+        helix::usage::count(helix::usage::Action::CoachRunStarted);
+        helix::alerts::record(Alert::DoorOpenBeforePrint, Outcome::Shown);
+        tm.notify_modal_opened("job_queue_modal");
+        tm.notify_modal_closed("job_queue_modal", true);
+        tm.notify_overlay_opened("fan_control_overlay");
+        tm.notify_overlay_closed("fan_control_overlay", true);
+    };
+    auto reported = [&](const char* map) {
+        json total = json::object();
+        for (const auto& e : tm.get_queue_snapshot()) {
+            if (e.value("event", "") == "panel_usage" && e.contains(map)) {
+                total.update(e[map]);
+            }
+        }
+        return total;
+    };
+
+    SECTION("before the first turn-on") {
+        use_while_off();
+    }
+    SECTION("between a turn-off and a turn-on") {
+        tm.set_enabled(true);
+        tm.set_enabled(false);
+        use_while_off();
+    }
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    tm.record_panel_usage();
+    CHECK(reported("feature_actions").empty());
+    CHECK(reported("alert_outcomes").empty());
+    CHECK(reported("modal_opens").empty());
+    CHECK(reported("modal_bounces").empty());
+    CHECK(reported("overlay_bounces").empty());
+    zero_alert_counts();
+}
+
+TEST_CASE_METHOD(AlertFixture, "Alert outcomes: ESC dismisses only a dialog it closes",
+                 "[telemetry][alert_outcomes]") {
+    auto press_esc = [&](Modal& modal) {
+        uint32_t key = LV_KEY_ESC;
+        lv_obj_send_event(modal.backdrop(), LV_EVENT_KEY, &key);
+        settle();
+    };
+    EscModal stays(true);
+    REQUIRE(stays.show(test_screen()));
+    stays.set_alert(Alert::KlippyShutdown);
+    press_esc(stays);
+    REQUIRE(stays.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{1, 0, 0, 0});
+    stays.hide();
+    settle();
+
+    EscModal closes(false);
+    REQUIRE(closes.show(test_screen()));
+    closes.set_alert(Alert::KlippyShutdown);
+    press_esc(closes);
+    REQUIRE_FALSE(closes.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{2, 0, 0, 1});
 }

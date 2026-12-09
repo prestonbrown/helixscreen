@@ -408,8 +408,7 @@ void ToastManager::show_with_action(ToastSeverity severity, const char* message,
                                     const char* action_text, toast_action_callback_t callback,
                                     void* user_data, uint32_t duration_ms,
                                     toast_action_callback_t user_closed_callback,
-                                    helix::ToastAction second, const char* detail,
-                                    std::optional<helix::alerts::Alert> alert) {
+                                    helix::ToastAction second, const char* detail) {
     if (!action_text || !callback) {
         spdlog::warn("[ToastManager] Toast action requires action_text and callback");
         show(severity, message, duration_ms);
@@ -435,20 +434,18 @@ void ToastManager::show_with_action(ToastSeverity severity, const char* message,
         std::string action2_text;
         toast_action_callback_t action2_cb;
         void* action2_user_data;
-        std::optional<helix::alerts::Alert> alert;
     };
 
     auto params = std::make_unique<ToastActionParams>(ToastActionParams{
         severity, message ? message : "", detail ? detail : "", action_text, callback, user_data,
         duration_ms, user_closed_callback, has_second ? second.text : "",
-        has_second ? second.callback : nullptr, has_second ? second.user_data : nullptr, alert});
+        has_second ? second.callback : nullptr, has_second ? second.user_data : nullptr});
 
     helix::ui::queue_update<ToastActionParams>(std::move(params), [](ToastActionParams* p) {
         ToastManager::instance().create_toast_internal(
             p->severity, p->message.c_str(), p->detail.c_str(), p->duration_ms, true, p->action_cb,
             p->user_data, p->action_text.c_str(), p->user_closed_cb,
-            helix::ToastAction{p->action2_text.c_str(), p->action2_cb, p->action2_user_data},
-            p->alert);
+            helix::ToastAction{p->action2_text.c_str(), p->action2_cb, p->action2_user_data});
     });
 }
 
@@ -513,8 +510,7 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
                                          toast_action_callback_t action_cb, void* action_user_data,
                                          const char* action_text,
                                          toast_action_callback_t user_closed_cb,
-                                         const helix::ToastAction& second,
-                                         std::optional<helix::alerts::Alert> alert) {
+                                         const helix::ToastAction& second) {
     if (!message) {
         spdlog::warn("[ToastManager] Attempted to show toast with null message");
         return;
@@ -556,7 +552,6 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
             ++it;
         if (it == active_.end())
             break;
-        it->alert.resolve(helix::alerts::Outcome::Dismissed);
         force_remove(it);
     }
 
@@ -617,9 +612,6 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
     it->action2_user_data = with_second ? second.user_data : nullptr;
     it->severity = severity;
     it->message = message;
-    if (with_action && alert) {
-        it->alert.show(*alert);
-    }
 
     animate_entrance(widget);
 
@@ -765,11 +757,7 @@ void ToastManager::dismiss_timer_cb(lv_timer_t* timer) {
     if (!widget)
         return;
     auto& mgr = ToastManager::instance();
-    auto it = mgr.find_by_widget(widget);
-    if (it != mgr.active_.end()) {
-        it->alert.resolve(helix::alerts::Outcome::Dismissed);
-    }
-    mgr.begin_exit(it);
+    mgr.begin_exit(mgr.find_by_widget(widget));
 }
 
 void ToastManager::close_btn_clicked(lv_event_t* e) {
@@ -783,7 +771,6 @@ void ToastManager::user_close_toast(ToastList::iterator it) {
     if (it == active_.end() || it->is_exiting)
         return;
     it->closed_by_user = true;
-    it->alert.resolve(helix::alerts::Outcome::Declined);
     begin_exit(it);
 }
 
@@ -813,7 +800,6 @@ void ToastManager::run_action(lv_event_t* e, bool second) {
     it->action_user_data = nullptr;
     it->action2_cb = nullptr;
     it->action2_user_data = nullptr;
-    it->alert.resolve(second ? helix::alerts::Outcome::Declined : helix::alerts::Outcome::Acted);
 
     mgr.begin_exit(it);
 

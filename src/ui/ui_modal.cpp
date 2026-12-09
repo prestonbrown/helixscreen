@@ -292,10 +292,6 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
     TelemetryManager::instance().notify_modal_opened(stack_.back().usage_id);
 }
 
-void ModalStack::mark_user_dismiss() {
-    user_dismiss_at_ = std::chrono::steady_clock::now();
-}
-
 /// Delete a stack-owned instance, refusing if it managed to re-show itself.
 /// A one-shot that is visible again has a NEW stack entry tracking it; freeing
 /// here would leave that entry's owner dangling, so the instance is leaked
@@ -320,10 +316,7 @@ void ModalStack::remove(lv_obj_t* backdrop, bool free_owned_now) {
                       stack_.size() - 1);
         crash_handler::breadcrumb::note("modal-", it->component_name.c_str(),
                                         static_cast<long>(stack_.size() - 1));
-        const auto dismissed_at = std::exchange(user_dismiss_at_, std::nullopt);
-        TelemetryManager::instance().notify_modal_closed(
-            it->usage_id,
-            dismissed_at && std::chrono::steady_clock::now() - *dismissed_at <= kUserDismissWindow);
+        TelemetryManager::instance().notify_modal_closed(it->usage_id, it->closed_by_user);
         std::unique_ptr<Modal> owned = std::move(it->owned_instance);
         stack_.erase(it);
         sync_chrome_cover(*this);
@@ -604,7 +597,7 @@ void ModalStack::return_focus(lv_obj_t* backdrop) {
     group->obj_focus = nullptr;
 }
 
-bool ModalStack::mark_exiting(lv_obj_t* backdrop) {
+bool ModalStack::mark_exiting(lv_obj_t* backdrop, ModalCloseReason reason) {
     for (auto& entry : stack_) {
         if (handle_names(entry.backdrop, backdrop)) {
             if (entry.exiting) {
@@ -613,6 +606,8 @@ bool ModalStack::mark_exiting(lv_obj_t* backdrop) {
                 return false; // Already exiting
             }
             entry.exiting = true;
+            entry.closed_by_user =
+                reason == ModalCloseReason::BackdropTap || reason == ModalCloseReason::EscKey;
             spdlog::debug("[ModalStack] Marked modal '{}' as exiting", entry.component_name);
             sync_chrome_cover(*this);
             return true;
@@ -1226,7 +1221,7 @@ void Modal::hide(lv_obj_t* dialog, ModalCloseReason reason) {
     helix::ui::defocus_tree(backdrop);
 
     // Mark as exiting (stays in stack until animation completes)
-    stack.mark_exiting(backdrop);
+    stack.mark_exiting(backdrop, reason);
 
     // Animate exit (animation callback will remove from stack when done)
     stack.animate_exit(backdrop, dialog);
@@ -1394,9 +1389,9 @@ void Modal::hide(ModalCloseReason reason) {
     // read the owner after this point.
     ModalStack::instance().reassign_owner(backdrop_, nullptr);
 
-    // A backdrop tap, a system sweep or a rebuild closes an alert unanswered.
-    if (reason == ModalCloseReason::BackdropTap || reason == ModalCloseReason::External ||
-        reason == ModalCloseReason::HotReload) {
+    // A backdrop tap is the user dismissing the alert; a sweep, a rebuild or
+    // the app's own close leaves it shown only.
+    if (reason == ModalCloseReason::BackdropTap) {
         resolve_alert(helix::alerts::Outcome::Dismissed);
     }
 
@@ -1419,7 +1414,7 @@ void Modal::hide(ModalCloseReason reason) {
     helix::ui::defocus_tree(backdrop);
 
     // Mark as exiting (stays in stack until animation completes)
-    ModalStack::instance().mark_exiting(backdrop);
+    ModalStack::instance().mark_exiting(backdrop, reason);
 
     // Animate exit (animation callback will remove from stack when done)
     ModalStack::instance().animate_exit(backdrop, dialog);
@@ -1586,7 +1581,6 @@ void Modal::backdrop_click_cb(lv_event_t* e) {
     if (self) {
         // Instance modal
         spdlog::debug("[{}] Backdrop clicked", self->get_name());
-        ModalStack::instance().mark_user_dismiss();
         self->on_backdrop_tap();
     } else {
         // Static modal - find in stack and close topmost
@@ -1596,7 +1590,6 @@ void Modal::backdrop_click_cb(lv_event_t* e) {
 
         if (top_backdrop == current_target) {
             spdlog::debug("[Modal] Backdrop clicked on topmost modal - closing");
-            stack.mark_user_dismiss();
             Modal::hide(top_dialog, ModalCloseReason::BackdropTap);
         }
     }
@@ -1615,15 +1608,18 @@ void Modal::esc_key_cb(lv_event_t* e) {
     auto* self = static_cast<Modal*>(lv_event_get_user_data(e));
     if (self) {
         spdlog::debug("[{}] ESC key pressed - closing", self->get_name());
-        ModalStack::instance().mark_user_dismiss();
-        self->resolve_alert(helix::alerts::Outcome::Dismissed);
+        lv_obj_t* backdrop = self->backdrop();
         self->on_escape();
+        // ESC dismisses only a dialog it closes, whichever close on_escape() chose.
+        auto& stack = ModalStack::instance();
+        if (backdrop && (!stack.backdrop_for_backdrop(backdrop) || stack.is_exiting(backdrop))) {
+            self->resolve_alert(helix::alerts::Outcome::Dismissed);
+        }
     } else {
         // Static modal - hide topmost
         lv_obj_t* top = ModalStack::instance().top_dialog();
         if (top) {
             spdlog::debug("[Modal] ESC key pressed - closing topmost modal");
-            ModalStack::instance().mark_user_dismiss();
             Modal::hide(top, ModalCloseReason::EscKey);
         }
     }

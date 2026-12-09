@@ -192,40 +192,58 @@ void UsageHistory::mark_run(TrackedRun run, int64_t today) {
 
 namespace {
 
-/// The report for a run that ended @p completed at @p end_sec.
-json wizard_report(const json& run, bool completed, int64_t end_sec) {
-    const int64_t started = helix::json_util::safe_int64(run, "started");
+/// The report for a run that ended @p completed, @p run's elapsed time ago.
+json wizard_report(const json& run, bool completed) {
     json report;
     report["furthest_step"] = helix::json_util::safe_string(run, "furthest");
     report["abandoned_step"] = completed ? "" : helix::json_util::safe_string(run, "step");
     report["completed"] = completed;
-    report["duration_sec"] = std::max<int64_t>(0, end_sec - started);
+    report["duration_sec"] = std::max<int64_t>(0, helix::json_util::safe_int64(run, "elapsed"));
     report["attempt"] = helix::json_util::safe_int(run, "attempt", 1);
     return report;
 }
 
+/// Adds the time since @p run's last event to its elapsed time and moves the
+/// event marks to @p at.
+void advance_wizard_run(json& run, const UsageHistory::WizardTime& at) {
+    int64_t step = 0;
+    if (helix::json_util::safe_string(run, "process") == at.process) {
+        step = at.mono_sec - helix::json_util::safe_int64(run, "mono");
+    } else {
+        step = std::min(at.wall_sec - helix::json_util::safe_int64(run, "last_change"),
+                        UsageHistory::kWizardRestartBridgeSec);
+    }
+    run["elapsed"] = helix::json_util::safe_int64(run, "elapsed") + std::max<int64_t>(0, step);
+    run["process"] = at.process;
+    run["mono"] = at.mono_sec;
+    run["last_change"] = at.wall_sec;
+}
+
 } // namespace
 
-void UsageHistory::wizard_step(std::string_view step, int order, int64_t now_sec) {
+void UsageHistory::wizard_step(std::string_view step, int order, const WizardTime& at) {
     json* run = helix::json_util::find_object(wizard_, "run");
     if (run == nullptr) {
         const int attempt = helix::json_util::safe_int(wizard_, "attempts") + 1;
         wizard_["attempts"] = attempt;
-        wizard_["run"] = {{"started", now_sec}, {"attempt", attempt}, {"furthest_order", -1}};
+        wizard_["run"] = {{"attempt", attempt},  {"furthest_order", -1},
+                          {"elapsed", 0},        {"process", at.process},
+                          {"mono", at.mono_sec}, {"last_change", at.wall_sec}};
         run = helix::json_util::find_object(wizard_, "run");
     }
+    advance_wizard_run(*run, at);
     (*run)["step"] = std::string(step);
-    (*run)["last_change"] = now_sec;
     if (order > helix::json_util::safe_int(*run, "furthest_order", -1)) {
         (*run)["furthest_order"] = order;
         (*run)["furthest"] = std::string(step);
     }
 }
 
-std::vector<json> UsageHistory::wizard_finish(int64_t now_sec) {
+std::vector<json> UsageHistory::wizard_finish(const WizardTime& at) {
     std::vector<json> reports = take_wizard_reports();
-    if (const json* run = helix::json_util::find_object(wizard_, "run")) {
-        reports.push_back(wizard_report(*run, true, now_sec));
+    if (json* run = helix::json_util::find_object(wizard_, "run")) {
+        advance_wizard_run(*run, at);
+        reports.push_back(wizard_report(*run, true));
         wizard_.erase("run");
     }
     return reports;
@@ -236,7 +254,7 @@ void UsageHistory::wizard_abandon_open() {
     if (run == nullptr) {
         return;
     }
-    json report = wizard_report(*run, false, helix::json_util::safe_int64(*run, "last_change"));
+    json report = wizard_report(*run, false);
     if (!wizard_["reports"].is_array()) {
         wizard_["reports"] = json::array();
     }

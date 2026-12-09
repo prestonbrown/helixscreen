@@ -222,8 +222,6 @@ bool is_telemetry_identifier(const std::string& value, size_t max_len = 32) {
 /// Longest screen, dialog or widget id sent; XML component names stay well under it.
 constexpr size_t kMaxScreenIdLen = 48;
 
-/// @p id when it is a plain identifier, else "other": a screen, dialog or
-/// widget id never carries free text.
 /// Sets printer["detected_model"] to the printer type from the printer database
 /// (a generic model name, not PII); leaves it unset when no type is known.
 void add_detected_model(json& printer) {
@@ -233,6 +231,8 @@ void add_detected_model(json& printer) {
     }
 }
 
+/// @p id when it is a plain identifier, else "other": a screen, dialog or
+/// widget id never carries free text.
 std::string screen_key(const std::string& id) {
     return is_telemetry_identifier(id, kMaxScreenIdLen) ? id : std::string("other");
 }
@@ -269,6 +269,14 @@ bool is_touch_miss_key(const std::string& key) {
     return scale_ok && std::any_of(std::begin(helix::tap_audit::kMissBuckets),
                                    std::end(helix::tap_audit::kMissBuckets),
                                    [&](const char* b) { return parts[2] == b; });
+}
+
+/// A wizard event's time: wall seconds, monotonic seconds and this process's boot id.
+helix::telemetry::UsageHistory::WizardTime
+wizard_time(int64_t wall_sec, std::chrono::steady_clock::time_point mono, const std::string& boot) {
+    return {wall_sec,
+            std::chrono::duration_cast<std::chrono::seconds>(mono.time_since_epoch()).count(),
+            boot};
 }
 
 /// "<service>:<field>": a plain identifier and a field from camera_telemetry::kFieldKeys.
@@ -689,34 +697,10 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     }
 
     // Reset session trackers
-    panel_time_sec_.clear();
-    panel_visits_.clear();
     current_panel_.clear();
-    overlay_open_count_ = 0;
-    overlay_visits_.clear();
-    widget_interactions_.clear();
-    panel_active_sec_.clear();
-    overlay_time_sec_.clear();
-    screen_idle_sec_ = 0;
     top_overlay_.clear();
     screen_idle_ = false;
-    modal_opens_.clear();
-    overlay_opened_at_.clear();
-    modal_opened_at_.clear();
-    overlay_bounces_.clear();
-    modal_bounces_.clear();
-    disabled_taps_.clear();
-    touch_misses_.clear();
-    camera_streams_.clear();
-    tap_count_ = 0;
-    for (auto& counter : helix::usage::counters()) {
-        counter.store(0, std::memory_order_relaxed);
-    }
-    for (auto& per_alert : helix::alerts::counters()) {
-        for (auto& counter : per_alert) {
-            counter.store(0, std::memory_order_relaxed);
-        }
-    }
+    discard_usage_counts(tracker_now());
     connect_count_ = 0;
     disconnect_count_ = 0;
     total_connected_sec_ = 0;
@@ -727,8 +711,6 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
     connection_tracking_connected_ = false;
     connection_state_start_time_ = {};
     outage_start_time_ = {};
-    panel_window_start_ = tracker_now();
-    screen_segment_start_ = panel_window_start_;
     connection_window_start_ = panel_window_start_;
     error_rate_limit_.clear();
     filament_op_failures_ = 0;
@@ -890,6 +872,11 @@ void TelemetryManager::set_enabled(bool enabled) {
     if (was_active && !active && usage_history_) {
         usage_history_->erase();
     }
+    // Nothing done while telemetry is off is reported: what was counted before
+    // either edge is dropped, so a window starts at the turn-on.
+    if (was_active != active) {
+        discard_usage_counts(tracker_now());
+    }
 
     // NOTE: set_enabled() must be called from the LVGL thread since it
     // creates/deletes LVGL timers above. enabled_ is atomic for safe reads
@@ -1029,6 +1016,9 @@ void TelemetryManager::notify_panel_changed(const std::string& panel_name) {
 }
 
 void TelemetryManager::notify_overlay_opened(const std::string& overlay_name) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     overlay_open_count_++;
     const std::string key = screen_key(overlay_name);
     const int visits = ++overlay_visits_[key];
@@ -1047,6 +1037,9 @@ void TelemetryManager::notify_widget_interaction(const std::string& widget_id) {
 }
 
 void TelemetryManager::notify_top_overlay_changed(const std::string& overlay_id) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     const std::string key = overlay_id.empty() ? std::string() : screen_key(overlay_id);
     if (key == top_overlay_) {
         return;
@@ -1056,6 +1049,9 @@ void TelemetryManager::notify_top_overlay_changed(const std::string& overlay_id)
 }
 
 void TelemetryManager::notify_screen_idle(bool idle) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     if (idle == screen_idle_) {
         return;
     }
@@ -1064,6 +1060,9 @@ void TelemetryManager::notify_screen_idle(bool idle) {
 }
 
 void TelemetryManager::notify_modal_opened(const std::string& component_name) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     const std::string key = screen_key(component_name);
     modal_opens_[key]++;
     modal_opened_at_[key] = tracker_now();
@@ -1121,10 +1120,16 @@ void TelemetryManager::notify_camera_session(const std::string& service,
 }
 
 void TelemetryManager::notify_overlay_closed(const std::string& overlay_name, bool by_user) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     note_close(overlay_opened_at_, overlay_bounces_, screen_key(overlay_name), by_user);
 }
 
 void TelemetryManager::notify_modal_closed(const std::string& component_name, bool by_user) {
+    if (shutting_down_.load() || !initialized_.load()) {
+        return;
+    }
     note_close(modal_opened_at_, modal_bounces_, screen_key(component_name), by_user);
 }
 
@@ -1223,22 +1228,8 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
         advance_by_reported(panel_start_time_, now);
     }
     advance_by_reported(panel_window_start_, now);
-    panel_time_sec_.clear();
-    panel_visits_.clear();
-    widget_interactions_.clear();
-    overlay_open_count_ = 0;
-    overlay_visits_.clear();
     advance_by_reported(screen_segment_start_, now);
-    panel_active_sec_.clear();
-    overlay_time_sec_.clear();
-    screen_idle_sec_ = 0;
-    modal_opens_.clear();
-    overlay_bounces_.clear();
-    modal_bounces_.clear();
-    disabled_taps_.clear();
-    touch_misses_.clear();
-    camera_streams_.clear();
-    tap_count_ = 0;
+    clear_panel_accumulators();
     // Only what the report carried comes off: a use counted since stays.
     if (const auto* actions = helix::json_util::find_object(reported, "feature_actions")) {
         for (const auto& [k, v] : actions->items()) {
@@ -1256,6 +1247,41 @@ void TelemetryManager::reset_panel_usage_window(std::chrono::steady_clock::time_
             }
         }
     }
+}
+
+void TelemetryManager::clear_panel_accumulators() {
+    panel_time_sec_.clear();
+    panel_visits_.clear();
+    widget_interactions_.clear();
+    overlay_open_count_ = 0;
+    overlay_visits_.clear();
+    panel_active_sec_.clear();
+    overlay_time_sec_.clear();
+    screen_idle_sec_ = 0;
+    modal_opens_.clear();
+    overlay_bounces_.clear();
+    modal_bounces_.clear();
+    disabled_taps_.clear();
+    touch_misses_.clear();
+    camera_streams_.clear();
+    tap_count_ = 0;
+}
+
+void TelemetryManager::discard_usage_counts(std::chrono::steady_clock::time_point now) {
+    clear_panel_accumulators();
+    overlay_opened_at_.clear();
+    modal_opened_at_.clear();
+    for (auto& counter : helix::usage::counters()) {
+        counter.store(0, std::memory_order_relaxed);
+    }
+    for (auto& per_alert : helix::alerts::counters()) {
+        for (auto& counter : per_alert) {
+            counter.store(0, std::memory_order_relaxed);
+        }
+    }
+    panel_start_time_ = now;
+    panel_window_start_ = now;
+    screen_segment_start_ = now;
 }
 
 void TelemetryManager::set_screensaver_usage(helix::SaverUsage* usage) {
@@ -1768,7 +1794,7 @@ void TelemetryManager::notify_wizard_step(const std::string& step, int order) {
         !is_telemetry_identifier(step)) {
         return;
     }
-    usage_history_->wizard_step(step, order, wall_now_sec());
+    usage_history_->wizard_step(step, order, wizard_time(wall_now_sec(), tracker_now(), boot_id_));
     persist_usage_history();
 }
 
@@ -1776,7 +1802,8 @@ void TelemetryManager::notify_wizard_finished() {
     if (shutting_down_.load() || !initialized_.load() || !usage_history_) {
         return;
     }
-    auto reports = usage_history_->wizard_finish(wall_now_sec());
+    auto reports =
+        usage_history_->wizard_finish(wizard_time(wall_now_sec(), tracker_now(), boot_id_));
     if (!enabled_.load()) {
         // Declined: nothing about this setup leaves the device or stays on it.
         usage_history_->erase();

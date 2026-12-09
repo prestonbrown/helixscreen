@@ -1379,6 +1379,12 @@ class TelemetryManager {
     /// The screensaver_usage fields of the source's window as of @p now; empty with no source.
     nlohmann::json screensaver_usage_delta(std::chrono::steady_clock::time_point now) const;
 
+    /// Empty the panel_usage maps and per-window counts.
+    void clear_panel_accumulators();
+    /// Drop every usage count not yet reported (panel_usage maps, open dialog and
+    /// overlay times, feature and alert counts) and start a new window at @p now.
+    void discard_usage_counts(std::chrono::steady_clock::time_point now);
+
     /// Zero the panel accumulators and start a new window at @p now. Feature-use
     /// counts lose exactly what @p reported (the window's delta) carried.
     void reset_panel_usage_window(std::chrono::steady_clock::time_point now,

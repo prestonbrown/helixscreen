@@ -853,16 +853,20 @@ control: 0-8, 8-24, 24-48, 48+ or none>`. The worker keeps a screen or control o
 `[a-z0-9_]{1,48}` as `other` and a breakpoint or bucket off its list as `unknown`; tests hold
 `UI_BREAKPOINTS` and `MISS_BUCKETS` equal to the client's lists.
 
+`feature_first_use_days` is sent once per feature per usage history. Clearing telemetry
+data on the device (Clear All Events) erases that history, so the same device can send a
+feature's first use again from a new first day: count a device's first use of a feature as
+its smallest value, not a sum.
+
 `alert_outcomes` counts the system alerts in `include/system/alert_outcomes.h`
 (`HELIX_ALERT_IDS`; the worker's `ALERT_IDS` mirrors it and a test holds them equal) under
 `<alert>:<outcome>`. A showing counts once as `shown` and at most once more: `acted` (the
-confirm or action button, or any button that goes ahead), `declined` (the cancel or second
-button, or a toast's X), or `dismissed` (backdrop tap, ESC, a system sweep, a toast timing
-out or pushed off the stack). A dialog the app withdraws itself counts as shown only. The
+confirm or action button, or any button that goes ahead), `declined` (the cancel button),
+or `dismissed` (backdrop tap or ESC). A dialog the app withdraws itself, sweeps away (a new print
+closing the print-complete dialog, a fault cleared) or rebuilds counts as shown only. The
 outcome is recorded in shared code: `Modal`'s button hooks, backdrop and ESC (a dialog
 whose buttons mean otherwise overrides `Modal::alert_outcome`), `ConfirmOptions::alert`,
-`AlertOptions::alert`, `CheckResult::alert` for print-start gates, and `show_with_action`'s
-`alert`. A dialog shown through `ComponentModal::show_owned` with XML button callbacks tags
+`AlertOptions::alert` and `CheckResult::alert` for print-start gates. A dialog shown through `ComponentModal::show_owned` with XML button callbacks tags
 itself with `Modal::set_alert(dialog, ...)` and reports each answer with `Modal::answer_alert`.
 
 `camera_streams` counts camera view sessions (`CameraView`, the home widget and the

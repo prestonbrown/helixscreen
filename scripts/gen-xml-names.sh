@@ -3,7 +3,7 @@
 # Generate build/generated/xml_static_names.inc: every name="..." in ui_xml that a
 # telemetry key may carry, as HELIX_XML_NAME("...") lines in byte order, split into
 # chunks of 256 (HELIX_XML_NAMES_CHUNK_BEGIN(n) / HELIX_XML_NAMES_CHUNK_END) so each
-# chunk is its own constant evaluation. src/diagnostics/xml_static_names.cpp hashes
+# chunk is its own constant evaluation. src/ui/ui_tap_audit.cpp hashes
 # them at compile time. A name set at runtime from C++ is never in this list.
 
 set -euo pipefail
