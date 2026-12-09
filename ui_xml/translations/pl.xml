@@ -4635,6 +4635,7 @@
   <translation tag="Z Offset" pl="Offset Z"/>
   <translation tag="Z Range" pl="Zakres Z"/>
   <translation tag="Z Tilt Adjust..." pl="Z Tilt Adjust..."/>
+  <translation tag="Z can&apos;t jog below 0mm" pl="Z nie może zjechać poniżej 0mm"/>
   <translation tag="Z is at its limit ({}mm)" pl="Z jest na limicie ({}mm)"/>
   <translation tag="Z jog feedrate" pl="Posuw ruchu ręcznego Z"/>
   <translation tag="Z motor calibration failed" pl="Kalibracja silników Z nieudana"/>

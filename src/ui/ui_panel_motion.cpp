@@ -226,7 +226,8 @@ helix::keypad_params_for_axis(const AxisBounds& bounds, Axis axis, double comman
     case Axis::Z:
         if (!bounds.has_z)
             return std::nullopt;
-        min = bounds.z_min;
+        // The Z floor holds for a typed Z as for a jog; the Z-offset screen goes below it.
+        min = std::max(bounds.z_min, static_cast<float>(kZJogFloorMm));
         max = bounds.z_max;
         break;
     }
@@ -918,6 +919,7 @@ void MotionPanel::register_position_observers() {
                 return;
             self->gcode_z_centimm_ = centimm;
             self->current_z_ = static_cast<float>(helix::units::from_centimm(centimm));
+            self->move_sender_.report_z(self->current_z_);
             self->refresh_position_display();
             self->update_z_button_blocked();
             self->refresh_bed_readout();
@@ -933,6 +935,7 @@ void MotionPanel::register_position_observers() {
         [](MotionPanel* self, int) {
             if (!self->subjects_initialized_)
                 return;
+            self->move_sender_.forget_commanded_z();
             self->update_z_button_blocked();
         },
         get_printer_state().get_subjects_lifetime());
@@ -1093,12 +1096,14 @@ void MotionPanel::update_z_button_blocked() {
     // The G-code direction the on-screen up buttons drive, after the bed_moves
     // inversion: screen-up is +Z unless the bed moves.
     const double up_dir = bed_moves_ ? -1.0 : 1.0;
+    // A jog stops at the Z floor even where position_min reaches below it.
+    const double z_min = std::max(static_cast<double>(bounds.z_min), helix::kZJogFloorMm);
     lv_subject_set_int(
         &motion_z_up_blocked_,
-        z_direction_blocked(z_homed, bounds.has_z, z, bounds.z_min, bounds.z_max, up_dir) ? 1 : 0);
+        z_direction_blocked(z_homed, bounds.has_z, z, z_min, bounds.z_max, up_dir) ? 1 : 0);
     lv_subject_set_int(
         &motion_z_down_blocked_,
-        z_direction_blocked(z_homed, bounds.has_z, z, bounds.z_min, bounds.z_max, -up_dir) ? 1 : 0);
+        z_direction_blocked(z_homed, bounds.has_z, z, z_min, bounds.z_max, -up_dir) ? 1 : 0);
 }
 
 // Observer callbacks migrated to lambda-based observer factory pattern
@@ -1180,13 +1185,23 @@ bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
         spdlog::debug("[{}] Bed-moves printer: inverted Z direction for bed movement", get_name());
     }
 
-    // Bounds are in gcode space, so this must follow the inversion above.
+    // Bounds and the floor are in gcode space, so both must follow the
+    // inversion above. An unhomed Z has no position to judge from; Klipper
+    // refuses the move itself.
+    const bool z_homed = helix::axis_is_homed(get_printer_state(), helix::Axis::Z);
+    // Commanded, not reported: a move Klipper acked is in its position before the
+    // report arrives, and the floor must count it.
+    const double start_z = move_sender_.tap_start_z(current_z_);
+    if (z_homed && helix::z_jog_below_floor(start_z, distance)) {
+        if (!is_repeat) {
+            notify_z_jog_floor();
+        }
+        return false;
+    }
     const auto bounds = helix::move_clamp_bounds(get_printer_state());
-    if (bounds.has_z && helix::axis_is_homed(get_printer_state(), helix::Axis::Z)) {
-        distance =
-            clamp_axis_delta(helix::Axis::Z, current_z_,
-                             move_sender_.coalescer().predicted_z(current_z_) - current_z_,
-                             distance, bounds.z_min, bounds.z_max, /*fresh_press=*/!is_repeat);
+    if (bounds.has_z && z_homed) {
+        distance = clamp_axis_delta(helix::Axis::Z, start_z, 0.0, distance, bounds.z_min,
+                                    bounds.z_max, /*fresh_press=*/!is_repeat);
         if (distance == 0.0) {
             return false;
         }
@@ -1349,7 +1364,7 @@ void MotionPanel::warn_axis_limit(helix::Axis axis, float clamp_bound, bool at_m
 }
 
 bool MotionPanel::dispatch_jog(const helix::AxisMove& delta) {
-    return move_sender_.send_delta(get_moonraker_api(), delta);
+    return move_sender_.send_delta(get_moonraker_api(), delta, current_z_);
 }
 
 bool MotionPanel::dispatch_target(const helix::AxisTarget& target) {
@@ -1589,6 +1604,10 @@ void MotionPanel::park_over_plate() {
 
 void MotionPanel::notify_part_too_tall() {
     NOTIFY_WARNING(helix::part_too_tall_text());
+}
+
+void MotionPanel::notify_z_jog_floor() {
+    NOTIFY_WARNING(lv_tr("Z can't jog below 0mm"));
 }
 
 // ============================================================================

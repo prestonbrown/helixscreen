@@ -292,8 +292,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
                        10'000); // 100.00mm
     helix::ui::UpdateQueue::instance().drain();
 
-    // A real API over a mock client: every dispatched jog lands in the mock's
-    // gcode history as one relative-move script.
+    // A real API over a mock client: every dispatched Z jog lands in the mock's
+    // gcode history as one absolute Z move.
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPI api{client, get_printer_state()};
     IMoonrakerAPI* previous_api = get_moonraker_api();
@@ -315,7 +315,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
     const auto jog_scripts = [&client] {
         int n = 0;
         for (const auto& script : client.gcode_script_history()) {
-            if (script.find("G91") != std::string::npos) {
+            if (script.find("G0 Z") != std::string::npos) {
                 ++n;
             }
         }

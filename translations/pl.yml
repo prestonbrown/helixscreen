@@ -4865,6 +4865,7 @@ translations:
   Z Offset: Offset Z
   Z Range: Zakres Z
   Z Tilt Adjust...: Z Tilt Adjust...
+  Z can't jog below 0mm: Z nie może zjechać poniżej 0mm
   Z is at its limit ({}mm): Z jest na limicie ({}mm)
   Z jog feedrate: Posuw ruchu ręcznego Z
   Z motor calibration failed: Kalibracja silników Z nieudana

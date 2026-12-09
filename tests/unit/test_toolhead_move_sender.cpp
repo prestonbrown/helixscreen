@@ -93,7 +93,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a delta after a pending target dis
                  "[move_sender]") {
     REQUIRE(sender_.send_target(&api_, xy(10, 10), bounds_xyz(), 5.0));
     REQUIRE(sender_.send_target(&api_, xy(20, 20), bounds_xyz(), 5.0));
-    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}, 5.0));
 
     ack(0);
     CHECK(held().size() == 1);
@@ -162,7 +162,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: the next target starts at the in-f
 
 TEST_CASE_METHOD(SenderFixture, "move sender: no API sends nothing", "[move_sender]") {
     CHECK_FALSE(sender_.send_target(nullptr, xy(10, 10), bounds_xyz(), 5.0));
-    CHECK_FALSE(sender_.send_delta(nullptr, AxisMove{1.0, 0.0, 0.0}));
+    CHECK_FALSE(sender_.send_delta(nullptr, AxisMove{1.0, 0.0, 0.0}, 5.0));
     CHECK_FALSE(sender_.coalescer().in_flight());
 }
 
@@ -182,4 +182,111 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced move is dropped once m
     may_flush_ = true;
     REQUIRE(sender_.send_target(&api_, xy(30, 30), bounds_xyz(), 5.0));
     CHECK(held().size() == 2);
+}
+
+// ============================================================================
+// Z goes out absolute, never below the floor
+// ============================================================================
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a Z jog goes out as an absolute target",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0));
+    CHECK(api_.holding_.held_relative.empty());
+    REQUIRE(held().size() == 1);
+    REQUIRE(held()[0].target.z.has_value());
+    CHECK(*held()[0].target.z == Catch::Approx(7.0));
+    CHECK_FALSE(held()[0].target.x.has_value());
+    CHECK_FALSE(held()[0].target.y.has_value());
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a stale-high start never sends Z below the floor",
+                 "[move_sender][z-floor]") {
+    // The report says 0.5, but the head already stands at 0: a status older than
+    // the last ack. The caller judged -1 from 0.5 and let it through; the wire
+    // still never names a Z below 0.
+    sender_.report_z(0.5);
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 0.5));
+    REQUIRE(held().size() == 1);
+    REQUIRE(held()[0].target.z.has_value());
+    CHECK(*held()[0].target.z >= helix::kZJogFloorMm);
+
+    // An absolute target below the floor is raised to it too.
+    ack(0);
+    AxisTarget below;
+    below.z = -3.0;
+    helix::AxisBounds deep = bounds_xyz();
+    deep.z_min = -5.0f;
+    REQUIRE(sender_.send_target(&api_, below, deep, 0.5));
+    REQUIRE(held().size() == 2);
+    CHECK(*held()[1].target.z == Catch::Approx(helix::kZJogFloorMm));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: coalesced Z taps sum into one absolute target",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}, 10.0)); // X in flight
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 10.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0));
+    REQUIRE(api_.holding_.held_relative.size() == 1);
+    api_.holding_.held_relative[0].on_success();
+    drain();
+    REQUIRE(held().size() == 1);
+    CHECK(*held()[0].target.z == Catch::Approx(5.0));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced X and Z jog sends X, then Z absolute",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 10.0)); // Z in flight: 10 -> 9
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 10.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{4.0, 0.0, 0.0}, 10.0));
+    REQUIRE(held().size() == 1);
+    ack(0);
+    // The pending {X4, Z-2}: X goes relative now, Z waits behind it.
+    REQUIRE(api_.holding_.held_relative.size() == 1);
+    CHECK(api_.holding_.held_relative[0].dx == Catch::Approx(4.0));
+    CHECK(api_.holding_.held_relative[0].dz == 0.0);
+    CHECK(held().size() == 1);
+    api_.holding_.held_relative[0].on_success();
+    drain();
+    REQUIRE(held().size() == 2);
+    CHECK(*held()[1].target.z == Catch::Approx(7.0));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: reset drops the commanded Z with the queue",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0)); // in flight: 10 -> 7
+    CHECK(sender_.target_start_z(10.0) == Catch::Approx(7.0));
+    sender_.reset();
+    // Its ack may never arrive: the next move starts from the report.
+    CHECK(sender_.target_start_z(10.0) == Catch::Approx(10.0));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: Z up stays relative after a stale lower report",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, 50.0}, 10.0)); // 10 -> 60
+    REQUIRE(api_.holding_.held_relative.size() == 1);
+    api_.holding_.held_relative[0].on_success();
+    drain();
+    // A status sampled before that move, drained after its ack.
+    sender_.report_z(10.0);
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, 10.0}, 10.0));
+    CHECK(held().empty());
+    REQUIRE(api_.holding_.held_relative.size() == 2);
+    CHECK(api_.holding_.held_relative[1].dz == Catch::Approx(10.0));
+}
+
+TEST_CASE_METHOD(SenderFixture, "move sender: a refused X half drops the Z queued behind it",
+                 "[move_sender][z-floor]") {
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 10.0)); // Z in flight
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 10.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{4.0, 0.0, 0.0}, 10.0));
+    ack(0);
+    REQUIRE(api_.holding_.held_relative.size() == 1); // X now, Z deferred
+    MoonrakerError err;
+    err.message = "Move out of range";
+    api_.holding_.held_relative[0].on_error(err);
+    drain();
+    CHECK(errors_ == 1);
+    CHECK_FALSE(sender_.coalescer().in_flight());
+    CHECK(held().size() == 1);
+    CHECK(api_.holding_.held_relative.size() == 1);
 }
