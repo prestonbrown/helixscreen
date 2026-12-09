@@ -525,11 +525,10 @@ class NavigationManager {
      */
     bool go_back();
 
-    /// The user pressed a back control (the header's back button). The next
-    /// pop, if it comes within kUserBackWindow, is recorded as a close the user
-    /// made; any other pop is the app's own.
+    /// The user pressed a back control (the header's back button) on the top
+    /// overlay. A go_back() or close_overlay() of that overlay asked for in the
+    /// same click is recorded as a close the user made; any other is the app's own.
     void mark_user_back();
-    static constexpr std::chrono::milliseconds kUserBackWindow{2000};
 
     /**
      * @brief Pop a specific overlay, decided in queue order
@@ -724,7 +723,9 @@ class NavigationManager {
     // The body behind go_back()'s queued operation: pop panel_stack_.back()
     // with the full deactivate/animate/restore sequence. Runs on the UI thread
     // inside a queue callback (go_back, close_overlay).
-    void go_back_now();
+    /// @p user_target: the overlay a user's back press asked to pop, if any. The
+    /// pop is the user's only when that overlay is the one on top.
+    void go_back_now(lv_obj_t* user_target = nullptr);
 
     // Cancel every queued push of @p panel and retire it as if it had closed.
     void cancel_pending_push(lv_obj_t* panel);
@@ -930,10 +931,11 @@ class NavigationManager {
     // overlay close. See activate_restored_target().
     bool restore_activation_pending_ = false;
 
-    /// When mark_user_back() last ran; cleared by the pop that reads it.
-    std::optional<std::chrono::steady_clock::time_point> user_back_at_;
-    /// True when a mark_user_back() is waiting and fresh; clears it either way.
-    bool take_user_back();
+    /// The overlay a back press in the current click was on; cleared by the
+    /// next pop request and at the next queue drain.
+    helix::ui::WeakWidget user_back_target_;
+    /// The pending back-press target, cleared.
+    lv_obj_t* take_user_back();
 
     // True while the active main panel sits deactivated underneath an overlay.
     // Set when the first overlay covers it, cleared by whoever activates a main

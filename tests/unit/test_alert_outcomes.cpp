@@ -49,6 +49,28 @@ using Counts = std::array<uint32_t, 4>;
 
 void noop(void*) {}
 
+/// A dialog that closes on ESC the default way, or ignores the key when @p declines.
+class EscModal : public Modal {
+  public:
+    explicit EscModal(bool declines) : declines_(declines) {}
+    const char* get_name() const override {
+        return "Esc";
+    }
+    const char* component_name() const override {
+        return "modal_dialog";
+    }
+
+  protected:
+    void on_escape() override {
+        if (!declines_) {
+            Modal::on_escape();
+        }
+    }
+
+  private:
+    bool declines_;
+};
+
 class AlertFixture : public LVGLUITestFixture {
   protected:
     AlertFixture() {
@@ -278,4 +300,28 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(reported("modal_bounces").empty());
     CHECK(reported("overlay_bounces").empty());
     zero_alert_counts();
+}
+
+TEST_CASE_METHOD(AlertFixture, "Alert outcomes: ESC dismisses only a dialog it closes",
+                 "[telemetry][alert_outcomes]") {
+    auto press_esc = [&](Modal& modal) {
+        uint32_t key = LV_KEY_ESC;
+        lv_obj_send_event(modal.backdrop(), LV_EVENT_KEY, &key);
+        settle();
+    };
+    EscModal stays(true);
+    REQUIRE(stays.show(test_screen()));
+    stays.set_alert(Alert::KlippyShutdown);
+    press_esc(stays);
+    REQUIRE(stays.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{1, 0, 0, 0});
+    stays.hide();
+    settle();
+
+    EscModal closes(false);
+    REQUIRE(closes.show(test_screen()));
+    closes.set_alert(Alert::KlippyShutdown);
+    press_esc(closes);
+    REQUIRE_FALSE(closes.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{2, 0, 0, 1});
 }

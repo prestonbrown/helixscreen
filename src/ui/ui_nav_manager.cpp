@@ -1542,18 +1542,24 @@ void NavigationManager::unregister_overlay_close_callback(lv_obj_t* overlay_pane
 }
 
 void NavigationManager::mark_user_back() {
-    user_back_at_ = std::chrono::steady_clock::now();
+    user_back_target_ = panel_stack_.empty() ? nullptr : panel_stack_.back();
+    // A back callback asks for its pop within this same click; one that
+    // declines leaves nothing for a later close to claim.
+    helix::ui::queue_update("NavigationManager::user_back_expires",
+                            []() { NavigationManager::instance().user_back_target_.reset(); });
 }
 
-bool NavigationManager::take_user_back() {
-    const auto at = std::exchange(user_back_at_, std::nullopt);
-    return at && std::chrono::steady_clock::now() - *at <= kUserBackWindow;
+lv_obj_t* NavigationManager::take_user_back() {
+    lv_obj_t* target = user_back_target_.get();
+    user_back_target_.reset();
+    return target;
 }
 
 bool NavigationManager::go_back() {
     // In queue order the newest pending push lands first and this pops it, so
     // that pair cancels out. A duplicate push of a stacked overlay is a no-op
     // when it lands, so the pop still has to run.
+    lv_obj_t* user_target = take_user_back();
     if (!pending_pushes_.empty()) {
         lv_obj_t* newest = pending_pushes_.back().panel;
         if (!is_panel_in_stack(newest)) {
@@ -1562,7 +1568,9 @@ bool NavigationManager::go_back() {
         }
     }
     helix::ui::queue_update("NavigationManager::go_back",
-                            []() { NavigationManager::instance().go_back_now(); });
+                            [user_target = helix::ui::WeakWidget(user_target)]() {
+                                NavigationManager::instance().go_back_now(user_target.get());
+                            });
     return true;
 }
 
@@ -1585,8 +1593,9 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
         return;
     }
     cancel_pending_push(overlay_panel);
+    const bool by_user = take_user_back() == overlay_panel;
     const uint64_t target = track_queued_target(overlay_panel);
-    helix::ui::queue_update("NavigationManager::close_overlay", [target]() {
+    helix::ui::queue_update("NavigationManager::close_overlay", [target, by_user]() {
         // Decided here, in queue order: pushes queued ahead of this operation
         // have landed by now, so "on top" means what the user actually sees,
         // not what was on top when the caller asked.
@@ -1603,7 +1612,7 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
             return; // a main panel is not an overlay to close
         }
         if (it == mgr.panel_stack_.end() - 1) {
-            mgr.go_back_now(); // on top: normal pop with restore path
+            mgr.go_back_now(by_user ? root : nullptr); // on top: normal pop with restore path
             return;
         }
         // Buried: drop it from the stack and retire it without disturbing the
@@ -1614,7 +1623,7 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
     });
 }
 
-void NavigationManager::go_back_now() {
+void NavigationManager::go_back_now(lv_obj_t* user_target) {
     auto& mgr = NavigationManager::instance();
     {
         spdlog::trace("[NavigationManager] go_back executing, stack depth: {}",
@@ -1639,7 +1648,8 @@ void NavigationManager::go_back_now() {
         // Check if current top is an overlay
         const bool is_overlay = current_top && !mgr.panels_.is_main_panel(current_top);
 
-        const bool by_user = mgr.take_user_back();
+        // Only the pop the user's back press asked for, of the overlay it was on.
+        const bool by_user = current_top && user_target == current_top;
         if (is_overlay) {
             TelemetryManager::instance().notify_overlay_closed(
                 overlay_usage_id(current_top, mgr.lifecycle_of(current_top)), by_user);

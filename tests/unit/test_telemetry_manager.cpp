@@ -4364,10 +4364,11 @@ TEST_CASE_METHOD(TelemetryModalFixture,
         helix::ui::UpdateQueue::instance().drain_until_empty();
         REQUIRE(nav.is_panel_on_top(root));
         if (by_back_button) {
+            // The header's own back callback asks for the pop in this click.
             lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-            REQUIRE(NavigationManagerTestAccess::user_back_marked(nav));
+        } else {
+            nav.go_back();
         }
-        nav.go_back();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         process_lvgl(50);
     };
