@@ -16,13 +16,19 @@ int chamber_light_sleep_delay_sec(int index) {
 
 ChamberLightSleepFollower::ChamberLightSleepFollower(Ports ports) : ports_(std::move(ports)) {}
 
-void ChamberLightSleepFollower::on_display_sleep(bool sleeping, uint32_t now_ms) {
+void ChamberLightSleepFollower::on_display_sleep(bool sleeping) {
     if (sleeping) {
-        armed_ = ports_.enabled && ports_.enabled();
-        sleep_began_ms_ = now_ms;
+        if (!ports_.enabled()) {
+            return;
+        }
+        armed_ = true;
+        ports_.schedule(static_cast<uint32_t>(std::max(0, ports_.delay_sec())) * 1000u);
         return;
     }
-    armed_ = false;
+    if (armed_) {
+        armed_ = false;
+        ports_.cancel();
+    }
     if (held_light_.empty()) {
         return;
     }
@@ -32,31 +38,34 @@ void ChamberLightSleepFollower::on_display_sleep(bool sleeping, uint32_t now_ms)
         spdlog::debug("[ChamberLightSleep] {} changed while the display slept; leaving it", light);
         return;
     }
-    spdlog::info("[ChamberLightSleep] Display woke; switching {} back on", light);
-    ports_.set_power(light, true);
+    spdlog::info("[ChamberLightSleep] Display woke; restoring {}", light);
+    ports_.restore(light, held_look_);
 }
 
-void ChamberLightSleepFollower::tick(uint32_t now_ms) {
+void ChamberLightSleepFollower::on_setting_changed() {
+    if (armed_ && !ports_.enabled()) {
+        armed_ = false;
+        ports_.cancel();
+    }
+}
+
+void ChamberLightSleepFollower::fire() {
     if (!armed_) {
         return;
     }
-    const uint32_t delay_ms = static_cast<uint32_t>(std::max(0, ports_.delay_sec())) * 1000u;
-    if (static_cast<uint32_t>(now_ms - sleep_began_ms_) < delay_ms) {
-        return;
-    }
     armed_ = false;
-    if (!ports_.enabled() || ports_.job_active()) {
+    if (!ports_.enabled() || ports_.printer_busy()) {
         return;
     }
     const std::string light = ports_.light();
     if (light.empty() || ports_.power(light) != PowerState::On) {
         return;
     }
-    spdlog::info("[ChamberLightSleep] Display asleep for {}s and the printer is idle; "
-                 "switching {} off",
-                 delay_ms / 1000, light);
+    spdlog::info("[ChamberLightSleep] Display asleep and the printer is idle; switching {} off",
+                 light);
     held_light_ = light;
-    ports_.set_power(light, false);
+    held_look_ = ports_.capture(light);
+    ports_.switch_off(light);
 }
 
 } // namespace helix::led

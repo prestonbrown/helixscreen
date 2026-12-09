@@ -21,32 +21,40 @@ inline constexpr int kChamberLightSleepDefaultDelayIndex = 1;
 /// Switches the chamber light off a while after the display sleeps and back on
 /// when the display wakes.
 ///
-/// It acts only for a light that was on, only while no job holds the machine,
-/// and gives the light back only if it is still off: a light the user switched
-/// in the meantime is left alone, and so is one this never switched off.
-/// Main thread only; the caller supplies the clock.
+/// It acts only for a light that was on, only while nothing is running on the
+/// printer, and gives the light back only if it is still off: a light the user
+/// switched in the meantime is left alone, and so is one this never switched off.
+/// What comes back is the look the light had (a strip's color and its effects).
+/// Main thread only. The timer is the caller's: schedule() arms a one-shot that
+/// calls fire(), and cancel() drops it.
 class ChamberLightSleepFollower {
   public:
     struct Ports {
         std::function<bool()> enabled;
         std::function<int()> delay_sec;
-        /// A print is preparing, running or paused.
-        std::function<bool()> job_active;
+        /// A print is preparing, running or paused, or Klipper reports itself busy.
+        std::function<bool()> printer_busy;
         /// The chamber light's device id; empty when the printer has none.
         std::function<std::string()> light;
         std::function<PowerState(const std::string&)> power;
-        std::function<void(const std::string&, bool on)> set_power;
+        std::function<LightLook(const std::string&)> capture;
+        std::function<void(const std::string&)> switch_off;
+        std::function<void(const std::string&, const LightLook&)> restore;
+        std::function<void(uint32_t delay_ms)> schedule;
+        std::function<void()> cancel;
     };
 
     explicit ChamberLightSleepFollower(Ports ports);
 
     /// The display went to sleep (true) or woke (false).
-    void on_display_sleep(bool sleeping, uint32_t now_ms);
+    void on_display_sleep(bool sleeping);
 
-    /// Switches the light off once the delay has passed since the sleep began.
-    /// One attempt per sleep: a job or an unknown light state at that moment
-    /// leaves the light alone until the next sleep.
-    void tick(uint32_t now_ms);
+    /// The setting changed: turning it off drops a pending switch-off.
+    void on_setting_changed();
+
+    /// The delay has passed. One attempt per sleep: a busy printer or an unknown light
+    /// state at this moment leaves the light alone until the next sleep.
+    void fire();
 
     /// Whether this switched the light off and has not yet given it back.
     [[nodiscard]] bool holding_light_off() const {
@@ -56,8 +64,8 @@ class ChamberLightSleepFollower {
   private:
     Ports ports_;
     bool armed_ = false;
-    uint32_t sleep_began_ms_ = 0;
     std::string held_light_;
+    LightLook held_look_;
 };
 
 } // namespace helix::led
