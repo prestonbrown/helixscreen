@@ -31,7 +31,8 @@ namespace {
 
 // The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
 // with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
-// external spool holder the firmware numbers past the last bay.
+// external spool holder the firmware numbers past the last bay. Box 1 is always
+// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
 nlohmann::json cfs_fork_box_status_json(const char* boxes) {
     static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
     static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
