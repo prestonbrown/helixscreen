@@ -6681,6 +6681,7 @@ translations:
   Z Range: Alcance Z
   Z Tilt Adjust...: Ajuste de inclinação Z...
   Z axis: "Eixo Z"
+  Z can't jog below 0mm: Z não pode se mover abaixo de 0mm
   Z homed before X and Y: 'Home de Z antes de X e Y'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: O Z faz home em um ponto seguro sobre a mesa, então X e Y precisam fazer home primeiro.
   Z homing was asked for before X and Y were homed.: 'O home de Z foi pedido antes do home de X e Y.'

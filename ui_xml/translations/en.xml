@@ -6447,6 +6447,7 @@
   <translation tag="Z Range" en="Z Range"/>
   <translation tag="Z Tilt Adjust..." en="Z Tilt Adjust..."/>
   <translation tag="Z axis" en="Z axis"/>
+  <translation tag="Z can&apos;t jog below 0mm" en="Z can&apos;t jog below 0mm"/>
   <translation tag="Z homed before X and Y" en="Z homed before X and Y"/>
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." en="Z homes at a safe spot over the bed, so X and Y have to be homed first."/>
   <translation tag="Z homing was asked for before X and Y were homed." en="Z homing was asked for before X and Y were homed."/>

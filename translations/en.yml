@@ -6648,6 +6648,7 @@ translations:
   Z Range: Z Range
   Z Tilt Adjust...: Z Tilt Adjust...
   Z axis: Z axis
+  Z can't jog below 0mm: Z can't jog below 0mm
   Z homed before X and Y: Z homed before X and Y
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z homes at a safe spot over the bed, so X and Y have to be homed first.
   Z homing was asked for before X and Y were homed.: Z homing was asked for before X and Y were homed.

@@ -6513,6 +6513,7 @@
   <translation tag="Z Range" ru="Диапазон Z"/>
   <translation tag="Z Tilt Adjust..." ru="Регулировка наклона Z..."/>
   <translation tag="Z axis" ru="Ось Z"/>
+  <translation tag="Z can&apos;t jog below 0mm" ru="Z нельзя опустить ниже 0mm"/>
   <translation tag="Z homed before X and Y" ru="Z запаркована раньше X и Y"/>
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." ru="Z паркуется в безопасной точке над столом, поэтому сначала нужно выполнить парковку X и Y."/>
   <translation tag="Z homing was asked for before X and Y were homed." ru="Парковка Z запрошена до парковки X и Y."/>

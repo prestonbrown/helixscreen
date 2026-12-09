@@ -6681,6 +6681,7 @@ translations:
   Z Range: Z 範囲
   Z Tilt Adjust...: Zチルト調整中...
   Z axis: "Z軸"
+  Z can't jog below 0mm: Z軸は0mmより下にジョグできません
   Z homed before X and Y: 'XとYより先にZをホーミングしました'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z はベッド上の安全な位置でホーミングするため、先に X と Y をホーミングする必要があります。
   Z homing was asked for before X and Y were homed.: 'XとYのホーミング前にZのホーミングが要求されました。'

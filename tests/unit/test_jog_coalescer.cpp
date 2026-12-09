@@ -425,3 +425,150 @@ TEST_CASE("JogCoalescer: a new target starts where the in-flight move ends, not 
     CHECK_FALSE(d.on_tap({0.0, 0.0, 7.0}).has_value()); // pending delta, discarded by a target
     CHECK(d.target_start_z(3.0) == 5.0);
 }
+
+TEST_CASE("z_jog_below_floor: a downward jog ending below Z 0 is refused whole",
+          "[jog_coalescer][z-floor]") {
+    CHECK(helix::z_jog_below_floor(0.0, -10.0));
+    CHECK(helix::z_jog_below_floor(0.5, -1.0));
+    CHECK(helix::z_jog_below_floor(0.05, -0.1));
+    // A head already below 0 (left there by Z-offset calibration) goes no lower.
+    CHECK(helix::z_jog_below_floor(-0.1, -0.01));
+}
+
+TEST_CASE("z_jog_below_floor: a downward jog ending at or above Z 0 moves",
+          "[jog_coalescer][z-floor]") {
+    CHECK_FALSE(helix::z_jog_below_floor(1.0, -1.0));
+    CHECK_FALSE(helix::z_jog_below_floor(10.0, -1.0));
+    // Float residue a hair under the floor is still the floor.
+    CHECK_FALSE(helix::z_jog_below_floor(0.3, -0.1 - 0.1 - 0.1));
+}
+
+TEST_CASE("z_jog_below_floor: an upward jog is never refused", "[jog_coalescer][z-floor]") {
+    CHECK_FALSE(helix::z_jog_below_floor(0.0, 10.0));
+    CHECK_FALSE(helix::z_jog_below_floor(-5.0, 0.1));
+    CHECK_FALSE(helix::z_jog_below_floor(-5.0, 0.0));
+}
+
+TEST_CASE("z_jog_below_floor: queued taps cannot sum past Z 0", "[jog_coalescer][z-floor]") {
+    // From Z 1, taps of -0.3 are judged from the predicted Z, in flight and
+    // pending travel included: three fit, the fourth would end at -0.2.
+    JogCoalescer c;
+    const double current = 1.0;
+    int sent = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (helix::z_jog_below_floor(c.predicted_z(current), -0.3)) {
+            continue;
+        }
+        c.on_tap({0.0, 0.0, -0.3});
+        ++sent;
+    }
+    CHECK(sent == 3);
+    CHECK(c.predicted_z(current) == Catch::Approx(0.1));
+    CHECK_FALSE(helix::z_jog_below_floor(c.predicted_z(current), 0.3));
+}
+
+TEST_CASE("pending_tap_dz: a pending target adds nothing, since a tap discards it",
+          "[jog_coalescer][z-floor]") {
+    JogCoalescer c;
+    REQUIRE(c.on_tap({0.0, 0.0, -5.0}).has_value()); // in flight: 10 -> 5
+    CHECK_FALSE(c.on_tap({0.0, 0.0, -1.0}).has_value());
+    CHECK(c.pending_tap_dz() == -1.0);
+    CHECK_FALSE(c.on_target(target(0.0, 0.0, 20.0)).has_value());
+    // A tap now lands behind the in-flight move, not behind Z 20.
+    CHECK(c.pending_tap_dz() == 0.0);
+    CHECK_FALSE(c.on_tap({0.0, 0.0, -10.0}).has_value());
+    CHECK(c.pending_tap_dz() == -10.0);
+}
+
+TEST_CASE("CommandedZ: an acked move counts until a report shows it", "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    CHECK(z.value(1.0) == 1.0);
+    z.sent(AxisMove{0.0, 0.0, -1.0}, 1.0);
+    CHECK(z.value(1.0) == 0.0);
+    z.acked();
+    // The report still says 1: Klipper already holds 0.
+    CHECK(z.value(1.0) == 0.0);
+    z.reported(0.0);
+    CHECK(z.value(0.0) == 0.0);
+    // Settled: the report is the truth again.
+    CHECK(z.value(3.0) == 3.0);
+}
+
+TEST_CASE("CommandedZ: a report ahead of the ack is not counted twice",
+          "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, -10.0}, 20.0);
+    z.reported(10.0); // the lookahead was full: the position moved before the ack
+    z.acked();
+    CHECK(z.value(10.0) == 10.0);
+    z.sent(AxisMove{0.0, 0.0, -10.0}, 10.0);
+    CHECK(z.value(10.0) == 0.0);
+}
+
+TEST_CASE("CommandedZ: a report short of the move in flight keeps it counted",
+          "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, -10.0}, 10.0);
+    z.reported(10.0); // a status from before the move
+    z.reported(10.0 - helix::CommandedZ::kReportMatchMm * 2);
+    CHECK(z.value(9.99) == 0.0);
+    // Reports truncate to 0.01mm: a hair short is the move landing.
+    z.reported(0.004);
+    CHECK(z.value(0.004) == 0.004);
+}
+
+TEST_CASE("CommandedZ: a head moved elsewhere is followed once nothing is in flight",
+          "[jog_coalescer][z-floor]") {
+    // An estimate only: the sender's floor clamp, not this, keeps Z above 0.
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, 5.0}, 10.0);
+    z.acked();
+    z.reported(40.0); // a console move raised the head
+    CHECK(z.value(40.0) == 40.0);
+}
+
+TEST_CASE("CommandedZ: a move without Z leaves the estimate alone", "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(AxisMove{3.0, 0.0, 0.0}, 10.0);
+    // Z changed elsewhere while the X move is in flight: the report is followed.
+    CHECK(z.value(25.0) == 25.0);
+    z.reported(25.0);
+    CHECK(z.value(25.0) == 25.0);
+    z.failed(); // the X move refused: nothing about Z to undo
+    CHECK(z.value(25.0) == 25.0);
+    helix::AxisTarget xy;
+    xy.x = 5.0;
+    z.sent(xy, 25.0);
+    CHECK(z.value(30.0) == 30.0);
+}
+
+TEST_CASE("CommandedZ: a report a full 0.01mm short of the move still lands it",
+          "[jog_coalescer][z-floor]") {
+    // From a report truncated to 1.00 (really 1.009), -0.5 ends at 0.509, reported 0.50.
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, -0.5}, 1.0);
+    z.reported(0.5 - 0.0099);
+    CHECK(z.value(0.4901) == Catch::Approx(0.4901));
+}
+
+TEST_CASE("CommandedZ: a refused move does not count, the acked one before it does",
+          "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, -1.0}, 2.0);
+    z.acked();
+    z.sent(AxisMove{0.0, 0.0, -1.0}, 2.0);
+    CHECK(z.value(2.0) == 0.0);
+    z.failed();
+    CHECK(z.value(2.0) == 1.0);
+}
+
+TEST_CASE("CommandedZ: a target sets the Z, one without Z keeps it", "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(target(0.0, 0.0, 40.0), 2.0);
+    CHECK(z.value(2.0) == 40.0);
+    z.acked();
+    helix::AxisTarget xy;
+    xy.x = 5.0;
+    z.sent(xy, 2.0);
+    CHECK(z.value(2.0) == 40.0);
+}

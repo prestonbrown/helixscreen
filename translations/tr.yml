@@ -6577,6 +6577,7 @@ translations:
   "Z Range": "Z Aralığı"
   "Z Tilt Adjust...": "Z Eğim Ayarı..."
   "Z axis": "Z ekseni"
+  "Z can't jog below 0mm": "Z 0 mm'nin altına indirilemez"
   "Z homed before X and Y": "X ve Y'den önce Z referanslandı"
   "Z homes at a safe spot over the bed, so X and Y have to be homed first.": "Z ekseni tablanın üzerindeki güvenli bir noktada referanslanır; bu nedenle önce X ve Y eksenleri referanslanmalıdır."
   "Z homing was asked for before X and Y were homed.": "X ve Y referanslanmadan Z referanslama istendi."

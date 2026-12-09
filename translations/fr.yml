@@ -6681,6 +6681,7 @@ translations:
   Z Range: Plage Z
   Z Tilt Adjust...: Ajustement inclinaison Z...
   Z axis: "Axe Z"
+  Z can't jog below 0mm: Z ne peut pas descendre sous 0mm
   Z homed before X and Y: 'Origine de Z avant X et Y'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z fait sa prise d'origine à un point sûr au-dessus du plateau, X et Y doivent donc être référencés d'abord.
   Z homing was asked for before X and Y were homed.: 'La prise d''origine de Z a été demandée avant celle de X et Y.'

@@ -6453,6 +6453,7 @@
   <translation tag="Z Range" fr="Plage Z"/>
   <translation tag="Z Tilt Adjust..." fr="Ajustement inclinaison Z..."/>
   <translation tag="Z axis" fr="Axe Z"/>
+  <translation tag="Z can&apos;t jog below 0mm" fr="Z ne peut pas descendre sous 0mm"/>
   <translation tag="Z homed before X and Y" fr="Origine de Z avant X et Y"/>
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." fr="Z fait sa prise d&apos;origine à un point sûr au-dessus du plateau, X et Y doivent donc être référencés d&apos;abord."/>
   <translation tag="Z homing was asked for before X and Y were homed." fr="La prise d&apos;origine de Z a été demandée avant celle de X et Y."/>

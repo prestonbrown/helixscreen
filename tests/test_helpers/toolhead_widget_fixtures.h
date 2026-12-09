@@ -113,11 +113,13 @@ struct ToolheadFixture : public LVGLUITestFixture {
         lv_subject_set_int(motion().get_live_velocity_subject(), mm_s);
         drain();
     }
-    /// Centimillimetres, as the printer state stores them.
+    /// Centimillimetres, as the printer state stores them. Z is set in G-code space too,
+    /// with no offset between the two.
     void set_position(int x, int y, int z) {
         lv_subject_set_int(motion().get_position_x_subject(), x);
         lv_subject_set_int(motion().get_position_y_subject(), y);
         lv_subject_set_int(motion().get_position_z_subject(), z);
+        lv_subject_set_int(motion().get_gcode_position_z_subject(), z);
         drain();
     }
     void set_live_position(int x, int y, int z) {

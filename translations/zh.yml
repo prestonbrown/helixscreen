@@ -6681,6 +6681,7 @@ translations:
   Z Range: Z 范围
   Z Tilt Adjust...: 正在调整Z倾斜...
   Z axis: "Z 轴"
+  Z can't jog below 0mm: Z 轴无法点动到 0mm 以下
   Z homed before X and Y: 'Z 在 X 和 Y 之前归位'
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z 在热床上方的安全位置归位，因此必须先归位 X 和 Y。
   Z homing was asked for before X and Y were homed.: 'X 和 Y 归位前就请求了 Z 归位。'

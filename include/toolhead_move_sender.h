@@ -50,27 +50,51 @@ class ToolheadMoveSender {
     bool send_target(IMoonrakerAPI* api, const AxisTarget& target, const AxisBounds& clamp_bounds,
                      double current_z);
 
-    /// Send or coalesce a relative jog. Returns false when there is no API.
-    bool send_delta(IMoonrakerAPI* api, const AxisMove& delta);
+    /// Send or coalesce a relative jog. Returns false when there is no API. @p current_z is
+    /// the reported G-code Z.
+    bool send_delta(IMoonrakerAPI* api, const AxisMove& delta, double current_z);
 
-    /// Where the next target starts in Z: the in-flight move's Z when it set or changed
-    /// one, @p current_z otherwise. Pending travel does not count: a new target replaces it.
+    /// A gcode_move status reported G-code Z @p gcode_z. The owner calls this on every
+    /// report, or a move already acked keeps counting (CommandedZ).
+    void report_z(double gcode_z);
+
+    /// Where the next target starts in Z: the commanded Z (CommandedZ), which counts every
+    /// move sent until a report shows it, else @p current_z. Pending travel does not count:
+    /// a new target replaces it.
     [[nodiscard]] double target_start_z(double current_z) const;
+
+    /// Where the next jog delta starts in Z: target_start_z() plus any delta pending
+    /// behind the move in flight.
+    [[nodiscard]] double tap_start_z(double current_z) const;
 
     [[nodiscard]] const JogCoalescer& coalescer() const {
         return coalescer_;
     }
 
-    /// Drop everything queued (deactivate, print start, teardown).
+    /// Drop everything queued and the commanded Z (deactivate, print start, teardown):
+    /// the next move starts from the report.
     void reset();
 
+    /// Forget the commanded Z, keeping the queue: a G-code offset change shifts every
+    /// reported Z, so the moves counted so far no longer say where the head is.
+    void forget_commanded_z();
+
   private:
-    bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& move);
+    bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& queued);
+
+    /// The move as it goes out. Z never travels below kZJogFloorMm: a downward Z delta
+    /// becomes an absolute target from the commanded Z, raised to the floor, and one also
+    /// carrying X/Y sends those now and queues its Z behind (JogCoalescer::defer_z). An
+    /// upward or X/Y-only delta stays relative; every target's Z is raised to the floor.
+    /// @p start_z is the Z the move starts from, for move_to().
+    JogCoalescer::CoalescedMove wire_move(const JogCoalescer::CoalescedMove& move, double& start_z);
 
     AsyncLifetimeGuard& lifetime_;
     const char* tag_;
     Hooks hooks_;
     JogCoalescer coalescer_;
+    CommandedZ commanded_z_;
+    double reported_z_ = 0.0;
     double target_start_z_ = 0.0;
 };
 
