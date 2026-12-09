@@ -9,7 +9,7 @@ import type { EmailMessage } from '../../../shared/email'
 import type { HealthPayload } from '../health'
 import { releasesToCheck, type ReleaseComparison } from '../release_sample'
 import { alertEmail, issuesEmail, weeklyEmail } from './email'
-import { findingsFromHealth, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
+import { findingsFromHealth, versionsNamed, type Finding, type ReleasedVersions, type UpdateFailureGroup } from './findings'
 import { syncIssues, type IssueOutcome } from './issues'
 import type { IssueTracker, Mailer, ObjectStore } from './types'
 import { reportKey, type WeeklyReport } from './report'
@@ -25,9 +25,10 @@ export interface LoopDeps {
   updateGroups(): Promise<UpdateFailureGroup[]>
   /**
    * The versions with a release tag; findings on any other version are reported but never
-   * alert or file. Null when GitHub is not configured, and then every version counts.
+   * alert or file. `seen` names the versions the run's data reports. Null when GitHub is not
+   * configured, and then every version counts.
    */
-  releasedVersions: (() => Promise<ReleasedVersions>) | null
+  releasedVersions: ((seen: readonly string[]) => Promise<ReleasedVersions>) | null
   /**
    * The release index and comparisons against it. Absent or null in a setup without one; the
    * daily and weekly runs then have no release findings, and the release run does nothing.
@@ -77,10 +78,10 @@ function warn(what: string, err: unknown): void {
 }
 
 /** The released versions, or null (every version counts) with the reason in `skipped` when they could not be read. */
-async function releasedOf(deps: LoopDeps, skipped: string[]): Promise<{ released: ReleasedVersions; ok: boolean }> {
+async function releasedOf(deps: LoopDeps, skipped: string[], seen: readonly string[]): Promise<{ released: ReleasedVersions; ok: boolean }> {
   if (!deps.releasedVersions) return { released: null, ok: false }
   try {
-    return { released: await deps.releasedVersions(), ok: true }
+    return { released: await deps.releasedVersions(seen), ok: true }
   } catch (err) {
     warn('release tags failed', err)
     skipped.push(`releases: ${message(err)}; findings count every version`)
@@ -118,12 +119,14 @@ interface Inputs {
  */
 async function readInputs(deps: LoopDeps, skipped: string[], cached: DailyInputs | null): Promise<{ inputs: Inputs; fresh: DailyInputs }> {
   const today = deps.now.toISOString().slice(0, 10)
-  const [health, groups, tags, compared] = await Promise.all([
+  const [health, groups, compared] = await Promise.all([
     cached ? cached.health : deps.health(),
     cached ? cached.update_groups : deps.updateGroups(),
-    cached?.released ? { released: new Set(cached.released), ok: true } : releasedOf(deps, skipped),
     cached?.comparisons ? { comparisons: cached.comparisons, ok: true } : comparisonsOf(deps, skipped),
   ])
+  const tags = cached?.released
+    ? { released: new Set(cached.released), ok: true }
+    : await releasedOf(deps, skipped, versionsNamed(health, groups, compared.comparisons))
   return {
     inputs: { health, groups, released: tags.released, comparisons: compared.comparisons },
     fresh: {

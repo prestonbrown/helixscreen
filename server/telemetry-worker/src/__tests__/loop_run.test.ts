@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { FRICTION_SKIPPED, ISSUES_PENDING, NO_REPORT, runLoop, type LoopDeps } from '../loop/run'
 import type { FrictionDigest } from '../friction'
 import { loopDeps } from '../loop/wiring'
+import { indexedReleasedVersions } from '../release_index'
 import { reportKey, type WeeklyReport } from '../loop/report'
 import { loadState } from '../loop/state'
 import { previousIsoWeek } from '../loop/week'
@@ -84,6 +85,25 @@ describe('runLoop released versions', () => {
   it('alerts on a crash on a tagged version as before', async () => {
     const r = rig({ releasedVersions: async () => new Set(clusterVersions()) })
     expect((await runLoop('daily', r.deps, false)).alertsSent).toHaveLength(2)
+  })
+
+  it('alerts at 13:00 on a version tagged after the 02:10 index refresh', async () => {
+    const index = { generated_at: '2026-10-19T02:10:00Z', releases: [{ version: '1.0.3', published_at: '2026-10-01T00:00:00Z', prerelease: false }] }
+    let tagReads = 0
+    const released = indexedReleasedVersions(async () => index, async () => (tagReads++, new Set(['1.0.3', ...clusterVersions()])), MONDAY)
+    const r = rig({ releasedVersions: released })
+    await runLoop('daily', r.deps, false)
+    expect(tagReads).toBe(1)
+    expect(r.mailer.sent).toHaveLength(1)
+  })
+
+  it('asks for no tags while a fresh index lists every version the data names', async () => {
+    const index = { generated_at: '2026-10-19T02:10:00Z', releases: clusterVersions().map((version) => ({ version, published_at: '2026-10-01T00:00:00Z', prerelease: false })) }
+    let tagReads = 0
+    const r = rig({ releasedVersions: indexedReleasedVersions(async () => index, async () => (tagReads++, new Set<string>()), MONDAY) })
+    await runLoop('daily', r.deps, false)
+    expect(tagReads).toBe(0)
+    expect(r.mailer.sent).toHaveLength(1)
   })
 
   it('counts every version and says so when the release tags cannot be read', async () => {

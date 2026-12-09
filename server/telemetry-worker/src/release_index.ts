@@ -87,18 +87,22 @@ export function knownVersions(index: ReleaseIndex | null): Set<string> | null {
 export const RELEASE_INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The released versions from the index when it is at most RELEASE_INDEX_MAX_AGE_MS old, else
- * from `fallback` (the repo's release tags). Reading the index costs one R2 call; the fallback
- * costs a GitHub App token and a GitHub request.
+ * The released versions, as the repo's release tags (`fallback`) name them. The index stands in
+ * for the tags when it is at most RELEASE_INDEX_MAX_AGE_MS old and lists every version in `seen`,
+ * the versions the run's data names: each version it lists has a tag, so for those versions the
+ * two agree. A version tagged since the 02:10 refresh, or tagged with no published release, is
+ * missing from the index and sends the run to the tags. Reading the index costs one R2 call; the
+ * fallback costs a GitHub App token and a GitHub request.
  */
 export function indexedReleasedVersions(
   load: () => Promise<ReleaseIndex | null>,
   fallback: () => Promise<ReadonlySet<string> | null>,
   now: Date,
-): () => Promise<ReadonlySet<string> | null> {
-  return async () => {
+): (seen: readonly string[]) => Promise<ReadonlySet<string> | null> {
+  return async (seen) => {
     const index = await load();
     const fresh = index !== null && now.getTime() - Date.parse(index.generated_at) <= RELEASE_INDEX_MAX_AGE_MS;
-    return fresh ? knownVersions(index) : fallback();
+    const known = fresh ? knownVersions(index) : null;
+    return known && seen.every((v) => known.has(v)) ? known : fallback();
   };
 }
