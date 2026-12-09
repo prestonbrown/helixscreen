@@ -29,6 +29,8 @@ constexpr Rgb kGlossLid{74, 70, 98};
 constexpr Rgb kHighlight{255, 255, 255};
 constexpr Rgb kSparkle{255, 196, 56};
 constexpr Rgb kSparkleCore{255, 244, 200};
+constexpr Rgb kHeart{232, 52, 84};
+constexpr Rgb kTear{124, 192, 255};
 
 constexpr float kTwoPi = 6.28318530718f;
 constexpr uint64_t kNever = std::numeric_limits<uint64_t>::max();
@@ -38,11 +40,31 @@ constexpr float kBrowRoom = 0.8f;
 constexpr float kLashRoom = 0.4f;
 /// Room, in style units, the outline takes around the shape in the scale's fit.
 constexpr float kOutlineRoom = 0.08f;
+/// Room, in style units, a teary eye keeps below its shape for the tear to roll down.
+constexpr float kTearRoom = 0.65f;
 
 /// Most behavior steps one frame runs; a longer stall drops the rest.
 constexpr uint32_t kMaxStepsPerFrame = 200;
-/// An expression eases in over this long.
-constexpr uint32_t kExpressionEaseMs = 250;
+/// A glare's brows snap down this fast.
+constexpr uint32_t kGlareEaseMs = 70;
+/// A wink: the lid closes, stays shut, then opens.
+constexpr uint32_t kWinkCloseMs = 90;
+constexpr uint32_t kWinkShutMs = 160;
+constexpr uint32_t kWinkOpenMs = 120;
+/// A doze: the lids droop, snap open, droop again, then close fully and open.
+constexpr uint32_t kDozeDroopMs = 1600;
+constexpr uint32_t kDozeSnapMs = 90;
+constexpr uint32_t kDozeDroop2Ms = 1500;
+constexpr uint32_t kDozeBlinkMs = 260;
+constexpr uint32_t kDozeMs = kDozeDroopMs + kDozeSnapMs + kDozeDroop2Ms + kDozeBlinkMs;
+/// A tear takes this long to roll from the lower lid down the cheek.
+constexpr uint32_t kTearMs = 1800;
+/// A teary lower lid wobbles with this period and depth.
+constexpr uint32_t kWobbleMs = 650;
+constexpr float kWobbleDepth = 0.05f;
+/// A star pupil twinkles, and a spiral turns once, in this long.
+constexpr uint32_t kStarTwinkleMs = 900;
+constexpr uint32_t kSpiralTurnMs = 1400;
 /// Most areas one frame repaints.
 constexpr size_t kMaxDirtyAreas = 8;
 /// Field distances are stored in eighths of a px.
@@ -59,6 +81,7 @@ constexpr EyesPose kExpressionPoses[kEyesExpressionCount] = {
     {0.15f, 0.0f, -0.4f, 0.2f, -1.0f}, // SAD
     {0.45f, 0.05f, 0.0f, -0.2f, 0.0f}, // SLEEPY
     {0.0f, 0.5f, 0.0f, 0.3f, 0.0f},    // HAPPY
+    {-1.0f, -1.0f, 0.0f, 0.4f, 0.0f},  // WIDEN
 };
 
 float len2(float x, float y) {
@@ -77,6 +100,75 @@ EyesPose lerp_pose(const EyesPose& a, const EyesPose& b, float t) {
 /// Units the style's drawn pair takes above its shapes' tops.
 float room_above(const EyesStyle& s) {
     return s.brows ? kBrowRoom : (s.lashes ? kLashRoom : 0.0f);
+}
+
+/// Units the style's drawn pair takes below its shapes' bottoms.
+float room_below(const EyesStyle& s) {
+    return s.teary ? kTearRoom : 0.0f;
+}
+
+/// Distance from (x, y) to the segment from -(ax, ay) to (ax, ay).
+float segment_distance(float x, float y, float ax, float ay) {
+    const float l2 = ax * ax + ay * ay;
+    const float t = std::clamp((x * ax + y * ay) / l2, -1.0f, 1.0f);
+    return len2(x - t * ax, y - t * ay);
+}
+
+/// A closed, smiling eye: a stroke `t` wide along an arc from (+-ax, ye) up to (0, apex).
+float arc_glyph_distance(float x, float y, float rx, float ry) {
+    const float t = 0.36f * ry;
+    const float ax = 0.92f * rx - 0.5f * t;
+    const float ye = 0.4f * ry;
+    const float apex = -0.45f * ry;
+    const float h = ye - apex;
+    const float rad = (ax * ax + h * h) / (2.0f * h);
+    const float cy = apex + rad;
+    const float l = len2(x, y - cy);
+    float d = 0.0f;
+    if (l > 1e-4f && cy + rad * (y - cy) / l <= ye) {
+        d = std::fabs(l - rad);
+    } else {
+        d = std::min(len2(x - ax, y - ye), len2(x + ax, y - ye));
+    }
+    return d - 0.5f * t;
+}
+
+/// An X: two strokes crossing at the center, reaching `a` along each axis.
+float cross_glyph_distance(float x, float y, float rx, float ry) {
+    const float m = std::min(rx, ry);
+    const float a = 0.72f * m;
+    const float t = 0.34f * m;
+    return std::min(segment_distance(x, y, a, a), segment_distance(x, y, a, -a)) - 0.5f * t;
+}
+
+/// A heart about `rad` px from its middle to its edge, point down.
+float heart_distance(float x, float y, float rad) {
+    // The lobes reach 0.674 of the unit heart from its middle at (0, 0.55).
+    const float sc = rad / 0.68f;
+    const float px = std::fabs(x) / sc;
+    const float py = 0.55f - y / sc;
+    float d = 0.0f;
+    if (px + py > 1.0f) {
+        d = len2(px - 0.25f, py - 0.75f) - 0.35355339f;
+    } else {
+        const float m = 0.5f * std::max(px + py, 0.0f);
+        const float a = (px * px) + (py - 1.0f) * (py - 1.0f);
+        const float b = (px - m) * (px - m) + (py - m) * (py - m);
+        d = std::sqrt(std::min(a, b)) * (px - py > 0.0f ? 1.0f : -1.0f);
+    }
+    return d * sc;
+}
+
+/// A spiral stroke inside a disc of `rad` px, turned by `turn` radians.
+float spiral_distance(float x, float y, float rad, float turn) {
+    const float gap = rad / 2.3f;
+    const float rho = len2(x, y);
+    float phi = std::atan2(y, x) - turn;
+    phi -= std::floor(phi / 6.28318530718f) * 6.28318530718f;
+    const float u = rho / gap - phi / 6.28318530718f;
+    const float frac = u - std::floor(u);
+    const float line = std::min(frac, 1.0f - frac) * gap - 0.17f * gap;
+    return std::max(line, rho - rad);
 }
 
 /// Radius of what the gaze carries: the iris or pupil, or a glossy eye's highlight spread.
@@ -161,9 +253,10 @@ LidGeom lid_geom(const EyesStyle& s, float r, const EyesPose& pose, float blink,
     return g;
 }
 
-/// The 4-point sparkle's distance: two thin diamonds crossed, arms `len` px long.
-float sparkle_distance(float x, float y, float len) {
-    const float w0 = 0.22f * len;
+/// The 4-point sparkle's distance: two diamonds crossed, arms `len` px long and `waist` of it
+/// wide at the middle.
+float sparkle_distance(float x, float y, float len, float waist = 0.22f) {
+    const float w0 = waist * len;
     const float k = w0 / len;
     const float norm = std::sqrt(1.0f + k * k);
     const float ax = std::fabs(x);
@@ -190,7 +283,8 @@ float eyes_outline_px(float r) {
 
 float eyes_scale(const EyesStyle& style, int32_t w, int32_t h) {
     const float width_units = style.sep + 2.0f * (style.rx + kOutlineRoom);
-    const float height_units = 2.0f * style.ry + room_above(style) + kOutlineRoom;
+    const float height_units =
+        2.0f * style.ry + room_above(style) + room_below(style) + kOutlineRoom;
     return std::max(1.0f, std::min(static_cast<float>(w) * kEyesWidthShare / width_units,
                                    static_cast<float>(h) * kEyesHeightShare / height_units));
 }
@@ -212,10 +306,69 @@ float eye_shape_distance(const EyesStyle& style, float r, float x, float y) {
     case EyeShape::CUP:
         // A deep oval reaching down to ry, cut flat at -ry.
         return std::max(ellipse_distance(x, y + 0.6f * ry, rx, 1.6f * ry), -ry - y);
+    case EyeShape::ARC:
+        return arc_glyph_distance(x, y, rx, ry);
+    case EyeShape::CROSS:
+        return cross_glyph_distance(x, y, rx, ry);
     case EyeShape::ELLIPSE:
     default:
         return ellipse_distance(x, y, rx, ry);
     }
+}
+
+float eyes_pupil_distance(const EyesStyle& style, float r, float x, float y, uint64_t t_ms) {
+    const float rad = style.pupil_r * r;
+    switch (style.pupil_kind) {
+    case EyesPupil::HEART:
+        return heart_distance(x, y, rad);
+    case EyesPupil::STAR: {
+        const float phase = static_cast<float>(t_ms % kStarTwinkleMs) / kStarTwinkleMs;
+        const float twinkle = 0.5f + 0.5f * std::sin(6.28318530718f * phase);
+        return sparkle_distance(x, y, rad * (0.8f + 0.2f * twinkle), 0.36f);
+    }
+    case EyesPupil::SPIRAL: {
+        const float turn =
+            6.28318530718f * static_cast<float>(t_ms % kSpiralTurnMs) / kSpiralTurnMs;
+        return spiral_distance(x, y, rad, turn);
+    }
+    case EyesPupil::DISC:
+    default:
+        return len2(x, y) - rad;
+    }
+}
+
+size_t eyes_next_style(std::minstd_rand& rng, size_t current, EyesMood mood) {
+    // The `k`th style (from 0) that `ok` accepts, and how many it accepts.
+    auto nth = [current](auto ok, int k) {
+        for (size_t i = 0; i < kEyesStyleCount; i++) {
+            if (i != current && ok(kEyesStyles[i]) && k-- == 0) {
+                return i;
+            }
+        }
+        return kEyesStyleCount;
+    };
+    auto count = [current](auto ok) {
+        int n = 0;
+        for (size_t i = 0; i < kEyesStyleCount; i++) {
+            n += (i != current && ok(kEyesStyles[i])) ? 1 : 0;
+        }
+        return n;
+    };
+    auto pick = [&](auto ok) {
+        const int n = count(ok);
+        return n > 0 ? nth(ok, random_below(rng, n)) : kEyesStyleCount;
+    };
+    if (mood != EyesMood::CALM && random_below(rng, 100) < kEyesMoodBiasPct) {
+        const size_t i = pick([mood](const EyesStyle& st) { return st.mood == mood; });
+        if (i < kEyesStyleCount) {
+            return i;
+        }
+    }
+    size_t i = pick([](const EyesStyle&) { return true; });
+    if (kEyesStyles[i].rare && random_below(rng, kEyesRareKeepOneIn) != 0) {
+        i = pick([](const EyesStyle& st) { return !st.rare; });
+    }
+    return i;
 }
 
 float eyes_pupil_keep_px(const EyesStyle& style, float r) {
@@ -286,7 +439,7 @@ void EyesSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
     field_.reserve(most);
 
     corner_ = static_cast<EyesCorner>(random_below(rng, static_cast<int>(kEyesCornerCount)));
-    apply_style(static_cast<size_t>(random_below(rng, static_cast<int>(kEyesStyleCount))));
+    apply_style(eyes_next_style(rng, kEyesStyleCount, mood_));
     side_ = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
     place_pair(rng);
     swap_due_ms_ = static_cast<uint64_t>(random_int(rng, kEyesSwapMinMs, kEyesSwapMaxMs));
@@ -303,7 +456,15 @@ void EyesSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
     expr_to_ = EyesExpression::NEUTRAL;
     expr_start_ms_ = 0;
     expr_end_ms_ = kNever;
+    expr_ease_ms_ = kExpressionEaseDefaultMs;
+    queued_expr_ms_ = 0;
     next_expr_ms_ = static_cast<uint64_t>(random_int(rng, 3000, 7000));
+    winking_ = false;
+    dozing_ = false;
+    beats_ = 0;
+    last_beat_ = EyesBeat::NONE;
+    tear_start_ms_ = kNever;
+    next_tear_ms_ = static_cast<uint64_t>(random_int(rng, 800, 2500));
 
     move_count_ = 0;
     move_ = {style_bias_x(), kEyesStyles[style_].gaze_y, 0.0f, 0, 400, MoveKind::SACCADE, 1.0f};
@@ -327,7 +488,7 @@ void EyesSim::apply_style(size_t style) {
     fh_ = static_cast<int32_t>(std::ceil(s.ry * r_ + ow * 0.5f + 2.0f));
     ex_ = fw_;
     et_ = static_cast<int32_t>(std::ceil((s.ry + room_above(s)) * r_ + ow * 0.5f + 2.0f));
-    eb_ = fh_;
+    eb_ = fh_ + static_cast<int32_t>(std::ceil(room_below(s) * r_));
     half_sep_ = static_cast<int32_t>(std::lround(s.sep * r_ * 0.5f));
     min_x_ = static_cast<float>(half_sep_ + ex_);
     max_x_ = static_cast<float>(w_ - half_sep_ - ex_);
@@ -464,11 +625,65 @@ void EyesSim::begin_next_move() {
     move_start_ms_ = now_ms_;
 }
 
-void EyesSim::start_expression(EyesExpression e, uint32_t hold_ms) {
+void EyesSim::start_expression(EyesExpression e, uint32_t hold_ms, uint32_t ease_ms) {
     expr_from_ = expression_delta();
     expr_to_ = e;
     expr_start_ms_ = now_ms_;
-    expr_end_ms_ = e == EyesExpression::NEUTRAL ? kNever : now_ms_ + kExpressionEaseMs + hold_ms;
+    expr_ease_ms_ = ease_ms;
+    expr_end_ms_ = e == EyesExpression::NEUTRAL ? kNever : now_ms_ + ease_ms + hold_ms;
+}
+
+void EyesSim::queue_expression(EyesExpression e, uint32_t after_ms, uint32_t hold_ms) {
+    queued_expr_ = e;
+    queued_expr_ms_ = now_ms_ + after_ms;
+    queued_hold_ms_ = hold_ms;
+}
+
+void EyesSim::start_beat(EyesBeat beat, std::minstd_rand& rng) {
+    const float side = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
+    uint32_t length = 0;
+    switch (beat) {
+    case EyesBeat::WINK: {
+        winking_ = true;
+        wink_eye_ = static_cast<size_t>(random_below(rng, 2));
+        wink_start_ms_ = now_ms_;
+        push_move({0.25f * side, 0.0f, 0.0f, 80, 900, MoveKind::SACCADE, 1.0f});
+        length = 1000;
+        break;
+    }
+    case EyesBeat::ROLL:
+        push_move({0.85f * side, -0.45f, 0.0f, 200, 0, MoveKind::SMOOTH, 1.0f});
+        push_move({0.0f, -0.95f, 0.0f, 180, 0, MoveKind::SMOOTH, 1.0f});
+        push_move({-0.85f * side, -0.45f, 0.0f, 180, 0, MoveKind::SMOOTH, 1.0f});
+        push_move({-0.4f * side, 0.15f, 0.0f, 260, 1500, MoveKind::SMOOTH, 1.0f});
+        queue_expression(EyesExpression::SLEEPY, 820, 1100);
+        length = 2400;
+        break;
+    case EyesBeat::DOZE:
+        dozing_ = true;
+        doze_start_ms_ = now_ms_;
+        push_move({0.0f, 0.2f, 0.0f, 300, kDozeMs, MoveKind::SMOOTH, 1.0f});
+        length = kDozeMs + 300;
+        break;
+    case EyesBeat::GLARE:
+        push_move({0.0f, 0.0f, 0.0f, 60, 1100, MoveKind::SACCADE, 1.0f});
+        start_expression(EyesExpression::ANGRY, 1000, kGlareEaseMs);
+        length = 1200;
+        break;
+    case EyesBeat::LOOK_AT_YOU:
+        push_move({-0.9f, 0.0f, 0.0f, 90, 350, MoveKind::SACCADE, 1.0f});
+        push_move({0.9f, 0.0f, 0.0f, 100, 350, MoveKind::SACCADE, 1.0f});
+        push_move({0.0f, 0.0f, 0.0f, 90, 1400, MoveKind::SACCADE, 1.0f});
+        queue_expression(EyesExpression::WIDEN, 980, 1000);
+        length = 2400;
+        break;
+    case EyesBeat::NONE:
+        return;
+    }
+    last_beat_ = beat;
+    beats_++;
+    // No random expression lands on top of a beat.
+    next_expr_ms_ = std::max(next_expr_ms_, now_ms_ + length + 500);
 }
 
 void EyesSim::plan_behavior(std::minstd_rand& rng) {
@@ -487,7 +702,14 @@ void EyesSim::plan_behavior(std::minstd_rand& rng) {
     };
     const float side = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
     const int roll = random_below(rng, 100);
-    if (roll < 58) {
+    if (roll >= 75) {
+        // A beat: a wink, an eye roll, a doze, a glare or a look at the viewer.
+        static constexpr EyesBeat kBeats[] = {
+            EyesBeat::WINK,        EyesBeat::WINK,       EyesBeat::ROLL,  EyesBeat::ROLL,
+            EyesBeat::DOZE,        EyesBeat::GLARE,      EyesBeat::GLARE, EyesBeat::LOOK_AT_YOU,
+            EyesBeat::LOOK_AT_YOU, EyesBeat::LOOK_AT_YOU};
+        start_beat(kBeats[random_below(rng, static_cast<int>(std::size(kBeats)))], rng);
+    } else if (roll < 42) {
         // Look somewhere, and hold with a microsaccade or two.
         const APt t = target(0.95f);
         const uint32_t hold = static_cast<uint32_t>(random_int(rng, 500, 1800));
@@ -500,12 +722,12 @@ void EyesSim::plan_behavior(std::minstd_rand& rng) {
             push_move({std::clamp(t.x + jx, -1.0f, 1.0f), std::clamp(t.y + jy, -1.0f, 1.0f), 0.0f,
                        25, part, MoveKind::SACCADE, 1.0f});
         }
-    } else if (roll < 70) {
+    } else if (roll < 50) {
         // Rest near the middle.
         const APt t = target(0.25f);
         push_move({t.x, t.y, 0.0f, saccade_ms(t),
                    static_cast<uint32_t>(random_int(rng, 1000, 2500)), MoveKind::SACCADE, 1.0f});
-    } else if (roll < 80) {
+    } else if (roll < 58) {
         // A slow, suspicious side-eye.
         const float y = random_between(rng, -0.15f, 0.2f);
         const auto slide = static_cast<uint32_t>(random_int(rng, 700, 1100));
@@ -513,15 +735,15 @@ void EyesSim::plan_behavior(std::minstd_rand& rng) {
         push_move({side, y, 0.0f, slide, hold, MoveKind::SMOOTH, 1.0f});
         const APt back = target(0.3f);
         push_move({back.x, back.y, 0.0f, 60, 400, MoveKind::SACCADE, 1.0f});
-        start_expression(EyesExpression::SQUINT, slide + hold - kExpressionEaseMs);
-    } else if (roll < 88) {
+        start_expression(EyesExpression::SQUINT, slide + hold - kExpressionEaseDefaultMs);
+    } else if (roll < 65) {
         // A double-take: glance, back, glance again and stare.
         const APt a{0.95f * side, random_between(rng, -0.2f, 0.2f)};
         push_move({a.x, a.y, 0.0f, saccade_ms(a), 220, MoveKind::SACCADE, 1.0f});
         push_move({bx, by, 0.0f, 70, 320, MoveKind::SACCADE, 1.0f});
         push_move({a.x, a.y, 0.0f, 70, 1100, MoveKind::SACCADE, 1.0f});
         start_expression(EyesExpression::SURPRISE, 1500);
-    } else if (roll < 97) {
+    } else if (roll < 73) {
         // Look around in a circle, from wherever it starts.
         const float a0 = random_between(rng, 0.0f, kTwoPi);
         const APt start{0.9f * std::cos(a0), 0.9f * std::sin(a0)};
@@ -544,10 +766,7 @@ APt EyesSim::moves_last_target() const {
 }
 
 void EyesSim::swap_style(std::minstd_rand& rng) {
-    auto next = static_cast<size_t>(random_below(rng, static_cast<int>(kEyesStyleCount) - 1));
-    if (next >= style_) {
-        next++;
-    }
+    const size_t next = eyes_next_style(rng, style_, mood_);
     // The clock moves to one of the other three corners.
     corner_ = static_cast<EyesCorner>((static_cast<int>(corner_) + 1 +
                                        random_below(rng, static_cast<int>(kEyesCornerCount) - 1)) %
@@ -556,7 +775,19 @@ void EyesSim::swap_style(std::minstd_rand& rng) {
     side_ = random_below(rng, 2) == 0 ? 1.0f : -1.0f;
     place_pair(rng);
     swap_due_ms_ = now_ms_ + static_cast<uint64_t>(random_int(rng, kEyesSwapMinMs, kEyesSwapMaxMs));
+    if (kEyesStyles[style_].rare) {
+        // A rare style shows for a beat: the next blink group, as early as the rhythm allows,
+        // swaps it out.
+        next_group_ms_ = blink_start_ms_ +
+                         static_cast<uint64_t>(random_int(rng, kEyesRareMinMs, kEyesRareMaxMs));
+        swap_due_ms_ = next_group_ms_;
+    }
     swaps_++;
+    winking_ = false;
+    dozing_ = false;
+    queued_expr_ms_ = 0;
+    tear_start_ms_ = kNever;
+    next_tear_ms_ = now_ms_ + static_cast<uint64_t>(random_int(rng, 800, 2500));
 
     // The new eyes open neutral, looking along their own bias.
     expr_from_ = {};
@@ -611,13 +842,30 @@ void EyesSim::advance_one(std::minstd_rand& rng) {
         }
     }
 
+    // Beats that run on the clock end, and a teary eye sheds a tear now and then.
+    if (winking_ && now_ms_ >= wink_start_ms_ + kWinkCloseMs + kWinkShutMs + kWinkOpenMs) {
+        winking_ = false;
+    }
+    if (dozing_ && now_ms_ >= doze_start_ms_ + kDozeMs) {
+        dozing_ = false;
+    }
+    if (kEyesStyles[style_].teary && now_ms_ >= next_tear_ms_) {
+        tear_eye_ = static_cast<size_t>(random_below(rng, 2));
+        tear_start_ms_ = now_ms_;
+        next_tear_ms_ = now_ms_ + kTearMs + static_cast<uint64_t>(random_int(rng, 2500, 6000));
+    }
+
     // Expressions: a beat every few seconds, then back to the style's own pose.
+    if (queued_expr_ms_ != 0 && now_ms_ >= queued_expr_ms_) {
+        queued_expr_ms_ = 0;
+        start_expression(queued_expr_, queued_hold_ms_);
+    }
     if (now_ms_ >= expr_end_ms_) {
         start_expression(EyesExpression::NEUTRAL, 0);
     }
     if (now_ms_ >= next_expr_ms_) {
         const auto e = static_cast<EyesExpression>(
-            random_int(rng, 1, static_cast<int>(kEyesExpressionCount) - 1));
+            random_int(rng, 1, static_cast<int>(kEyesRandomExpressionCount) - 1));
         const auto hold = static_cast<uint32_t>(random_int(rng, 1500, 3000));
         start_expression(e, hold);
         next_expr_ms_ = now_ms_ + hold + static_cast<uint64_t>(random_int(rng, 3000, 8000));
@@ -672,6 +920,70 @@ float EyesSim::blink_closure() const {
     return 1.0f - smoothstep01(std::min((t - close - shut) / open, 1.0f));
 }
 
+float EyesSim::blink_closure(size_t eye) const {
+    float c = blink_closure();
+    if (winking_ && eye == wink_eye_) {
+        const auto t = static_cast<float>(now_ms_ - wink_start_ms_);
+        const auto close = static_cast<float>(kWinkCloseMs);
+        const auto shut = static_cast<float>(kWinkShutMs);
+        float w = 0.0f;
+        if (t < close) {
+            w = smoothstep01(t / close);
+        } else if (t <= close + shut) {
+            w = 1.0f;
+        } else {
+            w = 1.0f - smoothstep01(std::min((t - close - shut) / kWinkOpenMs, 1.0f));
+        }
+        c = std::max(c, w);
+    }
+    if (dozing_) {
+        // The doze ends on a full blink.
+        const uint64_t blink_at = doze_start_ms_ + kDozeMs - kDozeBlinkMs;
+        if (now_ms_ >= blink_at) {
+            const float p = static_cast<float>(now_ms_ - blink_at) / kDozeBlinkMs;
+            c = std::max(c, 1.0f - std::fabs(2.0f * p - 1.0f));
+        }
+    }
+    return c;
+}
+
+float EyesSim::doze_at() const {
+    if (!dozing_) {
+        return 0.0f;
+    }
+    const auto t = static_cast<float>(now_ms_ - doze_start_ms_);
+    const auto droop = static_cast<float>(kDozeDroopMs);
+    const auto snap = static_cast<float>(kDozeSnapMs);
+    const auto droop2 = static_cast<float>(kDozeDroop2Ms);
+    if (t < droop) {
+        return 0.75f * smoothstep01(t / droop);
+    }
+    if (t < droop + snap) {
+        return 0.75f * (1.0f - (t - droop) / snap);
+    }
+    if (t < droop + snap + droop2) {
+        return 0.7f * smoothstep01((t - droop - snap) / droop2);
+    }
+    return 0.7f;
+}
+
+float EyesSim::tear_at(size_t eye) const {
+    if (!kEyesStyles[style_].teary || eye != tear_eye_ || now_ms_ < tear_start_ms_ ||
+        now_ms_ >= tear_start_ms_ + kTearMs) {
+        return 0.0f;
+    }
+    // Never exactly 0 while it rolls: 0 means no tear.
+    return std::max(static_cast<float>(now_ms_ - tear_start_ms_) / kTearMs, 0.001f);
+}
+
+float EyesSim::wobble_at() const {
+    if (!kEyesStyles[style_].teary) {
+        return 0.0f;
+    }
+    const float p = static_cast<float>(now_ms_ % kWobbleMs) / kWobbleMs;
+    return kWobbleDepth * (0.5f + 0.5f * std::sin(kTwoPi * p));
+}
+
 APt EyesSim::gaze_at() const {
     const auto t = static_cast<float>(now_ms_ - move_start_ms_);
     if (move_.move_ms == 0 || t >= static_cast<float>(move_.move_ms)) {
@@ -707,7 +1019,7 @@ float EyesSim::cross_at() const {
 
 EyesPose EyesSim::expression_delta() const {
     const float t = std::min(
-        static_cast<float>(now_ms_ - expr_start_ms_) / static_cast<float>(kExpressionEaseMs), 1.0f);
+        static_cast<float>(now_ms_ - expr_start_ms_) / static_cast<float>(expr_ease_ms_), 1.0f);
     return lerp_pose(expr_from_, kExpressionPoses[static_cast<size_t>(expr_to_)], smoothstep01(t));
 }
 
@@ -719,7 +1031,9 @@ EyesPose EyesSim::pose_of(size_t eye) const {
         p.upper += s.right_upper;
         p.brow_raise += s.right_brow;
     }
-    return {std::clamp(p.upper + d.upper, 0.0f, 0.85f), std::clamp(p.lower + d.lower, 0.0f, 0.7f),
+    const bool moving = kEyesLevels[level_].moving;
+    return {std::min(std::clamp(p.upper + d.upper, 0.0f, 0.85f) + doze_at(), 0.92f),
+            std::clamp(p.lower + d.lower + (moving ? wobble_at() : 0.0f), 0.0f, 0.7f),
             std::clamp(p.slant + d.slant, -0.6f, 0.6f),
             std::clamp(p.brow_raise + d.brow_raise, -0.5f, 1.0f),
             std::clamp(p.brow_tilt + d.brow_tilt, -1.2f, 1.2f)};
@@ -746,15 +1060,17 @@ EyesSim::Drawn EyesSim::drawn_now() const {
     d.py = static_cast<int32_t>(std::lround(lv.moving ? pos_y_ : rest_y_));
     const APt g = lv.moving ? gaze_at() : APt{style_bias_x(), s.gaze_y};
     const float cross = lv.moving ? cross_at() : 0.0f;
-    const float blink = blink_closure();
     const float reach = gaze_reach_px(s, r_) + 2.0f;
+    const bool shaped = s.pupil_kind == EyesPupil::STAR || s.pupil_kind == EyesPupil::SPIRAL;
+    d.pupil_ms = shaped && lv.moving ? now_ms_ : 0;
     for (size_t e = 0; e < 2; e++) {
         const float inward = e == 0 ? 1.0f : -1.0f;
         const APt off = eyes_pupil_offset(s, r_, g.x + inward * cross * kCrossReach, g.y);
         const APt c = center_of(d, e);
         d.eyes[e].pupil = {c.x + off.x, c.y + off.y};
         d.eyes[e].pose = pose_of(e);
-        d.eyes[e].blink = blink;
+        d.eyes[e].blink = blink_closure(e);
+        d.eyes[e].tear = tear_at(e);
         d.eye_box[e] = {static_cast<int32_t>(c.x) - ex_, static_cast<int32_t>(c.y) - et_,
                         static_cast<int32_t>(c.x) + ex_ - 1, static_cast<int32_t>(c.y) + eb_ - 1};
         d.iris_box[e] =
@@ -851,7 +1167,10 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
             const EyeLook& b = now.eyes[e];
             if (!(a.pose == b.pose) || a.blink != b.blink) {
                 dirty.push_back(now.eye_box[e]);
-            } else if (a.pupil.x != b.pupil.x || a.pupil.y != b.pupil.y) {
+            } else if (!(a.tear == b.tear)) {
+                dirty.push_back(drawn_.eye_box[e]);
+            } else if (a.pupil.x != b.pupil.x || a.pupil.y != b.pupil.y ||
+                       now.pupil_ms != drawn_.pupil_ms) {
                 DirtyRect box = drawn_.iris_box[e];
                 box.add(now.iris_box[e]);
                 dirty.push_back(box);
@@ -946,6 +1265,12 @@ void EyesSim::paint_eye(APainter& p, const Drawn& d, size_t eye) const {
     const float sy2 = c.y + static_cast<float>(fh_) - 1.0f;
 
     p.field(sx1, sy1, sx2, sy2, s.glossy ? kGlossBody : kSclera, f);
+    if (eye_shape_is_glyph(s.shape)) {
+        // A glyph is its shape alone, outlined.
+        p.field(sx1, sy1, sx2, sy2, kInk,
+                [&](float x, float y) { return std::fabs(f(x, y)) - ow * 0.5f; });
+        return;
+    }
 
     // Iris, pupil and highlights, clipped to the shape.
     const APt pc = look.pupil;
@@ -965,12 +1290,41 @@ void EyesSim::paint_eye(APainter& p, const Drawn& d, size_t eye) const {
                 });
     }
     if (s.pupil_r > 0.0f) {
-        disc_in_eye(pc, s.pupil_r * r, kInk);
+        const float pr = s.pupil_r * r;
+        const auto pupil = [&](float x, float y) {
+            return eyes_pupil_distance(s, r, x - pc.x, y - pc.y, d.pupil_ms);
+        };
+        switch (s.pupil_kind) {
+        case EyesPupil::HEART:
+        case EyesPupil::STAR: {
+            // A colored shape with an ink rim.
+            const float rim = std::max(1.2f, 0.07f * pr);
+            p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr,
+                    s.pupil_kind == EyesPupil::HEART ? kHeart : kSparkle,
+                    [&](float x, float y) { return std::max(pupil(x, y), f(x, y)); });
+            p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr, kInk, [&](float x, float y) {
+                return std::max(std::fabs(pupil(x, y)) - rim * 0.5f, f(x, y));
+            });
+            break;
+        }
+        case EyesPupil::SPIRAL:
+        case EyesPupil::DISC:
+        default:
+            p.field(pc.x - pr, pc.y - pr, pc.x + pr, pc.y + pr, kInk,
+                    [&](float x, float y) { return std::max(pupil(x, y), f(x, y)); });
+            break;
+        }
     }
     const float spread = gaze_spread_px(s, r);
     const float hl = s.highlight_r * r;
-    disc_in_eye({pc.x + 0.30f * spread, pc.y - 0.34f * spread}, hl, kHighlight);
-    disc_in_eye({pc.x - 0.28f * spread, pc.y + 0.30f * spread}, 0.45f * hl, kHighlight);
+    if (hl > 0.0f) {
+        disc_in_eye({pc.x + 0.30f * spread, pc.y - 0.34f * spread}, hl, kHighlight);
+        disc_in_eye({pc.x - 0.28f * spread, pc.y + 0.30f * spread}, 0.45f * hl, kHighlight);
+        if (s.teary) {
+            // A wet eye catches a third light.
+            disc_in_eye({pc.x - 0.36f * spread, pc.y - 0.2f * spread}, 0.3f * hl, kHighlight);
+        }
+    }
 
     // Lids: the upper comes down over the eye and the lower rises, each edged with a line.
     const float inner = eye == 0 ? 1.0f : -1.0f;
@@ -1002,6 +1356,17 @@ void EyesSim::paint_eye(APainter& p, const Drawn& d, size_t eye) const {
     const float rim_w = s.glossy ? ow * 0.8f : ow;
     p.field(sx1, sy1, sx2, sy2, s.glossy ? kSclera : kInk,
             [&](float x, float y) { return std::fabs(f(x, y)) - rim_w * 0.5f; });
+
+    if (look.tear > 0.0f) {
+        // A drop from the lower lid's outer end down the cheek, its top drawn out to a point.
+        const float rd = 0.12f * r;
+        const APt t{c.x - inner * 0.45f * rx, c.y + 0.7f * ry + look.tear * (0.3f * ry + 0.5f * r)};
+        p.field(t.x - rd, t.y - rd / 0.5f, t.x + rd, t.y + rd, kTear, [&](float x, float y) {
+            const float dy = y - t.y;
+            return len2(x - t.x, dy < 0.0f ? dy * 0.5f : dy) - rd;
+        });
+        p.disc({t.x - 0.35f * rd, t.y - 0.1f * rd}, 0.28f * rd, kHighlight);
+    }
 
     if (s.lashes) {
         for (int i = 0; i < 3; i++) {

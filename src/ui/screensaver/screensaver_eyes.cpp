@@ -49,6 +49,7 @@ ClockLines eyes_clock_lines(const ClockReading& reading) {
 
 void EyesScreensaver::on_frame(uint32_t dt_ms, std::vector<DirtyRect>& dirty) {
     const uint32_t swaps = sim_.swaps();
+    sim_.set_mood(eyes_mood_for(clock_reading().mode));
     ClockSaver<EyesSim>::on_frame(dt_ms, dirty);
     if (sim_.swaps() != swaps) {
         spdlog::debug("[Screensaver] Eyes style: {}, clock in corner {}",

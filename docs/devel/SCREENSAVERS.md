@@ -421,10 +421,14 @@ A pair of cartoon eyes on a dark background, about two thirds of the screen wide
 of stock cartoon eyes (drawn procedurally, nothing traced), with a small clock in a corner. The
 eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock there.
 
-- **Styles are data.** `kEyesStyles` has 17 rows: shape (`EyeShape`: oval, pill, almond, cup),
-  size and spacing, iris color and size, pupil, highlight, glossy or not, lashes, brows, the
-  resting lid and brow pose (`EyesPose`), a gaze bias (a side glance, a pill's pupil at one end,
-  a cup looking up) and a right-eye offset for a skeptical raised brow. Lengths are in units of
+- **Styles are data.** `kEyesStyles` has 25 rows: shape (`EyeShape`: oval, pill, almond, cup,
+  or a glyph, the closed smiling arc or the X, which has no pupil or lids), size and spacing, iris
+  color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a twinkling star, a turning
+  spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
+  highlight, glossy or not, lashes, brows, the resting lid and brow pose (`EyesPose`), a gaze
+  bias (a side glance, a pill's pupil at one end, a cup looking up), a right-eye offset for a
+  skeptical raised brow, teary (a third highlight, a wobbling lower lid and a tear rolling down
+  the cheek now and then), the print mood it suits (`EyesMood`) and rare (the X). Lengths are in units of
   the style's scale (`eyes_scale`), which fits the pair, brows and lashes included, into 66% of
   the width and 62% of the height.
 - **One field per style.** Every shape is a signed distance (`eye_shape_distance`), symmetric left
@@ -434,6 +438,10 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 - **Gaze.** A queue of moves: a saccade (30 to 110 ms, eased out) to a point and a hold with a
   microsaccade or two; a rest near the middle; a slow side-eye with a squint; a double-take with
   surprise; a sweep around a circle; and, rarely, a cross-eyed beat. Both eyes look the same way.
+  A quarter of the plans are a beat (`EyesBeat`): a wink of one eye; an eye roll up and around
+  that ends with the lids half dropped; a doze, lids drooping, snapping open, drooping again and
+  closing in a full blink; a glare, brows snapping down with the pupils locked center; or a dart
+  left, right and back to center, a little wide-eyed.
   `eyes_pupil_offset` keeps the pupil (most of the iris, or a glossy eye's highlights) and the
   outline's inner edge inside the shape at any gaze.
 - **Blinks.** A blink group starts 2 to 6 s after the last (`kEyesBlinkMinMs`, `kEyesBlinkMaxMs`),
@@ -442,7 +450,10 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
 - **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
-  for the pair, new sparkles.
+  for the pair, new sparkles. `eyes_next_style` picks it: under a done print's HAPPY mood or a
+  paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
+  styles (heart, happy closed, starry; worried, surprised, teary) and the rest from all of them.
+  The rare X is kept one pick in three, and the next blink group 2 to 2.6 s later swaps it out.
 - **Burn-in.** Between swaps the pair drifts at 2% of its scale a second, bouncing inside the range
   that keeps it on screen and clear of the clock.
 - **Clock.** `eyes_clock_box` keeps 34% by 14% of the frame in one corner (`EyesCorner`) clear:

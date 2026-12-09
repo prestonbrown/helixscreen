@@ -3,6 +3,7 @@
 #pragma once
 
 #include "screensaver_analog_paint.h"
+#include "screensaver_clock_reading.h"
 #include "screensaver_frame.h"
 #include "screensaver_motion.h"
 
@@ -28,8 +29,13 @@
  * A corner of the screen is kept clear for a small clock, which the saver draws: the eyes and
  * sparkles stay out of its box, and the box moves to another corner at each swap.
  *
- * Styles are data (kEyesStyles): shape, iris, lids, brows, lashes and highlights. Every shape is
- * a signed distance, cached per pixel for the current style and shared by both eyes, since
+ * Beats mixed into the gaze: a wink, an eye roll that ends with drooping lids, a doze, a glare
+ * and a look left, right and back at the viewer. The print sets a mood (eyes_mood_for()) that
+ * biases which style a swap picks: happy looks when a print is done, worried ones while it is
+ * paused or failed.
+ *
+ * Styles are data (kEyesStyles): shape, iris, pupil, lids, brows, lashes and highlights. Every
+ * shape is a signed distance, cached per pixel for the current style and shared by both eyes, since
  * every shape is symmetric left to right.
  *
  * No LVGL. The behavior advances in fixed kEyesStepMs steps and reads the random sequence only
@@ -115,7 +121,52 @@ enum class EyeShape : uint8_t {
     PILL,    ///< a horizontal capsule rx long and ry tall either side of the center
     ALMOND,  ///< two arcs meeting in points at the ends (rx > ry)
     CUP,     ///< a flat top and a round bottom
+    ARC,     ///< a glyph: a closed, smiling eye, an arc bowed up like ^
+    CROSS,   ///< a glyph: an X
 };
+
+/// True for the shapes that are a drawn glyph rather than an open eye: no pupil, no lids.
+constexpr bool eye_shape_is_glyph(EyeShape s) {
+    return s == EyeShape::ARC || s == EyeShape::CROSS;
+}
+
+/// What the gaze carries inside an open eye, pupil_r across.
+enum class EyesPupil : uint8_t {
+    DISC,   ///< a round pupil
+    HEART,  ///< a red heart
+    STAR,   ///< a gold four-point star that twinkles
+    SPIRAL, ///< a spiral that turns
+};
+
+/// What a print makes the eyes feel, and the styles that feel it.
+enum class EyesMood : uint8_t {
+    CALM,    ///< no print, or one running
+    HAPPY,   ///< the print is done
+    WORRIED, ///< the print is paused or failed
+};
+
+/// The mood for a print in `mode`: done is happy, paused or failed worried, and the rest,
+/// a cancel included, calm.
+constexpr EyesMood eyes_mood_for(ClockMode mode) {
+    switch (mode) {
+    case ClockMode::DONE:
+        return EyesMood::HAPPY;
+    case ClockMode::PAUSED:
+    case ClockMode::FAILED:
+        return EyesMood::WORRIED;
+    default:
+        return EyesMood::CALM;
+    }
+}
+
+/// Share, in percent, of the swaps under a HAPPY or WORRIED mood that pick a style of that
+/// mood; the rest pick from every style, so the eyes stay varied.
+inline constexpr int kEyesMoodBiasPct = 60;
+/// A rare style that a swap lands on is kept one time in this many, and shows only briefly:
+/// the blink group this long after the one that brought it in swaps it out.
+inline constexpr int kEyesRareKeepOneIn = 3;
+inline constexpr uint32_t kEyesRareMinMs = kEyesBlinkMinMs;
+inline constexpr uint32_t kEyesRareMaxMs = 2600;
 
 /**
  * @brief Lids and brows of one eye
@@ -163,6 +214,11 @@ struct EyesStyle {
     float gaze_y;
     float right_upper; ///< added to the right eye's upper lid only
     float right_brow;  ///< added to the right brow's raise only
+    EyesPupil pupil_kind = EyesPupil::DISC;
+    /// A third highlight, a lower lid that wobbles and now and then a tear rolling down.
+    bool teary = false;
+    EyesMood mood = EyesMood::CALM; ///< the print mood that favors this style
+    bool rare = false;              ///< see kEyesRareKeepOneIn
 };
 
 inline constexpr Rgb kEyesIrisOrange{240, 150, 40};
@@ -179,7 +235,7 @@ inline constexpr EyesStyle kEyesStyles[] = {
     {"skeptical",      EyeShape::ELLIPSE, 0.95f,0.75f,2.2f, {},              0.0f,  0.36f, 0.12f, false, false, true,  {0.38f,0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, -0.3f, 0.9f},
     {"side glance",    EyeShape::ELLIPSE, 1.05f,0.72f,2.3f, {},              0.0f,  0.34f, 0.11f, false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.75f, 0.0f, 0.0f,  0.0f},
     {"green brows",    EyeShape::ELLIPSE, 0.7f, 1.05f,1.7f, kEyesIrisGreen,  0.45f, 0.25f, 0.11f, false, false, true,  {0.0f, 0.0f, 0.0f, 0.3f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
-    {"worried",        EyeShape::ELLIPSE, 0.9f, 0.85f,2.1f, {},              0.0f,  0.4f,  0.13f, false, false, true,  {0.3f, 0.0f, -0.45f,0.2f, -1.0f},   0.0f,  0.2f, 0.0f,  0.0f},
+    {"worried",        EyeShape::ELLIPSE, 0.9f, 0.85f,2.1f, {},              0.0f,  0.4f,  0.13f, false, false, true,  {0.3f, 0.0f, -0.45f,0.2f, -1.0f},   0.0f,  0.2f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::WORRIED},
     {"blue flat",      EyeShape::ELLIPSE, 0.85f,0.8f, 2.0f, kEyesIrisBlue,   0.5f,  0.28f, 0.12f, false, false, false, {0.35f,0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
     {"glossy",         EyeShape::ELLIPSE, 0.6f, 0.95f,1.6f, {},              0.0f,  0.0f,  0.2f,  true,  false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
     {"squint",         EyeShape::ALMOND,  1.05f,0.62f,2.3f, kEyesIrisGreen,  0.4f,  0.22f, 0.1f,  false, false, false, {0.3f, 0.35f,0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
@@ -189,6 +245,14 @@ inline constexpr EyesStyle kEyesStyles[] = {
     {"side eye",       EyeShape::ELLIPSE, 1.0f, 0.85f,2.2f, {},              0.0f,  0.4f,  0.13f, false, false, false, {0.0f, 0.45f,0.0f, 0.0f, 0.0f},     0.8f,  0.0f, 0.0f,  0.0f},
     {"almond orange",  EyeShape::ALMOND,  1.1f, 0.7f, 2.4f, kEyesIrisOrange, 0.5f,  0.25f, 0.11f, false, true,  false, {0.1f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
     {"almond green",   EyeShape::ALMOND,  1.1f, 0.66f,2.4f, kEyesIrisGreen,  0.46f, 0.25f, 0.11f, false, false, true,  {0.1f, 0.0f, 0.0f, 0.1f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f},
+    {"heart",          EyeShape::ELLIPSE, 0.85f,0.95f,2.0f, {},              0.0f,  0.5f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::HEART,  false, EyesMood::HAPPY},
+    {"happy closed",   EyeShape::ARC,     0.85f,0.6f, 2.1f, {},              0.0f,  0.0f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::HAPPY},
+    {"surprised",      EyeShape::ELLIPSE, 0.85f,1.05f,2.0f, {},              0.0f,  0.17f, 0.07f, false, false, true,  {0.0f, 0.0f, 0.0f, 1.0f, -0.2f},    0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::WORRIED},
+    {"starry",         EyeShape::ELLIPSE, 0.9f, 0.95f,2.1f, {},              0.0f,  0.5f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::STAR,   false, EyesMood::HAPPY},
+    {"dizzy",          EyeShape::ELLIPSE, 0.9f, 0.9f, 2.1f, {},              0.0f,  0.55f, 0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::SPIRAL},
+    {"x eyes",         EyeShape::CROSS,   0.6f, 0.6f, 2.0f, {},              0.0f,  0.0f,  0.0f,  false, false, false, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f},     0.0f,  0.0f, 0.0f,  0.0f,  EyesPupil::DISC,   false, EyesMood::CALM,    true},
+    {"teary",          EyeShape::ELLIPSE, 0.85f,0.9f, 2.0f, {},              0.0f,  0.56f, 0.17f, false, false, true,  {0.15f,0.22f,-0.3f, 0.3f, -0.8f},   0.0f,  0.15f,0.0f,  0.0f,  EyesPupil::DISC,   true,  EyesMood::WORRIED},
+    {"suspicious",     EyeShape::ELLIPSE, 1.0f, 0.8f, 2.2f, {},              0.0f,  0.36f, 0.12f, false, false, true,  {0.42f,0.38f,0.15f, -0.2f,0.4f},    0.85f, 0.0f, 0.0f,  0.0f},
 };
 // clang-format on
 
@@ -230,8 +294,35 @@ enum class EyesExpression : uint8_t {
     SAD,
     SLEEPY,
     HAPPY,
+    WIDEN, ///< lids wide open and brows up a little, for a look straight at the viewer
 };
-inline constexpr size_t kEyesExpressionCount = 7;
+inline constexpr size_t kEyesExpressionCount = 8;
+/// Expressions the random beat may pick; WIDEN comes only with a look at the viewer.
+inline constexpr size_t kEyesRandomExpressionCount = 7;
+
+/// Beats mixed into the gaze besides looking about.
+enum class EyesBeat : uint8_t {
+    NONE,
+    WINK,       ///< one eye closes and opens
+    ROLL,       ///< the pupils sweep up and around, then the lids half drop
+    DOZE,       ///< the lids droop, snap open, droop again, then a full blink
+    GLARE,      ///< the brows snap down and the pupils lock center
+    LOOK_AT_YOU ///< a dart left, right, then back to center, a little wide-eyed
+};
+
+/**
+ * @brief The style a swap away from `current` picks under `mood`
+ *
+ * Never `current` (pass kEyesStyleCount when there is none). Under a HAPPY or WORRIED mood,
+ * kEyesMoodBiasPct of the picks come from that mood's styles; the rest are uniform over every
+ * other style. A rare style is kept one pick in kEyesRareKeepOneIn and otherwise picked again.
+ */
+size_t eyes_next_style(std::minstd_rand& rng, size_t current, EyesMood mood);
+
+/// Signed distance, in px, from (x, y) to the pupil of `style` at scale `r` (relative to the
+/// pupil's center, negative inside) at behavior time `t_ms`, which turns a spiral and
+/// twinkles a star. Every pupil keeps within pupil_r of its center.
+float eyes_pupil_distance(const EyesStyle& style, float r, float x, float y, uint64_t t_ms);
 
 class EyesSim {
   public:
@@ -268,6 +359,19 @@ class EyesSim {
     }
     /// How far the blink has closed the lids, 0 open to 1 shut.
     float blink_closure() const;
+    /// How far eye `eye`'s lids are closed by a blink or a wink, 0 open to 1 shut.
+    float blink_closure(size_t eye) const;
+    /// The print mood the next swap is biased by.
+    void set_mood(EyesMood mood) {
+        mood_ = mood;
+    }
+    /// The beat started last, and how many beats have started.
+    EyesBeat last_beat() const {
+        return last_beat_;
+    }
+    uint32_t beats() const {
+        return beats_;
+    }
     /// Behavior time, ms.
     uint64_t elapsed_ms() const {
         return now_ms_;
@@ -336,10 +440,11 @@ class EyesSim {
         APt pupil;
         EyesPose pose;
         float blink = 0.0f;
+        float tear = 0.0f; ///< a teary eye's tear, 0 none, then 0 to 1 down the cheek
 
         bool operator==(const EyeLook& o) const {
             return pupil.x == o.pupil.x && pupil.y == o.pupil.y && pose == o.pose &&
-                   blink == o.blink;
+                   blink == o.blink && tear == o.tear;
         }
     };
 
@@ -354,6 +459,7 @@ class EyesSim {
         std::array<DirtyRect, kEyesSparkles> sparkle_box{};
         std::array<float, kEyesSparkles> sparkle_len{}; ///< arm length drawn, 0 for none
         DirtyRect clock{};                              ///< the box kept clear for the clock
+        uint64_t pupil_ms = 0; ///< behavior time the shaped pupils are drawn at
     };
 
     // Behavior, one kEyesStepMs step.
@@ -361,7 +467,10 @@ class EyesSim {
     void plan_behavior(std::minstd_rand& rng);
     void push_move(const GazeMove& m);
     void begin_next_move();
-    void start_expression(EyesExpression e, uint32_t hold_ms);
+    void start_expression(EyesExpression e, uint32_t hold_ms,
+                          uint32_t ease_ms = kExpressionEaseDefaultMs);
+    void queue_expression(EyesExpression e, uint32_t after_ms, uint32_t hold_ms);
+    void start_beat(EyesBeat beat, std::minstd_rand& rng);
     void schedule_blink_group(std::minstd_rand& rng);
     void swap_style(std::minstd_rand& rng);
     void place_pair(std::minstd_rand& rng);
@@ -369,6 +478,9 @@ class EyesSim {
     void apply_style(size_t style);
 
     // Reading the state at now_ms_.
+    float doze_at() const;
+    float tear_at(size_t eye) const;
+    float wobble_at() const;
     float style_bias_x() const;
     APt moves_last_target() const;
     APt gaze_at() const;
@@ -421,6 +533,23 @@ class EyesSim {
     /// Height of the shape's top edge under each lash, px from the center.
     std::array<float, 3> lash_top_{};
 
+    static constexpr uint32_t kExpressionEaseDefaultMs = 250;
+
+    EyesMood mood_ = EyesMood::CALM;
+
+    // Beats.
+    EyesBeat last_beat_ = EyesBeat::NONE;
+    uint32_t beats_ = 0;
+    size_t wink_eye_ = 0;
+    uint64_t wink_start_ms_ = 0;
+    bool winking_ = false;
+    uint64_t doze_start_ms_ = 0;
+    bool dozing_ = false;
+    // A teary eye's tear: which eye, when it started, and when the next one is due.
+    size_t tear_eye_ = 0;
+    uint64_t tear_start_ms_ = 0;
+    uint64_t next_tear_ms_ = 0;
+
     // Gaze: the move under way, from where it started, and the moves queued after it.
     static constexpr size_t kMaxMoves = 8;
     std::array<GazeMove, kMaxMoves> moves_{};
@@ -448,6 +577,11 @@ class EyesSim {
     uint64_t expr_start_ms_ = 0;
     uint64_t expr_end_ms_ = 0;
     uint64_t next_expr_ms_ = 0;
+    uint32_t expr_ease_ms_ = kExpressionEaseDefaultMs;
+    // An expression a beat starts later: which, when, and for how long.
+    EyesExpression queued_expr_ = EyesExpression::NEUTRAL;
+    uint64_t queued_expr_ms_ = 0;
+    uint32_t queued_hold_ms_ = 0;
 
     std::array<Sparkle, kEyesSparkles> sparkles_{};
 

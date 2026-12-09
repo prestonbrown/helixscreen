@@ -20,8 +20,15 @@
 using helix::test::check_replays;
 using helix::test::frame_fnv1a;
 using helix::test::SimRun;
+using helix::ui::ClockMode;
 using helix::ui::eye_shape_distance;
+using helix::ui::eye_shape_is_glyph;
+using helix::ui::eyes_mood_for;
+using helix::ui::eyes_next_style;
+using helix::ui::eyes_pupil_distance;
 using helix::ui::eyes_pupil_offset;
+using helix::ui::EyesMood;
+using helix::ui::EyesPupil;
 using helix::ui::EyesSim;
 using helix::ui::kEyesStyleCount;
 using helix::ui::kEyesStyles;
@@ -210,6 +217,9 @@ TEST_CASE("a pupil stays inside its eye's shape at every gaze", "[screensaver][e
     size_t checked = 0;
     for (size_t i = 0; i < kEyesStyleCount; i++) {
         const auto& style = kEyesStyles[i];
+        if (eye_shape_is_glyph(style.shape)) {
+            continue; // a glyph draws no pupil
+        }
         // A glossy eye's gaze carries its highlight instead of a pupil.
         const float carried = style.glossy ? style.highlight_r : style.pupil_r;
         for (const float r : {40.0f, 110.0f, 240.0f}) {
@@ -223,7 +233,7 @@ TEST_CASE("a pupil stays inside its eye's shape at every gaze", "[screensaver][e
             }
         }
     }
-    CHECK(checked == kEyesStyleCount * 3 * 72 * 3);
+    CHECK(checked > (kEyesStyleCount - 3) * 3 * 72 * 3);
     CHECK(escapes == 0);
 }
 
@@ -239,7 +249,7 @@ TEST_CASE("the drawn pupils stay inside their eyes through a run, cross-eyed bea
             const EyesSim& sim = b.sim();
             const auto& style = kEyesStyles[sim.style()];
             const float carried = (style.glossy ? style.highlight_r : style.pupil_r) * sim.scale();
-            for (size_t e = 0; e < 2; e++) {
+            for (size_t e = 0; e < 2 && !eye_shape_is_glyph(style.shape); e++) {
                 const helix::ui::APt c = sim.eye_center(e);
                 const helix::ui::APt p = sim.pupil_center(e);
                 escapes +=
@@ -252,6 +262,143 @@ TEST_CASE("the drawn pupils stay inside their eyes through a run, cross-eyed bea
     }
     CHECK(moved > 100);
     CHECK(escapes == 0);
+}
+
+TEST_CASE("star, spiral and heart pupils stay inside the eye at every gaze and phase",
+          "[screensaver][eyes_sim]") {
+    size_t escapes = 0;
+    size_t inside = 0;
+    size_t styles = 0;
+    for (size_t i = 0; i < kEyesStyleCount; i++) {
+        const auto& style = kEyesStyles[i];
+        if (style.pupil_kind == EyesPupil::DISC) {
+            continue;
+        }
+        styles++;
+        for (const float r : {40.0f, 110.0f, 240.0f}) {
+            const float rad = style.pupil_r * r;
+            const float edge = 0.5f * helix::ui::eyes_outline_px(r);
+            for (int a = 0; a < 16; a++) {
+                const float t = static_cast<float>(a) * 6.2831853f / 16.0f;
+                const auto off =
+                    eyes_pupil_offset(style, r, 2.5f * std::cos(t), 2.5f * std::sin(t));
+                for (uint64_t ms = 0; ms < 1400; ms += 175) {
+                    // Every point the pupil covers, out to half again its radius, lies inside
+                    // the outline.
+                    for (int gy = 0; gy <= 24; gy++) {
+                        for (int gx = 0; gx <= 24; gx++) {
+                            const float x = rad * (static_cast<float>(gx) / 8.0f - 1.5f);
+                            const float y = rad * (static_cast<float>(gy) / 8.0f - 1.5f);
+                            if (eyes_pupil_distance(style, r, x, y, ms) >= 0.0f) {
+                                continue;
+                            }
+                            inside++;
+                            escapes +=
+                                eye_shape_distance(style, r, off.x + x, off.y + y) > -edge ? 1 : 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(styles == 3);
+    CHECK(inside > 10000);
+    CHECK(escapes == 0);
+}
+
+TEST_CASE("a done print biases the swaps toward happy styles, a paused or failed one toward "
+          "worried, and neither locks",
+          "[screensaver][eyes_sim]") {
+    CHECK(eyes_mood_for(ClockMode::DONE) == EyesMood::HAPPY);
+    CHECK(eyes_mood_for(ClockMode::PAUSED) == EyesMood::WORRIED);
+    CHECK(eyes_mood_for(ClockMode::FAILED) == EyesMood::WORRIED);
+    for (const ClockMode m :
+         {ClockMode::CLOCK, ClockMode::PROGRESS, ClockMode::COUNTDOWN, ClockMode::CANCELLED}) {
+        CHECK(eyes_mood_for(m) == EyesMood::CALM);
+    }
+
+    // Share of picks landing on `mood`'s styles, and how many other styles showed up.
+    auto picks = [](EyesMood mood, EyesMood group) {
+        std::minstd_rand rng(11);
+        size_t current = 0;
+        int in_group = 0;
+        std::vector<bool> others(kEyesStyleCount, false);
+        constexpr int kPicks = 3000;
+        for (int i = 0; i < kPicks; i++) {
+            current = eyes_next_style(rng, current, mood);
+            if (kEyesStyles[current].mood == group) {
+                in_group++;
+            } else {
+                others[current] = true;
+            }
+        }
+        return std::make_pair(static_cast<double>(in_group) / kPicks,
+                              std::count(others.begin(), others.end(), true));
+    };
+    for (const EyesMood group : {EyesMood::HAPPY, EyesMood::WORRIED}) {
+        CAPTURE(static_cast<int>(group));
+        const auto calm = picks(EyesMood::CALM, group);
+        const auto biased = picks(group, group);
+        CHECK(calm.first < 0.2);
+        CHECK(biased.first > 0.55);
+        CHECK(biased.first < 0.85);
+        // Still varied: nearly every other style turns up under the bias.
+        CHECK(biased.second >= static_cast<long>(kEyesStyleCount) - 4);
+    }
+
+    // The sim's own swaps follow the mood it is given.
+    size_t swaps = 0;
+    size_t happy = 0;
+    for (uint32_t seed = 1; seed <= 4; seed++) {
+        Behavior b(seed, kW, kH);
+        b.run.sim.set_mood(EyesMood::HAPPY);
+        uint32_t seen = b.sim().swaps();
+        for (int i = 0; i < 2000; i++) {
+            b.advance(50);
+            if (b.sim().swaps() != seen) {
+                seen = b.sim().swaps();
+                swaps++;
+                happy += kEyesStyles[b.sim().style()].mood == EyesMood::HAPPY ? 1 : 0;
+            }
+        }
+    }
+    CHECK(swaps > 40);
+    CHECK(static_cast<double>(happy) / static_cast<double>(swaps) > 0.45);
+}
+
+TEST_CASE("a swap seldom lands on a rare style", "[screensaver][eyes_sim]") {
+    std::minstd_rand rng(5);
+    size_t current = 0;
+    int rare = 0;
+    constexpr int kPicks = 6000;
+    for (int i = 0; i < kPicks; i++) {
+        current = eyes_next_style(rng, current, EyesMood::CALM);
+        rare += kEyesStyles[current].rare ? 1 : 0;
+    }
+    // A uniform pick would land on the one rare style about 1 time in 24.
+    CHECK(rare > 0);
+    CHECK(rare < kPicks / 40);
+}
+
+TEST_CASE("a wink closes one eye while the other stays open", "[screensaver][eyes_sim]") {
+    size_t winked = 0;
+    size_t lopsided = 0;
+    for (uint32_t seed = 1; seed <= 3; seed++) {
+        Behavior b(seed, kW, kH);
+        for (int i = 0; i < 4000; i++) {
+            b.advance(30);
+            const EyesSim& sim = b.sim();
+            const float c0 = sim.blink_closure(0);
+            const float c1 = sim.blink_closure(1);
+            if (c0 == c1 || sim.blink_closure() > 0.0f) {
+                continue; // both open, or a blink closing both
+            }
+            winked++;
+            lopsided += std::min(c0, c1) > 0.0f ? 1 : 0;
+        }
+    }
+    CHECK(winked > 20);
+    CHECK(lopsided == 0);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
