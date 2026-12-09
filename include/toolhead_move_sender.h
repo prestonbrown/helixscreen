@@ -71,15 +71,22 @@ class ToolheadMoveSender {
         return coalescer_;
     }
 
-    /// Drop everything queued (deactivate, print start, teardown). The commanded Z stays
-    /// until the next report, which settles it as if the move in flight had acked.
+    /// Drop everything queued and the commanded Z (deactivate, print start, teardown):
+    /// the next move starts from the report.
     void reset();
 
-    /// reset(), and forget the commanded Z too: for an owner that stops hearing reports.
-    void clear();
+    /// Forget the commanded Z, keeping the queue: a G-code offset change shifts every
+    /// reported Z, so the moves counted so far no longer say where the head is.
+    void forget_commanded_z();
 
   private:
-    bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& move);
+    bool send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& queued);
+
+    /// The move as it goes out. Z always travels as an absolute target no lower than
+    /// kZJogFloorMm: a Z delta becomes one from the commanded Z, and a delta also carrying
+    /// X/Y sends those now and queues its Z behind (JogCoalescer::defer_z). X/Y deltas stay
+    /// relative. @p start_z is the Z the move starts from, for move_to().
+    JogCoalescer::CoalescedMove wire_move(const JogCoalescer::CoalescedMove& move, double& start_z);
 
     AsyncLifetimeGuard& lifetime_;
     const char* tag_;

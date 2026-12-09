@@ -105,6 +105,18 @@ class JogCoalescer {
         return predict(current, &AxisTarget::z, &AxisMove::dz, false);
     }
 
+    /** Split the in-flight delta's Z travel off to the front of the pending
+     *  move and return the X/Y part, now the move in flight. A Z move goes out
+     *  as an absolute target, so one coalesced delta carrying both sends X/Y
+     *  first and Z behind it. Called as the in-flight delta is sent, before
+     *  anything can be pending behind it. */
+    AxisMove defer_z() {
+        auto& inflight = std::get<AxisMove>(inflight_);
+        pending_ = AxisMove{0.0, 0.0, inflight.dz};
+        inflight.dz = 0.0;
+        return inflight;
+    }
+
     /** Z travel a tap enqueued now lands behind, past the in-flight move: the
      *  pending delta's, or none when a target is pending, since on_tap()
      *  discards it. */
@@ -149,32 +161,45 @@ class JogCoalescer {
 
 /**
  * The G-code Z the head is commanded to, counting moves sent but not yet seen
- * in a gcode_move status. Klipper acks a move once it is queued, and its
- * gcode_position arrives on the status cadence, after the ack or (with the
- * lookahead full) before it. A sent move counts until a reported Z shows where
- * it ends, or until the first report after its ack: Klipper's position already
- * includes every acked move by then. The end Z is absolute, so a report that
- * already includes the move in flight is never counted twice.
+ * in a gcode_move status: where the next Z jog starts. Klipper acks a move
+ * once it is queued, and its gcode_position arrives on the status cadence,
+ * after the ack or (with the lookahead full) before it. A sent Z move counts
+ * until a reported Z shows where it ends, or until the first report after its
+ * ack. The end Z is absolute, so a report that already includes the move in
+ * flight is never counted twice.
+ *
+ * Acks and status frames reach the main thread through separate queues, so a
+ * report processed after an ack can still be older than it. This is a best
+ * estimate, never the floor's guarantee: every Z move goes out as an absolute
+ * target no lower than kZJogFloorMm (z_at_or_above_floor). A wrong estimate
+ * sizes a move wrongly, above the floor.
+ *
  * Main-thread only; one move in flight at a time, as JogCoalescer sends them.
  */
 class CommandedZ {
   public:
-    /// Reports are truncated to 0.01mm, so a report this close to the end of
+    /// Reports are truncated to 0.01mm, so a report within that of the end of
     /// the last move sent is that move landing.
-    static constexpr double kReportMatchMm = 0.005;
+    static constexpr double kReportMatchMm = 0.01 + AxisMove::kEpsilonMm;
 
     /// A move left for Klipper. `current_z` is the latest reported G-code Z,
-    /// used when no earlier move is still counted.
+    /// used when no earlier move is still counted. A move without a Z part
+    /// changes nothing: Z may move elsewhere while it is in flight.
     void sent(const JogCoalescer::CoalescedMove& move, double current_z) {
-        before_in_flight_ = expected_;
         double z = value(current_z);
         if (const auto* target = std::get_if<AxisTarget>(&move)) {
-            if (target->z) {
-                z = *target->z;
+            if (!target->z) {
+                return;
             }
+            z = *target->z;
         } else {
-            z += std::get<AxisMove>(move).dz;
+            const double dz = std::get<AxisMove>(move).dz;
+            if (std::abs(dz) <= AxisMove::kEpsilonMm) {
+                return;
+            }
+            z += dz;
         }
+        before_in_flight_ = expected_;
         expected_ = z;
         in_flight_ = true;
     }
@@ -185,6 +210,9 @@ class CommandedZ {
 
     /// The move in flight was refused: it did not happen, the ones before it did.
     void failed() {
+        if (!in_flight_) {
+            return;
+        }
         expected_ = before_in_flight_;
         before_in_flight_.reset();
         in_flight_ = false;
@@ -206,6 +234,7 @@ class CommandedZ {
         return expected_.value_or(current_z);
     }
 
+    /// Forget every move: the next value() is the report.
     void reset() {
         expected_.reset();
         before_in_flight_.reset();
@@ -288,6 +317,13 @@ inline constexpr double kZJogFloorMm = 0.0;
 /// move is never refused.
 inline bool z_jog_below_floor(double predicted_z, double delta) {
     return delta < 0.0 && predicted_z + delta < kZJogFloorMm - AxisMove::kEpsilonMm;
+}
+
+/// The Z a move is sent to: never below kZJogFloorMm, whatever start a jog was
+/// judged from. z_jog_below_floor() refuses a crossing press first; this holds
+/// when that judgement used a stale start.
+inline double z_at_or_above_floor(double z) {
+    return std::max(z, kZJogFloorMm);
 }
 
 /// Whether a jog must be refused because it cannot be clamped: with no known

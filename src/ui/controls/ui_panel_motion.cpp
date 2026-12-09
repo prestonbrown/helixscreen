@@ -937,6 +937,7 @@ void MotionPanel::register_position_observers() {
         [](MotionPanel* self, int) {
             if (!self->subjects_initialized_)
                 return;
+            self->move_sender_.forget_commanded_z();
             self->update_z_button_blocked();
         },
         get_printer_state().get_subjects_lifetime());

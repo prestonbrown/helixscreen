@@ -517,12 +517,38 @@ TEST_CASE("CommandedZ: a report short of the move in flight keeps it counted",
     CHECK(z.value(0.004) == 0.004);
 }
 
-TEST_CASE("CommandedZ: the first report after the ack settles it", "[jog_coalescer][z-floor]") {
+TEST_CASE("CommandedZ: a head moved elsewhere is followed once nothing is in flight",
+          "[jog_coalescer][z-floor]") {
+    // An estimate only: the sender's floor clamp, not this, keeps Z above 0.
     helix::CommandedZ z;
     z.sent(AxisMove{0.0, 0.0, 5.0}, 10.0);
     z.acked();
-    z.reported(12.0); // somewhere else than sent: Klipper's position wins
-    CHECK(z.value(12.0) == 12.0);
+    z.reported(40.0); // a console move raised the head
+    CHECK(z.value(40.0) == 40.0);
+}
+
+TEST_CASE("CommandedZ: a move without Z leaves the estimate alone", "[jog_coalescer][z-floor]") {
+    helix::CommandedZ z;
+    z.sent(AxisMove{3.0, 0.0, 0.0}, 10.0);
+    // Z changed elsewhere while the X move is in flight: the report is followed.
+    CHECK(z.value(25.0) == 25.0);
+    z.reported(25.0);
+    CHECK(z.value(25.0) == 25.0);
+    z.failed(); // the X move refused: nothing about Z to undo
+    CHECK(z.value(25.0) == 25.0);
+    helix::AxisTarget xy;
+    xy.x = 5.0;
+    z.sent(xy, 25.0);
+    CHECK(z.value(30.0) == 30.0);
+}
+
+TEST_CASE("CommandedZ: a report a full 0.01mm short of the move still lands it",
+          "[jog_coalescer][z-floor]") {
+    // From a report truncated to 1.00 (really 1.009), -0.5 ends at 0.509, reported 0.50.
+    helix::CommandedZ z;
+    z.sent(AxisMove{0.0, 0.0, -0.5}, 1.0);
+    z.reported(0.5 - 0.0099);
+    CHECK(z.value(0.4901) == Catch::Approx(0.4901));
 }
 
 TEST_CASE("CommandedZ: a refused move does not count, the acked one before it does",

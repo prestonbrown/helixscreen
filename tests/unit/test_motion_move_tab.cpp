@@ -1156,20 +1156,20 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: a Z frame landing before its ack is no
     // Z down 10. Klipper can report the new position before acking the G0
     // (a move that waits on a full lookahead buffer), so the frame comes first.
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 1);
-    REQUIRE(motion.held_relative[0].dz == Catch::Approx(-10.0));
+    REQUIRE(motion.held.size() == 1);
+    REQUIRE(*motion.held[0].target.z == Catch::Approx(2.0));
     get_printer_state().update_from_status(
         {{"gcode_move", {{"gcode_position", {10.0, 10.0, 2.0, 0.0}}}}});
     drain();
-    motion.held_relative[0].on_success();
+    motion.held[0].on_success();
     drain();
 
     // The head is at 2: the readout and every lift start from there.
     CHECK(bed_readout().find("Z 2.00, will lift to 5mm") != std::string::npos);
     panel.park_over_plate();
-    REQUIRE(motion.held.size() == 1);
-    REQUIRE(motion.held[0].target.z.has_value());
-    CHECK(*motion.held[0].target.z == Catch::Approx(12.0));
+    REQUIRE(motion.held.size() == 2);
+    REQUIRE(motion.held[1].target.z.has_value());
+    CHECK(*motion.held[1].target.z == Catch::Approx(12.0));
     set_moonraker_api(&api_);
 }
 
@@ -1302,7 +1302,7 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: Z down at Z 0 is refused whole with a 
     WarningLog log;
 
     CHECK_FALSE(panel.handle_jog_button("z_down_large"));
-    CHECK(motion.held_relative.empty());
+    CHECK(motion.held.empty());
     CHECK(log.floor_warned());
     // The buttons show it: down is disabled at the floor, up is not.
     CHECK(lv_obj_has_state(panel_widget("z_down_large"), LV_STATE_DISABLED));
@@ -1310,8 +1310,8 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: Z down at Z 0 is refused whole with a 
 
     // Up from the floor moves the full step.
     REQUIRE(panel.handle_jog_button("z_up_large"));
-    REQUIRE(motion.held_relative.size() == 1);
-    CHECK(motion.held_relative[0].dz > 0.0);
+    REQUIRE(motion.held.size() == 1);
+    CHECK(*motion.held[0].target.z > 0.0);
     set_moonraker_api(&api_);
 }
 
@@ -1326,7 +1326,7 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: Z down that would cross Z 0 is not tri
     WarningLog log;
 
     CHECK_FALSE(panel.handle_jog_button("z_down_large"));
-    CHECK(motion.held_relative.empty());
+    CHECK(motion.held.empty());
     CHECK(log.floor_warned());
     set_moonraker_api(&api_);
 }
@@ -1343,16 +1343,16 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: a Z jog in flight counts toward the fl
 
     // The first press ends at Z 0 and stays unacked; the second would end at -10.
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 1);
-    REQUIRE(motion.held_relative[0].dz == Catch::Approx(-10.0));
+    REQUIRE(motion.held.size() == 1);
+    REQUIRE(*motion.held[0].target.z == Catch::Approx(0.0));
     CHECK(log.warnings.empty());
     CHECK_FALSE(panel.handle_jog_button("z_down_large"));
     CHECK(log.floor_warned());
 
     // Nothing was queued behind the in-flight move: its ack flushes nothing.
-    motion.held_relative[0].on_success();
+    motion.held[0].on_success();
     drain();
-    CHECK(motion.held_relative.size() == 1);
+    CHECK(motion.held.size() == 1);
     set_moonraker_api(&api_);
 }
 
@@ -1369,11 +1369,11 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: on a bed-moves printer the floor guard
 
     // Screen-up raises the bed toward the nozzle: G-code Z-, refused at Z 0.
     CHECK_FALSE(panel.handle_jog_button("z_up_large"));
-    CHECK(motion.held_relative.empty());
+    CHECK(motion.held.empty());
     CHECK(log.floor_warned());
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 1);
-    CHECK(motion.held_relative[0].dz > 0.0);
+    REQUIRE(motion.held.size() == 1);
+    CHECK(*motion.held[0].target.z > 0.0);
 
     lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 0);
     drain();
@@ -1392,19 +1392,19 @@ TEST_CASE_METHOD(MoveTabFixture,
     WarningLog log;
 
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 1);
+    REQUIRE(motion.held.size() == 1);
     // Klipper acks on queue; gcode_position still reads 10 until the next status.
-    motion.held_relative[0].on_success();
+    motion.held[0].on_success();
     drain();
     CHECK_FALSE(panel.handle_jog_button("z_down_large"));
-    CHECK(motion.held_relative.size() == 1);
+    CHECK(motion.held.size() == 1);
     CHECK(log.floor_warned());
 
     // The next report settles it: something else raised the head to 30.
     reach_below_bed_at(30.0);
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 2);
-    CHECK(motion.held_relative[1].dz == Catch::Approx(-10.0));
+    REQUIRE(motion.held.size() == 2);
+    CHECK(*motion.held[1].target.z == Catch::Approx(20.0));
     set_moonraker_api(&api_);
 }
 
@@ -1419,14 +1419,14 @@ TEST_CASE_METHOD(MoveTabFixture, "motion: a Z report ahead of its ack is not cou
     WarningLog log;
 
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 1);
+    REQUIRE(motion.held.size() == 1);
     reach_below_bed_at(10.0); // the status lands first
-    motion.held_relative[0].on_success();
+    motion.held[0].on_success();
     drain();
     // From 10, another 10 down ends exactly at the floor.
     REQUIRE(panel.handle_jog_button("z_down_large"));
-    REQUIRE(motion.held_relative.size() == 2);
-    CHECK(motion.held_relative[1].dz == Catch::Approx(-10.0));
+    REQUIRE(motion.held.size() == 2);
+    CHECK(*motion.held[1].target.z == Catch::Approx(0.0));
     CHECK(log.warnings.empty());
     set_moonraker_api(&api_);
 }
@@ -1443,10 +1443,31 @@ TEST_CASE_METHOD(MoveTabFixture,
     WarningLog log;
 
     REQUIRE(panel.handle_jog_button("z_down_large")); // in flight: 15 -> 5
-    REQUIRE(motion.held_relative.size() == 1);
+    REQUIRE(motion.held.size() == 1);
     panel.request_axis_target('z', 40.0); // pending behind it
     // The tap discards the pending Z 40, so it starts from 5 and would end at -5.
     CHECK_FALSE(panel.handle_jog_button("z_down_large"));
     CHECK(log.floor_warned());
+    set_moonraker_api(&api_);
+}
+
+TEST_CASE_METHOD(MoveTabFixture, "motion: a G-code offset change drops the commanded Z",
+                 "[motion][z-floor]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    panel.set_jog_mode(helix::JogMode::Coarse);
+    reach_below_bed_at(15.0);
+    WarningLog log;
+
+    REQUIRE(panel.handle_jog_button("z_down_large")); // in flight: 15 -> 5
+    REQUIRE(motion.held.size() == 1);
+    // The offset moves, and with it every reported Z: the counted move no longer
+    // says where the head is, so the next jog starts from the report.
+    lv_subject_set_int(get_printer_state().motion_state().get_gcode_z_offset_subject(), 50);
+    reach_below_bed_at(14.5);
+    CHECK(panel.handle_jog_button("z_down_large"));
+    CHECK(log.warnings.empty());
     set_moonraker_api(&api_);
 }

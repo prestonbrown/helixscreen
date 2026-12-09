@@ -763,9 +763,7 @@ void ToolheadWidget::detach() {
     press_taken_ = false;
     clear_ghost();
     lifetime_.invalidate();
-    // A detached tile hears no position reports, so a commanded Z kept now would be stale
-    // when it attaches again.
-    move_sender_.clear();
+    move_sender_.reset();
     // Its pick callback saves into this instance, which a recycled tile no longer shows.
     config_modal_.reset();
     refresh_timer_.cancel();

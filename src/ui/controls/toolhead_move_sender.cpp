@@ -93,19 +93,43 @@ double ToolheadMoveSender::tap_start_z(double current_z) const {
 
 void ToolheadMoveSender::reset() {
     coalescer_.reset();
-    commanded_z_.acked();
-}
-
-void ToolheadMoveSender::clear() {
-    coalescer_.reset();
     commanded_z_.reset();
 }
 
-bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& move) {
+void ToolheadMoveSender::forget_commanded_z() {
+    commanded_z_.reset();
+}
+
+JogCoalescer::CoalescedMove ToolheadMoveSender::wire_move(const JogCoalescer::CoalescedMove& move,
+                                                          double& start_z) {
+    start_z = target_start_z_;
+    if (const auto* queued = std::get_if<AxisTarget>(&move)) {
+        AxisTarget target = *queued;
+        if (target.z) {
+            target.z = z_at_or_above_floor(*target.z);
+        }
+        return target;
+    }
+    const auto& delta = std::get<AxisMove>(move);
+    if (std::abs(delta.dz) <= AxisMove::kEpsilonMm) {
+        return delta;
+    }
+    if (std::abs(delta.dx) > AxisMove::kEpsilonMm || std::abs(delta.dy) > AxisMove::kEpsilonMm) {
+        return coalescer_.defer_z();
+    }
+    start_z = commanded_z_.value(reported_z_);
+    AxisTarget target;
+    target.z = z_at_or_above_floor(start_z + delta.dz);
+    return target;
+}
+
+bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedMove& queued) {
     if (!api) {
         coalescer_.on_error();
         return false;
     }
+    double start_z = 0.0;
+    const JogCoalescer::CoalescedMove move = wire_move(queued, start_z);
     auto& settings = SettingsManager::instance();
     // Storage keeps the user's choice; emission is clamped to what the printer currently
     // permits, or move_relative/move_to would reject the move outright.
@@ -145,7 +169,7 @@ bool ToolheadMoveSender::send(IMoonrakerAPI* api, const JogCoalescer::CoalescedM
                                     std::move(on_ack), std::move(on_error));
     } else if (const auto* target = std::get_if<AxisTarget>(&move)) {
         api->motion().move_to(*target, xy_feedrate, z_feedrate, std::move(on_ack),
-                              std::move(on_error), target_start_z_);
+                              std::move(on_error), start_z);
     }
     return true;
 }
