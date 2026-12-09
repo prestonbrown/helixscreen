@@ -6023,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." es="Apaga la impresora, espera diez segundos y vuelve a encenderla."/>
   <translation tag="Turn the printer&apos;s lights on or off" es="Encender o apagar las luces"/>
   <translation tag="Turn the screws, then probe again until the bed is level" es="Gire los tornillos y vuelva a medir hasta que la cama esté nivelada"/>
+  <translation tag="Two Tools on One Toolhead" es="Dos herramientas en un cabezal"/>
   <translation tag="Two belt paths" es="Dos recorridos de correa"/>
   <translation tag="Two configuration sections define the same command." es="Dos secciones de la configuración definen el mismo comando."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." es="Dos funciones usan el mismo pin, o un pin está escrito de una forma que Klipper no acepta. El mensaje de Klipper indica el pin."/>
@@ -6742,6 +6743,7 @@
   <translation tag="{} accelerometers" es="{} acelerómetros"/>
   <translation tag="{} and {}" es="{} y {}"/>
   <translation tag="{} and {} are both mapped here" es="{} y {} están asignados aquí"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." es="{} y {} imprimirían con el mismo cabezal. Esta impresora asigna a cada cabezal un solo número de herramienta, así que una de ellas imprimiría con un cabezal distinto del que se muestra. Elige un cabezal distinto para una de ellas en Mapeo de Filamento."/>
   <translation tag="{} at {:.1f} mm" es="{} a {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" es="{}: ajuste de alimentación automática no aplicado"/>
   <translation tag="{} available" es="{} disponible"/>

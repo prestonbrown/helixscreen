@@ -691,4 +691,23 @@ std::vector<int> FilamentMapper::find_unresolved_tools(const std::vector<ToolMap
     return unresolved;
 }
 
+int print_start_lane_sent(const ToolMapping& m, const std::vector<int>& pending,
+                          bool rows_name_tools) {
+    if (!rows_name_tools) {
+        return -1;
+    }
+    // A free-lane fallback is a guess with no colour behind it, so it never
+    // overwrites the printer's table (prestonbrown/helixscreen#1862).
+    if (!m.is_auto && m.names_lane() &&
+        (m.user_picked || m.reason == ToolMapping::MatchReason::COLOR_MATCH)) {
+        return m.mapped_slot;
+    }
+    if (!pending.empty() && !m.is_auto && m.names_lane() && m.mapped_backend == 0 &&
+        m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.size()) &&
+        pending[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
+        return m.mapped_slot;
+    }
+    return -1;
+}
+
 } // namespace helix

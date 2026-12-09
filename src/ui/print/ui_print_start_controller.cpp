@@ -1064,6 +1064,9 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         if (backend->auto_unloads_after_print()) {
             ctx.any_auto_unload_backend = true;
         }
+        ctx.lane_answers_to_one_tool = backend->lane_answers_to_one_tool();
+        ctx.routed_tool_lanes = backend->get_tool_mapping();
+        ctx.pending_tool_lanes = ams.pending_tool_map_restore().mapping;
         ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
         ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
     }
@@ -1071,6 +1074,8 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
     if (reprint_gates_) {
         // filament_colors_ is the file Print Files has open, not this one.
         ctx.filament_color_count = reprint_gates_->facts.palette.colors.size();
+        // A reprint starts without apply_filament_remaps(): it sends no table.
+        ctx.start_sends_tool_table = false;
         helix::fill_file_context(ctx, reprint_gates_->facts);
         if (const auto& remap = reprint_gates_->remap) {
             apply_reprint_routing(ctx, *remap);
@@ -1308,16 +1313,6 @@ bool PrintStartController::should_warn_remap_unsupported(const AmsBackend& backe
 }
 
 namespace {
-// Only a lane the user picked, or one auto color matching chose, asks the
-// printer to change. Every other entry is a seed that means "follow the
-// printer", and a seed taken before the printer's table last moved would
-// overwrite it. A free-lane fallback is a guess with no colour behind it, so it
-// never overwrites the printer's table either (prestonbrown/helixscreen#1862).
-bool sends_remap(const helix::ToolMapping& m) {
-    return !m.is_auto && m.names_lane() &&
-           (m.user_picked || m.reason == helix::ToolMapping::MatchReason::COLOR_MATCH);
-}
-
 // True when @p live already holds every lane @p saved restores. A tool unmapped
 // before the print (-1) has no lane to go back to and is never sent, so it
 // matches whatever the live table says.
@@ -1372,18 +1367,7 @@ bool PrintStartController::apply_filament_remaps() {
     // them; a pending restore still goes on below.
     const bool rows_name_tools = ctx.palette_numbers_tools;
     const auto lane_for = [&pending, rows_name_tools](const helix::ToolMapping& m) {
-        if (!rows_name_tools) {
-            return -1;
-        }
-        if (sends_remap(m)) {
-            return m.mapped_slot;
-        }
-        if (!pending.empty() && !m.is_auto && m.names_lane() && m.mapped_backend == 0 &&
-            m.tool_index >= 0 && m.tool_index < static_cast<int>(pending.mapping.size()) &&
-            pending.mapping[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
-            return m.mapped_slot;
-        }
-        return -1;
+        return helix::print_start_lane_sent(m, pending.mapping, rows_name_tools);
     };
 
     // A pending record goes on even when nothing is asked for: this print's end

@@ -6023,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." zh="关闭打印机，等待十秒，然后重新开机。"/>
   <translation tag="Turn the printer&apos;s lights on or off" zh="开启或关闭打印机灯光"/>
   <translation tag="Turn the screws, then probe again until the bed is level" zh="拧动螺丝，再次探测，直到热床调平"/>
+  <translation tag="Two Tools on One Toolhead" zh="两个工具使用同一个工具头"/>
   <translation tag="Two belt paths" zh="两条皮带路径"/>
   <translation tag="Two configuration sections define the same command." zh="两个配置段定义了同一个命令。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." zh="两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。"/>
@@ -6742,6 +6743,7 @@
   <translation tag="{} accelerometers" zh="{} 个加速度传感器"/>
   <translation tag="{} and {}" zh="{} 和 {}"/>
   <translation tag="{} and {} are both mapped here" zh="{} 和 {} 都映射到这里"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." zh="{}和{}将使用同一个工具头打印。此打印机为每个工具头只分配一个工具编号，因此其中一个会使用与显示不同的工具头打印。请在耗材映射中为其中一个选择其他工具头。"/>
   <translation tag="{} at {:.1f} mm" zh="{}（{:.1f} mm）"/>
   <translation tag="{} auto-feed setting not applied" zh="{} 自动送料设置未应用"/>
   <translation tag="{} available" zh="{} 可用"/>

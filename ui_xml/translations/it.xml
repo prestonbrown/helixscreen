@@ -6023,6 +6023,7 @@
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." it="Spegni la stampante, attendi dieci secondi, poi riaccendila."/>
   <translation tag="Turn the printer&apos;s lights on or off" it="Accendi o spegni le luci"/>
   <translation tag="Turn the screws, then probe again until the bed is level" it="Gira le viti, poi misura di nuovo finché il piano è in bolla"/>
+  <translation tag="Two Tools on One Toolhead" it="Due strumenti su una testina"/>
   <translation tag="Two belt paths" it="Due percorsi delle cinghie"/>
   <translation tag="Two configuration sections define the same command." it="Due sezioni della configurazione definiscono lo stesso comando."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." it="Due funzioni usano lo stesso pin, oppure un pin è scritto in una forma che Klipper non accetta. Il messaggio di Klipper indica il pin."/>
@@ -6742,6 +6743,7 @@
   <translation tag="{} accelerometers" it="{} accelerometri"/>
   <translation tag="{} and {}" it="{} e {}"/>
   <translation tag="{} and {} are both mapped here" it="{} e {} sono entrambi assegnati qui"/>
+  <translation tag="{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping." it="{} e {} stamperebbero entrambi con la stessa testina. Questa stampante assegna a ogni testina un solo numero di strumento, quindi uno dei due stamperebbe con una testina diversa da quella mostrata. Scegli una testina diversa per uno dei due in Mappatura filamento."/>
   <translation tag="{} at {:.1f} mm" it="{} a {:.1f} mm"/>
   <translation tag="{} auto-feed setting not applied" it="{} impostazione di alimentazione automatica non applicata"/>
   <translation tag="{} available" it="{} disponibile"/>

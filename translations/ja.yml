@@ -6269,6 +6269,7 @@ translations:
   Turn the printer off, wait ten seconds, then turn it back on.: "プリンターの電源を切り、10秒待ってから再び電源を入れてください。"
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
   Turn the screws, then probe again until the bed is level: 'ネジを回し、ベッドが水平になるまで再測定'
+  Two Tools on One Toolhead: '1つのツールヘッドに2つのツール'
   Two belt paths: 2つのベルト経路
   Two configuration sections define the same command.: '2つの設定セクションが同じコマンドを定義しています。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。
@@ -6985,6 +6986,8 @@ translations:
   '{} accelerometers': 加速度センサー {} 個
   '{} and {}': '{}と{}'
   '{} and {} are both mapped here': '{} と {} の両方がここに割り当てられています'
+  ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
+  : '{}と{}は同じツールヘッドで印刷することになります。このプリンターは各ツールヘッドにツール番号を1つだけ割り当てるため、どちらかは表示とは別のツールヘッドで印刷されてしまいます。フィラメントマッピングで、どちらかに別のツールヘッドを選んでください。'
   '{} at {:.1f} mm': "{}（{:.1f} mm）"
   '{} auto-feed setting not applied': '{} の自動供給設定が適用されませんでした'
   '{} available': '{} が利用可能'
