@@ -470,6 +470,8 @@ class PrintInfo:
         self.start_time = start_time
         self.job_id: Optional[str] = None
         self.db_id: Optional[int] = None
+        # Read back from the database at startup rather than started this run
+        self.restored = False
 
 
 class HelixPrint:
@@ -1434,11 +1436,7 @@ class HelixPrint:
         async with self.link_lock():
             # Klipper stats every file under gcodes when a print starts, so a
             # dangling link left anywhere in symlink_dir fails this start too.
-            removed = self._sweep_dangling_links()
-            if removed:
-                logging.info(
-                    f"HelixPrint: Removed {removed} print links with no file behind them"
-                )
+            self._sweep_dangling_links_logged()
             try:
                 symlink_path.parent.mkdir(parents=True, exist_ok=True)
                 self._create_symlink_atomic(symlink_path, temp_path)
@@ -1659,24 +1657,80 @@ class HelixPrint:
             return
         if payload.get("action") not in ("delete_file", "delete_dir", "move_file", "move_dir"):
             return
-        item = payload.get("item") or {}
-        if item.get("root", "gcodes") != "gcodes":
+        # A move's source_item is what left; a delete's item is.
+        key = "source_item" if payload["action"].startswith("move") else "item"
+        gone_item = payload.get(key) or {}
+        if not isinstance(gone_item, dict) or gone_item.get("root", "gcodes") != "gcodes":
             return
-        gone = (payload.get("source_item") or {}).get("path") \
-            if payload["action"].startswith("move") else item.get("path")
+        gone = gone_item.get("path")
         if not isinstance(gone, str) or not self._in_staging_dir(gone):
             return
         async with self.link_lock():
-            removed = self._sweep_dangling_links()
-        if removed:
-            logging.info(
-                f"HelixPrint: Removed {removed} print links to {gone}, which is gone"
-            )
+            self._sweep_dangling_links_logged()
 
     async def _on_klippy_ready(self) -> None:
-        """Handle Klipper ready event - recover from any interrupted prints."""
-        logging.debug("HelixPrint: Klipper ready, checking for interrupted prints")
-        # Recovery logic would go here if needed
+        """Release what prints that ended unseen left behind: a print cut off
+        by a firmware restart, a crash or power loss, or one that ended while
+        Moonraker was down, never reports an end."""
+        if self.gc_path is None:
+            return
+        try:
+            result = await self.klippy_apis.query_objects(
+                {"print_stats": ["filename", "state"]})
+        except Exception as e:
+            logging.info(f"HelixPrint: Print state unknown, keeping print links: {e}")
+            return
+        stats = result.get("print_stats") if isinstance(result, dict) else None
+        if not isinstance(stats, dict):
+            return
+        current = stats.get("filename") if stats.get("state") in ("printing", "paused") \
+            else None
+        async with self.link_lock():
+            await self._release_unfinished_prints(current)
+            try:
+                removed = self._remove_unrecorded_links(current)
+            except OSError as e:
+                logging.warning(f"HelixPrint: Could not check print links: {e}")
+                removed = 0
+        if removed:
+            logging.info(f"HelixPrint: Removed {removed} print links no print owns")
+
+    async def _release_unfinished_prints(self, current: Optional[str]) -> None:
+        """Schedule the cleanup of each print read back at startup that is not
+        the one printing now and that power-loss recovery does not need."""
+        stale = [
+            info for link, info in self.active_prints.items()
+            if info.restored and link != current and not self.recovery_protects(
+                self.gc_path / link, self.gc_path / info.temp_filename)
+        ]
+        for info in stale:
+            logging.info(f"HelixPrint: {info.symlink_filename} ended unseen; cleaning up")
+            del self.active_prints[info.symlink_filename]
+            await self._schedule_cleanup(info)
+
+    def _remove_unrecorded_links(self, current: Optional[str]) -> int:
+        """Remove links in symlink_dir that no tracked print owns, that are
+        not the file printing now, that recovery does not need, and that are
+        older than the cleanup delay. Only the link goes; what it points at
+        stays."""
+        root = self.gc_path / self.symlink_dir
+        if root.is_symlink() or not root.is_dir():
+            return 0
+        cutoff = time.time() - self.cleanup_delay
+        removed = 0
+        for dirpath, _dirs, files in os.walk(root, followlinks=False):
+            for name in files:
+                link = Path(dirpath) / name
+                rel = link.relative_to(self.gc_path).as_posix()
+                if not link.is_symlink() or rel in self.active_prints or rel == current:
+                    continue
+                if link.lstat().st_mtime > cutoff:
+                    continue
+                if self.recovery_protects(link, Path(os.path.realpath(link))):
+                    continue
+                self._remove_symlink(link)
+                removed += 1
+        return removed
 
     async def _on_job_state_changed(
         self,
@@ -2007,8 +2061,15 @@ class HelixPrint:
 
     async def _restore_active_prints(self) -> None:
         """Track again the prints a previous run started whose link is still
-        in place, so the end of a print that spans a Moonraker restart still
-        removes its link and copy."""
+        in place and points at the record's copy, so the end of a print that
+        spans a Moonraker restart still removes its link and copy. A failure
+        is logged and leaves nothing tracked."""
+        try:
+            await self._read_back_active_prints()
+        except Exception:
+            logging.exception("HelixPrint: Could not track active prints again")
+
+    async def _read_back_active_prints(self) -> None:
         if self.gc_path is None:
             return
         records: List[Dict[str, Any]] = []
@@ -2041,7 +2102,9 @@ class HelixPrint:
             symlink_filename = record.get("symlink_filename")
             if not self._record_is_confined(temp_filename, symlink_filename):
                 continue
-            if not (self.gc_path / symlink_filename).is_symlink():
+            link = self.gc_path / symlink_filename
+            if not link.is_symlink() or \
+                    link.resolve() != (self.gc_path / temp_filename).resolve():
                 continue
             modifications = record.get("modifications")
             created_at = record.get("created_at")
@@ -2054,6 +2117,7 @@ class HelixPrint:
             )
             if isinstance(record.get("id"), int):
                 print_info.db_id = record["id"]
+            print_info.restored = True
             self.active_prints[symlink_filename] = print_info
             logging.info(f"HelixPrint: Tracking {symlink_filename} again after a restart")
 
@@ -2110,6 +2174,17 @@ class HelixPrint:
                     removed += 1
         return removed
 
+    def _sweep_dangling_links_logged(self) -> None:
+        """_sweep_dangling_links for a caller that carries on whatever it
+        finds: a failure is logged, never raised."""
+        try:
+            removed = self._sweep_dangling_links()
+        except OSError as e:
+            logging.warning(f"HelixPrint: Could not sweep print links: {e}")
+            return
+        if removed:
+            logging.info(f"HelixPrint: Removed {removed} print links with no file behind them")
+
     async def _startup_cleanup(self) -> None:
         """Clean up stale temp files on startup."""
         if self.gc_path is None:
@@ -2151,8 +2226,14 @@ class HelixPrint:
             # Clean up each pending file
             cleaned_count = 0
             for record in pending_records:
-                temp_filename = record["temp_filename"]
-                symlink_filename = record["symlink_filename"]
+                temp_filename = record.get("temp_filename")
+                symlink_filename = record.get("symlink_filename")
+                if not self._record_is_confined(temp_filename, symlink_filename):
+                    logging.warning(
+                        f"HelixPrint: Skipping cleanup record outside the staging and "
+                        f"link directories: {temp_filename!r}, {symlink_filename!r}"
+                    )
+                    continue
 
                 # Clean up files
                 temp_path = self.gc_path / temp_filename
