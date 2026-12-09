@@ -1083,6 +1083,17 @@ export function usageReachQueries(days: number, filters?: FilterParams): string[
   ];
 }
 
+/**
+ * One row per device and feature: the smallest first-use day it reported, as stored (days + 1).
+ * A device repeats a feature's first use after Clear All Events, so the smallest value is the
+ * real one. Analytics Engine refuses a subquery inside a subquery, so the median and spread
+ * are taken in the worker (`usage.ts#firstUseReport`).
+ */
+export function firstUseQuery(days: number, filters?: FilterParams): string {
+  const src = deltaSource("feature_action", ["action"], days, filters);
+  return `SELECT device_id, action, min(first_use_days) as stored_days FROM (${src}) WHERE action != '' AND first_use_days > 0 GROUP BY device_id, action`;
+}
+
 /** Dialog opens and the devices that opened each. */
 export function modalOpensQuery(days: number, filters?: FilterParams): string {
   return `SELECT modal_name as modal, ${wSum(metricAlias("count"), DELTA_WEIGHT)} as opens, count(DISTINCT device_id) as devices FROM (${deltaSource("modal_open", ["modal_name"], days, filters)}) WHERE modal_name != '' GROUP BY modal ORDER BY opens DESC`;

@@ -35,6 +35,7 @@ export const FILTERED_ENDPOINTS = [
   "performance",
   "features",
   "usage/features",
+  "usage/first-use",
   "usage/time",
   "friction",
   "ux",

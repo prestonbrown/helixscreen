@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { USAGE_ACTIONS } from '../schema'
 import { FUNNELS, USAGE_CATALOG } from '../usage_catalog'
-import { eligibleFor, featureReport, splitReport, timeReport, usageDigest, SPLIT_GROUPS, DIGEST_MOVER_MIN_DEVICES, DIGEST_TOP } from '../usage'
+import { eligibleFor, featureReport, firstUseReport, splitReport, timeReport, usageDigest, SPLIT_GROUPS, DIGEST_MOVER_MIN_DEVICES, DIGEST_TOP } from '../usage'
 
 describe('usage catalog', () => {
   it('has a row for every counted action key and none for a key the client never sends', () => {
@@ -200,3 +200,30 @@ describe('usageDigest', () => {
     expect(none.movers).toEqual({ up: [], down: [] })
   })
 })
+
+describe('firstUseReport', () => {
+  const row = (device_id: string, stored_days: number, action = 'coach_run_started') => ({ device_id, action, stored_days });
+
+  it('counts a device once, at its smallest first use', () => {
+    // Stored values are days + 1: 4 and 8 are days 3 and 7.
+    const [f] = firstUseReport({ data: [row('a', 4), row('a', 8)] }).features;
+    expect(f).toMatchObject({ key: 'coach_run_started', devices: 1, median: 3, p25: 3, p75: 3 });
+  });
+
+  it('takes the median and quartiles over devices, interpolating between neighbors', () => {
+    const days = [0, 1, 2, 3, 10];
+    const [f] = firstUseReport({ data: days.map((d, i) => row(`d${i}`, d + 1)) }).features;
+    expect(f).toMatchObject({ devices: 5, p25: 1, median: 2, p75: 3 });
+    const [g] = firstUseReport({ data: [row('a', 1), row('b', 5)] }).features;
+    expect(g).toMatchObject({ devices: 2, median: 2 });
+  });
+
+  it('keeps features apart and ignores rows with no first use', () => {
+    const { features } = firstUseReport({ data: [row('a', 3), row('a', 9, 'pa_tower_started'), row('b', 0)] });
+    expect(features.map((f) => [f.key, f.devices])).toEqual([['coach_run_started', 1], ['pa_tower_started', 1]]);
+  });
+
+  it('is empty without rows', () => {
+    expect(firstUseReport({ data: [] }).features).toEqual([]);
+  });
+});

@@ -7,6 +7,7 @@
 
       <UsageTimeSection />
       <UsageFeaturesSection />
+      <UsageFirstUseSection />
       <UsageFunnelsSection />
       <UsageSplitSection />
       <PanelsSection />
@@ -22,6 +23,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import PanelsSection from '@/components/sections/PanelsSection.vue'
 import UsageTimeSection from '@/components/sections/UsageTimeSection.vue'
 import UsageFeaturesSection from '@/components/sections/UsageFeaturesSection.vue'
+import UsageFirstUseSection from '@/components/sections/UsageFirstUseSection.vue'
 import UsageFunnelsSection from '@/components/sections/UsageFunnelsSection.vue'
 import UsageSplitSection from '@/components/sections/UsageSplitSection.vue'
 import FeaturesSection from '@/components/sections/FeaturesSection.vue'

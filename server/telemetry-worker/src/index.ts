@@ -49,7 +49,7 @@ import { loadReleaseIndex } from "./release_index";
 import { cumulativeGrowth, loadFirstSeen } from "./first_seen";
 import { loadState, loopHistory } from "./loop/state";
 import { fetchFrictionReport } from "./friction";
-import { eligibleRows, fetchFeatureReport, fetchTimeReport, splitReport, useRows } from "./usage";
+import { eligibleRows, fetchFeatureReport, fetchFirstUseReport, fetchTimeReport, splitReport, useRows } from "./usage";
 import { CompareRequestError, compareView } from "./release_sample";
 import { runLoop, type LoopMode } from "./loop/run";
 import { r2Store, type LoopEnv } from "./loop/ports";
@@ -1539,6 +1539,16 @@ export default {
             modal_opens: rowsOf<{ modal: string; opens: number; devices: number }>(modalRes).map((r) => ({ modal: String(r.modal), opens: num(r.opens), devices: num(r.devices) })),
             split: split && splitRes ? { by: split, ...splitReport(useRows(splitRes[0]), eligibleRows(splitRes[1])) } : null,
           });
+        }
+
+        // GET /v1/dashboard/usage/first-use: per feature, the devices that first used it in the
+        // range and the median and quartiles of days from their first telemetry day to that use
+        if (url.pathname === "/v1/dashboard/usage/first-use") {
+          const [report, deltaEraRes] = await Promise.all([
+            fetchFirstUseReport(queryConfig, days, filters),
+            executeQuery(queryConfig, usageEraQuery(days, filters)),
+          ]);
+          return json({ ...deltaEraFields("usage", deltaEraCount(deltaEraRes), filters), ...report });
         }
 
         // GET /v1/dashboard/usage/time: shares of reported time by screen, idle and unattributed
