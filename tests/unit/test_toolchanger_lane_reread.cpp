@@ -493,6 +493,10 @@ TEST_CASE_METHOD(C5Emptied, "another spool put in while Klipper was down clears 
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
     ScopedKlippy::set(KlippyState::SHUTDOWN);
     ScopedKlippy::set(KlippyState::READY);
+    // A sync ahead of the firmware's first statement of the head decides nothing.
+    ams().sync_from_backend();
+    Rig::settle();
+    CHECK(record()["spool_id"] == 42);
     feed(head0_filament_frame(true, "D584DE"));
     CHECK(record()["spool_id"].is_null());
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
