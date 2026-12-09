@@ -164,6 +164,20 @@ struct ToolMapping {
     bool user_picked = false;
 };
 
+/**
+ * @brief The lane a print start sends tool row @p m to, or -1 when it sends the
+ *        row nothing and the tool keeps the printer's own routing.
+ *
+ * A lane the user picked, or auto color matching chose, is sent. Any other seed
+ * follows the printer, except an untouched row on backend @p pending_backend
+ * still on the lane @p pending (a restore not yet delivered) holds for its
+ * tool, which is sent back onto that lane. @p rows_name_tools false (a palette that does not number
+ * the file's tools) sends nothing. The print start's sender and its shared-lane gate both ask this,
+ * so the gate judges exactly the lanes that are sent.
+ */
+[[nodiscard]] int print_start_lane_sent(const ToolMapping& m, const std::vector<int>& pending,
+                                        int pending_backend, bool rows_name_tools);
+
 /// Whether a seed may put a tool with no colour match and no usable routed lane
 /// on some other free loaded lane (MatchReason::FREE_LANE_FALLBACK). Refused, the
 /// tool stays on the lane the firmware routes it to, empty or shared, so

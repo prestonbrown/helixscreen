@@ -507,7 +507,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend {
     /// The lowest spare number a plan parks a tool on: far past any slicer's
     /// tool numbers, because Klipper keeps the T<n> command ASSIGN_TOOL
     /// registers for it until a restart, and that command then selects no tool
-    /// (it docks the mounted one). The tool listing ignores numbers from here up.
+    /// (it docks the mounted one). The tool map, home numbers and remap targets
+    /// ignore numbers from here up.
     static constexpr int kSpareToolNumberBase = 1000;
 
     /// Send @p plan as ONE script, so Klipper runs its ASSIGN_TOOLs in order
@@ -1205,6 +1206,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend {
     /// Each tool's number in the first complete listing that named it, which
     /// reset_tool_mappings() falls back to for a tool with no configured number.
     std::map<std::string, int> home_tool_numbers_;
+    /// The lowest spare a plan may park on: past every spare a plan left a tool
+    /// parked on, which a listing may not show yet. Cleared with the listing.
+    int spare_floor_ = 0;
     /// Configured numbers from [tool <name>] sections, lowercased names. They
     /// outrank home_tool_numbers_, which a remap made before connecting skews.
     std::unordered_map<std::string, int> configured_tool_numbers_;
