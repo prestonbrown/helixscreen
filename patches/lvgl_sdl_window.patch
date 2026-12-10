@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..509359d43 100644
+index 21d1de0a9..582380af2 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,10 @@
@@ -174,7 +174,7 @@ index 21d1de0a9..509359d43 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,16 +375,99 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -278,16 +375,100 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -250,6 +250,7 @@ index 21d1de0a9..509359d43 100644
 +     * lv_display_set_resolution() below recreates the framebuffer texture. */
 +    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 +
++    /* The surface's own size: SDL presents and maps touch 1:1. */
 +    SDL_RenderSetLogicalSize(renderer, logical_w, logical_h);
 +
 +    if(logical_w == prev_w && logical_h == prev_h) {
@@ -277,7 +278,7 @@ index 21d1de0a9..509359d43 100644
  static lv_result_t window_create(lv_display_t * disp)
  {
      LV_ASSERT(disp != NULL);
-@@ -303,24 +483,119 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -303,24 +484,120 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -386,9 +387,10 @@ index 21d1de0a9..509359d43 100644
  
 +#ifdef __ANDROID__
 +    /* On Android with FULLSCREEN_DESKTOP, the window is at the native surface
-+     * size (e.g. 2272x954). Size LVGL's canvas to it and let
-+     * SDL_RenderSetLogicalSize handle touch coordinate mapping.  The same helper runs on SDL_WINDOWEVENT_RESIZED so fold/
-+     * unfold transitions on foldable devices keep the canvas in sync (#941). */
++     * size (e.g. 2272x954), and LVGL's canvas is sized to match it, so the
++     * texture, touch and window coordinates are all native pixels.  The same
++     * helper runs on SDL_WINDOWEVENT_RESIZED so fold/unfold transitions on
++     * foldable devices keep the canvas in sync (#941). */
 +    apply_android_logical_resolution(disp);
 +#endif
 +
@@ -399,7 +401,7 @@ index 21d1de0a9..509359d43 100644
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +620,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -345,19 +622,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
