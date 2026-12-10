@@ -674,6 +674,7 @@ bool HomePanel::populate_page(int page_index, bool force) {
     pages_[idx].config_saves = helix::PanelWidgetManager::instance().widget_config_saves();
     pages_[idx].visible_ids = std::move(snapshot_ids);
     pages_[idx].widget_gen = helix::runtime_widget_generation();
+    pages_[idx].look = helix::GridLayout::current_look();
 
     populating_widgets_ = false;
     return true;
@@ -987,8 +988,41 @@ void HomePanel::finalize_setup() {
 
     register_config_rebuild_callback();
     wire_grid_edit_page_callbacks();
+    observe_theme_look();
 
     spdlog::debug("[{}] Finalize complete", get_name());
+}
+
+void HomePanel::observe_theme_look() {
+    // The theme's spacing and card style shape the grid itself, so a theme that
+    // changes either re-lays the pages. The subject also fires on subscription
+    // and on every palette-only change; those match the built look and do nothing.
+    theme_observer_ = helix::ui::observe<int>(
+        theme_manager_get_changed_subject(), this,
+        [](HomePanel* self, int /*generation*/) {
+            helix::ui::run_next_tick(self->lifetime_.token(),
+                                     [self]() { self->rebuild_for_theme_look(); });
+        },
+        subject_never_freed());
+}
+
+void HomePanel::rebuild_for_theme_look() {
+    const auto look = helix::GridLayout::current_look();
+    const bool stale = std::any_of(pages_.begin(), pages_.end(), [&look](const CarouselPage& p) {
+        return p.look && *p.look != look;
+    });
+    if (!stale) {
+        return;
+    }
+    if (grid_edit_mode_.is_active()) {
+        spdlog::debug("[{}] Deferring theme grid rebuild until edit mode ends", get_name());
+        config_rebuild_deferred_ = true;
+        return;
+    }
+    spdlog::debug("[{}] Theme grid look now gutter {}px, {} cards; rebuilding the pages",
+                  get_name(), look.gutter,
+                  look.cards == helix::CardStyle::Separate ? "separate" : "fused");
+    populate_widgets(/*force=*/true);
 }
 
 void HomePanel::register_config_rebuild_callback() {

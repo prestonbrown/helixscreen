@@ -7,6 +7,8 @@
  *        widget placement, collision detection, and breakpoint adaptation.
  */
 
+#include "../test_fixtures.h"
+#include "active_theme.h"
 #include "grid_layout.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
@@ -802,4 +804,28 @@ TEST_CASE("GridLayout grow_to_targets: same input, same result",
     for (int i = 0; i < 5; ++i) {
         CHECK(run() == first);
     }
+}
+
+TEST_CASE("GridLayout spaced_gutter: each spacing step adds one step, up to the top step",
+          "[grid_layout][gutter]") {
+    CHECK(GridLayout::spaced_gutter(5, 5, 0) == 5);
+    CHECK(GridLayout::spaced_gutter(5, 5, 1) == 10);
+    CHECK(GridLayout::spaced_gutter(5, 5, 2) == 15);
+    CHECK(GridLayout::spaced_gutter(5, 5, 7) == 15);
+    CHECK(GridLayout::spaced_gutter(2, 2, -3) == 2);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "GridLayout gutter_px: the active theme's spacing widens the gap",
+                 "[grid_layout][gutter][theme]") {
+    // 800x480 is the medium class: home_grid_gap 5, space_xs 5.
+    ThemeData theme = active_theme();
+    theme.properties.widget_spacing = 0;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 5);
+    theme.properties.widget_spacing = 1;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 10);
+    theme.properties.widget_spacing = 2;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 15);
 }

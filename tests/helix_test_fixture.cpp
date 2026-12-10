@@ -327,10 +327,11 @@ bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
     const auto& pb = b.properties;
     return a.name == b.name && a.filename == b.filename &&
            std::tie(pa.border_radius_size, pa.border_width, pa.border_opacity, pa.shadow_intensity,
-                    pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color) ==
+                    pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color,
+                    pa.widget_spacing, pa.card_style) ==
                std::tie(pb.border_radius_size, pb.border_width, pb.border_opacity,
                         pb.shadow_intensity, pb.shadow_opa, pb.shadow_offset_y, pb.handle_style,
-                        pb.handle_color);
+                        pb.handle_color, pb.widget_spacing, pb.card_style);
 }
 
 // Every field a theme sets. glass and dark are the manager's own flags,

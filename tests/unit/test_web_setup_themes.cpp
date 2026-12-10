@@ -94,7 +94,7 @@ TEST_CASE_METHOD(WebThemesFixture,
     for (const XmlSettingRow& r : scan_page_rows(read_ui_xml, "theme_editor_overlay")) {
         max_of[r.row] = text_io::parse_int<int>(r.max).value_or(-1);
     }
-    REQUIRE(j["properties"].size() == 4);
+    REQUIRE(j["properties"].size() == 5);
     for (const auto& p : j["properties"]) {
         INFO(p["key"]);
         if (p["key"] == "border_width") {

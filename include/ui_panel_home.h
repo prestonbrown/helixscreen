@@ -159,6 +159,10 @@ class HomePanel : public PanelBase {
 
     // Image change observer (triggers printer image refresh)
     ObserverGuard image_changed_observer_;
+    /// Rebuilds the pages when a theme change brings a different grid look.
+    ObserverGuard theme_observer_;
+    void observe_theme_look();
+    void rebuild_for_theme_look();
 
     // Multi-page carousel state
     lv_obj_t* carousel_ = nullptr;
@@ -187,6 +191,8 @@ class HomePanel : public PanelBase {
         std::map<std::string, nlohmann::json> built_configs;
         /// PanelWidgetManager::widget_config_saves() when built_configs was recorded.
         uint64_t config_saves = 0;
+        /// The theme's grid look (gutter, card style) the page was built under.
+        std::optional<helix::GridLayout::Look> look;
     };
     /// One per config page, in page order.
     std::vector<CarouselPage> pages_;

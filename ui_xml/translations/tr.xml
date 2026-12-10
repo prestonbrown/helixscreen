@@ -2219,6 +2219,7 @@
   <translation tag="GCode Console" tr="G-code Konsolu"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" tr="OYUN BİTTİ!&#10;Puan: {}&#10;Yeniden başlamak için dokunun"/>
   <translation tag="Gantry leveling failed" tr="Gantry seviyeleme başarısız"/>
+  <translation tag="Gap between home screen widgets" tr="Ana ekran widget&apos;ları arasındaki boşluk"/>
   <translation tag="Gate" tr="Geçit"/>
   <translation tag="Gates" tr="Geçitler"/>
   <translation tag="Gateway" tr="Ağ geçidi"/>
@@ -2236,6 +2237,7 @@
   <translation tag="GitHub response too large" tr="GitHub yanıtı çok büyük"/>
   <translation tag="Give a material your slicer sends its own offset" tr="Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." tr="Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."/>
+  <translation tag="Give each home screen widget its own card" tr="Her ana ekran widget&apos;ına kendi kartını ver"/>
   <translation tag="Glass Effects" tr="Cam Efektleri"/>
   <translation tag="Global" tr="Genel"/>
   <translation tag="Global Z offset" tr="Genel Z Ofseti"/>
@@ -4450,6 +4452,7 @@
   <translation tag="Right" tr="Sağ"/>
   <translation tag="Right belt" tr="Sağ kayış"/>
   <translation tag="Role:" tr="Rol:"/>
+  <translation tag="Roomy" tr="Geniş"/>
   <translation tag="Rotate" tr="Döndür"/>
   <translation tag="Rotating tips for using your printer" tr="Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"/>
   <translation tag="Rotation" tr="Döndürme"/>
@@ -4726,6 +4729,7 @@
   <translation tag="Sensors" tr="Sensörler"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." tr="Filamentin bitmesini veya sıkışmasını algılayan sensörler. Her birinin davranışını sensör ayarlarından belirleyin."/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." tr="Filament beslenirken çapını ölçen sensörler. Bunları sensör ayarlarından yapılandırın."/>
+  <translation tag="Separate Cards" tr="Ayrı Kartlar"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." tr="Açma ve kapatma için ayrı makrolar. HelixScreen durumu takip eder."/>
   <translation tag="Server Setup" tr="Sunucu kurulumu"/>
   <translation tag="Server-side edits" tr="Sunucu tarafındaki düzenlemeler"/>
@@ -4891,6 +4895,7 @@
   <translation tag="Sounds" tr="Sesler"/>
   <translation tag="Source" tr="Kaynak"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" tr="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" tr="Ferah"/>
   <translation tag="Spaghetti Detection" tr="Spagetti hatası algılama"/>
   <translation tag="Spaghetti detected" tr="Spagetti hatası algılandı"/>
   <translation tag="Spaghetti detected (%d%%)" tr="Spagetti hatası algılandı (%d%%)"/>
@@ -6358,6 +6363,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." tr="Wi-Fi kullanılamıyor. Ağlar taranamıyor."/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." tr="Wi-Fi yapılandırılmış ancak donanım bulunamıyor. Sistem yapılandırmasını kontrol edin."/>
   <translation tag="Widget Labels" tr="Bileşen Etiketleri"/>
+  <translation tag="Widget Spacing" tr="Widget Aralığı"/>
   <translation tag="Widget removed" tr="Bileşen kaldırıldı"/>
   <translation tag="Width" tr="Genişlik"/>
   <translation tag="Width Sensor" tr="Çap Sensörü"/>

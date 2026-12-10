@@ -585,3 +585,34 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(check_card_containment("test_card_merge_strip_only", strip_only, {"shutdown"},
                                  test_screen()) == 0);
 }
+
+// Separate cards: the theme gives every widget a card of its own, so touching
+// widgets stay apart with the gutter showing between them.
+TEST_CASE("Card rects: separate cards give each merging widget its own footprint",
+          "[manager][card_merge]") {
+    // Two 2x2 widgets side by side and a 4x2 widget under them: one component.
+    const std::vector<CardFootprint> footprints = {
+        {0, 0, 2, 2, true}, {2, 0, 2, 2, true}, {0, 2, 4, 2, true}};
+
+    const auto fused = card_background_rects(footprints, CardStyle::Fused);
+    REQUIRE(fused.size() == 1);
+    CHECK(fused[0] == CardRect{0, 0, 4, 4});
+
+    const auto separate = card_background_rects(footprints, CardStyle::Separate);
+    REQUIRE(separate.size() == 3);
+    CHECK(separate[0] == CardRect{0, 0, 2, 2});
+    CHECK(separate[1] == CardRect{2, 0, 2, 2});
+    CHECK(separate[2] == CardRect{0, 2, 4, 2});
+}
+
+TEST_CASE("Card rects: separate cards still skip opted-out and one-track widgets",
+          "[manager][card_merge]") {
+    const std::vector<CardFootprint> footprints = {
+        {0, 0, 2, 2, false}, // brings its own background
+        {2, 0, 2, 1, true},  // one track tall: a status strip
+        {2, 1, 2, 2, true},
+    };
+    const auto separate = card_background_rects(footprints, CardStyle::Separate);
+    REQUIRE(separate.size() == 1);
+    CHECK(separate[0] == CardRect{2, 1, 2, 2});
+}

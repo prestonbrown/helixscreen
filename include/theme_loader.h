@@ -66,6 +66,17 @@ struct ModePalette {
     bool is_valid() const;
 };
 
+/// How the home grid backs its widgets: one card behind each run of touching
+/// widgets, or a card of its own for every widget. JSON key `card_style`.
+enum class CardStyle {
+    Fused,    // "fused"
+    Separate, // "separate"
+};
+
+/// Highest `widget_spacing` step. Step 0 is the standard home grid gap; each step
+/// above it widens the gap between widgets by one `space_xs`.
+inline constexpr int kMaxWidgetSpacing = 2;
+
 /**
  * @brief Non-color theme properties
  */
@@ -78,6 +89,8 @@ struct ThemeProperties {
     int shadow_offset_y = 2;              // Shadow vertical offset in px
     std::string handle_style = "round";   // Slider/arc knob shape: "round" or "bar"
     std::string handle_color = "primary"; // Slider/arc knob color token: "primary", "text", etc.
+    int widget_spacing = 0;               // Home grid gap step (0 to kMaxWidgetSpacing)
+    CardStyle card_style = CardStyle::Fused;
 };
 
 /**

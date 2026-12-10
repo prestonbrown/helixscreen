@@ -2350,6 +2350,7 @@ translations:
 
     Dotknij, aby zagrać ponownie'
   Gantry leveling failed: Poziomowanie bramy nieudane
+  Gap between home screen widgets: Odstęp między widżetami ekranu głównego
   Gate: Gate
   Gates: Gate'y
   Gateway: Brama
@@ -2367,6 +2368,7 @@ translations:
   GitHub response too large: 'Odpowiedź GitHub jest zbyt duża'
   Give a material your slicer sends its own offset: "Nadaj osobny offset materiałowi wysyłanemu przez slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
+  Give each home screen widget its own card: Każdy widżet ekranu głównego na osobnej karcie
   Glass Effects: Efekty szkła
   Global: Globalny
   Global Z offset: Globalny offset Z
@@ -4687,6 +4689,7 @@ translations:
   Right: Prawo
   Right belt: Prawy pasek
   'Role:': 'Rola:'
+  Roomy: Przestronny
   Rotate: Obróć
   Rotating tips for using your printer: Zmieniające się wskazówki korzystania z drukarki
   Rotation: Obrót
@@ -4971,6 +4974,7 @@ translations:
   Sensors: Czujniki
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: Czujniki wykrywające koniec lub zator filamentu. Ustaw działanie każdego w ustawieniach czujników.
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: Czujniki mierzące średnicę podawanego filamentu. Skonfiguruj je w ustawieniach czujników.
+  Separate Cards: Oddzielne karty
   Separate on/off macros. HelixScreen tracks the state.: Osobne makra wł./wył. HelixScreen śledzi stan.
   Server Setup: Konfiguracja serwera
   Server-side edits: Edycje po stronie serwera
@@ -5138,6 +5142,7 @@ translations:
   Sounds: Dźwięki
   Source: Źródło
   Space Debris mod by Markus 'Captain' Kaarlonen: Moduł Space Debris autorstwa Markusa „Captain” Kaarlonena
+  Spacious: Obszerny
   Spaghetti Detection: Wykrywanie spaghetti
   Spaghetti detected: Wykryto spaghetti
   Spaghetti detected (%d%%): Wykryto spaghetti (%d%%)
@@ -6694,6 +6699,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi niedostępne. Nie można wyszukać sieci.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi było skonfigurowane, ale sprzęt jest niedostępny. Sprawdź konfigurację systemu.
   Widget Labels: Etykiety widżetów
+  Widget Spacing: Odstęp widżetów
   Widget removed: Usunięto widżet
   Width: Szerokość
   Width Sensor: Czujnik szerokości

@@ -2332,6 +2332,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "ゲームオーバー！\nスコア: {}\nタップでリスタート"
   Gantry leveling failed: ガントリーレベリングに失敗しました
+  Gap between home screen widgets: ホーム画面ウィジェット間の余白
   Gate: ゲート
   Gates: ゲート
   Gateway: 'ゲートウェイ'
@@ -2349,6 +2350,7 @@ translations:
   GitHub response too large: 'GitHubのレスポンスが大きすぎます'
   Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
+  Give each home screen widget its own card: ホーム画面の各ウィジェットに個別のカードを付ける
   Glass Effects: ガラス効果
   Global: グローバル
   Global Z offset: グローバルZオフセット
@@ -4600,6 +4602,7 @@ translations:
   Right: '右'
   Right belt: "右ベルト"
   'Role:': '役割:'
+  Roomy: ゆったり
   Rotate: 回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
@@ -4884,6 +4887,7 @@ translations:
   Sensors: センサー
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'フィラメントの切れや詰まりを検知するセンサー。各センサーの動作はセンサー設定で決められます。'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: '送り出し中のフィラメント径を測るセンサー。センサー設定で構成できます。'
+  Separate Cards: カードを分ける
   Separate on/off macros. HelixScreen tracks the state.: 個別のオン/オフマクロ。HelixScreenが状態を追跡します。
   Server Setup: サーバー設定
   Server-side edits: 'サーバー側の編集'
@@ -5051,6 +5055,7 @@ translations:
   Sounds: サウンド
   Source: ソース
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: 広め
   Spaghetti Detection: スパゲッティ検出
   Spaghetti detected: スパゲッティを検出しました
   Spaghetti detected (%d%%): スパゲッティを検出しました（%d%%）
@@ -6589,6 +6594,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi を利用できません。ネットワークをスキャンできません。
   WiFi was configured but hardware is not available. Check system configuration.: WiFi は設定されていますが、ハードウェアが利用できません。システム設定を確認してください。
   Widget Labels: ウィジェットラベル
+  Widget Spacing: ウィジェットの間隔
   Widget removed: 'ウィジェットを削除しました'
   Width: 幅
   Width Sensor: '幅センサー'

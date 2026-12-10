@@ -9,6 +9,7 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "active_theme.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
@@ -168,7 +169,18 @@ void port_legacy_page_layouts(PanelWidgetConfig& widget_config, const std::strin
 
 } // namespace
 
-std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints) {
+std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints,
+                                            CardStyle style) {
+    if (style == CardStyle::Separate) {
+        std::vector<CardRect> cards;
+        for (const auto& f : footprints) {
+            // The fused pass's own rule: a one-track row reads as a status strip.
+            if (f.merges && f.rowspan > 1) {
+                cards.push_back({f.col, f.row, f.colspan, f.rowspan});
+            }
+        }
+        return cards;
+    }
     // Tracks covered by widgets that share the fused card, and tracks blocked
     // by widgets that bring a background of their own.
     struct TrackHash {
@@ -1615,7 +1627,8 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                                   def && def->merges_into_card});
         }
 
-        for (const CardRect& card : card_background_rects(footprints)) {
+        for (const CardRect& card :
+             card_background_rects(footprints, active_theme().properties.card_style)) {
             create_card_background(container, card, metrics);
         }
     }
@@ -2000,7 +2013,8 @@ bool PanelWidgetManager::relayout_tiles_impl(const std::string& panel_id, lv_obj
                 {c.col, c.row, c.colspan, c.rowspan, def && def->merges_into_card});
         }
     }
-    std::vector<CardRect> wanted = card_background_rects(footprints);
+    std::vector<CardRect> wanted =
+        card_background_rects(footprints, active_theme().properties.card_style);
     for (lv_obj_t* card : cards) {
         const CardRect have{lv_obj_get_style_grid_cell_column_pos(card, LV_PART_MAIN),
                             lv_obj_get_style_grid_cell_row_pos(card, LV_PART_MAIN),

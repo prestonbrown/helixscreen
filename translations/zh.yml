@@ -2332,6 +2332,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "游戏结束！\n得分：{}\n点按重新开始"
   Gantry leveling failed: 龙门调平失败
+  Gap between home screen widgets: 主屏小组件之间的间隙
   Gate: 通道
   Gates: 通道
   Gateway: '网关'
@@ -2349,6 +2350,7 @@ translations:
   GitHub response too large: 'GitHub 响应过大'
   Give a material your slicer sends its own offset: "为切片软件发送的材料设置单独的偏移"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
+  Give each home screen widget its own card: 为每个主屏小组件提供独立卡片
   Glass Effects: 玻璃效果
   Global: 全局
   Global Z offset: 全局Z偏移
@@ -4600,6 +4602,7 @@ translations:
   Right: '右'
   Right belt: "右皮带"
   'Role:': 角色：
+  Roomy: 宽松
   Rotate: 旋转
   Rotating tips for using your printer: 轮播的打印机使用提示
   Rotation: 旋转
@@ -4884,6 +4887,7 @@ translations:
   Sensors: 传感器
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: '检测耗材用尽或卡住的传感器。在传感器设置中设定各自的动作。'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: '测量送料时耗材直径的传感器。在传感器设置中配置。'
+  Separate Cards: 独立卡片
   Separate on/off macros. HelixScreen tracks the state.: 独立的开/关宏。HelixScreen 跟踪状态。
   Server Setup: 服务器设置
   Server-side edits: '服务器端编辑'
@@ -5051,6 +5055,7 @@ translations:
   Sounds: 声音
   Source: 来源
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: 宽敞
   Spaghetti Detection: 拉丝故障检测
   Spaghetti detected: 检测到拉丝故障
   Spaghetti detected (%d%%): 检测到拉丝故障（%d%%）
@@ -6589,6 +6594,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi 不可用。无法扫描网络。
   WiFi was configured but hardware is not available. Check system configuration.: 已配置 WiFi 但硬件不可用。请检查系统配置。
   Widget Labels: 小组件标签
+  Widget Spacing: 小组件间距
   Widget removed: '已移除小组件'
   Width: 宽度
   Width Sensor: '宽度传感器'

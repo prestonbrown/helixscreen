@@ -2219,6 +2219,7 @@
   <translation tag="GCode Console" it="Console G-code"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" it="Partita finita!&#10;Punteggio: {}&#10;Tocca per ricominciare"/>
   <translation tag="Gantry leveling failed" it="Livellamento del portale non riuscito"/>
+  <translation tag="Gap between home screen widgets" it="Spazio tra i widget della schermata home"/>
   <translation tag="Gate" it="Gate"/>
   <translation tag="Gates" it="Gate"/>
   <translation tag="Gateway" it="Gateway"/>
@@ -2236,6 +2237,7 @@
   <translation tag="GitHub response too large" it="Risposta di GitHub troppo grande"/>
   <translation tag="Give a material your slicer sends its own offset" it="Dai il proprio offset a un materiale inviato dallo slicer"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." it="Assegna a ogni funzione il proprio pin e controllane l&apos;ortografia rispetto alla configurazione di esempio della scheda, poi riavvia Klipper."/>
+  <translation tag="Give each home screen widget its own card" it="Dai a ogni widget della schermata home una scheda propria"/>
   <translation tag="Glass Effects" it="Effetti vetro"/>
   <translation tag="Global" it="Globale"/>
   <translation tag="Global Z offset" it="Offset Z globale"/>
@@ -4450,6 +4452,7 @@
   <translation tag="Right" it="Destra"/>
   <translation tag="Right belt" it="Cinghia destra"/>
   <translation tag="Role:" it="Ruolo:"/>
+  <translation tag="Roomy" it="Ampio"/>
   <translation tag="Rotate" it="Ruota"/>
   <translation tag="Rotating tips for using your printer" it="Suggerimenti a rotazione per l&apos;uso"/>
   <translation tag="Rotation" it="Rotazione"/>
@@ -4726,6 +4729,7 @@
   <translation tag="Sensors" it="Sensori"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." it="Sensori che rilevano l&apos;esaurimento o l&apos;inceppamento del filamento. Imposta cosa fa ciascuno nelle impostazioni dei sensori."/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." it="Sensori che misurano il diametro del filamento durante l&apos;alimentazione. Configurali nelle impostazioni dei sensori."/>
+  <translation tag="Separate Cards" it="Schede separate"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." it="Macro on/off separate. HelixScreen traccia lo stato."/>
   <translation tag="Server Setup" it="Configurazione server"/>
   <translation tag="Server-side edits" it="Modifiche sul server"/>
@@ -4891,6 +4895,7 @@
   <translation tag="Sounds" it="Suoni"/>
   <translation tag="Source" it="Sorgente"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" it="Space Debris mod di Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" it="Spazioso"/>
   <translation tag="Spaghetti Detection" it="Rilevamento spaghetti"/>
   <translation tag="Spaghetti detected" it="Spaghetti rilevati"/>
   <translation tag="Spaghetti detected (%d%%)" it="Spaghetti rilevati (%d%%)"/>
@@ -6358,6 +6363,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." it="WiFi non disponibile. Impossibile cercare reti."/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." it="Il WiFi è stato configurato ma l&apos;hardware non è disponibile. Controlla la configurazione del sistema."/>
   <translation tag="Widget Labels" it="Etichette widget"/>
+  <translation tag="Widget Spacing" it="Spaziatura widget"/>
   <translation tag="Widget removed" it="Widget rimosso"/>
   <translation tag="Width" it="Larghezza"/>
   <translation tag="Width Sensor" it="Sensore di larghezza"/>

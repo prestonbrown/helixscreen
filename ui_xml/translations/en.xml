@@ -2219,6 +2219,7 @@
   <translation tag="GCode Console" en="GCode Console"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" en="Game Over!&#10;Score: {}&#10;Tap to restart"/>
   <translation tag="Gantry leveling failed" en="Gantry leveling failed"/>
+  <translation tag="Gap between home screen widgets" en="Gap between home screen widgets"/>
   <translation tag="Gate" en="Gate"/>
   <translation tag="Gates" en="Gates"/>
   <translation tag="Gateway" en="Gateway"/>
@@ -2236,6 +2237,7 @@
   <translation tag="GitHub response too large" en="GitHub response too large"/>
   <translation tag="Give a material your slicer sends its own offset" en="Give a material your slicer sends its own offset"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." en="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper."/>
+  <translation tag="Give each home screen widget its own card" en="Give each home screen widget its own card"/>
   <translation tag="Glass Effects" en="Glass Effects"/>
   <translation tag="Global" en="Global"/>
   <translation tag="Global Z offset" en="Global Z offset"/>
@@ -4450,6 +4452,7 @@
   <translation tag="Right" en="Right"/>
   <translation tag="Right belt" en="Right belt"/>
   <translation tag="Role:" en="Role:"/>
+  <translation tag="Roomy" en="Roomy"/>
   <translation tag="Rotate" en="Rotate"/>
   <translation tag="Rotating tips for using your printer" en="Rotating tips for using your printer"/>
   <translation tag="Rotation" en="Rotation"/>
@@ -4726,6 +4729,7 @@
   <translation tag="Sensors" en="Sensors"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." en="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings."/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." en="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings."/>
+  <translation tag="Separate Cards" en="Separate Cards"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." en="Separate on/off macros. HelixScreen tracks the state."/>
   <translation tag="Server Setup" en="Server Setup"/>
   <translation tag="Server-side edits" en="Server-side edits"/>
@@ -4891,6 +4895,7 @@
   <translation tag="Sounds" en="Sounds"/>
   <translation tag="Source" en="Source"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" en="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" en="Spacious"/>
   <translation tag="Spaghetti Detection" en="Spaghetti Detection"/>
   <translation tag="Spaghetti detected" en="Spaghetti detected"/>
   <translation tag="Spaghetti detected (%d%%)" en="Spaghetti detected (%d%%)"/>
@@ -6358,6 +6363,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." en="WiFi unavailable. Cannot scan for networks."/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." en="WiFi was configured but hardware is not available. Check system configuration."/>
   <translation tag="Widget Labels" en="Widget Labels"/>
+  <translation tag="Widget Spacing" en="Widget Spacing"/>
   <translation tag="Widget removed" en="Widget removed"/>
   <translation tag="Width" en="Width"/>
   <translation tag="Width Sensor" en="Width Sensor"/>
