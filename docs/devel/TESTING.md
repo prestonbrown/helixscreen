@@ -137,7 +137,8 @@ in declaration order splits by measured time: `scripts/shard_plan.py` places who
 (by their `-#` filename tag) heaviest first on the least-loaded shard, from the case times in
 `tests/shard_weights.tsv`, and checks through the binary that the shards hold every selected
 case once. Catch2's own `--shard-count` splits by case count, and the sweep's wall time is then
-its heaviest run of files. CI's unit legs run the same plan.
+its heaviest run of files. CI's unit legs run the plan land-gate's full `CI_SHARDS` sweep
+runs; a selected gate sweep plans only the cases it selected.
 
 ```bash
 # What make unit-sweep does internally:
@@ -225,11 +226,14 @@ shard 95
   Set `SHARD_ARTIFACT_ROOT=$(PWD)/build` in CI to collect them as artifacts.
 - **A shard that dies with no `FAILED` marker** crashed *after* its assertions
   passed — a teardown or static-destructor fault. It is reported as a warning
-  and does not fail the run; only the composition stages can re-run it.
+  and does not fail the run; only the composition stages can re-run it. A
+  shard split by measured time that ran fewer cases than its plan lists (one
+  that died between cases prints no totals) fails the run, crash or not.
 
 > **Shard numbers are not stable.** Adding or removing *any* test, or new
-> weights, can move files between shards (by position, every shard's contents). A failure moving from shard 51 to shard 85 between runs is not
-> evidence that your change caused it — the isolation re-run is.
+> weights, can move files between shards. A failure moving from shard 51 to
+> shard 85 between runs is not evidence that your change caused it; the
+> isolation re-run is.
 
 ### A red that goes away: `make flake-hunt`
 

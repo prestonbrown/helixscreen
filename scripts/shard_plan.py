@@ -78,12 +78,6 @@ def read_weights(path: Path) -> tuple[dict[str, float], float]:
     return weights, default
 
 
-def name_line(name: str) -> str:
-    """An --input-file line selecting one case: quoted, because Catch2 reads
-    a line starting with '#' as a comment."""
-    return spec_line(name)
-
-
 def file_line(tag: str, excluded: list[str]) -> str:
     """An --input-file line selecting a file's cases (run with -#) but the
     excluded ones. Catch2 wraps a line that does not start with a quote in
@@ -199,17 +193,17 @@ def build_units(
             by_tag[key].append(g[0])
             tag_spelling[key] = tag
         else:
-            units.append(Unit(g, [name_line(names[i]) for i in g], whole=len(g) > 1))
+            units.append(Unit(g, [spec_line(names[i]) for i in g], whole=len(g) > 1))
 
     share = sum(cost) / shards
     for key, idx in by_tag.items():
         if sum(cost[i] for i in idx) > share / SPLIT_SHARE:
-            units.extend(Unit([i], [name_line(names[i])]) for i in idx if names[i] in weights)
+            units.extend(Unit([i], [spec_line(names[i])]) for i in idx if names[i] in weights)
             idx = [i for i in idx if names[i] not in weights]
         if not idx:
             continue
         if len(idx) == 1:
-            units.append(Unit(idx, [name_line(names[idx[0]])]))
+            units.append(Unit(idx, [spec_line(names[idx[0]])]))
             continue
         keep = {names[i] for i in idx}
         excluded = [n for n in all_of_tag[key] if n not in keep]
@@ -223,7 +217,7 @@ def build_units(
         if big is None or len(big.cases) < 2:
             raise ValueError(f"{len(names)} case(s) cannot fill {shards} shards")
         units.remove(big)
-        units.extend(Unit([i], [name_line(names[i])]) for i in big.cases)
+        units.extend(Unit([i], [spec_line(names[i])]) for i in big.cases)
 
     for u in units:
         u.cases.sort()

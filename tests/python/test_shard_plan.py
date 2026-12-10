@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import shard_plan  # noqa: E402
-from shard_plan import Unit, assign, build_units, check_coverage, file_line, groups, main, name_line  # noqa: E402
+from shard_plan import Unit, assign, build_units, check_coverage, file_line, groups, main  # noqa: E402
 
 
 def _cases(spec):
@@ -155,21 +155,6 @@ def test_opening_units_for_more_shards_never_splits_a_group():
         assert (0 in held) == (1 in held)
     with pytest.raises(ValueError):
         build_units(wanted[:3], wanted[:3], {}, 0.01, 3)
-
-
-@pytest.mark.parametrize(
-    "name, line",
-    [
-        ("#1127 spiral-vase: bounds", '"#1127 spiral-vase: bounds"'),
-        ("a, b", '"a\\, b"'),
-        ('says "hi"', '"says \\"hi\\""'),
-        ("back\\slash", '"back\\\\slash"'),
-        ("~not an exclusion", '"~not an exclusion"'),
-        ("[not a tag]", '"\\[not a tag\\]"'),
-    ],
-)
-def test_name_lines_quote_and_escape_the_name(name, line):
-    assert name_line(name) == line
 
 
 def test_no_input_file_line_starts_with_a_hash():

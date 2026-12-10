@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from catch2_shard_tests import escape, main  # noqa: E402
+from catch2_shard_tests import escape, main, spec_line  # noqa: E402
 
 
 def _run(xml: str, monkeypatch) -> list[str]:
@@ -47,6 +47,21 @@ def _listing(*names: str) -> str:
 )
 def test_escapes_every_spec_metacharacter(raw, escaped):
     assert escape(raw) == escaped
+
+
+@pytest.mark.parametrize(
+    "name, line",
+    [
+        ("#1127 spiral-vase: bounds", '"#1127 spiral-vase: bounds"'),
+        ("a, b", '"a\\, b"'),
+        ('says "hi"', '"says \\"hi\\""'),
+        ("back\\slash", '"back\\\\slash"'),
+        ("~not an exclusion", '"~not an exclusion"'),
+        ("[not a tag]", '"\\[not a tag\\]"'),
+    ],
+)
+def test_a_spec_line_quotes_and_escapes_the_name(name, line):
+    assert spec_line(name) == line
 
 
 def test_backslash_is_escaped_before_the_escapes_it_would_swallow():
