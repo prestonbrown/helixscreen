@@ -25,6 +25,7 @@
 #include "lvgl.h"
 #include "subject_managed_panel.h"
 #include "system/auto_update_schedule.h"
+#include "system/child_process.h"
 #include "system/release_signature.h"
 #include "system/update_rollback.h"
 
@@ -638,7 +639,8 @@ class UpdateChecker {
      * Exposed as public static for unit testing.
      */
     static std::string extract_installer_from_tarball(const std::string& tarball_path,
-                                                      const std::string& extract_dir);
+                                                      const std::string& extract_dir,
+                                                      const helix::ChildEnvironment& env);
 
     /**
      * @brief The directories the self-restart sentinel is written to and settled from
@@ -839,7 +841,8 @@ class UpdateChecker {
      *
      * Public and static so it can be unit-tested directly.
      */
-    static ZipIntegrity verify_zip_integrity(const std::string& zip_path);
+    static ZipIntegrity verify_zip_integrity(const std::string& zip_path,
+                                             const helix::ChildEnvironment& env);
 
     enum class ZipTool {
         Unzip,  ///< An `unzip` binary is available.
@@ -856,7 +859,7 @@ class UpdateChecker {
      * outright: that fails every in-app update on that firmware before it
      * downloads.
      */
-    static ZipTool available_zip_tool();
+    static ZipTool available_zip_tool(const helix::ChildEnvironment& env);
 
     /**
      * @brief Extract a single member from a .zip archive.
@@ -871,7 +874,25 @@ class UpdateChecker {
      * @return 0 on success, non-zero on failure.
      */
     static int extract_zip_member(const std::string& zip_path, const std::string& extract_dir,
-                                  const std::string& member);
+                                  const std::string& member, const helix::ChildEnvironment& env);
+
+    /**
+     * @brief Run a program with no shell, starting from @p env
+     *
+     * Stdout goes to /dev/null, and so does stderr unless it is captured.
+     * A bare program name is looked up on @p env's PATH (a default one when it
+     * has none), never in the working directory; one not found there is not
+     * run at all.
+     *
+     * Public and static so it can be unit-tested directly.
+     *
+     * @param args Argument list; args[0] is the program (a path, or a name on PATH)
+     * @param capture_stderr Pipe the child's stderr and log it when the command fails
+     * @return The child's exit code, 127 when the program could not be run, or
+     *         -1 when fork() or waitpid() failed or the child died on a signal
+     */
+    static int safe_exec(const std::vector<std::string>& args, const helix::ChildEnvironment& env,
+                         bool capture_stderr = false);
 
   private:
     // Test-only seam (tests/test_helpers/update_checker_test_access.h). Seeds
@@ -1092,7 +1113,12 @@ class UpdateChecker {
         std::string version;
         std::string install_root_override; // tests only
         std::string install_log_override;  // tests only
-        int timeout_seconds = 0;
+        /// The app's environment as the main thread planned the install with it:
+        /// every child the install runs starts from this, not from a later change.
+        helix::ChildEnvironment environment;
+        std::chrono::milliseconds timeout{0};
+        /// How often the wait for install.sh checks whether it has exited.
+        std::chrono::milliseconds poll_interval{200};
         uint32_t complete_hold_ms = 0;
         uint32_t restart_hold_ms = 0;
         uint32_t restart_marshal_timeout_ms = 5000;
@@ -1165,7 +1191,9 @@ class UpdateChecker {
     /// Where do_install() logs install.sh's output instead of the system log; tests only.
     std::string install_log_override_;
     /// How long do_install() waits for install.sh before killing it.
-    int install_timeout_seconds_ = 600;
+    std::chrono::milliseconds install_timeout_{std::chrono::seconds(600)};
+    /// How often that wait checks whether install.sh has exited.
+    std::chrono::milliseconds install_poll_interval_{200};
     /// How long each terminal frame is held so the LVGL thread can paint it.
     /// update_download_modal.xml documents 2s on Complete, then 1s on
     /// Restarting. Members rather than constants so tests need not wait 3s.
@@ -1271,7 +1299,8 @@ class UpdateChecker {
     /// @see the implementation for why detaching is the only option available.
     void reap_download_thread(std::chrono::milliseconds wait);
 
-    static bool validate_elf_architecture(const std::string& tarball_path);
+    static bool validate_elf_architecture(const std::string& tarball_path,
+                                          const helix::ChildEnvironment& env);
 
     /// Cancel the auto-check timer without logging. Split out of stop_auto_check()
     /// so the destructor can share it — spdlog may already be gone by then.

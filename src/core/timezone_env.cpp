@@ -4,6 +4,7 @@
 #include "timezone_env.h"
 
 #include "spdlog/spdlog.h"
+#include "system/child_process.h"
 
 #include <algorithm>
 #include <cctype>
@@ -159,7 +160,7 @@ const char* configure_tzdir(const char* system_probe, const char* bundled_subdir
         return active_tzdir_.c_str();
     }
 
-    ::setenv("TZDIR", bundled.c_str(), 1);
+    set_process_env("TZDIR", bundled.c_str());
     active_tzdir_ = std::move(bundled);
     spdlog::info("[timezone_env] System zoneinfo missing; using bundled TZDIR={}", active_tzdir_);
     return active_tzdir_.c_str();
@@ -316,12 +317,12 @@ bool host_zone_known(const char* startup_tz, bool has_localtime, const char* and
 void apply_system() {
     record_startup_tz();
 #ifdef ESP_PLATFORM
-    ::setenv("TZ", "UTC0", 1);
+    set_process_env("TZ", "UTC0");
 #else
     if (startup_tz_set_) {
-        ::setenv("TZ", startup_tz_.c_str(), 1);
+        set_process_env("TZ", startup_tz_.c_str());
     } else {
-        ::unsetenv("TZ");
+        set_process_env("TZ", nullptr);
     }
 #ifdef __ANDROID__
     spdlog::info("[timezone_env] Following the device zone: TZ={}, persist.sys.timezone={}",
@@ -352,7 +353,7 @@ void apply(const char* iana_id, const char* posix_tz) {
 #ifdef ESP_PLATFORM
     // newlib reads no zoneinfo: an IANA name parses as UTC.
     if (posix_tz) {
-        ::setenv("TZ", posix_tz, 1);
+        set_process_env("TZ", posix_tz);
         ::tzset();
         return;
     }
@@ -364,7 +365,7 @@ void apply(const char* iana_id, const char* posix_tz) {
     // bionic reads neither and resolves the bare name from the system tzdata.
     const std::string tzdir = kLibcOpensTzPaths ? std::string(configure_tzdir()) : std::string();
     const std::string tz = tz_value(iana_id, tzdir, kLibcOpensTzPaths);
-    ::setenv("TZ", tz.c_str(), 1);
+    set_process_env("TZ", tz.c_str());
     ::tzset();
     spdlog::info("[timezone_env] Applied zone {}: TZ={}", iana_id, tz);
 }
@@ -375,8 +376,8 @@ void reset_probe_state() {
     startup_tz_recorded_ = false;
     startup_tz_set_ = false;
     startup_tz_.clear();
-    ::unsetenv("TZDIR");
-    ::unsetenv("TZ");
+    set_process_env("TZDIR", nullptr);
+    set_process_env("TZ", nullptr);
     ::tzset();
 }
 

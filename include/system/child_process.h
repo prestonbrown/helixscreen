@@ -4,7 +4,11 @@
 
 #include <chrono>
 #include <functional>
+#include <mutex>
+#include <string>
+#include <string_view>
 #include <sys/types.h>
+#include <vector>
 
 namespace helix {
 
@@ -26,6 +30,63 @@ struct ChildOptions {
     /// a crashed app leaves no child running. A child whose app is already
     /// gone by the time it arms this exits 127 instead.
     bool die_with_parent = false;
+    /// Start the child in a session and process group of its own (setsid), so
+    /// a signal to the app's group misses it and kill(-pid) reaches all it starts.
+    bool new_session = false;
+};
+
+/// Held by every runtime change to the process environment and by every
+/// ChildEnvironment::snapshot(). musl replaces and frees environ's array on a
+/// setenv(), so a copy made while another thread changes it can read freed memory.
+std::mutex& environment_mutex();
+
+/// setenv(@p name, @p value), or unsetenv(@p name) when @p value is nullptr,
+/// under environment_mutex(). Every runtime environment change goes through it.
+void set_process_env(const char* name, const char* value);
+
+/// The PATH a child gets when the app runs with none.
+inline constexpr const char* kDefaultChildPath =
+    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/**
+ * @brief The app's environment with some variables set or removed, for a child
+ *
+ * Built before spawn_child(): the child of a threaded process may not call
+ * setenv(), which takes libc's environment lock and allocates. The app's own
+ * environment is read once, by snapshot(), and never changed.
+ */
+class ChildEnvironment {
+  public:
+    /// No variables at all.
+    ChildEnvironment() = default;
+
+    /// The app's environment as it is now, copied under environment_mutex().
+    static ChildEnvironment snapshot();
+
+    /// @p name is @p value in the child.
+    void set(std::string_view name, std::string_view value);
+    /// @p name is absent from the child.
+    void unset(std::string_view name);
+    /// The child's value of @p name, or nullptr when it has none.
+    [[nodiscard]] const char* get(std::string_view name) const;
+
+    /// Give the child kDefaultChildPath when its PATH is unset or empty: systemd
+    /// services can start with none, and the tools a child runs (tar starting
+    /// gzip, say) look their own helpers up on it.
+    void ensure_path();
+    /// @p name looked up on the child's PATH, or empty when no directory on it
+    /// holds an executable of that name; never the working directory, which
+    /// execvp reads into an empty PATH entry. A name with a '/' comes back as it is.
+    [[nodiscard]] std::string find_program(std::string_view name) const;
+
+    /// The envp to hand spawn_child(); valid until the next set() or unset().
+    [[nodiscard]] char* const* envp();
+
+  private:
+    std::vector<std::string>::iterator find(std::string_view name);
+
+    std::vector<std::string> vars_;
+    std::vector<char*> envp_;
 };
 
 /**
