@@ -207,6 +207,13 @@ struct BackendCaps {
     return {FilamentTier::RawGcode, FilamentRefusal::None, AmsCall::None, target_slot};
 }
 
+/// Whether a plan runs on whichever head is mounted. The macro and raw-gcode
+/// tiers name no tool, so a printer with several heads must mount the target
+/// first; a backend call mounts its own, and a refusal sends nothing.
+[[nodiscard]] inline bool plan_runs_on_mounted_head(const FilamentOpPlan& plan) {
+    return plan.tier == FilamentTier::Macro || plan.tier == FilamentTier::RawGcode;
+}
+
 /// Slot sentinel meaning "the active head: whatever the firmware has at the
 /// nozzle", reached when no lane resolved (current_slot is -1). The sidebar's
 /// own Unload button and the Filament panel's Unload with no resolvable slot
