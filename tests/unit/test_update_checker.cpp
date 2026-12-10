@@ -1440,11 +1440,26 @@ TEST_CASE("UpdateChecker download subjects exist after init", "[update_checker]"
     checker.shutdown();
 }
 
+TEST_CASE("The download directory comes from the environment the download was planned with",
+          "[update_checker]") {
+    helix::ScopedEnv planned_tmpdir("TMPDIR", "/helix-planned-tmpdir");
+    const auto planned = helix::ChildEnvironment::snapshot();
+    // The main thread changes the environment after the plan was made.
+    helix::ScopedEnv changed_tmpdir("TMPDIR", "/helix-changed-later");
+
+    const auto candidates = UpdateChecker::download_dir_candidates(planned);
+    const auto has = [&](const char* dir) {
+        return std::find(candidates.begin(), candidates.end(), dir) != candidates.end();
+    };
+    CHECK(has("/helix-planned-tmpdir"));
+    CHECK_FALSE(has("/helix-changed-later"));
+}
+
 TEST_CASE("UpdateChecker get_download_path returns valid path", "[update_checker]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
 
-    auto path = checker.get_download_path();
+    auto path = checker.get_download_path(helix::ChildEnvironment::snapshot());
     REQUIRE(!path.empty());
     REQUIRE(path.find("helixscreen-update.tar.gz") != std::string::npos);
 

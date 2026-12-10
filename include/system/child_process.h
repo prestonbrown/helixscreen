@@ -41,7 +41,9 @@ struct ChildOptions {
 std::mutex& environment_mutex();
 
 /// setenv(@p name, @p value), or unsetenv(@p name) when @p value is nullptr,
-/// under environment_mutex(). Every runtime environment change goes through it.
+/// under environment_mutex(). Every environment change made while other threads run goes
+/// through it. Exempt: main()'s setenv before any thread starts, and the watchdog's forked
+/// child. libc's own TZ read inside localtime_r takes no lock, so this does not cover it.
 void set_process_env(const char* name, const char* value);
 
 /// The PATH a child gets when the app runs with none.

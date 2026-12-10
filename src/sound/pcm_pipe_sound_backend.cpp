@@ -4,6 +4,7 @@
 
 #include "cloexec_pipe.h"
 #include "helix_thread.h"
+#include "system/child_process.h"
 
 #include <spdlog/spdlog.h>
 
@@ -20,8 +21,6 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
-extern char** environ; // NAMESPACE_OK: declared by POSIX, not ours to scope
 
 namespace {
 
@@ -200,8 +199,10 @@ bool PcmPipeSoundBackend::spawn_player() {
     posix_spawnattr_setsigdefault(&attr, &defaults);
     posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
 
+    // The render thread: environ is copied under the lock a TZ change takes.
+    auto env = helix::ChildEnvironment::snapshot();
     pid_t pid = -1;
-    int rc = posix_spawn(&pid, player_.c_str(), &fa, &attr, argv.data(), environ);
+    int rc = posix_spawn(&pid, player_.c_str(), &fa, &attr, argv.data(), env.envp());
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&attr);
     close(fds[0]);
