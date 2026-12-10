@@ -100,9 +100,10 @@ SLOW_SHARDS ?= 16
 # Only a sweep of at most SHARD_PLAN_MAX shards (the cores this process may
 # use) is planned: with more shards than cores the shards queue for the CPU,
 # the slowest no longer sets the wall time, and the plan's listing (6 s at 96
-# shards) is pure cost, so those split by position.
+# shards) is pure cost, so those split by position. CI's layout (CI_SHARDS) is
+# always planned, on a host of any size, so land-gate matches CI's composition.
 SHARD_PLAN ?= 1
-SHARD_PLAN_MAX ?= $(shell nproc 2>/dev/null || echo 4)
+SHARD_PLAN_MAX ?= $(shell n=$$(nproc 2>/dev/null || echo 4); echo $$(( n > $(CI_SHARDS) ? n : $(CI_SHARDS) )))
 SHARD_WEIGHTS ?= tests/shard_weights.tsv
 
 # Catch2 shards by position, so declaration order packs a file's slow cases into

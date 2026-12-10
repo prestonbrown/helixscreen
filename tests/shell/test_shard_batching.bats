@@ -164,6 +164,22 @@ planned_sweep() {
     contains "split=position" "$output"
 }
 
+# land-gate's CI_SHARDS sweep must match CI's composition on a host of any
+# size, so the default threshold never falls below it.
+@test "on a host with fewer cores than CI_SHARDS, a sweep of CI_SHARDS shards is still planned" {
+    plan_fake
+    mock_command_script nproc 'echo 2'
+    local args=(TEST_BIN="$FAKE_BIN" SHARD_WEIGHTS="$WEIGHTS" CI_SHARDS=3
+        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" SHARD_RETRIES=1
+        --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test)
+    JOBPOOL=0 run scratch_make NPROCS=3 "${args[@]}"
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "shard plan: 6 cases in 3 shards" "$output"
+    JOBPOOL=0 run scratch_make NPROCS=4 "${args[@]}"
+    [ "$status" -eq 0 ] || fail "$output"
+    lacks "shard plan:" "$output"
+}
+
 @test "a declaration-order sweep runs each shard from its measured plan, every case once" {
     plan_fake
     JOBPOOL=0 run planned_sweep 2
