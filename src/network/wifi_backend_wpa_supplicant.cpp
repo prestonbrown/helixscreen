@@ -1654,8 +1654,9 @@ void WifiBackendWpaSupplicant::reopen_ctrl_locked() {
 }
 
 std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
-    // Lock to prevent concurrent access from LVGL thread (get_status) and
-    // event loop thread (get_scan_results) — wpa_ctrl is not thread-safe.
+    // wpa_ctrl is not thread-safe: the manager's worker pool (get_status, user
+    // operations) and the event loop thread (CONNECTED's STATUS) share this
+    // connection.
     std::lock_guard<std::mutex> lock(cmd_mutex_);
 
     if (conn == nullptr) {
