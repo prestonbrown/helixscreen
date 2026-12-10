@@ -183,10 +183,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         return AmsType::CFS;
     }
 
-    // State queries
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
 
-    // Path visualization
     [[nodiscard]] PathTopology get_topology() const override {
         return PathTopology::HUB;
     }
@@ -317,8 +315,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// The Flat payload's `external: true` entry: its presence and whatever
     /// spool data the box holds for it. nullopt on the stock schema.
     [[nodiscard]] std::optional<SlotInfo> external_spool_reading() const override;
-
-    // Capabilities
 
     /**
      * @brief CFS auto-refill: available, firmware-managed, read-only.
