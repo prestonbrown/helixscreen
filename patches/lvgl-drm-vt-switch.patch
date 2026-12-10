@@ -87,7 +87,15 @@ diff --git a/include/lvgl/drivers/display/lv_linux_drm.h b/include/lvgl/drivers/
 diff --git a/src/drivers/display/drm/lv_linux_drm_egl.c b/src/drivers/display/drm/lv_linux_drm_egl.c
 --- a/src/drivers/display/drm/lv_linux_drm_egl.c
 +++ b/src/drivers/display/drm/lv_linux_drm_egl.c
-@@ -812,4 +812,34 @@
+@@ -19,6 +19,7 @@
+ #include <drm_fourcc.h>
+ #include <xf86drm.h>
+ #include <time.h>
++#include <errno.h>
+ #include <unistd.h>
+ #include "lv_linux_drm_egl_private.h"
+ #include "../../opengles/lv_opengles_private.h"
+@@ -812,4 +813,42 @@
      return ctx->fd;
  }
  
@@ -96,9 +104,17 @@ diff --git a/src/drivers/display/drm/lv_linux_drm_egl.c b/src/drivers/display/dr
 +    if(!disp) return;
 +    lv_drm_ctx_t * ctx = lv_display_get_driver_data(disp);
 +    if(!ctx) return;
-+    /*A queued flip completes on the next vblank; give up after 500 ms*/
-+    for(int i = 0; i < 20 && ctx->gbm_bo_flipped; i++) {
-+        if(drm_do_page_flip(ctx, 25) < 0) break;
++    /*A queued flip completes on the next vblank; give up after 500 ms. A signal
++     *(the next VT switch request) interrupts select() without ending the wait.*/
++    struct timespec start;
++    clock_gettime(CLOCK_MONOTONIC, &start);
++    while(ctx->gbm_bo_flipped) {
++        struct timespec now;
++        clock_gettime(CLOCK_MONOTONIC, &now);
++        long waited_ms = (long)(now.tv_sec - start.tv_sec) * 1000 +
++                         (now.tv_nsec - start.tv_nsec) / 1000000;
++        if(waited_ms >= 500) break;
++        if(drm_do_page_flip(ctx, (int)(500 - waited_ms)) < 0 && errno != EINTR) break;
 +    }
 +    if(ctx->gbm_bo_flipped) {
 +        LV_LOG_WARN("Page flip still pending after 500 ms");
