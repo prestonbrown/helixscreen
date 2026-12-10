@@ -30,10 +30,8 @@ static constexpr float kInnerZoneBoundaryRatio = 0.60f; // Inner/outer zone boun
 // Returns icon font for home button (radius-based for icon sizing)
 static const lv_font_t* get_icon_font(int32_t radius) {
     if (radius >= 120)
-        return &mdi_icons_32;
-    if (radius >= 80)
-        return &mdi_icons_24;
-    return &mdi_icons_24; // Minimum readable size
+        return theme_manager_get_scaled_face("mdi_icons_32", &mdi_icons_32);
+    return theme_manager_get_scaled_face("mdi_icons_24", &mdi_icons_24); // Minimum readable size
 }
 
 // Axis labels (X+, Y-, etc) - use small font from theme

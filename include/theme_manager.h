@@ -1194,6 +1194,20 @@ int32_t theme_manager_get_spacing(const char* token);
 const lv_font_t* theme_manager_get_font(const char* token);
 
 /**
+ * @brief A named face at the UI scale, for code that picks a face by size
+ *
+ * The face an XML font token holding @p face resolves to: the nearest larger
+ * linked face when the UI scale is above 1, else @p face itself. Code that
+ * would name a font symbol (`&mdi_icons_24`) asks here instead, so its glyphs
+ * grow with the layout around them.
+ *
+ * @param face Registered face name (e.g. "mdi_icons_24", "noto_sans_14")
+ * @param fallback Returned when @p face is not registered (before theme init)
+ */
+const lv_font_t* theme_manager_get_scaled_face(const char* face,
+                                               const lv_font_t* fallback = nullptr);
+
+/**
  * @brief Convert semantic size name to font token
  *
  * Maps semantic size names (xs, sm, md, lg) to font tokens (font_xs, font_small, etc.)

@@ -184,7 +184,8 @@ static lv_obj_t* create_clear_button(lv_obj_t* textarea) {
         lv_label_set_text(btn, glyph);
     }
 
-    lv_obj_set_style_text_font(btn, &mdi_icons_24, 0);
+    lv_obj_set_style_text_font(btn, theme_manager_get_scaled_face("mdi_icons_24", &mdi_icons_24),
+                               0);
 
     // Match the textarea's own text color so it looks natural
     lv_color_t text_color = lv_obj_get_style_text_color(textarea, LV_PART_MAIN);

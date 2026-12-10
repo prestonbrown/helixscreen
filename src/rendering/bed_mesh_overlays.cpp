@@ -263,7 +263,7 @@ void render_heatmap_overlay(lv_layer_t* layer, const bed_mesh_renderer_t* render
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = helix::render_theme::color("text");
-    label_dsc.font = &noto_sans_14;
+    label_dsc.font = helix::render_theme::font("noto_sans_14", &noto_sans_14);
     label_dsc.text = z_text;
     label_dsc.text_local = 1; // z_text is a stack buffer; the draw is deferred
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
@@ -299,7 +299,8 @@ void render_axis_labels(lv_layer_t* layer, const bed_mesh_renderer_t* renderer, 
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = helix::render_theme::color("text");
-    label_dsc.font = small_canvas ? &noto_sans_10 : &noto_sans_14;
+    label_dsc.font = small_canvas ? helix::render_theme::font("noto_sans_10", &noto_sans_10)
+                                  : helix::render_theme::font("noto_sans_14", &noto_sans_14);
     label_dsc.opa = LV_OPA_90;
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
 
@@ -422,8 +423,9 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = helix::render_theme::color("text");
-    label_dsc.font = &noto_sans_10; // Smaller font for numeric labels
-    label_dsc.opa = LV_OPA_80;      // Slightly more transparent than axis letters
+    label_dsc.font =
+        helix::render_theme::font("noto_sans_10", &noto_sans_10); // Smaller font for numeric labels
+    label_dsc.opa = LV_OPA_80; // Slightly more transparent than axis letters
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
     label_dsc.text_local = 1; // Tell LVGL to copy text (we use stack buffers)
 

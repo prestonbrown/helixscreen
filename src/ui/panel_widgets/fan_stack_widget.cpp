@@ -298,11 +298,15 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     const int icon_gap_px = static_cast<int>(theme_manager_get_spacing("space_xxs"));
     const int row_gap_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
 
+    const lv_font_t* icon_16 = theme_manager_get_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = theme_manager_get_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = theme_manager_get_scaled_face("mdi_icons_32", &mdi_icons_32);
+
     // Measure the layout being considered, not the one on screen: stacking
     // buys its vertical room back as type, so ask whether the LARGER text fits.
     const lv_font_t* stacked_font = theme_manager_get_font(kFontStacked);
     const StackedRowMetrics stacked_row{
-        static_cast<int>(mdi_icons_24.line_height),
+        static_cast<int>(icon_24->line_height),
         stacked_font ? static_cast<int>(stacked_font->line_height) : 0, icon_gap_px};
 
     // The vertical answer (or Beside) is the fallback. Side by side, each fan
@@ -323,15 +327,15 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     struct BigPick {
         StackLayout layout;
         const lv_font_t* speed_font = nullptr;
-        const lv_font_t* icon = &mdi_icons_24;
+        const lv_font_t* icon = nullptr;
     };
     auto pick_big = [&](auto fits) -> std::optional<BigPick> {
         for (const char* token : kFontColumnSpeed) {
             const lv_font_t* speed_font = theme_manager_get_font(token);
             if (!speed_font)
                 continue;
-            for (const lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
-                if (icon != &mdi_icons_24 && icon->line_height > 2 * speed_font->line_height)
+            for (const lv_font_t* icon : {icon_32, icon_24}) {
+                if (icon != icon_24 && icon->line_height > 2 * speed_font->line_height)
                     continue;
                 if (const std::optional<StackLayout> found = fits(speed_font, icon))
                     return BigPick{*found, speed_font, icon};
@@ -413,8 +417,7 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // rows, and in columns the largest glyph (32px or 24px) that suits the
     // speed font. The spin pivot is LV_PCT(50) (set_icon_pivot), so it stays
     // centered at any glyph size.
-    const lv_font_t* icon_font =
-        big ? big->icon : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
+    const lv_font_t* icon_font = big ? big->icon : ((bigger || icon_above) ? icon_24 : icon_16);
 
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
