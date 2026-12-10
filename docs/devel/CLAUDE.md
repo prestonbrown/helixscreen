@@ -59,6 +59,7 @@ All developer documentation lives here. When working on features, look up the re
 | `BED_MESH_RENDERING_INTERNALS.md` | Bed mesh 3D rendering internals, the thread-free static mode with its sticky 2D fallback, and `BedMeshState` / `compute_mesh_stats` |
 | `PERFORMANCE.md` | Measured CPU/RAM per board and what wakes the main loop. Read before claiming a CPU or RAM figure or touching timer periods |
 | `GPU_ACCELERATION.md` | Measured GPU vs software rendering per board. Read before proposing rendering-path work |
+| `VT_SWITCHING.md` | Ctrl+Alt+Fn on the DRM backend (#955): the VT_PROCESS protocol, what happens to drawing, input and DRM master, why a DRM board keeps fbcon bound, and the device check |
 | `FILAMENT_PATH_CANVAS.md` | Filament-path canvas: 3-layer model, pathgeo arc-fillet routing, shared tube stroker, RenderCtx phases, topology renderers (linear/hub/parallel/mixed) |
 | `UNIT_ART.md` | Drawn filament units and toolheads: the Python art kit, baked tintable layers, generated tray shapes and lid profiles, the `<unit_art>` widget, adding a unit |
 | `PRE_RENDERED_IMAGES.md` | Pre-rendered image pipeline |

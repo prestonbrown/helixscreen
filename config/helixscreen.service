@@ -40,7 +40,8 @@ Wants=systemd-udev-settle.service
 # installed (Artillery M1, Linaro, embedded), so this doesn't delay boot
 # on those platforms.  The other races that originally motivated
 # multi-user.target (update watcher, fbcon contention) have been
-# independently fixed by ExecStartPre watcher stop and vtconsole unbind.
+# independently fixed by ExecStartPre watcher stop and vtconsole unbind
+# (fbdev boards; DRM boards suppress fbcon with KD_GRAPHICS instead).
 After=plymouth-quit-wait.service
 
 [Service]
@@ -110,10 +111,12 @@ ExecStartPre=+@@INSTALL_DIR@@/config/ensure-polkit-rule.sh @@HELIX_USER@@
 # updates under NoNewPrivileges.  Runs as root (+prefix), safe no-op if already correct.
 ExecStartPre=+/bin/sh -c 'u=@@HELIX_USER@@; g=@@HELIX_GROUP@@; [ "$$u" != "root" ] && chown -Rh "$$u:$$g" "@@INSTALL_DIR@@" 2>/dev/null || true'
 
-# Unbind framebuffer console before starting (requires root, runs before User= drop)
-# vtcon1 is the fbcon driver; vtcon0 is the dummy. Unbinding prevents kernel
-# messages (dmesg, undervoltage) from painting over the UI via fbcon.
-ExecStartPre=+/bin/sh -c 'for f in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$$f" 2>/dev/null || true; done'
+# Unbind the framebuffer console before starting (requires root, runs before the
+# User= drop). vtcon1 is the fbcon driver; vtcon0 is the dummy. Unbinding stops
+# kernel messages (dmesg, undervoltage) painting over an fbdev UI. A board with a
+# DRM card keeps fbcon bound: the DRM backend sets KD_GRAPHICS on its VT, which
+# stops the text, and Ctrl+Alt+Fn needs fbcon to draw the console (#955).
+ExecStartPre=+/bin/sh -c 'for c in /dev/dri/card*; do [ -e "$$c" ] && exit 0; done; for f in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$$f" 2>/dev/null || true; done'
 
 # Use launcher script for splash + main app
 ExecStart=@@INSTALL_DIR@@/bin/helix-launcher.sh
