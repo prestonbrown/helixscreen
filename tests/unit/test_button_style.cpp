@@ -290,3 +290,19 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a dialog's confirm stays solid under a tona
           rgb(theme_manager_get_color("elevated_bg")));
     lv_obj_delete(row);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the navbar e-stop stays solid danger in every button style",
+                 "[ui_button][button_style][estop]") {
+    for (const auto style :
+         {helix::ButtonStyle::Tonal, helix::ButtonStyle::Tinted, helix::ButtonStyle::Outline}) {
+        ScopedButtonStyle scoped(style);
+        auto* estop = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "navbar_estop", nullptr));
+        REQUIRE(estop != nullptr);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        INFO(helix::button_style_keyword(style));
+        CHECK(rgb(lv_obj_get_style_bg_color(estop, LV_PART_MAIN)) ==
+              rgb(theme_manager_get_color("danger")));
+        CHECK(lv_obj_get_style_bg_opa(estop, LV_PART_MAIN) == LV_OPA_COVER);
+        lv_obj_delete(estop);
+    }
+}

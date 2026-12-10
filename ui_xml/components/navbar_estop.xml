@@ -5,10 +5,11 @@
   <!-- The E-stop that sits over the navbar's nav_estop_slot while a
        job holds the machine. It lives on the screen rather than in the navbar so
        it can stay bright and tappable above overlay and modal backdrops, which
-       dim the rest of the navbar (NavigationManager keeps it in place). -->
+       dim the rest of the navbar (NavigationManager keeps it in place). It is
+       solid danger red under every theme button_style. -->
   <view extends="ui_button"
         width="#nav_estop_size" height="#nav_estop_size" ext_click_area="#nav_estop_reach" style_radius="9999"
-        variant="danger" focusable="false" hidden="true">
+        variant="danger" solid="true" focusable="false" hidden="true">
     <bind_flag_if_eq subject="estop_visible" flag="hidden" ref_value="0"/>
     <icon src="alert_octagon" size="sm" variant="text" align="center" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="emergency_stop_clicked"/>
