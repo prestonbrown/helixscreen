@@ -92,11 +92,15 @@ public class HelixActivity extends SDLActivity {
     static final int ORIENTATION_LANDSCAPE = 1;
     static final int ORIENTATION_PORTRAIT = 2;
 
+    /** SharedPreferences file and key that keep the orientation choice across launches. */
+    private static final String DISPLAY_PREFS = "helix_display";
+    private static final String PREF_ORIENTATION = "screen_orientation";
+
     /**
      * The user's screen orientation choice, pushed from the C++
-     * DisplaySettingsManager through {@link #setOrientationPolicy(int)}. Auto until
-     * native code says otherwise. Static so SDL's window-creation request and a
-     * recreated activity both see it.
+     * DisplaySettingsManager through {@link #setOrientationPolicy(int)} and kept in
+     * SharedPreferences: the window is created, and a recreated activity starts,
+     * before native code has read its settings.
      */
     private static volatile int sOrientationPolicy = ORIENTATION_AUTO;
 
@@ -433,6 +437,9 @@ public class HelixActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The saved choice applies from the first frame, before native code starts.
+        sOrientationPolicy = savedOrientationPolicy(this);
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         super.onCreate(savedInstanceState);
         // A dim left by a native exit that skipped its wake must not return on this launch.
         sWindowDim = false;
@@ -459,6 +466,7 @@ public class HelixActivity extends SDLActivity {
         // the desired keep-screen-on state. We are already on the UI thread here.
         applyKeepScreenOn();
         applyWindowDim();
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -537,7 +545,13 @@ public class HelixActivity extends SDLActivity {
      */
     @Override
     public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        sOrientationPolicy = savedOrientationPolicy(this);
         applyOrientationPolicy();
+    }
+
+    private static int savedOrientationPolicy(Context ctx) {
+        return ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .getInt(PREF_ORIENTATION, ORIENTATION_AUTO);
     }
 
     private void applyOrientationPolicy() {
@@ -557,8 +571,12 @@ public class HelixActivity extends SDLActivity {
      */
     public static void setOrientationPolicy(final int policy) {
         sOrientationPolicy = policy;
-        final android.content.Context ctx = SDLActivity.getContext();
+        final Context ctx = SDLActivity.getContext();
         if (!(ctx instanceof HelixActivity)) return;
+        ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(PREF_ORIENTATION, policy)
+                .apply();
         ((HelixActivity) ctx).applyOrientationPolicy();
     }
 
