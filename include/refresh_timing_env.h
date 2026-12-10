@@ -20,7 +20,7 @@
 
 namespace helix {
 
-namespace refresh_timing_detail {
+namespace refresh_timing::detail {
 
 /// Whole milliseconds in [min_ms, max_ms], or 0 when `zero_means_off`. An unset variable reads
 /// as nullopt; a set one that is not a plain decimal number it accepts reads as nullopt with a
@@ -50,17 +50,17 @@ inline bool scope_all_from_env() {
     return false;
 }
 
-} // namespace refresh_timing_detail
+} // namespace refresh_timing::detail
 
 /// Reads HELIX_REFR_PERIOD_MS, HELIX_REFR_PERIOD_SCOPE, HELIX_SCREENSAVER_REFR_PERIOD_MS and
 /// HELIX_LOOP_MIN_SLEEP_MS. A rejected value keeps that field's default.
 inline RefreshTiming refresh_timing_from_env() {
-    using refresh_timing_detail::ms_from_env;
+    using refresh_timing::detail::ms_from_env;
     RefreshTiming t;
     t.refr_period_ms = ms_from_env("HELIX_REFR_PERIOD_MS", RefreshTiming::kMinPeriodMs,
                                    RefreshTiming::kMaxPeriodMs)
                            .value_or(0);
-    t.scope_all = refresh_timing_detail::scope_all_from_env();
+    t.scope_all = refresh_timing::detail::scope_all_from_env();
     t.screensaver_refr_period_ms =
         ms_from_env("HELIX_SCREENSAVER_REFR_PERIOD_MS", RefreshTiming::kMinPeriodMs,
                     RefreshTiming::kMaxPeriodMs, true)

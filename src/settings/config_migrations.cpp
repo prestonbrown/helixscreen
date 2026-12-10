@@ -34,7 +34,7 @@ namespace hfs = helix::fs;
 namespace tio = helix::text_io;
 
 using namespace helix;
-using namespace helix::config_detail;
+using namespace helix::config::detail;
 
 // Test injection seam: allows unit tests to force a platform tier classification
 // without monkey-patching /proc. Production code never sets this.
@@ -1658,7 +1658,7 @@ static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConf
 
 } // namespace
 
-namespace helix::config_detail {
+namespace helix::config::detail {
 
 /// Run all versioned migrations in sequence from current version to kCurrentConfigVersion
 void run_versioned_migrations(json& config, const std::string& config_path) {
@@ -1719,4 +1719,4 @@ int migrated_scroll_throw(int stored, int platform_default) {
     return stored == 25 ? platform_default : stored;
 }
 
-} // namespace helix::config_detail
+} // namespace helix::config::detail

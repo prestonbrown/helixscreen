@@ -216,7 +216,7 @@ inline void spread_1d(std::vector<int>& start, const std::vector<int>& size, int
     }
 }
 
-namespace callout_detail {
+namespace callout::detail {
 
 /// Where a leader from point `a` to chip edge `c` bends: 45 degrees toward the
 /// chip, then straight into it. `horizontal` leaders (side bands) end in a level
@@ -1073,10 +1073,10 @@ inline bool try_row_below(const CalloutLayoutInput& in, CalloutLayout& out) {
     return false;
 }
 
-} // namespace callout_detail
+} // namespace callout::detail
 
 [[nodiscard]] inline CalloutLayout compute_callout_layout(const CalloutLayoutInput& in) {
-    using namespace callout_detail;
+    using namespace callout::detail;
     CalloutLayout out;
     out.image = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
     if (in.single_cell || out.image.w <= 0 || out.image.h < 3 * in.chip_h) {

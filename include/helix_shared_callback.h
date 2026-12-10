@@ -26,7 +26,7 @@ namespace helix {
 
 template <typename Sig> class SharedCallback;
 
-namespace callback_detail {
+namespace callback::detail {
 
 /// Callables with an empty state, which a SharedCallback adopts as its own.
 template <typename T>
@@ -50,9 +50,9 @@ template <typename D> struct SharedBox : SharedBlock {
 /// enclosing member is used.
 template <typename Sig> inline constexpr bool kPlainNewAllowed = false;
 
-} // namespace callback_detail
+} // namespace callback::detail
 
-namespace callback_detail {
+namespace callback::detail {
 
 /// Signature-independent half of SharedCallback. Copy, move and release are
 /// the same bytes for every signature, so they live here out of line: each
@@ -134,10 +134,10 @@ class SharedCallbackBase {
     Destroyer destroy_ = nullptr;
 };
 
-} // namespace callback_detail
+} // namespace callback::detail
 
 template <typename R, typename... Args>
-class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
+class SharedCallback<R(Args...)> : public callback::detail::SharedCallbackBase {
     template <typename F>
     using EnableIfCallable = std::enable_if_t<!std::is_same_v<std::decay_t<F>, SharedCallback> &&
                                               std::is_invocable_r_v<R, std::decay_t<F>&, Args...>>;
@@ -162,7 +162,7 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
     /// are refused the same way. std::make_shared and helix::Callback box one, and
     /// containers and std::optional hold one in place.
     static void* operator new(std::size_t size) {
-        static_assert(callback_detail::kPlainNewAllowed<R(Args...)>,
+        static_assert(callback::detail::kPlainNewAllowed<R(Args...)>,
                       "a SharedCallback is never allocated with a plain new, which is how "
                       "std::function, std::any and std::make_unique store one. For a "
                       "std::function pass a lambda that tests the SharedCallback before "
@@ -179,16 +179,17 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
 
     template <typename F, typename = EnableIfCallable<F>> SharedCallback(F&& f) {
         using D = std::decay_t<F>;
-        if constexpr (callback_detail::IsNullableForShared<D>::value) {
+        if constexpr (callback::detail::IsNullableForShared<D>::value) {
             if (!f) {
                 return;
             }
         }
-        if constexpr (callback_detail::kTrivialInline<D>) {
+        if constexpr (callback::detail::kTrivialInline<D>) {
             ::new (static_cast<void*>(storage_)) D(std::forward<F>(f));
             set_invoker(&invoke_inline<D>);
         } else {
-            callback_detail::SharedBlock* b = new callback_detail::SharedBox<D>(std::forward<F>(f));
+            callback::detail::SharedBlock* b =
+                new callback::detail::SharedBox<D>(std::forward<F>(f));
             std::memcpy(storage_, &b, sizeof(b));
             set_invoker(&invoke_shared<D>);
             destroy_ = &destroy_shared<D>;
@@ -226,7 +227,7 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
     /// Like std::function, a const call may run a `mutable` callable.
     R operator()(Args... args) const {
         if (invoke_ == nullptr) {
-            callback_detail::call_empty();
+            callback::detail::call_empty();
         }
         return reinterpret_cast<Invoker>(invoke_)(storage_, std::forward<Args>(args)...);
     }
@@ -241,14 +242,14 @@ class SharedCallback<R(Args...)> : public callback_detail::SharedCallbackBase {
     }
 
     template <typename D> static R invoke_shared(void* storage, Args&&... args) {
-        callback_detail::SharedBlock* b;
+        callback::detail::SharedBlock* b;
         std::memcpy(&b, storage, sizeof(b));
-        return std::invoke(static_cast<callback_detail::SharedBox<D>*>(b)->value,
+        return std::invoke(static_cast<callback::detail::SharedBox<D>*>(b)->value,
                            std::forward<Args>(args)...);
     }
 
-    template <typename D> static void destroy_shared(callback_detail::SharedBlock* block) {
-        delete static_cast<callback_detail::SharedBox<D>*>(block);
+    template <typename D> static void destroy_shared(callback::detail::SharedBlock* block) {
+        delete static_cast<callback::detail::SharedBox<D>*>(block);
     }
 };
 

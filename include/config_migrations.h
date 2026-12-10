@@ -10,7 +10,7 @@
 
 /// Shared between config.cpp and config_migrations.cpp only. Everything else
 /// reaches config through Config.
-namespace helix::config_detail {
+namespace helix::config::detail {
 
 using json = nlohmann::json;
 
@@ -36,4 +36,4 @@ int migrated_scroll_throw(int stored, int platform_default);
 /// stamp it. @p config_path locates sidecar files a migration folds in.
 void run_versioned_migrations(json& config, const std::string& config_path);
 
-} // namespace helix::config_detail
+} // namespace helix::config::detail
