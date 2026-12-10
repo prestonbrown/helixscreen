@@ -453,6 +453,7 @@ src/core/timezone_env.cpp
 src/content/featured_tip.cpp
 src/content/tips_manager.cpp
 src/printer/tools_used_cache.cpp
+src/core/compact_translation_pack.cpp
 src/core/translation_loader.cpp
 src/update/update_checker_subjects.cpp
 src/settings/wizard_step_logic.cpp
