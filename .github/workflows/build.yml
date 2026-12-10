@@ -307,10 +307,10 @@ jobs:
           build/bin/helix-tests
         retention-days: 7
 
-  # The unit suite is CPU-bound and a runner has 4 cores, so the 16-shard
-  # layout runs as 4 legs of 4 shards, one per core: 8 on one runner kept every
-  # core busy to the end. The layout is land-gate's CI_SHARDS, because which
-  # tests share a process decides what a use-after-free corrupts.
+  # The unit suite is CPU-bound: 8 shards on one 4-core runner kept every core
+  # busy to the end, so each leg runs half of the same 8-shard layout, one shard
+  # per core. The layout stays 8 because which tests share a process decides
+  # what a use-after-free corrupts, and land-gate's CI_SHARDS reproduces it.
   test-ubuntu:
     name: Test (Ubuntu 22.04, leg ${{ matrix.leg }})
     runs-on: ubuntu-22.04
@@ -319,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [0, 1, 2, 3]
+        leg: [0, 1]
 
     steps:
     - name: Checkout repository
@@ -369,8 +369,8 @@ jobs:
     - name: Run unit tests
       timeout-minutes: 10
       run: |
-        NPROCS=16
-        LEGS=4
+        NPROCS=8
+        LEGS=2
         # The shards split by measured case time (scripts/shard_plan.py), the
         # plan land-gate's CI_SHARDS sweep runs when it runs every case (a FULL
         # plan), so each case shares a process with the same neighbours there

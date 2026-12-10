@@ -138,8 +138,7 @@ in declaration order splits by measured time: `scripts/shard_plan.py` places who
 `tests/shard_weights.tsv`, and checks through the binary that the shards hold every selected
 case once. Catch2's own `--shard-count` splits by case count, and the sweep's wall time is then
 its heaviest run of files. CI's unit legs run the plan land-gate's full `CI_SHARDS` sweep
-runs: 16 shards, as four legs of four on 4-core runners, one shard per core. A selected gate
-sweep plans only the cases it selected.
+runs; a selected gate sweep plans only the cases it selected.
 
 ```bash
 # What make unit-sweep does internally:

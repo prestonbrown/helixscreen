@@ -109,7 +109,7 @@ row() { # <status> <step>: the table row for step has that status
     change src/ui/tour/tour_steps.cpp
     run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1 TEST_SELECT_CHANGED=src/ui/tour/tour_steps.cpp" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1 TEST_SELECT_CHANGED=src/ui/tour/tour_steps.cpp" "$CALLS"
     grep -qx "make test-slow SHARD_CRASH_FAILS=1 TEST_SELECT_CHANGED=src/ui/tour/tour_steps.cpp" "$CALLS"
     grep -q "^make test-python PYTHON_TESTS=tests/python/test_cpp_escape_decoding.py " "$CALLS"
     grep -q "^make test-ui-ci UI_TESTS=tests/ui/test_detection_sources_boot.py " "$CALLS"
@@ -124,7 +124,7 @@ row() { # <status> <step>: the table row for step has that status
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
     local c=src/ui/tour/tour_steps.cpp,tests/unit/test_first_run_tour.cpp
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT=$c GATE_SLOW_SELECT=$c GATE_UNIT_SLOW_MARK==== land-gate slow tier ===" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT=$c GATE_SLOW_SELECT=$c GATE_UNIT_SLOW_MARK==== land-gate slow tier ===" "$CALLS"
 }
 
 @test "a change no C++ test can reach skips the sweep and the slow tier" {
@@ -141,7 +141,7 @@ row() { # <status> <step>: the table row for step has that status
     change docs/devel/BUILD_SYSTEM.md
     HELIX_GATE_FULL=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     grep -qx "make test-slow SHARD_CRASH_FAILS=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
     grep -qx "qc-only: all" "$CALLS"
@@ -152,7 +152,7 @@ row() { # <status> <step>: the table row for step has that status
     change mk/tests.mk src/ui/tour/tour_steps.cpp
     run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     contains "mk/tests.mk changed (build system or submodule)" "$output"
 }
 
@@ -191,7 +191,7 @@ row() { # <status> <step>: the table row for step has that status
     GATE_SELECT=false run "$GATE"
     [ "$status" -eq 0 ]
     contains "→ no plan" "$output"
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
 }
 

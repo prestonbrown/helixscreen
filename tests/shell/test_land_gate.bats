@@ -138,7 +138,7 @@ row() { # <status> <step>: the table row for step has that status
     run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "unit-sweep" "$CALLS")" -eq 1 ]
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     : >"$CALLS"
     CI_SHARDS=12 run "$GATE"
     grep -qx "make unit-sweep NPROCS=12 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
@@ -147,10 +147,10 @@ row() { # <status> <step>: the table row for step has that status
 @test "a CI-layout shard gets CI's step budget, not the sweep's 300s, and CI_SHARD_TIMEOUT changes it" {
     [ "$(sed -n '/name: Run unit tests/,/run:/s/.*timeout-minutes: *//p' "$REPO_ROOT/.github/workflows/build.yml")" = 10 ]
     TEST_HOST=1 run "$GATE"
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     : >"$CALLS"
     CI_SHARD_TIMEOUT=900 run "$GATE"
-    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=900 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=900 SHARD_CRASH_FAILS=1" "$CALLS"
     refute_grep "make unit-sweep SHARD_TIMEOUT" "$CALLS"
 }
 
@@ -181,7 +181,7 @@ row() { # <status> <step>: the table row for step has that status
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "^host-run " "$CALLS")" -eq 1 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "^make test-slow" "$CALLS"
     refute_grep "^host-run exec" "$CALLS"
     row PASS ci-shards
@@ -424,7 +424,7 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "^host-run gate-unit" "$CALLS")" -eq 1 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "make unit-sweep" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
@@ -462,7 +462,7 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     chmod +x "$BATS_TEST_TMPDIR/mkfrag/scripts/land-gate.sh"
     run run_fragment '^CI_SHARDS [?]=' land-gate land-gate
     [ "$status" -eq 0 ]
-    contains "stub gate CI_SHARDS=16 TEST_HOST=" "$output"
+    contains "stub gate CI_SHARDS=8 TEST_HOST=" "$output"
     run run_fragment '^CI_SHARDS [?]=' land-gate land-gate CI_SHARDS=12 TEST_HOST=1
     contains "stub gate CI_SHARDS=12 TEST_HOST=1" "$output"
 }
@@ -1065,7 +1065,7 @@ teardown() {
     mock_command_script uname 'echo Darwin'
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
 }
 
 @test "bats starts beside the app build; only the half that drives the binary waits for it" {

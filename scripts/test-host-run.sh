@@ -13,7 +13,7 @@
 #   scripts/test-host-run.sh exec -- bash ./x.sh          # any command in the synced mirror
 #   scripts/test-host-run.sh exec --build -- ./build/bin/helix-tests --list-tags  # after make test
 #   scripts/test-host-run.sh sweep                       # make unit-sweep, sharded
-#   scripts/test-host-run.sh gate-unit GATE_CI_NPROCS=16   # land-gate's C++ lane: make gate-unit
+#   scripts/test-host-run.sh gate-unit GATE_CI_NPROCS=8   # land-gate's C++ lane: make gate-unit
 #   scripts/test-host-run.sh asan-app help-qr --repeat 50  # the APP under ASAN
 #   scripts/test-host-run.sh tsan-app help-qr --repeat 50  # the APP under TSan
 #   scripts/test-host-run.sh plugin-host --layouts plain   # HelixPrint plugin matrix

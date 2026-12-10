@@ -16,7 +16,7 @@ make t F='[tag]'               # build, then run ONE tag or case (the inner loop
 make test                      # build tests only (does NOT run them)
 make unit-sweep                # build AND run the C++ unit suite, sharded (~50s)
 make full-test-run             # unit-sweep + bats shell suite (~2m) - the completion gate
-make land-gate                 # C++ in CI's 16-shard layout + bats + tests/ui + freshness - before landing
+make land-gate                 # C++ in CI's 8-shard layout + bats + tests/ui + freshness - before landing
 ./build/bin/helix-tests "[tag]"  # one tag with NO dependency scan, 0.05-0.6s
 ```
 
@@ -170,7 +170,7 @@ Key the choice on the question you actually have, not on a phase of work:
 | Does any test even reach this code? | `make cov-diff` | minutes |
 | Do my changed lines have detection? | `make mutate-diff MUTATE_ARGS="--base <origin/main before the series>"`, **once, when the series of work is done** | per hunk: one rebuild + that file's tests |
 | Did I break something elsewhere in C++? | `make unit-sweep` | ~50s idle, minutes loaded |
-| Will CI's unit job pass? | `make unit-sweep NPROCS=16`: CI runs 16 shards, four apiece across four 4-core runners, so tests share a process with different neighbours than the local 96 | ~60s |
+| Will CI's unit job pass? | `make unit-sweep NPROCS=8`: CI runs 8 shards, split four apiece across two 4-core runners, so tests share a process with different neighbours than the local 96 | ~100s |
 | Am I finished - did I break anything, anywhere? | `make full-test-run` | ~2m, **once, at the end** |
 | **May this land on main?** - will CI go green on it | `make land-gate`: THE pre-landing gate (below) | prints its measured ETA at start, **once per landing** |
 | What does any of this actually cost? | `make dev-timing` | 5s, measured medians |
@@ -185,7 +185,7 @@ every way of naming what you want. With no `F` it refuses rather than running ev
 shortest target name is the one people type, so it must not start a full run.
 
 `make land-gate` is the gate a batch landing runs on the combined result. It runs what the
-change can reach: the C++ cases whose dependency files reach a changed file, in CI's 16-shard
+change can reach: the C++ cases whose dependency files reach a changed file, in CI's 8-shard
 layout, the bats, python and plugin steps whose inputs changed, the `tests/ui` files whose
 screens the change reaches (a new ui test with screens of its own adds a `UI_TRIGGERS` row
 in `scripts/gate_select.py`), and the quality
