@@ -255,6 +255,14 @@ class DisplayManager : public helix::ICalibrationSink {
     void wake_display();
 
     /**
+     * @brief Act on Ctrl+Alt+Fn VT switch signals (#955). Main loop, every pass.
+     *
+     * A switch away wakes the panel for the console and keeps it awake until the
+     * screen comes back. A no-op on backends without VT switching.
+     */
+    void service_vt_switch();
+
+    /**
      * @brief Force display ON at startup, at the saved brightness
      *
      * Clears any sleep or dim state a previous instance left behind and applies

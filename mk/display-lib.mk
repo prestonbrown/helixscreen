@@ -26,6 +26,8 @@ else
     DISPLAY_API_SRCS += src/platform/display/display_backend_drm.cpp
     DISPLAY_API_SRCS += src/platform/display/gpu_libs.cpp
     DISPLAY_API_SRCS += src/platform/display/drm_rotation_strategy.cpp
+    DISPLAY_API_SRCS += src/platform/display/vt_switch_controller.cpp
+    DISPLAY_API_SRCS += src/platform/display/vt_terminal.cpp
     DISPLAY_API_SRCS += src/platform/input/input_device_scanner.cpp
     DISPLAY_API_SRCS += src/platform/input/touch_calibration_wrapper.cpp
     ifeq ($(ENABLE_SDL),yes)

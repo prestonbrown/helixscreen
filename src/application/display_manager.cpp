@@ -42,6 +42,7 @@
 #include "lvgl/src/misc/cache/instance/lv_image_header_cache.h" // not in the lvgl.h umbrella
 #include "lvgl/src/misc/lv_timer_private.h" // lv_timer_t::period; LVGL has no period getter
 #include "lvgl_log_handler.h"
+#include "main_loop_wake.h"
 #include "printer_state.h"
 #include "refresh_period_hold.h"
 #include "refresh_timing_env.h"
@@ -486,6 +487,11 @@ bool DisplayManager::init(const Config& config) {
     m_initialized = true;
     set_active_instance(this);
 
+    // Ctrl+Alt+Fn hands the screen to the console and back (#955). The wake pipe is
+    // made here because the signal handler that writes it must not construct it.
+    (void)helix::main_loop_wake::fd();
+    m_backend->enable_vt_switching(&helix::main_loop_wake::notify);
+
     // Install framebuffer color transform hook AFTER the backend's flush_cb
     // is set, so the splash-suspend path captures our wrapper (#803).
     install_color_transform_hook();
@@ -785,6 +791,21 @@ void DisplayManager::finish_input_setup(int scroll_throw, int scroll_limit) {
             m_input_wait.end();
         }
     });
+}
+
+void DisplayManager::service_vt_switch() {
+    if (!m_backend) {
+        return;
+    }
+    if (m_backend->service_vt_switch() == helix::VtTransition::Released) {
+        // The console needs a lit panel.
+        wake_display();
+    }
+    if (!m_backend->owns_screen()) {
+        // No input reaches LVGL while the console has the screen, and the idle clock
+        // must not dim or sleep the panel under it.
+        lv_display_trigger_activity(m_display);
+    }
 }
 
 void DisplayManager::create_keyboard_input() {

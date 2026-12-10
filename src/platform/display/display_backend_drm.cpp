@@ -16,6 +16,7 @@
 #include "gpu_libs.h"
 #include "helix_display_telemetry.h"
 #include "input_device_scanner.h"
+#include "lvgl/src/indev/lv_indev_private.h"
 #include "refresh_timing_env.h"
 #include "render_scale.h"
 #include "touch_calibration.h"
@@ -270,6 +271,11 @@ DisplayBackendDRM::~DisplayBackendDRM() {
     // whose read callback is the wrapper itself.
     pointer_frames_.restore_all();
     helix::uninstall_calibration_wrapper(pointer_, calibration_context_);
+    if (vt_switch_) {
+        // Lets a switch the kernel is waiting on go ahead, then returns the VT to
+        // VT_AUTO. Touches only the terminal: LVGL may already be past saving.
+        vt_switch_->shutdown(helix::VtTerminal::take_pending().release);
+    }
     restore_console();
 }
 
@@ -598,8 +604,9 @@ lv_indev_t* DisplayBackendDRM::create_input_pointer() {
 
 lv_indev_t* DisplayBackendDRM::reopen_input_pointer() {
     if (pointer_ == nullptr) {
-        // The calibration wrapper went with the deleted device.
+        // The calibration wrapper went with the deleted device, and so did its driver read.
         calibration_wrapper_installed_ = false;
+        pointer_read_ = {};
         open_touch_device(true);
         if (pointer_ == nullptr) {
             return nullptr;
@@ -649,6 +656,8 @@ lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
         }
     }
 
+    note_driver_read(pointer_read_, pointer_);
+    note_driver_read(mouse_read_, mouse_);
     return pointer_;
 }
 
@@ -1200,6 +1209,12 @@ void DisplayBackendDRM::open_mouse_device() {
 }
 
 lv_indev_t* DisplayBackendDRM::create_input_keyboard() {
+    keyboard_ = open_keyboard_device();
+    note_driver_read(keyboard_read_, keyboard_);
+    return keyboard_;
+}
+
+lv_indev_t* DisplayBackendDRM::open_keyboard_device() {
     // Priority 1: Environment variable override
     const char* env_device = std::getenv("HELIX_KEYBOARD_DEVICE");
     if (env_device && env_device[0] != '\0') {
@@ -1403,6 +1418,10 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
 bool DisplayBackendDRM::set_connector_dpms(bool on) {
     if (!display_) {
         spdlog::debug("[DRM Backend] DPMS: no display");
+        return false;
+    }
+    if (!owns_screen()) {
+        spdlog::debug("[DRM Backend] DPMS: another VT owns the screen");
         return false;
     }
 
@@ -1666,6 +1685,162 @@ void DisplayBackendDRM::clear_calibration() {
     calibration_ = helix::TouchCalibration{};
     calibration_context_.calibration = calibration_;
     spdlog::info("[DRM Backend] Stored calibration cleared — device is uncalibrated");
+}
+
+// VT switching (#955)
+
+class DisplayBackendDRM::VtOps final : public helix::VtSwitchOps {
+  public:
+    VtOps(DisplayBackendDRM& backend, helix::VtTerminal& terminal, void (*wake)() noexcept)
+        : backend_(backend), terminal_(terminal), wake_(wake) {}
+
+    bool enter_process_mode() override {
+        return terminal_.enter_process_mode(wake_);
+    }
+    void restore_auto_mode() override {
+        terminal_.restore_auto_mode();
+    }
+    void allow_release() override {
+        terminal_.allow_release();
+    }
+    void ack_acquire() override {
+        terminal_.ack_acquire();
+    }
+    void suspend_display() override {
+        backend_.suspend_for_vt_switch();
+    }
+    bool drop_master() override {
+        return backend_.drop_drm_master();
+    }
+    bool set_master() override {
+        return backend_.set_drm_master();
+    }
+    void resume_display() override {
+        backend_.resume_after_vt_switch();
+    }
+
+  private:
+    DisplayBackendDRM& backend_;
+    helix::VtTerminal& terminal_;
+    void (*wake_)() noexcept;
+};
+
+namespace {
+
+constexpr int kMaxDrainReads = 512;
+
+bool indev_is_live(const lv_indev_t* indev) {
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        if (i == indev) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
+    if (vt_switch_ || display_ == nullptr) {
+        return;
+    }
+#if LV_LINUX_DRM_USE_EGL
+    (void)wake;
+    spdlog::info("[VtSwitch] Not available on the EGL path; Ctrl+Alt+Fn stays off");
+#else
+    auto terminal = std::make_unique<helix::VtTerminal>();
+    if (!terminal->open()) {
+        return;
+    }
+    vt_terminal_ = std::move(terminal);
+    vt_ops_ = std::make_unique<VtOps>(*this, *vt_terminal_, wake);
+    vt_switch_ = std::make_unique<helix::VtSwitchController>(*vt_ops_);
+    vt_switch_->start();
+#endif
+}
+
+helix::VtTransition DisplayBackendDRM::service_vt_switch() {
+    if (!vt_switch_) {
+        return helix::VtTransition::None;
+    }
+    const helix::VtTerminal::Pending pending = helix::VtTerminal::take_pending();
+    return vt_switch_->service(pending.release, pending.acquire);
+}
+
+void DisplayBackendDRM::note_driver_read(DriverRead& slot, lv_indev_t* indev) {
+    // A device already noted keeps its first callback: by now a wrapper may sit on top.
+    if (indev == nullptr || slot.indev == indev) {
+        return;
+    }
+    slot.indev = indev;
+    slot.read = lv_indev_get_read_cb(indev);
+}
+
+void DisplayBackendDRM::drain_driver_read(const DriverRead& slot, const lv_indev_t* current) {
+    if (slot.indev == nullptr || slot.read == nullptr || slot.indev != current ||
+        !indev_is_live(slot.indev)) {
+        return;
+    }
+    // evdev empties its fd in one read; libinput hands back one queued event per read.
+    for (int i = 0; i < kMaxDrainReads; ++i) {
+        lv_indev_data_t data{};
+        slot.read(slot.indev, &data);
+        if (!data.continue_reading) {
+            break;
+        }
+    }
+}
+
+void DisplayBackendDRM::suspend_for_vt_switch() {
+    // Draw what is already invalid while master is still ours, then take no more.
+    lv_display_enable_invalidation(display_, false);
+    lv_refr_now(display_);
+#if !LV_LINUX_DRM_USE_EGL
+    lv_linux_drm_wait_flip(display_);
+#endif
+    // Key presses on the console reach these devices too; they must not reach the UI.
+    vt_disabled_indevs_.clear();
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        if (lv_indev_get_display(i) == display_ && i->enabled != 0) {
+            lv_indev_reset(i, nullptr);
+            lv_indev_enable(i, false);
+            vt_disabled_indevs_.push_back(i);
+        }
+    }
+}
+
+void DisplayBackendDRM::resume_after_vt_switch() {
+#if !LV_LINUX_DRM_USE_EGL
+    lv_linux_drm_request_modeset(display_);
+#endif
+    drain_driver_read(pointer_read_, pointer_);
+    drain_driver_read(mouse_read_, mouse_);
+    drain_driver_read(keyboard_read_, keyboard_);
+    for (lv_indev_t* i : vt_disabled_indevs_) {
+        if (indev_is_live(i)) {
+            lv_indev_reset(i, nullptr);
+            lv_indev_enable(i, true);
+        }
+    }
+    vt_disabled_indevs_.clear();
+
+    lv_display_enable_invalidation(display_, true);
+    lv_obj_invalidate(lv_display_get_screen_active(display_));
+    request_full_upload();
+}
+
+bool DisplayBackendDRM::drop_drm_master() {
+    const int fd = lv_linux_drm_get_fd(display_);
+    if (fd < 0 || drmDropMaster(fd) != 0) {
+        spdlog::warn("[VtSwitch] drmDropMaster failed: {}", strerror(errno));
+        return false;
+    }
+    return true;
+}
+
+bool DisplayBackendDRM::set_drm_master() {
+    const int fd = lv_linux_drm_get_fd(display_);
+    return fd >= 0 && drmSetMaster(fd) == 0;
 }
 
 #if LV_LINUX_DRM_USE_EGL
