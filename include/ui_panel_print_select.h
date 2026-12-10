@@ -130,7 +130,7 @@ inline constexpr int kCardWidthTarget = 170;
  */
 namespace helix {
 int choose_card_columns(int container_width, int card_gap, double ui_scale = 1.0);
-}
+} // namespace helix
 
 /**
  * @brief Card width for a given column count, matching choose_card_columns().
@@ -1163,6 +1163,7 @@ class PrintSelectPanel : public PanelBase {
      */
     void ensure_detail_view_model();
 
+    /// Builds the detail view overlay's widget tree, on first open only.
     void create_detail_view();
     void create_print_controller();
 

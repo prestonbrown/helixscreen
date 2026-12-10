@@ -751,6 +751,7 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void forget_cached_widgets();
 
+    /// Take the delete hook off delete_hook_root_, if that widget is still alive.
     void uninstall_root_delete_hook();
 
     /// The root on_root_deleted() is installed on. Cleared only by the hook firing
@@ -1145,6 +1146,7 @@ class PrintSelectDetailView : public OverlayBase {
      */
     /// @p layer_index_sidecar: the plugin's layer index for the file, or empty.
     void begin_viewer_load(const std::string& path, std::string layer_index_sidecar = {});
+    /// Clear every viewer callback that carries `this`, so none outlives the view.
     void disarm_viewer_callbacks();
 
     /**

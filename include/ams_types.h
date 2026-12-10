@@ -508,8 +508,9 @@ inline const char* ams_action_to_string(AmsAction action) {
  * "ToolSwap", "TOOL_SWAP" and "tool-swap" all collapse to "toolswap".
  *
  * Firmware state vocabularies get reworded without notice (AFC spells its
- * TOOL_SWAP state "Tool swap" or "ToolSwap" by version). Comparing normalized
- * tokens makes a rename a non-event instead of a silent fall-through to IDLE.
+ * TOOL_SWAP state "Tool swap" before v1.2.0 and "ToolSwap" since). Comparing
+ * normalized tokens makes a rename a non-event instead of a silent
+ * fall-through to IDLE.
  */
 inline std::string ams_normalize_state_token(std::string_view s) {
     std::string out;
@@ -567,8 +568,8 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
         {"exitingext", AmsAction::UNLOADING},
         {"ejecting", AmsAction::UNLOADING},
         {"selecting", AmsAction::SELECTING},
-        // AFC toolchanger states (#768). Older AFC spells it "Tool swap"; both
-        // normalize to "toolswap".
+        // AFC toolchanger states (#768). AFC before v1.2.0 spells it
+        // "Tool swap"; both normalize to "toolswap".
         {"toolswap", AmsAction::SELECTING},
         {"tooldock", AmsAction::SELECTING},
         {"toolpickup", AmsAction::SELECTING},
