@@ -444,7 +444,9 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 - **One field per style.** Every shape is a signed distance (`eye_shape_distance`), symmetric left
   to right, so one per-pixel field, in eighths of a px, serves both eyes; it is built at each swap
   into a buffer `init()` sized for the largest style. Sclera, iris and pupil clipping, the lids and
-  the outline all read it through `APainter::field()`.
+  the outline all read it through `APainter::field_in_runs()`, which visits only the runs of each
+  row the shape or its outline can cover; a pass clipped to the shape works out its own distance
+  only where the field says the pixel is inside.
 - **Gaze.** A queue of moves: a saccade (30 to 110 ms, eased out) to a point and a hold with a
   microsaccade or two; a rest near the middle; a slow side-eye with a squint; a double-take with
   surprise; a sweep around a circle; and, rarely, a cross-eyed beat. Both eyes look the same way.
@@ -458,7 +460,7 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   one in five a double blink. Both lids close in 150 ms on a crease 40% of the way from the middle to the bottom.
 - **Expressions.** Every 3 to 8 s the lids and brows ease into a squint, surprise, anger, worry,
   sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
-- **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
+- **Swaps.** The first blink group 20 to 40 s after the last swap (`kEyesSwapMinMs`,
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
   for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
   paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
@@ -473,10 +475,15 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   the scene back under text that changes in place. The still rung redraws only the clock and
   blinks.
 - **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
-  changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
-  lids or brows move, the iris while a spiral turns, and the pair when it moves; a hold repaints
-  nothing but a teary eye's wobbling lid. The field is the only allocation, one byte a pixel over the largest style's eye, the
-  same at every rung: 65 KB at 800x480, 165 KB at 1280x720.
+  changes only what is drawn. A frame repaints the iris while the gaze moves or a spiral turns,
+  the rows a lid sweeps between its old line and its new one, a brow or a tear where it moved, and
+  nothing of a glyph's lids; a hold repaints nothing but a teary eye's wobbling lid. A drifting
+  pair moves its drawn pixels by the step and fills what it left with the background (on a
+  16 bpp frame only for steps of whole 4 px dither tiles, so in practice it repaints there); a
+  swap repaints both eyes. The lid lines are worked out once per column of the eye, not at every
+  pixel. The allocations, sized at `init()` for the largest style and the same at every rung, are
+  the field (one byte a pixel), its row runs and the lid columns: 74 KB at 800x480, 177 KB at
+  1280x720.
 
 ## Flip clock
 

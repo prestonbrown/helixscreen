@@ -226,6 +226,21 @@ TEST_CASE("fast_log2 stays within 2e-5 of std::log2 and is exact at powers of tw
     }
 }
 
+TEST_CASE("fast_atan2 stays within 2e-5 of std::atan2 all the way round",
+          "[screensaver][pixel_writer]") {
+    float worst = 0.0f;
+    for (int i = 0; i < 3600; i++) {
+        const float a = static_cast<float>(i) * 0.1f * helix::ui::kSaverPi / 180.0f;
+        for (const float rad : {0.01f, 1.0f, 300.0f}) {
+            const float x = rad * std::cos(a);
+            const float y = rad * std::sin(a);
+            worst = std::max(worst, std::fabs(helix::ui::fast_atan2(y, x) - std::atan2(y, x)));
+        }
+    }
+    CHECK(worst < 2.0e-5f);
+    CHECK(helix::ui::fast_atan2(0.0f, 0.0f) == 0.0f);
+}
+
 TEST_CASE("PixelWriter max blending brightens each channel and leaves a dimmer colour alone",
           "[screensaver][pixel_writer]") {
     SECTION("XRGB8888") {

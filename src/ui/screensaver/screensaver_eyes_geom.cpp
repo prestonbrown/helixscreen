@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "screensaver_eyes_internal.h"
+#include "screensaver_fast_math.h"
 #include "screensaver_pixel_writer.h"
 
 namespace helix::ui {
@@ -69,10 +70,10 @@ float heart_distance(float x, float y, float rad) {
 float spiral_distance(float x, float y, float rad, float turn) {
     const float gap = rad / 2.3f;
     const float rho = len2(x, y);
-    float phi = std::atan2(y, x) - turn;
-    phi -= std::floor(phi / 6.28318530718f) * 6.28318530718f;
+    float phi = fast_atan2(y, x) - turn;
+    phi -= saver_floor(phi / 6.28318530718f) * 6.28318530718f;
     const float u = rho / gap - phi / 6.28318530718f;
-    const float frac = u - std::floor(u);
+    const float frac = u - saver_floor(u);
     const float line = std::min(frac, 1.0f - frac) * gap - 0.17f * gap;
     return std::max(line, rho - rad);
 }

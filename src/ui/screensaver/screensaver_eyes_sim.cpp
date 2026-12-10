@@ -3,6 +3,9 @@
 #include "screensaver_eyes_internal.h"
 #include "screensaver_pixel_writer.h"
 
+#include <cstdlib>
+#include <cstring>
+
 namespace helix::ui {
 
 using screensaver::random_below;
@@ -23,14 +26,20 @@ void EyesSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
 
     // One field holds every style's shape, so a swap allocates nothing.
     size_t most = 0;
+    size_t widest = 0;
+    size_t tallest = 0;
     for (const EyesStyle& s : kEyesStyles) {
         const float r = eyes_scale(s, w_, h_);
         const float ow = eyes_outline_px(r);
         const auto fw = static_cast<size_t>(std::ceil(s.rx * r + ow * 0.5f + 2.0f));
         const auto fh = static_cast<size_t>(std::ceil(s.ry * r + ow * 0.5f + 2.0f));
         most = std::max(most, 4 * fw * fh);
+        widest = std::max(widest, 2 * fw);
+        tallest = std::max(tallest, 2 * fh);
     }
     field_.reserve(most);
+    field_rows_.reserve(tallest);
+    lid_cols_.reserve(widest);
 
     corner_ = static_cast<EyesCorner>(random_below(rng, static_cast<int>(kEyesCornerCount)));
     apply_style(eyes_next_style(rng, kEyesStyleCount, mood_));
@@ -133,6 +142,39 @@ void EyesSim::build_field() {
                 static_cast<int8_t>(std::clamp(std::lround(d), -127L, 127L));
         }
     }
+
+    // Past these distances the outline's antialiased edge, and so everything clipped to the
+    // shape, has no coverage: outside the reach, and inside the hollow.
+    const float reach = eyes_outline_px(r_) * 0.5f + 0.5f;
+    field_rows_.assign(static_cast<size_t>(fh2), FieldRow{});
+    for (int32_t j = 0; j < fh2; j++) {
+        const int8_t* row = &field_[static_cast<size_t>(j) * static_cast<size_t>(fw2)];
+        const auto at = [&](int32_t i) { return static_cast<float>(row[i]) / kFieldUnit; };
+        FieldRow& fr = field_rows_[static_cast<size_t>(j)];
+        for (int32_t i = 0; i < fw2; i++) {
+            if (at(i) < reach) {
+                fr.out_lo = fr.out_hi < fr.out_lo ? i : fr.out_lo;
+                fr.out_hi = i;
+            }
+        }
+        int32_t lo = 0;
+        while (lo < fw2 && at(lo) > -reach) {
+            lo++;
+        }
+        int32_t hi = fw2 - 1;
+        while (hi >= lo && at(hi) > -reach) {
+            hi--;
+        }
+        // The hollow is one run only where every pixel of it is that deep inside.
+        bool solid = lo <= hi;
+        for (int32_t i = lo; solid && i <= hi; i++) {
+            solid = at(i) <= -reach;
+        }
+        if (solid) {
+            fr.in_lo = lo;
+            fr.in_hi = hi;
+        }
+    }
 }
 
 void EyesSim::place_pair(std::minstd_rand& rng) {
@@ -151,7 +193,8 @@ void EyesSim::request_level(size_t level) {
 }
 
 size_t EyesSim::heap_bytes() const {
-    return field_.capacity() * sizeof(int8_t);
+    return field_.capacity() * sizeof(int8_t) + field_rows_.capacity() * sizeof(FieldRow) +
+           lid_cols_.capacity() * sizeof(LidColumn);
 }
 
 void EyesSim::clear() {
@@ -365,9 +408,21 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
     advance(dt_ms, rng);
 
     const Drawn now = drawn_now();
+    // Pixels the pair moved by shifting what was drawn: reported, not repainted.
+    DirtyRect shifted;
+    const auto look_changes = [&](const Drawn& was) {
+        for (size_t e = 0; e < 2; e++) {
+            add_look_dirty(was, now, e, dirty);
+        }
+        join_overlapping(dirty);
+    };
     if (full_) {
         full_ = false;
         dirty.push_back(DirtyRect::whole(w_, h_));
+    } else if (now.style == drawn_.style && (now.px != drawn_.px || now.py != drawn_.py) &&
+               shift_pair(frame, now, shifted)) {
+        // The drifting pair moves its pixels; only what changed in its look is drawn again.
+        look_changes(moved_by(drawn_, now.px - drawn_.px, now.py - drawn_.py));
     } else if (now.style != drawn_.style || now.px != drawn_.px || now.py != drawn_.py) {
         for (size_t e = 0; e < 2; e++) {
             dirty.push_back(drawn_.eye_box[e]);
@@ -378,20 +433,7 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
             dirty.push_back(now.clock);
         }
     } else {
-        for (size_t e = 0; e < 2; e++) {
-            const EyeLook& a = drawn_.eyes[e];
-            const EyeLook& b = now.eyes[e];
-            if (!(a.pose == b.pose) || a.blink != b.blink) {
-                dirty.push_back(now.eye_box[e]);
-            } else if (!(a.tear == b.tear)) {
-                dirty.push_back(drawn_.eye_box[e]);
-            } else if (a.pupil.x != b.pupil.x || a.pupil.y != b.pupil.y ||
-                       now.pupil_ms != drawn_.pupil_ms) {
-                DirtyRect box = drawn_.iris_box[e];
-                box.add(now.iris_box[e]);
-                dirty.push_back(box);
-            }
-        }
+        look_changes(drawn_);
     }
     dirty.erase(
         std::remove_if(dirty.begin(), dirty.end(), [](const DirtyRect& r) { return r.empty(); }),
@@ -401,10 +443,99 @@ void EyesSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
         box = box.clipped(w_, h_);
         paint(frame, box, now);
     }
+    if (!shifted.empty()) {
+        dirty.push_back(shifted);
+        join_overlapping(dirty);
+    }
     dirty.erase(
         std::remove_if(dirty.begin(), dirty.end(), [](const DirtyRect& r) { return r.empty(); }),
         dirty.end());
     drawn_ = now;
+}
+
+EyesSim::Drawn EyesSim::moved_by(const Drawn& d, int32_t dx, int32_t dy) {
+    const auto move = [dx, dy](DirtyRect r) {
+        return r.empty() ? r : DirtyRect{r.x1 + dx, r.y1 + dy, r.x2 + dx, r.y2 + dy};
+    };
+    Drawn m = d;
+    m.px += dx;
+    m.py += dy;
+    for (size_t e = 0; e < 2; e++) {
+        m.eye_box[e] = move(d.eye_box[e]);
+        m.iris_box[e] = move(d.iris_box[e]);
+        m.eyes[e].pupil.x += static_cast<float>(dx);
+        m.eyes[e].pupil.y += static_cast<float>(dy);
+    }
+    return m;
+}
+
+bool EyesSim::shift_pair(FrameTarget& frame, const Drawn& now, DirtyRect& shifted) const {
+    const int32_t dx = now.px - drawn_.px;
+    const int32_t dy = now.py - drawn_.py;
+    if (std::abs(dx) > kMaxShiftPx || std::abs(dy) > kMaxShiftPx) {
+        return false;
+    }
+    // A 16 bpp frame is dithered by each pixel's place on screen (kBayer4x4), so moved pixels
+    // keep their pattern only for a step that is a whole number of its 4 px tiles.
+    if (frame.format == PixelFormat::RGB565 && (dx % 4 != 0 || dy % 4 != 0)) {
+        return false;
+    }
+    DirtyRect from = drawn_.eye_box[0];
+    from.add(drawn_.eye_box[1]);
+    DirtyRect to = now.eye_box[0];
+    to.add(now.eye_box[1]);
+    // The pair moves whole, inside the frame, or is painted again.
+    if (!(to == DirtyRect{from.x1 + dx, from.y1 + dy, from.x2 + dx, from.y2 + dy}) ||
+        !(from.clipped(w_, h_) == from) || !(to.clipped(w_, h_) == to)) {
+        return false;
+    }
+    const size_t bpp = pixel_bytes(frame.format);
+    const auto at = [&](int32_t x, int32_t y) {
+        return frame.data + static_cast<size_t>(y) * frame.stride + static_cast<size_t>(x) * bpp;
+    };
+    const size_t row_bytes = static_cast<size_t>(from.x2 - from.x1 + 1) * bpp;
+    const int32_t rows = from.y2 - from.y1 + 1;
+    // Rows go in the order that reads each source row before it is written over.
+    for (int32_t k = 0; k < rows; k++) {
+        const int32_t y = dy > 0 ? from.y2 - k : from.y1 + k;
+        std::memmove(at(from.x1 + dx, y + dy), at(from.x1, y), row_bytes);
+    }
+    // What the pair left behind is background.
+    PixelWriter bg(frame);
+    if (dy > 0) {
+        bg.fill_rect({from.x1, from.y1, from.x2, from.y1 + dy - 1}, kBackground);
+    } else if (dy < 0) {
+        bg.fill_rect({from.x1, from.y2 + dy + 1, from.x2, from.y2}, kBackground);
+    }
+    if (dx > 0) {
+        bg.fill_rect({from.x1, from.y1, from.x1 + dx - 1, from.y2}, kBackground);
+    } else if (dx < 0) {
+        bg.fill_rect({from.x2 + dx + 1, from.y1, from.x2, from.y2}, kBackground);
+    }
+    shifted = from;
+    shifted.add(to);
+    return true;
+}
+
+void EyesSim::join_overlapping(std::vector<DirtyRect>& dirty) {
+    dirty.erase(
+        std::remove_if(dirty.begin(), dirty.end(), [](const DirtyRect& r) { return r.empty(); }),
+        dirty.end());
+    // A grown box may meet one already passed, so each join starts the search again.
+    bool joined = true;
+    while (joined) {
+        joined = false;
+        for (size_t i = 0; i < dirty.size() && !joined; i++) {
+            for (size_t j = i + 1; j < dirty.size(); j++) {
+                if (dirty[i].intersects(dirty[j])) {
+                    dirty[i].add(dirty[j]);
+                    dirty.erase(dirty.begin() + static_cast<std::ptrdiff_t>(j));
+                    joined = true;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void EyesSim::restore(FrameTarget& frame, const DirtyRect& box,
