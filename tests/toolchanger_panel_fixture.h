@@ -29,6 +29,7 @@
 #include "lvgl_test_fixture.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/scoped_env.h"

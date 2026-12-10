@@ -4,7 +4,6 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/mock_config_storage.h"
 #include "config.h"
-#include "printer_discovery.h"
 #include "wizard_config_paths.h"
 
 #include <algorithm>

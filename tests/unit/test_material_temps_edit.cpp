@@ -23,7 +23,6 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "material_settings_manager.h"
-#include "printer_discovery.h"
 
 #include <lvgl.h>
 #include <optional>

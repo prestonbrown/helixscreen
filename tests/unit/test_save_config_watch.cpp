@@ -13,6 +13,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "save_config_restart.h"
 

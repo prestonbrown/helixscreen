@@ -32,6 +32,7 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_manager_chips.h"
 #include "printer_state.h"
 #include "subject_debug_registry.h"

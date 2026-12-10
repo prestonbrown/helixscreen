@@ -38,7 +38,6 @@
 #include "moonraker_api_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "preflight_validator.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
