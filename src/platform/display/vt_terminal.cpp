@@ -6,6 +6,7 @@
 #include <spdlog/spdlog.h>
 
 #include <atomic>
+#include <string>
 
 #ifdef __linux__
 #include <cerrno>
@@ -40,14 +41,18 @@ int acquire_signal() {
 std::atomic<int> s_release_signo{0};
 
 void on_vt_signal(int sig) {
+    // The wake function writes a pipe, which can fail with EAGAIN when it is full.
+    const int saved_errno = errno;
     if (sig == s_release_signo.load()) {
         s_release_pending.store(true);
     } else {
         s_acquire_pending.store(true);
     }
+    // DisplayManager::init builds wake_pipe()'s static before this handler is installed.
     if (VtTerminal::WakeFn wake = s_wake.load()) {
         wake();
     }
+    errno = saved_errno;
 }
 #endif
 
@@ -64,6 +69,10 @@ VtTerminal::~VtTerminal() {
 #endif
 }
 
+std::string vt_device_path(int vt) {
+    return "/dev/tty" + std::to_string(vt);
+}
+
 VtTerminal::Pending VtTerminal::take_pending() {
     Pending p;
     p.release = s_release_pending.exchange(false);
@@ -73,25 +82,42 @@ VtTerminal::Pending VtTerminal::take_pending() {
 
 #ifdef __linux__
 
-bool VtTerminal::open() {
+int foreground_vt() {
+    const int fd = ::open("/dev/tty0", O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return 0;
+    }
+    vt_stat state{};
+    const int rc = ioctl(fd, VT_GETSTATE, &state);
+    close(fd);
+    return rc == 0 ? state.v_active : 0;
+}
+
+bool VtTerminal::open(int vt) {
     if (fd_ >= 0) {
         return true;
     }
+    if (vt <= 0) {
+        spdlog::info("[VtSwitch] No VT to switch from; Ctrl+Alt+Fn stays off");
+        return false;
+    }
+    const std::string path = vt_device_path(vt);
     // O_WRONLY: a service with SupplementaryGroups=tty has write access only.
-    fd_ = ::open("/dev/tty0", O_WRONLY | O_CLOEXEC);
+    fd_ = ::open(path.c_str(), O_WRONLY | O_CLOEXEC);
     if (fd_ < 0) {
-        spdlog::info("[VtSwitch] No VT to switch from (/dev/tty0: {}); Ctrl+Alt+Fn stays off",
+        spdlog::info("[VtSwitch] Cannot open {} ({}); Ctrl+Alt+Fn stays off", path,
                      strerror(errno));
         return false;
     }
     vt_mode mode{};
     if (ioctl(fd_, VT_GETMODE, &mode) != 0) {
-        spdlog::info("[VtSwitch] /dev/tty0 is not a VT ({}); Ctrl+Alt+Fn stays off",
+        spdlog::info("[VtSwitch] {} is not a VT ({}); Ctrl+Alt+Fn stays off", path,
                      strerror(errno));
         close(fd_);
         fd_ = -1;
         return false;
     }
+    spdlog::debug("[VtSwitch] Switching protocol bound to {}", path);
     return true;
 }
 
@@ -151,7 +177,10 @@ void VtTerminal::ack_acquire() {
 
 #else // !__linux__
 
-bool VtTerminal::open() {
+int foreground_vt() {
+    return 0;
+}
+bool VtTerminal::open(int) {
     return false;
 }
 bool VtTerminal::enter_process_mode(WakeFn) {

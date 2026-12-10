@@ -90,6 +90,7 @@ VtTransition VtSwitchController::acquire() {
                          "elsewhere; retrying");
         }
         state_ = VtState::Acquiring;
+        retry_wait_ = kMasterRetryCalls;
         return VtTransition::None;
     }
     ops_.resume_display();
@@ -99,7 +100,11 @@ VtTransition VtSwitchController::acquire() {
 }
 
 VtTransition VtSwitchController::retry_master() {
+    if (--retry_wait_ > 0) {
+        return VtTransition::None;
+    }
     if (!ops_.set_master()) {
+        retry_wait_ = kMasterRetryCalls;
         return VtTransition::None;
     }
     ops_.resume_display();

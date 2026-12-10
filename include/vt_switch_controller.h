@@ -59,8 +59,8 @@ enum class VtTransition {
  * them on the main thread. A release while Active suspends the display, drops
  * master and lets the switch go ahead, in that order. An acquire sets master,
  * acknowledges, then resumes. When master cannot be taken back yet the
- * controller waits in Acquiring and retries on each service() call, with the
- * display still suspended.
+ * controller waits in Acquiring and retries every kMasterRetryCalls service()
+ * calls, with the display still suspended.
  *
  * Both signals can be pending at once when the user switches back and away
  * again between two calls. The one that applies to the current state runs
@@ -68,6 +68,9 @@ enum class VtTransition {
  */
 class VtSwitchController {
   public:
+    /// service() calls between master retries while Acquiring.
+    static constexpr int kMasterRetryCalls = 8;
+
     explicit VtSwitchController(VtSwitchOps& ops) : ops_(ops) {}
 
     VtSwitchController(const VtSwitchController&) = delete;
@@ -99,6 +102,8 @@ class VtSwitchController {
 
     VtSwitchOps& ops_;
     VtState state_ = VtState::Disabled;
+    /// service() calls left before the next master retry while Acquiring.
+    int retry_wait_ = 0;
     bool started_ = false;
 };
 

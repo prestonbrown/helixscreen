@@ -5,12 +5,20 @@
 
 #pragma once
 
+#include <string>
+
 namespace helix {
+
+/// The VT on screen now (VT_GETSTATE), or 0 when there is none to ask.
+int foreground_vt();
+
+/// The device node of VT @p vt: /dev/tty<vt>.
+std::string vt_device_path(int vt);
 
 /**
  * @brief The foreground VT, opened for the VT_PROCESS switch protocol
  *
- * open() binds to the VT on screen when it runs. In VT_PROCESS mode the kernel
+ * open() binds to one numbered VT, the one the app started on. In VT_PROCESS mode the kernel
  * sends a release signal before switching away and an acquire signal after
  * switching back. The handlers only set a flag and call the wake function;
  * take_pending() hands the flags to the main thread.
@@ -28,9 +36,9 @@ class VtTerminal {
     VtTerminal(const VtTerminal&) = delete;
     VtTerminal& operator=(const VtTerminal&) = delete;
 
-    /// Opens the foreground VT. False, with the reason logged, when there is
-    /// none this process may control (SSH session, container, no permission).
-    bool open();
+    /// Opens VT @p vt. False, with the reason logged, when it is not a VT
+    /// this process may control (SSH session, container, no permission).
+    bool open(int vt);
 
     /// Installs the signal handlers, then asks for VT_PROCESS mode.
     bool enter_process_mode(WakeFn wake);

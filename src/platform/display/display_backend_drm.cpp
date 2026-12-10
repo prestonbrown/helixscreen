@@ -551,6 +551,8 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
         spdlog::info("[DRM Backend] DRM display active (dumb buffers, CPU rendering)");
     }
 
+    // Every VT call names this VT, so a later switch never redirects them.
+    startup_vt_ = helix::foreground_vt();
     suppress_console();
 
     screen_width_ = lv_display_get_horizontal_resolution(display_);
@@ -618,6 +620,10 @@ lv_indev_t* DisplayBackendDRM::reopen_input_pointer() {
 }
 
 lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
+    // Before any wrapper goes on, so a drain reads the driver alone.
+    note_driver_read(pointer_read_, pointer_);
+    note_driver_read(mouse_read_, mouse_);
+
     // The calibration wrapper places its affine on a panel-space sample, so it
     // has to sit beneath the pointer frame hook. Device opening installs it for a
     // discovered touch panel; every other path installs it here, a passthrough
@@ -657,8 +663,6 @@ lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
         }
     }
 
-    note_driver_read(pointer_read_, pointer_);
-    note_driver_read(mouse_read_, mouse_);
     return pointer_;
 }
 
@@ -1046,6 +1050,8 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                     return lv_evdev_get_last_raw(raw_indev, &x, &y);
                 };
             }
+
+            note_driver_read(pointer_read_, pointer_);
 
             // A reopened device keeps the calibration live when the old one dropped,
             // a capture's disabled affine included.
@@ -1593,18 +1599,23 @@ void DisplayBackendDRM::suppress_console() {
     //
     // Use O_WRONLY: under systemd with SupplementaryGroups=tty, the tty group
     // only has write permission (crw--w----). O_RDWR fails with EACCES.
-    static const char* tty_paths[] = {"/dev/tty0", "/dev/tty1", "/dev/tty", nullptr};
+    std::vector<std::string> tty_paths;
+    if (startup_vt_ > 0) {
+        tty_paths.push_back(helix::vt_device_path(startup_vt_));
+    }
+    for (const char* fallback : {"/dev/tty0", "/dev/tty1", "/dev/tty"}) {
+        tty_paths.emplace_back(fallback);
+    }
 
-    for (int i = 0; tty_paths[i] != nullptr; ++i) {
-        tty_fd_ = open(tty_paths[i], O_WRONLY | O_CLOEXEC);
+    for (const std::string& path : tty_paths) {
+        tty_fd_ = open(path.c_str(), O_WRONLY | O_CLOEXEC);
         if (tty_fd_ >= 0) {
             if (ioctl(tty_fd_, KDSETMODE, KD_GRAPHICS) == 0) {
                 spdlog::info("[DRM Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
-                             tty_paths[i]);
+                             path);
                 return;
             }
-            spdlog::debug("[DRM Backend] KDSETMODE failed on {}: {}", tty_paths[i],
-                          strerror(errno));
+            spdlog::debug("[DRM Backend] KDSETMODE failed on {}: {}", path, strerror(errno));
             close(tty_fd_);
             tty_fd_ = -1;
         }
@@ -1764,7 +1775,7 @@ void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
     spdlog::info("[VtSwitch] Not available on the EGL path; Ctrl+Alt+Fn stays off");
 #else
     auto terminal = std::make_unique<helix::VtTerminal>();
-    if (!terminal->open()) {
+    if (!terminal->open(startup_vt_)) {
         return;
     }
     vt_terminal_ = std::move(terminal);

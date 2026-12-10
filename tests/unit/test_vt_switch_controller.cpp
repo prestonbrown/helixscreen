@@ -111,12 +111,20 @@ TEST_CASE("VtSwitch: master held elsewhere waits in Acquiring and retries", "[vt
     REQUIRE(vt.state() == VtState::Acquiring);
     REQUIRE_FALSE(vt.owns_display());
 
+    // Retries come every kMasterRetryCalls calls, not on every main-loop pass.
     ops.calls.clear();
+    for (int i = 1; i < VtSwitchController::kMasterRetryCalls; ++i) {
+        vt.service(false, false);
+    }
+    REQUIRE(ops.calls.empty());
     REQUIRE(vt.service(false, false) == VtTransition::None);
     REQUIRE(ops.calls == Calls{"set_master"});
 
     ops.master_available = true;
     ops.calls.clear();
+    for (int i = 1; i < VtSwitchController::kMasterRetryCalls; ++i) {
+        vt.service(false, false);
+    }
     REQUIRE(vt.service(false, false) == VtTransition::Acquired);
     REQUIRE(ops.calls == Calls{"set_master", "resume"});
     REQUIRE(vt.state() == VtState::Active);

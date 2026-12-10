@@ -202,6 +202,7 @@ class DisplayBackendDRM : public DisplayBackend {
     lv_indev_t* mouse_ = nullptr;
     lv_indev_t* keyboard_ = nullptr;
     int tty_fd_ = -1;        ///< TTY fd for KD_GRAPHICS console suppression
+    int startup_vt_ = 0;     ///< The VT on screen at create_display(); 0 when none
     bool using_egl_ = false; ///< Track if GPU-accelerated path is active
     helix::TouchCalibration calibration_;
     helix::CalibrationContext calibration_context_;
@@ -273,9 +274,9 @@ class DisplayBackendDRM : public DisplayBackend {
     bool drop_drm_master();
     bool set_drm_master();
 
-    /// A device and the read callback the backend handed LVGL for it, beneath any
-    /// wrapper DisplayManager adds. Reading through it consumes the driver's queued
-    /// events without waking the display or reaching a widget.
+    /// A device and its driver's own read callback, noted before any wrapper goes
+    /// on. Reading through it consumes the driver's queued events without waking
+    /// the display or reaching a widget.
     struct DriverRead {
         lv_indev_t* indev = nullptr;
         lv_indev_read_cb_t read = nullptr;
