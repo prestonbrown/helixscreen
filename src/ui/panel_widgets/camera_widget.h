@@ -11,7 +11,7 @@
 #include "camera_view.h"
 #include "core/observer_factory.h"
 #include "moonraker_types.h"
-#include "panel_widget.h"
+#include "src/ui/panel_widgets/tiled_panel_widget.h"
 
 #include <memory>
 
@@ -19,7 +19,10 @@ namespace helix {
 
 class CameraConfigModal;
 
-class CameraWidget : public PanelWidget {
+/// The live camera tile. Below one whole cell on either axis it is the icon
+/// form: a camera glyph sized like any icon tile, which opens the fullscreen
+/// view on tap and runs no stream of its own.
+class CameraWidget : public TiledPanelWidget {
   public:
     explicit CameraWidget(const std::string& instance_id);
     ~CameraWidget() override;
@@ -35,8 +38,16 @@ class CameraWidget : public PanelWidget {
     void on_activate() override;
     void on_deactivate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
+    /// A whole cell or more always fits: the live view covers any box. Below
+    /// that the glyph must fit, as on any icon tile.
+    bool fits_at(int width_px, int height_px) const override;
     bool has_overlay_open() const override {
         return fullscreen_overlay_ != nullptr;
+    }
+
+    /// Whether the tile holds a camera stream (connecting, live or given up).
+    bool streaming() const {
+        return view_.has_stream();
     }
 
     void open_fullscreen();
@@ -84,8 +95,11 @@ class CameraWidget : public PanelWidget {
     lv_obj_t* fullscreen_image_ = nullptr;
 
     CameraView view_;
-    bool active_ = false;  // true when on_activate() has been called
-    bool compact_ = false; // true at 1x1 — icon only, no live stream
+    bool active_ = false;    // true when on_activate() has been called
+    bool compact_ = false;   // narrower than w_normal(), or the icon form: no live stream
+    bool icon_form_ = false; // under one whole cell on either axis: glyph button only
+    /// 1 while the tile shows the icon form, bound as `${inst}_icon_form`.
+    lv_subject_t* icon_form_subject_ = nullptr;
 
     // Observer for webcam availability — starts stream when URLs arrive
     ObserverGuard webcam_observer_;
