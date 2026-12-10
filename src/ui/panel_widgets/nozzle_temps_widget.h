@@ -29,7 +29,7 @@ struct ToolInfo;
 /// Displays each extruder's current/target temperature, plus a bed temperature row
 /// at the bottom.
 ///
-/// Each row's value and color are bound in XML to subjects this widget
+/// Each row's value and color are bound in XML to subjects this copy
 /// publishes; the widget itself never writes a label. The reading observers
 /// that feed them are registered on the row object, which makes them widget
 /// observers: the display-sleep hold (lv_subject_hold_obj_observers()) skips
@@ -75,6 +75,24 @@ class NozzleTempsWidget : public PanelWidget {
     };
 
     std::vector<ExtruderRow> extruder_rows_;
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* label_mode;
+        lv_subject_t* columns;
+        lv_subject_t* compact;
+        lv_subject_t* bed_temp_text;
+        lv_subject_t* bed_target_text;
+        lv_subject_t* bed_heat;
+    };
+    Subjects subj_{};
+    struct RowSubjects {
+        lv_subject_t* temp_text;
+        lv_subject_t* target_text;
+        lv_subject_t* heat;
+    };
+    /// Row index -> its subjects, grown by ensure_row_subjects().
+    std::vector<RowSubjects> row_subj_;
 
     lv_obj_t* bed_row_ = nullptr;
     lv_obj_t* bed_icon_ = nullptr;
@@ -135,10 +153,13 @@ class NozzleTempsWidget : public PanelWidget {
     static void current_reading_cb(lv_observer_t* observer, lv_subject_t* subject);
     static void target_reading_cb(lv_observer_t* observer, lv_subject_t* subject);
 
-    /// Publish a row's value and heat state onto nozzle_row_<index>_*, and the
-    /// bed's onto nozzle_bed_*: the subjects the row XML binds.
-    static void publish_row(const ExtruderRow& row, size_t index);
-    static void publish_bed(int temp_deci, int target_deci);
+    /// Publish a row's value and heat state onto this copy's row_<index>_*
+    /// subjects, and the bed's onto bed_*: what the row XML binds as
+    /// `${inst}_row_${index}_*` and `${inst}_bed_*`.
+    void publish_row(const ExtruderRow& row, size_t index);
+    void publish_bed(int temp_deci, int target_deci);
+    /// Create row subjects up to @p count; a row's subjects exist before it is parsed.
+    void ensure_row_subjects(size_t count);
 
     /// Re-format every row from its cached readings (language or unit switch).
     void reformat_values();

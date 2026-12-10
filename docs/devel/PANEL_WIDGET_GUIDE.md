@@ -77,10 +77,10 @@ values the rows are ACTUALLY showing, not worst-case glyphs: an "888°" budget
 excludes normal-font rungs from tiles where every real value fits.
 
 **3. Publish the verdict as subjects.** One int subject per axis
-(`nozzle_row_label_mode`, `nozzle_row_columns`, `nozzle_row_compact`),
-registered via `register_widget_subjects("<id>", fn)` so they exist before
-any XML that binds them is parsed - the parser permanently skips a binding
-whose subject does not exist at parse time. `on_size_changed()` becomes
+(`row_label_mode`, `row_columns`, `row_compact`), added to the copy's
+`instance_subjects()` in the constructor so they exist before any XML that
+binds them (`${inst}_row_label_mode`) is parsed - the parser permanently skips
+a binding whose subject does not exist at parse time. `on_size_changed()` becomes
 measure-and-publish with zero widget calls. Enum values ARE the subject ints
 (`NozzleLabelMode`), so XML `ref_value`s cannot drift from C++. The row's
 value is published the same way: `publish_row()` writes each row's two text
