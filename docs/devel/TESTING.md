@@ -140,8 +140,13 @@ case once. Catch2's own `--shard-count` splits by case count, and the sweep's wa
 its heaviest run of files. CI's unit legs run the plan land-gate's full `CI_SHARDS` sweep
 runs; a selected gate sweep plans only the cases it selected.
 
+Only a sweep of at most `SHARD_PLAN_MAX` shards (default `nproc`) is planned. With more shards
+than cores the shards queue for the CPU and the slowest no longer sets the wall time, so the plan's
+listing (about 6 s at 96 shards) only adds to it: the local sweep's three shards per core split by
+position, and land-gate's `CI_SHARDS` sweep is planned.
+
 ```bash
-# What make unit-sweep does internally:
+# What a planned sweep (NPROCS shards, at most SHARD_PLAN_MAX) does internally:
 python3 scripts/shard_plan.py plan --bin ./build/bin/helix-tests --weights tests/shard_weights.tsv \
     --shards $NPROCS --out "$dir/plan" -- "~[.] ~[slow]"
 for i in $(seq 0 $((NPROCS-1))); do

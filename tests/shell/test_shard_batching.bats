@@ -145,9 +145,23 @@ EOF
 # planned_sweep SHARDS [make overrides...]: the runner as unit-sweep calls it.
 planned_sweep() {
     local n=$1; shift
-    scratch_make TEST_BIN="$FAKE_BIN" NPROCS="$n" SHARD_WEIGHTS="$WEIGHTS" \
+    scratch_make TEST_BIN="$FAKE_BIN" NPROCS="$n" SHARD_WEIGHTS="$WEIGHTS" SHARD_PLAN_MAX=64 \
         SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" SHARD_RETRIES=1 "$@" \
         --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test
+}
+
+# More shards than cores queue for the CPU, so balancing them buys nothing for
+# the plan's cost: only a sweep of at most SHARD_PLAN_MAX shards is planned.
+@test "a sweep is planned at up to SHARD_PLAN_MAX shards and split by position past it" {
+    plan_fake
+    JOBPOOL=0 run planned_sweep 3 SHARD_PLAN_MAX=3
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "shard plan: 6 cases in 3 shards" "$output"
+    lacks "split by position" "$output"
+    JOBPOOL=0 run planned_sweep 3 SHARD_PLAN_MAX=2
+    [ "$status" -eq 0 ] || fail "$output"
+    lacks "shard plan:" "$output"
+    contains "split=position" "$output"
 }
 
 @test "a declaration-order sweep runs each shard from its measured plan, every case once" {
