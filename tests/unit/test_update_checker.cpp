@@ -2494,6 +2494,33 @@ TEST_CASE("The installer is told the platform of the build that runs it",
     remove_dir(tmp);
 }
 
+TEST_CASE("An install's children get the environment the main thread planned it with",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_env_snapshot");
+    REQUIRE(!tmp.empty());
+    const std::string seen = tmp + "/seen";
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nprintf '%s' \"${HELIX_ENV_SNAPSHOT_PROBE-unset}\" > '" +
+                                   seen + "'\nexit 1\n");
+
+    {
+        helix::ScopedEnv probe("HELIX_ENV_SNAPSHOT_PROBE", nullptr);
+        InProcessInstall install(tmp);
+        // The plan is made on the main thread; the install runs later, on the
+        // download worker, while the main thread may have changed environ.
+        const auto worker = UpdateCheckerTestAccess::make_download_worker(install.checker());
+        setenv("HELIX_ENV_SNAPSHOT_PROBE", "set-after-planning", 1);
+        UpdateCheckerTestAccess::do_install_as(install.checker(), worker, tarball);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    std::ifstream in(seen);
+    std::string value((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(value == "unset");
+
+    remove_dir(tmp);
+}
+
 TEST_CASE("The install log falls back beside the backups, outside the install tree",
           "[update_checker][installer][do_install]") {
     auto tmp = make_temp_dir("helix_install_log");
@@ -2705,7 +2732,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
 
         REQUIRE(!result.empty());
         REQUIRE(result.find("install.sh") != std::string::npos);
@@ -2728,7 +2756,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted2";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty()); // no installer → empty, triggers find_local_installer fallback
     }
 
@@ -2736,8 +2765,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted3";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result =
-            UpdateChecker::extract_installer_from_tarball(tmp + "/nonexistent.tar.gz", extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tmp + "/nonexistent.tar.gz", extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty());
     }
 
@@ -2755,7 +2784,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted4";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(!result.empty());
         REQUIRE(access(result.c_str(), X_OK) == 0); // function must have chmod +x'd it
     }
@@ -2777,7 +2807,8 @@ TEST_CASE("extract_installer_from_tarball: committed fixture tarballs",
         auto tmp = make_temp_dir("helix_fixture_ok");
         REQUIRE(!tmp.empty());
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, tmp, helix::ChildEnvironment::snapshot());
         REQUIRE(!result.empty());
         REQUIRE(access(result.c_str(), X_OK) == 0);
 
@@ -2796,7 +2827,8 @@ TEST_CASE("extract_installer_from_tarball: committed fixture tarballs",
         // This is the exact failure mode CC1 users hit before the packaging fix:
         // tarball exists, install.sh is missing, do_install falls back to
         // find_local_installer() which returns "" on a fresh device → "Installer not found"
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, tmp, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty());
 
         remove_dir(tmp);
@@ -2829,7 +2861,8 @@ TEST_CASE("extract_installer_from_tarball: works with empty PATH (systemd regres
     std::string result;
     {
         helix::ScopedEnv path_env("PATH", ""); // empty PATH — bare execvp("tar",...) would fail
-        result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        result = UpdateChecker::extract_installer_from_tarball(tarball, tmp,
+                                                               helix::ChildEnvironment::snapshot());
     }
 
     remove_dir(tmp);
@@ -3156,7 +3189,8 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
             case Damage::Missing:
                 break;
             }
-            CHECK(UpdateChecker::verify_zip_integrity(path) == r.expected);
+            CHECK(UpdateChecker::verify_zip_integrity(path, helix::ChildEnvironment::snapshot()) ==
+                  r.expected);
         }
     }
 }
@@ -3176,7 +3210,8 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
 TEST_CASE("available_zip_tool finds a usable tool on this system", "[update_checker][zip]") {
     // A dev/CI host has unzip, python3, or both; None would mean zip releases
     // are uninstallable here.
-    REQUIRE(UpdateChecker::available_zip_tool() != UpdateChecker::ZipTool::None);
+    REQUIRE(UpdateChecker::available_zip_tool(helix::ChildEnvironment::snapshot()) !=
+            UpdateChecker::ZipTool::None);
 }
 
 TEST_CASE("extract_zip_member extracts one member, executable, and only if present",
@@ -3196,7 +3231,8 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
                                    "z.writestr('helixscreen/install.sh','#!/bin/sh\\necho hi\\n');"
                                    "z.close()",
                                    zip));
-        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "helixscreen/install.sh") == 0);
+        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "helixscreen/install.sh",
+                                                  helix::ChildEnvironment::snapshot()) == 0);
         std::ifstream f(dir + "/helixscreen/install.sh");
         REQUIRE(f.good());
         CHECK(std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()) ==
@@ -3211,12 +3247,14 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
                                    "z.writestr('bin/helix-screen','#!/bin/sh\\nexit 0\\n');"
                                    "z.close()",
                                    zip));
-        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "bin/helix-screen") == 0);
+        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "bin/helix-screen",
+                                                  helix::ChildEnvironment::snapshot()) == 0);
         CHECK(access((dir + "/bin/helix-screen").c_str(), X_OK) == 0);
     }
     SECTION("a member that is not in the archive fails") {
         REQUIRE(make_valid_zip(zip));
-        CHECK(UpdateChecker::extract_zip_member(zip, dir, "no/such/member") != 0);
+        CHECK(UpdateChecker::extract_zip_member(zip, dir, "no/such/member",
+                                                helix::ChildEnvironment::snapshot()) != 0);
     }
 }
 

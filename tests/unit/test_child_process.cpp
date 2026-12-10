@@ -360,7 +360,7 @@ TEST_CASE("ChildEnvironment sets and removes a child's variables, never the app'
     helix::ScopedEnv removed("HELIX_CHILD_ENV_REMOVED", "app");
     helix::ScopedEnv added("HELIX_CHILD_ENV_ADDED", nullptr);
 
-    helix::ChildEnvironment env;
+    auto env = helix::ChildEnvironment::snapshot();
     env.set("HELIX_CHILD_ENV_REPLACED", "child");
     env.unset("HELIX_CHILD_ENV_REMOVED");
     env.set("HELIX_CHILD_ENV_ADDED", "new");

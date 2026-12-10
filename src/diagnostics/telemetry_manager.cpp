@@ -2411,8 +2411,10 @@ nlohmann::json TelemetryManager::build_session_event() const {
     // slow on MIPS hardware, and the answer cannot change while we run.
     // Deliberately OUTSIDE the DisplayManager guard above — this is not a
     // display property, and would silently vanish on headless/early-init.
+    // The first probe snapshots environ, which only the main thread may read:
+    // the session event is built from discovery's telemetry step, on that thread.
     static const char* const zip_tool = []() -> const char* {
-        switch (UpdateChecker::available_zip_tool()) {
+        switch (UpdateChecker::available_zip_tool(helix::ChildEnvironment::snapshot())) {
         case UpdateChecker::ZipTool::Unzip:
             return "unzip";
         case UpdateChecker::ZipTool::Python:

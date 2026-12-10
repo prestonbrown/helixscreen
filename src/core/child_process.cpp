@@ -34,12 +34,14 @@ bool entry_names(const std::string& var, std::string_view name) {
 
 } // namespace
 
-ChildEnvironment::ChildEnvironment() {
+ChildEnvironment ChildEnvironment::snapshot() {
+    ChildEnvironment env;
 #if !defined(ESP_PLATFORM)
     for (char** e = environ; e != nullptr && *e != nullptr; ++e) {
-        vars_.emplace_back(*e);
+        env.vars_.emplace_back(*e);
     }
 #endif
+    return env;
 }
 
 std::vector<std::string>::iterator ChildEnvironment::find(std::string_view name) {

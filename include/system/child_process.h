@@ -39,11 +39,17 @@ struct ChildOptions {
  *
  * Built before spawn_child(): the child of a threaded process may not call
  * setenv(), which takes libc's environment lock and allocates. The app's own
- * environment is read once, at construction, and never changed.
+ * environment is read once, by snapshot(), and never changed.
  */
 class ChildEnvironment {
   public:
-    ChildEnvironment();
+    /// No variables at all.
+    ChildEnvironment() = default;
+
+    /// The app's environment as it is now. Main thread only: the main thread
+    /// rewrites environ (setenv("TZ") on a timezone change), and musl frees the
+    /// array it replaces, so a read from another thread can see freed memory.
+    static ChildEnvironment snapshot();
 
     /// @p name is @p value in the child.
     void set(std::string_view name, std::string_view value);

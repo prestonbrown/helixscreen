@@ -25,6 +25,7 @@
 #include "lvgl.h"
 #include "subject_managed_panel.h"
 #include "system/auto_update_schedule.h"
+#include "system/child_process.h"
 #include "system/release_signature.h"
 #include "system/update_rollback.h"
 
@@ -638,7 +639,8 @@ class UpdateChecker {
      * Exposed as public static for unit testing.
      */
     static std::string extract_installer_from_tarball(const std::string& tarball_path,
-                                                      const std::string& extract_dir);
+                                                      const std::string& extract_dir,
+                                                      const helix::ChildEnvironment& env);
 
     /**
      * @brief The directories the self-restart sentinel is written to and settled from
@@ -839,7 +841,8 @@ class UpdateChecker {
      *
      * Public and static so it can be unit-tested directly.
      */
-    static ZipIntegrity verify_zip_integrity(const std::string& zip_path);
+    static ZipIntegrity verify_zip_integrity(const std::string& zip_path,
+                                             const helix::ChildEnvironment& env);
 
     enum class ZipTool {
         Unzip,  ///< An `unzip` binary is available.
@@ -856,7 +859,7 @@ class UpdateChecker {
      * outright: that fails every in-app update on that firmware before it
      * downloads.
      */
-    static ZipTool available_zip_tool();
+    static ZipTool available_zip_tool(const helix::ChildEnvironment& env);
 
     /**
      * @brief Extract a single member from a .zip archive.
@@ -871,7 +874,7 @@ class UpdateChecker {
      * @return 0 on success, non-zero on failure.
      */
     static int extract_zip_member(const std::string& zip_path, const std::string& extract_dir,
-                                  const std::string& member);
+                                  const std::string& member, const helix::ChildEnvironment& env);
 
   private:
     // Test-only seam (tests/test_helpers/update_checker_test_access.h). Seeds
@@ -1092,6 +1095,10 @@ class UpdateChecker {
         std::string version;
         std::string install_root_override; // tests only
         std::string install_log_override;  // tests only
+        /// The app's environment, snapshotted on the main thread: every child the
+        /// install runs starts from it. Read off the main thread, environ can be
+        /// one the main thread's setenv() (TZ) has already freed.
+        helix::ChildEnvironment environment;
         std::chrono::milliseconds timeout{0};
         /// How often the wait for install.sh checks whether it has exited.
         std::chrono::milliseconds poll_interval{200};
@@ -1275,7 +1282,8 @@ class UpdateChecker {
     /// @see the implementation for why detaching is the only option available.
     void reap_download_thread(std::chrono::milliseconds wait);
 
-    static bool validate_elf_architecture(const std::string& tarball_path);
+    static bool validate_elf_architecture(const std::string& tarball_path,
+                                          const helix::ChildEnvironment& env);
 
     /// Cancel the auto-check timer without logging. Split out of stop_auto_check()
     /// so the destructor can share it — spdlog may already be gone by then.
