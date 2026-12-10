@@ -603,6 +603,17 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     }
     picks_held_for_start_ = false;
     preserve_temp_gcode_for_print_ = false;
+    // The previous scan answers for what was shown, which may be another file
+    // or another slice under this name; the reads below or on_activate() start
+    // this one's.
+    facts_loader_.cancel();
+    // An open view gets no on_activate(), and show() resets every per-file answer.
+    const bool reads_here = is_visible();
+    // The viewer already holds this very file: its parse, metadata and checks stand.
+    const bool preview_held =
+        reads_here && same_file && gcode_loaded_ && viewer_file_ == filename &&
+        current_file_version_ ==
+            FileVersion{static_cast<uint64_t>(file_size_bytes), modified_timestamp};
 
     // Cache parameters for on_activate() to use
     current_filename_ = filename;
@@ -616,7 +627,9 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     current_gcode_end_byte_ = gcode_end_byte;
 
     // Clear cached metadata when file selection changes — the new async fetch will repopulate it
-    cached_file_metadata_.reset();
+    if (!preview_held) {
+        cached_file_metadata_.reset();
+    }
 
     // Decided from declarations, not checks: the checks run when the more button is
     // tapped, against the metadata as it stands then.
@@ -654,7 +667,9 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     // Drop any cached pre-flight result from a previously-selected file. The
     // validator re-runs in try_extract_gcode_colors() once this file's gcode is
     // parsed; clearing here prevents the gate/modal from reading stale checks.
-    preflight_result_ = {};
+    if (!preview_held) {
+        preflight_result_ = {};
+    }
 
     // Drop any pending run_when_loaded() callback from a previously-selected
     // file so a stale print-attempt can't fire against this file's parse.
@@ -718,6 +733,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     if (visible_subject_) {
         lv_subject_set_int(visible_subject_, 1);
+    }
+
+    if (reads_here) {
+        start_file_reads(preview_held ? PreviewRead::Keep : PreviewRead::Load);
     }
 
     // Publish readiness last: 1 when the cache seeded the chip state above,
@@ -977,6 +996,10 @@ void PrintSelectDetailView::on_activate() {
         backend->request_resync();
     }
 
+    start_file_reads();
+}
+
+void PrintSelectDetailView::start_file_reads(PreviewRead preview) {
     // Trigger async scan for embedded G-code operations (for conflict detection)
     // The scan happens NOW after registration, so if user navigates away,
     // on_deactivate() will be called and we can check cleanup_called()
@@ -1005,7 +1028,9 @@ void PrintSelectDetailView::on_activate() {
     update_prep_time_label();
 
     // Load gcode for 3D/2D preview (viewer stays paused until load completes)
-    load_gcode_for_preview();
+    if (preview == PreviewRead::Load) {
+        load_gcode_for_preview();
+    }
 }
 
 void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
@@ -2470,11 +2495,20 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
     req.need = helix::gcode::footer_read_need(
         headless_scan_done_, !current_filament_colors_.empty(), !headless_tool_grams_.empty());
     req.palette_size = current_filament_colors_.size();
-    req.local_source = [this]() { return local_gcode_source(); };
+    // Both read the shown file, so a read for another file gets nothing: its
+    // answer would be cached under that file's name.
+    const std::string scanned_key = req.file_key;
+    req.local_source = [this, scanned_key]() {
+        return scanned_key == current_file_key() ? local_gcode_source() : std::string{};
+    };
     req.on_moonraker = current_local_path_.empty();
     // ONE shared transfer: the viewer preview joins it, and the copy stays for
     // the preview until view teardown.
-    req.download = [this](std::function<void(bool, const std::string&)> done) {
+    req.download = [this, scanned_key](std::function<void(bool, const std::string&)> done) {
+        if (scanned_key != current_file_key()) {
+            done(false, {});
+            return;
+        }
         ensure_gcode_downloaded(std::move(done));
     };
 
@@ -2491,7 +2525,10 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         }
         apply_footer_summary(summary, tools_answered);
     };
-    hooks.on_footer_unanswered = [this](bool /*full_scan_follows*/) {
+    hooks.on_footer_unanswered = [this, file_path](bool /*full_scan_follows*/) {
+        if (file_path != current_file_key()) {
+            return;
+        }
         // The whole-file scan counts Tn commands; it does not read colors. So
         // the footer failing IS the end of the palette question for every
         // source except a viewer load, and in Thumbnail-Only mode there is no
@@ -2501,7 +2538,12 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         mark_palette_settled();
         publish_mapping_ready();
     };
-    hooks.on_tools_scanned = [this](std::set<int> tools, bool /*read_file*/) {
+    hooks.on_tools_scanned = [this, file_path](std::set<int> tools, bool /*read_file*/) {
+        if (file_path != current_file_key()) {
+            spdlog::debug("[DetailView] Tools scan landed for a stale file ({}) — discarding",
+                          file_path);
+            return;
+        }
         apply_scan_result(std::move(tools));
     };
 
