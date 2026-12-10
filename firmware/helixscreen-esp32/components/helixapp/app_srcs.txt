@@ -1027,6 +1027,11 @@ src/ui/gcode/gcode_preview_fetcher.cpp
 src/ui/gcode/gcode_preview_gate.cpp
 src/ui/gcode/gcode_preview_setup.cpp
 src/ui/print/print_preview_controller.cpp
+#   the shared print render and its <print_render_view> widget: the home tile binds
+#   print_render_ready and the layout names the widget; with the viewer's no-op
+#   branch the view draws nothing and the tile keeps the thumbnail
+src/ui/print/active_print_render.cpp
+src/ui/print/ui_print_render_view.cpp
 #   bed-mesh viewer, compiled-out branch (HELIX_HAS_BED_MESH_3D=0): same trick
 #   as ui_gcode_viewer above — its #else no-op defines ui_bed_mesh_register()
 #   (registers a stub <bed_mesh> widget so layouts parse) plus the rest of the

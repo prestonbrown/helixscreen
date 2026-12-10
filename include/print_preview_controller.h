@@ -19,6 +19,7 @@
 #include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "gcode_preview_fetcher.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
@@ -124,6 +125,28 @@ class PrintPreviewController {
     /// Delete a queued debounced load.
     void cancel_pending_load();
 
+    /// Whether the G-code loads, and its 2D render keeps up, while the panel
+    /// is hidden: a 2D viewer while a job holds the machine and a
+    /// print_render_view exists to show it.
+    bool load_while_hidden() const;
+
+    /// Keep the shared 2D render current: a tick that advances the hidden
+    /// viewer's render and republishes it to ActivePrintRender. Runs while
+    /// background_pump_wanted(); stops itself otherwise.
+    void ensure_background_pump();
+
+    /// Stop that tick. Safe from a destructor and from inside lv_timer_handler.
+    void cancel_background_pump();
+
+    /// One tick: sync a paused viewer to the print's layer, advance its 2D
+    /// render, and republish it. The panel forwards layers only while shown.
+    void pump_background_render();
+
+    /// The tick is armed.
+    bool background_pump_running() const {
+        return background_pump_timer_ != nullptr;
+    }
+
     /// Delete the G-code copy this controller downloaded.
     void discard_file() {
         fetcher_.discard_file();
@@ -144,6 +167,8 @@ class PrintPreviewController {
 
   private:
     bool is_load_for_effective_print(const std::string& print_filename) const;
+    /// The viewer has 2D content and a job holds the machine.
+    bool background_pump_wanted() const;
     bool try_adopt_handoff(const std::string& filename);
     void schedule_deferred_load();
     static void on_viewer_loaded(lv_obj_t* viewer, void* user_data, bool success);
@@ -173,6 +198,11 @@ class PrintPreviewController {
     /// One-shot debounce for the G-code load: a longer delay while the printer
     /// is still homing and heating keeps the download out of that memory spike.
     lv_timer_t* gcode_load_timer_ = nullptr;
+
+    /// Repeating tick of the shared 2D render (kBackgroundPumpMs).
+    lv_timer_t* background_pump_timer_ = nullptr;
+    /// ActivePrintRender's view count: a tile appearing restarts the hidden render.
+    ObserverGuard views_observer_;
 
 #if defined(HELIX_PLATFORM_ESP32)
     /// PSRAM-resident thumbnail shown in print_thumbnail_. There is no cache

@@ -46,6 +46,7 @@
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
 
+#include "active_print_render.h"
 #include "printer_network_state.h"
 #include "standalone_dryer.h"
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -271,6 +272,8 @@ void SubjectInitializer::init_printer_state_subjects() {
     // PrinterState must be initialized BEFORE panels that observe its subjects
     // (e.g., HomePanel observes extruder_temp_, connection_state_)
     get_printer_state().init_subjects();
+    // print_render_ready: the home Print Status tile binds it.
+    helix::ui::ActivePrintRender::instance().init_subjects();
 
     // ActivePrintMediaManager observes print_filename_ and updates print_display_filename_
     // and print_thumbnail_path_. Must be initialized after PrinterState, before panels.

@@ -112,11 +112,25 @@
             <!-- Tapping the card opens the full Print Status screen. -->
             <icon name="ps_more_chevron" src="chevron_right" size="sm" clickable="false" event_bubble="true"/>
           </lv_obj>
+          <!-- The picture: the live 2D render once one is ready, the slicer thumbnail
+               otherwise. A print with neither shows no picture. -->
           <lv_image name="ps_active_thumb_top"
                     width="100%" flex_grow="1" inner_align="contain" clickable="false" event_bubble="true">
-            <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3 or print_has_thumbnail eq 0"
+            <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3 or print_has_thumbnail eq 0 or print_render_ready eq 1"
                           flag="hidden"/>
           </lv_image>
+          <!-- The view draws the render over the preview gradient so dark filament
+               reads on the card; the slot rounds it like the theme's cards. -->
+          <lv_obj name="ps_active_render_top"
+                  width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  style_radius="#border_radius" style_clip_corner="true" scrollable="false" clickable="false"
+                  event_bubble="true">
+            <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3 or print_render_ready eq 0"
+                          flag="hidden"/>
+            <print_render_view name="ps_active_render_top_view"
+                               width="100%" height="100%" style_pad_all="#space_xs" clickable="false"
+                               event_bubble="true"/>
+          </lv_obj>
           <lv_obj name="ps_active_main"
                   width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
                   style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
@@ -124,57 +138,74 @@
             <bind_style name="ps_main_content" subject="${inst}_tile_rung" ref_value="3"/>
             <lv_image name="ps_active_thumb_side"
                       width="35%" height="100%" inner_align="contain" clickable="false" event_bubble="true">
-              <bind_flag_if cond="${inst}_tile_rung ne 4 or print_has_thumbnail eq 0" flag="hidden"/>
+              <bind_flag_if cond="${inst}_tile_rung ne 4 or print_has_thumbnail eq 0 or print_render_ready eq 1"
+                            flag="hidden"/>
             </lv_image>
+            <lv_obj name="ps_active_render_side"
+                    width="35%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                    style_radius="#border_radius" style_clip_corner="true" scrollable="false" clickable="false"
+                    event_bubble="true">
+              <bind_flag_if cond="${inst}_tile_rung ne 4 or print_render_ready eq 0" flag="hidden"/>
+              <print_render_view name="ps_active_render_side_view"
+                                 width="100%" height="100%" style_pad_all="#space_xs" clickable="false"
+                                 event_bubble="true"/>
+            </lv_obj>
+            <!-- The text column: the lines, then the rows under them. A Wide tile's
+                 picture runs beside all of it. -->
             <lv_obj name="ps_active_text"
-                    height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                    height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                     scrollable="false" clickable="false" event_bubble="true">
-              <!-- The progress line: also all a Glance shows. It waits for the printer
-                   to report the job running, and gives way to the pre-print block. -->
-              <lv_obj name="ps_progress_row"
-                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
-                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-                <bind_flag_if cond="print_start_phase ne 0 or print_show_progress eq 0" flag="hidden"/>
-                <text_heading name="ps_progress_pct"
-                              bind_text="print_progress_text" clickable="false" event_bubble="true"/>
-                <lv_obj height="1"
-                        flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                        clickable="false" event_bubble="true"/>
-                <icon src="clock" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
-                <text_body name="ps_time_left" bind_text="print_remaining" clickable="false" event_bubble="true"/>
+              <lv_obj name="ps_active_lines"
+                      width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                      scrollable="false" clickable="false" event_bubble="true">
+                <!-- The progress line: also all a Glance shows. It waits for the printer
+                     to report the job running, and gives way to the pre-print block. -->
+                <lv_obj name="ps_progress_row"
+                        width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                        style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+                  <bind_flag_if cond="print_start_phase ne 0 or print_show_progress eq 0" flag="hidden"/>
+                  <text_heading name="ps_progress_pct"
+                                bind_text="print_progress_text" clickable="false" event_bubble="true"/>
+                  <lv_obj height="1"
+                          flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                          clickable="false" event_bubble="true"/>
+                  <icon src="clock" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+                  <text_body name="ps_time_left" bind_text="print_remaining" clickable="false" event_bubble="true"/>
+                </lv_obj>
+                <progress_bar name="ps_progress_bar"
+                              width="100%" bind_value="print_progress_display" clickable="false" event_bubble="true">
+                  <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                                flag="hidden"/>
+                </progress_bar>
+                <print_start_preparing_info name="ps_preparing_info" hide_title="true" status_flow="row_wrap"/>
+                <lv_obj name="ps_detail_row"
+                        width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                        style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+                  <bind_flag_if cond="${inst}_tile_show_detail eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                                flag="hidden"/>
+                  <text_small name="ps_finish"
+                              bind_text="print_finish_text" style_text_color="#text_muted" clickable="false"
+                              event_bubble="true"/>
+                  <icon src="layers" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+                  <text_small name="ps_layer"
+                              flex_grow="1" bind_text="print_layer_text" style_text_color="#text_muted" long_mode="dots"
+                              clickable="false" event_bubble="true"/>
+                </lv_obj>
               </lv_obj>
-              <progress_bar name="ps_progress_bar"
-                            width="100%" bind_value="print_progress_display" clickable="false" event_bubble="true">
-                <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
-                              flag="hidden"/>
-              </progress_bar>
-              <print_start_preparing_info name="ps_preparing_info" hide_title="true" status_flow="row_wrap"/>
-              <lv_obj name="ps_detail_row"
-                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
-                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-                <bind_flag_if cond="${inst}_tile_show_detail eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
-                              flag="hidden"/>
-                <text_small name="ps_finish"
-                            bind_text="print_finish_text" style_text_color="#text_muted" clickable="false"
-                            event_bubble="true"/>
-                <icon src="layers" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
-                <text_small name="ps_layer"
-                            flex_grow="1" bind_text="print_layer_text" style_text_color="#text_muted" long_mode="dots"
-                            clickable="false" event_bubble="true"/>
-              </lv_obj>
+              <!-- inst="${inst}_tile": the buttons read ${inst}_tile_column, _fill and _labels. -->
+              <panel_widget_control_buttons name="ps_controls"
+                                            width="100%" height="#button_height_sm" style_pad_all="0"
+                                            inst="${inst}_tile">
+                <bind_flag_if_eq subject="${inst}_tile_show_controls" flag="hidden" ref_value="0"/>
+              </panel_widget_control_buttons>
+              <print_status_temp_row name="ps_temps">
+                <bind_flag_if_eq subject="${inst}_tile_show_temps" flag="hidden" ref_value="0"/>
+              </print_status_temp_row>
+              <print_status_up_next name="ps_active_up_next">
+                <bind_flag_if_eq subject="${inst}_tile_show_up_next" flag="hidden" ref_value="0"/>
+              </print_status_up_next>
             </lv_obj>
           </lv_obj>
-          <!-- inst="${inst}_tile": the buttons read ${inst}_tile_column, _fill and _labels. -->
-          <panel_widget_control_buttons name="ps_controls"
-                                        width="100%" height="#button_height_sm" style_pad_all="0" inst="${inst}_tile">
-            <bind_flag_if_eq subject="${inst}_tile_show_controls" flag="hidden" ref_value="0"/>
-          </panel_widget_control_buttons>
-          <print_status_temp_row name="ps_temps">
-            <bind_flag_if_eq subject="${inst}_tile_show_temps" flag="hidden" ref_value="0"/>
-          </print_status_temp_row>
-          <print_status_up_next name="ps_active_up_next">
-            <bind_flag_if_eq subject="${inst}_tile_show_up_next" flag="hidden" ref_value="0"/>
-          </print_status_up_next>
         </lv_obj>
       </if>
     </lv_obj>

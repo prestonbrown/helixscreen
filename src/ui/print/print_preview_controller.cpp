@@ -6,6 +6,9 @@
 #include "ui_gcode_viewer.h"
 #include "ui_utils.h"
 
+#include "active_print_render.h"
+#include "core/observer_factory.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
@@ -22,6 +25,9 @@
 namespace helix::ui {
 
 namespace {
+
+/// Tick of the shared 2D render while its viewer is hidden.
+constexpr uint32_t kBackgroundPumpMs = 1000;
 
 // The shared thumbnail path subject never carries the empty string: a file with
 // no thumbnail (yet) is published as no_thumbnail_placeholder(). That value is a
@@ -48,6 +54,7 @@ PrintPreviewController::PrintPreviewController(std::string log_tag, PrinterState
 
 PrintPreviewController::~PrintPreviewController() {
     cancel_pending_load();
+    cancel_background_pump();
 }
 
 void PrintPreviewController::attach_widgets(lv_obj_t* thumbnail, lv_obj_t* viewer,
@@ -55,11 +62,24 @@ void PrintPreviewController::attach_widgets(lv_obj_t* thumbnail, lv_obj_t* viewe
     print_thumbnail_ = thumbnail;
     gcode_viewer_ = viewer;
     checklist_thumbnail_ = checklist_thumbnail;
+    auto& render = ActivePrintRender::instance();
+    render.set_source(viewer);
+    // A tile appearing or going away starts or stops the hidden render.
+    views_observer_.reset();
+    if (viewer && render.subjects_initialized()) {
+        views_observer_ = observe<int>(
+            render.views_subject(), this,
+            [](PrintPreviewController* self, int) { self->ensure_current(); },
+            render.subjects_lifetime());
+    }
 }
 
 void PrintPreviewController::detach_widgets() {
+    views_observer_.reset();
+    cancel_background_pump();
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_set_load_callback(gcode_viewer_, nullptr, nullptr);
+        ActivePrintRender::instance().set_source(nullptr);
     }
     gcode_viewer_ = nullptr;
     print_thumbnail_ = nullptr;
@@ -166,6 +186,8 @@ void PrintPreviewController::reapply_thumbnail_if_blank() {
 }
 
 void PrintPreviewController::on_print_ended() {
+    cancel_background_pump();
+    ActivePrintRender::instance().refresh();
     if (displayed_file_.empty() && gcode_displayed_file_.empty() && !lifecycle_.gcode_loaded() &&
         !fetcher_.owns_file() && pending_gcode_filename_.empty()) {
         return;
@@ -280,6 +302,9 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
     // The parsed file now carries the tools this print uses and its objects'
     // geometry; the panel re-derives what reads them.
     self->host_.parsed_file_loaded();
+
+    // The shared render follows the print whether or not the panel is shown.
+    self->ensure_background_pump();
 
     // Show viewer if print is active or in terminal state (user can see
     // where print stopped). Only skip in Idle.
@@ -652,18 +677,78 @@ void PrintPreviewController::ensure_current() {
         // timer so DetailView's GL teardown and heap trim return its VBOs/mesh
         // to the OS before PrintStatus builds its own 3D mesh; load_for_viewing()
         // still adopts the parked ParsedGCodeFile when the timer fires.
-        if (host_.is_active() && gcode_viewer_ &&
-            helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) && try_adopt_handoff(desired)) {
+        // A hidden panel loads too when its 2D render feeds the home tile.
+        const bool load_now = host_.is_active() || load_while_hidden();
+        if (load_now && gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
+            try_adopt_handoff(desired)) {
+            ensure_background_pump();
             return;
         }
         // Queue the (expensive) gcode download. The deferred timer debounces and
         // on_viewer_loaded records gcode_displayed_file_.
-        // Schedule immediately when active; otherwise on_activate() runs this again.
+        // Schedule now when it loads; otherwise on_activate() runs this again.
         pending_gcode_filename_ = desired;
-        if (host_.is_active()) {
+        if (load_now) {
             schedule_deferred_load();
         }
     }
+    ensure_background_pump();
+}
+
+bool PrintPreviewController::load_while_hidden() const {
+    return gcode_viewer_ && ActivePrintRender::instance().view_count() > 0 &&
+           helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
+           job_holds_machine(lifecycle_.state());
+}
+
+bool PrintPreviewController::background_pump_wanted() const {
+    return load_while_hidden() && helix::ui::gcode_viewer_has_content(gcode_viewer_);
+}
+
+void PrintPreviewController::ensure_background_pump() {
+    if (!background_pump_wanted()) {
+        cancel_background_pump();
+        ActivePrintRender::instance().refresh();
+        return;
+    }
+    if (background_pump_timer_) {
+        return;
+    }
+    spdlog::debug("[{}] Shared 2D render tick started", log_tag_);
+    background_pump_timer_ = lv_timer_create(
+        [](lv_timer_t* timer) {
+            static_cast<PrintPreviewController*>(lv_timer_get_user_data(timer))
+                ->pump_background_render();
+        },
+        kBackgroundPumpMs, this);
+}
+
+void PrintPreviewController::cancel_background_pump() {
+    if (background_pump_timer_) {
+        helix::ui::lv_timer_cancel_safe(background_pump_timer_);
+        background_pump_timer_ = nullptr;
+        spdlog::debug("[{}] Shared 2D render tick stopped", log_tag_);
+    }
+}
+
+void PrintPreviewController::pump_background_render() {
+    if (!background_pump_wanted()) {
+        cancel_background_pump();
+        ActivePrintRender::instance().refresh();
+        return;
+    }
+    // A shown viewer advances from its own draw; a paused one only from here,
+    // following the print's layer itself because the panel forwards layers only
+    // while shown. The first tick builds the renderer that knows the layer count.
+    if (helix::ui::gcode_viewer_is_paused(gcode_viewer_)) {
+        const int max_layer = helix::ui::gcode_viewer_get_max_layer(gcode_viewer_);
+        if (max_layer > 0) {
+            helix::ui::gcode_viewer_set_print_progress(
+                gcode_viewer_, lifecycle_.map_current_layer_to_viewer(max_layer));
+        }
+        helix::ui::gcode_viewer_pump_offscreen_progress_2d(gcode_viewer_);
+    }
+    ActivePrintRender::instance().refresh();
 }
 
 } // namespace helix::ui

@@ -3,6 +3,8 @@
 
 #include "lvgl_ui_test_fixture.h"
 
+#include "active_print_render.h"
+
 // Asset management
 #include "asset_manager.h"
 
@@ -185,6 +187,8 @@ void LVGLUITestFixture::init_subjects() {
     // Pass true to enable XML subject registration
     get_printer_state().init_subjects(true);
     HelixTestFixture::restart_printer_state_observers();
+    // print_render_ready: the home Print Status tile binds it.
+    helix::ui::ActivePrintRender::instance().init_subjects();
 
     // Wizard subjects (needed for wizard components)
     ui_wizard_init_subjects();
@@ -271,6 +275,7 @@ void LVGLUITestFixture::cleanup() {
         reset_printer_state();
         helix::ui::ToolHeadsModel::instance().deinit_subjects();
         helix::ui::TargetTool::instance().deinit_subjects();
+        helix::ui::ActivePrintRender::instance().deinit_subjects();
         get_printer_state().deinit_subjects();
 
         // Core singleton subjects - must be deinitialized to clear observers

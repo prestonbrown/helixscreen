@@ -715,6 +715,34 @@ float gcode_viewer_get_load_progress(lv_obj_t* obj);
  */
 bool gcode_viewer_pump_offscreen_2d(lv_obj_t* obj);
 
+/**
+ * @brief Keep a hidden 2D preview's render up with the print.
+ *
+ * gcode_viewer_pump_offscreen_2d(), then the renderer follows the print
+ * progress layer (every layer when none is set) and runs one progressive step
+ * with no draw pass. A paused viewer still advances this way.
+ *
+ * @return true when the 2D render has content to show.
+ */
+bool gcode_viewer_pump_offscreen_progress_2d(lv_obj_t* obj);
+
+/**
+ * @brief Draw the viewer's current 2D frame scaled into @p dest (contain fit).
+ *
+ * Reads the 2D renderer at the call and keeps no pointer to it. Never resizes
+ * the viewer's own buffers.
+ *
+ * @return false when the viewer has no 2D renderer or nothing drawable yet.
+ */
+bool gcode_viewer_draw_2d_frame(lv_obj_t* obj, lv_layer_t* layer, const lv_area_t& dest);
+
+/// The 2D renderer's frame_version(), or 0 without one. Equal values mean the
+/// same picture.
+uint32_t gcode_viewer_2d_frame_version(lv_obj_t* obj);
+
+/// The 2D renderer has content worth showing (GCodeLayerRenderer::has_first_output()).
+bool gcode_viewer_2d_has_first_output(lv_obj_t* obj);
+
 // ==============================================
 // Test Seam
 // ==============================================
