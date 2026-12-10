@@ -52,6 +52,7 @@ set ENABLE_OPENGLES in the build, do not edit LV_USE_OPENGLES in lv_conf.h"
 
 // System includes for device access checks and DRM capability detection
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
@@ -1766,16 +1767,18 @@ bool indev_is_live(const lv_indev_t* indev) {
     return false;
 }
 
+// Milliseconds since start, with a fraction: a flip wait is often under 1 ms.
+double elapsed_ms(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
+}
+
 } // namespace
 
 void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
     if (vt_switch_ || display_ == nullptr) {
         return;
     }
-#if LV_LINUX_DRM_USE_EGL
-    (void)wake;
-    spdlog::info("[VtSwitch] Not available on the EGL path; Ctrl+Alt+Fn stays off");
-#else
     auto terminal = std::make_unique<helix::VtTerminal>();
     if (!terminal->open(startup_vt_)) {
         return;
@@ -1788,7 +1791,6 @@ void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
             [this] { return set_drm_master(); }, [this] { resume_after_vt_switch(); }});
     vt_switch_ = std::make_unique<helix::VtSwitchController>(*vt_ops_);
     vt_switch_->start();
-#endif
 }
 
 helix::VtTransition DisplayBackendDRM::service_vt_switch() {
@@ -1825,11 +1827,13 @@ void DisplayBackendDRM::drain_driver_read(const DriverRead& slot, const lv_indev
 
 void DisplayBackendDRM::suspend_for_vt_switch() {
     // Draw what is already invalid while master is still ours, then take no more.
+    auto start = std::chrono::steady_clock::now();
     lv_display_enable_invalidation(display_, false);
     lv_refr_now(display_);
-#if !LV_LINUX_DRM_USE_EGL
+    spdlog::info("[VtSwitch] Release: rendering stopped in {:.1f} ms", elapsed_ms(start));
+    start = std::chrono::steady_clock::now();
     lv_linux_drm_wait_flip(display_);
-#endif
+    spdlog::info("[VtSwitch] Release: page flip settled in {:.1f} ms", elapsed_ms(start));
     // Key presses on the console reach these devices too; they must not reach the UI.
     vt_disabled_indevs_.clear();
     for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
@@ -1842,9 +1846,8 @@ void DisplayBackendDRM::suspend_for_vt_switch() {
 }
 
 void DisplayBackendDRM::resume_after_vt_switch() {
-#if !LV_LINUX_DRM_USE_EGL
+    const auto start = std::chrono::steady_clock::now();
     lv_linux_drm_request_modeset(display_);
-#endif
     drain_driver_read(pointer_read_, pointer_);
     drain_driver_read(mouse_read_, mouse_);
     drain_driver_read(keyboard_read_, keyboard_);
@@ -1859,20 +1862,32 @@ void DisplayBackendDRM::resume_after_vt_switch() {
     lv_display_enable_invalidation(display_, true);
     lv_obj_invalidate(lv_display_get_screen_active(display_));
     request_full_upload();
+    spdlog::info("[VtSwitch] Acquire: modeset and full redraw requested in {:.1f} ms",
+                 elapsed_ms(start));
 }
 
 bool DisplayBackendDRM::drop_drm_master() {
+    const auto start = std::chrono::steady_clock::now();
     const int fd = lv_linux_drm_get_fd(display_);
     if (fd < 0 || drmDropMaster(fd) != 0) {
         spdlog::warn("[VtSwitch] drmDropMaster failed: {}", strerror(errno));
         return false;
     }
+    spdlog::info("[VtSwitch] Release: DRM master dropped in {:.1f} ms", elapsed_ms(start));
     return true;
 }
 
 bool DisplayBackendDRM::set_drm_master() {
+    const auto start = std::chrono::steady_clock::now();
     const int fd = lv_linux_drm_get_fd(display_);
-    return fd >= 0 && drmSetMaster(fd) == 0;
+    const bool ok = fd >= 0 && drmSetMaster(fd) == 0;
+    // The controller retries a refused set; each try logs at debug so a retry loop stays quiet.
+    if (ok) {
+        spdlog::info("[VtSwitch] Acquire: DRM master set in {:.1f} ms", elapsed_ms(start));
+    } else {
+        spdlog::debug("[VtSwitch] Acquire: drmSetMaster refused: {}", strerror(errno));
+    }
+    return ok;
 }
 
 #if LV_LINUX_DRM_USE_EGL
