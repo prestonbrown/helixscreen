@@ -207,6 +207,17 @@ class PrintStatusPanelTestAccess {
         panel.on_ui_destroyed();
     }
 
+    /// What tearing the tree down for a rebuild does to the preview: park, then forget.
+    static void tear_down_preview_for_rebuild(PrintStatusPanel& panel) {
+        panel.preview_.park_for_new_tree();
+        panel.preview_.on_tree_destroyed();
+    }
+
+    /// The exclude manager, which outlives the panel's tree.
+    static helix::ui::PrintExcludeObjectManager* exclude_manager(PrintStatusPanel& panel) {
+        return panel.exclude_manager_.get();
+    }
+
     /// The file whose geometry the panel records as loaded in the viewer.
     static const std::string& gcode_displayed_file(const PrintStatusPanel& panel) {
         return panel.preview_.gcode_displayed_file();

@@ -570,6 +570,7 @@ translations:
   Auto refill failed: Auto refill failed
   Auto refill found no other slot with the same vendor, color and type.: Auto refill found no other slot with the same vendor, color and type.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Auto refill needs the vendor, color and type set for the empty slot, and they are not.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: Auto turns the screen with the device. Landscape or Portrait keeps it fixed.
   Auto-Detect: Auto-Detect
   Auto-Heat on Load: Auto-Heat on Load
   Auto-Replenish: Auto-Replenish
@@ -2878,6 +2879,7 @@ translations:
   Label printed: Label printed
   Labels: Labels
   Labels Per Sheet: Labels Per Sheet
+  Landscape: Landscape
   Lane: Lane
   Lane Settings: Lane Settings
   Lane name contains invalid characters: Lane name contains invalid characters
@@ -3941,6 +3943,7 @@ translations:
   Poor Accuracy: Poor Accuracy
   Poor match: Poor match
   Port: Port
+  Portrait: Portrait
   Position: Position
   Position unknown: Position unknown
   Post-Sensor Clear: Post-Sensor Clear
@@ -4756,6 +4759,7 @@ translations:
   Screen & Power: Screen & Power
   Screen Blank: Screen Blank
   Screen Dim: Screen Dim
+  Screen Orientation: Screen Orientation
   Screen Rotation: Screen Rotation
   Screen Sharing: Screen Sharing
   Screen dims to lower brightness after period of inactivity: Screen dims to lower brightness after period of inactivity

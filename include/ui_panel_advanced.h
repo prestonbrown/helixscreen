@@ -104,6 +104,10 @@ class AdvancedPanel : public PanelBase {
      * The row shows only while no notifications widget is placed on the home screen.
      */
     void on_activate() override;
+    /// A list of rows: deactivating it sends and cancels nothing.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return true;
+    }
 
     /// Release this panel's XML subjects; safe to call more than once.
     void deinit_subjects();

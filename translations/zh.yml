@@ -566,6 +566,7 @@ translations:
   Auto refill failed: 自动续料失败
   Auto refill found no other slot with the same vendor, color and type.: 自动续料未找到供应商、颜色和类型相同的其他槽位。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自动续料需要为空槽位设置供应商、颜色和类型，但尚未设置。
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自动：屏幕随设备旋转。横屏或竖屏：固定方向。'
   Auto-Detect: 自动检测
   Auto-Heat on Load: 加载时自动加热
   Auto-Replenish: 自动补充
@@ -2892,6 +2893,7 @@ translations:
   Label printed: 标签已打印
   Labels: 标签
   Labels Per Sheet: 每页标签数
+  Landscape: '横屏'
   Lane: 耗材通道
   Lane Settings: 耗材通道设置
   Lane name contains invalid characters: '耗材通道名称包含无效字符'
@@ -3967,6 +3969,7 @@ translations:
   Poor Accuracy: 精度较差
   Poor match: "匹配较差"
   Port: 端口
+  Portrait: '竖屏'
   Position: 位置
   Position unknown: "位置未知"
   Post-Sensor Clear: '传感器触发后额外移动'
@@ -4782,6 +4785,7 @@ translations:
   Screen & Power: '屏幕与电源'
   Screen Blank: 屏幕熄灭
   Screen Dim: 屏幕变暗
+  Screen Orientation: '屏幕方向'
   Screen Rotation: 屏幕旋转
   Screen Sharing: '屏幕共享'
   Screen dims to lower brightness after period of inactivity: 一段时间不活动后屏幕会降低亮度

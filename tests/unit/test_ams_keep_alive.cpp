@@ -32,6 +32,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "layout_manager.h"
 #include "memory_monitor.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_spool_canvas_internal.h"
@@ -692,4 +693,30 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
         band.deinit_subjects();
     }
     lv_subject_set_int(gate, gate_before);
+}
+
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: a rotation while it is open drops its tree once it closes",
+                 "[ams][keep_alive][runtime-rotation]") {
+    open();
+    lv_obj_t* root = panel_obj();
+    REQUIRE(root != nullptr);
+    bool deleted = false;
+    flag_on_delete(root, &deleted);
+
+    // rebuild() keeps a tree that is on screen, so the rebuild waits for the close.
+    NavigationManager::instance().rebuild_for_layout_change(helix::LayoutChange::Rotation);
+    process_lvgl(50);
+    CHECK(panel_obj() == root);
+    CHECK_FALSE(deleted);
+
+    close();
+    process_lvgl(600);
+    drain();
+    CHECK(deleted);
+    CHECK(panel_obj() == nullptr);
+
+    open();
+    CHECK(panel_obj() != nullptr);
+    CHECK(helix::nav::is_showing(panel_obj()));
 }

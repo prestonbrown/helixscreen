@@ -76,6 +76,11 @@ class PrintPreviewController {
     /// markers, so the next open reloads everything.
     void on_tree_destroyed();
 
+    /// The tree is being re-created at once (a layout change): park the parsed
+    /// G-code the viewer holds, so the new tree's load adopts it instead of
+    /// downloading and parsing the file again. Call before on_tree_destroyed().
+    void park_for_new_tree();
+
     /// Reconcile the thumbnail and the G-code viewer against the effective
     /// print. Reads the ACTUAL widget state, so it is safe and idempotent to
     /// call at any time and self-heals after a destroy-on-close.

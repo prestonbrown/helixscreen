@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,19 @@ bool is_ultrawide_aspect(int width, int height);
 /// the horizontal bottom strip ui_xml/navigation_bar.xml builds when
 /// ui_is_portrait is 1.
 bool is_portrait_layout(LayoutType type);
+
+/// What a resize asks of the views already built.
+enum class LayoutChange : uint8_t {
+    None,     ///< nothing a built widget holds moved
+    Restyle,  ///< a token, the scale or the layout class moved within one orientation
+    Rotation, ///< the layout crossed between portrait and landscape
+};
+
+/// Classify a resize from the layout type before and after it and whether the
+/// px tokens or the UI scale moved. Crossing portrait and landscape is a
+/// Rotation whatever else moved: the canvas has turned under every open view.
+LayoutChange classify_layout_change(LayoutType before, LayoutType after, bool tokens_moved,
+                                    bool scale_moved);
 
 /// The app's layout type: LayoutManager's answer once it is initialized, so a
 /// --layout override is respected (#1255), and the physical classification of

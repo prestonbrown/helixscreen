@@ -530,6 +530,7 @@
   <translation tag="Auto refill failed" en="Auto refill failed"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." en="Auto refill found no other slot with the same vendor, color and type."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." en="Auto refill needs the vendor, color and type set for the empty slot, and they are not."/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." en="Auto turns the screen with the device. Landscape or Portrait keeps it fixed."/>
   <translation tag="Auto-Detect" en="Auto-Detect"/>
   <translation tag="Auto-Heat on Load" en="Auto-Heat on Load"/>
   <translation tag="Auto-Replenish" en="Auto-Replenish"/>
@@ -2764,6 +2765,7 @@
   <translation tag="Label printed" en="Label printed"/>
   <translation tag="Labels" en="Labels"/>
   <translation tag="Labels Per Sheet" en="Labels Per Sheet"/>
+  <translation tag="Landscape" en="Landscape"/>
   <translation tag="Lane" en="Lane"/>
   <translation tag="Lane Settings" en="Lane Settings"/>
   <translation tag="Lane name contains invalid characters" en="Lane name contains invalid characters"/>
@@ -3820,6 +3822,7 @@
   <translation tag="Poor Accuracy" en="Poor Accuracy"/>
   <translation tag="Poor match" en="Poor match"/>
   <translation tag="Port" en="Port"/>
+  <translation tag="Portrait" en="Portrait"/>
   <translation tag="Position" en="Position"/>
   <translation tag="Position unknown" en="Position unknown"/>
   <translation tag="Post-Sensor Clear" en="Post-Sensor Clear"/>
@@ -4626,6 +4629,7 @@
   <translation tag="Screen &amp; Power" en="Screen &amp; Power"/>
   <translation tag="Screen Blank" en="Screen Blank"/>
   <translation tag="Screen Dim" en="Screen Dim"/>
+  <translation tag="Screen Orientation" en="Screen Orientation"/>
   <translation tag="Screen Rotation" en="Screen Rotation"/>
   <translation tag="Screen Sharing" en="Screen Sharing"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" en="Screen dims to lower brightness after period of inactivity"/>

@@ -435,6 +435,14 @@ void SideBand::deactivate_guest(DeactivateReason reason) {
     }
 }
 
+bool SideBand::rebuild_safe() const {
+    if (!guest_active_) {
+        return true;
+    }
+    const IPanelLifecycle* view = guest_->lifecycle();
+    return !view || view->rebuild_safe();
+}
+
 void SideBand::on_host_activate() {
     host_active_ = true;
     covered_ = false;

@@ -55,6 +55,13 @@ class KeyNavigator {
     /// was the last input, focus moves into the new top layer on the next tick.
     void scope_changed();
 
+    /// The control focus returns to when @p root is the top layer again, else nullptr.
+    [[nodiscard]] lv_obj_t* remembered_focus(const lv_obj_t* root) const;
+
+    /// Makes @p target the control focus returns to in @p root. A rebuilt layer hands
+    /// its new root the counterpart of the control its old root remembered.
+    void remember_focus(lv_obj_t* root, lv_obj_t* target);
+
     /// Runs the Back route. Returns false when nothing handled it.
     bool back();
 

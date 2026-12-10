@@ -31,6 +31,7 @@
 #include "../../include/ui_print_exclude_object_manager.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_exclude_object_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "printer_excluded_objects_state.h"
 
@@ -39,26 +40,6 @@
 
 using namespace helix;
 using namespace helix::ui;
-
-/// Friend-class test accessor (L065 / scripts/code_lint.sh): keeps production
-/// headers free of `_for_testing` methods while letting tests drive the
-/// awaiting-confirmation set and RPC-error branch directly.
-class PrintExcludeObjectManagerTestAccess {
-  public:
-    static void add_awaiting_confirmation(PrintExcludeObjectManager& m, const std::string& name) {
-        m.awaiting_confirmation_.insert(name);
-    }
-
-    static bool is_awaiting_confirmation(const PrintExcludeObjectManager& m,
-                                         const std::string& name) {
-        return m.awaiting_confirmation_.count(name) > 0;
-    }
-
-    static void handle_rpc_error(PrintExcludeObjectManager& m, const std::string& object_name,
-                                 const MoonrakerError& err) {
-        m.on_exclude_rpc_error(object_name, err);
-    }
-};
 
 namespace {
 

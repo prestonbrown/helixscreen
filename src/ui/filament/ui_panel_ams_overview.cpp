@@ -345,7 +345,7 @@ void AmsOverviewPanel::run_close() {
 void AmsOverviewPanel::on_closed() {
     // A close callback can run after a reopen has already pushed the panel again.
     // Its own callback was consumed by that run, so arm the next close again.
-    if (panel_ && (helix::nav::is_in_stack(panel_) || helix::nav::is_push_pending(panel_))) {
+    if (helix::nav::is_open(panel_)) {
         helix::nav::on_close(panel_, &AmsOverviewPanel::run_close);
         return;
     }
@@ -358,6 +358,10 @@ void AmsOverviewPanel::on_closed() {
     if (detail_path_canvas_) {
         helix::ui::filament_path_canvas_release_buffer(detail_path_canvas_);
     }
+}
+
+bool AmsOverviewPanel::rebuild_safe() const {
+    return !helix::nav::is_open(panel_) && !(context_menu_ && context_menu_->is_visible());
 }
 
 bool AmsOverviewPanel::rebuild() {

@@ -1017,7 +1017,9 @@ void PrintSelectDetailView::park_preview_for_print_start() {
 
 void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[DetailView] on_deactivating({})", deactivate_reason_name(reason));
-    const bool suspending = reason == DeactivateReason::Suspended;
+    // A rebuild re-creates the same view at once: like a suspend, nobody left.
+    const bool suspending =
+        reason == DeactivateReason::Suspended || reason == DeactivateReason::Rebuild;
 
     // Exclude mode closes on every reason: the viewer is cleared below. Picks
     // live in exclude_objects_; a blanked screen keeps them, leaving the file

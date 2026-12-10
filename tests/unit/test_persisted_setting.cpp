@@ -240,6 +240,9 @@ const std::vector<Row>& rows() {
          "/display/chamber_light_sleep_delay", false, 1, 0, 4, "chamber_light_sleep_delay", true,
          SETI(dm().set_chamber_light_sleep_delay_index), GET(dm().get_chamber_light_sleep_delay_index),
          SUBJ(dm().subject_chamber_light_sleep_delay)},
+        {"settings_screen_orientation", Mgr::Display, false, "/display/screen_orientation", false,
+         0, 0, 2, "screen_orientation", true, SETI(dm().set_screen_orientation),
+         GET(dm().get_screen_orientation), SUBJ(dm().subject_screen_orientation)},
 
         // SystemSettingsManager
         {"update_channel", Mgr::System, false, "/update/channel", false, 0, 0, 2, "update_channel",

@@ -28,6 +28,16 @@
                               callback="on_display_rotation_changed">
           <bind_flag_if_eq subject="settings_rotation_available" flag="hidden" ref_value="0"/>
         </setting_dropdown_row>
+        <!-- Screen Orientation: Android only, where the device turns and the app
+             follows it live. Embedded screens use Screen Rotation above. -->
+        <setting_dropdown_row name="row_screen_orientation"
+                              label="Screen Orientation" icon="rotate_right"
+                              description="Auto turns the screen with the device. Landscape or Portrait keeps it fixed."
+                              options="Auto&#10;Landscape&#10;Portrait" options_tag="Auto&#10;Landscape&#10;Portrait"
+                              bind_selected="settings_screen_orientation" callback="on_screen_orientation_changed"
+                              hidden="true">
+          <bind_flag_if_eq subject="settings_is_android" flag="hidden" ref_value="0"/>
+        </setting_dropdown_row>
         <!-- UI Scale (options populated dynamically in C++ — the Automatic row
              carries the DPI-resolved percentage) -->
         <setting_dropdown_row name="row_ui_scale"

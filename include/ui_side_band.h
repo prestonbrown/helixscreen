@@ -126,6 +126,9 @@ class SideBand {
 
     void on_host_activate();
     void on_host_deactivate(DeactivateReason reason);
+    /// Whether a rebuild of the host may deactivate the hosted guest: true with
+    /// no guest showing, else the guest view's own rebuild_safe().
+    [[nodiscard]] bool rebuild_safe() const;
 
     /// The host's uses_full_content_width(): true on ultrawide, where the band
     /// caps the host's main column itself and takes the rest of the width.

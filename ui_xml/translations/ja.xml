@@ -530,6 +530,7 @@
   <translation tag="Auto refill failed" ja="自動補充に失敗しました"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." ja="自動補充で、ベンダー・色・種類が同じ他のスロットが見つかりませんでした。"/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." ja="自動補充には空のスロットのベンダー・色・種類の設定が必要ですが、設定されていません。"/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." ja="自動では端末に合わせて画面が回転します。横向きまたは縦向きで固定します。"/>
   <translation tag="Auto-Detect" ja="自動検出"/>
   <translation tag="Auto-Heat on Load" ja="装填時に自動加熱"/>
   <translation tag="Auto-Replenish" ja="自動補充"/>
@@ -2764,6 +2765,7 @@
   <translation tag="Label printed" ja="ラベル印刷完了"/>
   <translation tag="Labels" ja="ラベル"/>
   <translation tag="Labels Per Sheet" ja="シートあたりのラベル数"/>
+  <translation tag="Landscape" ja="横向き"/>
   <translation tag="Lane" ja="レーン"/>
   <translation tag="Lane Settings" ja="レーン設定"/>
   <translation tag="Lane name contains invalid characters" ja="レーン名に無効な文字が含まれています"/>
@@ -3820,6 +3822,7 @@
   <translation tag="Poor Accuracy" ja="精度不良"/>
   <translation tag="Poor match" ja="不十分な一致"/>
   <translation tag="Port" ja="ポート"/>
+  <translation tag="Portrait" ja="縦向き"/>
   <translation tag="Position" ja="位置"/>
   <translation tag="Position unknown" ja="位置が不明です"/>
   <translation tag="Post-Sensor Clear" ja="センサー通過後の追加移動"/>
@@ -4626,6 +4629,7 @@
   <translation tag="Screen &amp; Power" ja="画面と電源"/>
   <translation tag="Screen Blank" ja="画面消灯"/>
   <translation tag="Screen Dim" ja="画面減光"/>
+  <translation tag="Screen Orientation" ja="画面の向き"/>
   <translation tag="Screen Rotation" ja="画面の回転"/>
   <translation tag="Screen Sharing" ja="画面共有"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" ja="一定時間操作がないと画面の明るさが下がります"/>

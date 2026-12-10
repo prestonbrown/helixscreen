@@ -544,6 +544,12 @@ bool theme_manager_refresh_layout_constants(lv_display_t* display) {
         moved = moved || !before || value != before;
         lv_xml_set_const(scope, base_name.c_str(), value.c_str());
     }
+    // Widgets already built keep their inline px values, but a named <style>
+    // that took a token follows it in place: the chrome (the nav bar, the
+    // E-stop) is never rebuilt and is sized only through such styles.
+    if (moved) {
+        lv_xml_reapply_style_tokens();
+    }
 
     const char* nav_width_str = lv_xml_get_const(nullptr, "nav_width");
     int32_t nav_width = nav_width_str ? std::atoi(nav_width_str) : 94;

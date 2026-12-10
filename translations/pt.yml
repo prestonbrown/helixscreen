@@ -566,6 +566,7 @@ translations:
   Auto refill failed: Falha no reabastecimento automático
   Auto refill found no other slot with the same vendor, color and type.: O reabastecimento automático não encontrou outro slot com o mesmo fabricante, cor e tipo.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: O reabastecimento automático precisa que o fabricante, a cor e o tipo estejam definidos para o slot vazio, e eles não estão.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Automático gira a tela com o dispositivo. Paisagem ou Retrato a mantém fixa.'
   Auto-Detect: Auto-Detectar
   Auto-Heat on Load: Aquecer Automaticamente ao Carregar
   Auto-Replenish: Reabastecimento automático
@@ -2892,6 +2893,7 @@ translations:
   Label printed: Etiqueta impressa
   Labels: Etiquetas
   Labels Per Sheet: Etiquetas por folha
+  Landscape: 'Paisagem'
   Lane: Lane
   Lane Settings: Configurações da Lane
   Lane name contains invalid characters: 'O nome do lane contém caracteres inválidos'
@@ -3967,6 +3969,7 @@ translations:
   Poor Accuracy: Precisão Baixa
   Poor match: "Correspondência fraca"
   Port: Porta
+  Portrait: 'Retrato'
   Position: Posição
   Position unknown: "Posição desconhecida"
   Post-Sensor Clear: 'Avanço após o sensor'
@@ -4782,6 +4785,7 @@ translations:
   Screen & Power: 'Tela e energia'
   Screen Blank: Tela Apagada
   Screen Dim: Escurecimento da Tela
+  Screen Orientation: 'Orientação da tela'
   Screen Rotation: Rotação da tela
   Screen Sharing: 'Compartilhamento de tela'
   Screen dims to lower brightness after period of inactivity: A tela escurece para menor brilho após período de inatividade

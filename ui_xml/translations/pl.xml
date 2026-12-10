@@ -569,6 +569,7 @@
   <translation tag="Auto refill failed" pl="Automatyczne doładowanie nieudane"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." pl="Automatyczne doładowanie nie znalazło innego slotu z tym samym producentem, kolorem i typem."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." pl="Automatyczne doładowanie wymaga ustawienia producenta, koloru i typu dla pustego slotu, a nie są ustawione."/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." pl="Auto obraca ekran razem z urządzeniem. Poziomo lub Pionowo blokuje go."/>
   <translation tag="Auto-Detect" pl="Wykryj automatycznie"/>
   <translation tag="Auto-Heat on Load" pl="Automatyczne grzanie przy ładowaniu"/>
   <translation tag="Auto-Replenish" pl="Auto-Replenish"/>
@@ -2812,6 +2813,7 @@
   <translation tag="Label printed" pl="Wydrukowano etykietę"/>
   <translation tag="Labels" pl="Etykiety"/>
   <translation tag="Labels Per Sheet" pl="Etykiet na arkuszu"/>
+  <translation tag="Landscape" pl="Poziomo"/>
   <translation tag="Lane" pl="Tor"/>
   <translation tag="Lane Settings" pl="Ustawienia toru"/>
   <translation tag="Lane name contains invalid characters" pl="Nazwa toru zawiera niedozwolone znaki"/>
@@ -3868,6 +3870,7 @@
   <translation tag="Poor Accuracy" pl="Słaba dokładność"/>
   <translation tag="Poor match" pl="Słabe dopasowanie"/>
   <translation tag="Port" pl="Port"/>
+  <translation tag="Portrait" pl="Pionowo"/>
   <translation tag="Position" pl="Pozycja"/>
   <translation tag="Position unknown" pl="Nieznana pozycja"/>
   <translation tag="Post-Sensor Clear" pl="Dystans po zwolnieniu czujnika"/>
@@ -4686,6 +4689,7 @@
   <translation tag="Screen &amp; Power" pl="Ekran i zasilanie"/>
   <translation tag="Screen Blank" pl="Wygaszanie ekranu"/>
   <translation tag="Screen Dim" pl="Przyciemnianie ekranu"/>
+  <translation tag="Screen Orientation" pl="Orientacja ekranu"/>
   <translation tag="Screen Rotation" pl="Obrót ekranu"/>
   <translation tag="Screen Sharing" pl="Udostępnianie ekranu"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" pl="Ekran przyciemnia się po okresie bezczynności"/>

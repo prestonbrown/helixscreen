@@ -66,6 +66,21 @@ void PrintPreviewController::detach_widgets() {
     checklist_thumbnail_ = nullptr;
 }
 
+void PrintPreviewController::park_for_new_tree() {
+    // Parking replaces the one slot: a handoff the detail view parked for another
+    // file (a start awaiting confirmation) keeps it.
+    if (helix::ui::gcode_viewer_has_handoff() &&
+        !helix::ui::gcode_viewer_has_handoff_for(gcode_displayed_file_)) {
+        return;
+    }
+    // The fetcher keeps the lease on its local copy, so only the parse moves.
+    if (gcode_viewer_ && !gcode_displayed_file_.empty() &&
+        helix::ui::gcode_viewer_park_handoff(gcode_viewer_, gcode_displayed_file_)) {
+        spdlog::debug("[{}] Parked G-code for '{}' across a tree rebuild", log_tag_,
+                      gcode_displayed_file_);
+    }
+}
+
 void PrintPreviewController::on_tree_destroyed() {
     cancel_pending_load();
     fetcher_.cancel();

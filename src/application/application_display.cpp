@@ -318,13 +318,15 @@ bool Application::init_display() {
         // Built widgets keep the tokens, fonts and layout variant they were built
         // with. Only a change to one of those rebuilds them, so a window drag
         // rebuilds at a tier crossing rather than at every debounced step (#1214).
-        const bool rebuild = tokens_moved || scale_moved || layout.type() != layout_before;
+        const helix::LayoutChange change =
+            helix::classify_layout_change(layout_before, layout.type(), tokens_moved, scale_moved);
+        const bool rebuild = change != helix::LayoutChange::None;
         // Components register with the tokens and layout variant of the moment;
         // idle ones register again at the new geometry on their next use. A
         // rebuild registers the live ones again too, then rebuilds the views.
         if (rebuild) {
             helix::reregister_xml_components_for_rebuild();
-            NavigationManager::instance().rebuild_for_layout_change();
+            NavigationManager::instance().rebuild_for_layout_change(change);
         } else {
             helix::unregister_idle_xml_components();
         }

@@ -566,6 +566,7 @@ translations:
   Auto refill failed: 自動補充に失敗しました
   Auto refill found no other slot with the same vendor, color and type.: 自動補充で、ベンダー・色・種類が同じ他のスロットが見つかりませんでした。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自動補充には空のスロットのベンダー・色・種類の設定が必要ですが、設定されていません。
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自動では端末に合わせて画面が回転します。横向きまたは縦向きで固定します。'
   Auto-Detect: 自動検出
   Auto-Heat on Load: 装填時に自動加熱
   Auto-Replenish: 自動補充
@@ -2892,6 +2893,7 @@ translations:
   Label printed: ラベル印刷完了
   Labels: ラベル
   Labels Per Sheet: シートあたりのラベル数
+  Landscape: '横向き'
   Lane: レーン
   Lane Settings: レーン設定
   Lane name contains invalid characters: 'レーン名に無効な文字が含まれています'
@@ -3967,6 +3969,7 @@ translations:
   Poor Accuracy: 精度不良
   Poor match: "不十分な一致"
   Port: ポート
+  Portrait: '縦向き'
   Position: 位置
   Position unknown: "位置が不明です"
   Post-Sensor Clear: 'センサー通過後の追加移動'
@@ -4782,6 +4785,7 @@ translations:
   Screen & Power: '画面と電源'
   Screen Blank: 画面消灯
   Screen Dim: 画面減光
+  Screen Orientation: '画面の向き'
   Screen Rotation: 画面の回転
   Screen Sharing: '画面共有'
   Screen dims to lower brightness after period of inactivity: 一定時間操作がないと画面の明るさが下がります

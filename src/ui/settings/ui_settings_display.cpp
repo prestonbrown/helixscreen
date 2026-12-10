@@ -116,6 +116,10 @@ void DisplaySettingsOverlay::register_callbacks() {
              DisplaySettingsManager::instance().set_chamber_light_sleep_delay_index(
                  event_selected(e));
          }},
+        {"on_screen_orientation_changed",
+         [](lv_event_t* e) {
+             DisplaySettingsManager::instance().set_screen_orientation(event_selected(e));
+         }},
         {"on_screensaver_clock_face_changed",
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_screensaver_clock_face(event_selected(e));

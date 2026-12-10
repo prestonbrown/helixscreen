@@ -145,6 +145,11 @@ class AmsOverviewPanel : public PanelBase {
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Hosted in a side band, deactivating only closes the slot menu, so it is
+    /// safe while that is closed. Open as an overlay it holds the rebuild:
+    /// rebuild() keeps a tree that is showing, and the held rebuild drops it
+    /// once it closes.
+    [[nodiscard]] bool rebuild_safe() const override;
 
     [[nodiscard]] const char* get_name() const override {
         return "AMS Overview";
