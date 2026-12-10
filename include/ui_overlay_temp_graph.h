@@ -224,8 +224,7 @@ class TempGraphOverlay : public OverlayBase {
     // Thermal tint for the largest heater glyphs in the product (size="xl", one
     // per control strip). Bound in on_activate(), unbound in on_deactivating():
     // the widget tree survives a stacked push, but the printer_state_ pointer and
-    // subject lifetimes are only valid while active, same pattern as
-    // PrintStatusWidget's binders (print_status_widget.h).
+    // subject lifetimes are only valid while active.
     helix::ui::HeaterIconBinder nozzle_icon_binder_;
     helix::ui::HeaterIconBinder bed_icon_binder_;
     helix::ui::HeaterIconBinder chamber_icon_binder_;

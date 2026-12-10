@@ -65,12 +65,11 @@ A widget's `config` holds the choices you make with its gear button. Which keys 
 | Key | Widgets | Values |
 |-----|---------|--------|
 | `display_mode` | Temperatures, Fan Speeds, Temperature Sensors | `"stack"` (default) or `"carousel"` |
-| `layout_style` | Print Status | `"detailed"` for the expanded card, otherwise the compact one |
 | `fan` | Fan | The name of the fan to show |
 | `sensor`, `sensors` | Temperature Sensors | One sensor name, or a list of names |
 | `sensors` | Temperature Graph | A list of the series to plot, each with its `name`, whether it is `enabled` and its `color` |
 | `follow_overlay` | Temperature Graph | `true` to follow the temperature overlay |
-| `nozzle_tool_override` | Temperature Graph, Print Status | `"auto"` follows the active tool on a printer with several nozzles. Print Status also accepts the name of one nozzle. A new graph on such a printer starts at `"auto"`, and one saved without the key keeps its choices |
+| `nozzle_tool_override` | Temperature Graph | `"auto"` follows the active tool on a printer with several nozzles. A new graph on such a printer starts at `"auto"`, and one saved without the key keeps its choices |
 | `macro`, `color`, `require_confirmation` | Macro Button | The macro to run, the icon tint, and whether a tap asks first |
 | `device` | Power | The Moonraker power device to bind |
 | `icon` | Macro Button, Power, Temperatures, Fan Speeds, Temperature Sensors | An icon name |

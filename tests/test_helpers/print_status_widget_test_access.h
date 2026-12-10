@@ -27,43 +27,16 @@ namespace helix {
 class PrintStatusWidgetTestAccess {
   public:
     static lv_subject_t* idle_thumb_path_subject() {
-        return &PrintStatusWidget::idle_thumb_path_subject_;
-    }
-
-    static bool nozzle_picker_available(const PrintStatusWidget& widget) {
-        return widget.nozzle_picker_available();
+        return lv_xml_get_subject(nullptr, "print_status_idle_thumb_path");
     }
 
     // The nozzle fit over a detailed card built straight from its XML, which a
     // live dashboard would otherwise have to host.
-    static void fit_nozzle_picker(PrintStatusWidget& widget, lv_obj_t* root) {
-        widget.widget_obj_ = root;
-        widget.fit_nozzle_picker();
-        widget.widget_obj_ = nullptr;
-    }
-
-    static void fit_row(PrintStatusWidget& widget, lv_obj_t* root, const char* row_name,
-                        lv_subject_t* fits) {
-        widget.widget_obj_ = root;
-        widget.fit_row(row_name, fits);
-        widget.widget_obj_ = nullptr;
-    }
-
-    static void fit_speed_row(PrintStatusWidget& widget, lv_obj_t* root) {
-        widget.widget_obj_ = root;
-        widget.fit_speed_row();
-        widget.widget_obj_ = nullptr;
-    }
-
     static void dispatch_load(PrintStatusWidget& widget) {
         widget.dispatch_load();
     }
 
     /// Re-applies the card layout, which re-fits the card's own progress arc.
-    static void apply_card_layout(PrintStatusWidget& widget) {
-        widget.apply_card_layout();
-    }
-
     static void reset_to_idle(PrintStatusWidget& widget) {
         widget.reset_print_card_to_idle();
     }
@@ -113,24 +86,12 @@ class PrintStatusWidgetTestAccess {
         return widget.widget_obj_;
     }
 
-    static lv_obj_t* thumb(const PrintStatusWidget& widget) {
-        return widget.print_card_thumb_;
-    }
-
-    static lv_obj_t* active_thumb(const PrintStatusWidget& widget) {
-        return widget.print_card_active_thumb_;
-    }
-
     static bool idle_reset_pending(const PrintStatusWidget& widget) {
         return widget.idle_reset_timer_.pending();
     }
 
     static bool active_apply_pending(const PrintStatusWidget& widget) {
         return widget.active_apply_timer_.pending();
-    }
-
-    static lv_obj_t* library_row_last(const PrintStatusWidget& widget) {
-        return widget.library_row_last_;
     }
 };
 

@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/scoped_tz.h"
 #include "locale_formats.h"
 #include "print_activity.h"
 
@@ -16,26 +17,6 @@ namespace {
 
 // POSIX rule string, so no zoneinfo files are needed.
 constexpr const char* kTestZone = "EST5EDT,M3.2.0,M11.1.0";
-
-struct TzGuard {
-    std::string saved;
-    bool was_set = false;
-    explicit TzGuard(const char* zone) {
-        if (const char* v = ::getenv("TZ")) {
-            saved = v;
-            was_set = true;
-        }
-        ::setenv("TZ", zone, 1);
-        ::tzset();
-    }
-    ~TzGuard() {
-        if (was_set)
-            ::setenv("TZ", saved.c_str(), 1);
-        else
-            ::unsetenv("TZ");
-        ::tzset();
-    }
-};
 
 std::time_t local_time(int y, int mo, int d, int h, int mi = 0) {
     struct tm t {};
@@ -67,7 +48,7 @@ PrintHistoryJob job(double start, double end, double print_duration, double tota
 } // namespace
 
 TEST_CASE("local_day_starts bounds seven whole local days", "[print_activity]") {
-    TzGuard tz(kTestZone);
+    helix::test::ScopedTz tz(kTestZone);
     const auto starts = local_day_starts(local_time(2026, 10, 14, 15));
 
     CHECK(starts[6] == static_cast<double>(local_time(2026, 10, 14, 0)));
@@ -84,7 +65,7 @@ TEST_CASE("local_day_starts bounds seven whole local days", "[print_activity]") 
 }
 
 TEST_CASE("local_day_starts keeps a 25-hour DST day whole", "[print_activity]") {
-    TzGuard tz(kTestZone);
+    helix::test::ScopedTz tz(kTestZone);
     const auto starts = local_day_starts(local_time(2026, 11, 3, 12));
     const double nov1 = static_cast<double>(local_time(2026, 11, 1, 0));
 
@@ -100,7 +81,7 @@ TEST_CASE("local_day_starts keeps a 25-hour DST day whole", "[print_activity]") 
 }
 
 TEST_CASE("local_day_starts keeps a 23-hour DST day whole", "[print_activity]") {
-    TzGuard tz(kTestZone);
+    helix::test::ScopedTz tz(kTestZone);
     const auto starts = local_day_starts(local_time(2026, 3, 10, 12));
     const double mar8 = static_cast<double>(local_time(2026, 3, 8, 0));
 
@@ -156,7 +137,7 @@ TEST_CASE("summarize_week buckets print_duration by job_timestamp", "[print_acti
 }
 
 TEST_CASE("summarize_week over real local days across a DST change", "[print_activity]") {
-    TzGuard tz(kTestZone);
+    helix::test::ScopedTz tz(kTestZone);
     const auto starts = local_day_starts(local_time(2026, 11, 3, 12));
     const double nov1 = static_cast<double>(local_time(2026, 11, 1, 0));
 

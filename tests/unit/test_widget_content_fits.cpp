@@ -314,12 +314,6 @@ struct ContentFitsFixture : public LVGLUITestFixture {
         process_lvgl(30);
     }
     ~ContentFitsFixture() override {
-        // Before ToolState, and before the base fixture's reset_all() gets to
-        // it: PrintStatusWidget's formatter is a process-lifetime static whose
-        // observers sit on ToolState and PrinterState subjects. Tearing those
-        // subjects down first frees the observer nodes, and the formatter's
-        // guards then call lv_observer_delete() on freed memory.
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         // The sweep drives the display through eight resolutions; put the token

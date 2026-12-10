@@ -44,6 +44,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 
 #include <memory>
@@ -55,35 +56,16 @@ using namespace helix;
 
 namespace {
 
-/// Only the names attach() looks up; the assertions read widget state, not
-/// these objects.
+/// A bare root: the assertions read widget state, not the tree.
 lv_obj_t* create_print_card_tree(lv_obj_t* parent) {
-    lv_obj_t* container = lv_obj_create(parent);
-    auto add = [container](const char* name, bool as_image = false) {
-        lv_obj_t* obj = as_image ? lv_image_create(container) : lv_obj_create(container);
-        lv_obj_set_name(obj, name);
-    };
-    add("print_card_idle");
-    add("print_card_thumb", /*as_image=*/true);
-    add("print_card_idle_compact");
-    add("print_card_idle_detailed");
-    add("print_card_thumb_compact", /*as_image=*/true);
-    add("print_card_printing");
-    add("print_card_layout");
-    add("print_card_thumb_wrap");
-    add("print_card_active_thumb", /*as_image=*/true);
-    add("print_card_info");
-    add("print_card_preparing_info");
-    add("print_card_printing_detailed");
-    return container;
+    return lv_obj_create(parent);
 }
 
 class IdleRunoutEdgeFixture : public LVGLTestFixture {
   public:
     IdleRunoutEdgeFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
         PanelWidgetManager::instance().init_widget_subjects();
-        PrintStatusWidget::init_static_subjects();
-        PrintStatusWidget::destroy_formatter_for_test();
+        helix::print_status_model_init_subjects();
 
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<MoonrakerAPI>(mock_client, get_printer_state());
@@ -112,7 +94,6 @@ class IdleRunoutEdgeFixture : public LVGLTestFixture {
     }
 
     ~IdleRunoutEdgeFixture() override {
-        PrintStatusWidget::destroy_formatter_for_test();
         set_moonraker_api(previous_api_);
         AmsState::instance().clear_backends();
         settle();
@@ -336,7 +317,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     };
 
     PanelWidgetManager::instance().init_widget_subjects();
-    PrintStatusWidget::init_static_subjects();
+    helix::print_status_model_init_subjects();
     AmsState::instance().clear_backends();
     auto& fsm = FilamentSensorManager::instance();
     fsm.init_subjects();

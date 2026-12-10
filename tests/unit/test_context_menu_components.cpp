@@ -31,10 +31,8 @@
 
 namespace {
 
-// Every context menu component, including the five with no reachable mock state.
+// Every context menu component, including those with no reachable mock state.
 constexpr const char* kMenus[] = {
-    "print_status_configure_picker",
-    "print_status_nozzle_tool_picker",
     "thermistor_configure_picker",
     "unit_tile_configure_card",
     "thermistor_sensor_picker",

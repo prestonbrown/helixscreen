@@ -1,290 +1,178 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Print Status home tile. Idle it offers the file list and a reprint of
+     the last print; while a job holds the machine it shows how far along the
+     print is, when it finishes, and Pause and Stop.
+
+     PrintStatusWidget decides what shows (print_status_widget_layout.h) and
+     publishes it per copy as ${inst}_tile_*: rung (0 Glance, 3 Cell, 4 Wide, the
+     SizeRung ints), active, show_thumb, show_detail, show_controls, labelled,
+     show_up_next and show_temps. The print data the rows bind is shared. -->
 <component>
+  <api>
+    <prop name="inst" type="string" default="print_status"/>
+  </api>
   <styles>
-    <!-- Applied to library_body per physical width band (print_status_width_band —
-         0=compact, 1=normal, 2=wide; see panel_widget_size.h); use two bind_styles
-         because inline style_pad_gap would otherwise win over a single bind_style
-         (CLAUDE.md rule #6). -->
-    <style name="library_body_gap_default" pad_gap="#space_xs"/>
-    <style name="library_body_gap_wide" pad_gap="#space_md"/>
-    <!-- library_actions as one column of buttons, or as two rows of icon-only
-         buttons when stacking would make them too short to tap
-         (print_status_library_grid). Each cell is a full-width row of the
-         column; in two rows, flex_grow shares a row between its cells, the cell
-         print_status_library_wrap_at names starts the second row (so a lone
-         last cell takes all of it), each half-height cell holds its button
-         against the middle so the rows sit together, and the cells' own
-         vertical padding is the gap between the rows. Grid icons drop a size to
-         fit the shorter buttons. -->
-    <style name="library_actions_column" layout="flex" flex_flow="column" pad_row="#space_xs"/>
-    <style name="library_actions_grid" layout="flex" flex_flow="row_wrap" pad_row="0"/>
-    <style name="library_cell_column" width="100%" layout="flex" pad_top="0" pad_bottom="0" flex_main_place="center"/>
-    <style name="library_cell_grid" height="50%" pad_top="#space_xxs" pad_bottom="#space_xxs"/>
-    <style name="library_cell_grid_top" layout="flex" flex_main_place="end"/>
-    <style name="library_cell_grid_bottom" layout="flex" flex_main_place="start"/>
-    <style name="library_icon_grid" text_font="#icon_font_xs"/>
+    <!-- The column beside a Wide picture fills the height; elsewhere it takes
+         its content height and a Cell's picture takes the rest. -->
+    <style name="ps_main_grow" flex_grow="1"/>
+    <style name="ps_main_content" flex_grow="0"/>
   </styles>
-  <view extends="ui_card" width="100%" height="100%" clickable="true">
+  <view extends="ui_card"
+        width="100%" height="100%" clickable="true" style_pad_all="#space_sm" flex_flow="column"
+        style_pad_gap="#space_xs" scrollable="false">
     <bind_state_if_not_eq subject="printer_connection_state" state="disabled" ref_value="2"/>
     <event_cb trigger="clicked" callback="print_card_clicked_cb"/>
-    <!-- IDLE STATE: Library card with thumbnail + file actions.
-         Visibility driven by print_status_view subject (0 = idle_library_full). -->
-    <lv_obj name="print_card_idle"
-            width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false"
-            clickable="false" event_bubble="true">
-      <bind_flag_if_not_eq subject="print_status_view" flag="hidden" ref_value="0"/>
-      <!-- Header: "Library" label with underline. Hidden flag bound to
-           print_status_title_hidden (1 when show_title config is off OR at micro breakpoint). -->
-      <lv_obj name="library_header"
-              width="100%" height="content" flex_flow="column" style_pad_left="#space_sm" style_pad_right="#space_sm"
-              style_pad_top="0" style_pad_bottom="0" style_pad_gap="#space_xxs" clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="print_status_title_hidden" flag="hidden" ref_value="1"/>
-        <text_small text="Print Library" text_transform="uppercase" clickable="false" event_bubble="true"/>
-        <divider_horizontal/>
-      </lv_obj>
-      <!-- Body: thumbnail left, action list right.
-           pad_gap intentionally omitted inline — driven by bind_style per width band. -->
-      <lv_obj name="library_body"
-              width="100%" flex_grow="1" style_pad_all="#space_xxs" style_pad_left="0" flex_flow="row"
-              scrollable="false" clickable="false" event_bubble="true">
-        <bind_style name="library_body_gap_wide" subject="print_status_width_band" ref_value="2"/>
-        <bind_style name="library_body_gap_default" subject="print_status_width_band" ref_value="1"/>
-        <!-- Thumbnail (last print or benchy) -->
-        <lv_image name="print_card_thumb"
-                  width="40%" height="100%" src="A:assets/images/benchy_thumbnail_white.png" inner_align="contain"
-                  clickable="false" event_bubble="true"/>
-        <!-- Action list. Container hides when every row is hidden so the thumbnail
-             can expand; C++ also adjusts width + flex alignment on that transition.
-             Each row's cell takes an equal share of the column and centers its
-             button, which fills the cell up to button_height: a short card shrinks
-             the buttons to fit, a tall one grows them to full touch height and
-             spaces them out with what is left. Where that would leave them too
-             short to tap, C++ re-flows them into two rows of icons
-             (print_status_library_grid), and drops every label at once when any
-             one does not fit beside its icon (print_status_library_icon_only). -->
-        <lv_obj name="library_actions"
-                height="100%" flex_grow="1" style_pad_all="0" style_pad_column="#space_xs" scrollable="false"
+
+    <!-- IDLE -->
+    <lv_obj name="ps_idle"
+            width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+            style_flex_main_place="center" scrollable="false" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="${inst}_tile_active" flag="hidden" ref_value="1"/>
+      <lv_image name="ps_idle_thumb_top"
+                width="100%" flex_grow="1" bind_src="print_status_idle_thumb_path" inner_align="contain"
                 clickable="false" event_bubble="true">
-          <bind_flag_if_eq subject="print_status_actions_hidden" flag="hidden" ref_value="1"/>
-          <bind_style name="library_actions_grid" subject="print_status_library_grid" ref_value="1"/>
-          <bind_style name="library_actions_column" subject="print_status_library_grid" ref_value="0"/>
-          <lv_obj name="library_row_files_cell"
-                  flex_grow="1" style_pad_left="0" style_pad_right="0" flex_flow="column" scrollable="false"
+        <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3" flag="hidden"/>
+      </lv_image>
+      <lv_obj name="ps_idle_main"
+              width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+              style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+        <bind_flag_if_eq subject="${inst}_tile_rung" flag="hidden" ref_value="0"/>
+        <bind_style name="ps_main_grow" subject="${inst}_tile_rung" ref_value="4"/>
+        <bind_style name="ps_main_content" subject="${inst}_tile_rung" ref_value="3"/>
+        <lv_image name="ps_idle_thumb_side"
+                  width="35%" height="100%" bind_src="print_status_idle_thumb_path" inner_align="contain"
                   clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="print_status_files_hidden" flag="hidden" ref_value="1"/>
-            <bind_style name="library_cell_grid" subject="print_status_library_grid" ref_value="1"/>
-            <bind_style name="library_cell_column" subject="print_status_library_grid" ref_value="0"/>
-            <bind_flag_if_eq subject="print_status_library_wrap_at" flag="flex_in_new_track" ref_value="0"/>
-            <bind_style_if name="library_cell_grid_top" cond="print_status_library_wrap_at gt 0"/>
-            <bind_style_if name="library_cell_grid_bottom"
-                           cond="print_status_library_wrap_at ge 0 and print_status_library_wrap_at le 0"/>
-            <ui_button name="library_row_files"
-                       width="100%" height="100%" style_max_height="#button_height" variant="outline" layout="row">
-              <icon name="library_files_icon" src="folder" size="sm" clickable="false" event_bubble="true">
-                <bind_flag_if cond="print_status_column_mode eq 1 and print_status_library_icon_only eq 0" flag="hidden"/>
-                <bind_style name="library_icon_grid" subject="print_status_library_grid" ref_value="1"/>
-              </icon>
-              <text_small name="library_files_label" text="Print Files" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="print_status_library_icon_only" flag="hidden" ref_value="1"/>
-              </text_small>
-              <event_cb trigger="clicked" callback="library_files_cb"/>
-            </ui_button>
-          </lv_obj>
-          <lv_obj name="library_row_last_cell"
-                  flex_grow="1" style_pad_left="0" style_pad_right="0" flex_flow="column" scrollable="false"
-                  clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="print_status_last_hidden" flag="hidden" ref_value="1"/>
-            <bind_style name="library_cell_grid" subject="print_status_library_grid" ref_value="1"/>
-            <bind_style name="library_cell_column" subject="print_status_library_grid" ref_value="0"/>
-            <bind_flag_if_eq subject="print_status_library_wrap_at" flag="flex_in_new_track" ref_value="1"/>
-            <bind_style_if name="library_cell_grid_top" cond="print_status_library_wrap_at gt 1"/>
-            <bind_style_if name="library_cell_grid_bottom"
-                           cond="print_status_library_wrap_at ge 0 and print_status_library_wrap_at le 1"/>
-            <ui_button name="library_row_last"
-                       width="100%" height="100%" style_max_height="#button_height" variant="outline" layout="row">
-              <icon name="library_last_icon" src="clock" size="sm" clickable="false" event_bubble="true">
-                <bind_flag_if cond="print_status_column_mode eq 1 and print_status_library_icon_only eq 0" flag="hidden"/>
-                <bind_style name="library_icon_grid" subject="print_status_library_grid" ref_value="1"/>
-              </icon>
-              <text_small name="library_last_label" text="Reprint Last" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="print_status_library_icon_only" flag="hidden" ref_value="1"/>
-              </text_small>
-              <event_cb trigger="clicked" callback="library_last_cb"/>
-            </ui_button>
-          </lv_obj>
-          <lv_obj name="library_row_recent_cell"
-                  flex_grow="1" style_pad_left="0" style_pad_right="0" flex_flow="column" scrollable="false"
-                  clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="print_status_recent_hidden" flag="hidden" ref_value="1"/>
-            <bind_style name="library_cell_grid" subject="print_status_library_grid" ref_value="1"/>
-            <bind_style name="library_cell_column" subject="print_status_library_grid" ref_value="0"/>
-            <bind_flag_if_eq subject="print_status_library_wrap_at" flag="flex_in_new_track" ref_value="2"/>
-            <bind_style_if name="library_cell_grid_top" cond="print_status_library_wrap_at gt 2"/>
-            <bind_style_if name="library_cell_grid_bottom"
-                           cond="print_status_library_wrap_at ge 0 and print_status_library_wrap_at le 2"/>
-            <ui_button name="library_row_recent"
-                       width="100%" height="100%" style_max_height="#button_height" variant="outline" layout="row">
-              <icon name="library_recent_icon" src="star" size="sm" clickable="false" event_bubble="true">
-                <bind_flag_if cond="print_status_column_mode eq 1 and print_status_library_icon_only eq 0" flag="hidden"/>
-                <bind_style name="library_icon_grid" subject="print_status_library_grid" ref_value="1"/>
-              </icon>
-              <text_small name="library_recent_label" text="Recent Prints" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="print_status_library_icon_only" flag="hidden" ref_value="1"/>
-              </text_small>
-              <event_cb trigger="clicked" callback="library_recent_cb"/>
-            </ui_button>
-          </lv_obj>
-          <lv_obj name="library_row_queue_cell"
-                  flex_grow="1" style_pad_left="0" style_pad_right="0" flex_flow="column" scrollable="false"
-                  clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="print_status_queue_hidden" flag="hidden" ref_value="1"/>
-            <bind_style name="library_cell_grid" subject="print_status_library_grid" ref_value="1"/>
-            <bind_style name="library_cell_column" subject="print_status_library_grid" ref_value="0"/>
-            <bind_flag_if_eq subject="print_status_library_wrap_at" flag="flex_in_new_track" ref_value="3"/>
-            <bind_style_if name="library_cell_grid_top" cond="print_status_library_wrap_at gt 3"/>
-            <bind_style_if name="library_cell_grid_bottom"
-                           cond="print_status_library_wrap_at ge 0 and print_status_library_wrap_at le 3"/>
-            <ui_button name="library_row_queue"
-                       width="100%" height="100%" style_max_height="#button_height" variant="outline" layout="row">
-              <icon name="library_queue_icon" src="progress_clock" size="sm" clickable="false" event_bubble="true">
-                <bind_flag_if cond="print_status_column_mode eq 1 and print_status_library_icon_only eq 0" flag="hidden"/>
-                <bind_style name="library_icon_grid" subject="print_status_library_grid" ref_value="1"/>
-              </icon>
-              <text_small name="library_queue_label" text="Job Queue" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="print_status_library_icon_only" flag="hidden" ref_value="1"/>
-              </text_small>
-              <event_cb trigger="clicked" callback="library_queue_cb"/>
-            </ui_button>
-          </lv_obj>
+          <bind_flag_if_not_eq subject="${inst}_tile_rung" flag="hidden" ref_value="4"/>
+        </lv_image>
+        <lv_obj name="ps_idle_text"
+                height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false" clickable="false" event_bubble="true">
+          <text_body name="ps_idle_name"
+                     width="100%" bind_text="print_status_idle_filename" long_mode="dots" clickable="false"
+                     event_bubble="true"/>
+          <text_small name="ps_idle_detail"
+                      width="100%" bind_text="print_status_idle_detail" style_text_color="#text_muted" long_mode="dots"
+                      clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_tile_show_detail" flag="hidden" ref_value="0"/>
+          </text_small>
         </lv_obj>
       </lv_obj>
-      <!-- Klipper display_status.message (M117). Collapses to zero height when
-           empty. Shows the printer's current M117 text; cleared when a print
-           ends, but a message sent AFTER the print ends (e.g. by an END_PRINT
-           macro) persists here until the printer sets a new one - so this can
-           still show the previous job's farewell text into the next pre-print.
-           clickable/event_bubble keep taps reaching the card handler. -->
-      <text_small name="idle_display_message"
-                  width="100%" bind_text="display_message" style_text_align="center" long_mode="dots"
-                  style_text_color="#text_muted" hidden="true" clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="display_message_visible" flag="hidden" ref_value="0"/>
-      </text_small>
+      <lv_obj name="ps_idle_buttons"
+              width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+              scrollable="false" clickable="false" event_bubble="true">
+        <ui_button name="ps_files_btn"
+                   height="#button_height_sm" flex_grow="1" variant="outline" icon="folder" text="Print Files"
+                   label_hidden_subject="${inst}_tile_labelled" label_hidden_if_eq="0">
+          <event_cb trigger="clicked" callback="library_files_cb"/>
+        </ui_button>
+        <ui_button name="ps_reprint_btn"
+                   height="#button_height_sm" flex_grow="1" variant="outline" icon="restart" text="Reprint"
+                   label_hidden_subject="${inst}_tile_labelled" label_hidden_if_eq="0">
+          <bind_state_if_eq subject="print_status_idle_has_last" state="disabled" ref_value="0"/>
+          <event_cb trigger="clicked" callback="library_last_cb"/>
+        </ui_button>
+      </lv_obj>
+      <print_status_up_next name="ps_idle_up_next">
+        <bind_flag_if_eq subject="${inst}_tile_show_up_next" flag="hidden" ref_value="0"/>
+      </print_status_up_next>
     </lv_obj>
-    <!-- COMPACT IDLE STATE: Print Files + Print Last (for 1x2 size).
-         No header, no thumbnail, no Recent — just the two most important actions.
-         Visibility driven by print_status_view (1 = idle_library_compact). -->
-    <lv_obj name="print_card_idle_compact"
-            width="100%" height="100%" style_pad_all="#space_xs" flex_flow="column" style_flex_main_place="center"
-            style_pad_gap="#space_sm" scrollable="false" clickable="false" event_bubble="true">
-      <bind_flag_if_not_eq subject="print_status_view" flag="hidden" ref_value="1"/>
-      <lv_image name="print_card_thumb_compact"
-                width="100%" flex_grow="1" src="A:assets/images/benchy_thumbnail_white.png" inner_align="contain"
-                clickable="false" event_bubble="true"/>
-      <ui_button name="compact_row_files" width="100%" height="#button_height_sm" variant="outline" text="Print Files">
-        <bind_flag_if_eq subject="print_status_files_hidden" flag="hidden" ref_value="1"/>
-        <event_cb trigger="clicked" callback="library_files_cb"/>
-      </ui_button>
-      <ui_button name="compact_row_last" width="100%" height="#button_height_sm" variant="outline" text="Reprint Last">
-        <bind_flag_if_eq subject="print_status_last_hidden" flag="hidden" ref_value="1"/>
-        <event_cb trigger="clicked" callback="library_last_cb"/>
-      </ui_button>
-    </lv_obj>
-    <!-- DETAILED IDLE HERO: thumbnail + filename + last-print meta + Reprint Last.
-         Visibility driven by print_status_view (2 = idle_detailed). -->
-    <print_status_detailed_idle name="print_card_idle_detailed">
-      <bind_flag_if_not_eq subject="print_status_view" flag="hidden" ref_value="2"/>
-    </print_status_detailed_idle>
-    <!-- ACTIVE STATE: shared container for the preparing and printing phases (views 3
-         and 4), built only while a print holds the machine: it is most of this widget's
-         build cost and idle Home never shows it. The slot keeps the space accounted for
-         and hidden in the idle views; the <if> is its only child because a rebuilt branch
-         is appended at the end of its parent. A change of print_status_view across 3
-         builds or drops the branch, and PrintStatusWidget::update_view_subject() rebinds its widgets.
-         Visibility follows print_status_view, the source of truth its children use,
-         not the separately set print_active subject. -->
-    <lv_obj name="print_card_printing_slot"
-            width="100%" height="100%" style_pad_all="0" scrollable="false" hidden="true" clickable="false"
-            event_bubble="true">
-      <bind_flag_if cond="print_status_view lt 3" flag="hidden"/>
-      <if cond="print_status_view ge 3">
-        <lv_obj name="print_card_printing"
-                width="100%" height="100%" style_pad_left="#space_sm" style_pad_right="#space_sm"
-                style_pad_top="#space_xxs" style_pad_bottom="#space_sm" flex_flow="column" style_pad_gap="#space_xs"
-                style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-          <!-- PAUSED BADGE: visible while print is paused. Sits at the top of the
-           active card wrapper so it shows for both library and detailed
-           layouts. Scaled-down sibling of the paused_badge on print_status_panel. -->
-          <ui_button name="home_paused_badge"
-                     width="content" height="content" variant="primary" layout="row" style_min_height="0"
-                     clickable="false" focusable="false" style_radius="#space_md" style_pad_left="#space_sm"
-                     style_pad_right="#space_sm" style_pad_top="#space_xxs" style_pad_bottom="#space_xxs"
-                     style_pad_gap="#space_xs">
-            <bind_flag_if_not_eq subject="print_state_enum" flag="hidden" ref_value="2"/>
-            <lv_label text="#icon_pause" style_text_font="mdi_icons_16" event_bubble="true"/>
-            <text_small text="Paused" event_bubble="true"/>
-          </ui_button>
-          <!-- Library active body — visibility driven by print_status_view (3). -->
-          <lv_obj name="print_card_layout"
-                  width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm" scrollable="false" clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="print_status_view" flag="hidden" ref_value="3"/>
-            <lv_obj name="print_card_thumb_wrap"
-                    width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0%" scrollable="false" clickable="false"
-                    event_bubble="true">
-              <lv_image name="print_card_active_thumb"
-                        width="100%" height="100%" src="A:assets/images/benchy_thumbnail_white.png"
-                        inner_align="contain" clickable="false" event_bubble="true">
-                <!-- No picture for a print without a thumbnail of its own. -->
-                <bind_flag_if_eq subject="print_has_thumbnail" flag="hidden" ref_value="0"/>
-              </lv_image>
-            </lv_obj>
-            <!-- PREPARING info (visible when print_start_phase != 0) -->
-            <print_start_preparing_info name="print_card_preparing_info"/>
-            <!-- PRINTING info (visible when print_show_progress != 0) -->
-            <lv_obj name="print_card_info"
-                    width="100%" style_pad_all="0" flex_flow="column" style_flex_main_place="center"
-                    style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false" hidden="true"
-                    clickable="false" event_bubble="true">
-              <bind_flag_if_eq subject="print_show_progress" flag="hidden" ref_value="0"/>
-              <text_small name="library_active_filename"
-                          width="100%" bind_text="print_display_filename" style_text_color="#text"
-                          long_mode="scroll_circular" style_text_align="center" clickable="false" event_bubble="true"/>
-              <progress_bar name="print_progress_bar"
-                            width="90%" bind_value="print_progress_display" clickable="false" event_bubble="true"/>
-              <text_small bind_text="print_progress_text" clickable="false" event_bubble="true"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- DETAILED ACTIVE: arc + filename/layer/time/filament/temps -->
-          <!-- Starts hidden; C++ shows when active + layout_style=="detailed" -->
-          <!-- Detailed active body — visibility driven by print_status_view (4). -->
-          <print_status_detailed_active name="print_card_printing_detailed">
-            <bind_flag_if_not_eq subject="print_status_view" flag="hidden" ref_value="4"/>
-          </print_status_detailed_active>
-          <!-- Up next: the first queued job, while the machine runs this print.
-           Tap opens the job queue (or starts the job once the printer is
-           free); the tap is claimed here so it does not fall through to the
-           card's status navigation. -->
-          <lv_obj name="up_next_row"
-                  width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_xs" scrollable="false" clickable="true" style_radius="#border_radius">
-            <style name="styles.press_wash" selector="pressed"/>
-            <bind_flag_if_eq subject="job_queue_count" flag="hidden" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_up_next_tap"/>
-            <icon src="progress_clock" size="sm" variant="muted" clickable="false" event_bubble="true"/>
-            <text_small name="up_next_label"
-                        flex_grow="1" bind_text="job_queue_up_next_text" long_mode="dots" style_text_color="#text_muted"
+
+    <!-- ACTIVE: built only while a job holds the machine; idle Home never shows it.
+         The widget sets the pictures' source on the tick after a change, outside
+         the update batch, so the image never relayouts a page grid mid-rebuild.
+         The slot keeps its place in the column; the <if> is its only child because
+         a rebuilt branch is appended at the end of its parent. -->
+    <lv_obj name="ps_active_slot"
+            width="100%" flex_grow="1" style_pad_all="0" scrollable="false" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="${inst}_tile_active" flag="hidden" ref_value="0"/>
+      <if cond="${inst}_tile_active eq 1">
+        <lv_obj name="ps_active"
+                width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+                style_flex_main_place="center" scrollable="false" clickable="false" event_bubble="true">
+          <lv_image name="ps_active_thumb_top"
+                    width="100%" flex_grow="1" inner_align="contain" clickable="false" event_bubble="true">
+            <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3 or print_has_thumbnail eq 0"
+                          flag="hidden"/>
+          </lv_image>
+          <lv_obj name="ps_active_main"
+                  width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+                  style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+            <bind_style name="ps_main_grow" subject="${inst}_tile_rung" ref_value="4"/>
+            <bind_style name="ps_main_content" subject="${inst}_tile_rung" ref_value="3"/>
+            <lv_image name="ps_active_thumb_side"
+                      width="35%" height="100%" inner_align="contain" clickable="false" event_bubble="true">
+              <bind_flag_if cond="${inst}_tile_rung ne 4 or print_has_thumbnail eq 0" flag="hidden"/>
+            </lv_image>
+            <lv_obj name="ps_active_text"
+                    height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                    scrollable="false" clickable="false" event_bubble="true">
+              <lv_obj name="ps_name_row"
+                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+                <bind_flag_if_eq subject="${inst}_tile_rung" flag="hidden" ref_value="0"/>
+                <text_body name="ps_active_name"
+                           flex_grow="1" bind_text="print_display_filename" long_mode="dots" clickable="false"
+                           event_bubble="true"/>
+                <!-- Scaled-down sibling of the status panel's paused badge. -->
+                <ui_button name="ps_paused_badge"
+                           width="content" height="content" variant="primary" layout="row" style_min_height="0"
+                           clickable="false" focusable="false" style_radius="#space_md" style_pad_left="#space_sm"
+                           style_pad_right="#space_sm" style_pad_top="#space_xxs" style_pad_bottom="#space_xxs"
+                           style_pad_gap="#space_xs">
+                  <bind_flag_if_not_eq subject="print_state_enum" flag="hidden" ref_value="2"/>
+                  <lv_label text="#icon_pause" style_text_font="mdi_icons_16" event_bubble="true"/>
+                  <text_small text="Paused" event_bubble="true"/>
+                </ui_button>
+              </lv_obj>
+              <!-- The progress line: also all a Glance shows. It waits for the printer
+                   to report the job running, and gives way to the pre-print block. -->
+              <lv_obj name="ps_progress_row"
+                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+                <bind_flag_if cond="print_start_phase ne 0 or print_show_progress eq 0" flag="hidden"/>
+                <text_heading name="ps_progress_pct"
+                              bind_text="print_progress_text" clickable="false" event_bubble="true"/>
+                <lv_obj height="1"
+                        flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
                         clickable="false" event_bubble="true"/>
+                <icon src="clock" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+                <text_body name="ps_time_left" bind_text="print_remaining" clickable="false" event_bubble="true"/>
+              </lv_obj>
+              <progress_bar name="ps_progress_bar"
+                            width="100%" bind_value="print_progress_display" clickable="false" event_bubble="true">
+                <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                              flag="hidden"/>
+              </progress_bar>
+              <print_start_preparing_info name="ps_preparing_info" hide_title="true" status_flow="row_wrap"/>
+              <lv_obj name="ps_detail_row"
+                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+                <bind_flag_if cond="${inst}_tile_show_detail eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                              flag="hidden"/>
+                <text_small name="ps_finish"
+                            bind_text="print_finish_text" style_text_color="#text_muted" clickable="false"
+                            event_bubble="true"/>
+                <icon src="layers" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+                <text_small name="ps_layer"
+                            flex_grow="1" bind_text="print_layer_text" style_text_color="#text_muted" long_mode="dots"
+                            clickable="false" event_bubble="true"/>
+              </lv_obj>
+            </lv_obj>
           </lv_obj>
-          <!-- Library active view only (print_status_view == 3); the detailed
-           active view carries its own M117 row inside
-           print_status_detailed_active. -->
-          <text_small name="display_message"
-                      width="100%" bind_text="display_message" style_text_align="center" long_mode="dots" hidden="true"
-                      clickable="false" event_bubble="true">
-            <bind_flag_if cond="print_status_view ne 3 or display_message_visible eq 0" flag="hidden"/>
-          </text_small>
+          <panel_widget_control_buttons name="ps_controls"
+                                        width="100%" height="#button_height_sm" style_pad_all="0"
+                                        labels_subject="${inst}_tile_labelled" column_subject="${inst}_tile_off"
+                                        fill_subject="${inst}_tile_off">
+            <bind_flag_if_eq subject="${inst}_tile_show_controls" flag="hidden" ref_value="0"/>
+          </panel_widget_control_buttons>
+          <print_status_temp_row name="ps_temps">
+            <bind_flag_if_eq subject="${inst}_tile_show_temps" flag="hidden" ref_value="0"/>
+          </print_status_temp_row>
+          <print_status_up_next name="ps_active_up_next">
+            <bind_flag_if_eq subject="${inst}_tile_show_up_next" flag="hidden" ref_value="0"/>
+          </print_status_up_next>
         </lv_obj>
       </if>
     </lv_obj>

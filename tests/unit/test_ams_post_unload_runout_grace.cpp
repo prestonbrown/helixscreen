@@ -51,6 +51,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 
 #include <chrono>
 #include <memory>
@@ -355,7 +356,7 @@ class IdleRunoutGraceFixture : public LVGLTestFixture {
   public:
     IdleRunoutGraceFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
         helix::PanelWidgetManager::instance().init_widget_subjects();
-        PrintStatusWidget::init_static_subjects();
+        helix::print_status_model_init_subjects();
 
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<MoonrakerAPI>(mock_client, state);

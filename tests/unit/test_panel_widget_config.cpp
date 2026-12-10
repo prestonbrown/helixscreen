@@ -2380,7 +2380,8 @@ TEST_CASE_METHOD(PanelWidgetConfigFixture,
                  "PanelWidgetConfig: save keeps every entry that differs from the appended default",
                  "[panel_widget][widget_config]") {
     const auto* off_def = first_def_where(false, false);
-    const auto* on_def = first_def_where(true, false);
+    // Every widget on by default may also be copied; the base id is the one kept.
+    const auto* on_def = first_def_where(true, true);
     const auto* multi_def = first_def_where(false, true);
     REQUIRE(off_def != nullptr);
     REQUIRE(on_def != nullptr);
