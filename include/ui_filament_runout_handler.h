@@ -23,6 +23,7 @@
 
 #include "ui_observer_guard.h"
 #include "ui_runout_guidance_modal.h"
+#include "ui_timer_guard.h"
 
 #include "async_lifetime_guard.h"
 
@@ -135,6 +136,11 @@ class FilamentRunoutHandler {
     }
 
   private:
+    /// For a backend that raises its own runout fault: whether that fault has
+    /// failed to appear within the grace (helix::runout_ownership). While the
+    /// grace runs, arms backend_fault_timer_ to ask again when it ends.
+    bool backend_runout_fault_overdue();
+
     //
     // === Dependencies ===
     //
@@ -189,6 +195,9 @@ class FilamentRunoutHandler {
     /// captured at show time. Gates whether the port-present observer drives the
     /// Resume block — non-auto-feed backends never gate Resume.
     bool autofeed_context_{false};
+
+    /// Rechecks a runout pause once the backend's own fault is overdue.
+    LvglTimerGuard backend_fault_timer_;
 
     /// Async callback safety guard
     helix::AsyncLifetimeGuard lifetime_;

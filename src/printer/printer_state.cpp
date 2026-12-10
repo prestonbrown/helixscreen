@@ -386,8 +386,18 @@ void PrinterState::update_from_status(const json& state, double eventtime,
     }
     chamber_air_state_.apply(helix::chamber_air::read_status(discovery_, state));
 
-    // Delegate print updates to print state component
-    print_domain_.update_from_status(state, whole_objects);
+    // Delegate print updates to print state component, stamping the frame that
+    // begins a pause.
+    // RAW_PRINT_STATE_OK: the pause stamp follows print_stats itself.
+    const bool was_paused = print_state().get_print_job_state() == PrintJobState::PAUSED;
+    print_state().update_from_status(state, whole_objects);
+    const bool is_paused_job = print_state().get_print_job_state() == PrintJobState::PAUSED;
+    if (is_paused_job && !was_paused) {
+        print_state().set_pause_sample_tick(from_cached_snapshot ? std::nullopt
+                                                                 : std::optional(lv_tick_get()));
+    } else if (!is_paused_job) {
+        print_state().set_pause_sample_tick(std::nullopt);
+    }
 
     // A loaded mesh and an applied level are what offer the skip toggles.
     if (helix::skip_wrappers::update_gates(skip_gates_, state)) {

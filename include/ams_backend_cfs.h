@@ -219,6 +219,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
         // does so while a job runs.
         t.raises_runout_fault = true;
         t.raises_runout_fault_during_job = true;
+        // The box answers a runout only after Klipper's PAUSE has parked the head
+        // and the runout gcode has purged: 11.2 s of measured motion plus the
+        // untimed park and wipe (FILAMENT_BACKEND_CFS.md, "A runout with no box
+        // fault").
+        t.runout_fault_grace_s = 30;
         // The CFS cuts the filament at the end of a print and retracts it into
         // the box, and the next print feeds it back from there, so the toolhead
         // sensor reads empty for the whole time the printer sits idle.

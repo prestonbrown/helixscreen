@@ -109,6 +109,10 @@ struct BackendTraits {
     bool unloads_stand_alone = false;
     bool raises_runout_fault = false;
     bool raises_runout_fault_during_job = false;
+    /// How long, in seconds, a runout pause waits for this backend's own fault
+    /// before HelixScreen shows its runout guidance (helix::runout_ownership).
+    /// Read only when raises_runout_fault_during_job is set.
+    uint8_t runout_fault_grace_s = 30;
     bool parks_filament_off_toolhead_when_idle = false;
     bool firmware_owns_lane_identity = false;
 
