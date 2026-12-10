@@ -113,6 +113,10 @@ struct PrinterHardwareData {
     std::vector<std::string> mcu_list{}; ///< All MCU chips (primary + secondary, CAN toolheads)
     BuildVolume build_volume{};          ///< Build volume dimensions from bed_mesh
     std::string cpu_arch{};              ///< Host CPU architecture (e.g., "ARMv7", "MIPS")
+    /// machine.system_info distribution codename. Z-Mod writes the stock
+    /// firmware's model and version there ("Creator5Pro 2.0.0"); most hosts
+    /// report a distro release name or nothing.
+    std::string os_codename{};
     /// True once an objects list was parsed, so heaters/sensors/fans/leds/
     /// printer_objects are complete and an empty list means "none", not
     /// "not reported yet". Absence-scoring heuristics (led_required) only

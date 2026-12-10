@@ -1223,6 +1223,7 @@ void PrinterDiscovery::clear() {
     software_version_.clear();
     moonraker_version_.clear();
     os_version_.clear();
+    os_codename_.clear();
     cpu_arch_.clear();
     kinematics_.clear();
     build_volume_ = BuildVolume{};

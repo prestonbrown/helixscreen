@@ -546,6 +546,16 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         }
         spdlog::debug("[Moonraker Client] OS version: {}", os_name);
     }
+    if (auto codename = distribution
+                            ? helix::json_util::read_field<std::string>(*distribution, "codename")
+                            : std::nullopt) {
+        std::string os_codename = std::move(*codename);
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            hardware_.set_os_codename(os_codename);
+        }
+        spdlog::debug("[Moonraker Client] OS codename: {}", os_codename);
+    }
 
     // Extract CPU architecture from cpu_info.processor
     const json* cpu_info = helix::json_util::find_member(*system_info, "cpu_info");
@@ -574,6 +584,13 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         }
     }
 }
+
+namespace {
+// How long discovery waits on machine.system_info before going on without
+// it. A host that never answers must not stall discovery; a slow one under
+// load still answers well inside this.
+constexpr uint32_t kSystemInfoTimeoutMs = 5000;
+} // namespace
 
 namespace {
 
@@ -947,6 +964,10 @@ void MoonrakerDiscoverySequence::on_server_info(uint64_t seq, const json& info_r
         apply_server_info(seq, *result);
     }
 
+    // Fire-and-forget power device detection
+    discover_power_devices();
+    discover_sensors();
+
     // Fire-and-forget webcam detection - independent of components list.
     // Runs on every build: a platform without a camera widget still
     // reads the registered snapshot URL for the QR scanner's snapshot
@@ -958,12 +979,14 @@ void MoonrakerDiscoverySequence::on_server_info(uint64_t seq, const json& info_r
     // service_state the webcam decision cross-checks (#1351). A failed
     // query is fatal for neither — webcam detection still runs, with an
     // empty service_state that reads as "assume available".
+    //
+    // Its reply also gates the next step: detection reads the codename and
+    // CPU from it, so they must land before the pass completes (#1881).
+    mark_step("machine.system_info");
     query_system_info(seq);
+}
 
-    // Fire-and-forget power device detection
-    discover_power_devices();
-    discover_sensors();
-
+void MoonrakerDiscoverySequence::query_printer_info(uint64_t seq) {
     // Step 3: Get printer information
     mark_step("printer.info");
     client_.send_jsonrpc("printer.info", {}, [this, seq](const json& printer_response) {
@@ -1136,16 +1159,20 @@ void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
             parse_system_info(sys_response);
+            query_printer_info(seq);
             detect_webcam(webcam::extract_service_state(sys_response), probe_local_cameras);
         },
         [this, seq, probe_local_cameras](const MoonrakerError& err) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
-            spdlog::debug("[Moonraker Client] machine.system_info query failed, "
-                          "continuing: {}",
-                          err.message);
+            spdlog::info("[Moonraker Client] machine.system_info query failed, continuing "
+                         "without OS/CPU fields: {}",
+                         err.message);
+            query_printer_info(seq);
             detect_webcam(json::object(), probe_local_cameras);
-        });
+        },
+        kSystemInfoTimeoutMs,
+        true); // silent: a slow or absent reply only costs the OS/CPU fields
 }
 
 void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& printer_response) {
