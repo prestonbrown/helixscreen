@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace helix::cache_internal {
+namespace helix::cache::detail {
 
 /// One rung of the cache cascade.
 struct CacheCandidate {
@@ -120,4 +120,4 @@ std::optional<std::pair<std::string, std::string>> state_identity_migration(boar
  */
 bool migrate_state_identity(const std::string& legacy_root, const std::string& current_root);
 
-} // namespace helix::cache_internal
+} // namespace helix::cache::detail

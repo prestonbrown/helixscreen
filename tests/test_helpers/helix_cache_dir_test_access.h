@@ -13,7 +13,7 @@
 // rather than a production _for_testing() entry.
 //
 // The gate's own decision is testable without this header: it lives in
-// helix::cache_internal::select_stale_paths(), a pure function over a candidate
+// helix::cache::detail::select_stale_paths(), a pure function over a candidate
 // list. And a host build must reclaim NOTHING through the public function,
 // which is what keeps a developer's real ~/.cache/helix safe.
 int reclaim_cache_paths(const std::vector<std::string>& paths, const char* subdir);
