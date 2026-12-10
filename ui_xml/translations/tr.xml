@@ -3588,6 +3588,7 @@
   <translation tag="Off:" tr="Kapalı:"/>
   <translation tag="Off: runs with these values without asking" tr="Kapalı: bu değerlerle onay istemeden çalışır"/>
   <translation tag="Offer to save Z-offset changes to the printer config" tr="Z ofset değişikliklerini yazıcı yapılandırmasına kaydetmeyi öner"/>
+  <translation tag="Offline" tr="Çevrimdışı"/>
   <translation tag="Offset" tr="Ofset"/>
   <translation tag="Offset per material" tr="Malzemeye göre ofset"/>
   <translation tag="Offsets Saved" tr="Ofsetler Kaydedildi"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" tr="Yazıcı Kurulumu: Gözden Geçir"/>
   <translation tag="Printer Setup: Touch Calibration" tr="Yazıcı Kurulumu: Dokunmatik Kalibrasyonu"/>
   <translation tag="Printer Shutdown" tr="Yazıcı Kapatıldı"/>
+  <translation tag="Printer State" tr="Yazıcı Durumu"/>
   <translation tag="Printer Type" tr="Yazıcı Türü"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" tr="Yazıcı işi kabul etti ancak yazdırmıyor — kapağı, kâğıdı ve etiket türünü kontrol edin (firmware durumu=0x{:02X} hata=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" tr="Yazıcı komutu &apos;{}&apos; başarısız: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" tr="Şimdi yazdırılıyor"/>
   <translation tag="Printing test label..." tr="Test etiketi yazdırılıyor..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." tr="Yanlış malzemeyle baskı almak tıkanmaya, zayıf tabla tutunmasına veya baskının başarısız olmasına neden olabilir."/>
+  <translation tag="Printing, paused, idle or offline at a glance" tr="Yazdırıyor, duraklatıldı, boşta veya çevrimdışı tek bakışta"/>
   <translation tag="Printing: start after this job" tr="Baskı: bu işten sonra başlat"/>
   <translation tag="Prints" tr="Baskılar"/>
   <translation tag="Prints Trend" tr="Baskı Eğilimi"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" tr="Yazıcıyı yeniden başlatın. SSH hâlâ bağlantıyı reddediyorsa Snapmaker U1 kurulum kılavuzuna bakın"/>
   <translation tag="Restart to apply" tr="Uygulamak için yeniden başlat"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." tr="Yeniden başlatın, baskı kafasını tekrar yerine oturtun ve sıcak ucun tamamen takıldığını kontrol edin."/>
+  <translation tag="Restarting" tr="Yeniden başlatılıyor"/>
   <translation tag="Restarting HelixScreen..." tr="HelixScreen yeniden başlatılıyor..."/>
   <translation tag="Restarting Klipper to drop the results..." tr="Sonuçları temizlemek için Klipper yeniden başlatılıyor..."/>
   <translation tag="Restarting Klipper..." tr="Klipper yeniden başlatılıyor..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" tr="Kalibrasyonu yeniden başlat"/>
   <translation tag="Start the calibration again from the screen." tr="Kalibrasyonu ekrandan yeniden başlatın."/>
   <translation tag="Started" tr="Başladı"/>
+  <translation tag="Starting" tr="Başlatılıyor"/>
   <translation tag="Starting Print..." tr="Baskı başlatılıyor..."/>
   <translation tag="Starting download..." tr="İndirme başlatılıyor..."/>
   <translation tag="Starting nozzle clean..." tr="Nozul temizliği başlatılıyor..."/>

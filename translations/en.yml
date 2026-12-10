@@ -3703,6 +3703,7 @@ translations:
   'Off:': 'Off:'
   'Off: runs with these values without asking': 'Off: runs with these values without asking'
   Offer to save Z-offset changes to the printer config: Offer to save Z-offset changes to the printer config
+  Offline: Offline
   Offset: Offset
   Offset per material: Offset per material
   Offsets Saved: Offsets Saved
@@ -4114,6 +4115,7 @@ translations:
   'Printer Setup: Review': 'Printer Setup: Review'
   'Printer Setup: Touch Calibration': 'Printer Setup: Touch Calibration'
   Printer Shutdown: Printer Shutdown
+  Printer State: Printer State
   Printer Type: Printer Type
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})
   "Printer command '{}' failed: {}": "Printer command '{}' failed: {}"
@@ -4154,6 +4156,7 @@ translations:
   Printing now: Printing now
   Printing test label...: Printing test label...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Printing with the wrong material can cause clogs, poor adhesion, or failed prints.
+  Printing, paused, idle or offline at a glance: Printing, paused, idle or offline at a glance
   'Printing: start after this job': 'Printing: start after this job'
   Prints: Prints
   Prints Trend: Prints Trend
@@ -4499,6 +4502,7 @@ translations:
   Restart to apply: Restart to apply
   Restart, seat the toolhead again and check that the hotend is fully inserted.: Restart, seat the toolhead again and check that the hotend is fully inserted.
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide
+  Restarting: Restarting
   Restarting HelixScreen...: Restarting HelixScreen...
   Restarting Klipper to drop the results...: Restarting Klipper to drop the results...
   Restarting Klipper...: Restarting Klipper...
@@ -5120,6 +5124,7 @@ translations:
   Start the calibration again: Start the calibration again
   Start the calibration again from the screen.: Start the calibration again from the screen.
   Started: Started
+  Starting: Starting
   Starting Print...: Starting Print...
   Starting download...: Starting download...
   'Starting nozzle clean...': 'Starting nozzle clean...'

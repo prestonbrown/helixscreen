@@ -3727,6 +3727,7 @@ translations:
   'Off:': 'オフ:'
   'Off: runs with these values without asking': 'オフ: これらの値で確認なしに実行'
   Offer to save Z-offset changes to the printer config: 'Z-Offset の変更をプリンター設定に保存する操作を表示します'
+  Offline: 'オフライン'
   Offset: オフセット
   Offset per material: "素材ごとのオフセット"
   Offsets Saved: オフセットを保存しました
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 'プリンター設定: 確認'
   'Printer Setup: Touch Calibration': 'プリンター設定: タッチキャリブレーション'
   Printer Shutdown: プリンターシャットダウン
+  Printer State: 'プリンター状態'
   Printer Type: プリンタータイプ
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): プリンターはジョブを受け付けましたが印刷していません — カバー、用紙、ラベルの種類を確認してください (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'プリンターコマンド ''{}'' が失敗しました: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: 印刷中
   Printing test label...: テストラベル印刷中...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: 誤った素材で印刷すると、詰まり、密着不良、または印刷失敗の原因となる可能性があります。
+  Printing, paused, idle or offline at a glance: '印刷中・一時停止・待機中・オフラインがひと目でわかる'
   'Printing: start after this job': '印刷中：このジョブ後に開始'
   Prints: 印刷
   Prints Trend: 印刷傾向
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: '再起動して適用'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: '再起動し、ツールヘッドを装着し直して、ホットエンドが奥まで挿入されているか確認してください。'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'プリンターを再起動してください。それでもSSHが接続を拒否する場合は、Snapmaker U1のインストールガイドを参照してください'
+  Restarting: '再起動中'
   Restarting HelixScreen...: HelixScreenを再起動中...
   Restarting Klipper to drop the results...: '結果を破棄するため Klipper を再起動中...'
   Restarting Klipper...: Klipper を再起動中...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: キャリブレーションをやり直してください
   Start the calibration again from the screen.: '画面からキャリブレーションをやり直してください。'
   Started: 開始
+  Starting: '起動中'
   Starting Print...: 印刷開始中...
   Starting download...: ダウンロードを開始中...
   Starting nozzle clean...: ノズル清掃を開始中...

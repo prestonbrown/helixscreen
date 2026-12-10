@@ -3636,6 +3636,7 @@
   <translation tag="Off:" pl="Wył.:"/>
   <translation tag="Off: runs with these values without asking" pl="Wył.: uruchamia z tymi wartościami bez pytania"/>
   <translation tag="Offer to save Z-offset changes to the printer config" pl="Proponuj zapis zmian offsetu Z w konfiguracji drukarki"/>
+  <translation tag="Offline" pl="Offline"/>
   <translation tag="Offset" pl="Offset"/>
   <translation tag="Offset per material" pl="Offset dla materiału"/>
   <translation tag="Offsets Saved" pl="Offsety zapisane"/>
@@ -4050,6 +4051,7 @@
   <translation tag="Printer Setup: Review" pl="Konfiguracja drukarki: podsumowanie"/>
   <translation tag="Printer Setup: Touch Calibration" pl="Konfiguracja drukarki: kalibracja dotyku"/>
   <translation tag="Printer Shutdown" pl="Wyłączenie drukarki"/>
+  <translation tag="Printer State" pl="Stan drukarki"/>
   <translation tag="Printer Type" pl="Typ drukarki"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" pl="Drukarka przyjęła zadanie, ale nie drukuje — sprawdź pokrywę, papier i typ etykiety (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" pl="Polecenie drukarki „{}” nieudane: {}"/>
@@ -4091,6 +4093,7 @@
   <translation tag="Printing now" pl="Teraz drukuje"/>
   <translation tag="Printing test label..." pl="Drukowanie etykiety testowej..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." pl="Druk złym materiałem może powodować zatory, słabą przyczepność lub nieudane wydruki."/>
+  <translation tag="Printing, paused, idle or offline at a glance" pl="Drukuje, wstrzymana, bezczynna czy offline na pierwszy rzut oka"/>
   <translation tag="Printing: start after this job" pl="Drukuje: start po tym zadaniu"/>
   <translation tag="Prints" pl="Wydruki"/>
   <translation tag="Prints Trend" pl="Trend wydruków"/>
@@ -4435,6 +4438,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" pl="Uruchom ponownie drukarkę. Jeśli SSH nadal odmawia, zobacz poradnik instalacji Snapmaker U1"/>
   <translation tag="Restart to apply" pl="Uruchom ponownie, aby zastosować"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." pl="Uruchom ponownie, osadź ponownie głowicę i sprawdź, czy hotend jest całkowicie wsunięty."/>
+  <translation tag="Restarting" pl="Restart"/>
   <translation tag="Restarting HelixScreen..." pl="Restart HelixScreen..."/>
   <translation tag="Restarting Klipper to drop the results..." pl="Restart Klippera w celu odrzucenia wyników..."/>
   <translation tag="Restarting Klipper..." pl="Restart Klippera..."/>
@@ -5052,6 +5056,7 @@
   <translation tag="Start the calibration again" pl="Rozpocznij kalibrację ponownie"/>
   <translation tag="Start the calibration again from the screen." pl="Rozpocznij kalibrację ponownie z ekranu."/>
   <translation tag="Started" pl="Rozpoczęto"/>
+  <translation tag="Starting" pl="Uruchamianie"/>
   <translation tag="Starting Print..." pl="Rozpoczynanie druku..."/>
   <translation tag="Starting download..." pl="Rozpoczynanie pobierania..."/>
   <translation tag="Starting nozzle clean..." pl="Rozpoczynanie czyszczenia dyszy..."/>

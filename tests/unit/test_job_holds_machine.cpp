@@ -582,6 +582,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/components/panel_widget_print_stats.xml",
     "ui_xml/components/panel_widget_print_status.xml",
     "ui_xml/components/panel_widget_printer_image.xml",
+    "ui_xml/components/panel_widget_printer_state.xml",
     "ui_xml/components/panel_widget_shutdown.xml",
     "ui_xml/components/panel_widget_speed_flow.xml",
     "ui_xml/components/panel_widget_temp_graph.xml",

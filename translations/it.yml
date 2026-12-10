@@ -3727,6 +3727,7 @@ translations:
   'Off:': 'Off:'
   'Off: runs with these values without asking': 'Disattivato: esegue con questi valori senza chiedere'
   Offer to save Z-offset changes to the printer config: 'Proponi di salvare le modifiche allo Z-Offset nella configurazione della stampante'
+  Offline: 'Offline'
   Offset: Offset
   Offset per material: "Offset per materiale"
   Offsets Saved: Offset salvati
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 'Config. stampante: Riepilogo'
   'Printer Setup: Touch Calibration': 'Config. stampante: Calibrazione touch'
   Printer Shutdown: Arresto stampante
+  Printer State: 'Stato stampante'
   Printer Type: Tipo stampante
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): La stampante ha accettato il lavoro ma non sta stampando — controlla coperchio, carta e tipo di etichetta (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Comando stampante ''{}'' fallito: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: Stampa in corso
   Printing test label...: Stampa etichetta di prova...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Stampare con il materiale sbagliato può causare ostruzioni, scarsa adesione o stampe fallite.
+  Printing, paused, idle or offline at a glance: 'In stampa, in pausa, inattiva o offline a colpo d''occhio'
   'Printing: start after this job': 'In stampa: avvia dopo questa stampa'
   Prints: Stampe
   Prints Trend: Tendenza stampe
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: 'Riavvia per applicare'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Riavvia, riposiziona la testina e verifica che l''hotend sia inserito a fondo.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Riavvia la stampante. Se SSH rifiuta ancora la connessione, consulta la guida di installazione dello Snapmaker U1'
+  Restarting: 'Riavvio'
   Restarting HelixScreen...: Riavvio HelixScreen...
   Restarting Klipper to drop the results...: 'Riavvio di Klipper per scartare i risultati...'
   Restarting Klipper...: Riavvio Klipper...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: Avvia di nuovo la calibrazione
   Start the calibration again from the screen.: 'Avvia di nuovo la calibrazione dallo schermo.'
   Started: Avviato
+  Starting: 'Avvio'
   Starting Print...: Avvio stampa...
   Starting download...: Avvio del download...
   Starting nozzle clean...: Avvio pulizia ugello...

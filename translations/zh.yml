@@ -3727,6 +3727,7 @@ translations:
   'Off:': '关:'
   'Off: runs with these values without asking': '关: 不询问,直接以这些值运行'
   Offer to save Z-offset changes to the printer config: '提供将 Z 偏移更改保存到打印机配置的选项'
+  Offline: '离线'
   Offset: 偏移
   Offset per material: "按材料的偏移"
   Offsets Saved: 偏移已保存
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 打印机设置：检查
   'Printer Setup: Touch Calibration': 打印机设置：触摸校准
   Printer Shutdown: 打印机关机
+  Printer State: '打印机状态'
   Printer Type: 打印机类型
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): 打印机已接受作业但未开始打印 — 请检查盖板、纸张和标签类型 (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': '打印机命令 ''{}'' 失败: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: 正在打印
   Printing test label...: 正在打印测试标签...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: 使用错误的耗材打印可能导致堵塞、附着力差或打印失败。
+  Printing, paused, idle or offline at a glance: '一眼看出打印中、已暂停、空闲或离线'
   'Printing: start after this job': '打印中：本次打印完成后开始'
   Prints: 打印次数
   Prints Trend: 打印趋势
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: '重启以应用'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: '请重启，重新安装工具头并检查热端已完全插入。'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: '请重启打印机。如果 SSH 仍然拒绝连接，请参阅 Snapmaker U1 安装指南'
+  Restarting: '正在重启'
   Restarting HelixScreen...: 正在重启 HelixScreen…
   Restarting Klipper to drop the results...: '正在重启 Klipper 以丢弃结果...'
   Restarting Klipper...: 正在重启 Klipper...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: 请重新开始校准
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
   Started: 已开始
+  Starting: '正在启动'
   Starting Print...: 正在启动打印...
   Starting download...: 正在开始下载...
   Starting nozzle clean...: 正在开始清洁喷嘴...

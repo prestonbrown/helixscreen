@@ -3588,6 +3588,7 @@
   <translation tag="Off:" ja="オフ:"/>
   <translation tag="Off: runs with these values without asking" ja="オフ: これらの値で確認なしに実行"/>
   <translation tag="Offer to save Z-offset changes to the printer config" ja="Z-Offset の変更をプリンター設定に保存する操作を表示します"/>
+  <translation tag="Offline" ja="オフライン"/>
   <translation tag="Offset" ja="オフセット"/>
   <translation tag="Offset per material" ja="素材ごとのオフセット"/>
   <translation tag="Offsets Saved" ja="オフセットを保存しました"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" ja="プリンター設定: 確認"/>
   <translation tag="Printer Setup: Touch Calibration" ja="プリンター設定: タッチキャリブレーション"/>
   <translation tag="Printer Shutdown" ja="プリンターシャットダウン"/>
+  <translation tag="Printer State" ja="プリンター状態"/>
   <translation tag="Printer Type" ja="プリンタータイプ"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" ja="プリンターはジョブを受け付けましたが印刷していません — カバー、用紙、ラベルの種類を確認してください (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" ja="プリンターコマンド &apos;{}&apos; が失敗しました: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" ja="印刷中"/>
   <translation tag="Printing test label..." ja="テストラベル印刷中..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." ja="誤った素材で印刷すると、詰まり、密着不良、または印刷失敗の原因となる可能性があります。"/>
+  <translation tag="Printing, paused, idle or offline at a glance" ja="印刷中・一時停止・待機中・オフラインがひと目でわかる"/>
   <translation tag="Printing: start after this job" ja="印刷中：このジョブ後に開始"/>
   <translation tag="Prints" ja="印刷"/>
   <translation tag="Prints Trend" ja="印刷傾向"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" ja="プリンターを再起動してください。それでもSSHが接続を拒否する場合は、Snapmaker U1のインストールガイドを参照してください"/>
   <translation tag="Restart to apply" ja="再起動して適用"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." ja="再起動し、ツールヘッドを装着し直して、ホットエンドが奥まで挿入されているか確認してください。"/>
+  <translation tag="Restarting" ja="再起動中"/>
   <translation tag="Restarting HelixScreen..." ja="HelixScreenを再起動中..."/>
   <translation tag="Restarting Klipper to drop the results..." ja="結果を破棄するため Klipper を再起動中..."/>
   <translation tag="Restarting Klipper..." ja="Klipper を再起動中..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" ja="キャリブレーションをやり直してください"/>
   <translation tag="Start the calibration again from the screen." ja="画面からキャリブレーションをやり直してください。"/>
   <translation tag="Started" ja="開始"/>
+  <translation tag="Starting" ja="起動中"/>
   <translation tag="Starting Print..." ja="印刷開始中..."/>
   <translation tag="Starting download..." ja="ダウンロードを開始中..."/>
   <translation tag="Starting nozzle clean..." ja="ノズル清掃を開始中..."/>

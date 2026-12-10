@@ -3588,6 +3588,7 @@
   <translation tag="Off:" zh="关:"/>
   <translation tag="Off: runs with these values without asking" zh="关: 不询问,直接以这些值运行"/>
   <translation tag="Offer to save Z-offset changes to the printer config" zh="提供将 Z 偏移更改保存到打印机配置的选项"/>
+  <translation tag="Offline" zh="离线"/>
   <translation tag="Offset" zh="偏移"/>
   <translation tag="Offset per material" zh="按材料的偏移"/>
   <translation tag="Offsets Saved" zh="偏移已保存"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" zh="打印机设置：检查"/>
   <translation tag="Printer Setup: Touch Calibration" zh="打印机设置：触摸校准"/>
   <translation tag="Printer Shutdown" zh="打印机关机"/>
+  <translation tag="Printer State" zh="打印机状态"/>
   <translation tag="Printer Type" zh="打印机类型"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" zh="打印机已接受作业但未开始打印 — 请检查盖板、纸张和标签类型 (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" zh="打印机命令 &apos;{}&apos; 失败: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" zh="正在打印"/>
   <translation tag="Printing test label..." zh="正在打印测试标签..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." zh="使用错误的耗材打印可能导致堵塞、附着力差或打印失败。"/>
+  <translation tag="Printing, paused, idle or offline at a glance" zh="一眼看出打印中、已暂停、空闲或离线"/>
   <translation tag="Printing: start after this job" zh="打印中：本次打印完成后开始"/>
   <translation tag="Prints" zh="打印次数"/>
   <translation tag="Prints Trend" zh="打印趋势"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" zh="请重启打印机。如果 SSH 仍然拒绝连接，请参阅 Snapmaker U1 安装指南"/>
   <translation tag="Restart to apply" zh="重启以应用"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." zh="请重启，重新安装工具头并检查热端已完全插入。"/>
+  <translation tag="Restarting" zh="正在重启"/>
   <translation tag="Restarting HelixScreen..." zh="正在重启 HelixScreen…"/>
   <translation tag="Restarting Klipper to drop the results..." zh="正在重启 Klipper 以丢弃结果..."/>
   <translation tag="Restarting Klipper..." zh="正在重启 Klipper..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" zh="请重新开始校准"/>
   <translation tag="Start the calibration again from the screen." zh="请从屏幕重新开始校准。"/>
   <translation tag="Started" zh="已开始"/>
+  <translation tag="Starting" zh="正在启动"/>
   <translation tag="Starting Print..." zh="正在启动打印..."/>
   <translation tag="Starting download..." zh="正在开始下载..."/>
   <translation tag="Starting nozzle clean..." zh="正在开始清洁喷嘴..."/>

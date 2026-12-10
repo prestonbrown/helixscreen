@@ -8,6 +8,7 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "i_moonraker_client.h"
+#include "machine_status.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 
@@ -99,29 +100,24 @@ void PrinterStatusIcon::init() {
 
 PrinterIconState PrinterStatusIcon::compute_state(int connection_state, int klippy_state,
                                                   bool ever_connected, bool expected_restart) {
-    if (connection_state == static_cast<int>(ConnectionState::CONNECTED)) {
-        switch (klippy_state) {
-        case static_cast<int>(KlippyState::STARTUP):
-            return PrinterIconState::WARNING;
-        case static_cast<int>(KlippyState::SHUTDOWN):
-            // A SAVE_CONFIG or user-initiated restart bounces Klipper through a
-            // transient SHUTDOWN. During an expected restart show WARNING (amber
-            // "restarting") instead of ERROR (red) so the icon doesn't flash red
-            // mid-calibration. A genuine SHUTDOWN (no restart pending) still maps
-            // to ERROR, as does KlippyState::ERROR regardless of the window.
-            return expected_restart ? PrinterIconState::WARNING : PrinterIconState::ERROR;
-        case static_cast<int>(KlippyState::ERROR):
-            return PrinterIconState::ERROR;
-        case static_cast<int>(KlippyState::READY):
-        default:
-            return PrinterIconState::READY;
-        }
+    const auto link = link_machine_status(static_cast<ConnectionState>(connection_state),
+                                          static_cast<KlippyState>(klippy_state), ever_connected,
+                                          expected_restart);
+    if (!link) {
+        return PrinterIconState::READY;
     }
-    if (connection_state == static_cast<int>(ConnectionState::FAILED)) {
+    switch (*link) {
+    case MachineStatus::Offline:
+        return PrinterIconState::DISCONNECTED;
+    case MachineStatus::Unreachable:
+    case MachineStatus::KlipperError:
         return PrinterIconState::ERROR;
+    case MachineStatus::Reconnecting:
+    case MachineStatus::Starting:
+    case MachineStatus::Restarting:
+    default:
+        return PrinterIconState::WARNING;
     }
-    // DISCONNECTED, CONNECTING, RECONNECTING
-    return ever_connected ? PrinterIconState::WARNING : PrinterIconState::DISCONNECTED;
 }
 
 void PrinterStatusIcon::update_icon_state() {

@@ -3674,6 +3674,7 @@ translations:
   "Off:": "Kapalı:"
   "Off: runs with these values without asking": "Kapalı: bu değerlerle onay istemeden çalışır"
   "Offer to save Z-offset changes to the printer config": "Z ofset değişikliklerini yazıcı yapılandırmasına kaydetmeyi öner"
+  Offline: 'Çevrimdışı'
   "Offset": "Ofset"
   "Offset per material": "Malzemeye göre ofset"
   "Offsets Saved": "Ofsetler Kaydedildi"
@@ -4082,6 +4083,7 @@ translations:
   "Printer Setup: Review": "Yazıcı Kurulumu: Gözden Geçir"
   "Printer Setup: Touch Calibration": "Yazıcı Kurulumu: Dokunmatik Kalibrasyonu"
   "Printer Shutdown": "Yazıcı Kapatıldı"
+  Printer State: 'Yazıcı Durumu'
   "Printer Type": "Yazıcı Türü"
   "Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})": "Yazıcı işi kabul etti ancak yazdırmıyor — kapağı, kâğıdı ve etiket türünü kontrol edin (firmware durumu=0x{:02X} hata=0x{:02X})"
   "Printer command '{}' failed: {}": "Yazıcı komutu '{}' başarısız: {}"
@@ -4122,6 +4124,7 @@ translations:
   "Printing now": "Şimdi yazdırılıyor"
   "Printing test label...": "Test etiketi yazdırılıyor..."
   "Printing with the wrong material can cause clogs, poor adhesion, or failed prints.": "Yanlış malzemeyle baskı almak tıkanmaya, zayıf tabla tutunmasına veya baskının başarısız olmasına neden olabilir."
+  Printing, paused, idle or offline at a glance: 'Yazdırıyor, duraklatıldı, boşta veya çevrimdışı tek bakışta'
   "Printing: start after this job": "Baskı: bu işten sonra başlat"
   "Prints": "Baskılar"
   "Prints Trend": "Baskı Eğilimi"
@@ -4466,6 +4469,7 @@ translations:
   "Restart to apply": "Uygulamak için yeniden başlat"
   "Restart, seat the toolhead again and check that the hotend is fully inserted.": "Yeniden başlatın, baskı kafasını tekrar yerine oturtun ve sıcak ucun tamamen takıldığını kontrol edin."
   "Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide": "Yazıcıyı yeniden başlatın. SSH hâlâ bağlantıyı reddediyorsa Snapmaker U1 kurulum kılavuzuna bakın"
+  Restarting: 'Yeniden başlatılıyor'
   "Restarting HelixScreen...": "HelixScreen yeniden başlatılıyor..."
   "Restarting Klipper to drop the results...": "Sonuçları temizlemek için Klipper yeniden başlatılıyor..."
   "Restarting Klipper...": "Klipper yeniden başlatılıyor..."
@@ -5082,6 +5086,7 @@ translations:
   "Start the calibration again": "Kalibrasyonu yeniden başlat"
   "Start the calibration again from the screen.": "Kalibrasyonu ekrandan yeniden başlatın."
   "Started": "Başladı"
+  Starting: 'Başlatılıyor'
   "Starting Print...": "Baskı başlatılıyor..."
   "Starting download...": "İndirme başlatılıyor..."
   "Starting nozzle clean...": "Nozul temizliği başlatılıyor..."

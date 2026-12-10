@@ -570,6 +570,8 @@ src/ui/panel_widgets/print_status_widget.cpp
 src/ui/panel_widgets/exact_size_image.cpp
 src/ui/panel_widgets/printer_image_model.cpp
 src/ui/panel_widgets/printer_image_widget.cpp
+src/ui/panel_widgets/printer_state_model.cpp
+src/ui/panel_widgets/printer_state_widget.cpp
 src/ui/panel_widgets/shutdown_widget.cpp
 src/ui/panel_widgets/speed_flow_widget.cpp
 src/ui/panel_widgets/tile_sizing.cpp

@@ -3588,6 +3588,7 @@
   <translation tag="Off:" en="Off:"/>
   <translation tag="Off: runs with these values without asking" en="Off: runs with these values without asking"/>
   <translation tag="Offer to save Z-offset changes to the printer config" en="Offer to save Z-offset changes to the printer config"/>
+  <translation tag="Offline" en="Offline"/>
   <translation tag="Offset" en="Offset"/>
   <translation tag="Offset per material" en="Offset per material"/>
   <translation tag="Offsets Saved" en="Offsets Saved"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" en="Printer Setup: Review"/>
   <translation tag="Printer Setup: Touch Calibration" en="Printer Setup: Touch Calibration"/>
   <translation tag="Printer Shutdown" en="Printer Shutdown"/>
+  <translation tag="Printer State" en="Printer State"/>
   <translation tag="Printer Type" en="Printer Type"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" en="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" en="Printer command &apos;{}&apos; failed: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" en="Printing now"/>
   <translation tag="Printing test label..." en="Printing test label..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." en="Printing with the wrong material can cause clogs, poor adhesion, or failed prints."/>
+  <translation tag="Printing, paused, idle or offline at a glance" en="Printing, paused, idle or offline at a glance"/>
   <translation tag="Printing: start after this job" en="Printing: start after this job"/>
   <translation tag="Prints" en="Prints"/>
   <translation tag="Prints Trend" en="Prints Trend"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" en="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide"/>
   <translation tag="Restart to apply" en="Restart to apply"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." en="Restart, seat the toolhead again and check that the hotend is fully inserted."/>
+  <translation tag="Restarting" en="Restarting"/>
   <translation tag="Restarting HelixScreen..." en="Restarting HelixScreen..."/>
   <translation tag="Restarting Klipper to drop the results..." en="Restarting Klipper to drop the results..."/>
   <translation tag="Restarting Klipper..." en="Restarting Klipper..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" en="Start the calibration again"/>
   <translation tag="Start the calibration again from the screen." en="Start the calibration again from the screen."/>
   <translation tag="Started" en="Started"/>
+  <translation tag="Starting" en="Starting"/>
   <translation tag="Starting Print..." en="Starting Print..."/>
   <translation tag="Starting download..." en="Starting download..."/>
   <translation tag="Starting nozzle clean..." en="Starting nozzle clean..."/>

@@ -3727,6 +3727,7 @@ translations:
   'Off:': 'Выкл:'
   'Off: runs with these values without asking': 'Выкл.: запуск с этими значениями без запроса'
   Offer to save Z-offset changes to the printer config: 'Предлагать сохранить изменения Z-Offset в конфигурации принтера'
+  Offline: 'Не в сети'
   Offset: Смещение
   Offset per material: "Смещение по материалу"
   Offsets Saved: Смещения сохранены
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 'Настройка принтера: Обзор'
   'Printer Setup: Touch Calibration': 'Настройка принтера: Калибровка сенсора'
   Printer Shutdown: Остановка принтера
+  Printer State: 'Состояние принтера'
   Printer Type: Тип принтера
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Принтер принял задание, но не печатает — проверьте крышку, бумагу и тип этикеток (статус прошивки=0x{:02X} ошибка=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Команда принтера ''{}'' не выполнена: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: Печать
   Printing test label...: Печать тестовой этикетки...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Печать неподходящим материалом может привести к засорам, плохой адгезии или неудачным печатям.
+  Printing, paused, idle or offline at a glance: 'Печать, пауза, ожидание или не в сети — с одного взгляда'
   'Printing: start after this job': 'Идёт печать: начать после этой печати'
   Prints: Печати
   Prints Trend: Тренд печатей
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: 'Перезапустить для применения'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Перезапустите, заново установите печатающую головку и проверьте, что хотэнд вставлен до конца.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Перезапустите принтер. Если SSH по-прежнему отклоняет подключение, см. руководство по установке Snapmaker U1'
+  Restarting: 'Перезапуск'
   Restarting HelixScreen...: Перезапуск HelixScreen...
   Restarting Klipper to drop the results...: 'Перезапуск Klipper для отмены результатов...'
   Restarting Klipper...: Перезапуск Klipper...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: Запустите калибровку снова
   Start the calibration again from the screen.: 'Снова запустите калибровку с экрана.'
   Started: Начато
+  Starting: 'Запуск'
   Starting Print...: Запуск печати...
   Starting download...: Начало загрузки...
   Starting nozzle clean...: Запуск очистки сопла...
