@@ -36,8 +36,10 @@ enum class CalloutKind {
 inline constexpr size_t kCalloutKindCount = 10;
 
 /// The `<printer_image copy>_callout_mode` subject ints; XML ref_values read these.
-/// Staggered: compact chips against the left and right area edges, beside the
-/// full-size picture and over its edge where the margin is narrower than a chip.
+/// Staggered: compact chips. Where they fit a side column the picture gives up
+/// width for it and every chip has a leader, as in OneSide and BothSides; else
+/// they stand against the left and right area edges, beside the full-size
+/// picture and over its edge where the margin is narrower than a chip.
 /// RowBelow: full-size chips in one row under the area, in a strip of their
 /// own (CalloutLayoutInput::row), and the picture clean of chips.
 enum class CalloutMode {
@@ -557,9 +559,11 @@ inline constexpr int kMaxImageShrinkPctOneSide = 40;
 inline constexpr int kMaxImageShrinkPctBothSides = 20;
 
 /// The side band's axis (true: bands left and right) and the room one column of
-/// budget chips needs across it, for the image at `img`.
-inline std::pair<bool, int> line_column(const CalloutLayoutInput& in, const CalloutRect& img) {
-    const bool horiz = (in.area_w - img.w) >= (in.area_h - img.h);
+/// budget chips needs across it, for the image at `img`. `axis` fixes the axis;
+/// nullopt takes the one with more room beside the image.
+inline std::pair<bool, int> line_column(const CalloutLayoutInput& in, const CalloutRect& img,
+                                        std::optional<bool> axis = std::nullopt) {
+    const bool horiz = axis ? *axis : (in.area_w - img.w) >= (in.area_h - img.h);
     int widest = 0, tallest = in.chip_h;
     for (const auto& c : in.budget) {
         widest = std::max(widest, c.w);
@@ -759,15 +763,17 @@ inline bool place_band(const CalloutLayoutInput& in, const CalloutRect& img, boo
 
 /// Both sides, else one side, with the image centred at `centred`. In side bands
 /// every chip lands by place_band; in bands above and below, chips with no point
-/// dock in the space left (`in` then holds only chips with points).
+/// dock in the space left (`in` then holds only chips with points). `axis` fixes
+/// the bands' axis (true: left and right); nullopt takes line_column()'s.
 inline bool try_line_modes_at(const CalloutLayoutInput& in, const CalloutRect& centred,
                               const std::vector<CalloutChipIn>& loose_budget,
-                              const std::vector<CalloutChipIn>& loose_active, CalloutLayout& out) {
+                              const std::vector<CalloutChipIn>& loose_active, CalloutLayout& out,
+                              std::optional<bool> axis = std::nullopt) {
     // Plain locals, not a structured binding: clang before 16 rejects a lambda
     // capturing a binding.
     CalloutLayoutInput widths = in;
     widths.budget.insert(widths.budget.end(), loose_budget.begin(), loose_budget.end());
-    const auto column = line_column(widths, centred);
+    const auto column = line_column(widths, centred, axis);
     const bool horiz = column.first;
     const int col = column.second;
     const int far_edge = (horiz ? in.area_w : in.area_h) - in.gap;
@@ -877,7 +883,9 @@ inline bool try_line_modes(const CalloutLayoutInput& in, CalloutLayout& out,
         shrunk.h = horiz ? int(int64_t(fitted.h) * extent / full) : extent;
         shrunk.x = (in.area_w - shrunk.w) / 2;
         shrunk.y = (in.area_h - shrunk.h) / 2;
-        if (try_line_modes_at(lined, shrunk, loose_budget, loose_active, out))
+        // The shrink made room on this axis; the shrunk picture may leave more
+        // on the other, where the columns were never sized.
+        if (try_line_modes_at(lined, shrunk, loose_budget, loose_active, out, horiz))
             return true;
     }
     return false;
@@ -888,6 +896,31 @@ inline bool try_line_modes(const CalloutLayoutInput& in, CalloutLayout& out,
 /// 272x480 and 320x480 Print Status tiles are 115 and 139 wide; 800x480 is 317).
 inline constexpr int kStaggeredShedMaxAreaW = 200;
 
+/// `in` with every chip in its compact form: compact width and height.
+inline CalloutLayoutInput compacted(const CalloutLayoutInput& in) {
+    CalloutLayoutInput out = in;
+    for (auto* v : {&out.budget, &out.active})
+        for (auto& c : *v) {
+            if (c.w_compact > 0)
+                c.w = c.w_compact;
+            c.h = c.h_compact;
+        }
+    if (out.compact_chip_h > 0)
+        out.chip_h = out.compact_chip_h;
+    return out;
+}
+
+/// Compact chips in leader-line columns, laid out as the line modes lay out full
+/// chips: the picture gives up width for a column, within the same shrink
+/// limits, so a picture too tall for a column of full chips still gets one
+/// before any chip stands over it. Drawn as Staggered, the compact mode.
+inline bool try_compact_columns(const CalloutLayoutInput& in, CalloutLayout& out) {
+    if (!try_line_modes(compacted(in), out, kMaxImageShrinkPctOneSide))
+        return false;
+    out.mode = CalloutMode::Staggered;
+    return true;
+}
+
 /// Compact chips beside the contain-fit picture: each in the band on its
 /// point's side, against the area edge and spread down it near its point, over
 /// the picture's edge where the margin is narrower than the chip. The picture
@@ -897,24 +930,14 @@ inline constexpr int kStaggeredShedMaxAreaW = 200;
 /// where the chip's inner edge clears its point by min_line; a chip over its
 /// point needs none.
 inline bool try_staggered(const CalloutLayoutInput& in_full, CalloutLayout& out) {
-    const auto compacted = [](std::vector<CalloutChipIn> v) {
-        for (auto& c : v) {
-            if (c.w_compact > 0)
-                c.w = c.w_compact;
-            c.h = c.h_compact;
-        }
-        return v;
-    };
-    const std::vector<CalloutChipIn> budget = compacted(in_full.budget);
-    const std::vector<CalloutChipIn> active = compacted(in_full.active);
+    const CalloutLayoutInput in = compacted(in_full);
+    const std::vector<CalloutChipIn>& budget = in.budget;
+    const std::vector<CalloutChipIn>& active = in.active;
     // A chip wider than the area has no edge to stand against; pinning clamps it.
     if (budget.empty() || std::any_of(active.begin(), active.end(), [&](const CalloutChipIn& c) {
-            return c.w > in_full.area_w - 2 * in_full.gap;
+            return c.w > in.area_w - 2 * in.gap;
         }))
         return false;
-    CalloutLayoutInput in = in_full;
-    if (in.compact_chip_h > 0)
-        in.chip_h = in.compact_chip_h;
     const CalloutRect img = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
     const BandSides sides = band_sides(budget, false);
     std::vector<CalloutChipOut> placed;
@@ -1136,9 +1159,11 @@ inline bool try_row_below(const CalloutLayoutInput& in, CalloutLayout& out) {
                     out.dropped.push_back(c.kind);
         };
         const bool small_tile = in.area_w < kStaggeredShedMaxAreaW;
-        // Compact chips in the side margins before any lands on the picture's
-        // middle, when every chip fits there: pinning sheds nothing it can keep.
-        if (try_staggered(small_tile ? unlined : base, out)) {
+        // Compact chips in a side column, then in the side margins, before any
+        // lands on the picture's middle, when every chip fits there: pinning
+        // sheds nothing it can keep.
+        const CalloutLayoutInput& compact_in = small_tile ? unlined : base;
+        if (try_compact_columns(compact_in, out) || try_staggered(compact_in, out)) {
             if (small_tile)
                 drop_expected();
             out.unlabeled = can_unlabel;

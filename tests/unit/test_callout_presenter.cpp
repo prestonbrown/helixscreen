@@ -284,9 +284,10 @@ TEST_CASE_METHOD(PresenterFixture,
     CalloutPresenter::Parts parts;
     parts.area = area;
     parts.image = image;
-    // Too tall for a band above or below the picture, so it staggers compact (60px).
+    // Too tall for a band above or below the picture in either form, so it
+    // staggers compact (60px).
     CalloutPresenter::Chip nozzle = chip(CalloutKind::Nozzle, true);
-    nozzle.h = 120;
+    nozzle.h = nozzle.h_compact = 120;
     nozzle.w_compact_budget = 60;
     nozzle.line = lv_line_create(area);
     const std::array<lv_point_precise_t, 3> stale = {{{1, 1}, {2, 2}, {3, 3}}};
@@ -301,4 +302,29 @@ TEST_CASE_METHOD(PresenterFixture,
     r.nozzle = {0.5f, 0.3f}; // well clear of it
     REQUIRE(presenter.apply(parts, &r, 1601, 1204, config()).mode == CalloutMode::Staggered);
     CHECK(lv_line_get_point_count(nozzle.line) == 3);
+}
+
+TEST_CASE_METHOD(PresenterFixture,
+                 "a compact column beside a full-size picture moves the picture aside",
+                 "[callout_presenter]") {
+    CalloutPresenter::Parts parts;
+    parts.area = area;
+    parts.image = image;
+    // A tall picture leaves 135px beside it: room for a column of 60px compact
+    // chips, not of 220px full ones.
+    CalloutPresenter::Chip nozzle = chip(CalloutKind::Nozzle, true);
+    nozzle.w_budget = nozzle.w_full = 220;
+    nozzle.w_compact_budget = 60;
+    parts.chips = {nozzle};
+    ImageRegions r = k1c_regions();
+    r.src_w = 710;
+    r.src_h = 923;
+    CalloutPresenter presenter;
+    const CalloutLayout out = presenter.apply(parts, &r, 710, 923, config());
+    REQUIRE(out.mode == CalloutMode::Staggered);
+    const CalloutRect fit = fit_image(kAreaW, kAreaH, 710, 923);
+    REQUIRE(out.image.w == fit.w);
+    REQUIRE(out.image.x != fit.x);
+    CHECK(lv_obj_get_style_x(image, LV_PART_MAIN) == out.image.x);
+    CHECK(lv_obj_get_style_width(image, LV_PART_MAIN) == out.image.w);
 }

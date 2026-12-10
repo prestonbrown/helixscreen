@@ -1443,3 +1443,99 @@ TEST_CASE("a loose chip finds the only free spot, off the gap grid",
     CHECK(got.x == want.x);
     CHECK(got.y == want.y);
 }
+
+namespace {
+// A Voron 2.4 picture in a 6x8 home tile at 800x480: a 318x410 area the picture
+// fills edge to edge, so a column of full chips (130 wide) would take 45% of it.
+CalloutLayoutInput voron_6x8() {
+    CalloutLayoutInput in;
+    in.area_w = 318;
+    in.area_h = 410;
+    in.image_w = 710;
+    in.image_h = 923;
+    in.tagged = true;
+    in.chip_h = 30;
+    in.compact_chip_h = 26;
+    in.gap = 5;
+    in.min_line = 10;
+    const auto chip = [](CalloutKind k, int w, int w_compact, NormPoint at) {
+        CalloutChipIn c{k, w, at};
+        c.w_compact = w_compact;
+        return c;
+    };
+    in.budget = {chip(CalloutKind::Nozzle, 130, 83, {0.448f, 0.612f}),
+                 chip(CalloutKind::Bed, 130, 83, {0.48f, 0.67f}),
+                 chip(CalloutKind::Chamber, 130, 83, {0.224f, 0.361f}),
+                 chip(CalloutKind::Fan, 85, 57, {0.441f, 0.569f}),
+                 chip(CalloutKind::Light, 32, 32, {0.822f, 0.157f})};
+    in.active = in.budget;
+    return in;
+}
+
+void set_compact_w(CalloutLayoutInput& in, int w) {
+    for (auto* v : {&in.budget, &in.active})
+        for (auto& c : *v)
+            if (c.kind != CalloutKind::Light)
+                c.w_compact = w;
+}
+} // namespace
+
+TEST_CASE("a picture too tall for a column of full chips gets a column of compact chips",
+          "[printer_image][callout_layout]") {
+    const auto in = voron_6x8();
+    const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
+    const int max_shrink = fit.w * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
+    REQUIRE(fit.w - (in.area_w - (130 + in.gap + in.min_line)) > max_shrink);
+
+    const auto l = compute_callout_layout(in);
+    REQUIRE(l.mode == CalloutMode::Staggered);
+    CHECK(l.image.w < fit.w);
+    CHECK(l.image.w >= fit.w - max_shrink);
+    REQUIRE(l.chips.size() == in.active.size());
+    for (const auto& c : l.chips) {
+        INFO("chip " << int(c.kind));
+        const auto& src = *std::find_if(in.active.begin(), in.active.end(),
+                                        [&](const CalloutChipIn& a) { return a.kind == c.kind; });
+        CHECK(c.rect.w == src.w_compact);
+        CHECK(c.rect.h == in.compact_chip_h);
+        CHECK(c.has_line);
+        // A side column: every chip right of the picture, none above or below it.
+        CHECK(c.rect.x >= l.image.x + l.image.w);
+    }
+    check_apart_and_inside(l, in);
+}
+
+TEST_CASE("compact chips one pixel too wide for a column stand at the edges of the full picture",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
+    const int min_extent = fit.w - fit.w * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
+    // The widest compact chip whose column leaves the picture its shrink limit.
+    const int widest = in.area_w - min_extent - in.gap - in.min_line;
+    set_compact_w(in, widest);
+    {
+        const auto l = compute_callout_layout(in);
+        CHECK(l.mode == CalloutMode::Staggered);
+        CHECK(l.image.w == min_extent);
+    }
+    set_compact_w(in, widest + 1);
+    const auto l = compute_callout_layout(in);
+    CHECK(l.mode == CalloutMode::Staggered);
+    CHECK(l.image.w == fit.w);
+}
+
+TEST_CASE("a tile wide enough for a column of full chips keeps them full",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    in.area_w = 338; // a 6x4 home tile
+    in.area_h = 195;
+    const auto l = compute_callout_layout(in);
+    REQUIRE(l.mode == CalloutMode::OneSide);
+    for (const auto& c : l.chips) {
+        INFO("chip " << int(c.kind));
+        const auto& src = *std::find_if(in.active.begin(), in.active.end(),
+                                        [&](const CalloutChipIn& a) { return a.kind == c.kind; });
+        CHECK(c.rect.w == src.w);
+        CHECK(c.rect.h == in.chip_h);
+    }
+}
