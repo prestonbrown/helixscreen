@@ -20,6 +20,8 @@
  * well under a second.
  */
 
+#include "../test_helpers/scripted_http_responder.h"
+#include "../test_helpers/thumbnail_cache_test_access.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_transfer_api.h"
 #include "thumbnail_cache.h"
@@ -46,17 +48,11 @@
 #include <unistd.h>
 #include <vector>
 
-// Not every platform has MSG_NOSIGNAL; the loopback responder needs it so a
-// client hangup fails send() instead of killing the test process with SIGPIPE.
-#ifndef MSG_NOSIGNAL
-#define MSG_NOSIGNAL 0
-#endif
-
-#include "../test_helpers/thumbnail_cache_test_access.h"
-
 #include "../catch_amalgamated.hpp"
 
 namespace {
+
+using helix::test::ScriptedResponder;
 
 std::string make_payload(size_t size) {
     std::string s(size, '\0');
@@ -271,85 +267,6 @@ struct TransferHarness {
         : base_url(url) {
         api = std::make_unique<MoonrakerFileTransferAPI>(client, base_url, idle_timeout_ms);
     }
-};
-
-/// Answers one connection with @p raw, a whole HTTP response as bytes, then
-/// closes it, or with hold_open keeps it open and silent until destroyed.
-/// With every_connection it answers each connection the same way until destroyed.
-/// Given a list of replies, it answers the Nth connection with the Nth, then the last.
-class ScriptedResponder {
-  public:
-    ScriptedResponder(std::string raw, bool hold_open, bool every_connection = false)
-        : ScriptedResponder(std::vector<std::string>{std::move(raw)}, hold_open, every_connection) {
-    }
-    explicit ScriptedResponder(std::vector<std::string> replies)
-        : ScriptedResponder(std::move(replies), false, true) {}
-    ScriptedResponder(std::vector<std::string> replies, bool hold_open, bool every_connection)
-        : replies_(std::move(replies)), hold_(hold_open), repeat_(every_connection) {
-        listen_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
-        REQUIRE(listen_fd_ >= 0);
-        sockaddr_in addr{};
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        REQUIRE(::bind(listen_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
-        REQUIRE(::listen(listen_fd_, 4) == 0);
-        socklen_t len = sizeof(addr);
-        REQUIRE(::getsockname(listen_fd_, reinterpret_cast<sockaddr*>(&addr), &len) == 0);
-        port_ = ntohs(addr.sin_port);
-        thread_ = std::thread([this] {
-            while (serve() && repeat_) {
-            }
-        });
-    }
-    ~ScriptedResponder() {
-        ::shutdown(listen_fd_, SHUT_RDWR);
-        ::close(listen_fd_);
-        const int conn = conn_.exchange(-1);
-        if (conn >= 0) {
-            ::shutdown(conn, SHUT_RDWR);
-        }
-        thread_.join();
-    }
-    [[nodiscard]] std::string base_url() const {
-        return "http://127.0.0.1:" + std::to_string(port_);
-    }
-
-  private:
-    /// One connection; false once the listener is closed.
-    bool serve() {
-        const int conn = ::accept(listen_fd_, nullptr, nullptr);
-        if (conn < 0) {
-            return false;
-        }
-        char buf[2048];
-        std::string request;
-        while (request.find("\r\n\r\n") == std::string::npos) {
-            const ssize_t n = ::recv(conn, buf, sizeof(buf), 0);
-            if (n <= 0) {
-                break;
-            }
-            request.append(buf, static_cast<size_t>(n));
-        }
-        const std::string& raw = replies_[std::min(served_++, replies_.size() - 1)];
-        ::send(conn, raw.data(), raw.size(), MSG_NOSIGNAL);
-        if (hold_) {
-            conn_ = conn;
-            // Silent until the destructor shuts the socket down.
-            while (::recv(conn, buf, sizeof(buf), 0) > 0) {
-            }
-        }
-        ::close(conn);
-        return true;
-    }
-
-    std::vector<std::string> replies_;
-    size_t served_ = 0;
-    bool hold_;
-    bool repeat_;
-    int listen_fd_ = -1;
-    int port_ = 0;
-    std::atomic<int> conn_{-1};
-    std::thread thread_;
 };
 
 /// A dir under /tmp for one case, removed with it.
@@ -789,11 +706,13 @@ TEST_CASE("a file download refuses a destination that climbs out of its folder",
 TEST_CASE("a file download refuses an error, a short body, a redirect and an empty 200",
           "[api][transfer][download]") {
     std::string raw;
+    std::string names;
     SECTION("404") {
         raw = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found";
     }
     SECTION("a body shorter than its Content-Length") {
         raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n0123456789";
+        names = "10 of 1000";
     }
     SECTION("a redirect") {
         raw = "HTTP/1.1 302 Found\r\nLocation: /elsewhere.mp4\r\nContent-Length: 0\r\n"
@@ -812,6 +731,8 @@ TEST_CASE("a file download refuses an error, a short body, a redirect and an emp
         harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
     });
     CHECK_FALSE(out.ok);
+    // A cut-off body says how much of it arrived.
+    CHECK(out.error.find(names) != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(dest));
     CHECK_FALSE(has_partial_file(dir.path));
 }

@@ -418,6 +418,13 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
         fail(MoonrakerErrorType::UNKNOWN, "Could not write the local copy (disk full?)");
         return;
     }
+    if (rc == ERR_RECV && status != 0) {
+        std::string of_total =
+            content_length != 0 ? " of " + std::to_string(content_length) : std::string();
+        fail(MoonrakerErrorType::CONNECTION_LOST,
+             "Transfer ended after " + std::to_string(received) + of_total + " bytes");
+        return;
+    }
     if (rc != 0) {
         fail(MoonrakerErrorType::CONNECTION_LOST,
              rc == ERR_TASK_TIMEOUT ? "The server stopped sending" : "No response received");
@@ -430,12 +437,6 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
     }
     if (received == 0) {
         fail(MoonrakerErrorType::CONNECTION_LOST, "The server sent no file");
-        return;
-    }
-    if (content_length != 0 && received != content_length) {
-        fail(MoonrakerErrorType::CONNECTION_LOST, "Transfer ended after " +
-                                                      std::to_string(received) + " of " +
-                                                      std::to_string(content_length) + " bytes");
         return;
     }
     if (std::rename(part_path.c_str(), dest_path.c_str()) != 0) {
