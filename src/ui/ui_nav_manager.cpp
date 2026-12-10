@@ -15,6 +15,7 @@
 #include "ui_panel_base.h"
 #include "ui_panel_home.h"
 #include "ui_utils.h"
+#include "ui_view_state_carry.h"
 
 #include "app_globals.h"
 #include "backdrop_blur.h"
@@ -909,6 +910,10 @@ void NavigationManager::rekey_overlay_widget(lv_obj_t* old_widget, lv_obj_t* new
         overlay_close_callbacks_[new_widget] = std::move(cb);
     }
 
+    if (overlay_width_unmanaged_.erase(old_widget) > 0) {
+        overlay_width_unmanaged_.insert(new_widget);
+    }
+
     auto wc_it = overlay_geometry_.find(old_widget);
     if (wc_it != overlay_geometry_.end()) {
         // The new root has its XML's geometry until told its width class, and
@@ -1161,29 +1166,62 @@ void NavigationManager::rebuild_views(bool rebuild_panel, bool rebuild_top_modal
     // Active main panel
     auto* p = rebuild_panel ? panels_.instance(static_cast<int>(active_panel_)) : nullptr;
     if (p) {
-        p->rebuild();
+        const auto carry = helix::ui::ViewStateCarry::capture(get_panel_widget(active_panel_));
+        if (p->rebuild()) {
+            carry.restore(get_panel_widget(active_panel_));
+        }
     }
 
     // All overlays — snapshot first because rebuild() mutates the maps via rekey.
-    std::vector<IPanelLifecycle*> overlays;
+    struct Snapshot {
+        IPanelLifecycle* inst;
+        lv_obj_t* root;
+        bool hidden;
+        helix::ui::ViewStateCarry carry;
+    };
+    std::vector<Snapshot> overlays;
     overlays.reserve(overlay_instances_.size() + persistent_overlay_instances_.size());
+    auto snapshot = [&overlays](lv_obj_t* root, IPanelLifecycle* inst) {
+        // A persistent overlay is in both maps and is rebuilt once.
+        if (!inst || std::any_of(overlays.begin(), overlays.end(),
+                                 [inst](const Snapshot& s) { return s.inst == inst; })) {
+            return;
+        }
+        overlays.push_back(
+            {inst, root, root && lv_obj_is_hidden(root), helix::ui::ViewStateCarry::capture(root)});
+    };
     for (auto& [w, inst] : overlay_instances_) {
-        if (inst)
-            overlays.push_back(inst);
+        snapshot(w, inst);
     }
-    // A persistent overlay is in both maps and is rebuilt once.
     for (auto& [w, inst] : persistent_overlay_instances_) {
-        if (inst && std::find(overlays.begin(), overlays.end(), inst) == overlays.end())
-            overlays.push_back(inst);
+        snapshot(w, inst);
     }
-    for (auto* inst : overlays) {
-        inst->rebuild();
+    for (const Snapshot& s : overlays) {
+        if (!s.inst->rebuild()) {
+            continue;
+        }
+        lv_obj_t* root = root_of(s.inst);
+        if (!root || root == s.root) {
+            continue;
+        }
+        s.carry.restore(root);
+        // An overlay left showing beneath the one above it stays showing.
+        lv_obj_set_hidden(root, s.hidden);
+        if (is_panel_in_stack(root)) {
+            // push_overlay() makes an open root claim the taps that miss its children.
+            lv_obj_set_clickable(root, true);
+        }
     }
     // A rebuilt root is created on top of the screen, over the chrome (the
     // E-stop). Stack the open overlays back in navigation order, chrome above
     // them; rebuild_top() below brings the modals back above all of it.
     for (size_t i = 1; i < panel_stack_.size(); ++i) {
         helix::ui::bring_to_front(panel_stack_[i]);
+    }
+    if (!panel_stack_.empty()) {
+        // The top layer is a new tree: page-scroll buttons and key focus move into it.
+        helix::ui::PageScrollAutoInject::instance().on_root_shown(panel_stack_.back());
+        helix::ui::KeyNavigator::instance().scope_changed();
     }
 
     // Top modal — rebuild via Modal::rebuild_top()
@@ -1192,12 +1230,26 @@ void NavigationManager::rebuild_views(bool rebuild_panel, bool rebuild_top_modal
     }
 }
 
+lv_obj_t* NavigationManager::root_of(const IPanelLifecycle* inst) const {
+    for (const auto* map : {&overlay_instances_, &persistent_overlay_instances_}) {
+        for (const auto& [root, candidate] : *map) {
+            if (candidate == inst) {
+                return root;
+            }
+        }
+    }
+    return nullptr;
+}
+
 void NavigationManager::rebuild_for_layout_change(helix::LayoutChange change) {
     if (shutting_down_ || change == helix::LayoutChange::None) {
         return;
     }
     spdlog::debug("[NavigationManager] Layout change: {}",
                   change == helix::LayoutChange::Rotation ? "rotation" : "restyle");
+    // Held until the rebuild runs: a restyle arriving after a rotation still has
+    // the turned canvas under every open view.
+    layout_rebuild_rotation_ = layout_rebuild_rotation_ || change == helix::LayoutChange::Rotation;
     panels_.mark_stale_except(-1);
     layout_rebuild_pending_ = true;
     try_layout_rebuild();
@@ -1206,7 +1258,10 @@ void NavigationManager::rebuild_for_layout_change(helix::LayoutChange change) {
 bool NavigationManager::layout_rebuild_is_safe() const {
     // A rebuild deactivates what it rebuilds, which expires the lifetime token
     // an open confirm checks, cancels a running measurement and drops edits.
-    if (suspended_ || panel_stack_.size() > 1 || !pending_pushes_.empty() ||
+    // After a rotation an open overlay is rebuilt in place rather than waited
+    // for: it is the screen being looked at, laid out for the other orientation.
+    const bool overlay_open = panel_stack_.size() > 1;
+    if (suspended_ || (overlay_open && !layout_rebuild_rotation_) || !pending_pushes_.empty() ||
         !queued_targets_.empty() || !ModalStack::instance().stack_empty() ||
         KeyboardManager::instance().is_visible()) {
         return false;
@@ -1220,7 +1275,16 @@ bool NavigationManager::layout_rebuild_is_safe() const {
             }
         }
     }
-    return true;
+    // Only an open view has work at stake. A closed one keeps the state its
+    // last run ended in (a result), which must not hold the rebuild forever.
+    for (size_t i = 1; i < panel_stack_.size(); ++i) {
+        const IPanelLifecycle* open = lifecycle_of(panel_stack_[i]);
+        if (open && open->rebuild_blocked()) {
+            return false;
+        }
+    }
+    const auto* panel = panels_.instance(static_cast<int>(active_panel_));
+    return !(panel && panel->rebuild_blocked());
 }
 
 void NavigationManager::try_layout_rebuild() {
@@ -1236,9 +1300,10 @@ void NavigationManager::try_layout_rebuild() {
         return;
     }
     layout_rebuild_pending_ = false;
+    layout_rebuild_rotation_ = false;
     layout_rebuild_retry_.cancel();
-    // Nothing is open, so there is no modal to keep or overlay to re-stack. A
-    // panel shown while the rebuild waited was rebuilt by set_active().
+    // No modal is open, so there is none to keep. A panel shown while the
+    // rebuild waited was rebuilt by set_active().
     rebuild_views(panels_.is_stale(static_cast<int>(active_panel_)), false);
 }
 

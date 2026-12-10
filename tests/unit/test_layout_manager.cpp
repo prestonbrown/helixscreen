@@ -291,7 +291,7 @@ TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[l
 // ============================================================================
 
 TEST_CASE("a resize is a rotation only when it crosses portrait and landscape",
-          "[layout-manager][rotation]") {
+          "[layout-manager][runtime-rotation]") {
     using helix::classify_layout_change;
     using helix::LayoutChange;
     using T = LayoutType;

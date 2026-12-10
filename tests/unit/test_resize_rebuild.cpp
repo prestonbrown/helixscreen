@@ -11,6 +11,7 @@
  */
 
 #include "ui_effects.h"
+#include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -24,6 +25,8 @@
 #include "lvgl/src/themes/lv_theme_private.h"
 #include "overlay_base.h"
 #include "theme_manager.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -74,6 +77,44 @@ class RebuiltOverlay : public OverlayBase {
     bool destroy_on_close() const override {
         return false;
     }
+};
+
+/// An open view a user has worked in: a scrolled list, a typed field, a focused
+/// button, and two lists that share a name.
+class WorkedOverlay : public OverlayBase {
+  public:
+    void init_subjects() override {
+        subjects_initialized_ = true;
+    }
+
+    lv_obj_t* create(lv_obj_t* parent) override {
+        parent_screen_ = parent;
+        overlay_root_ = lv_obj_create(parent);
+        lv_obj_set_size(overlay_root_, 300, 300);
+        lv_obj_set_name(overlay_root_, "worked_root");
+        for (const char* name : {"worked_list", "worked_dup", "worked_dup"}) {
+            lv_obj_t* list = lv_obj_create(overlay_root_);
+            lv_obj_set_name(list, name);
+            lv_obj_set_size(list, 100, 50);
+            lv_obj_t* tall = lv_obj_create(list);
+            lv_obj_set_size(tall, 50, 400);
+        }
+        lv_obj_t* field = lv_textarea_create(overlay_root_);
+        lv_obj_set_name(field, "worked_field");
+        lv_obj_t* button = lv_button_create(overlay_root_);
+        lv_obj_set_name(button, "worked_button");
+        lv_obj_set_hidden(overlay_root_, true);
+        return overlay_root_;
+    }
+
+    const char* get_name() const override {
+        return "WorkedOverlay";
+    }
+    bool rebuild_blocked() const override {
+        return busy;
+    }
+
+    bool busy = false;
 };
 
 /// Two main panels, Home shown, built from one stub component.
@@ -290,4 +331,132 @@ TEST_CASE_METHOD(ResizeRebuildFixture,
     lv_obj_delete(chrome);
     nav.go_back();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(ResizeRebuildFixture,
+                 "a rotation rebuilds the open overlay in place and leaves the panel under it "
+                 "inactive",
+                 "[resize][navigation][runtime-rotation]") {
+    auto& nav = NavigationManager::instance();
+    RebuiltOverlay overlay;
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* open_root = overlay.get_root();
+    REQUIRE(nav.is_panel_in_stack(open_root));
+    const int activations = home.activations;
+
+    nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
+    process_lvgl(600);
+
+    lv_obj_t* rebuilt = overlay.get_root();
+    REQUIRE(rebuilt != open_root);
+    CHECK(nav.is_panel_in_stack(rebuilt));
+    CHECK_FALSE(nav.is_panel_in_stack(open_root));
+    CHECK_FALSE(lv_obj_is_hidden(rebuilt));
+    // The panel under it is rebuilt too, but stays covered and inactive.
+    CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
+    CHECK(home.activations == activations);
+
+    nav.go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(600);
+}
+
+TEST_CASE_METHOD(ResizeRebuildFixture,
+                 "a rotation still waits for a modal, the keyboard and a busy view",
+                 "[resize][navigation][runtime-rotation]") {
+    auto& nav = NavigationManager::instance();
+    WorkedOverlay overlay;
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* open_root = overlay.get_root();
+
+    SECTION("a modal") {
+        KeptModal modal;
+        REQUIRE(modal.show(test_screen()));
+        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
+        process_lvgl(600);
+        CHECK(overlay.get_root() == open_root);
+        modal.hide();
+    }
+    SECTION("the keyboard") {
+        auto& keyboard = KeyboardManager::instance();
+        keyboard.reset();
+        keyboard.init(test_screen());
+        lv_obj_t* field = lv_obj_find_by_name(open_root, "worked_field");
+        REQUIRE(field != nullptr);
+        keyboard.register_textarea(field);
+        keyboard.show(field);
+        REQUIRE(keyboard.is_visible());
+        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
+        process_lvgl(600);
+        CHECK(overlay.get_root() == open_root);
+        keyboard.hide();
+        process_lvgl(600);
+        keyboard.reset();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    SECTION("a busy view") {
+        overlay.busy = true;
+        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
+        process_lvgl(600);
+        CHECK(overlay.get_root() == open_root);
+        overlay.busy = false;
+    }
+
+    process_lvgl(600);
+    CHECK(overlay.get_root() != open_root);
+
+    nav.go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(600);
+}
+
+TEST_CASE_METHOD(ResizeRebuildFixture,
+                 "a rotation keeps an open view's scroll, typed text and focus by widget name",
+                 "[resize][navigation][runtime-rotation]") {
+    auto& nav = NavigationManager::instance();
+    auto& keynav = helix::ui::KeyNavigator::instance();
+    WorkedOverlay overlay;
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* open_root = overlay.get_root();
+    lv_obj_update_layout(open_root);
+
+    lv_obj_t* list = lv_obj_find_by_name(open_root, "worked_list");
+    lv_obj_t* dup = lv_obj_find_by_name(open_root, "worked_dup");
+    lv_obj_t* field = lv_obj_find_by_name(open_root, "worked_field");
+    lv_obj_t* button = lv_obj_find_by_name(open_root, "worked_button");
+    REQUIRE((list && dup && field && button));
+    lv_obj_scroll_to_y(list, 40, LV_ANIM_OFF);
+    lv_obj_scroll_to_y(dup, 30, LV_ANIM_OFF);
+    REQUIRE(lv_obj_get_scroll_y(list) == 40);
+    REQUIRE(lv_obj_get_scroll_y(dup) == 30);
+    lv_textarea_set_text(field, "printer-lan");
+    keynav.remember_focus(open_root, button);
+
+    nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
+    process_lvgl(600);
+
+    lv_obj_t* rebuilt = overlay.get_root();
+    REQUIRE(rebuilt != open_root);
+    lv_obj_t* new_list = lv_obj_find_by_name(rebuilt, "worked_list");
+    lv_obj_t* new_field = lv_obj_find_by_name(rebuilt, "worked_field");
+    lv_obj_t* new_button = lv_obj_find_by_name(rebuilt, "worked_button");
+    REQUIRE((new_list && new_field && new_button));
+    CHECK(lv_obj_get_scroll_y(new_list) == 40);
+    CHECK(std::string(lv_textarea_get_text(new_field)) == "printer-lan");
+    CHECK(keynav.remembered_focus(rebuilt) == new_button);
+    // A shared name cannot say which widget it was, so neither twin is scrolled.
+    for (uint32_t i = 0; i < lv_obj_get_child_count(rebuilt); ++i) {
+        lv_obj_t* child = lv_obj_get_child(rebuilt, i);
+        const char* name = lv_obj_get_name(child);
+        if (name && std::string(name) == "worked_dup") {
+            CHECK(lv_obj_get_scroll_y(child) == 0);
+        }
+    }
+
+    nav.go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(600);
 }

@@ -172,10 +172,10 @@ window drags, wrong first step for #1261.
   backend choice (plane vs fbdev fallback) is made at init and is not safe to flip live.
 
 **Phases.**
-1. *Rotation detection.* In the resize callback, classify the change as `RotationFlip`
+1. *Rotation detection.* (done) In the resize callback, classify the change as `RotationFlip`
    (`is_portrait_layout` before != after) vs tier change; pass it to
    `rebuild_for_layout_change(LayoutChange)`. No behavior change yet.
-2. *Rebuild the open stack.* On `RotationFlip`, `layout_rebuild_is_safe` drops the
+2. *Rebuild the open stack.* (done; measuring overlays: belt tension, input shaper, PID) On `RotationFlip`, `layout_rebuild_is_safe` drops the
    `panel_stack_.size() > 1` condition (still waits on modal, keyboard, pending pushes,
    animation, suspended, a busy view); `rebuild_views` rebuilds open overlays and
    re-stacks (the hot-reload loop). Add `ViewStateCarry` (scroll, textarea text, focus by name).

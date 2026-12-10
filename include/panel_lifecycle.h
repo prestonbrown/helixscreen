@@ -125,6 +125,18 @@ class IPanelLifecycle {
     }
 
     /**
+     * @brief Whether rebuilding this view now would throw away work in progress
+     *
+     * A rebuild deactivates the view, and some views cancel what they are
+     * running when deactivated: a measurement, a calibration, a result the user
+     * has not acted on yet. NavigationManager holds a layout rebuild until no
+     * view says so. Default false.
+     */
+    [[nodiscard]] virtual bool rebuild_blocked() const {
+        return false;
+    }
+
+    /**
      * @brief Whether this view is a destination rather than a transient layer
      *
      * Destinations render full width (screen - nav) and occlude the backdrop;

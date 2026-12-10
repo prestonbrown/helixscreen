@@ -238,6 +238,11 @@ class PIDCalibrationPanel : public OverlayBase {
         return true;
     }
 
+    /// Deactivating drops the run's callbacks, so anything past the heater pick is lost.
+    [[nodiscard]] bool rebuild_blocked() const override {
+        return state_ != State::IDLE;
+    }
+
     //
     // === Public API ===
     //

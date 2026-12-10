@@ -147,6 +147,9 @@ class BeltTensionPanel : public OverlayBase {
         return true;
     }
 
+    /// Deactivating returns the screen to Start, dropping a run, a result or a tuning session.
+    [[nodiscard]] bool rebuild_blocked() const override;
+
     const char* get_name() const override {
         return "Belt Tension";
     }

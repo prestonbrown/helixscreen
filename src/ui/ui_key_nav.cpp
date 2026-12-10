@@ -547,6 +547,18 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
     }
 }
 
+lv_obj_t* KeyNavigator::remembered_focus(const lv_obj_t* root) const {
+    const auto it = memory_.find(root);
+    return it == memory_.end() ? nullptr : it->second.get();
+}
+
+void KeyNavigator::remember_focus(lv_obj_t* root, lv_obj_t* target) {
+    if (root == nullptr || target == nullptr) {
+        return;
+    }
+    memory_[root] = WeakWidget(target);
+}
+
 bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root) {
     if (root == nullptr) {
         return false;

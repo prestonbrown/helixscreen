@@ -329,9 +329,12 @@ class NavigationManager {
      * Marks every built main panel stale; set_active() rebuilds a stale panel
      * before it shows it. The visible panel and the closed overlays are rebuilt
      * once nothing is in use: no overlay open or closing, no modal, no keyboard,
-     * not suspended. Until then a timer retries, so an open dialog, a running
-     * measurement or a half-typed field is never torn down. Call after the
-     * tokens are refreshed and the components re-registered.
+     * not suspended, no view whose rebuild_blocked() is true. Until then a timer
+     * retries, so an open dialog, a running measurement or a half-typed field is
+     * never torn down. After a Rotation an open overlay no longer waits: the
+     * open stack is rebuilt in place, in order, each view keeping its scroll,
+     * field text and key focus by widget name (helix::ui::ViewStateCarry). Call
+     * after the tokens are refreshed and the components re-registered.
      *
      * @param change What the resize moved (classify_layout_change())
      */
@@ -768,6 +771,8 @@ class NavigationManager {
 
     // Rebuild every overlay, and the active panel and the top modal if asked.
     void rebuild_views(bool rebuild_panel, bool rebuild_top_modal);
+    /// The root @p inst is registered under, else nullptr.
+    lv_obj_t* root_of(const IPanelLifecycle* inst) const;
     // Nothing on screen is in use, so a layout rebuild loses nothing.
     bool layout_rebuild_is_safe() const;
     // Run a pending layout rebuild now if it is safe, else retry shortly.
@@ -865,6 +870,7 @@ class NavigationManager {
     helix::PanelId active_panel_ = helix::PanelId::Home;
     bool suspended_ = false; // True when screensaver has suspended lifecycle
     bool layout_rebuild_pending_ = false;
+    bool layout_rebuild_rotation_ = false; ///< the pending rebuild follows a rotation
     helix::ui::CoalescedTimer layout_rebuild_retry_{250};
     helix::ui::CoalescedTimer heap_trim_timer_{helix::kHeapTrimSettleMs};
     std::optional<uint32_t> last_heap_trim_ms_;
