@@ -184,6 +184,7 @@
 #include "glass_gate.h"
 #include "helix_sparkline.h"
 #include "setting_group.h"
+#include "system/ios_storage.h"
 #include "temperature_service.h"
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
@@ -472,6 +473,8 @@ int Application::run(int argc, char** argv) {
     // Extract APK assets to internal storage before data root resolution
     helix::android_extract_assets_if_needed();
     helix::android_configure_backup_dirs();
+#elif defined(HELIX_PLATFORM_IOS)
+    helix::ios_configure_storage();
 #endif
 
     ensure_project_root_cwd();

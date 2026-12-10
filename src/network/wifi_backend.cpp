@@ -17,12 +17,14 @@
 #include "wifi_backend_mock.h"
 #endif
 
-#ifdef __APPLE__
+#include "platform_build.h"
+
+#ifdef HELIX_MACOS_BUILD
 #include "wifi_backend_macos.h"
 #elif defined(ESP_PLATFORM)
 // esp_wifi backend lives in the firmware tree; only the declaration in
 // wifi_backend.h is needed here.
-#elif !defined(__ANDROID__)
+#elif !defined(HELIX_SANDBOXED_APP_BUILD)
 #include "netd_protocol.h"
 #include "wifi_backend_netd.h"
 #include "wifi_backend_networkmanager.h"
@@ -196,7 +198,7 @@ std::unique_ptr<WifiBackend> WifiBackend::create(bool silent) {
     }
 #endif
 
-#ifdef __APPLE__
+#ifdef HELIX_MACOS_BUILD
     // macOS: Construct CoreWLAN backend and return immediately. The
     // base-class default start_async() falls back to a synchronous start()
     // — acceptable on macOS until we port the async pattern there.
@@ -207,9 +209,9 @@ std::unique_ptr<WifiBackend> WifiBackend::create(bool silent) {
 #elif defined(ESP_PLATFORM)
     // Embedded: the platform tree owns the backend (esp_wifi).
     return helix::create_platform_wifi_backend(silent);
-#elif defined(__ANDROID__)
-    // Android: WiFi managed by the OS, not by us
-    spdlog::info("[WifiBackend] Android platform - WiFi not managed natively");
+#elif defined(HELIX_SANDBOXED_APP_BUILD)
+    // Android or iOS app: WiFi managed by the OS, not by us
+    spdlog::info("[WifiBackend] App build - WiFi not managed natively");
     return nullptr;
 #else
     // Linux: pick between the network daemon (netd), NetworkManager, and

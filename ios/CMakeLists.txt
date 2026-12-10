@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The iOS app: cmake/helix_app.cmake builds everything the Android app builds,
+# and this file adds what only iOS has. Configure for the simulator with
+#   cmake -S ios -B build/ios-sim -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
+#         -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
+#         -DCMAKE_BUILD_TYPE=Debug
+# (docs/devel/plans/2026-12-10-ios-port.md).
+
+cmake_minimum_required(VERSION 3.21)
+
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    message(FATAL_ERROR "ios/ configures only with -DCMAKE_SYSTEM_NAME=iOS")
+endif()
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "16.0" CACHE STRING "Oldest iOS the app runs on" FORCE)
+endif()
+
+# CMake leaves the processor empty for iOS, and libraries that pick their SIMD sources
+# by it (libyuv) would then compile none while their headers still call them.
+if(NOT CMAKE_SYSTEM_PROCESSOR)
+    if(NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+        message(FATAL_ERROR "build one architecture, -DCMAKE_OSX_ARCHITECTURES=arm64")
+    endif()
+    set(CMAKE_SYSTEM_PROCESSOR arm64)
+endif()
+
+project(HelixScreen C CXX OBJC)
+
+get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+
+# An iOS app loads no bundled dylib, so SDL links statically, and SDL2main's main()
+# starts UIKit and calls the app's SDL_main from the app delegate.
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(HELIX_SDL2_TARGET SDL2-static)
+set(HELIX_APP_KIND bundle)
+include("${PROJECT_ROOT}/cmake/helix_app.cmake")
+
+target_compile_definitions(main PRIVATE
+    HELIX_PLATFORM_IOS
+    # Crash reports name the build they came from, as each cross target does.
+    HELIX_BINARY_VARIANT="ios"
+    # The timelapse player decodes with the platform's codec, and iOS has no
+    # VideoToolbox frame source yet.
+    HELIX_HAS_TIMELAPSE_VIEWER=0
+)
+
+find_library(z-lib z)
+target_link_libraries(main
+    SDL2main
+    ${z-lib}
+)
+
+set(HELIX_IOS_BUNDLE_ID "org.helixscreen.app" CACHE STRING "CFBundleIdentifier")
+set_target_properties(main PROPERTIES
+    OUTPUT_NAME HelixScreen
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "${HELIX_IOS_BUNDLE_ID}"
+    MACOSX_BUNDLE_BUNDLE_NAME "HelixScreen"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${HELIX_VERSION_MAJOR}.${HELIX_VERSION_MINOR}.${HELIX_VERSION_PATCH}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${HELIX_VERSION_MAJOR}.${HELIX_VERSION_MINOR}.${HELIX_VERSION_PATCH}"
+)
+
+# Resources: ui_xml/ and assets/ are read in place from the bundle
+# (include/system/ios_storage.h). Assets the release packages leave out stay out:
+# the list is mk/cross.mk's RELEASE_ASSETS_EXCLUDE, read rather than copied. The
+# compiled font sources are linked into the binary and never read from disk.
+file(STRINGS "${PROJECT_ROOT}/mk/cross.mk" _release_excl REGEX "^RELEASE_ASSETS_EXCLUDE := ")
+if(NOT _release_excl)
+    message(FATAL_ERROR "mk/cross.mk has no RELEASE_ASSETS_EXCLUDE line to read")
+endif()
+string(REGEX REPLACE "^RELEASE_ASSETS_EXCLUDE := " "" _release_excl "${_release_excl}")
+separate_arguments(_release_excl)
+set(_rsync_excludes --exclude=fonts/*.c)
+foreach(_path IN LISTS _release_excl)
+    string(REGEX REPLACE "^assets/" "" _path "${_path}")
+    list(APPEND _rsync_excludes "--exclude=/${_path}")
+endforeach()
+
+set(_bundle_dir "$<TARGET_BUNDLE_CONTENT_DIR:main>")
+add_custom_command(TARGET main POST_BUILD
+    COMMAND rsync -a --delete "${PROJECT_ROOT}/ui_xml/" "${_bundle_dir}/ui_xml/"
+    COMMAND rsync -a --delete ${_rsync_excludes} "${PROJECT_ROOT}/assets/" "${_bundle_dir}/assets/"
+    COMMENT "Copying ui_xml/ and assets/ into the app bundle"
+    VERBATIM
+)

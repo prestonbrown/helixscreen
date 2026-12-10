@@ -1097,7 +1097,7 @@ TimelapseVideosOverlay& get_global_timelapse_videos() {
     return *helix::lazy_global_if_exists<TimelapseVideosOverlay>();
 }
 
-void init_global_timelapse_videos(IMoonrakerAPI* api) {
+void init_global_timelapse_videos(helix::IMoonrakerAPI* api) {
     helix::lazy_global<TimelapseVideosOverlay>("TimelapseVideosOverlay", api);
     spdlog::debug("[Timelapse Videos] Compiled out (HELIX_HAS_TIMELAPSE_VIEWER=0)");
 }
@@ -1115,7 +1115,13 @@ bool helix::ui::timelapse_viewer_available() {
     return false;
 }
 
-TimelapseVideosOverlay::TimelapseVideosOverlay(IMoonrakerAPI* api) : api_(api) {}
+TimelapseVideosOverlay::TimelapseVideosOverlay(helix::IMoonrakerAPI* api) : api_(api) {}
+
+TimelapseVideosOverlay::~TimelapseVideosOverlay() = default;
+
+void TimelapseVideosOverlay::init_subjects() {}
+
+void TimelapseVideosOverlay::register_callbacks() {}
 
 lv_obj_t* TimelapseVideosOverlay::create(lv_obj_t*) {
     return nullptr;

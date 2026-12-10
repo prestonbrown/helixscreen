@@ -6,6 +6,8 @@
 # Makefile. The including CMakeLists.txt sets, before include():
 #   PROJECT_ROOT    the repository root
 #   HELIX_APP_KIND  "shared" (Android loads libmain.so) or "bundle" (an iOS .app)
+# and optionally HELIX_SDL2_TARGET, the SDL2 target to link (default SDL2, the
+# shared library; an iOS app, which loads no bundled dylib, names SDL2-static),
 # and afterwards adds its platform define, HELIX_BINARY_VARIANT, its own libraries
 # and anything else only that platform builds.
 
@@ -34,6 +36,9 @@ endif()
 # ============================================================================
 set(SDL2_DIR "${PROJECT_ROOT}/lib/sdl2")
 add_subdirectory(${SDL2_DIR} SDL2)
+if(NOT HELIX_SDL2_TARGET)
+    set(HELIX_SDL2_TARGET SDL2)
+endif()
 
 # ============================================================================
 # spdlog (header-only)
@@ -105,7 +110,7 @@ target_include_directories(lvgl PUBLIC
 )
 target_compile_definitions(lvgl PUBLIC LV_CONF_INCLUDE_SIMPLE HELIX_DISPLAY_SDL)
 # LVGL's SDL driver needs SDL headers
-target_link_libraries(lvgl PUBLIC SDL2)
+target_link_libraries(lvgl PUBLIC ${HELIX_SDL2_TARGET})
 
 # ============================================================================
 # Helix XML engine (extracted from LVGL, with our patches baked in)
@@ -378,7 +383,7 @@ endif()
 
 # Libraries every app links; each platform adds its own after the include.
 target_link_libraries(main
-    SDL2
+    ${HELIX_SDL2_TARGET}
     lvgl
     helix_xml
     lv_markdown

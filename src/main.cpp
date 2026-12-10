@@ -32,10 +32,11 @@
 #include <exception>
 #include <unistd.h>
 
-// SDL2 redefines main → SDL_main via this header.
-// On Android, the SDL Java activity loads libmain.so and calls SDL_main().
-// Without this include, the symbol is missing and the app crashes on launch.
-#ifdef HELIX_PLATFORM_ANDROID
+// SDL2 redefines main → SDL_main via this header. On Android, the SDL Java
+// activity loads libmain.so and calls SDL_main(); on iOS, SDL2main's main()
+// starts UIKit and calls SDL_main() from the app delegate. Without this include,
+// the symbol is missing and the app crashes on launch.
+#if defined(HELIX_PLATFORM_ANDROID) || defined(HELIX_PLATFORM_IOS)
 #include <SDL.h>
 #endif
 
