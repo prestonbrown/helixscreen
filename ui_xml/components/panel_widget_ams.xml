@@ -38,7 +38,7 @@
       <bind_style_if name="ams_tile_fill"
                      cond="show_widget_labels eq 0 or ${tile_label_subject} eq 0 or ${tile_dir_subject} eq 1"/>
     </ams_mini_status>
-    <home_tile_caption label="Multi-Filament"
+    <home_tile_caption label="Filament"
                        label_hidden_cond="show_widget_labels eq 0 or ${tile_dir_subject} eq 1"
                        tile_icon_subject="$tile_icon_subject" tile_label_subject="$tile_label_subject"/>
   </view>

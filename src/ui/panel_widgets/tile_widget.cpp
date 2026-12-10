@@ -35,7 +35,7 @@ constexpr TileContentRow kPureXmlTiles[] = {
     {"files", "", "", "Files", false, false},
     // The spool view stands where a glyph would, and the caption is the one
     // panel_widget_ams.xml draws.
-    {"ams", "", "", "Multi-Filament", false, false},
+    {"ams", "", "", "Filament", false, false},
 };
 
 } // namespace
