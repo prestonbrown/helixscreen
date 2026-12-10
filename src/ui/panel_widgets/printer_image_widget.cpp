@@ -209,6 +209,13 @@ PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
     return PrinterImageChange::None;
 }
 
+int printer_image_padding_px(int colspan, int rowspan, int base_px, int step_px) {
+    constexpr int kUnpaddedCells = 2;
+    const int extra_cells =
+        std::max(0, std::min(colspan, rowspan) / GridLayout::TRACKS_PER_CELL - kUnpaddedCells);
+    return base_px + extra_cells * step_px;
+}
+
 } // namespace ui
 
 void register_printer_image_widget() {
@@ -879,6 +886,15 @@ void PrinterImageWidget::on_size_changed(int colspan, int rowspan, int /*width_p
                                          int /*height_px*/) {
     callout_colspan_ = colspan;
     callout_rowspan_ = rowspan;
+    if (lv_obj_t* container =
+            widget_obj_ ? lv_obj_find_by_name(widget_obj_, "printer_container") : nullptr) {
+        // DECLARATIVE_OK: padding computed from the granted span
+        lv_obj_set_style_pad_all(container,
+                                 helix::ui::printer_image_padding_px(
+                                     colspan, rowspan, theme_manager_get_spacing("space_sm"),
+                                     theme_manager_get_spacing("space_md")),
+                                 LV_PART_MAIN);
+    }
     schedule_callout_layout();
 }
 
