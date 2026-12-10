@@ -13,7 +13,7 @@
 
 #include "hv/json.hpp"
 
-class HttpRequest;
+class HttpRequest; // NAMESPACE_OK: libhv declares it globally
 
 namespace helix::plugin {
 
