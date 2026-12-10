@@ -17,6 +17,19 @@ namespace gcode {
 void GCodeGLESRenderer::render(lv_layer_t* layer,
                                const std::shared_ptr<const ParsedGCodeFile>& gcode,
                                const GCodeCamera& camera, const lv_area_t* widget_coords) {
+    request_frame(gcode, camera, widget_coords ? lv_area_get_width(widget_coords) : 0,
+                  widget_coords ? lv_area_get_height(widget_coords) : 0);
+    if (!gl_initialized_ || render_failed() || !layer || !widget_coords) {
+        return;
+    }
+    // The draw event fires once per invalidated area of a refresh, so a frame
+    // adopted here could show in some strips and not others. New frames are
+    // adopted between refreshes (adopt_ready_frame); this only blits.
+    draw_cached_to_lvgl(layer, widget_coords);
+}
+
+void GCodeGLESRenderer::request_frame(const std::shared_ptr<const ParsedGCodeFile>& gcode,
+                                      const GCodeCamera& camera, int width, int height) {
     // GL comes up here, on the LVGL thread: the EGL path reuses the display
     // backend's current EGLDisplay (current per thread) and SDL creates its
     // window here. init_gl() leaves the context current on no thread, and the
@@ -32,20 +45,16 @@ void GCodeGLESRenderer::render(lv_layer_t* layer,
     // Sticky bail: once a fatal GL error or a denylisted GPU has disabled the
     // GPU path this session, nothing more is drawn. The viewer polls
     // render_failed() and falls back to the pure-CPU 2D renderer.
-    if (render_failed())
+    if (render_failed()) {
         return;
+    }
 
     RenderRequest req;
     req.camera = camera;
-    req.width = lv_area_get_width(widget_coords);
-    req.height = lv_area_get_height(widget_coords);
+    req.width = width;
+    req.height = height;
     req.gcode = gcode;
     worker_.post(std::move(req));
-
-    // The draw event fires once per invalidated area of a refresh, so a frame
-    // adopted here could show in some strips and not others. New frames are
-    // adopted between refreshes (adopt_ready_frame); this only blits.
-    draw_cached_to_lvgl(layer, widget_coords);
 }
 
 bool GCodeGLESRenderer::adopt_ready_frame() {
@@ -93,6 +102,7 @@ void GCodeGLESRenderer::install_frame(const RenderFrame& frame) {
     }
     latch_shown_image(frame.mvp, frame.width, frame.height);
     shown_gen_ = frame.generation;
+    ++frame_version_;
 }
 
 bool GCodeGLESRenderer::has_frame() const {

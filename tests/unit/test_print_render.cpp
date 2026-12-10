@@ -22,9 +22,11 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "frame_contain_fit.h"
+#include "gcode_camera.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
+#include "gcode_projection.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "print_preview_controller.h"
 #include "printer_print_state.h"
@@ -42,6 +44,10 @@
 #include <memory>
 #include <string>
 #include <thread>
+
+#ifdef ENABLE_GLES_3D
+#include "../test_helpers/gcode_gles_renderer_test_access.h"
+#endif
 
 #include "../catch_amalgamated.hpp"
 
@@ -318,6 +324,122 @@ TEST_CASE("a crop is contain-fit centered at one scale, the image spilling past 
     CHECK_FALSE(contain_fit_crop({0, 0, -1, 9}, 10, 10, {0, 0, 9, 9}).valid);
     CHECK_FALSE(contain_fit_crop({0, 0, 9, 9}, 10, 10, {0, 0, -1, 9}).valid);
 }
+
+#ifdef ENABLE_GLES_3D
+namespace {
+
+using helix::gcode::GCodeGLESRenderer;
+using helix::gcode::GCodeGLESRendererTestAccess;
+
+constexpr int kFrameW = 200;
+constexpr int kFrameH = 100;
+
+/// A camera fitted to @p box on a kFrameW x kFrameH viewport.
+helix::gcode::GCodeCamera fitted_camera(const helix::gcode::AABB& box) {
+    helix::gcode::GCodeCamera camera;
+    camera.set_viewport_size(kFrameW, kFrameH);
+    camera.fit_to_bounds(box);
+    return camera;
+}
+
+/// A finished frame of @p camera's view, opaque only where @p box projects:
+/// what the worker reads back for a model on a clear background.
+helix::gcode::RenderFrame model_frame(const GCodeGLESRenderer& renderer,
+                                      const helix::gcode::GCodeCamera& camera,
+                                      const helix::gcode::AABB& box) {
+    helix::gcode::RenderFrame frame;
+    frame.width = kFrameW;
+    frame.height = kFrameH;
+    frame.mvp = GCodeGLESRendererTestAccess::mvp(renderer, camera);
+    frame.generation = GCodeGLESRendererTestAccess::scene_generation(renderer);
+    frame.pixels.assign(static_cast<size_t>(kFrameW) * kFrameH * 4, 0);
+    const auto b = helix::gcode::project_aabb_to_screen(frame.mvp, box, kFrameW, kFrameH);
+    REQUIRE(b.valid);
+    for (int y = std::max(0, static_cast<int>(b.min_y));
+         y < std::min(kFrameH, static_cast<int>(b.max_y)); ++y) {
+        for (int x = std::max(0, static_cast<int>(b.min_x));
+             x < std::min(kFrameW, static_cast<int>(b.max_x)); ++x) {
+            std::memset(&frame.pixels[(static_cast<size_t>(y) * kFrameW + x) * 4], 0xFF, 4);
+        }
+    }
+    return frame;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 3D frame zooms to the whole model",
+                 "[print_render][gles]") {
+    GCodeGLESRenderer renderer;
+    renderer.set_viewport_size(kFrameW, kFrameH);
+    const auto tower = make_tower();
+    const auto camera = fitted_camera(tower->global_bounding_box);
+    const auto frame = model_frame(renderer, camera, tower->global_bounding_box);
+    GCodeGLESRendererTestAccess::install(renderer, frame);
+    REQUIRE(renderer.has_frame());
+
+    // The model is a narrow part of the wide frame, so the whole-frame fit
+    // would leave it small in the middle of the dest.
+    const auto b = helix::gcode::project_aabb_to_screen(frame.mvp, tower->global_bounding_box,
+                                                        kFrameW, kFrameH);
+    REQUIRE(b.max_x - b.min_x < kFrameW * 3 / 5);
+
+    const CanvasDraw full = draw_on_canvas(100, 100, [&](lv_layer_t* layer, const lv_area_t& a) {
+        return renderer.draw_frame_scaled(layer, a, tower->global_bounding_box);
+    });
+    REQUIRE(full.drew);
+    REQUIRE(full.painted);
+    const bool spans_w = full.min_x <= 2 && full.max_x >= 97;
+    const bool spans_h = full.min_y <= 2 && full.max_y >= 97;
+    CHECK((spans_w || spans_h));
+    CHECK(std::abs((full.min_x + full.max_x) - 99) <= 3);
+    CHECK(std::abs((full.min_y + full.max_y) - 99) <= 3);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "the 3D frame version moves per installed frame only",
+                 "[print_render][gles]") {
+    GCodeGLESRenderer renderer;
+    renderer.set_viewport_size(kFrameW, kFrameH);
+    const auto tower = make_tower();
+    const auto camera = fitted_camera(tower->global_bounding_box);
+    const uint32_t start = renderer.frame_version();
+
+    const auto frame = model_frame(renderer, camera, tower->global_bounding_box);
+    GCodeGLESRendererTestAccess::install(renderer, frame);
+    CHECK(renderer.frame_version() == start + 1);
+    GCodeGLESRendererTestAccess::install(renderer, frame);
+    CHECK(renderer.frame_version() == start + 2);
+
+    // A frame finished for the scene before a clear is never shown.
+    renderer.clear_cached_frame();
+    GCodeGLESRendererTestAccess::install(renderer, frame);
+    CHECK(renderer.frame_version() == start + 2);
+    CHECK_FALSE(renderer.has_frame());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a cleared or released 3D frame draws nothing on the tile",
+                 "[print_render][gles]") {
+    GCodeGLESRenderer renderer;
+    renderer.set_viewport_size(kFrameW, kFrameH);
+    const auto tower = make_tower();
+    const auto camera = fitted_camera(tower->global_bounding_box);
+    const auto draw = [&](lv_layer_t* layer, const lv_area_t& a) {
+        return renderer.draw_frame_scaled(layer, a, tower->global_bounding_box);
+    };
+    GCodeGLESRendererTestAccess::install(renderer,
+                                         model_frame(renderer, camera, tower->global_bounding_box));
+    REQUIRE(draw_on_canvas(32, 32, draw).drew);
+
+    SECTION("cleared") {
+        renderer.clear_cached_frame();
+    }
+    SECTION("geometry released: the old file's pixels stay in the buffer") {
+        renderer.release_geometry();
+    }
+    const CanvasDraw after = draw_on_canvas(32, 32, draw);
+    CHECK_FALSE(after.drew);
+    CHECK_FALSE(after.painted);
+}
+#endif
 
 // ---- Viewer: a paused viewer still advances ----
 

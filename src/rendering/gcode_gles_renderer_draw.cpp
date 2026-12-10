@@ -1,7 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "frame_contain_fit.h"
 #include "gcode_gles_renderer_internal.h"
+#include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
 
 #ifdef ENABLE_GLES_3D
 
@@ -454,6 +456,48 @@ void GCodeGLESRenderer::draw_cached_to_lvgl(lv_layer_t* layer, const lv_area_t* 
 
     lv_area_t area = helix::draw_buf_blit_area(*draw_buf_, *widget_coords);
     lv_draw_image(layer, &img_dsc, &area);
+}
+
+bool GCodeGLESRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest,
+                                          const AABB& model_box) const {
+    if (!layer || !has_frame() || !draw_buf_ || !draw_buf_->data) {
+        return false;
+    }
+    // The model's box through the transform the shown frame was drawn with,
+    // clipped to the buffer; the whole buffer when nothing of it projects.
+    const lv_area_t whole = {0, 0, draw_buf_width_ - 1, draw_buf_height_ - 1};
+    lv_area_t crop = whole;
+    const ScreenBounds box =
+        project_aabb_to_screen(shown_mvp_, model_box, shown_width_, shown_height_);
+    if (box.valid) {
+        const lv_area_t projected = {static_cast<int32_t>(std::floor(box.min_x)),
+                                     static_cast<int32_t>(std::floor(box.min_y)),
+                                     static_cast<int32_t>(std::ceil(box.max_x)) - 1,
+                                     static_cast<int32_t>(std::ceil(box.max_y)) - 1};
+        if (!lv_area_intersect(&crop, &projected, &whole)) {
+            crop = whole;
+        }
+    }
+    const ContainPlacement place = contain_fit_crop(crop, draw_buf_width_, draw_buf_height_, dest);
+    if (!place.valid) {
+        return false;
+    }
+    lv_area_t clip;
+    if (!lv_area_intersect(&clip, &layer->_clip_area, &dest)) {
+        return true;
+    }
+    const lv_area_t saved_clip = layer->_clip_area;
+    layer->_clip_area = clip;
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = draw_buf_;
+    dsc.scale_x = place.scale;
+    dsc.scale_y = place.scale;
+    dsc.pivot.x = 0;
+    dsc.pivot.y = 0;
+    lv_draw_image(layer, &dsc, &place.coords);
+    layer->_clip_area = saved_clip;
+    return true;
 }
 
 bool GCodeGLESRenderer::read_frame(int widget_w, int widget_h, bool overlays_drawn,
