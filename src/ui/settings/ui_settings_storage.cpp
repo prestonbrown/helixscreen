@@ -175,7 +175,7 @@ void StorageSettingsOverlay::confirm_cleanup(std::size_t index) {
 }
 
 void StorageSettingsOverlay::run_cleanup(std::size_t index) {
-    if (busy_ || !service_) {
+    if (!service_) {
         return;
     }
     busy_ = true;
