@@ -10,6 +10,7 @@
     <prop name="tile_label_subject" type="string" default=""/>
     <prop name="tile_dir_subject" type="string" default=""/>
     <prop name="tile_target_subject" type="string" default=""/>
+    <prop name="tile_icon_min_h_subject" type="string" default=""/>
   </api>
   <styles>
     <!-- The spool view filling the tile, inset so stacked bar rows, which
@@ -21,8 +22,9 @@
   <!-- Captioned, the tile reads like the icon tiles beside it (Files): the
        spool view stands in the glyph's box and the caption sits under it, the
        pair centred, so the captions of equal tiles share a baseline. With no
-       caption (labels off, no room for one, or a box too short to stack them)
-       the spool view fills the tile instead. -->
+       caption (labels off, no room for one, a box too short to stack them, or
+       a glyph box too short for a row of spools the whole tile can hold) the
+       spool view fills the tile instead. -->
   <view name="panel_widget_ams"
         extends="lv_obj" height="#button_height_lg" flex_grow="1" style_pad_all="0" style_pad_row="#space_xs"
         scrollable="false">
@@ -33,7 +35,10 @@
     <!-- The home grid paints one fused card behind this widget group, so the spool
          view must not paint its own - two surfaces stack into a nested box. That card
          has no inset of its own, which ams_tile_fill supplies. -->
-    <ams_mini_status name="ams_mini_status_widget" width="100%" card="false" fill="auto">
+    <!-- min_height_subject: the spool view tells the tile's sizing the least
+         height it draws a row of spools in, which the caption gives way to. -->
+    <ams_mini_status name="ams_mini_status_widget"
+                     width="100%" card="false" fill="auto" min_height_subject="$tile_icon_min_h_subject">
       <bind_tile_rung ladder="glyph_height" subject="$tile_icon_subject"/>
       <bind_style_if name="ams_tile_fill"
                      cond="show_widget_labels eq 0 or ${tile_label_subject} eq 0 or ${tile_dir_subject} eq 1"/>

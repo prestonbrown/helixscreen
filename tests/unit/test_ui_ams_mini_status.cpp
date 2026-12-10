@@ -12,6 +12,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/scoped_widget_labels.h"
 #include "../test_helpers/zero_lane_numbering.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -21,6 +23,7 @@
 #include "core/update_queue.h"
 #include "grid_layout.h"
 #include "panel_widget_registry.h"
+#include "panel_widget_size.h"
 #include "spool_remaining_format.h"
 #include "theme_manager.h"
 
@@ -708,4 +711,97 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: both create paths share the frame
     CHECK(lv_obj_get_style_height(from_xml, LV_PART_MAIN) == lv_pct(100));
 
     lv_obj_delete(host);
+}
+
+// ============================================================================
+// The home Filament tile: its caption gives way to the spool view
+// ============================================================================
+
+namespace {
+/// What the home Filament tile draws at one box.
+struct AmsTileView {
+    bool caption = false;
+    bool spools = false;
+    bool bars = false;
+};
+
+/// The Filament tile, built as the home grid builds it, over a mock rig of
+/// @p lanes lanes.
+class AmsTileRig {
+  public:
+    AmsTileRig(lv_obj_t* screen, int lanes) {
+        auto& ams = helix::AmsState::instance();
+        ams.init_subjects(true);
+        auto mock = std::make_unique<helix::AmsBackendMock>(lanes);
+        mock_ = mock.get();
+        ams.set_backend(std::move(mock));
+        mock_->start();
+        ams.sync_from_backend();
+        helix::init_widget_registrations();
+        const auto* def = helix::find_widget_def("ams");
+        REQUIRE(def != nullptr);
+        harness_ = std::make_unique<helix::RegistryWidgetHarness>(screen, *def);
+        REQUIRE(harness_->created());
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    ~AmsTileRig() {
+        harness_.reset();
+        helix::ui::UpdateQueue::instance().drain();
+        mock_->stop();
+        helix::AmsState::instance().clear_backends();
+    }
+    AmsTileRig(const AmsTileRig&) = delete;
+    AmsTileRig& operator=(const AmsTileRig&) = delete;
+
+    /// Give the tile a @p w x @p h cell, as the home grid does, and settle.
+    AmsTileView at(int w, int h) {
+        lv_obj_t* strip = harness_->child("ams_mini_status_widget");
+        REQUIRE(strip != nullptr);
+        harness_->resize(2, 1, w, h);
+        ui_ams_mini_status_set_width(strip, w);
+        // The verdict follows the strip's report through deferred observers,
+        // and each new verdict lays the strip out again.
+        for (int pass = 0; pass < 4; ++pass) {
+            helix::ui::UpdateQueue::instance().drain();
+            lv_obj_update_layout(harness_->root());
+        }
+        AmsTileView v;
+        lv_obj_t* caption = harness_->child("home_tile_caption");
+        REQUIRE(caption != nullptr);
+        v.caption = !lv_obj_is_hidden(caption);
+        lv_obj_t* spools = UITest::find_by_name(strip, "ams_spools_container");
+        v.spools = spools && ams_mini_test::shown_within(spools, harness_->root());
+        lv_obj_t* bars = UITest::find_by_name(strip, "ams_bars_container");
+        v.bars = bars && ams_mini_test::shown_within(bars, harness_->root());
+        return v;
+    }
+
+  private:
+    helix::AmsBackendMock* mock_ = nullptr;
+    std::unique_ptr<helix::RegistryWidgetHarness> harness_;
+};
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams tile: the caption gives way where it would cost the spool view",
+                 "[ui][ams_mini][ams_tile_caption]") {
+    helix::test::ScopedWidgetLabelsShown labels;
+    AmsTileRig rig(test_screen(), 8);
+    const int wide = std::max(helix::widget_size::w_normal(), 250);
+
+    // Short and wide: the caption's line would leave no row of spools.
+    const AmsTileView short_wide = rig.at(wide, 110);
+    CHECK(short_wide.spools);
+    CHECK_FALSE(short_wide.bars);
+    CHECK_FALSE(short_wide.caption);
+
+    // Room for both: the spools draw over the caption.
+    const AmsTileView tall_wide = rig.at(wide, 240);
+    CHECK(tall_wide.spools);
+    CHECK(tall_wide.caption);
+
+    // Too narrow for spools at any height: the bars keep their caption.
+    const AmsTileView narrow = rig.at(helix::widget_size::w_normal() - 20, 110);
+    CHECK(narrow.bars);
+    CHECK(narrow.caption);
 }
