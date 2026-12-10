@@ -83,6 +83,8 @@ extern "C" float helix_render_scale_for_density(int native_w, float ddpi) {
 }
 
 float helix::android_layout_scale(int native_w, int native_h, float ddpi) {
+    if (native_w <= 0 || native_h <= 0)
+        return 1.0f;
     return helix_render_scale_for_density(native_w > native_h ? native_w : native_h, ddpi);
 }
 

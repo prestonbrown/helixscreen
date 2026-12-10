@@ -46,6 +46,12 @@ TEST_CASE("Android layout scale does not change when the device turns", "[render
     CHECK(helix::android_layout_scale(2160, 3840, 320.0f) == 3.0f);
 }
 
+TEST_CASE("Android layout scale is 1 while the surface size is unknown", "[render_scale]") {
+    CHECK(helix::android_layout_scale(0, 1080, 320.0f) == 1.0f);
+    CHECK(helix::android_layout_scale(1920, 0, 320.0f) == 1.0f);
+    CHECK(helix::android_layout_scale(1920, 1080, 320.0f) == 2.0f);
+}
+
 TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {
     CHECK(helix_render_logical_size(1920, 1.5f) == 1280);
     CHECK(helix_render_logical_size(1200, 1.5f) == 800);

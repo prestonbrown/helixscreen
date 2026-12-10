@@ -40,6 +40,7 @@ float helix_render_scale_for_density(int native_w, float ddpi);
 namespace helix {
 /// Android's layout scale for a native surface `native_w` x `native_h`: judged on
 /// the long side, so turning the device does not change how large the UI reads.
+/// 1 when either size is unknown (0 or less).
 float android_layout_scale(int native_w, int native_h, float ddpi);
 } // namespace helix
 extern "C" {
