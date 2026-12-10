@@ -40,6 +40,7 @@ enum class StyleRole {
     FocusEdit,     ///< a value widget a key press put in edit mode (LV_STATE_EDITED)
     FocusKnob,     ///< key focus on a slider or arc, drawn around its knob
     FocusKnobEdit, ///< a slider or arc in key edit mode, drawn around its knob
+    FocusTrack,    ///< a slider's or arc's track under key focus: no ring of its own
     TextPrimary,
     TextMuted,
     TextSubtle,
@@ -135,6 +136,9 @@ void configure_focus_knob(lv_style_t* style, const ThemePalette& palette);
 
 /// The FocusKnobEdit role: the edit-mode ring around a slider's or arc's knob.
 void configure_focus_knob_edit(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusTrack role: clears the track's outline, so the knob alone shows focus.
+void configure_focus_track(lv_style_t* style, const ThemePalette& palette);
 
 /**
  * @brief Breakpoint suffix for the nav_width token, e.g. "_small".

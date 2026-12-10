@@ -401,6 +401,15 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
     lv_obj_remove_style(target, edit, part | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
     lv_obj_add_style(target, ring, part | LV_STATE_FOCUS_KEY);
     lv_obj_add_style(target, edit, part | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+    if (knob) {
+        // The track's selectors match the base theme's focus and edit outlines, which win
+        // on state precedence otherwise.
+        lv_style_t* track = tm.get_style(StyleRole::FocusTrack);
+        lv_obj_remove_style(target, track, LV_PART_MAIN | LV_STATE_FOCUS_KEY);
+        lv_obj_remove_style(target, track, LV_PART_MAIN | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+        lv_obj_add_style(target, track, LV_PART_MAIN | LV_STATE_FOCUS_KEY);
+        lv_obj_add_style(target, track, LV_PART_MAIN | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+    }
     if (part == LV_PART_MAIN) {
         // DECLARATIVE_OK: a draw hook; the ring is redrawn over the children that cover it.
         lv_obj_remove_event_cb(target, draw_ring_over_children);

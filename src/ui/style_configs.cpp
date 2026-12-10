@@ -73,12 +73,19 @@ void configure_focus_knob(lv_style_t* s, const ThemePalette& p) {
     lv_style_set_border_opa(s, LV_OPA_COVER);
 }
 
-// Edit mode fills the knob with the text color inside an accent ring: the knob is in hand.
+// Edit mode hollows the knob into a thick accent ring: the knob is in hand. The accent
+// at full opacity holds 3:1 or better against the card in both modes.
 void configure_focus_knob_edit(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.text);
+    lv_style_set_bg_color(s, p.card_bg);
     lv_style_set_border_color(s, p.primary);
-    lv_style_set_border_width(s, p.border_width + 3);
+    lv_style_set_border_width(s, p.border_width + 4);
     lv_style_set_border_opa(s, LV_OPA_COVER);
+}
+
+// LVGL's base theme rings a focused or edited track in the accent at half opacity, too
+// faint to read across a room; the knob carries the cue instead.
+void configure_focus_track(lv_style_t* s, const ThemePalette& /*p*/) {
+    lv_style_set_outline_width(s, 0);
 }
 
 } // namespace helix

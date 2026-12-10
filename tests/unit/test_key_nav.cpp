@@ -504,6 +504,12 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     lv_obj_t* slider = lv_slider_create(test_screen());
     lv_obj_set_pos(slider, 200, 300);
     lv_obj_set_size(slider, 300, 20);
+    // LVGL's base theme outlines an edited track in the accent at half opacity.
+    static lv_style_t base_edit;
+    lv_style_init(&base_edit);
+    lv_style_set_outline_width(&base_edit, 3);
+    lv_style_set_outline_opa(&base_edit, LV_OPA_50);
+    lv_obj_add_style(slider, &base_edit, LV_PART_MAIN | LV_STATE_EDITED);
     lv_obj_update_layout(test_screen());
     lv_group_remove_all_objs(keys.group());
     keys.press(LV_KEY_DOWN);
@@ -532,6 +538,8 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     CHECK(lv_color_eq(lv_obj_get_style_border_color(slider, LV_PART_KNOB),
                       ThemeManager::instance().current_palette().primary));
     CHECK(lv_obj_get_style_border_width(slider, LV_PART_KNOB) > 0);
+    // The base theme's faint edit outline on the track gives way to the knob.
+    CHECK(lv_obj_get_style_outline_width(slider, LV_PART_MAIN) == 0);
 
     // A tap focuses without the ring: touch users never see it.
     lv_obj_t* touched = make_button(test_screen(), 600, 20);
