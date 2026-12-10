@@ -67,7 +67,11 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj);
  * fill and the knob's centre start.
  */
 static void trim_slider_track_to_knob_travel(lv_event_t* e) {
+    // A bar with no indicator to draw (a slider at 0) sends this event with no task.
     lv_draw_task_t* task = lv_event_get_draw_task(e);
+    if (!task) {
+        return;
+    }
     const auto* base = static_cast<const lv_draw_dsc_base_t*>(lv_draw_task_get_draw_dsc(task));
     if (!base || base->part != LV_PART_MAIN) {
         return;
