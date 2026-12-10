@@ -32,6 +32,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -590,6 +591,34 @@ TEST_CASE("a ranged read whose first response drops returns only the retried one
     });
     REQUIRE(out.ok);
     CHECK(out.body == payload.substr(offset, len));
+}
+
+TEST_CASE("a file download whose chunked body drops once saves only the retried body",
+          "[api][transfer][download][slow]") {
+    const std::string body = make_payload(3000);
+    const std::string head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+    auto chunk = [](const std::string& data) {
+        char size[16];
+        std::snprintf(size, sizeof(size), "%zx\r\n", data.size());
+        return std::string(size) + data + "\r\n";
+    };
+    ScriptedResponder server(std::vector<std::string>{
+        head + chunk(body.substr(0, 1000)),
+        head + chunk(body) + "0\r\n\r\n",
+    });
+    TransferHarness harness(server.base_url());
+    DownloadDir dir;
+    const std::string dest = dir.path + "/video.mp4";
+
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
+    });
+
+    INFO(out.error);
+    REQUIRE(out.ok);
+    std::ifstream in(dest, std::ios::binary);
+    const std::string saved((std::istreambuf_iterator<char>(in)), {});
+    CHECK(saved == body);
 }
 
 TEST_CASE("a ranged 206 cut short of its Content-Length fails", "[api][transfer][range][slow]") {
