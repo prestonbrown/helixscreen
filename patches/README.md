@@ -4,7 +4,7 @@ Local patches applied to git submodules. Managed by `mk/patches.mk` — run `mak
 
 ## Base Version
 
-**LVGL**: v9.6.0 (commit `80ca777e3`)
+**LVGL**: head of upstream `release/v9.6` (commit `8fc7872d1`): v9.6.0 plus its backported fixes
 
 ## Upstream PR Status
 
@@ -57,7 +57,6 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_style_invalidate_drawn_only.patch` | `lv_obj_style.c` | A style change invalidates a widget's old area only once the widget has been rendered; LVGL 9.6 otherwise invalidates a 1x1 area for every widget it constructs |
 | `lvgl_style_report_refreshes_every_part.patch` | `lv_obj_style.c` | `lv_obj_report_style_change()` rebuilds both of a widget's style cache masks (MAIN and the other parts), not only the part of the first matching style; with `LV_OBJ_STYLE_CACHE` on, a property added to a knob or indicator style otherwise reads as its default | Upstream bug, not yet submitted |
 | `lvgl_display_matrix_rotation_getter.patch` | `lv_display.c` | `lv_display_get_matrix_rotation()` answers false without `LV_DRAW_TRANSFORM_USE_MATRIX` instead of failing an argument check; the DRM/EGL flush asks once per area, and the logged failures halved a Pi 3B's frame rate |
-| `lvgl_canvas_destructor_cache_drop.patch` | `lv_canvas.c` | Removes a cache drop that passed the address of the buffer pointer, which matched no entry and logged `invalid magic` for some heap addresses |
 | `lvgl_img_null_guard.patch` | `lv_draw_sw_img.c` | NULL guard after go_to_xy in image mask path | PR #9831 |
 | `lvgl_blur_null_guard.patch` | `lv_draw_sw_blur.c` | NULL checks after all ~15 lv_draw_buf_goto_xy() calls | PR #9831 |
 | `lvgl_draw_render_thread_acquire.patch` | `lv_draw.c`, `lv_draw_private.h` | Make `lv_draw_task_t.state` a real atomic handshake (`LV_DRAW_TASK_STATE_GET`/`SET`) instead of trusting `volatile`, and wait for the draw units to finish before destroying a layer's `draw_buf` | Project-specific (the `volatile == atomic` assumption is upstream's; candidate to submit) |
@@ -68,11 +67,10 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | Patch | File(s) | Purpose | Upstream |
 |-------|---------|---------|----------|
 | `lvgl_libinput_rescan_null_context.patch` | `lv_libinput.c` | `_rescan_devices()` returns false when `libinput_path_create_context()` fails (out of descriptors or memory), so the device search finds nothing this time instead of passing NULL to `libinput_path_add_device()` (#2284) | Project-specific: upstream `_rescan_devices` has no check either |
-| `lvgl_dropdown_list_label_options.patch` | `lv_dropdown.c` | Every options mutator (`set_options`, `set_options_static`, `add_option`, `clear_options`, the translation paths) re-points the list's label, which shows the options as static text, at the current buffer. The list lives from creation and is only hidden, so otherwise `set_selected()` lays out a label whose text was freed (#2260) | Backport of upstream 99b1296ab (#10898, after v9.6.0); drop at the next bump |
 | `lvgl_slider_scroll_chain.patch` | `lv_slider.c` | Block perpendicular scroll chain during drag (touchscreen UX) | PR #9828 closed — still needed at v9.6.0 |
 | `lvgl-evdev-protocol-a.patch` | `lv_evdev.c`, `include/lvgl/drivers/indev/lv_evdev.h` | What 9.6's Protocol-A fix (fccb46a1f) lacks: released slots keep their last coordinates (9.6 zeroes them, causing phantom edge taps on Holtek 04d9:8030 / BTT-HDMI5) plus a per-slot trust gate for never-reported slots, `lv_evdev_get_last_raw()` (pre-swap, pre-scale reading for three-point calibration, #1259, #1276), the `HELIX_DEBUG_TOUCH` range log, and the `ABS_MT_POSITION` range fallback | Project-specific (Protocol-A release synthesis merged upstream as fccb46a1f) |
 | `lvgl_scroll_throw_time_based.patch` | `lv_indev.c`, `lv_indev_private.h`, `lv_indev_scroll.c` | Scroll momentum by elapsed time: the throw vector is sampled in pixels per `LV_DEF_REFR_PERIOD` however slowly the device reads, and each throw step decays and moves by the ms since the last one, so a 300 ms frame glides like ten 33 ms frames. Identical to stock at the nominal period | Project-specific |
-| `lvgl_indev_active_cleared.patch` | `lv_indev.c` (after `lvgl_indev_delete_cancels_anim.patch` and `lvgl_scroll_throw_time_based.patch`) | `lv_indev_active()` names a device only during its read. `lv_indev_read()` marks the device active only after its early returns (no display, disabled, screen animation running), which skip the reset at the end of a read; stock leaves a disabled device's read timer naming it between reads. `lv_indev_delete()` clears the active device and active object when they belong to the device it frees. Without it a caller outside any read, such as `GridEditMode::enter()`, takes a disabled or freed device for a live gesture (#2177) | Project-specific |
+| `lvgl_indev_active_cleared.patch` | `lv_indev.c` (after `lvgl_indev_delete_cancels_anim.patch` and `lvgl_scroll_throw_time_based.patch`) | `lv_indev_active()` names a device only during its read. `lv_indev_read()` marks the device active only after its early returns (no display, disabled, screen animation running), which skip the reset at the end of a read; stock leaves a disabled device's read timer naming it between reads. `lv_indev_delete()` clears the active object along with the active device, which upstream clears, when the device it frees is the active one. Without it a caller outside any read, such as `GridEditMode::enter()`, takes a disabled or freed device for a live gesture (#2177) | Project-specific |
 | `lvgl_label_pct_max_width_wrap.patch` | `lv_label.c` | A content-width wrapping label with a percentage max width wraps its text at that width (other long modes unchanged). Stock measures the text against the encoded style value, which never limits it, so the box clamps narrower while the label keeps one line's height and clips the rest | Project-specific (candidate to submit) |
 
 ### Core & Stdlib
@@ -132,6 +130,15 @@ v9.6.0 does what these did, so they were deleted at the bump:
 | `lvgl_fbdev_arg_guards.patch` | ed6ebda9f (`LV_CHECK_ARG` in the fbdev setters) and 508dfc7e5 (bpp logged after correction) |
 | `lvgl_drm_egl_render_mode_fix.patch` | ce112eba1 (#9806), which it was |
 | `lvgl_texture_cache_null_guard.patch` | ec053a0d9 (#9770), which it was |
+
+## Retired at release/v9.6
+
+The `release/v9.6` backports do what these did:
+
+| Patch | Upstream |
+|-------|----------|
+| `lvgl_dropdown_list_label_options.patch` | ab49eae0e (#11156), the backport of 99b1296ab it carried |
+| `lvgl_canvas_destructor_cache_drop.patch` | bb1ff0af4 (#10916): the destructor drops only the canvas's own static buffer |
 
 ## libhv Patches
 
