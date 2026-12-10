@@ -24,6 +24,7 @@
 
 #include "../../test_helpers/update_queue_test_access.h"
 #include "app_globals.h"
+#include "connection_state.h"
 #include "display_awake_hold.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
@@ -228,4 +229,63 @@ TEST_CASE("DisplayAwakeToken holds at most once and releases what it took",
     CHECK(helix::display_awake_hold().is_held());
     a.reset();
     CHECK_FALSE(helix::display_awake_hold().is_held());
+}
+
+// ============================================================================
+// A job the screen can no longer see stops holding it awake (#2215)
+// ============================================================================
+
+TEST_CASE_METHOD(SleepWhilePrintingFixture,
+                 "an awake hold lapses after a 10 minute Moonraker outage and returns on reconnect",
+                 "[application][display][sleep][disconnected-hold-lapse]") {
+    // Either hold: a print with sleep-while-printing off, or a view's awake hold.
+    const bool awake_hold = GENERATE(false, true);
+    CAPTURE(awake_hold);
+    helix::DisplayAwakeToken token;
+    if (awake_hold) {
+        DisplaySettingsManager::instance().set_sleep_while_printing(true);
+        drive_lifecycle("standby");
+        token.acquire();
+    } else {
+        drive_lifecycle("printing");
+    }
+    auto set_connection = [&](helix::ConnectionState state) {
+        printer_state.set_printer_connection_state(static_cast<int>(state), "");
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    };
+    set_connection(helix::ConnectionState::CONNECTED);
+
+    DisplayManager mgr;
+    mgr.set_dim_timeout(0);
+    mgr.check_display_sleep();
+
+    // Connected, the hold keeps the screen up past the lapse time.
+    lv_tick_inc(helix::kDisconnectedHoldLapseMs + 5000);
+    mgr.check_display_sleep();
+    REQUIRE_FALSE(mgr.is_display_sleeping());
+
+    set_connection(helix::ConnectionState::RECONNECTING);
+    mgr.check_display_sleep(); // the outage clock starts here
+
+    lv_tick_inc(helix::kDisconnectedHoldLapseMs - 1000);
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+    CHECK(lv_display_get_inactive_time(nullptr) < 500);
+
+    // 10:00: the hold lapses and the one-second sleep timer, running since the last held
+    // tick, puts the screen to sleep.
+    lv_tick_inc(1000);
+    mgr.check_display_sleep();
+    CHECK(mgr.is_display_sleeping());
+
+    // Back online with the job or view still holding: the screen wakes and stays up.
+    set_connection(helix::ConnectionState::CONNECTED);
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+    lv_tick_inc(5000);
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+
+    token.reset();
+    mgr.wake_display();
 }

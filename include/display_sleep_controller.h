@@ -147,6 +147,9 @@ class DisplaySleepController {
     bool m_remote_sleep_held = false;  // a remote viewer is keeping an overdue sleep at dim
     bool m_remote_viewer_seen = false; // the previous tick saw a remote viewer
     bool m_wake_from_input = false;    // wake() is running for the user's touch or activity
+    /// Lapses the awake holds after a long Moonraker outage; see helix::DisconnectedHoldLapse.
+    DisconnectedHoldLapse m_disconnected_hold_lapse;
+    bool m_holds_applied = true; // the previous tick's verdict, for the transition log
     // The next wake ends panel power-off for this session: touch was lost under it.
     bool m_stop_power_off_on_wake = false;
     int m_dim_timeout_sec = 600;
