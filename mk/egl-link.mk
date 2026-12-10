@@ -17,7 +17,7 @@
 # include/ or LVGL's core references LV_USE_OPENGLES, LV_LINUX_DRM_USE_EGL or
 # LV_USE_EGL, so the rest of the binary is shared.
 #
-# The two compiles define four of the same public LVGL functions. The EGL
+# The two compiles define six of the same public LVGL functions. The EGL
 # compile renames its copies (EGL_SYMBOL_RENAMES) in the driver and in the
 # backend that calls them alike, so each backend binds to its own driver.
 # DisplayBackendDRM sits in an inline namespace chosen by the same macro
@@ -32,13 +32,15 @@ EGL_LVGL_VARIANT_DIR := $(EGL_VARIANT_DIR)/lvgl
 # and then LV_USE_EGL from those.
 EGL_DEFINE := -DHELIX_ENABLE_OPENGLES
 
-# Every public function both DRM drivers define. A fifth one makes the link
+# Every public function both DRM drivers define. A seventh one makes the link
 # fail with a duplicate definition, which is the cue to add it here.
 EGL_SYMBOL_RENAMES := \
     -Dlv_linux_drm_create=lv_linux_drm_egl_create \
     -Dlv_linux_drm_set_file=lv_linux_drm_egl_set_file \
     -Dlv_linux_drm_set_mode_cb=lv_linux_drm_egl_set_mode_cb \
-    -Dlv_linux_drm_get_fd=lv_linux_drm_egl_get_fd
+    -Dlv_linux_drm_get_fd=lv_linux_drm_egl_get_fd \
+    -Dlv_linux_drm_wait_flip=lv_linux_drm_egl_wait_flip \
+    -Dlv_linux_drm_request_modeset=lv_linux_drm_egl_request_modeset
 
 EGL_APP_CXXFLAGS := $(CXXFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 EGL_LVGL_CFLAGS := $(SUBMODULE_CFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
