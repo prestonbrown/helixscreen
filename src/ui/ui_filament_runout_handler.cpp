@@ -133,8 +133,8 @@ bool FilamentRunoutHandler::backend_runout_fault_overdue() {
     const auto facts = ro::current_facts(get_printer_state().print_state().pause_sample_tick());
     switch (ro::decide(facts)) {
     case ro::Surface::Backend:
-        spdlog::debug("[FilamentRunoutHandler] The filament system is answering this runout "
-                      "itself - no guidance");
+        spdlog::debug("[FilamentRunoutHandler] The filament system's runout fault is on "
+                      "screen - no guidance");
         return false;
     case ro::Surface::AwaitBackend: {
         const uint32_t wait_ms = ro::recheck_in_ms(facts);
@@ -156,7 +156,7 @@ bool FilamentRunoutHandler::backend_runout_fault_overdue() {
     case ro::Surface::Ours:
         spdlog::info("[FilamentRunoutHandler] No runout fault from the filament system within "
                      "{} ms of the pause - showing guidance",
-                     ro::kBackendFaultGraceMs);
+                     facts.grace_ms);
         return true;
     }
     return false;

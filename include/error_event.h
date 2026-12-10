@@ -24,6 +24,14 @@ enum class ErrorSource {
     OPENAMS
 };
 
+/// Whether @p source is a filament system's own (a multi-material unit or box):
+/// every source but the printer's firmware, a heater, a tool changer and an
+/// unknown origin.
+[[nodiscard]] constexpr bool is_filament_system_source(ErrorSource source) {
+    return source != ErrorSource::GENERIC && source != ErrorSource::KLIPPER &&
+           source != ErrorSource::HEATER && source != ErrorSource::TOOLCHANGER;
+}
+
 /// A one-tap fix offered alongside an error, rendered as a button by
 /// RecoveryModalPresenter. Two kinds of producer populate these: the generic
 /// error_classify::classify() for the codes whose error-table row offers a fix

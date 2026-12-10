@@ -108,6 +108,7 @@ bool RuntimeConfig::should_show_runout_modal() const {
 }
 
 RuntimeConfig::RunoutModalGate RuntimeConfig::runout_modal_gate() const {
+    // If explicitly forced via env var, always show
     if (std::getenv("HELIX_FORCE_RUNOUT_MODAL") != nullptr) {
         return RunoutModalGate::Show;
     }

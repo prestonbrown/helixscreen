@@ -161,6 +161,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
     if (modal_ && modal_->is_visible() && e.detail == shown_detail_ &&
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
+        helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
         return;
     }
 
@@ -199,7 +200,6 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
     shown_fault_ = e;
-    helix::runout_ownership::note_fault_dialog_shown();
 
     // modal_title_for falls back to "Printer Error" for an untitled event. Replacing
     // visible content hides the old dialog first, as a programmatic close, which
@@ -211,8 +211,10 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
         spdlog::warn("[RecoveryModal] show_fault failed; falling back to alert");
         shown_detail_.clear();
         ui_notification_printer_fault(modal_title_for(e), e.detail.c_str());
+        helix::runout_ownership::note_fault_alert(e, modal_title_for(e));
         return;
     }
+    helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
 
     // A filament system's own error dialog for this fault would sit behind ours
     // with a subset of its buttons.

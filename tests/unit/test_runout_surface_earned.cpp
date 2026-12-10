@@ -58,6 +58,32 @@ helix::BackendTraits owning_traits(bool during_job) {
     return t;
 }
 
+/// A backend whose reported action the test sets, announced the way a backend
+/// announces a state change.
+class ActionProbeBackend : public helix::test::TraitProbeBackend {
+  public:
+    using TraitProbeBackend::TraitProbeBackend;
+    helix::AmsSystemInfo get_system_info() const override {
+        helix::AmsSystemInfo info = TraitProbeBackend::get_system_info();
+        info.action = action_;
+        return info;
+    }
+    void set_event_callback(EventCallback callback) override {
+        notify_ = callback;
+        TraitProbeBackend::set_event_callback(std::move(callback));
+    }
+    void report_action(helix::AmsAction action) {
+        action_ = action;
+        if (notify_) {
+            notify_(EVENT_STATE_CHANGED, "");
+        }
+    }
+
+  private:
+    helix::AmsAction action_ = helix::AmsAction::IDLE;
+    EventCallback notify_;
+};
+
 class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
   public:
     EarnedRunoutSurfaceFixture() {
@@ -71,6 +97,9 @@ class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
         fsm.update_from_status(sensor_status(true));
         helix::PostUnloadGraceTestAccess::clear_startup_grace(fsm);
         helix::runout_ownership::clear_for_test();
+        // Each case starts from a job that is printing, not one an earlier case paused.
+        get_printer_state().update_from_status(
+            nlohmann::json{{"print_stats", {{"state", "printing"}}}});
         settle();
         presenter = std::make_unique<helix::ui::RecoveryModalPresenter>(api());
         handler = std::make_unique<FilamentRunoutHandler>(api());
@@ -101,11 +130,19 @@ class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
 
     /// The print stops on a runout: the toolhead sensor reads empty and
     /// print_stats reports the pause, as the printer sends them.
-    void runout_pause() {
+    void runout_pause(bool from_cached_snapshot = false) {
         FilamentSensorManager::instance().update_from_status(sensor_status(false));
         get_printer_state().update_from_status(
-            nlohmann::json{{"print_stats", {{"state", "paused"}}}});
+            nlohmann::json{{"print_stats", {{"state", "paused"}}}}, 0.0, from_cached_snapshot);
         handler->on_print_state_changed(::PrintState::Printing, ::PrintState::Paused);
+        settle();
+    }
+
+    /// The paused job leaves the pause.
+    void leave_pause(const char* wire_state, ::PrintState to) {
+        get_printer_state().update_from_status(
+            nlohmann::json{{"print_stats", {{"state", wire_state}}}});
+        handler->on_print_state_changed(::PrintState::Paused, to);
         settle();
     }
 
@@ -121,7 +158,7 @@ class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
     std::unique_ptr<FilamentRunoutHandler> handler;
 };
 
-constexpr int kGraceMs = static_cast<int>(helix::runout_ownership::kBackendFaultGraceMs);
+constexpr int kGraceMs = 1000 * helix::BackendTraits{}.runout_fault_grace_s;
 
 } // namespace
 
@@ -196,4 +233,88 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
     runout_pause();
     process_lvgl(kGraceMs * 3);
     CHECK_FALSE(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
+                 "a gcode macro error dialog in the grace does not stand for the backend's fault",
+                 "[runout_guidance][earned]") {
+    install(owning_traits(/*during_job=*/true));
+
+    runout_pause();
+    process_lvgl(1000);
+    helix::ErrorEvent macro_error;
+    macro_error.source = helix::ErrorSource::KLIPPER;
+    macro_error.severity = helix::ErrorSeverity::CRITICAL;
+    macro_error.detail = "Error evaluating 'gcode_macro PAUSE_EXTERNAL:gcode'";
+    presenter->present(macro_error);
+    settle();
+    REQUIRE(presenter->is_visible());
+
+    process_lvgl(kGraceMs);
+    CHECK(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(
+    EarnedRunoutSurfaceFixture,
+    "a backend fault dialog shown before the pause and still up keeps the guidance away",
+    "[runout_guidance][earned]") {
+    install(owning_traits(/*during_job=*/true));
+    backend_fault_dialog();
+    process_lvgl(1000);
+    REQUIRE(presenter->is_visible());
+
+    runout_pause();
+    process_lvgl(kGraceMs * 2);
+    CHECK_FALSE(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(EarnedRunoutSurfaceFixture, "leaving the pause inside the grace shows nothing",
+                 "[runout_guidance][earned]") {
+    install(owning_traits(/*during_job=*/true));
+    runout_pause();
+    process_lvgl(1000);
+
+    SECTION("resume") {
+        leave_pause("printing", ::PrintState::Printing);
+    }
+    SECTION("cancel") {
+        leave_pause("cancelled", ::PrintState::Cancelled);
+    }
+    process_lvgl(kGraceMs * 2);
+    CHECK_FALSE(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
+                 "a filament operation that ends without a fault still gets the guidance",
+                 "[runout_guidance][earned]") {
+    auto backend = std::make_unique<ActionProbeBackend>(owning_traits(true));
+    auto* probe = backend.get();
+    auto& ams = helix::AmsState::instance();
+    // The action is published through the AMS subjects.
+    ams.init_subjects(false);
+    ams.set_backend(std::move(backend));
+    probe->report_action(helix::AmsAction::LOADING);
+    ams.sync_from_backend();
+    settle();
+    REQUIRE(ams.is_filament_operation_active());
+
+    runout_pause();
+    process_lvgl(kGraceMs + 1000);
+    CHECK_FALSE(handler->is_modal_visible());
+
+    probe->report_action(helix::AmsAction::IDLE);
+    ams.sync_from_backend();
+    settle();
+    REQUIRE_FALSE(ams.is_filament_operation_active());
+    process_lvgl(static_cast<int>(helix::runout_ownership::kBusyRecheckMs) + 1000);
+    CHECK(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
+                 "a pause first seen in a replayed snapshot shows the guidance at once",
+                 "[runout_guidance][earned]") {
+    install(owning_traits(/*during_job=*/true));
+
+    runout_pause(/*from_cached_snapshot=*/true);
+    CHECK(handler->is_modal_visible());
 }

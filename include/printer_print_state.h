@@ -1160,15 +1160,6 @@ class PrinterPrintState {
     // ========================================================================
 
     /**
-     * @brief Get current print job state as enum
-     * @return Current PrintJobState
-     *
-     * RAW_PRINT_STATE_OK: this IS the wire accessor; get_print_lifecycle() is
-     * the derived one.
-     */
-    PrintJobState get_print_job_state() const;
-
-    /**
      * @brief When the current pause began, as the LVGL tick its status frame arrived.
      *
      * print_stats is never held back for coalescing, so a live frame arrives within
@@ -1181,6 +1172,15 @@ class PrinterPrintState {
     void set_pause_sample_tick(std::optional<uint32_t> tick) {
         pause_sample_tick_ = tick;
     }
+
+    /**
+     * @brief Get current print job state as enum
+     * @return Current PrintJobState
+     *
+     * RAW_PRINT_STATE_OK: this IS the wire accessor; get_print_lifecycle() is
+     * the derived one.
+     */
+    PrintJobState get_print_job_state() const;
 
     /**
      * @brief Get the derived print lifecycle
