@@ -2499,6 +2499,10 @@ nlohmann::json RemoteControlServer::handle_key(const nlohmann::json& params) {
     if (keys == nullptr || !keys->is_array() || keys->empty()) {
         throw std::invalid_argument("Missing required parameter: keys");
     }
+    constexpr size_t kMaxKeys = 64;
+    if (keys->size() > kMaxKeys) {
+        throw std::invalid_argument("At most " + std::to_string(kMaxKeys) + " keys per request");
+    }
     std::vector<uint32_t> codes;
     for (const auto& k : *keys) {
         const std::string name = k.is_string() ? k.get<std::string>() : std::string();
@@ -2511,6 +2515,10 @@ nlohmann::json RemoteControlServer::handle_key(const nlohmann::json& params) {
         codes.push_back(*code);
     }
     return execute_on_ui_thread([codes, names = *keys]() -> nlohmann::json {
+        // Key navigation acts on the default group; without one no key reaches anything.
+        if (lv_group_get_default() == nullptr) {
+            throw std::runtime_error("No keypad group: key navigation is not set up");
+        }
         for (uint32_t code : codes) {
             if (!RemoteKeypad::instance().press(code)) {
                 throw std::runtime_error("No display available for the synthetic keypad");
