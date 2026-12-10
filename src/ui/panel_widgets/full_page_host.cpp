@@ -8,6 +8,7 @@
 #include "ui_utils.h"
 
 #include "core/subject.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
 
 #include <spdlog/spdlog.h>
@@ -39,6 +40,22 @@ void rearm_clicks(lv_obj_t* root) {
     helix::ui::enable_widget_clicks_recursive(root);
 }
 
+/// The `full_page_body` slot host of the first full_page_frame under @p root. The
+/// tile's frame sits above the view it hosts, so the search ends before it reaches
+/// a hosted tree.
+lv_obj_t* find_body_slot(lv_obj_t* root) {
+    if (lv_obj_t* body = lv_xml_component_get_slot(root, "full_page_body")) {
+        return body;
+    }
+    const uint32_t count = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < count; ++i) {
+        if (lv_obj_t* body = find_body_slot(lv_obj_get_child(root, static_cast<int32_t>(i)))) {
+            return body;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 FullPageHost::FullPageHost(TileSizing& sizing, std::string function,
@@ -59,7 +76,7 @@ FullPageHost::~FullPageHost() {
 }
 
 lv_obj_t* FullPageHost::body() const {
-    return tile_root_ ? lv_obj_find_by_name(tile_root_, "full_page_body") : nullptr;
+    return tile_root_ ? find_body_slot(tile_root_) : nullptr;
 }
 
 bool FullPageHost::hosts_tree() const {
