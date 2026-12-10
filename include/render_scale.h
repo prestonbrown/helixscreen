@@ -28,11 +28,11 @@ extern "C" {
 /// native size, so the UI scale draws this at native sharpness.
 ///
 /// The scale is the smallest of 1, 1.5, 2, 3, 4 that is at least the density's
-/// minimum and keeps the logical width under 1920:
+/// minimum and keeps the logical width at most 1920:
 ///  - ddpi <= 225: minimum 1 (printer-class panels, e.g. an Echo Show 5)
 ///  - 225 < ddpi <= 260: minimum 1.5 (Android's hdpi bucket, 10" 1920x1200 tablets)
 ///  - otherwise (phones, unknown): minimum 2
-/// A width that no candidate brings under 1920 gets the largest candidate.
+/// A width that no candidate brings to 1920 or less gets the largest candidate.
 float helix_render_scale_for_density(int native_w, float ddpi);
 
 #ifdef __cplusplus

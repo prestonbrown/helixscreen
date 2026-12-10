@@ -76,7 +76,7 @@ extern "C" int helix_render_logical_size(int native, float scale) {
 extern "C" float helix_render_scale_for_density(int native_w, float ddpi) {
     const float minimum = minimum_scale_for(ddpi);
     for (float s : kCandidates) {
-        if (s >= minimum && helix_render_logical_size(native_w, s) < kLogicalWidthMax)
+        if (s >= minimum && helix_render_logical_size(native_w, s) <= kLogicalWidthMax)
             return s;
     }
     return kCandidates[sizeof(kCandidates) / sizeof(kCandidates[0]) - 1];
