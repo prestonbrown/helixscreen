@@ -61,11 +61,13 @@ most, because it is the one that is not always connected and cannot afford to re
   Moonraker's components on a read-only squashfs, so `install.sh` mounts an overlay over that
   directory (writable layer under `/data/helix/moonraker-components`) and lists it in the
   persistent `/etc/fstab`, as COSMOS mounts Klipper's plugins
-  (`moonraker-plugin/install.sh#mount_components_overlay`). Both uninstalls drop that line,
-  unmount the overlay and remove its layer (`remove_components_overlay`); a missing layer at
-  boot only fails that one mount, and Moonraker starts without the plugin. Elsewhere a components directory
-  that takes no link exits `EXIT_INSTALL_READ_ONLY` (5), and the install dialog says the
-  firmware keeps Moonraker read-only.
+  (`moonraker-plugin/install.sh#mount_components_overlay`). The layer must sit on a mounted
+  partition, never the root filesystem. Both uninstalls drop that line, and unmount the
+  overlay and remove its layer only when its `upperdir` is ours (`remove_components_overlay`).
+  A missing layer at boot only fails that one mount, and Moonraker starts without the plugin.
+  Elsewhere a components directory on a read-only filesystem exits `EXIT_INSTALL_READ_ONLY`
+  (5), and the install dialog says the firmware keeps Moonraker read-only; one that is only
+  unwritable to this user exits 1.
 - **App-only work stays in the app.** Learned ETA correction reads history the app already
   has, so it is not a plugin feature.
 
