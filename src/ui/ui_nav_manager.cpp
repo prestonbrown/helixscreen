@@ -1942,6 +1942,10 @@ void register_user_back_callback() {
                              [](lv_event_t*) { NavigationManager::instance().mark_user_back(); });
 }
 
+void register_navbar_callback() {
+    NavigationManager::register_navbar_callback();
+}
+
 void close_overlay(lv_obj_t* overlay) {
     NavigationManager::instance().close_overlay(overlay);
 }
