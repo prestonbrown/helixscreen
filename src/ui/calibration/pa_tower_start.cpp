@@ -67,15 +67,12 @@ helix::tuning::MachineMacros test_print_macros() {
     const std::vector<std::string> ends(std::begin(PrintStartAnalyzer::kEndMacroNames),
                                         std::end(PrintStartAnalyzer::kEndMacroNames));
     return helix::tuning::pick_machine_macros(
-        starts, ends, [&cache](const std::string& name) -> std::optional<std::vector<std::string>> {
+        starts, ends,
+        [&cache](const std::string& name) -> std::optional<std::vector<helix::MacroParam>> {
             if (!cache.has_macro(name)) {
                 return std::nullopt;
             }
-            std::vector<std::string> params;
-            for (const auto& param : cache.get(name).params) {
-                params.push_back(param.name);
-            }
-            return params;
+            return cache.get(name).params;
         });
 }
 
