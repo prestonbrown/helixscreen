@@ -307,7 +307,7 @@ TEST_CASE("one side may take more of the image than both sides",
     auto in = wide();
     const int col = 70 + in.gap + in.min_line;
     in.area_w = 186 + col - 65; // the column fits once the image gives up 65px: 35%
-    REQUIRE(65 * 100 / 186 > helix::callout_detail::kMaxImageShrinkPctBothSides);
+    REQUIRE(65 * 100 / 186 > helix::callout::detail::kMaxImageShrinkPctBothSides);
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::OneSide);
     CHECK(l.image.w == 186 - 65);
@@ -318,7 +318,7 @@ TEST_CASE("a column needing more than the shrink limit staggers at full size",
     auto in = wide();
     // One pixel more than the image may give up.
     in.area_w = 186 + (70 + in.gap + in.min_line) -
-                (186 * helix::callout_detail::kMaxImageShrinkPctOneSide / 100 + 1);
+                (186 * helix::callout::detail::kMaxImageShrinkPctOneSide / 100 + 1);
     const auto l = compute_callout_layout(in);
     CHECK(l.mode == CalloutMode::Staggered);
     CHECK(l.image.w == 186);
@@ -329,7 +329,7 @@ TEST_CASE("staggered chips stand compact at the area edges beside the full-size 
     auto in = wide();
     // Past the shrink limit for one 70px column: no line mode fits, nothing shrinks.
     in.area_w = 186 + (70 + in.gap + in.min_line) -
-                (186 * helix::callout_detail::kMaxImageShrinkPctOneSide / 100 + 1);
+                (186 * helix::callout::detail::kMaxImageShrinkPctOneSide / 100 + 1);
     // The chamber's chip reaches past its point (x 60: the 186px picture at x 3).
     for (auto* v : {&in.budget, &in.active})
         for (auto& c : *v)
@@ -483,7 +483,7 @@ TEST_CASE("a budget chip with no tagged point docks beside the lined chips, not 
 // Elbow leader lines: 45 degrees toward the chip, then straight into its edge
 // ---------------------------------------------------------------------------
 
-using callout_detail::leader_elbow;
+using callout::detail::leader_elbow;
 
 TEST_CASE("leader elbow: room for 45 degrees runs 45 degrees, then level into the chip",
           "[printer_image][callout_layout]") {
@@ -1437,7 +1437,7 @@ TEST_CASE("a loose chip finds the only free spot, off the gap grid",
         out = {{CalloutKind::Light, {0, 160, 49, 40}}, {CalloutKind::Bed, {97, 160, 103, 40}}};
         want = {53, 200 - in.gap - in.chip_h, 40, in.chip_h};
     }
-    REQUIRE(callout_detail::dock_free(in, img, {chip}, out));
+    REQUIRE(callout::detail::dock_free(in, img, {chip}, out));
     const CalloutRect& got = out.back().rect;
     INFO("docked at " << got.x << "," << got.y);
     CHECK(got.x == want.x);
