@@ -147,6 +147,9 @@
         "disabled": {
           "type": "bool"
         },
+        "key_nav_start": {
+          "type": "bool"
+        },
         "name": {
           "type": "string"
         },

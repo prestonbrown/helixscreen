@@ -10,6 +10,7 @@
 #include "ui_tap_target.h"
 
 #include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/indev/lv_indev_private.h" // long_press_time, long_press_repeat_time: no public getter
 #include "theme_manager.h"
 
@@ -19,6 +20,7 @@
 #include <climits>
 #include <cstdlib>
 #include <iterator>
+#include <utility>
 
 namespace helix::ui {
 namespace {
@@ -294,6 +296,55 @@ lv_obj_t* first_in_reading_order(const std::vector<lv_obj_t*>& list) {
     return best;
 }
 
+/// The control an arrow entering the scope lands on: the one nearest the edge the arrow
+/// moves away from. Right enters at the left edge, Left at the right, Down at the top and
+/// Up at the bottom; a tie goes to the topmost (Right, Left) or leftmost (Down, Up). A
+/// control on screen wins over one a scroll would bring in.
+lv_obj_t* entry_for_arrow(const std::vector<lv_obj_t*>& list, uint32_t key) {
+    const bool horizontal = key == LV_KEY_LEFT || key == LV_KEY_RIGHT;
+    // Smaller is nearer the entry edge.
+    auto rank = [key, horizontal](const lv_area_t& a) {
+        const int32_t edge = key == LV_KEY_RIGHT  ? a.x1
+                             : key == LV_KEY_LEFT ? -a.x2
+                             : key == LV_KEY_DOWN ? a.y1
+                                                  : -a.y2;
+        return std::pair<int32_t, int32_t>(edge, horizontal ? a.y1 : a.x1);
+    };
+    lv_obj_t* best = nullptr;
+    std::pair<int32_t, int32_t> best_rank{};
+    bool best_shown = false;
+    for (lv_obj_t* obj : list) {
+        const bool shown = on_screen(obj);
+        if (best_shown && !shown) {
+            continue;
+        }
+        lv_area_t a;
+        lv_obj_get_coords(obj, &a);
+        const auto r = rank(a);
+        if (best == nullptr || (shown && !best_shown) || r < best_rank) {
+            best = obj;
+            best_rank = r;
+            best_shown = shown;
+        }
+    }
+    return best;
+}
+
+/// The control the scope declares as its start (`key_nav_start` in XML), else nullptr. A
+/// mark on a container covers the controls inside it; among several, reading order decides.
+lv_obj_t* declared_start(const std::vector<lv_obj_t*>& list, const lv_obj_t* root) {
+    std::vector<lv_obj_t*> marked;
+    for (lv_obj_t* obj : list) {
+        for (lv_obj_t* o = obj; o != nullptr && o != root; o = lv_obj_get_parent(o)) {
+            if (lv_xml_is_key_nav_start(o)) {
+                marked.push_back(obj);
+                break;
+            }
+        }
+    }
+    return first_in_reading_order(marked);
+}
+
 /// Gap between the spans [a1, a2] and [b1, b2]; 0 when they overlap.
 int32_t span_gap(int32_t a1, int32_t a2, int32_t b1, int32_t b2) {
     if (b1 > a2) {
@@ -547,7 +598,7 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
     }
 }
 
-bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root) {
+bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root, uint32_t key) {
     if (root == nullptr) {
         return false;
     }
@@ -563,7 +614,10 @@ bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root) {
         }
     }
     if (target == nullptr) {
-        target = first_in_reading_order(list);
+        target = declared_start(list, root);
+    }
+    if (target == nullptr) {
+        target = is_arrow(key) ? entry_for_arrow(list, key) : first_in_reading_order(list);
     }
     if (target == nullptr) {
         return false;
@@ -714,8 +768,9 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
     }
     if (!in_scope) {
         // Nothing to act on in the top layer yet: the first arrow or OK lands focus there,
-        // and never reaches a control under an overlay.
-        focus_in_scope(g, root);
+        // and never reaches a control under an overlay. An arrow enters from the edge it
+        // moves away from; OK takes the first control in reading order.
+        focus_in_scope(g, root, key);
         return true;
     }
     if (lv_group_get_editing(g)) {

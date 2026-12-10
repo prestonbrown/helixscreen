@@ -1452,6 +1452,19 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 
 **Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when it is listed, verbatim, in `kDerivedGuards`; each entry names the `TEST_CASE` that proves its subject and the exact controls (file and widget name) allowed to carry it. The census fails an entry whose proof is missing and the binding on any control the entry does not name, so a jog or home button cannot borrow it. The one entry today is `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)). The C++ action must still refuse the blocked case itself.
 
+#### key_nav_start
+
+`key_nav_start="true"` marks where keypad, keyboard and TV-remote focus lands when it enters the layer (dialog, overlay, panel) holding the widget. On a container it marks the first control inside it in reading order. Put it on a dialog's natural first stop, so its header close button is never the first thing OK presses: `pin_entry_modal.xml` marks the digit 1.
+
+Order of entry (`src/ui/ui_key_nav.cpp#focus_in_scope`):
+
+- the control the layer last had focused, returning to it;
+- else the marked control;
+- else, for a first arrow, the control nearest the edge it moves away from (Right enters at the left edge, Up at the bottom);
+- else the first control in reading order.
+
+The mark is an event callback the engine never fires, so unmarked widgets carry nothing (`lv_xml_set_key_nav_start()` sets it from C++).
+
 #### home_action_tile
 
 One centred icon over one label, filling its cell (`ui_xml/components/home_action_tile.xml`). The home action tiles and every cell of the Controls panel's Calibration & Tools card (through `calib_tile.xml`, which sizes the cell), plus Motors Off on its Position card, are built from it, so a row of them aligns by construction. Extend its props rather than hand-building a look-alike cell.

@@ -16,6 +16,8 @@
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "helix-xml/src/xml/lv_xml_component.h"
 #include "scope_exit.h"
 #include "theme_manager.h"
 
@@ -338,6 +340,172 @@ TEST_CASE_METHOD(KeyNavFx, "closing a layer hands focus back to the control that
     helix::ui::UpdateQueue::instance().drain();
     CHECK(keys.focused() == opener);
     CHECK(lv_obj_has_state(opener, LV_STATE_FOCUS_KEY));
+}
+
+namespace {
+
+/// A dialog-sized layer whose controls make each entry edge give a different answer: two
+/// controls on each side of a diamond, so every rule's tie-break is in play too.
+class EntryFx : public KeyNavFx {
+  public:
+    EntryFx() {
+        layer = lv_obj_create(test_screen());
+        lv_obj_set_size(layer, 800, 480);
+        lv_obj_set_style_pad_all(layer, 0, 0);
+        lv_obj_set_scrollable(layer, false);
+        north_left = make_button(layer, 300, 30);
+        north_right = make_button(layer, 420, 30);
+        west_top = make_button(layer, 100, 150);
+        west_bottom = make_button(layer, 100, 280);
+        east_top = make_button(layer, 600, 150);
+        east_bottom = make_button(layer, 600, 280);
+        south_left = make_button(layer, 300, 400);
+        south_right = make_button(layer, 420, 400);
+        lv_obj_update_layout(layer);
+        lv_group_remove_all_objs(keys.group()); // a new button joins the default group
+        scope = layer;
+    }
+
+    lv_obj_t* layer = nullptr;
+    lv_obj_t* north_left = nullptr;
+    lv_obj_t* north_right = nullptr;
+    lv_obj_t* west_top = nullptr;
+    lv_obj_t* west_bottom = nullptr;
+    lv_obj_t* east_top = nullptr;
+    lv_obj_t* east_bottom = nullptr;
+    lv_obj_t* south_left = nullptr;
+    lv_obj_t* south_right = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(EntryFx, "the first arrow into a layer enters from the edge it moves away from",
+                 "[key_nav]") {
+    SECTION("Right lands nearest the left edge, the upper of two") {
+        keys.press(LV_KEY_RIGHT);
+        CHECK(keys.focused() == west_top);
+    }
+    SECTION("Left lands nearest the right edge, the upper of two") {
+        keys.press(LV_KEY_LEFT);
+        CHECK(keys.focused() == east_top);
+    }
+    SECTION("Down lands nearest the top edge, the left of two") {
+        keys.press(LV_KEY_DOWN);
+        CHECK(keys.focused() == north_left);
+    }
+    SECTION("Up lands nearest the bottom edge, the left of two") {
+        keys.press(LV_KEY_UP);
+        CHECK(keys.focused() == south_left);
+    }
+}
+
+TEST_CASE_METHOD(EntryFx,
+                 "OK as the first key into a layer lands on its first control in reading order",
+                 "[key_nav]") {
+    int clicks = 0;
+    lv_obj_add_event_cb(north_left, count_click, LV_EVENT_CLICKED, &clicks);
+    keys.press(LV_KEY_ENTER); // the top row first, then its left end
+    CHECK(keys.focused() == north_left);
+    CHECK(clicks == 0); // the press only placed the focus
+}
+
+namespace {
+
+/// A dialog in XML whose start is declared: a close button at the top right reads first
+/// and is where Left and Down would enter; the declared start sits in the middle.
+constexpr const char* kStartDialogXml = R"(
+<component>
+  <view extends="lv_obj" width="800" height="480" style_pad_all="0" scrollable="false">
+    <lv_button name="close" x="700" y="0" width="80" height="50"/>
+    <lv_button name="west" x="0" y="200" width="80" height="50"/>
+    <lv_button name="south" x="300" y="400" width="80" height="50"/>
+    <lv_button name="start" x="400" y="200" width="80" height="50" key_nav_start="true"/>
+  </view>
+</component>)";
+
+/// The same dialog with the mark on a keypad container: its first control is the start.
+constexpr const char* kStartPadXml = R"(
+<component>
+  <view extends="lv_obj" width="800" height="480" style_pad_all="0" scrollable="false">
+    <lv_button name="close" x="700" y="0" width="80" height="50"/>
+    <lv_button name="west" x="0" y="200" width="80" height="50"/>
+    <lv_obj name="pad" x="300" y="150" width="300" height="200" style_pad_all="0"
+            scrollable="false" key_nav_start="true">
+      <lv_button name="digit_2" x="100" y="0" width="80" height="50"/>
+      <lv_button name="digit_1" x="0" y="0" width="80" height="50"/>
+      <lv_button name="digit_4" x="0" y="100" width="80" height="50"/>
+    </lv_obj>
+  </view>
+</component>)";
+
+/// Creates the layer with nothing focused, as a dialog the keys have not reached yet.
+lv_obj_t* create_xml_layer(lv_obj_t* parent, lv_group_t* group, const char* name, const char* xml) {
+    lv_xml_component_unregister(name);
+    REQUIRE(lv_xml_register_component_from_data(name, xml) == LV_RESULT_OK);
+    auto* layer = static_cast<lv_obj_t*>(lv_xml_create(parent, name, nullptr));
+    REQUIRE(layer != nullptr);
+    lv_obj_update_layout(layer);
+    lv_group_remove_all_objs(group); // a new button joins the default group
+    return layer;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(KeyNavFx, "a control marked key_nav_start is where any entry into its layer lands",
+                 "[key_nav]") {
+    scope = create_xml_layer(test_screen(), keys.group(), "key_nav_start_dialog", kStartDialogXml);
+    lv_obj_t* start = lv_obj_find_by_name(scope, "start");
+    REQUIRE(start != nullptr);
+
+    SECTION("Right") {
+        keys.press(LV_KEY_RIGHT);
+    }
+    SECTION("Left") {
+        keys.press(LV_KEY_LEFT);
+    }
+    SECTION("Down") {
+        keys.press(LV_KEY_DOWN);
+    }
+    SECTION("Up") {
+        keys.press(LV_KEY_UP);
+    }
+    SECTION("OK") {
+        keys.press(LV_KEY_ENTER);
+    }
+    SECTION("the layer opening after a key") {
+        lv_obj_t* layer = scope;
+        scope = root;
+        keys.press(LV_KEY_RIGHT); // a key in the layer below is the last input
+        scope = layer;
+        KeyNavigator::instance().scope_changed();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(keys.focused() == start);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a container marked key_nav_start starts at its first control",
+                 "[key_nav]") {
+    scope = create_xml_layer(test_screen(), keys.group(), "key_nav_start_pad", kStartPadXml);
+    lv_obj_t* digit_1 = lv_obj_find_by_name(scope, "digit_1");
+    REQUIRE(digit_1 != nullptr);
+    keys.press(LV_KEY_LEFT);
+    CHECK(keys.focused() == digit_1);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a layer's remembered control wins over its declared start",
+                 "[key_nav]") {
+    scope = create_xml_layer(test_screen(), keys.group(), "key_nav_start_dialog", kStartDialogXml);
+    lv_obj_t* start = lv_obj_find_by_name(scope, "start");
+    lv_obj_t* south = lv_obj_find_by_name(scope, "south");
+    keys.press(LV_KEY_RIGHT);
+    REQUIRE(keys.focused() == start);
+    keys.press(LV_KEY_DOWN);
+    REQUIRE(keys.focused() == south);
+
+    // Focus leaves the layer (a layer over it came and went); the next key returns to it.
+    lv_group_remove_all_objs(keys.group());
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == south);
 }
 
 TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav]") {
