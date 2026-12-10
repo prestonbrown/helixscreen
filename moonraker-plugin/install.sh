@@ -313,9 +313,16 @@ mount_components_overlay() {
     mount -t overlay overlay -o "$(components_overlay_opts "$1")" "$1" || return 1
     if ! grep -qxF "$_mco_line" "$FSTAB"; then
         # A last line with no newline would swallow the marker.
-        { if [ -s "$FSTAB" ] && [ -n "$(tail -c 1 "$FSTAB")" ]; then printf '\n'; fi
-            printf '%s\n%s\n' "$COMPONENTS_OVERLAY_MARKER" "$_mco_line"; } >> "$FSTAB" ||
-            { umount "$1"; return 1; }
+        _mco_last=""
+        if [ -s "$FSTAB" ]; then _mco_last=$(tail -c 1 "$FSTAB"); fi
+        if [ -n "$_mco_last" ] && ! echo >> "$FSTAB"; then
+            umount "$1"
+            return 1
+        fi
+        if ! printf '%s\n%s\n' "$COMPONENTS_OVERLAY_MARKER" "$_mco_line" >> "$FSTAB"; then
+            umount "$1"
+            return 1
+        fi
     fi
     info "Mounted a writable overlay on $1 (layer in $COMPONENTS_OVERLAY_DIR, listed in $FSTAB)"
 }
