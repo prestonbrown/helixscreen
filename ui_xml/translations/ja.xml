@@ -2219,6 +2219,7 @@
   <translation tag="GCode Console" ja="Gコードコンソール"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ja="ゲームオーバー！&#10;スコア: {}&#10;タップでリスタート"/>
   <translation tag="Gantry leveling failed" ja="ガントリーレベリングに失敗しました"/>
+  <translation tag="Gap between home screen widgets" ja="ホーム画面ウィジェット間の余白"/>
   <translation tag="Gate" ja="ゲート"/>
   <translation tag="Gates" ja="ゲート"/>
   <translation tag="Gateway" ja="ゲートウェイ"/>
@@ -2236,6 +2237,7 @@
   <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
   <translation tag="Give a material your slicer sends its own offset" ja="スライサーが送る素材に専用のオフセットを設定します"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
+  <translation tag="Give each home screen widget its own card" ja="ホーム画面の各ウィジェットに個別のカードを付ける"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
   <translation tag="Global Z offset" ja="グローバルZオフセット"/>
@@ -4450,6 +4452,7 @@
   <translation tag="Right" ja="右"/>
   <translation tag="Right belt" ja="右ベルト"/>
   <translation tag="Role:" ja="役割:"/>
+  <translation tag="Roomy" ja="ゆったり"/>
   <translation tag="Rotate" ja="回転"/>
   <translation tag="Rotating tips for using your printer" ja="プリンターの使い方のヒントを順に表示"/>
   <translation tag="Rotation" ja="回転"/>
@@ -4726,6 +4729,7 @@
   <translation tag="Sensors" ja="センサー"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." ja="フィラメントの切れや詰まりを検知するセンサー。各センサーの動作はセンサー設定で決められます。"/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." ja="送り出し中のフィラメント径を測るセンサー。センサー設定で構成できます。"/>
+  <translation tag="Separate Cards" ja="カードを分ける"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ja="個別のオン/オフマクロ。HelixScreenが状態を追跡します。"/>
   <translation tag="Server Setup" ja="サーバー設定"/>
   <translation tag="Server-side edits" ja="サーバー側の編集"/>
@@ -4891,6 +4895,7 @@
   <translation tag="Sounds" ja="サウンド"/>
   <translation tag="Source" ja="ソース"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ja="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" ja="広め"/>
   <translation tag="Spaghetti Detection" ja="スパゲッティ検出"/>
   <translation tag="Spaghetti detected" ja="スパゲッティを検出しました"/>
   <translation tag="Spaghetti detected (%d%%)" ja="スパゲッティを検出しました（%d%%）"/>
@@ -6358,6 +6363,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." ja="WiFi を利用できません。ネットワークをスキャンできません。"/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." ja="WiFi は設定されていますが、ハードウェアが利用できません。システム設定を確認してください。"/>
   <translation tag="Widget Labels" ja="ウィジェットラベル"/>
+  <translation tag="Widget Spacing" ja="ウィジェットの間隔"/>
   <translation tag="Widget removed" ja="ウィジェットを削除しました"/>
   <translation tag="Width" ja="幅"/>
   <translation tag="Width Sensor" ja="幅センサー"/>

@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -434,4 +435,57 @@ TEST_CASE_METHOD(ThemeDirFixture,
         REQUIRE(helix::ensure_themes_directory(themes_dir));
         CHECK(stat(other.c_str(), &st) == 0);
     }
+}
+
+namespace {
+constexpr const char* kMinimalDarkTheme = R"({
+    "name": "Spacing Test",
+    "dark": {"screen_bg": "#101010"},
+    "border_radius_size": 3%s
+})";
+
+ThemeData parse_with(const std::string& extra) {
+    char buf[512];
+    std::snprintf(buf, sizeof(buf), kMinimalDarkTheme, extra.c_str());
+    return helix::parse_theme_json(buf, "spacing_test.json");
+}
+} // namespace
+
+TEST_CASE("parse_theme_json reads widget_spacing and card_style", "[theme]") {
+    auto theme = parse_with(R"(, "widget_spacing": 2, "card_style": "separate")");
+    CHECK(theme.properties.widget_spacing == 2);
+    CHECK(theme.properties.card_style == CardStyle::Separate);
+}
+
+TEST_CASE("parse_theme_json keeps today's grid look for a theme without the keys", "[theme]") {
+    auto theme = parse_with("");
+    CHECK(theme.properties.widget_spacing == 0);
+    CHECK(theme.properties.card_style == CardStyle::Fused);
+}
+
+TEST_CASE("parse_theme_json bounds widget_spacing and reads an unknown card_style as fused",
+          "[theme]") {
+    auto high = parse_with(R"(, "widget_spacing": 9, "card_style": "floating")");
+    CHECK(high.properties.widget_spacing == 2);
+    CHECK(high.properties.card_style == CardStyle::Fused);
+    auto low = parse_with(R"(, "widget_spacing": -1)");
+    CHECK(low.properties.widget_spacing == 0);
+}
+
+TEST_CASE("theme_to_json writes widget_spacing and card_style back", "[theme]") {
+    auto theme = parse_with(R"(, "widget_spacing": 1, "card_style": "separate")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.widget_spacing == 1);
+    CHECK(again.properties.card_style == CardStyle::Separate);
+}
+
+TEST_CASE("the shipped Bamboo theme has separate cards one spacing step up", "[theme]") {
+    auto bamboo =
+        helix::load_theme_from_file(helix::get_default_themes_directory() + "/bamboo.json");
+    CHECK(bamboo.properties.widget_spacing == 1);
+    CHECK(bamboo.properties.card_style == CardStyle::Separate);
+    auto helix_default =
+        helix::load_theme_from_file(helix::get_default_themes_directory() + "/helixscreen.json");
+    CHECK(helix_default.properties.widget_spacing == 0);
+    CHECK(helix_default.properties.card_style == CardStyle::Fused);
 }

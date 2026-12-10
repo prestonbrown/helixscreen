@@ -2303,6 +2303,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "OYUN BİTTİ!\nPuan: {}\nYeniden başlamak için dokunun"
   "Gantry leveling failed": "Gantry seviyeleme başarısız"
+  Gap between home screen widgets: "Ana ekran widget'ları arasındaki boşluk"
   "Gate": "Geçit"
   "Gates": "Geçitler"
   "Gateway": "Ağ geçidi"
@@ -2320,6 +2321,7 @@ translations:
   "GitHub response too large": "GitHub yanıtı çok büyük"
   "Give a material your slicer sends its own offset": "Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"
   "Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.": "Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."
+  Give each home screen widget its own card: "Her ana ekran widget'ına kendi kartını ver"
   "Glass Effects": "Cam Efektleri"
   "Global": "Genel"
   "Global Z offset": "Genel Z Ofseti"
@@ -4540,6 +4542,7 @@ translations:
   "Right": "Sağ"
   "Right belt": "Sağ kayış"
   "Role:": "Rol:"
+  Roomy: Geniş
   "Rotate": "Döndür"
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
@@ -4820,6 +4823,7 @@ translations:
   "Sensors": "Sensörler"
   "Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.": "Filamentin bitmesini veya sıkışmasını algılayan sensörler. Her birinin davranışını sensör ayarlarından belirleyin."
   "Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.": "Filament beslenirken çapını ölçen sensörler. Bunları sensör ayarlarından yapılandırın."
+  Separate Cards: Ayrı Kartlar
   "Separate on/off macros. HelixScreen tracks the state.": "Açma ve kapatma için ayrı makrolar. HelixScreen durumu takip eder."
   "Server Setup": "Sunucu kurulumu"
   "Server-side edits": "Sunucu tarafındaki düzenlemeler"
@@ -4987,6 +4991,7 @@ translations:
   "Sounds": "Sesler"
   "Source": "Kaynak"
   "Space Debris mod by Markus 'Captain' Kaarlonen": "Space Debris mod by Markus 'Captain' Kaarlonen"
+  Spacious: Ferah
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"
   "Spaghetti detected (%d%%)": "Spagetti hatası algılandı (%d%%)"
@@ -6487,6 +6492,7 @@ translations:
   "WiFi unavailable. Cannot scan for networks.": "Wi-Fi kullanılamıyor. Ağlar taranamıyor."
   "WiFi was configured but hardware is not available. Check system configuration.": "Wi-Fi yapılandırılmış ancak donanım bulunamıyor. Sistem yapılandırmasını kontrol edin."
   "Widget Labels": "Bileşen Etiketleri"
+  Widget Spacing: Widget Aralığı
   "Widget removed": "Bileşen kaldırıldı"
   "Width": "Genişlik"
   "Width Sensor": "Çap Sensörü"

@@ -48,7 +48,8 @@ bool same_properties(const helix::ThemeProperties& a, const helix::ThemeProperti
     return a.border_radius_size == b.border_radius_size && a.border_width == b.border_width &&
            a.border_opacity == b.border_opacity && a.shadow_intensity == b.shadow_intensity &&
            a.shadow_opa == b.shadow_opa && a.shadow_offset_y == b.shadow_offset_y &&
-           a.handle_style == b.handle_style && a.handle_color == b.handle_color;
+           a.handle_style == b.handle_style && a.handle_color == b.handle_color &&
+           a.widget_spacing == b.widget_spacing && a.card_style == b.card_style;
 }
 
 /// Whether the screen already shows @p theme in @p dark mode, colours included:

@@ -2219,6 +2219,7 @@
   <translation tag="GCode Console" zh="G-code 控制台"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" zh="游戏结束！&#10;得分：{}&#10;点按重新开始"/>
   <translation tag="Gantry leveling failed" zh="龙门调平失败"/>
+  <translation tag="Gap between home screen widgets" zh="主屏小组件之间的间隙"/>
   <translation tag="Gate" zh="通道"/>
   <translation tag="Gates" zh="通道"/>
   <translation tag="Gateway" zh="网关"/>
@@ -2236,6 +2237,7 @@
   <translation tag="GitHub response too large" zh="GitHub 响应过大"/>
   <translation tag="Give a material your slicer sends its own offset" zh="为切片软件发送的材料设置单独的偏移"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
+  <translation tag="Give each home screen widget its own card" zh="为每个主屏小组件提供独立卡片"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
   <translation tag="Global Z offset" zh="全局Z偏移"/>
@@ -4450,6 +4452,7 @@
   <translation tag="Right" zh="右"/>
   <translation tag="Right belt" zh="右皮带"/>
   <translation tag="Role:" zh="角色："/>
+  <translation tag="Roomy" zh="宽松"/>
   <translation tag="Rotate" zh="旋转"/>
   <translation tag="Rotating tips for using your printer" zh="轮播的打印机使用提示"/>
   <translation tag="Rotation" zh="旋转"/>
@@ -4726,6 +4729,7 @@
   <translation tag="Sensors" zh="传感器"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." zh="检测耗材用尽或卡住的传感器。在传感器设置中设定各自的动作。"/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." zh="测量送料时耗材直径的传感器。在传感器设置中配置。"/>
+  <translation tag="Separate Cards" zh="独立卡片"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." zh="独立的开/关宏。HelixScreen 跟踪状态。"/>
   <translation tag="Server Setup" zh="服务器设置"/>
   <translation tag="Server-side edits" zh="服务器端编辑"/>
@@ -4891,6 +4895,7 @@
   <translation tag="Sounds" zh="声音"/>
   <translation tag="Source" zh="来源"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" zh="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" zh="宽敞"/>
   <translation tag="Spaghetti Detection" zh="拉丝故障检测"/>
   <translation tag="Spaghetti detected" zh="检测到拉丝故障"/>
   <translation tag="Spaghetti detected (%d%%)" zh="检测到拉丝故障（%d%%）"/>
@@ -6358,6 +6363,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." zh="WiFi 不可用。无法扫描网络。"/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." zh="已配置 WiFi 但硬件不可用。请检查系统配置。"/>
   <translation tag="Widget Labels" zh="小组件标签"/>
+  <translation tag="Widget Spacing" zh="小组件间距"/>
   <translation tag="Widget removed" zh="已移除小组件"/>
   <translation tag="Width" zh="宽度"/>
   <translation tag="Width Sensor" zh="宽度传感器"/>

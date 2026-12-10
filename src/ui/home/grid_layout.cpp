@@ -3,6 +3,7 @@
 
 #include "grid_layout.h"
 
+#include "active_theme.h"
 #include "display_metrics.h"
 #include "theme_manager.h"
 
@@ -352,7 +353,17 @@ void GridLayout::clear() {
 }
 
 int GridLayout::gutter_px() {
-    return theme_manager_get_spacing("home_grid_gap");
+    return spaced_gutter(theme_manager_get_spacing("home_grid_gap"),
+                         theme_manager_get_spacing("space_xs"),
+                         active_theme().properties.widget_spacing);
+}
+
+GridLayout::Look GridLayout::current_look() {
+    return {gutter_px(), active_theme().properties.card_style};
+}
+
+int GridLayout::spaced_gutter(int base_gap, int step_px, int spacing) {
+    return base_gap + std::clamp(spacing, 0, kMaxWidgetSpacing) * step_px;
 }
 
 int grid_count_tracks(const int32_t* dsc) {

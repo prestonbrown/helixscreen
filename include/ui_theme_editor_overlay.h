@@ -149,6 +149,9 @@ class ThemeEditorOverlay : public OverlayBase {
     void handle_border_width_changed(int value);
     void handle_border_opacity_changed(int value);
     void handle_shadow_intensity_changed(int value);
+    void handle_widget_spacing_changed(int value);
+    /// The Separate Cards switch: true for a card per widget, false for the fused card.
+    void handle_separate_cards_changed(bool separate);
 
     // Instance handlers for action buttons
     void handle_save_clicked();
@@ -224,11 +227,14 @@ class ThemeEditorOverlay : public OverlayBase {
     helix::Subject border_width_subject_{};
     helix::Subject border_opacity_subject_{};
     helix::Subject shadow_subject_{};
+    helix::Subject spacing_name_subject_{};         ///< widget spacing step, by name
+    helix::Subject separate_cards_subject_{};       ///< 1 when each widget has its own card
     helix::Subject save_as_status_subject_{};       ///< Save As dialog's error line
     helix::Subject save_as_status_shown_subject_{}; ///< 1 while that line shows
     helix::Subject role_selected_subject_{};        ///< the role being edited
     char title_buf_[96]{};
     char radius_name_buf_[32]{};
+    char spacing_name_buf_[32]{};
     char save_as_status_buf_[96]{};
 };
 

@@ -2332,6 +2332,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Spiel vorbei!\nPunkte: {}\nZum Neustart tippen"
   Gantry leveling failed: Gantry-Nivellierung fehlgeschlagen
+  Gap between home screen widgets: Abstand zwischen den Widgets des Startbildschirms
   Gate: Gate
   Gates: Gates
   Gateway: 'Gateway'
@@ -2349,6 +2350,7 @@ translations:
   GitHub response too large: 'GitHub-Antwort zu groß'
   Give a material your slicer sends its own offset: "Einem Material, das dein Slicer sendet, einen eigenen Offset geben"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten.
+  Give each home screen widget its own card: Jedem Widget des Startbildschirms eine eigene Karte geben
   Glass Effects: Glaseffekte
   Global: Global
   Global Z offset: Globaler Z-Versatz
@@ -4600,6 +4602,7 @@ translations:
   Right: 'Rechts'
   Right belt: "Riemen rechts"
   'Role:': 'Rolle:'
+  Roomy: Geräumig
   Rotate: Drehen
   Rotating tips for using your printer: Wechselnde Tipps zu Ihrem Drucker
   Rotation: Drehung
@@ -4884,6 +4887,7 @@ translations:
   Sensors: Sensoren
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'Sensoren, die erkennen, wenn das Filament ausgeht oder klemmt. Lege in den Sensoreinstellungen fest, was jeder bewirkt.'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: 'Sensoren, die den Filamentdurchmesser beim Einzug messen. Konfiguriere sie in den Sensoreinstellungen.'
+  Separate Cards: Getrennte Karten
   Separate on/off macros. HelixScreen tracks the state.: Separate Ein-/Aus-Makros. HelixScreen verfolgt den Status.
   Server Setup: Server-Einrichtung
   Server-side edits: 'Bearbeitung auf dem Server'
@@ -5051,6 +5055,7 @@ translations:
   Sounds: Töne
   Source: Quelle
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris Mod von Markus 'Captain' Kaarlonen
+  Spacious: Großzügig
   Spaghetti Detection: Spaghetti-Erkennung
   Spaghetti detected: Spaghetti erkannt
   Spaghetti detected (%d%%): Spaghetti erkannt (%d%%)
@@ -6589,6 +6594,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi nicht verfügbar. Netzwerksuche nicht möglich.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi wurde konfiguriert, aber die Hardware ist nicht verfügbar. Prüfen Sie die Systemkonfiguration.
   Widget Labels: Widget-Beschriftungen
+  Widget Spacing: Widget-Abstand
   Widget removed: 'Widget entfernt'
   Width: Breite
   Width Sensor: 'Breitensensor'

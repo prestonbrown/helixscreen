@@ -2332,6 +2332,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Partie terminée !\nScore : {}\nTouchez pour recommencer"
   Gantry leveling failed: Échec du nivellement du portique
+  Gap between home screen widgets: "Espace entre les widgets de l'écran d'accueil"
   Gate: Gate
   Gates: Gates
   Gateway: 'Passerelle'
@@ -2349,6 +2350,7 @@ translations:
   GitHub response too large: 'Réponse GitHub trop volumineuse'
   Give a material your slicer sends its own offset: "Donner son propre décalage à un matériau envoyé par votre slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Donnez à chaque fonction sa propre broche et vérifiez son orthographe dans la configuration d'exemple de la carte, puis redémarrez Klipper.
+  Give each home screen widget its own card: "Donner à chaque widget de l'écran d'accueil sa propre carte"
   Glass Effects: Effets de verre
   Global: Global
   Global Z offset: Décalage Z global
@@ -4600,6 +4602,7 @@ translations:
   Right: 'Droite'
   Right belt: "Courroie droite"
   'Role:': 'Rôle :'
+  Roomy: Aéré
   Rotate: Tourner
   Rotating tips for using your printer: Conseils variés pour votre imprimante
   Rotation: Rotation
@@ -4884,6 +4887,7 @@ translations:
   Sensors: Capteurs
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'Capteurs qui détectent la fin ou le bourrage du filament. Définissez l''action de chacun dans les paramètres des capteurs.'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: 'Capteurs qui mesurent le diamètre du filament pendant l''alimentation. Configurez-les dans les paramètres des capteurs.'
+  Separate Cards: Cartes séparées
   Separate on/off macros. HelixScreen tracks the state.: Macros marche/arrêt séparées. HelixScreen suit l'état.
   Server Setup: Configuration du serveur
   Server-side edits: 'Modifications sur le serveur'
@@ -5051,6 +5055,7 @@ translations:
   Sounds: Sons
   Source: Source
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod par Markus 'Captain' Kaarlonen
+  Spacious: Spacieux
   Spaghetti Detection: Détection de spaghettis
   Spaghetti detected: Spaghetti détecté
   Spaghetti detected (%d%%): Spaghetti détecté (%d%%)
@@ -6589,6 +6594,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi indisponible. Impossible de rechercher des réseaux.
   WiFi was configured but hardware is not available. Check system configuration.: Le WiFi a été configuré mais le matériel n'est pas disponible. Vérifiez la configuration du système.
   Widget Labels: Libellés des widgets
+  Widget Spacing: Espacement des widgets
   Widget removed: 'Widget supprimé'
   Width: Largeur
   Width Sensor: 'Capteur de diamètre'

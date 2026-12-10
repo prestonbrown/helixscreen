@@ -2322,6 +2322,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Game Over!\nScore: {}\nTap to restart"
   Gantry leveling failed: Gantry leveling failed
+  Gap between home screen widgets: Gap between home screen widgets
   Gate: Gate
   Gates: Gates
   Gateway: Gateway
@@ -2339,6 +2340,7 @@ translations:
   GitHub response too large: GitHub response too large
   Give a material your slicer sends its own offset: Give a material your slicer sends its own offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
+  Give each home screen widget its own card: Give each home screen widget its own card
   Glass Effects: Glass Effects
   Global: Global
   Global Z offset: Global Z offset
@@ -4574,6 +4576,7 @@ translations:
   Right: Right
   Right belt: Right belt
   'Role:': 'Role:'
+  Roomy: Roomy
   Rotate: Rotate
   Rotating tips for using your printer: Rotating tips for using your printer
   Rotation: Rotation
@@ -4858,6 +4861,7 @@ translations:
   Sensors: Sensors
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.
+  Separate Cards: Separate Cards
   Separate on/off macros. HelixScreen tracks the state.: Separate on/off macros. HelixScreen tracks the state.
   Server Setup: Server Setup
   Server-side edits: Server-side edits
@@ -5025,6 +5029,7 @@ translations:
   Sounds: Sounds
   Source: Source
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: Spacious
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
   Spaghetti detected (%d%%): Spaghetti detected (%d%%)
@@ -6556,6 +6561,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi unavailable. Cannot scan for networks.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi was configured but hardware is not available. Check system configuration.
   Widget Labels: Widget Labels
+  Widget Spacing: Widget Spacing
   Widget removed: Widget removed
   Width: Width
   Width Sensor: Width Sensor

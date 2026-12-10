@@ -291,6 +291,13 @@ ThemeData parse_theme_json(const std::string& json_str, const std::string& filen
     theme.properties.shadow_offset_y = helix::json_util::safe_int(json, "shadow_offset_y", 2);
     theme.properties.handle_style = helix::json_util::safe_string(json, "handle_style", "round");
     theme.properties.handle_color = helix::json_util::safe_string(json, "handle_color", "primary");
+    theme.properties.widget_spacing = std::clamp(
+        helix::json_util::safe_int(json, "widget_spacing", 0), 0, helix::kMaxWidgetSpacing);
+    // Anything but "separate", a missing key included, is the fused card.
+    theme.properties.card_style =
+        helix::json_util::safe_string(json, "card_style", "fused") == "separate"
+            ? helix::CardStyle::Separate
+            : helix::CardStyle::Fused;
 
     return theme;
 }
@@ -374,6 +381,9 @@ nlohmann::json theme_to_json(const ThemeData& theme) {
     json["shadow_offset_y"] = theme.properties.shadow_offset_y;
     json["handle_style"] = theme.properties.handle_style;
     json["handle_color"] = theme.properties.handle_color;
+    json["widget_spacing"] = theme.properties.widget_spacing;
+    json["card_style"] =
+        theme.properties.card_style == helix::CardStyle::Separate ? "separate" : "fused";
     return json;
 }
 

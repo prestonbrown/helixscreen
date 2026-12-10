@@ -41,5 +41,7 @@
   "border_opacity": 0,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "widget_spacing": 1,
+  "card_style": "separate"
 }

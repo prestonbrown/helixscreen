@@ -2332,6 +2332,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Игра окончена!\nСчёт: {}\nНажмите, чтобы начать заново"
   Gantry leveling failed: Ошибка выравнивания портала
+  Gap between home screen widgets: Промежуток между виджетами главного экрана
   Gate: Шлюз
   Gates: Шлюзы
   Gateway: 'Шлюз'
@@ -2349,6 +2350,7 @@ translations:
   GitHub response too large: 'Ответ GitHub слишком большой'
   Give a material your slicer sends its own offset: "Задать отдельное смещение для материала, который передаёт слайсер"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
+  Give each home screen widget its own card: Каждый виджет главного экрана на своей карточке
   Glass Effects: Эффекты стекла
   Global: Общий
   Global Z offset: Общее смещение Z
@@ -4600,6 +4602,7 @@ translations:
   Right: 'Справа'
   Right belt: "Правый ремень"
   'Role:': 'Тип:'
+  Roomy: Просторно
   Rotate: Вращать
   Rotating tips for using your printer: Сменяющиеся советы по печати
   Rotation: Поворот
@@ -4884,6 +4887,7 @@ translations:
   Sensors: Датчики
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'Датчики, которые определяют окончание или застревание филамента. Действие каждого задается в настройках датчиков.'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: 'Датчики, измеряющие диаметр филамента при подаче. Настраиваются в настройках датчиков.'
+  Separate Cards: Отдельные карточки
   Separate on/off macros. HelixScreen tracks the state.: Отдельные макросы вкл/выкл. HelixScreen отслеживает состояние.
   Server Setup: Настройка сервера
   Server-side edits: 'Правка на сервере'
@@ -5051,6 +5055,7 @@ translations:
   Sounds: Звуки
   Source: Источник
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris мод от Markus 'Captain' Kaarlonen
+  Spacious: Очень просторно
   Spaghetti Detection: Обнаружение «спагетти»
   Spaghetti detected: Обнаружены «спагетти»
   Spaghetti detected (%d%%): Обнаружены «спагетти» (%d%%)
@@ -6589,6 +6594,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi недоступен. Невозможно выполнить поиск сетей.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi был настроен, но оборудование недоступно. Проверьте конфигурацию системы.
   Widget Labels: Подписи виджетов
+  Widget Spacing: Отступы виджетов
   Widget removed: 'Виджет удалён'
   Width: Ширина
   Width Sensor: 'Датчик диаметра'

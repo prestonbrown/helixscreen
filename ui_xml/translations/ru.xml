@@ -2267,6 +2267,7 @@
   <translation tag="GCode Console" ru="Консоль G-code"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ru="Игра окончена!&#10;Счёт: {}&#10;Нажмите, чтобы начать заново"/>
   <translation tag="Gantry leveling failed" ru="Ошибка выравнивания портала"/>
+  <translation tag="Gap between home screen widgets" ru="Промежуток между виджетами главного экрана"/>
   <translation tag="Gate" ru="Шлюз"/>
   <translation tag="Gates" ru="Шлюзы"/>
   <translation tag="Gateway" ru="Шлюз"/>
@@ -2284,6 +2285,7 @@
   <translation tag="GitHub response too large" ru="Ответ GitHub слишком большой"/>
   <translation tag="Give a material your slicer sends its own offset" ru="Задать отдельное смещение для материала, который передаёт слайсер"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ru="Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper."/>
+  <translation tag="Give each home screen widget its own card" ru="Каждый виджет главного экрана на своей карточке"/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
   <translation tag="Global Z offset" ru="Общее смещение Z"/>
@@ -4510,6 +4512,7 @@
   <translation tag="Right" ru="Справа"/>
   <translation tag="Right belt" ru="Правый ремень"/>
   <translation tag="Role:" ru="Тип:"/>
+  <translation tag="Roomy" ru="Просторно"/>
   <translation tag="Rotate" ru="Вращать"/>
   <translation tag="Rotating tips for using your printer" ru="Сменяющиеся советы по печати"/>
   <translation tag="Rotation" ru="Поворот"/>
@@ -4786,6 +4789,7 @@
   <translation tag="Sensors" ru="Датчики"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." ru="Датчики, которые определяют окончание или застревание филамента. Действие каждого задается в настройках датчиков."/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." ru="Датчики, измеряющие диаметр филамента при подаче. Настраиваются в настройках датчиков."/>
+  <translation tag="Separate Cards" ru="Отдельные карточки"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ru="Отдельные макросы вкл/выкл. HelixScreen отслеживает состояние."/>
   <translation tag="Server Setup" ru="Настройка сервера"/>
   <translation tag="Server-side edits" ru="Правка на сервере"/>
@@ -4951,6 +4955,7 @@
   <translation tag="Sounds" ru="Звуки"/>
   <translation tag="Source" ru="Источник"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ru="Space Debris мод от Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" ru="Очень просторно"/>
   <translation tag="Spaghetti Detection" ru="Обнаружение «спагетти»"/>
   <translation tag="Spaghetti detected" ru="Обнаружены «спагетти»"/>
   <translation tag="Spaghetti detected (%d%%)" ru="Обнаружены «спагетти» (%d%%)"/>
@@ -6424,6 +6429,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." ru="WiFi недоступен. Невозможно выполнить поиск сетей."/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." ru="WiFi был настроен, но оборудование недоступно. Проверьте конфигурацию системы."/>
   <translation tag="Widget Labels" ru="Подписи виджетов"/>
+  <translation tag="Widget Spacing" ru="Отступы виджетов"/>
   <translation tag="Widget removed" ru="Виджет удалён"/>
   <translation tag="Width" ru="Ширина"/>
   <translation tag="Width Sensor" ru="Датчик диаметра"/>
