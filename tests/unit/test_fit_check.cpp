@@ -12,6 +12,7 @@
  * cannot give different findings for one file.
  */
 
+#include "ui_gcode_viewer.h"
 #include "ui_nav_manager.h"
 #include "ui_print_select_detail_view.h"
 #include "ui_print_start_controller.h"
@@ -19,6 +20,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
+#include "../test_helpers/print_select_detail_view_test_access.h"
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
@@ -39,6 +41,7 @@
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "scope_exit.h"
 #include "settings_manager.h"
 #include "tool_state.h"
 #include "tools_used_cache.h"
@@ -1084,6 +1087,19 @@ class FitDetailHeldScanFixture : private test::ScopedCacheDir, public FitDetailF
   public:
     FitDetailHeldScanFixture() : FitDetailFixture(/*hold_first_read=*/true) {}
 
+    /// Cover the detail view with another overlay, as a nested one does; the
+    /// returned guard takes it off again.
+    [[nodiscard]] auto cover_detail() {
+        lv_obj_t* cover = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().register_overlay_instance(cover, nullptr);
+        NavigationManager::instance().push_overlay(cover);
+        drain();
+        return helix::ScopeExit([]() {
+            helix::nav::go_back();
+            drain();
+        });
+    }
+
     /// Every read the view started, and its answer, has run: both HTTP lanes
     /// idle across a drain.
     bool settled() {
@@ -1155,11 +1171,7 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
 TEST_CASE_METHOD(FitDetailHeldScanFixture,
                  "the read of the file shown before never answers for a covered view",
                  "[plugin_fitcheck][print_select][three_mf]") {
-    // Something on top, as a nested overlay covers the detail view.
-    lv_obj_t* cover = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().register_overlay_instance(cover, nullptr);
-    NavigationManager::instance().push_overlay(cover);
-    drain();
+    const auto covered = cover_detail();
     REQUIRE_FALSE(detail->is_visible());
 
     PlantedGcode swap("Swap.gcode.3mf", "", swap_plate_archive());
@@ -1168,8 +1180,35 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
     REQUIRE(wait_until([this]() { return settled(); }));
 
     CHECK(detail->get_tools_used() == std::set<int>{0, 1});
-    helix::nav::go_back();
-    drain();
+}
+
+TEST_CASE_METHOD(FitDetailHeldScanFixture,
+                 "the read of a file's earlier slice never answers for its new one",
+                 "[plugin_fitcheck][print_select]") {
+    {
+        const auto covered = cover_detail();
+        REQUIRE_FALSE(detail->is_visible());
+        // Sliced again under the same name, now on two tools.
+        const std::string slice = "T0\nG1 X1 E1\nT1\nG1 X2 E1\n";
+        {
+            std::ofstream out(file_.path(), std::ios::trunc | std::ios::binary);
+            out << slice;
+        }
+        const PrintFileData* row = PrintSelectPanelTestAccess::find_file(*panel_, file_.name());
+        REQUIRE(row != nullptr);
+        REQUIRE(row->file_size_bytes != slice.size());
+        detail->show(file_.name(), "", "PLA", {}, {}, slice.size(), row->modified_timestamp + 1);
+        drain();
+        release_first_read();
+        REQUIRE(wait_until([this]() { return settled(); }));
+        // The earlier slice's answer does not count as a read of this one.
+        CHECK_FALSE(detail->is_preflight_ready());
+    }
+    // Uncovered, the view reads the slice it shows.
+    CHECK(wait_until([this]() {
+        drain();
+        return detail->get_tools_used() == std::set<int>{0, 1};
+    }));
 }
 
 TEST_CASE_METHOD(FitDetailHeldScanFixture,
@@ -1189,6 +1228,22 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
         drain();
         return detail->is_print_start_ready();
     }));
+}
+
+TEST_CASE_METHOD(FitDetailFixture, "an open view shown its parsed file again keeps the parse",
+                 "[plugin_fitcheck][print_select]") {
+    PrintSelectDetailViewTestAccess::begin_viewer_load(*detail, file_.path());
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->is_gcode_loaded();
+    }));
+    lv_obj_t* viewer = PrintSelectDetailViewTestAccess::gcode_viewer(*detail);
+    REQUIRE(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
+
+    REQUIRE(panel_->select_file_by_name(file_.name()));
+    drain();
+    CHECK(detail->is_gcode_loaded());
+    CHECK(ui::gcode_viewer_get_parsed_file(viewer) != nullptr);
 }
 
 TEST_CASE_METHOD(FitDetailHeldScanFixture, "an open view shown its own .3mf again readies Print",
