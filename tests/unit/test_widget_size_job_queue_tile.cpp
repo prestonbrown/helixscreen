@@ -25,6 +25,8 @@
 #include "core/update_queue.h"
 #include "job_queue_state.h"
 #include "lvgl.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/job_queue_widget.h"
@@ -156,7 +158,7 @@ void check_parts(PanelWidgetHarness<JobQueueWidget>& h, const Expect& expect,
         INFO(boxes[i].w << "x" << boxes[i].h);
         h.resize(1, 1, boxes[i].w, boxes[i].h);
         if (check_rung)
-            CHECK(subject_int("jq_tile_rung") == static_cast<int>(expect.rung[i]));
+            CHECK(subject_int("job_queue_tile_rung") == static_cast<int>(expect.rung[i]));
         CHECK(parts_of(h) == expect.at[i]);
     }
 }
@@ -175,7 +177,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: medium-tier budgets land 
     for (const Box& b : {kStrip, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
-        CHECK(subject_int("jq_tile_rung") == static_cast<int>(b.rung));
+        CHECK(subject_int("job_queue_tile_rung") == static_cast<int>(b.rung));
     }
 }
 
@@ -185,12 +187,13 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a waiting job at each run
     set_estimate(3600);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
-    CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::StartNext));
-    CHECK(subject_text("jq_tile_hero") == "file-0");
-    CHECK(subject_text("jq_tile_detail") == "1h");
-    CHECK(subject_text("jq_tile_more") == "+2 more");
-    CHECK(subject_text("jq_tile_count") == "3");
+    CHECK(subject_int("job_queue_tile_state") ==
+          static_cast<int>(JobQueueTileState::WaitingForStart));
+    CHECK(subject_int("job_queue_tile_action") == static_cast<int>(JobQueueTileAction::StartNext));
+    CHECK(subject_text("job_queue_tile_hero") == "file-0");
+    CHECK(subject_text("job_queue_tile_detail") == "1h");
+    CHECK(subject_text("job_queue_tile_more") == "+2 more");
+    CHECK(subject_text("job_queue_tile_count") == "3");
     // Full lists both following jobs, so "+N more" has nothing left to count.
     check_parts(h, {{parts(false, false, false, false, true, false, 0),
                      parts(false, false, false, true, false, true, 0),
@@ -200,11 +203,12 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a waiting job at each run
     CHECK(shown(h, "jq_count"));
     CHECK_FALSE(shown(h, "jq_hero"));
     h.resize(1, 1, kCell.w, kCell.h);
-    const std::string cell_action = subject_text("jq_tile_action_text");
+    const std::string cell_action = subject_text("job_queue_tile_action_text");
     CHECK_FALSE(cell_action.empty());
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK_FALSE(subject_text("jq_tile_action_text").empty());
-    CHECK(subject_text("jq_tile_action_text") != cell_action); // the wide rung adds the bed note
+    CHECK_FALSE(subject_text("job_queue_tile_action_text").empty());
+    CHECK(subject_text("job_queue_tile_action_text") !=
+          cell_action); // the wide rung adds the bed note
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture,
@@ -215,10 +219,10 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_print_active(true);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
-    CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::None));
-    CHECK(subject_text("jq_tile_hero") == "3 queued");
-    CHECK(subject_text("jq_tile_detail") == "Next: file-0");
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
+    CHECK(subject_int("job_queue_tile_action") == static_cast<int>(JobQueueTileAction::None));
+    CHECK(subject_text("job_queue_tile_hero") == "3 queued");
+    CHECK(subject_text("job_queue_tile_detail") == "Next: file-0");
     check_parts(h, {{parts(false, false, true, false, false, false, 0),
                      parts(false, false, true, false, false, false, 0),
                      parts(false, false, true, false, false, false, 0),
@@ -242,9 +246,9 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: printing shows what is ne
     set_print_active(true);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Printing));
-    CHECK(subject_text("jq_tile_hero") == "3 queued");
-    CHECK(subject_text("jq_tile_detail") == "Next: file-0");
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Printing));
+    CHECK(subject_text("job_queue_tile_hero") == "3 queued");
+    CHECK(subject_text("job_queue_tile_detail") == "Next: file-0");
     check_parts(h, {{parts(false, false, true, false, false, false, 0),
                      parts(false, false, true, false, false, false, 0),
                      parts(false, false, true, false, false, false, 0),
@@ -265,11 +269,11 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(h, "jq_after_0"));
     h.resize(1, 1, kStrip.w, kStrip.h);
-    const int after_full = subject_int("jq_tile_rung");
+    const int after_full = subject_int("job_queue_tile_rung");
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE_FALSE(shown(h, "jq_after_0"));
     h.resize(1, 1, kStrip.w, kStrip.h);
-    CHECK(after_full == subject_int("jq_tile_rung"));
+    CHECK(after_full == subject_int("job_queue_tile_rung"));
     CHECK(after_full == static_cast<int>(SizeRung::Cell));
 }
 
@@ -278,8 +282,8 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a job being loaded shows 
     deliver(2, "loading");
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Starting));
-    CHECK(subject_text("jq_tile_hero") == "Starting file-0…");
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Starting));
+    CHECK(subject_text("job_queue_tile_hero") == "Starting file-0…");
     check_parts(h, {{parts(false, false, false, false, false, false, 0),
                      parts(false, false, false, false, false, false, 0),
                      parts(false, true, false, false, false, false, 0),
@@ -295,8 +299,10 @@ TEST_CASE_METHOD(JobQueueTileFixture,
         deliver(3, queue_state);
         PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
         h.resize(1, 1, kCell.w, kCell.h);
-        CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
-        CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::StartNext));
+        CHECK(subject_int("job_queue_tile_state") ==
+              static_cast<int>(JobQueueTileState::WaitingForStart));
+        CHECK(subject_int("job_queue_tile_action") ==
+              static_cast<int>(JobQueueTileAction::StartNext));
         CHECK(shown(h, "jq_action"));
     }
 }
@@ -306,8 +312,8 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: an empty queue says so an
     deliver(0);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Empty));
-    CHECK_FALSE(subject_text("jq_tile_hero").empty());
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Empty));
+    CHECK_FALSE(subject_text("job_queue_tile_hero").empty());
     CHECK(shown(h, "jq_quiet_text"));
     CHECK_FALSE(shown(h, "jq_body"));
     check_parts(h,
@@ -323,8 +329,8 @@ TEST_CASE_METHOD(JobQueueTileFixture,
                  "[widget_size][job_queue]") {
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::NotLoaded));
-    CHECK(subject_text("jq_tile_hero").empty());
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::NotLoaded));
+    CHECK(subject_text("job_queue_tile_hero").empty());
     check_parts(h,
                 {{parts(true, false, false, false, false, false, 0),
                   parts(true, false, false, false, false, false, 0),
@@ -338,9 +344,9 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: without the component it 
     set_component_available(false);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Unavailable));
-    CHECK_FALSE(subject_text("jq_tile_hero").empty());
-    CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::None));
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Unavailable));
+    CHECK_FALSE(subject_text("job_queue_tile_hero").empty());
+    CHECK(subject_int("job_queue_tile_action") == static_cast<int>(JobQueueTileAction::None));
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture,
@@ -351,12 +357,12 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     deliver(3, "paused");
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Printing));
-    CHECK(subject_text("jq_tile_detail") == "Next: file-0");
+    REQUIRE(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Printing));
+    CHECK(subject_text("job_queue_tile_detail") == "Next: file-0");
 
     deliver(3, "ready");
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
-    CHECK(subject_int("jq_tile_show_auto") == 1);
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
+    CHECK(subject_int("job_queue_tile_show_auto") == 1);
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture,
@@ -367,12 +373,13 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     deliver(3, "ready");
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kCell.w, kCell.h);
-    REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
-    CHECK(subject_int("jq_tile_action") == 0);
+    REQUIRE(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
+    CHECK(subject_int("job_queue_tile_action") == 0);
 
     set_print_active(false);
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
-    CHECK(subject_int("jq_tile_action") == 1);
+    CHECK(subject_int("job_queue_tile_state") ==
+          static_cast<int>(JobQueueTileState::WaitingForStart));
+    CHECK(subject_int("job_queue_tile_action") == 1);
     CHECK(shown(h, "jq_action"));
 }
 
@@ -388,7 +395,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     lv_area_t content;
     h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_int("jq_tile_rung") == static_cast<int>(SizeRung::Wide));
+    REQUIRE(subject_int("job_queue_tile_rung") == static_cast<int>(SizeRung::Wide));
     lv_obj_t* hero = h.child("jq_hero");
     REQUIRE(hero != nullptr);
     CHECK(helix::test::held_to_one_line(hero));
@@ -399,12 +406,12 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 
     // A Cell wraps the name to two lines and cuts the rest with an ellipsis.
     h.resize(1, 1, kCell.w, kCell.h);
-    REQUIRE(subject_int("jq_tile_rung") == static_cast<int>(SizeRung::Cell));
+    REQUIRE(subject_int("job_queue_tile_rung") == static_cast<int>(SizeRung::Cell));
     lv_obj_t* name = h.child("jq_cell_name");
     REQUIRE(name != nullptr);
     REQUIRE(shown(name));
     CHECK_FALSE(shown(h, "jq_hero"));
-    const std::string cut = subject_text("jq_tile_cell_name");
+    const std::string cut = subject_text("job_queue_tile_cell_name");
     const std::string ellipsis = "…";
     REQUIRE(cut.size() > ellipsis.size());
     CHECK(cut.substr(cut.size() - ellipsis.size()) == ellipsis);
@@ -429,13 +436,15 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a dropped socket keeps th
     deliver(3);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
-    const std::string hero = subject_text("jq_tile_hero");
+    REQUIRE(subject_int("job_queue_tile_state") ==
+            static_cast<int>(JobQueueTileState::WaitingForStart));
+    const std::string hero = subject_text("job_queue_tile_hero");
 
     jqs.invalidate();
     settle();
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
-    CHECK(subject_text("jq_tile_hero") == hero);
+    CHECK(subject_int("job_queue_tile_state") ==
+          static_cast<int>(JobQueueTileState::WaitingForStart));
+    CHECK(subject_text("job_queue_tile_hero") == hero);
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture,
@@ -444,17 +453,17 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     deliver(5);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kFull.w, kFull.h);
-    CHECK(subject_text("jq_tile_after_0") == "file-1");
-    CHECK(subject_text("jq_tile_after_1") == "file-2");
-    CHECK(subject_text("jq_tile_after_2") == "file-3");
+    CHECK(subject_text("job_queue_tile_after_0") == "file-1");
+    CHECK(subject_text("job_queue_tile_after_1") == "file-2");
+    CHECK(subject_text("job_queue_tile_after_2") == "file-3");
     // The rows the tile does not have the height for are counted instead.
     const int rows = parts_of(h).list_rows;
     CHECK(rows >= 1);
-    CHECK(subject_int("jq_tile_list_rows") == rows);
+    CHECK(subject_int("job_queue_tile_list_rows") == rows);
     const int unseen = 4 - rows;
     CHECK(shown(h, "jq_more") == (unseen > 0));
     if (unseen > 0) {
-        CHECK(subject_text("jq_tile_more") == fmt::format("+{} more", unseen));
+        CHECK(subject_text("job_queue_tile_more") == fmt::format("+{} more", unseen));
     }
     lv_obj_t* name = lv_obj_find_by_name(h.child("jq_after_0"), "job_filename");
     REQUIRE(name != nullptr);
@@ -472,23 +481,23 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     deliver(3);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(subject_text("jq_tile_hero") == "file-0");
-    REQUIRE(subject_text("jq_tile_after_0") == "file-1");
+    REQUIRE(subject_text("job_queue_tile_hero") == "file-0");
+    REQUIRE(subject_text("job_queue_tile_after_0") == "file-1");
 
     // The following jobs swap places: the same first job, three jobs before and after.
     JobQueueStatus status = status_with(3);
     std::swap(status.queued_jobs[1], status.queued_jobs[2]);
     JobQueueStateTestAccess::deliver_status(jqs, status);
     settle();
-    CHECK(subject_text("jq_tile_hero") == "file-0");
-    CHECK(subject_text("jq_tile_after_0") == "file-2");
-    CHECK(subject_text("jq_tile_after_1") == "file-1");
+    CHECK(subject_text("job_queue_tile_hero") == "file-0");
+    CHECK(subject_text("job_queue_tile_after_0") == "file-2");
+    CHECK(subject_text("job_queue_tile_after_1") == "file-1");
 
     // Another job moves to the front.
     std::swap(status.queued_jobs[0], status.queued_jobs[2]);
     JobQueueStateTestAccess::deliver_status(jqs, status);
     settle();
-    CHECK(subject_text("jq_tile_hero") == "file-1");
+    CHECK(subject_text("job_queue_tile_hero") == "file-1");
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture,
@@ -501,14 +510,15 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 
     jqs.set_start_in_flight(true);
     settle();
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Starting));
-    CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::None));
-    CHECK(subject_text("jq_tile_hero") == "Starting file-0…");
+    CHECK(subject_int("job_queue_tile_state") == static_cast<int>(JobQueueTileState::Starting));
+    CHECK(subject_int("job_queue_tile_action") == static_cast<int>(JobQueueTileAction::None));
+    CHECK(subject_text("job_queue_tile_hero") == "Starting file-0…");
     CHECK_FALSE(shown(h, "jq_action"));
 
     jqs.set_start_in_flight(false);
     settle();
-    CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
+    CHECK(subject_int("job_queue_tile_state") ==
+          static_cast<int>(JobQueueTileState::WaitingForStart));
     CHECK(shown(h, "jq_action"));
 }
 
@@ -518,17 +528,17 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a language switch recompo
     set_print_active(true);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_text("jq_tile_hero") == "3 queued");
+    REQUIRE(subject_text("job_queue_tile_hero") == "3 queued");
 
     SystemSettingsManager::instance().set_language("de");
     settle();
     const std::string german = fmt::format(lv_tr("{} queued"), 3);
     CHECK(german != "3 queued");
-    CHECK(subject_text("jq_tile_hero") == german);
+    CHECK(subject_text("job_queue_tile_hero") == german);
 
     SystemSettingsManager::instance().set_language("en");
     settle();
-    CHECK(subject_text("jq_tile_hero") == "3 queued");
+    CHECK(subject_text("job_queue_tile_hero") == "3 queued");
 }
 
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: fits_at refuses below the strip",
@@ -546,16 +556,70 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_print_active(true);
     PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kCell.w, kCell.h);
-    REQUIRE(subject_int("jq_tile_rung") == static_cast<int>(SizeRung::Cell));
-    CHECK(subject_text("jq_tile_hero") == "3 queued");
-    CHECK(subject_text("jq_tile_cell_name") == "file-0");
+    REQUIRE(subject_int("job_queue_tile_rung") == static_cast<int>(SizeRung::Cell));
+    CHECK(subject_text("job_queue_tile_hero") == "3 queued");
+    CHECK(subject_text("job_queue_tile_cell_name") == "file-0");
     CHECK(shown(h, "jq_cell_next"));
     CHECK_FALSE(shown(h, "jq_detail"));
     CHECK(shown(h, "jq_auto"));
 
     h.resize(1, 1, kWide.w, kWide.h);
-    CHECK(subject_text("jq_tile_cell_name").empty());
+    CHECK(subject_text("job_queue_tile_cell_name").empty());
     CHECK(shown(h, "jq_detail"));
     CHECK_FALSE(shown(h, "jq_cell_next"));
-    CHECK(subject_text("jq_tile_detail") == "Next: file-0");
+    CHECK(subject_text("job_queue_tile_detail") == "Next: file-0");
+}
+
+TEST_CASE_METHOD(JobQueueTileFixture,
+                 "job queue tile: two copies each draw the rung of their own box",
+                 "[widget_size][job_queue][multi_instance]") {
+    deliver(3);
+    PanelWidgetHarness<JobQueueWidget> big(test_screen(), "job_queue");
+    PanelWidgetHarness<JobQueueWidget> small(test_screen(), "job_queue:2");
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, kStrip.w, kStrip.h);
+
+    CHECK(subject_int("job_queue_tile_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("job_queue_2_tile_rung") == static_cast<int>(SizeRung::Strip));
+    CHECK(shown(big, "jq_list"));
+    CHECK_FALSE(shown(big, "jq_strip"));
+    CHECK(shown(small, "jq_strip"));
+    CHECK(shown(small, "jq_action_icon"));
+    CHECK_FALSE(shown(small, "jq_list"));
+    // The following-jobs rows bind the names of the copy that holds them.
+    lv_obj_t* name = lv_obj_find_by_name(big.child("jq_after_0"), "job_filename");
+    REQUIRE(name != nullptr);
+    CHECK(std::string(lv_label_get_text(name)) == "file-1");
+}
+
+TEST_CASE_METHOD(JobQueueTileFixture,
+                 "job queue tile: activating two copies fetches the queue once",
+                 "[widget_size][job_queue][multi_instance]") {
+    PanelWidgetHarness<JobQueueWidget> first(test_screen(), "job_queue");
+    PanelWidgetHarness<JobQueueWidget> second(test_screen(), "job_queue:2");
+
+    // A queue state that asks the mock Moonraker, installed for the activations only.
+    MoonrakerClientMock client;
+    MoonrakerAPI api(client, get_printer_state());
+    JobQueueState asking(&api, &client);
+    struct Installed {
+        JobQueueState* restore;
+        explicit Installed(JobQueueState* state, JobQueueState* previous) : restore(previous) {
+            set_job_queue_state(state);
+        }
+        ~Installed() {
+            set_job_queue_state(restore);
+        }
+    } installed(&asking, &jqs);
+
+    const int before = client.call_count("server.job_queue.status");
+    first.widget().on_activate();
+    second.widget().on_activate();
+    drain();
+    CHECK(client.call_count("server.job_queue.status") == before + 1);
+
+    // The next activation asks again.
+    first.widget().on_activate();
+    drain();
+    CHECK(client.call_count("server.job_queue.status") == before + 2);
 }

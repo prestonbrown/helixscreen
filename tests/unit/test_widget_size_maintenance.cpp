@@ -226,3 +226,19 @@ TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: fits_at refuses a bo
     CHECK(h.widget().fits_at(kCell.w, kCell.h));
     CHECK_FALSE(h.widget().fits_at(20, 20));
 }
+
+TEST_CASE_METHOD(MaintenanceTileFixture,
+                 "maintenance tile: two copies each draw the rung of their own box",
+                 "[widget_size][maintenance][multi_instance]") {
+    PanelWidgetHarness<MaintenanceWidget> big(test_screen(), "maintenance");
+    PanelWidgetHarness<MaintenanceWidget> small(test_screen(), "maintenance:2");
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, kStrip.w, kStrip.h);
+
+    CHECK(subject_int("maintenance_rung") == static_cast<int>(kFull.rung));
+    CHECK(subject_int("maintenance_2_rung") == static_cast<int>(kStrip.rung));
+    CHECK(shown(big, "mt_full"));
+    CHECK_FALSE(shown(big, "mt_strip"));
+    CHECK(shown(small, "mt_strip"));
+    CHECK_FALSE(shown(small, "mt_full"));
+}

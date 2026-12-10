@@ -15,6 +15,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "standalone_dryer.h"
+#include "system/subject_registry.h"
 #include "widget_subjects.h"
 #include "zone_host.h"
 
@@ -29,6 +30,7 @@ namespace {
 
 HELIX_PSRAM_BSS helix::Subject s_available_subject{};
 HELIX_PSRAM_BSS helix::Subject s_version_subject{};
+HELIX_PSRAM_BSS helix::Subject s_rh_x10_subject{};
 helix::WidgetSubjects s_subjects{"DryerModelSubjects"};
 
 DryerSummary s_summary;
@@ -213,6 +215,7 @@ void init_subjects() {
         [] {
             UI_MANAGED_SUBJECT_INT(s_available_subject, 0, "home_dryer_available", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_version_subject, 0, "home_dryer_version", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_rh_x10_subject, -1, "home_dryer_rh_x10", s_subjects);
         },
         [] {
             s_observers.clear();
@@ -234,6 +237,8 @@ void publish(DryerSummary fresh) {
     const bool changed = !(fresh == s_summary);
     s_summary = std::move(fresh);
     lv_subject_set_int(&s_available_subject, s_summary.available ? 1 : 0);
+    ui::set_int_if_changed(&s_rh_x10_subject,
+                           s_summary.highest_rh_pct >= 0 ? s_summary.highest_rh_pct * 10 : -1);
     if (changed) {
         lv_subject_set_int(&s_version_subject, lv_subject_get_int(&s_version_subject) + 1);
         spdlog::debug("[DryerModel] {} source(s), {} drying, highest RH {}",

@@ -318,7 +318,7 @@ TEST_CASE_METHOD(DryerModelFixture,
     PanelWidgetHarness<DryerWidget> tile(test_screen(), "dryer");
     tile.resize(1, 1, 234, 232);
     drain();
-    lv_subject_t* rows = lv_xml_get_subject(nullptr, "home_dryer_row_count");
+    lv_subject_t* rows = lv_xml_get_subject(nullptr, "dryer_row_count");
     REQUIRE(rows != nullptr);
     CHECK(lv_subject_get_int(rows) == 1);
 

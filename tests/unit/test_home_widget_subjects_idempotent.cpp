@@ -19,8 +19,7 @@ using namespace helix;
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "home widget subject hooks keep live subjects when run a second time",
                  "[home_widgets][subjects]") {
-    const char* const names[] = {"speed_flow_speed_status", "z_offset_status",
-                                 "bed_mesh_tile_status"};
+    const char* const names[] = {"speed_flow_speed_status", "z_offset_status"};
 
     PanelWidgetManager::instance().init_widget_subjects();
     for (const char* name : names) {

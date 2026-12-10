@@ -498,30 +498,25 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: fits_at refuses what Glance ca
     }
 }
 
-TEST_CASE_METHOD(ExcludeMapFixture,
-                 "exclude_map: a transient instance does not publish over the live tile",
-                 "[widget_size][exclude_map]") {
+TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: two copies each draw the rung of their own box",
+                 "[widget_size][exclude_map][multi_instance]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+    PanelWidgetHarness<ExcludeMapWidget> big(test_screen(), "exclude_map", state());
+    PanelWidgetHarness<ExcludeMapWidget> small(test_screen(), "exclude_map:2", state());
+    big.widget().on_activate();
+    small.widget().on_activate();
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, kGlance.w, kGlance.h);
 
-    ExcludeMapWidget transient("exclude_map", state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a transient instance leaving hands the tile back",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> live(test_screen(), "exclude_map", state());
-    live.resize(1, 1, kFull.w, kFull.h);
-    {
-        PanelWidgetHarness<ExcludeMapWidget> transient(test_screen(), "exclude_map", state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("exclude_map_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("exclude_map_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "exclude_map_skip_button")));
+    CHECK_FALSE(shown(part(big, "exclude_map_glance")));
+    CHECK(shown(part(small, "exclude_map_glance")));
+    CHECK_FALSE(shown(part(small, "exclude_map_skip_button")));
+    // The copy whose rung shows a map holds its own; the other holds none.
+    CHECK(map_children(big) == 1);
+    CHECK(map_children(small) == 0);
 }
 
 TEST_CASE_METHOD(ExcludeMapFixture,

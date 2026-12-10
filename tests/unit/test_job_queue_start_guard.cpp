@@ -687,7 +687,9 @@ TEST_CASE_METHOD(TileStartFixture, "the tile reads Starting with no button while
     lv_obj_t* button = tile.child("jq_action");
     REQUIRE(button != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(button));
-    auto state = []() { return lv_subject_get_int(lv_xml_get_subject(nullptr, "jq_tile_state")); };
+    auto state = []() {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "job_queue_tile_state"));
+    };
 
     mock_client_.defer_next("server.database.get_item"); // hold the saved-options read
     lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);

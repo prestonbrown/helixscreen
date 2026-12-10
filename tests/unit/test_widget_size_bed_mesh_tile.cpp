@@ -21,6 +21,7 @@
 #include "../test_helpers/tile_boxes.h"
 #include "app_globals.h"
 #include "bed_mesh_state.h"
+#include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -71,6 +72,8 @@ struct BedMeshTileFixture : public LVGLUITestFixture {
 
         BedMeshState::instance().deinit_subjects();
         BedMeshState::instance().init_subjects();
+        // A calibration a previous case left in flight is not this case's.
+        StaticSubjectRegistry::instance().deinit_one("BedMeshTileModelSubjects");
         PanelWidgetManager::instance().init_widget_subjects();
         set_bed_mesh_tile_full_tier_for_test(true);
         set_bed_mesh_tile_open_hook_for_test([this]() { ++opened; });
@@ -537,34 +540,65 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture,
-                 "bed_mesh_tile: a transient instance does not publish over the live tile",
-                 "[widget_size][bed_mesh_tile]") {
-    load_mesh(0.10f);
-    Harness h(test_screen(), "bed_mesh_tile", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(rung() == static_cast<int>(SizeRung::Full));
+                 "bed_mesh_tile: two copies each draw the rung of their own box",
+                 "[widget_size][bed_mesh_tile][multi_instance]") {
+    clear_mesh(2);
+    Harness big(test_screen(), "bed_mesh_tile", state());
+    Harness small(test_screen(), "bed_mesh_tile:2", state());
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, 55, 54);
 
-    BedMeshTileWidget transient("bed_mesh_tile", state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("bed_mesh_tile_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("bed_mesh_tile_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "bed_mesh_tile_actions")));
+    CHECK_FALSE(shown(part(small, "bed_mesh_tile_actions")));
+
+    // Each copy's buttons act for that copy.
+    tap(part(big, "bed_mesh_tile_load"));
+    CHECK(opened == 1);
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture,
-                 "bed_mesh_tile: a transient instance leaving hands the tile back",
-                 "[widget_size][bed_mesh_tile][actions]") {
-    clear_mesh(2);
-    Harness live(test_screen(), "bed_mesh_tile", state());
-    live.resize(1, 1, kFull.w, kFull.h);
-    {
-        Harness transient(test_screen(), "bed_mesh_tile", state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung() == static_cast<int>(SizeRung::Glance));
-    }
+                 "bed_mesh_tile: a calibration from one copy refuses the other's Calibrate",
+                 "[widget_size][bed_mesh_tile][multi_instance][actions]") {
+    clear_mesh(0);
+    Harness first(test_screen(), "bed_mesh_tile", state());
+    Harness second(test_screen(), "bed_mesh_tile:2", state());
+    first.resize(1, 1, kFull.w, kFull.h);
+    second.resize(1, 1, kFull.w, kFull.h);
 
-    // The live tile owns its subjects again and still acts.
-    CHECK(rung() == static_cast<int>(SizeRung::Full));
-    tap(part(live, "bed_mesh_tile_load"));
-    CHECK(opened == 1);
+    tap(part(first, "bed_mesh_tile_calibrate"));
+    REQUIRE(last_sent().find("BED_MESH_CALIBRATE") != std::string::npos);
+    CHECK(second.widget().calibrating());
+    CHECK_FALSE(shown(part(second, "bed_mesh_tile_calibrate")));
+
+    sentinel();
+    tap(part(second, "bed_mesh_tile_calibrate"));
+    CHECK(last_sent() == "M117 sentinel");
+
+    // The finished mesh frees both.
+    load_mesh(0.10f);
+    CHECK_FALSE(first.widget().calibrating());
+    CHECK_FALSE(second.widget().calibrating());
+}
+
+TEST_CASE_METHOD(BedMeshTileFixture,
+                 "bed_mesh_tile: a copy removed while homing for its calibration frees the others",
+                 "[widget_size][bed_mesh_tile][multi_instance][actions]") {
+    clear_mesh(0);
+    lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "");
+    Harness stays(test_screen(), "bed_mesh_tile:2", state());
+    stays.resize(1, 1, kFull.w, kFull.h);
+    {
+        Harness leaves(test_screen(), "bed_mesh_tile", state());
+        leaves.resize(1, 1, kFull.w, kFull.h);
+        tap(part(leaves, "bed_mesh_tile_calibrate"));
+        REQUIRE(last_sent() == "G28");
+        REQUIRE(stays.widget().calibrating());
+    }
+    // Its calibration can no longer be sent, so nothing is in flight.
+    CHECK_FALSE(stays.widget().calibrating());
+    CHECK(shown(part(stays, "bed_mesh_tile_calibrate")));
 }
 
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: a tap anywhere opens the Bed Mesh panel",

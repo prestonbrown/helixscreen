@@ -85,12 +85,12 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"clock",            TR_NOOP("Digital Clock"),     "clock",            TR_NOOP("The time, date, and system uptime"),    nullptr,              nullptr,                               kCatSystem,   false, 4, 2, 2, 2, 6, 6, true,  true, true, true, nullptr, nullptr, WidgetScope::Screen},
     {"host_health",      TR_NOOP("Host Health"),       "gauge",            TR_NOOP("Host and MCU load, temperature, and memory"), "perf_available",   "Requires Moonraker performance data", kCatSystem,   false, 4, 2, 1, 1, 8, 8, true, true, true},
     {"control_buttons",  TR_NOOP("Print Controls"),    "pause",            TR_NOOP("Pause, resume, or stop the print"),   nullptr,              nullptr,                               kCatPrint,    false, 4, 2, 2, 2, 8, 4},
-    {"job_queue",        TR_NOOP("Job Queue"),         "progress_clock",   TR_NOOP("Print jobs waiting to run"),        "printer_has_job_queue", TR_NOOP("Job queue not enabled in Moonraker"), kCatPrint, false, 4, 4, 2, 1, 8, 6, false, true, true},
+    {"job_queue",        TR_NOOP("Job Queue"),         "progress_clock",   TR_NOOP("Print jobs waiting to run"),        "printer_has_job_queue", TR_NOOP("Job queue not enabled in Moonraker"), kCatPrint, false, 4, 4, 2, 1, 8, 6, true, true, true},
     {"speed_flow",       TR_NOOP("Speed / Flow"),      "speed",            TR_NOOP("Speed and flow overrides, with a tap to tune"), nullptr,           nullptr,                               kCatPrint,    false, 4, 2, 1, 1, 8, 4, false, true, true},
-    {"exclude_map",      TR_NOOP("Exclude Objects"),   "debug_step_over",  TR_NOOP("Objects in the print, with a tap to open the skip map"), "printer_has_exclude_object", "Requires Klipper exclude_object", kCatPrint,    false, 4, 4, 1, 1, 8, 6, false, true, true},
-    {"dryer",            TR_NOOP("Filament Dryer"),    "heat_wave",        TR_NOOP("Drying progress and humidity for boxes, the chamber, and the bed"), "home_dryer_available", "No filament dryer detected",         kCatFilament, false, 2, 2, 1, 1, 6, 8, false, true, true},
+    {"exclude_map",      TR_NOOP("Exclude Objects"),   "debug_step_over",  TR_NOOP("Objects in the print, with a tap to open the skip map"), "printer_has_exclude_object", "Requires Klipper exclude_object", kCatPrint,    false, 4, 4, 1, 1, 8, 6, true, true, true},
+    {"dryer",            TR_NOOP("Filament Dryer"),    "heat_wave",        TR_NOOP("Drying progress and humidity for boxes, the chamber, and the bed"), "home_dryer_available", "No filament dryer detected",         kCatFilament, false, 2, 2, 1, 1, 6, 8, true, true, true},
     {"z_offset",         TR_NOOP("Z-Offset"),          "axis_z_arrow",     TR_NOOP("Live Z-offset, with baby steps and Save"), nullptr,           nullptr,                               kCatPrint,    false, 4, 2, 1, 1, 8, 4, false, true, true},
-    {"bed_mesh_tile",    TR_NOOP("Bed Mesh"),          "grid_large",       TR_NOOP("Heightmap and flatness of the active bed mesh"), "printer_has_bed_mesh", "No bed mesh support detected",      kCatControls, false, 4, 4, 1, 1, 12, 8, false, true, true},
+    {"bed_mesh_tile",    TR_NOOP("Bed Mesh"),          "grid_large",       TR_NOOP("Heightmap and flatness of the active bed mesh"), "printer_has_bed_mesh", "No bed mesh support detected",      kCatControls, false, 4, 4, 1, 1, 12, 8, true, true, true},
 #if HELIX_HAS_TOOLHEAD_WIDGET
     {"toolhead",         TR_NOOP("Toolhead"),          "axis_arrow",       TR_NOOP("Toolhead position and homing, with a plate view and Home All"), nullptr,           nullptr,                               kCatControls, false, 4, 4, 1, 1, 8, 8, false, true, true},
 #endif
@@ -107,7 +107,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     // is too long. Taller boxes wrap it.
     {"display_message",  TR_NOOP("Printer Message"),   "message",          TR_NOOP("The message your printer's macros show (M117)"), nullptr,  nullptr,                           kCatPrint,    false, 4, 2, 2, 1, kBandColspan, 6, false, true, true},
     {"print_stats",      TR_NOOP("Print Stats"),       "printer_3d",       TR_NOOP("Print hours this week and lifetime totals"),      nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 2, 1, 6, 4, false, true, true},
-    {"maintenance",      TR_NOOP("Maintenance"),       "wrench",           TR_NOOP("Service hours for the parts that wear"), nullptr,           nullptr,                               kCatSystem,   false, 2, 2, 1, 1, 8, 4, false, true, true},
+    {"maintenance",      TR_NOOP("Maintenance"),       "wrench",           TR_NOOP("Service hours for the parts that wear"), nullptr,           nullptr,                               kCatSystem,   false, 2, 2, 1, 1, 8, 4, true, true, true},
     // Two cells square by default: at two cells tall the tile shows a live tail
     // of the console output, and below that it is the icon tile.
 #if HELIX_HAS_CONSOLE
