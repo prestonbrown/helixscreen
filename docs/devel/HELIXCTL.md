@@ -443,6 +443,7 @@ input pipeline**, so gestures behave exactly as they do under a finger.
 | `release [x y]` | Lift it, at x,y if given, otherwise where it currently is |
 | `long_press <x> <y> [hold_ms]` | Press at x,y, hold past the long-press threshold, then release - the whole gesture inside one request |
 | `tap <x> <y>` | Press and release at x,y. `click <x> <y>` is the same command |
+| `key <name>...` | Press and release D-pad keys in order through the key navigator, as a TV remote does: `up`, `down`, `left`, `right`, `ok`, `back`, `backspace`, `tab`, `shift-tab`. Prints the focused widget's path and whether it is in edit mode |
 
 Each command returns only after LVGL has sampled the device twice, so sequences do
 not race the indev timer.

@@ -12,12 +12,13 @@ namespace helix::ui {
 namespace {
 
 /// Event codes that make an object react to a tap.
-bool is_tap_event(uint32_t filter) {
+bool is_tap_event(uint32_t filter, TapReaction reaction) {
     const auto code = static_cast<lv_event_code_t>(filter & ~LV_EVENT_PREPROCESS);
     switch (code) {
     case LV_EVENT_ALL:
     case LV_EVENT_PRESSED:
     case LV_EVENT_RELEASED:
+        return reaction == TapReaction::Any;
     case LV_EVENT_CLICKED:
     case LV_EVENT_SHORT_CLICKED:
     case LV_EVENT_SINGLE_CLICKED:
@@ -27,6 +28,8 @@ bool is_tap_event(uint32_t filter) {
         return false;
     }
 }
+
+} // namespace
 
 bool is_input_widget(const lv_obj_t* obj) {
     static const lv_obj_class_t* const kInputClasses[] = {
@@ -38,16 +41,14 @@ bool is_input_widget(const lv_obj_t* obj) {
                        [obj](const lv_obj_class_t* c) { return lv_obj_has_class(obj, c); });
 }
 
-} // namespace
-
-bool handles_tap(lv_obj_t* obj) {
+bool handles_tap(lv_obj_t* obj, TapReaction reaction) {
     if (is_input_widget(obj) || lv_obj_is_checkable(obj)) {
         return true;
     }
     const uint32_t n = lv_obj_get_event_count(obj);
     for (uint32_t i = 0; i < n; ++i) {
         const lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
-        if (dsc != nullptr && is_tap_event(dsc->filter)) {
+        if (dsc != nullptr && is_tap_event(dsc->filter, reaction)) {
             return true;
         }
     }

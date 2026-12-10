@@ -15,6 +15,7 @@
 #include "display_settings_manager.h"
 #include "theme_manager.h"
 
+#include <algorithm>
 #include <deque>
 #include <utility>
 
@@ -150,13 +151,19 @@ TEST_CASE_METHOD(KeyNavFx, "arrows move focus to the nearest control in their di
     CHECK(keys.focused() == navbar[1]);
 }
 
-TEST_CASE_METHOD(KeyNavFx, "hidden, disabled and inert objects are never focused", "[key_nav]") {
+TEST_CASE_METHOD(KeyNavFx, "hidden, disabled, inert and press-only objects are never focused",
+                 "[key_nav]") {
     lv_obj_set_hidden(grid[0][1], true);
     lv_obj_add_state(grid[0][2], LV_STATE_DISABLED);
     // A plain container reacts to no tap; a card with a click handler does.
     lv_obj_t* inert = lv_obj_create(root);
     lv_obj_set_pos(inert, 400, 0);
     lv_obj_set_size(inert, 60, 30);
+    // A press handler alone marks a gesture surface (a swipe carousel), not an action.
+    lv_obj_t* surface = lv_obj_create(root);
+    lv_obj_set_pos(surface, 470, 40);
+    lv_obj_set_size(surface, 60, 50);
+    lv_obj_add_event_cb(surface, [](lv_event_t*) {}, LV_EVENT_PRESSED, nullptr);
     int clicks = 0;
     lv_obj_t* card = lv_obj_create(root);
     lv_obj_set_pos(card, 740, 40);
@@ -170,6 +177,90 @@ TEST_CASE_METHOD(KeyNavFx, "hidden, disabled and inert objects are never focused
     CHECK(keys.focused() == card);
     keys.press(LV_KEY_ENTER);
     CHECK(clicks == 1);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a container that hit-tests its controls yields to them", "[key_nav]") {
+    // A home carousel clicks whatever tile lies under the finger; the tiles are the targets.
+    int clicks = 0;
+    lv_obj_t* host = lv_obj_create(root);
+    lv_obj_set_pos(host, 200, 400);
+    lv_obj_set_size(host, 500, 70);
+    lv_obj_add_event_cb(host, count_click, LV_EVENT_CLICKED, &clicks);
+    lv_obj_t* tile = lv_obj_create(host);
+    lv_obj_set_size(tile, 100, 40);
+    lv_obj_add_event_cb(tile, count_click, LV_EVENT_CLICKED, &clicks);
+    // A count badge over a bell repeats the bell's action; the bell is the one target.
+    lv_obj_t* bell = lv_obj_create(host);
+    lv_obj_set_pos(bell, 300, 0);
+    lv_obj_set_size(bell, 40, 40);
+    lv_obj_add_event_cb(bell, count_click, LV_EVENT_CLICKED, &clicks);
+    lv_obj_t* badge = lv_obj_create(host);
+    lv_obj_set_pos(badge, 320, 0);
+    lv_obj_set_size(badge, 20, 20);
+    lv_obj_add_event_cb(badge, count_click, LV_EVENT_CLICKED, &clicks);
+    lv_obj_update_layout(root);
+
+    const std::vector<lv_obj_t*> list = KeyNavigator::candidates(root);
+    auto has = [&list](lv_obj_t* o) {
+        return std::find(list.begin(), list.end(), o) != list.end();
+    };
+    CHECK(has(tile));
+    CHECK(has(bell));
+    CHECK_FALSE(has(host));
+    CHECK_FALSE(has(badge));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Up from a settings row reaches the switch of the row above",
+                 "[key_nav]") {
+    // The switch sits at the far end of its row; the overlay's header spans the full width
+    // farther up. The nearer switch wins even though the header is better centered.
+    auto box = [this](int32_t x, int32_t y, int32_t w, int32_t h) {
+        lv_obj_t* o = lv_obj_create(test_screen());
+        lv_obj_set_pos(o, x, y);
+        lv_obj_set_size(o, w, h);
+        return o;
+    };
+    lv_obj_t* header = box(76, 0, 697, 60);
+    lv_obj_t* toggle = box(704, 94, 64, 32);
+    lv_obj_t* row = box(84, 152, 708, 85);
+    lv_obj_update_layout(test_screen());
+    CHECK(KeyNavigator::pick(row, {header, toggle}, LV_KEY_UP) == toggle);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an arrow takes a control on screen before one scrolled away",
+                 "[key_nav]") {
+    // A carousel 400 wide: the next page's tile sits straight ahead past the viewport's edge,
+    // a tile on this page sits lower down.
+    lv_obj_t* viewport = lv_obj_create(test_screen());
+    lv_obj_set_pos(viewport, 100, 0);
+    lv_obj_set_size(viewport, 400, 300);
+    lv_obj_set_style_pad_all(viewport, 0, 0);
+    auto box = [](lv_obj_t* parent, int32_t x, int32_t y) {
+        lv_obj_t* o = lv_obj_create(parent);
+        lv_obj_set_pos(o, x, y);
+        lv_obj_set_size(o, 100, 60);
+        return o;
+    };
+    lv_obj_t* from = box(test_screen(), 0, 0);
+    lv_obj_t* lower = box(viewport, 20, 200);
+    lv_obj_t* next_page = box(viewport, 420, 0);
+    lv_obj_update_layout(test_screen());
+    CHECK(KeyNavigator::pick(from, {next_page, lower}, LV_KEY_RIGHT) == lower);
+    // From the page's last tile, Right still reaches the next page.
+    CHECK(KeyNavigator::pick(lower, {next_page, lower}, LV_KEY_RIGHT) == next_page);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a control added since the last frame is reachable at once",
+                 "[key_nav]") {
+    // A panel rebuilt by a theme change has no positions until its next layout pass.
+    keys.press(LV_KEY_RIGHT);
+    for (int i = 0; i < 3; ++i) {
+        keys.press(LV_KEY_RIGHT);
+    }
+    REQUIRE(keys.focused() == grid[0][2]);
+    lv_obj_t* added = make_button(root, 700, 40);
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == added);
 }
 
 TEST_CASE_METHOD(KeyNavFx, "OK on a control under the top layer lands focus in the layer instead",
@@ -379,7 +470,36 @@ TEST_CASE_METHOD(KeyNavModalFx, "a dialog keeps focus inside it and Back closes 
     CHECK(keys.focused() == opener);
 }
 
-TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's focus color in light and dark",
+TEST_CASE_METHOD(KeyNavModalFx, "the focus ring shows over a child that fills its control",
+                 "[key_nav]") {
+    // A chart card: the chart covers every pixel of the card it sits in.
+    int clicks = 0;
+    lv_obj_t* card = lv_obj_create(test_screen());
+    lv_obj_set_pos(card, 20, 120);
+    lv_obj_set_size(card, 200, 100);
+    lv_obj_set_style_pad_all(card, 0, 0);
+    lv_obj_add_event_cb(card, count_click, LV_EVENT_CLICKED, &clicks);
+    lv_obj_t* chart = lv_obj_create(card);
+    lv_obj_set_size(chart, 200, 100);
+    lv_obj_set_style_radius(chart, 0, 0);
+    lv_obj_set_style_bg_color(chart, lv_color_hex(0xFF0000), 0);
+    lv_obj_set_style_bg_opa(chart, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(chart, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_update_layout(test_screen());
+    keys.press(LV_KEY_DOWN);
+    keys.press(LV_KEY_DOWN);
+    REQUIRE(keys.focused() == card);
+
+    lv_draw_buf_t* snap = lv_snapshot_take(card, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(snap != nullptr);
+    const uint32_t stride = snap->header.stride ? snap->header.stride : snap->header.w * 4;
+    const uint8_t* px = snap->data + (snap->header.h / 2) * stride + 1 * 4; // left edge, middle
+    const lv_color_t edge = lv_color_make(px[2], px[1], px[0]);
+    lv_draw_buf_destroy(snap);
+    CHECK(lv_color_eq(edge, ThemeManager::instance().current_palette().text));
+}
+
+TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in light and dark",
                  "[key_nav]") {
     lv_obj_t* slider = lv_slider_create(test_screen());
     lv_obj_set_pos(slider, 200, 300);
@@ -389,26 +509,35 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's focus color in
     keys.press(LV_KEY_DOWN);
     REQUIRE(keys.focused() == opener);
     REQUIRE(lv_obj_has_state(opener, LV_STATE_FOCUS_KEY));
-    // A touch focus (no FOCUS_KEY) wears no ring.
-    lv_obj_t* touched = make_button(test_screen(), 600, 20);
-    lv_obj_update_layout(test_screen());
-    CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) == 0);
+    const int32_t ring_width = lv_obj_get_style_outline_width(opener, LV_PART_MAIN);
+    CHECK(ring_width > 0);
 
     const bool dark = theme_manager_is_dark_mode();
+    lv_color_t ring[2];
     for (int pass = 0; pass < 2; ++pass) {
         INFO("dark mode " << theme_manager_is_dark_mode());
-        const ThemePalette& p = ThemeManager::instance().current_palette();
-        CHECK(lv_color_eq(lv_obj_get_style_outline_color(opener, LV_PART_MAIN), p.focus));
-        CHECK(lv_obj_get_style_outline_width(opener, LV_PART_MAIN) > 0);
+        ring[pass] = lv_obj_get_style_outline_color(opener, LV_PART_MAIN);
+        CHECK(lv_color_eq(ring[pass], ThemeManager::instance().current_palette().text));
         theme_manager_toggle_dark_mode();
     }
     REQUIRE(theme_manager_is_dark_mode() == dark);
+    CHECK_FALSE(lv_color_eq(ring[0], ring[1])); // the ring follows the mode
 
     // Edit mode wears the accent instead.
     keys.press(LV_KEY_DOWN);
     REQUIRE(keys.focused() == slider);
     keys.press(LV_KEY_ENTER);
+    // A slider wears its ring on the knob, in the accent while editing.
     REQUIRE(lv_obj_has_state(slider, LV_STATE_EDITED));
-    CHECK(lv_color_eq(lv_obj_get_style_outline_color(slider, LV_PART_MAIN),
+    CHECK(lv_color_eq(lv_obj_get_style_border_color(slider, LV_PART_KNOB),
                       ThemeManager::instance().current_palette().primary));
+    CHECK(lv_obj_get_style_border_width(slider, LV_PART_KNOB) > 0);
+
+    // A tap focuses without the ring: touch users never see it.
+    lv_obj_t* touched = make_button(test_screen(), 600, 20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE(UITest::click_at(640, 45));
+    REQUIRE(keys.focused() == touched);
+    CHECK_FALSE(lv_obj_has_state(touched, LV_STATE_FOCUS_KEY));
+    CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) < ring_width);
 }

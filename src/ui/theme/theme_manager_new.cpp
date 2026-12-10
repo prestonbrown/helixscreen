@@ -129,6 +129,9 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Focused)].configure = configure_focused;
     styles_[static_cast<size_t>(StyleRole::FocusRing)].configure = helix::configure_focus_ring;
     styles_[static_cast<size_t>(StyleRole::FocusEdit)].configure = helix::configure_focus_edit;
+    styles_[static_cast<size_t>(StyleRole::FocusKnob)].configure = helix::configure_focus_knob;
+    styles_[static_cast<size_t>(StyleRole::FocusKnobEdit)].configure =
+        helix::configure_focus_knob_edit;
 
     styles_[static_cast<size_t>(StyleRole::TextPrimary)].configure = configure_text_primary;
     styles_[static_cast<size_t>(StyleRole::TextMuted)].configure = configure_text_muted;

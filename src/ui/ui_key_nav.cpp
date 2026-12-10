@@ -75,6 +75,71 @@ bool visible_inside(lv_obj_t* obj, const lv_obj_t* root) {
     return false;
 }
 
+/// True when some of @p obj shows: what its ancestors' bounds leave of it is not empty.
+/// A row below a list's fold or a carousel's next page is not on screen.
+bool on_screen(lv_obj_t* obj) {
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    for (lv_obj_t* p = lv_obj_get_parent(obj); p != nullptr; p = lv_obj_get_parent(p)) {
+        lv_area_t b;
+        lv_obj_get_coords(p, &b);
+        a = {std::max(a.x1, b.x1), std::max(a.y1, b.y1), std::min(a.x2, b.x2),
+             std::min(a.y2, b.y2)};
+        if (a.x1 > a.x2 || a.y1 > a.y2) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_ancestor_of(const lv_obj_t* ancestor, lv_obj_t* obj) {
+    for (lv_obj_t* o = lv_obj_get_parent(obj); o != nullptr; o = lv_obj_get_parent(o)) {
+        if (o == ancestor) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Draws the focus ring's outline again after the object's children, as a border inside its
+/// edge: a chart or image that fills its card would otherwise hide the ring under it.
+void draw_ring_over_children(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    if (!lv_obj_has_state(obj, LV_STATE_FOCUS_KEY)) {
+        return;
+    }
+    const int32_t width = lv_obj_get_style_outline_width(obj, LV_PART_MAIN);
+    if (width <= 0) {
+        return;
+    }
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_opa = LV_OPA_TRANSP;
+    dsc.border_color = lv_obj_get_style_outline_color(obj, LV_PART_MAIN);
+    dsc.border_opa = lv_obj_get_style_outline_opa(obj, LV_PART_MAIN);
+    dsc.border_width = width;
+    dsc.radius = lv_obj_get_style_radius(obj, LV_PART_MAIN);
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
+}
+
+bool center_inside(const lv_obj_t* obj, const lv_obj_t* other) {
+    lv_area_t a;
+    lv_area_t b;
+    lv_obj_get_coords(obj, &a);
+    lv_obj_get_coords(other, &b);
+    const int32_t cx = (a.x1 + a.x2) / 2;
+    const int32_t cy = (a.y1 + a.y2) / 2;
+    return cx >= b.x1 && cx <= b.x2 && cy >= b.y1 && cy <= b.y2;
+}
+
+/// Collects the controls arrows can reach under @p obj:
+///  - an input widget is one control, and its children are its face;
+///  - an object whose subtree holds controls delegates to them (a carousel that hit-tests
+///    its tiles), so only the controls inside count;
+///  - an object centered on a control already collected duplicates it (a count badge
+///    over its bell), so only the first counts.
 void collect(lv_obj_t* obj, std::vector<lv_obj_t*>& out) {
     const uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; ++i) {
@@ -82,12 +147,34 @@ void collect(lv_obj_t* obj, std::vector<lv_obj_t*>& out) {
         if (lv_obj_is_hidden(child)) {
             continue;
         }
-        if (lv_obj_is_clickable(child) && !lv_obj_has_state(child, LV_STATE_DISABLED) &&
-            lv_obj_get_width(child) > 0 && lv_obj_get_height(child) > 0 && handles_tap(child)) {
+        const bool control = lv_obj_is_clickable(child) &&
+                             !lv_obj_has_state(child, LV_STATE_DISABLED) &&
+                             lv_obj_get_width(child) > 0 && lv_obj_get_height(child) > 0 &&
+                             handles_tap(child, TapReaction::Activate);
+        if (control && is_input_widget(child)) {
+            out.push_back(child);
+            continue;
+        }
+        const size_t before = out.size();
+        collect(child, out);
+        if (control && out.size() == before) {
             out.push_back(child);
         }
-        collect(child, out);
     }
+}
+
+/// Drops each control centered on one listed before it that is not its ancestor.
+void drop_duplicates(std::vector<lv_obj_t*>& list) {
+    std::vector<lv_obj_t*> kept;
+    for (lv_obj_t* obj : list) {
+        const bool duplicate = std::any_of(kept.begin(), kept.end(), [obj](lv_obj_t* k) {
+            return !is_ancestor_of(k, obj) && center_inside(obj, k);
+        });
+        if (!duplicate) {
+            kept.push_back(obj);
+        }
+    }
+    list.swap(kept);
 }
 
 /// Reading order: top to bottom, then left to right.
@@ -234,6 +321,7 @@ std::vector<lv_obj_t*> KeyNavigator::candidates(lv_obj_t* root) {
         out.push_back(root);
     } else if (root != nullptr) {
         collect(root, out);
+        drop_duplicates(out);
     }
     return out;
 }
@@ -248,10 +336,17 @@ lv_obj_t* KeyNavigator::pick(lv_obj_t* from, const std::vector<lv_obj_t*>& list,
     const bool forward = key == LV_KEY_RIGHT || key == LV_KEY_DOWN;
     const int32_t from_center = horizontal ? (f.x1 + f.x2) / 2 : (f.y1 + f.y2) / 2;
 
+    // A control on screen wins over one a scroll would bring in: the next row below a
+    // list's fold, or the carousel's next page, is reached only from the edge.
     lv_obj_t* best = nullptr;
     int64_t best_score = INT64_MAX;
+    bool best_shown = false;
     for (lv_obj_t* obj : list) {
         if (obj == from) {
+            continue;
+        }
+        const bool shown = on_screen(obj);
+        if (best_shown && !shown) {
             continue;
         }
         lv_area_t c;
@@ -270,11 +365,13 @@ lv_obj_t* KeyNavigator::pick(lv_obj_t* from, const std::vector<lv_obj_t*>& list,
         const int64_t center_offset = horizontal ? std::abs((c.y1 + c.y2) / 2 - (f.y1 + f.y2) / 2)
                                                  : std::abs((c.x1 + c.x2) / 2 - (f.x1 + f.x2) / 2);
         // Straight ahead beats diagonal: a control the move's beam crosses wins over a nearer
-        // one off to the side.
-        const int64_t score = along + 4 * across + center_offset / 4;
-        if (score < best_score) {
+        // one off to the side. Among controls the beam crosses, the nearer wins unless the
+        // other is far better centered: a settings row's switch sits at its far end.
+        const int64_t score = along + 4 * across + center_offset / 8;
+        if (score < best_score || (shown && !best_shown)) {
             best_score = score;
             best = obj;
+            best_shown = shown;
         }
     }
     return best;
@@ -292,15 +389,23 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
     }
     // The ring styles join the object the first time a key focuses it, so a touch-only
     // session never carries them. Removing first keeps one copy of each.
+    // A button matrix rings its selected key, a slider or arc its knob, anything else itself.
     auto& tm = ThemeManager::instance();
-    const lv_style_selector_t part =
-        is_type(target, &lv_buttonmatrix_class) ? LV_PART_ITEMS : LV_PART_MAIN;
-    lv_style_t* ring = tm.get_style(StyleRole::FocusRing);
-    lv_style_t* edit = tm.get_style(StyleRole::FocusEdit);
+    const bool knob = is_type(target, &lv_slider_class) || is_type(target, &lv_arc_class);
+    const lv_style_selector_t part = is_type(target, &lv_buttonmatrix_class) ? LV_PART_ITEMS
+                                     : knob                                  ? LV_PART_KNOB
+                                                                             : LV_PART_MAIN;
+    lv_style_t* ring = tm.get_style(knob ? StyleRole::FocusKnob : StyleRole::FocusRing);
+    lv_style_t* edit = tm.get_style(knob ? StyleRole::FocusKnobEdit : StyleRole::FocusEdit);
     lv_obj_remove_style(target, ring, part | LV_STATE_FOCUS_KEY);
     lv_obj_remove_style(target, edit, part | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
     lv_obj_add_style(target, ring, part | LV_STATE_FOCUS_KEY);
     lv_obj_add_style(target, edit, part | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+    if (part == LV_PART_MAIN) {
+        // DECLARATIVE_OK: a draw hook; the ring is redrawn over the children that cover it.
+        lv_obj_remove_event_cb(target, draw_ring_over_children);
+        lv_obj_add_event_cb(target, draw_ring_over_children, LV_EVENT_DRAW_POST, nullptr);
+    }
 
     WeakWidget alive(target);
     moving_to_ = alive;
@@ -323,6 +428,7 @@ bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root) {
     if (root == nullptr) {
         return false;
     }
+    lv_obj_update_layout(root);
     const std::vector<lv_obj_t*> list = candidates(root);
     lv_obj_t* target = nullptr;
     auto it = memory_.find(root);
@@ -496,6 +602,8 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
     if (is_text_field(focused) && (key == LV_KEY_LEFT || key == LV_KEY_RIGHT)) {
         return false; // the cursor moves
     }
+    // Positions are read below: a panel rebuilt since the last frame has none yet.
+    lv_obj_update_layout(root);
     if (lv_obj_t* next = pick(focused, candidates(root), key)) {
         focus(g, root, next);
     }
