@@ -1541,6 +1541,9 @@
           "type": "enum",
           "enum": "button_variant"
         },
+        "solid": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },
@@ -3735,6 +3738,8 @@
     "button_height_xlarge",
     "button_height_xxlarge",
     "button_padding",
+    "button_radius_size",
+    "button_style",
     "button_width_action",
     "cal_arrow_w",
     "cal_arrow_w_large",

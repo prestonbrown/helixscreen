@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" pt="Gerando visualização: %d%%"/>
   <translation tag="Bundle Uploaded" pt="Bundle Enviado"/>
   <translation tag="Busy" pt="Ocupado"/>
+  <translation tag="Button Radius" pt="Raio dos botões"/>
+  <translation tag="Button Style" pt="Estilo dos botões"/>
+  <translation tag="Button corner roundness" pt="Arredondamento dos cantos dos botões"/>
   <translation tag="Button taps and navigation sounds" pt="Sons de botões e navegação"/>
   <translation tag="Buzz Servo" pt="Movimentar brevemente o servo"/>
   <translation tag="Buzzing the motor of {}" pt="Vibrando o motor de {}"/>
@@ -2476,6 +2479,7 @@
   <translation tag="Hours" pt="Horas"/>
   <translation tag="Hours left" pt="Horas restantes"/>
   <translation tag="How Z-axis movement is displayed" pt="Como o movimento do eixo Z é exibido"/>
+  <translation tag="How action buttons are drawn" pt="Como os botões de ação são desenhados"/>
   <translation tag="How far and how fast a lane ejects" pt="Quanto e com que rapidez uma via ejeta"/>
   <translation tag="How far filament is pushed back into the box on eject" pt="Quanto o filamento é empurrado de volta para a caixa ao ejetar"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" pt="Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)"/>
@@ -3653,6 +3657,7 @@
   <translation tag="Other" pt="Outro"/>
   <translation tag="Other…" pt="Outro…"/>
   <translation tag="Outcome" pt="Resultado"/>
+  <translation tag="Outline" pt="Contorno"/>
   <translation tag="Output Device" pt="Dispositivo de Saída"/>
   <translation tag="Output Mode" pt="Modo de Saída"/>
   <translation tag="Output Pin" pt="Pino de Saída"/>
@@ -4884,6 +4889,7 @@
   <translation tag="Soft" pt="Suave"/>
   <translation tag="Soft filament is never unloaded" pt="Filamento flexível nunca é descarregado"/>
   <translation tag="Software Updates" pt="Atualizações de Software"/>
+  <translation tag="Solid" pt="Sólido"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." pt="Alguns filamentos não correspondem à intenção do fatiador."/>
   <translation tag="Some mapped slots are short on filament:" pt="Alguns slots mapeados estão com pouco filamento:"/>
   <translation tag="Some settings will take effect after restart." pt="Algumas configurações terão efeito após reiniciar."/>
@@ -5878,6 +5884,7 @@
   <translation tag="Timeout" pt="Tempo limite esgotado"/>
   <translation tag="Times" pt="Vezes"/>
   <translation tag="Timezone" pt="Fuso horário"/>
+  <translation tag="Tinted" pt="Tingido"/>
   <translation tag="Tip Forming" pt="Formação da ponta"/>
   <translation tag="Tip Forming Failed" pt="Falha ao formar a ponta"/>
   <translation tag="Tip forming" pt="Formação de ponta"/>
@@ -5904,6 +5911,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" pt="Alternar o LED do cabeçote desta ferramenta"/>
   <translation tag="Toggle toolhead LED for an extruder" pt="Alternar o LED do cabeçote para um extrusor"/>
   <translation tag="Toggle:" pt="Alternar:"/>
+  <translation tag="Tonal" pt="Tonal"/>
   <translation tag="Too high" pt="Alta demais"/>
   <translation tag="Too high: lines not sticking" pt="Alta demais: não adere"/>
   <translation tag="Too humid" pt="Muito úmido"/>

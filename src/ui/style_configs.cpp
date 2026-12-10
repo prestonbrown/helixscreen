@@ -239,24 +239,73 @@ void configure_button(lv_style_t* s, const ThemePalette& p) {
     lv_style_set_transform_pivot_y(s, LV_PCT(50));
 }
 
+namespace {
+/// A variant style: the theme's button_style look for @p accent.
+void apply_button_look(lv_style_t* s, const ThemePalette& p, lv_color_t accent,
+                       bool neutral = false) {
+    const helix::ButtonLook look = helix::button_look(p, accent, neutral);
+    lv_style_set_bg_color(s, look.fill);
+    lv_style_set_bg_opa(s, look.fill_opa);
+    if (look.text) {
+        lv_style_set_text_color(s, *look.text);
+    }
+    if (look.border) {
+        lv_style_set_border_color(s, *look.border);
+        lv_style_set_border_width(s, look.border_width);
+        lv_style_set_border_opa(s, LV_OPA_COVER);
+    }
+    if (look.fill_opa == LV_OPA_TRANSP) {
+        // A shadow under a transparent fill shows as a smear beside the border
+        lv_style_set_shadow_opa(s, LV_OPA_0);
+    }
+}
+
+/// The same variant drawn solid whatever the theme's button_style.
+void apply_solid_look(lv_style_t* s, const ThemePalette& p, lv_color_t accent) {
+    ThemePalette solid = p;
+    solid.button_style = helix::ButtonStyle::Solid;
+    apply_button_look(s, solid, accent);
+}
+} // namespace
+
 void configure_button_primary(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.primary);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.primary);
 }
 
 void configure_button_secondary(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.secondary);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.secondary, /*neutral=*/true);
 }
 
 void configure_button_tertiary(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.tertiary);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.tertiary);
 }
 
 void configure_button_danger(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.danger);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.danger);
+}
+
+void configure_button_primary_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.primary);
+}
+
+void configure_button_secondary_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.secondary);
+}
+
+void configure_button_tertiary_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.tertiary);
+}
+
+void configure_button_danger_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.danger);
+}
+
+void configure_button_success_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.success);
+}
+
+void configure_button_warning_solid(lv_style_t* s, const ThemePalette& p) {
+    apply_solid_look(s, p, p.warning);
 }
 
 void configure_button_ghost(lv_style_t* s, const ThemePalette& p) {
@@ -286,13 +335,11 @@ void configure_button_outline(lv_style_t* s, const ThemePalette& p) {
 }
 
 void configure_button_success(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.success);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.success);
 }
 
 void configure_button_warning(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.warning);
-    lv_style_set_bg_opa(s, LV_OPA_COVER);
+    apply_button_look(s, p, p.warning);
 }
 
 void configure_button_disabled(lv_style_t* s, const ThemePalette& p) {

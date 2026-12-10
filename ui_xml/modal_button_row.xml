@@ -129,14 +129,16 @@
            destructive actions (Shutdown, Cancel Print, etc.). An unsupplied
            primary_subject leaves the static text standing, as for the
            secondary.
+           solid="true": the confirming action keeps its solid fill under every
+           theme button_style.
            A caller whose primary commands the printer passes the
            primary_moves_machine prop, which installs the toolhead guard on
            this button. -->
       <ui_button name="$primary_name"
                  height="100%" style_min_width="content" style_pad_hor="#space_sm" style_pad_ver="0"
-                 variant="$primary_variant" flex_grow="1" style_radius="0" style_border_width="0" focusable="false"
-                 bind_text="$primary_subject" moves_machine="$primary_moves_machine" icon="$primary_icon"
-                 text="$primary_text" translation_tag="$primary_tag">
+                 variant="$primary_variant" solid="true" flex_grow="1" style_radius="0" style_border_width="0"
+                 focusable="false" bind_text="$primary_subject" moves_machine="$primary_moves_machine"
+                 icon="$primary_icon" text="$primary_text" translation_tag="$primary_tag">
         <event_cb trigger="clicked" callback="$primary_callback" user_data="$primary_user_data"/>
         <bind_flag_if_eq subject="$primary_hide_subject" flag="hidden" ref_value="1"/>
         <bind_state_if_eq subject="$primary_enable_subject" state="disabled" ref_value="0"/>

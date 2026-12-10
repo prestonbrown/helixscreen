@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" ja="プレビューを作成中: %d%%"/>
   <translation tag="Bundle Uploaded" ja="バンドルをアップロードしました"/>
   <translation tag="Busy" ja="ビジー状態"/>
+  <translation tag="Button Radius" ja="ボタンの角の丸み"/>
+  <translation tag="Button Style" ja="ボタンのスタイル"/>
+  <translation tag="Button corner roundness" ja="ボタンの角の丸み"/>
   <translation tag="Button taps and navigation sounds" ja="ボタンタップとナビゲーション音"/>
   <translation tag="Buzz Servo" ja="サーボを小刻みに動かす"/>
   <translation tag="Buzzing the motor of {}" ja="{}のモーターを振動中"/>
@@ -2476,6 +2479,7 @@
   <translation tag="Hours" ja="時間"/>
   <translation tag="Hours left" ja="残り時間"/>
   <translation tag="How Z-axis movement is displayed" ja="Z軸の移動表示方法"/>
+  <translation tag="How action buttons are drawn" ja="操作ボタンの表示方法"/>
   <translation tag="How far and how fast a lane ejects" ja="レーンの取り出し距離と速度"/>
   <translation tag="How far filament is pushed back into the box on eject" ja="取り出し時にフィラメントをボックスへ押し戻す距離"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
@@ -3653,6 +3657,7 @@
   <translation tag="Other" ja="その他"/>
   <translation tag="Other…" ja="その他…"/>
   <translation tag="Outcome" ja="結果"/>
+  <translation tag="Outline" ja="アウトライン"/>
   <translation tag="Output Device" ja="出力デバイス"/>
   <translation tag="Output Mode" ja="出力モード"/>
   <translation tag="Output Pin" ja="出力ピン"/>
@@ -4884,6 +4889,7 @@
   <translation tag="Soft" ja="ソフト"/>
   <translation tag="Soft filament is never unloaded" ja="ソフトフィラメントは排出されません"/>
   <translation tag="Software Updates" ja="ソフトウェア更新"/>
+  <translation tag="Solid" ja="塗りつぶし"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ja="一部のフィラメントがスライサーの意図と一致しません。"/>
   <translation tag="Some mapped slots are short on filament:" ja="一部の割り当て済みスロットのフィラメントが不足しています:"/>
   <translation tag="Some settings will take effect after restart." ja="一部の設定は再起動後に有効になります。"/>
@@ -5878,6 +5884,7 @@
   <translation tag="Timeout" ja="タイムアウト"/>
   <translation tag="Times" ja="回数"/>
   <translation tag="Timezone" ja="タイムゾーン"/>
+  <translation tag="Tinted" ja="ティント"/>
   <translation tag="Tip Forming" ja="チップ形成"/>
   <translation tag="Tip Forming Failed" ja="先端形成に失敗しました"/>
   <translation tag="Tip forming" ja="先端成形"/>
@@ -5904,6 +5911,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" ja="このツールのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle toolhead LED for an extruder" ja="エクストルーダーのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle:" ja="切り替え:"/>
+  <translation tag="Tonal" ja="トーン"/>
   <translation tag="Too high" ja="高すぎ"/>
   <translation tag="Too high: lines not sticking" ja="高すぎ: 線が定着しない"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>

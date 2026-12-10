@@ -203,6 +203,9 @@ void ThemeEditorOverlay::init_subjects() {
                                   "theme_editor_spacing_name", subjects_);
         UI_MANAGED_SUBJECT_INT(separate_cards_subject_, 0, "theme_editor_separate_cards",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(button_style_subject_, 0, "theme_editor_button_style", subjects_);
+        UI_MANAGED_SUBJECT_STRING(button_radius_name_subject_, button_radius_name_buf_, "",
+                                  "theme_editor_button_radius_name", subjects_);
         UI_MANAGED_SUBJECT_STRING(save_as_status_subject_, save_as_status_buf_, "",
                                   "theme_save_as_status", subjects_);
         UI_MANAGED_SUBJECT_INT(save_as_status_shown_subject_, 0, "theme_save_as_status_shown",
@@ -286,7 +289,14 @@ void ThemeEditorOverlay::register_callbacks() {
                  editor.handle_shadow_intensity_changed(value);
              } else if (strcmp(property, "widget_spacing") == 0) {
                  editor.handle_widget_spacing_changed(value);
+             } else if (strcmp(property, "button_radius") == 0) {
+                 editor.handle_button_radius_changed(value);
              }
+         }},
+        {"on_theme_button_style_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_button_style_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
          }},
         {"on_theme_separate_cards_changed",
          [](lv_event_t* e) {
@@ -457,6 +467,8 @@ void ThemeEditorOverlay::update_property_sliders() {
         lv_slider_set_value(spacing_slider, editing_theme_.properties.widget_spacing, LV_ANIM_OFF);
     }
 
+    sync_button_radius_slider();
+
     spdlog::debug("[{}] Property sliders updated: border_radius_size={} ({}), border_width={}, "
                   "border_opacity={}, shadow_intensity={}",
                   get_name(), editing_theme_.properties.border_radius_size,
@@ -479,6 +491,21 @@ void ThemeEditorOverlay::publish_property_values() {
     lv_subject_set_string(&spacing_name_subject_, lv_tr(widget_spacing_name(props.widget_spacing)));
     lv_subject_set_int(&separate_cards_subject_,
                        props.card_style == helix::CardStyle::Separate ? 1 : 0);
+    lv_subject_set_int(&button_style_subject_, static_cast<int>(props.button_style));
+    lv_subject_set_string(&button_radius_name_subject_, lv_tr(helix::BorderRadiusSizes::name(
+                                                            props.effective_button_radius_size())));
+}
+
+void ThemeEditorOverlay::sync_button_radius_slider() {
+    if (!overlay_root_) {
+        return;
+    }
+    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_button_radius", get_name());
+    lv_obj_t* slider = helix::ui::find_required(row, "slider", get_name());
+    if (slider) {
+        lv_slider_set_value(slider, editing_theme_.properties.effective_button_radius_size(),
+                            LV_ANIM_OFF);
+    }
 }
 
 void ThemeEditorOverlay::mark_dirty() {
@@ -563,12 +590,37 @@ void ThemeEditorOverlay::handle_separate_cards_changed(bool separate) {
     spdlog::debug("[{}] Separate cards {}", get_name(), separate ? "on" : "off");
 }
 
+void ThemeEditorOverlay::handle_button_style_changed(int index) {
+    editing_theme_.properties.button_style = static_cast<helix::ButtonStyle>(
+        std::clamp(index, 0, static_cast<int>(helix::ButtonStyle::Outline)));
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Button style changed to {}", get_name(),
+                  helix::button_style_keyword(editing_theme_.properties.button_style));
+}
+
+void ThemeEditorOverlay::handle_button_radius_changed(int value) {
+    const int clamped = std::clamp(value, 0, helix::BorderRadiusSizes::count() - 1);
+    if (clamped == editing_theme_.properties.effective_button_radius_size()) {
+        return; // the slider following the border radius, not an edit
+    }
+    editing_theme_.properties.button_radius_size = clamped;
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Button radius size changed to {} ({})", get_name(), clamped,
+                  helix::BorderRadiusSizes::name(clamped));
+}
+
 void ThemeEditorOverlay::handle_border_radius_changed(int value) {
     int clamped = std::clamp(value, 0, helix::BorderRadiusSizes::count() - 1);
     editing_theme_.properties.border_radius_size = clamped;
     mark_dirty();
     theme_manager_preview(editing_theme_);
     publish_property_values();
+    // Buttons without a radius of their own follow the corners.
+    sync_button_radius_slider();
     spdlog::debug("[{}] Border radius size changed to {} ({})", get_name(), clamped,
                   helix::BorderRadiusSizes::name(clamped));
 }

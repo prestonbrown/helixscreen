@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Создание предпросмотра: %d%%'
   Bundle Uploaded: Пакет отправлен
   Busy: 'Занят'
+  Button Radius: 'Скругление кнопок'
+  Button Style: 'Стиль кнопок'
+  Button corner roundness: 'Скругление углов кнопок'
   Button taps and navigation sounds: Звуки нажатий и навигации
   Buzz Servo: 'Дёрнуть сервопривод'
   Buzzing the motor of {}: "Двигатель жужжит: {}"
@@ -2593,6 +2596,7 @@ translations:
   Hours: Часы
   Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
+  How action buttons are drawn: 'Как отображаются кнопки действий'
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
@@ -3798,6 +3802,7 @@ translations:
   Other: Другое
   Other…: 'Другое…'
   Outcome: Результат
+  Outline: 'Контур'
   Output Device: Устройство вывода
   Output Mode: Режим вывода
   Output Pin: Выходной пин
@@ -5044,6 +5049,7 @@ translations:
   Soft: Мягкий
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
   Software Updates: Обновления ПО
+  Solid: 'Заливка'
   Some filaments don't match the slicer's intent.: Некоторые филаменты не соответствуют замыслу слайсера.
   'Some mapped slots are short on filament:': 'В некоторых сопоставленных слотах мало филамента:'
   Some settings will take effect after restart.: Некоторые настройки вступят в силу после перезапуска.
@@ -6121,6 +6127,7 @@ translations:
   Timeout: 'Время ожидания истекло'
   Times: 'Количество'
   Timezone: Часовой пояс
+  Tinted: 'Оттенок'
   Tip Forming: 'Формирование кончика'
   Tip Forming Failed: 'Не удалось сформировать кончик'
   Tip forming: 'Формирование кончика'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "Переключить LED печатающей головки этого инструмента"
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
+  Tonal: 'Тональный'
   Too high: Слишком высоко
   'Too high: lines not sticking': 'Слишком высоко: не липнет'
   Too humid: Слишком влажно

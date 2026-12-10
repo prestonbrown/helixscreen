@@ -18,6 +18,8 @@
 
 #include "lvgl/lvgl.h"
 
+#include <optional>
+
 // Include theme_loader for ModePalette and ThemeData definitions
 #include "theme_loader.h"
 
@@ -62,6 +64,14 @@ enum class StyleRole {
     ButtonOutline,
     ButtonSuccess,
     ButtonWarning,
+    /// The accent variants drawn solid whatever the theme's button_style: a
+    /// dialog's confirming action (ui_button solid="true").
+    ButtonPrimarySolid,
+    ButtonSecondarySolid,
+    ButtonTertiarySolid,
+    ButtonDangerSolid,
+    ButtonSuccessSolid,
+    ButtonWarningSolid,
     ButtonDisabled,
     ButtonPressed,
     SeverityInfo,
@@ -103,6 +113,8 @@ struct ThemePalette {
     int shadow_width = 0;
     int shadow_opa = 0;
     int shadow_offset_y = 2;
+    /// How the accent button variants are drawn (theme `button_style`).
+    helix::ButtonStyle button_style = helix::ButtonStyle::Solid;
     /// Glass appearance: the shared styles carry glass shadows and rims. Set by ThemeManager
     /// from set_glass(), never by a theme file.
     bool glass = false;
@@ -922,6 +934,31 @@ inline constexpr double kChartCurveContrastThreshold = 3.0;
 /// fill of its own and shows whichever one is behind it.
 lv_color_t field_outline_color(lv_color_t text_subtle, lv_color_t screen_bg, lv_color_t overlay_bg,
                                lv_color_t card_bg, lv_color_t elevated_bg);
+
+/// Contrast an accent-coloured label must reach on a button fill (WCAG AA body text).
+inline constexpr double kAccentTextContrastThreshold = 4.5;
+
+/// @p accent as button text on @p fill: unchanged when it already reaches
+/// kAccentTextContrastThreshold, else blended the least amount toward white
+/// (@p dark) or black (light mode) that does, else whichever pure pole reads best.
+lv_color_t readable_accent_text(lv_color_t accent, lv_color_t fill, bool dark);
+
+/// What a theme's button_style draws for one button variant. A shared variant
+/// style applies it; ui_button reads the text colour back for its labels.
+struct ButtonLook {
+    lv_color_t fill{};
+    lv_opa_t fill_opa = LV_OPA_COVER;
+    /// The label and icon colour; unset, ui_button picks one readable on the fill.
+    std::optional<lv_color_t> text;
+    /// A border the look draws; unset, the button keeps the theme's border.
+    std::optional<lv_color_t> border;
+    int border_width = 0;
+};
+
+/// The look of a button variant under @p palette's button_style. @p accent is the
+/// variant's colour (danger, primary, ...); a @p neutral variant (secondary) is
+/// drawn without it in every style but solid.
+ButtonLook button_look(const ThemePalette& palette, lv_color_t accent, bool neutral);
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA

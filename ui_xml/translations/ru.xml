@@ -772,6 +772,9 @@
   <translation tag="Building preview: %d%%" ru="Создание предпросмотра: %d%%"/>
   <translation tag="Bundle Uploaded" ru="Пакет отправлен"/>
   <translation tag="Busy" ru="Занят"/>
+  <translation tag="Button Radius" ru="Скругление кнопок"/>
+  <translation tag="Button Style" ru="Стиль кнопок"/>
+  <translation tag="Button corner roundness" ru="Скругление углов кнопок"/>
   <translation tag="Button taps and navigation sounds" ru="Звуки нажатий и навигации"/>
   <translation tag="Buzz Servo" ru="Дёрнуть сервопривод"/>
   <translation tag="Buzzing the motor of {}" ru="Двигатель жужжит: {}"/>
@@ -2524,6 +2527,7 @@
   <translation tag="Hours" ru="Часы"/>
   <translation tag="Hours left" ru="Осталось часов"/>
   <translation tag="How Z-axis movement is displayed" ru="Как отображается движение по оси Z"/>
+  <translation tag="How action buttons are drawn" ru="Как отображаются кнопки действий"/>
   <translation tag="How far and how fast a lane ejects" ru="Насколько далеко и быстро извлекает канал"/>
   <translation tag="How far filament is pushed back into the box on eject" ru="Насколько далеко филамент задвигается обратно в бокс при извлечении"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
@@ -3701,6 +3705,7 @@
   <translation tag="Other" ru="Другое"/>
   <translation tag="Other…" ru="Другое…"/>
   <translation tag="Outcome" ru="Результат"/>
+  <translation tag="Outline" ru="Контур"/>
   <translation tag="Output Device" ru="Устройство вывода"/>
   <translation tag="Output Mode" ru="Режим вывода"/>
   <translation tag="Output Pin" ru="Выходной пин"/>
@@ -4944,6 +4949,7 @@
   <translation tag="Soft" ru="Мягкий"/>
   <translation tag="Soft filament is never unloaded" ru="Мягкий филамент никогда не выгружается"/>
   <translation tag="Software Updates" ru="Обновления ПО"/>
+  <translation tag="Solid" ru="Заливка"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ru="Некоторые филаменты не соответствуют замыслу слайсера."/>
   <translation tag="Some mapped slots are short on filament:" ru="В некоторых сопоставленных слотах мало филамента:"/>
   <translation tag="Some settings will take effect after restart." ru="Некоторые настройки вступят в силу после перезапуска."/>
@@ -5944,6 +5950,7 @@
   <translation tag="Timeout" ru="Время ожидания истекло"/>
   <translation tag="Times" ru="Количество"/>
   <translation tag="Timezone" ru="Часовой пояс"/>
+  <translation tag="Tinted" ru="Оттенок"/>
   <translation tag="Tip Forming" ru="Формирование кончика"/>
   <translation tag="Tip Forming Failed" ru="Не удалось сформировать кончик"/>
   <translation tag="Tip forming" ru="Формирование кончика"/>
@@ -5970,6 +5977,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" ru="Переключить LED печатающей головки этого инструмента"/>
   <translation tag="Toggle toolhead LED for an extruder" ru="Переключить LED печатающей головки для экструдера"/>
   <translation tag="Toggle:" ru="Переключить:"/>
+  <translation tag="Tonal" ru="Тональный"/>
   <translation tag="Too high" ru="Слишком высоко"/>
   <translation tag="Too high: lines not sticking" ru="Слишком высоко: не липнет"/>
   <translation tag="Too humid" ru="Слишком влажно"/>

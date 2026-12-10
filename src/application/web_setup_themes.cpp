@@ -5,6 +5,7 @@
 
 #include "ui_theme_editor_overlay.h"
 
+#include "border_radius_sizes.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
 #include "display_settings_manager.h"
@@ -157,10 +158,11 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         }
     }
     if (!int_in("shadow_opa", 0, kMaxShadowOpa) ||
-        !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset)) {
+        !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset) ||
+        !int_in("button_radius_size", 0, BorderRadiusSizes::count() - 1)) {
         return std::nullopt;
     }
-    for (const char* key : {"handle_style", "handle_color", "card_style"}) {
+    for (const char* key : {"handle_style", "handle_color", "card_style", "button_style"}) {
         const auto v = t.find(key);
         if (v == t.end()) {
             continue;

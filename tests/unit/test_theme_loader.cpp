@@ -489,3 +489,54 @@ TEST_CASE("the shipped Bamboo theme has separate cards one spacing step up", "[t
     CHECK(helix_default.properties.widget_spacing == 0);
     CHECK(helix_default.properties.card_style == CardStyle::Fused);
 }
+
+TEST_CASE("parse_theme_json reads button_style and button_radius_size", "[theme]") {
+    auto theme = parse_with(R"(, "button_style": "tonal", "button_radius_size": 6)");
+    CHECK(theme.properties.button_style == ButtonStyle::Tonal);
+    CHECK(theme.properties.effective_button_radius_size() == 6);
+    CHECK(theme.properties.border_radius_size == 3);
+}
+
+TEST_CASE("parse_theme_json keeps solid buttons with the card radius for a theme without the keys",
+          "[theme]") {
+    auto theme = parse_with("");
+    CHECK(theme.properties.button_style == ButtonStyle::Solid);
+    CHECK_FALSE(theme.properties.button_radius_size.has_value());
+    CHECK(theme.properties.effective_button_radius_size() == 3);
+}
+
+TEST_CASE("parse_theme_json reads an unknown button_style as solid and bounds the button radius",
+          "[theme]") {
+    auto bad = parse_with(R"(, "button_style": "neon", "button_radius_size": 12)");
+    CHECK(bad.properties.button_style == ButtonStyle::Solid);
+    CHECK(bad.properties.effective_button_radius_size() == 7);
+    for (const char* word : {"tinted", "outline"}) {
+        auto theme = parse_with(std::string(R"(, "button_style": ")") + word + "\"");
+        CHECK(std::string(button_style_keyword(theme.properties.button_style)) == word);
+    }
+}
+
+TEST_CASE("theme_to_json writes button_style back and leaves an unset button radius unset",
+          "[theme]") {
+    auto theme = parse_with(R"(, "button_style": "outline")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.button_style == ButtonStyle::Outline);
+    CHECK_FALSE(again.properties.button_radius_size.has_value());
+    theme.properties.button_radius_size = 5;
+    again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.effective_button_radius_size() == 5);
+}
+
+TEST_CASE("the shipped themes carry the approved button styles", "[theme]") {
+    auto load = [](const char* name) {
+        return helix::load_theme_from_file(helix::get_default_themes_directory() + "/" + name +
+                                           ".json")
+            .properties;
+    };
+    CHECK(load("helixscreen").button_style == ButtonStyle::Tonal);
+    CHECK(load("nord").button_style == ButtonStyle::Tinted);
+    CHECK(load("hazard").button_style == ButtonStyle::Outline);
+    CHECK(load("gruvbox").button_style == ButtonStyle::Solid);
+    CHECK(load("material-design").effective_button_radius_size() == 6);
+    CHECK_FALSE(load("nord").button_radius_size.has_value());
+}

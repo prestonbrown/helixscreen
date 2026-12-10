@@ -766,6 +766,9 @@ translations:
   'Building preview: %d%%': 'Budowanie podglądu: %d%%'
   Bundle Uploaded: Pakiet wysłany
   Busy: Zajęta
+  Button Radius: 'Zaokrąglenie przycisków'
+  Button Style: 'Styl przycisków'
+  Button corner roundness: 'Zaokrąglenie rogów przycisków'
   Button taps and navigation sounds: Dźwięki dotknięć i nawigacji
   Buzz Servo: Brzęczenie serwa
   Buzzing the motor of {}: Brzęczenie silnika {}
@@ -2610,6 +2613,7 @@ translations:
   Hours: Godziny
   Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
+  How action buttons are drawn: 'Wygląd przycisków akcji'
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
@@ -3877,6 +3881,7 @@ translations:
   Other: Inny
   Other…: Inne…
   Outcome: Wynik
+  Outline: 'Kontur'
   Output Device: Urządzenie wyjściowe
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
@@ -5131,6 +5136,7 @@ translations:
   Soft: Miękki
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
   Software Updates: Aktualizacje oprogramowania
+  Solid: 'Pełny'
   Some filaments don't match the slicer's intent.: Niektóre filamenty nie zgadzają się z ustawieniami slicera.
   'Some mapped slots are short on filament:': 'Niektórym przypisanym slotom brakuje filamentu:'
   Some settings will take effect after restart.: Niektóre ustawienia zadziałają po restarcie.
@@ -6214,6 +6220,7 @@ translations:
   Timeout: Limit czasu
   Times: Czasy
   Timezone: Strefa czasowa
+  Tinted: 'Barwiony'
   Tip Forming: Formowanie końcówki
   Tip Forming Failed: Formowanie końcówki nieudane
   Tip forming: 'Formowanie końcówki'
@@ -6248,6 +6255,7 @@ translations:
   Toggle this tool's toolhead LED: Przełącz LED głowicy tego narzędzia
   Toggle toolhead LED for an extruder: Przełącz LED głowicy dla ekstrudera
   'Toggle:': 'Przełącz:'
+  Tonal: 'Tonalny'
   Too high: Za wysoko
   'Too high: lines not sticking': 'Za wysoko: linie nie trzymają'
   Too humid: Za wilgotno

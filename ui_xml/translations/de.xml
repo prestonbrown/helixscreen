@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" de="Vorschau wird erstellt: %d%%"/>
   <translation tag="Bundle Uploaded" de="Paket hochgeladen"/>
   <translation tag="Busy" de="Beschäftigt"/>
+  <translation tag="Button Radius" de="Tastenradius"/>
+  <translation tag="Button Style" de="Tastenstil"/>
+  <translation tag="Button corner roundness" de="Eckenrundung der Tasten"/>
   <translation tag="Button taps and navigation sounds" de="Tastentöne und Navigationstöne"/>
   <translation tag="Buzz Servo" de="Servo antippen"/>
   <translation tag="Buzzing the motor of {}" de="Motor von {} summt"/>
@@ -2476,6 +2479,7 @@
   <translation tag="Hours" de="Stunden"/>
   <translation tag="Hours left" de="Stunden übrig"/>
   <translation tag="How Z-axis movement is displayed" de="Wie Z-Achsen-Bewegung angezeigt wird"/>
+  <translation tag="How action buttons are drawn" de="Wie Aktionstasten dargestellt werden"/>
   <translation tag="How far and how fast a lane ejects" de="Wie weit und wie schnell eine Spur auswirft"/>
   <translation tag="How far filament is pushed back into the box on eject" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird (mm)"/>
@@ -3653,6 +3657,7 @@
   <translation tag="Other" de="Andere"/>
   <translation tag="Other…" de="Andere…"/>
   <translation tag="Outcome" de="Ergebnis"/>
+  <translation tag="Outline" de="Umriss"/>
   <translation tag="Output Device" de="Ausgabegerät"/>
   <translation tag="Output Mode" de="Ausgabemodus"/>
   <translation tag="Output Pin" de="Ausgangspin"/>
@@ -4884,6 +4889,7 @@
   <translation tag="Soft" de="Weich"/>
   <translation tag="Soft filament is never unloaded" de="Weiches Filament wird nie entladen"/>
   <translation tag="Software Updates" de="Software-Updates"/>
+  <translation tag="Solid" de="Gefüllt"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." de="Einige Filamente stimmen nicht mit der Vorgabe des Slicers überein."/>
   <translation tag="Some mapped slots are short on filament:" de="Einige zugeordnete Slots haben zu wenig Filament:"/>
   <translation tag="Some settings will take effect after restart." de="Einige Einstellungen werden nach dem Neustart wirksam."/>
@@ -5878,6 +5884,7 @@
   <translation tag="Timeout" de="Zeitüberschreitung"/>
   <translation tag="Times" de="Anzahl"/>
   <translation tag="Timezone" de="Zeitzone"/>
+  <translation tag="Tinted" de="Getönt"/>
   <translation tag="Tip Forming" de="Spitzenformung"/>
   <translation tag="Tip Forming Failed" de="Spitzenformung fehlgeschlagen"/>
   <translation tag="Tip forming" de="Spitzenformung"/>
@@ -5904,6 +5911,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" de="Werkzeugkopf-LED dieses Werkzeugs umschalten"/>
   <translation tag="Toggle toolhead LED for an extruder" de="Werkzeugkopf-LED für einen Extruder umschalten"/>
   <translation tag="Toggle:" de="Umschalten:"/>
+  <translation tag="Tonal" de="Tonal"/>
   <translation tag="Too high" de="Zu hoch"/>
   <translation tag="Too high: lines not sticking" de="Zu hoch: Linien haften nicht"/>
   <translation tag="Too humid" de="Zu feucht"/>

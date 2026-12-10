@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Vorschau wird erstellt: %d%%'
   Bundle Uploaded: Paket hochgeladen
   Busy: 'Beschäftigt'
+  Button Radius: 'Tastenradius'
+  Button Style: 'Tastenstil'
+  Button corner roundness: 'Eckenrundung der Tasten'
   Button taps and navigation sounds: Tastentöne und Navigationstöne
   Buzz Servo: 'Servo antippen'
   Buzzing the motor of {}: "Motor von {} summt"
@@ -2593,6 +2596,7 @@ translations:
   Hours: Stunden
   Hours left: 'Stunden übrig'
   How Z-axis movement is displayed: Wie Z-Achsen-Bewegung angezeigt wird
+  How action buttons are drawn: 'Wie Aktionstasten dargestellt werden'
   How far and how fast a lane ejects: "Wie weit und wie schnell eine Spur auswirft"
   How far filament is pushed back into the box on eject: "Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"
   How far filament is pushed back into the box on eject (mm): Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird (mm)
@@ -3798,6 +3802,7 @@ translations:
   Other: Andere
   Other…: 'Andere…'
   Outcome: Ergebnis
+  Outline: 'Umriss'
   Output Device: Ausgabegerät
   Output Mode: Ausgabemodus
   Output Pin: Ausgangspin
@@ -5044,6 +5049,7 @@ translations:
   Soft: Weich
   Soft filament is never unloaded: "Weiches Filament wird nie entladen"
   Software Updates: Software-Updates
+  Solid: 'Gefüllt'
   Some filaments don't match the slicer's intent.: Einige Filamente stimmen nicht mit der Vorgabe des Slicers überein.
   'Some mapped slots are short on filament:': 'Einige zugeordnete Slots haben zu wenig Filament:'
   Some settings will take effect after restart.: Einige Einstellungen werden nach dem Neustart wirksam.
@@ -6121,6 +6127,7 @@ translations:
   Timeout: 'Zeitüberschreitung'
   Times: 'Anzahl'
   Timezone: Zeitzone
+  Tinted: 'Getönt'
   Tip Forming: 'Spitzenformung'
   Tip Forming Failed: 'Spitzenformung fehlgeschlagen'
   Tip forming: 'Spitzenformung'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "Werkzeugkopf-LED dieses Werkzeugs umschalten"
   Toggle toolhead LED for an extruder: 'Werkzeugkopf-LED für einen Extruder umschalten'
   'Toggle:': 'Umschalten:'
+  Tonal: 'Tonal'
   Too high: Zu hoch
   'Too high: lines not sticking': 'Zu hoch: Linien haften nicht'
   Too humid: Zu feucht

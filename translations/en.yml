@@ -767,6 +767,9 @@ translations:
   'Building preview: %d%%': 'Building preview: %d%%'
   Bundle Uploaded: Bundle Uploaded
   Busy: Busy
+  Button Radius: Button Radius
+  Button Style: Button Style
+  Button corner roundness: Button corner roundness
   Button taps and navigation sounds: Button taps and navigation sounds
   Buzz Servo: Buzz Servo
   Buzzing the motor of {}: Buzzing the motor of {}
@@ -2582,6 +2585,7 @@ translations:
   Hours: Hours
   Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
+  How action buttons are drawn: How action buttons are drawn
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
   How far filament is pushed back into the box on eject (mm): How far filament is pushed back into the box on eject (mm)
@@ -3773,6 +3777,7 @@ translations:
   Other: Other
   Other…: Other…
   Outcome: Outcome
+  Outline: Outline
   Output Device: Output Device
   Output Mode: Output Mode
   Output Pin: Output Pin
@@ -5018,6 +5023,7 @@ translations:
   Soft: Soft
   Soft filament is never unloaded: Soft filament is never unloaded
   Software Updates: Software Updates
+  Solid: Solid
   Some filaments don't match the slicer's intent.: Some filaments don't match the slicer's intent.
   'Some mapped slots are short on filament:': 'Some mapped slots are short on filament:'
   Some settings will take effect after restart.: Some settings will take effect after restart.
@@ -6082,6 +6088,7 @@ translations:
   Timeout: Timeout
   Times: Times
   Timezone: Timezone
+  Tinted: Tinted
   Tip Forming: Tip Forming
   Tip Forming Failed: Tip Forming Failed
   Tip forming: Tip forming
@@ -6110,6 +6117,7 @@ translations:
   Toggle this tool's toolhead LED: Toggle this tool's toolhead LED
   Toggle toolhead LED for an extruder: Toggle toolhead LED for an extruder
   'Toggle:': 'Toggle:'
+  Tonal: Tonal
   Too high: Too high
   'Too high: lines not sticking': 'Too high: lines not sticking'
   Too humid: Too humid

@@ -84,6 +84,18 @@
                           value_subject="theme_editor_radius_name" value_format="%s" min_icon="minus" max_icon="plus"
                           callback="on_theme_property_changed" user_data="border_radius"/>
 
+      <setting_dropdown_row name="row_button_style"
+                            label="Button Style" icon="palette" description="How action buttons are drawn"
+                            options="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            options_tag="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            bind_selected="theme_editor_button_style" callback="on_theme_button_style_changed"/>
+
+      <setting_slider_row name="row_button_radius"
+                          label="Button Radius" icon="cube_outline" description="Button corner roundness" min="0"
+                          max="7" value="3" value_subject="theme_editor_button_radius_name" value_format="%s"
+                          min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
+                          user_data="button_radius"/>
+
       <setting_slider_row name="row_border_width"
                           label="Border Width" icon="ruler" description="Default border thickness" min="0" max="6"
                           value="1" value_subject="theme_editor_border_width" min_icon="minus" max_icon="plus"

@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'プレビューを作成中: %d%%'
   Bundle Uploaded: バンドルをアップロードしました
   Busy: 'ビジー状態'
+  Button Radius: 'ボタンの角の丸み'
+  Button Style: 'ボタンのスタイル'
+  Button corner roundness: 'ボタンの角の丸み'
   Button taps and navigation sounds: ボタンタップとナビゲーション音
   Buzz Servo: 'サーボを小刻みに動かす'
   Buzzing the motor of {}: "{}のモーターを振動中"
@@ -2593,6 +2596,7 @@ translations:
   Hours: 時間
   Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
+  How action buttons are drawn: '操作ボタンの表示方法'
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
@@ -3798,6 +3802,7 @@ translations:
   Other: その他
   Other…: 'その他…'
   Outcome: 結果
+  Outline: 'アウトライン'
   Output Device: 出力デバイス
   Output Mode: 出力モード
   Output Pin: 出力ピン
@@ -5044,6 +5049,7 @@ translations:
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
   Software Updates: ソフトウェア更新
+  Solid: '塗りつぶし'
   Some filaments don't match the slicer's intent.: 一部のフィラメントがスライサーの意図と一致しません。
   'Some mapped slots are short on filament:': '一部の割り当て済みスロットのフィラメントが不足しています:'
   Some settings will take effect after restart.: 一部の設定は再起動後に有効になります。
@@ -6121,6 +6127,7 @@ translations:
   Timeout: 'タイムアウト'
   Times: '回数'
   Timezone: タイムゾーン
+  Tinted: 'ティント'
   Tip Forming: 'チップ形成'
   Tip Forming Failed: '先端形成に失敗しました'
   Tip forming: '先端成形'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "このツールのツールヘッドLEDを切り替え"
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
+  Tonal: 'トーン'
   Too high: 高すぎ
   'Too high: lines not sticking': '高すぎ: 線が定着しない'
   Too humid: 湿度が高すぎます

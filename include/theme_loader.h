@@ -73,6 +73,19 @@ enum class CardStyle {
     Separate, // "separate"
 };
 
+/// How accent buttons (primary, danger, success, ...) are drawn. JSON key `button_style`.
+enum class ButtonStyle {
+    Solid,   // "solid": the accent fills the button
+    Tonal,   // "tonal": an elevated fill with accent-coloured text
+    Tinted,  // "tinted": a wash of the accent over the card with accent text
+    Outline, // "outline": no fill, an accent border and accent text
+};
+
+/// The `button_style` keyword for @p style, and the style a keyword names; an
+/// unknown or missing keyword is Solid.
+const char* button_style_keyword(ButtonStyle style);
+ButtonStyle button_style_from_keyword(const std::string& keyword);
+
 /// Highest `widget_spacing` step. Step 0 is the standard home grid gap; each step
 /// above it widens the gap between widgets by one `space_xs`.
 inline constexpr int kMaxWidgetSpacing = 2;
@@ -91,6 +104,14 @@ struct ThemeProperties {
     std::string handle_color = "primary"; // Slider/arc knob color token: "primary", "text", etc.
     int widget_spacing = 0;               // Home grid gap step (0 to kMaxWidgetSpacing)
     CardStyle card_style = CardStyle::Fused;
+    ButtonStyle button_style = ButtonStyle::Solid;
+    /// Button corner size index (0-7); unset, buttons follow border_radius_size.
+    std::optional<int> button_radius_size;
+
+    /// The corner size index buttons are drawn with.
+    int effective_button_radius_size() const {
+        return button_radius_size.value_or(border_radius_size);
+    }
 };
 
 /**

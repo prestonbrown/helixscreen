@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': '正在生成预览：%d%%'
   Bundle Uploaded: 捆绑包已上传
   Busy: '正忙'
+  Button Radius: '按钮圆角'
+  Button Style: '按钮样式'
+  Button corner roundness: '按钮圆角程度'
   Button taps and navigation sounds: 按钮点击和导航声音
   Buzz Servo: '轻动舵机'
   Buzzing the motor of {}: "正在振动{}的电机"
@@ -2593,6 +2596,7 @@ translations:
   Hours: 小时
   Hours left: '剩余小时'
   How Z-axis movement is displayed: Z 轴移动的显示方式
+  How action buttons are drawn: '操作按钮的显示方式'
   How far and how fast a lane ejects: "料道弹出的距离和速度"
   How far filament is pushed back into the box on eject: "弹出时耗材被推回料盒的距离"
   How far filament is pushed back into the box on eject (mm): 弹出时耗材被推回料盒的距离（mm）
@@ -3798,6 +3802,7 @@ translations:
   Other: 其他
   Other…: '其他…'
   Outcome: 结果
+  Outline: '线框'
   Output Device: 输出设备
   Output Mode: 输出模式
   Output Pin: 输出引脚
@@ -5044,6 +5049,7 @@ translations:
   Soft: 柔和
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
+  Solid: '实心'
   Some filaments don't match the slicer's intent.: 部分耗材与切片软件的意图不符。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
@@ -6121,6 +6127,7 @@ translations:
   Timeout: '超时'
   Times: '次数'
   Timezone: 时区
+  Tinted: '浅色'
   Tip Forming: '尖端成型'
   Tip Forming Failed: '料尖成型失败'
   Tip forming: '尖端成型'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "切换此工具的工具头 LED"
   Toggle toolhead LED for an extruder: '切换某个挤出机的工具头 LED'
   'Toggle:': '切换:'
+  Tonal: '色调'
   Too high: 太高
   'Too high: lines not sticking': 太高：线条不粘
   Too humid: 湿度过高

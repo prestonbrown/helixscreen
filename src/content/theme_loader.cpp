@@ -23,6 +23,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <sys/stat.h>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -215,6 +216,33 @@ static void parse_mode_palette(const nlohmann::json& palette_json, ModePalette& 
     }
 }
 
+namespace {
+constexpr std::array<std::pair<ButtonStyle, const char*>, 4> kButtonStyleKeywords = {{
+    {ButtonStyle::Solid, "solid"},
+    {ButtonStyle::Tonal, "tonal"},
+    {ButtonStyle::Tinted, "tinted"},
+    {ButtonStyle::Outline, "outline"},
+}};
+} // namespace
+
+const char* button_style_keyword(ButtonStyle style) {
+    for (const auto& [s, word] : kButtonStyleKeywords) {
+        if (s == style) {
+            return word;
+        }
+    }
+    return "solid";
+}
+
+ButtonStyle button_style_from_keyword(const std::string& keyword) {
+    for (const auto& [s, word] : kButtonStyleKeywords) {
+        if (keyword == word) {
+            return s;
+        }
+    }
+    return ButtonStyle::Solid;
+}
+
 ThemeData parse_theme_json(const std::string& json_str, const std::string& filename) {
     ThemeData theme;
     theme.filename = filename;
@@ -298,6 +326,14 @@ ThemeData parse_theme_json(const std::string& json_str, const std::string& filen
         helix::json_util::safe_string(json, "card_style", "fused") == "separate"
             ? helix::CardStyle::Separate
             : helix::CardStyle::Fused;
+    theme.properties.button_style = helix::button_style_from_keyword(
+        helix::json_util::safe_string(json, "button_style", "solid"));
+    if (json.contains("button_radius_size")) {
+        theme.properties.button_radius_size =
+            std::clamp(helix::json_util::safe_int(json, "button_radius_size",
+                                                  theme.properties.border_radius_size),
+                       0, helix::BorderRadiusSizes::count() - 1);
+    }
 
     return theme;
 }
@@ -384,6 +420,10 @@ nlohmann::json theme_to_json(const ThemeData& theme) {
     json["widget_spacing"] = theme.properties.widget_spacing;
     json["card_style"] =
         theme.properties.card_style == helix::CardStyle::Separate ? "separate" : "fused";
+    json["button_style"] = helix::button_style_keyword(theme.properties.button_style);
+    if (theme.properties.button_radius_size) {
+        json["button_radius_size"] = *theme.properties.button_radius_size;
+    }
     return json;
 }
 

@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Creazione anteprima: %d%%'
   Bundle Uploaded: Bundle caricato
   Busy: 'Occupato'
+  Button Radius: 'Raggio dei pulsanti'
+  Button Style: 'Stile dei pulsanti'
+  Button corner roundness: 'Arrotondamento degli angoli dei pulsanti'
   Button taps and navigation sounds: Suoni pulsanti e navigazione
   Buzz Servo: 'Fai vibrare il servo'
   Buzzing the motor of {}: "Vibrazione del motore di {}"
@@ -2593,6 +2596,7 @@ translations:
   Hours: Ore
   Hours left: 'Ore rimanenti'
   How Z-axis movement is displayed: Come viene visualizzato il movimento dell'asse Z
+  How action buttons are drawn: 'Come vengono disegnati i pulsanti d''azione'
   How far and how fast a lane ejects: "Quanto e quanto velocemente espelle una corsia"
   How far filament is pushed back into the box on eject: "Quanto il filamento viene spinto nella scatola all'espulsione"
   How far filament is pushed back into the box on eject (mm): Quanto il filamento viene spinto indietro nella scatola durante l'espulsione (mm)
@@ -3798,6 +3802,7 @@ translations:
   Other: Altro
   Other…: 'Altro…'
   Outcome: Esito
+  Outline: 'Contorno'
   Output Device: Dispositivo di uscita
   Output Mode: Modalità uscita
   Output Pin: Pin di uscita
@@ -5044,6 +5049,7 @@ translations:
   Soft: Morbido
   Soft filament is never unloaded: "Il filamento morbido non viene mai scaricato"
   Software Updates: Aggiornamenti software
+  Solid: 'Pieno'
   Some filaments don't match the slicer's intent.: Alcuni filamenti non corrispondono alle intenzioni dello slicer.
   'Some mapped slots are short on filament:': 'Alcuni slot assegnati hanno poco filamento:'
   Some settings will take effect after restart.: Alcune impostazioni avranno effetto dopo il riavvio.
@@ -6121,6 +6127,7 @@ translations:
   Timeout: 'Timeout'
   Times: 'Volte'
   Timezone: Fuso orario
+  Tinted: 'Colorato'
   Tip Forming: 'Formazione della punta'
   Tip Forming Failed: 'Formazione della punta non riuscita'
   Tip forming: 'Formatura della punta'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "Attiva/disattiva il LED della testina di questo utensile"
   Toggle toolhead LED for an extruder: 'Alterna il LED della testina per un estrusore'
   'Toggle:': 'Commuta:'
+  Tonal: 'Tonale'
   Too high: Troppo alto
   'Too high: lines not sticking': 'Troppo alto: non aderisce'
   Too humid: Troppo umido

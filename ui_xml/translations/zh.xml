@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" zh="正在生成预览：%d%%"/>
   <translation tag="Bundle Uploaded" zh="捆绑包已上传"/>
   <translation tag="Busy" zh="正忙"/>
+  <translation tag="Button Radius" zh="按钮圆角"/>
+  <translation tag="Button Style" zh="按钮样式"/>
+  <translation tag="Button corner roundness" zh="按钮圆角程度"/>
   <translation tag="Button taps and navigation sounds" zh="按钮点击和导航声音"/>
   <translation tag="Buzz Servo" zh="轻动舵机"/>
   <translation tag="Buzzing the motor of {}" zh="正在振动{}的电机"/>
@@ -2476,6 +2479,7 @@
   <translation tag="Hours" zh="小时"/>
   <translation tag="Hours left" zh="剩余小时"/>
   <translation tag="How Z-axis movement is displayed" zh="Z 轴移动的显示方式"/>
+  <translation tag="How action buttons are drawn" zh="操作按钮的显示方式"/>
   <translation tag="How far and how fast a lane ejects" zh="料道弹出的距离和速度"/>
   <translation tag="How far filament is pushed back into the box on eject" zh="弹出时耗材被推回料盒的距离"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="弹出时耗材被推回料盒的距离（mm）"/>
@@ -3653,6 +3657,7 @@
   <translation tag="Other" zh="其他"/>
   <translation tag="Other…" zh="其他…"/>
   <translation tag="Outcome" zh="结果"/>
+  <translation tag="Outline" zh="线框"/>
   <translation tag="Output Device" zh="输出设备"/>
   <translation tag="Output Mode" zh="输出模式"/>
   <translation tag="Output Pin" zh="输出引脚"/>
@@ -4884,6 +4889,7 @@
   <translation tag="Soft" zh="柔和"/>
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
   <translation tag="Software Updates" zh="软件更新"/>
+  <translation tag="Solid" zh="实心"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." zh="部分耗材与切片软件的意图不符。"/>
   <translation tag="Some mapped slots are short on filament:" zh="部分已映射槽位耗材不足："/>
   <translation tag="Some settings will take effect after restart." zh="某些设置将在重启后生效。"/>
@@ -5878,6 +5884,7 @@
   <translation tag="Timeout" zh="超时"/>
   <translation tag="Times" zh="次数"/>
   <translation tag="Timezone" zh="时区"/>
+  <translation tag="Tinted" zh="浅色"/>
   <translation tag="Tip Forming" zh="尖端成型"/>
   <translation tag="Tip Forming Failed" zh="料尖成型失败"/>
   <translation tag="Tip forming" zh="尖端成型"/>
@@ -5904,6 +5911,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" zh="切换此工具的工具头 LED"/>
   <translation tag="Toggle toolhead LED for an extruder" zh="切换某个挤出机的工具头 LED"/>
   <translation tag="Toggle:" zh="切换:"/>
+  <translation tag="Tonal" zh="色调"/>
   <translation tag="Too high" zh="太高"/>
   <translation tag="Too high: lines not sticking" zh="太高：线条不粘"/>
   <translation tag="Too humid" zh="湿度过高"/>

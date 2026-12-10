@@ -25,5 +25,6 @@
   "shadow_opa": 0,
   "shadow_offset_y": 2,
   "handle_style": "bar",
-  "handle_color": "text"
+  "handle_color": "text",
+  "button_style": "tonal"
 }

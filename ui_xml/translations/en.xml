@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" en="Building preview: %d%%"/>
   <translation tag="Bundle Uploaded" en="Bundle Uploaded"/>
   <translation tag="Busy" en="Busy"/>
+  <translation tag="Button Radius" en="Button Radius"/>
+  <translation tag="Button Style" en="Button Style"/>
+  <translation tag="Button corner roundness" en="Button corner roundness"/>
   <translation tag="Button taps and navigation sounds" en="Button taps and navigation sounds"/>
   <translation tag="Buzz Servo" en="Buzz Servo"/>
   <translation tag="Buzzing the motor of {}" en="Buzzing the motor of {}"/>
@@ -2476,6 +2479,7 @@
   <translation tag="Hours" en="Hours"/>
   <translation tag="Hours left" en="Hours left"/>
   <translation tag="How Z-axis movement is displayed" en="How Z-axis movement is displayed"/>
+  <translation tag="How action buttons are drawn" en="How action buttons are drawn"/>
   <translation tag="How far and how fast a lane ejects" en="How far and how fast a lane ejects"/>
   <translation tag="How far filament is pushed back into the box on eject" en="How far filament is pushed back into the box on eject"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" en="How far filament is pushed back into the box on eject (mm)"/>
@@ -3653,6 +3657,7 @@
   <translation tag="Other" en="Other"/>
   <translation tag="Other…" en="Other…"/>
   <translation tag="Outcome" en="Outcome"/>
+  <translation tag="Outline" en="Outline"/>
   <translation tag="Output Device" en="Output Device"/>
   <translation tag="Output Mode" en="Output Mode"/>
   <translation tag="Output Pin" en="Output Pin"/>
@@ -4884,6 +4889,7 @@
   <translation tag="Soft" en="Soft"/>
   <translation tag="Soft filament is never unloaded" en="Soft filament is never unloaded"/>
   <translation tag="Software Updates" en="Software Updates"/>
+  <translation tag="Solid" en="Solid"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." en="Some filaments don&apos;t match the slicer&apos;s intent."/>
   <translation tag="Some mapped slots are short on filament:" en="Some mapped slots are short on filament:"/>
   <translation tag="Some settings will take effect after restart." en="Some settings will take effect after restart."/>
@@ -5878,6 +5884,7 @@
   <translation tag="Timeout" en="Timeout"/>
   <translation tag="Times" en="Times"/>
   <translation tag="Timezone" en="Timezone"/>
+  <translation tag="Tinted" en="Tinted"/>
   <translation tag="Tip Forming" en="Tip Forming"/>
   <translation tag="Tip Forming Failed" en="Tip Forming Failed"/>
   <translation tag="Tip forming" en="Tip forming"/>
@@ -5904,6 +5911,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" en="Toggle this tool&apos;s toolhead LED"/>
   <translation tag="Toggle toolhead LED for an extruder" en="Toggle toolhead LED for an extruder"/>
   <translation tag="Toggle:" en="Toggle:"/>
+  <translation tag="Tonal" en="Tonal"/>
   <translation tag="Too high" en="Too high"/>
   <translation tag="Too high: lines not sticking" en="Too high: lines not sticking"/>
   <translation tag="Too humid" en="Too humid"/>

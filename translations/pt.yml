@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Gerando visualização: %d%%'
   Bundle Uploaded: Bundle Enviado
   Busy: 'Ocupado'
+  Button Radius: 'Raio dos botões'
+  Button Style: 'Estilo dos botões'
+  Button corner roundness: 'Arredondamento dos cantos dos botões'
   Button taps and navigation sounds: Sons de botões e navegação
   Buzz Servo: 'Movimentar brevemente o servo'
   Buzzing the motor of {}: "Vibrando o motor de {}"
@@ -2593,6 +2596,7 @@ translations:
   Hours: Horas
   Hours left: 'Horas restantes'
   How Z-axis movement is displayed: Como o movimento do eixo Z é exibido
+  How action buttons are drawn: 'Como os botões de ação são desenhados'
   How far and how fast a lane ejects: "Quanto e com que rapidez uma via ejeta"
   How far filament is pushed back into the box on eject: "Quanto o filamento é empurrado de volta para a caixa ao ejetar"
   How far filament is pushed back into the box on eject (mm): Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)
@@ -3798,6 +3802,7 @@ translations:
   Other: Outro
   Other…: 'Outro…'
   Outcome: Resultado
+  Outline: 'Contorno'
   Output Device: Dispositivo de Saída
   Output Mode: Modo de Saída
   Output Pin: Pino de Saída
@@ -5044,6 +5049,7 @@ translations:
   Soft: Suave
   Soft filament is never unloaded: "Filamento flexível nunca é descarregado"
   Software Updates: Atualizações de Software
+  Solid: 'Sólido'
   Some filaments don't match the slicer's intent.: Alguns filamentos não correspondem à intenção do fatiador.
   'Some mapped slots are short on filament:': 'Alguns slots mapeados estão com pouco filamento:'
   Some settings will take effect after restart.: Algumas configurações terão efeito após reiniciar.
@@ -6121,6 +6127,7 @@ translations:
   Timeout: 'Tempo limite esgotado'
   Times: 'Vezes'
   Timezone: Fuso horário
+  Tinted: 'Tingido'
   Tip Forming: 'Formação da ponta'
   Tip Forming Failed: 'Falha ao formar a ponta'
   Tip forming: 'Formação de ponta'
@@ -6149,6 +6156,7 @@ translations:
   Toggle this tool's toolhead LED: "Alternar o LED do cabeçote desta ferramenta"
   Toggle toolhead LED for an extruder: 'Alternar o LED do cabeçote para um extrusor'
   'Toggle:': 'Alternar:'
+  Tonal: 'Tonal'
   Too high: Alta demais
   'Too high: lines not sticking': 'Alta demais: não adere'
   Too humid: Muito úmido

@@ -111,6 +111,8 @@ TEST_CASE_METHOD(WebThemesFixture,
     theme["name"] = "My Shop!";
     theme["dark"]["primary"] = "#123456";
     theme["not_a_theme_key"] = 7;
+    theme["button_style"] = "tinted";
+    theme["button_radius_size"] = 6;
     int status = 0;
     const json j = call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
     REQUIRE(status == 200);
@@ -122,6 +124,8 @@ TEST_CASE_METHOD(WebThemesFixture,
     const json file = json::parse(*saved, nullptr, false);
     CHECK(file["dark"]["primary"] == "#123456");
     CHECK_FALSE(file.contains("not_a_theme_key"));
+    CHECK(file["button_style"] == "tinted");
+    CHECK(file["button_radius_size"] == 6);
 
     call(SetupRoute::RevertTheme, "", status);
     CHECK(status == 200);
@@ -165,6 +169,10 @@ TEST_CASE_METHOD(WebThemesFixture, "web themes: a theme outside the editor's rul
     json too_wide = base_theme();
     too_wide["border_width"] = 99;
     CHECK(refused({{"theme", too_wide}}));
+
+    json round_buttons = base_theme();
+    round_buttons["button_radius_size"] = 9;
+    CHECK(refused({{"theme", round_buttons}}));
 
     CHECK(refused({{"filename", "../settings"}, {"theme", base_theme()}}));
     CHECK(std::filesystem::is_empty(dir + "/themes"));
