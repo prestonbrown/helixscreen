@@ -85,6 +85,11 @@ class PrintEtaEstimator {
     double smooth(double raw_remaining, int duration_s, double fraction);
     static int whole_seconds(double seconds);
 
+    /// Some firmware advances print_duration during preparation. Only subtract
+    /// preparation actually observed here, never guess on a mid-print reconnect.
+    int preparation_duration_s_ = 0;
+    double preparation_progress_pct_ = 0.0;
+
     double smoothed_remaining_ = 0.0;
     bool has_smoothed_ = false;
     int last_duration_s_ = 0; ///< print_duration of the previous sample

@@ -390,3 +390,46 @@ TEST_CASE_METHOD(HelixTestFixture,
     state.update_from_status(tick);
     CHECK(lv_subject_get_int(time_left) == 600);
 }
+
+TEST_CASE("ETA: observed preparation is not extrapolated as printing", "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    auto prep = job(0, 600, 1000);
+    prep.preprint_remaining_s = 30;
+    REQUIRE(est.remaining_seconds(prep) == 1030);
+    // Ten minutes of preparation, then 500 seconds printing half the job.
+    CHECK(est.remaining_seconds(job(50, 1100, 1000)) == 500);
+}
+
+TEST_CASE("ETA: a backend that resets its clock after preparation is not subtracted twice",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    auto prep = job(0, 600, 1000);
+    prep.preprint_remaining_s = 30;
+    (void)est.remaining_seconds(prep);
+    CHECK(est.remaining_seconds(job(50, 500, 1000)) == 500);
+}
+
+TEST_CASE("ETA: reconnecting mid-print does not guess a preparation offset",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    CHECK(est.remaining_seconds(job(50, 1100, 1000)) == 1100);
+}
+
+TEST_CASE("ETA: preparation offset is forgotten for the next print", "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    auto prep = job(0, 600, 1000);
+    prep.preprint_remaining_s = 30;
+    (void)est.remaining_seconds(prep);
+    est.reset();
+    CHECK(est.remaining_seconds(job(50, 500, 1000)) == 500);
+}
+
+TEST_CASE("ETA: object exclusion scales observed printing rather than preparation",
+          "[print][eta][prep_clock]") {
+    PrintEtaEstimator est;
+    auto prep = job(0, 600, 1000);
+    prep.preprint_remaining_s = 30;
+    (void)est.remaining_seconds(prep);
+    REQUIRE(est.remaining_seconds(job(50, 1100, 1000)) == 500);
+    CHECK(est.remaining_seconds(excluded(job(50, 1100, 1000), 0.5)) == 250);
+}
