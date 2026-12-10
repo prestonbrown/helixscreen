@@ -876,6 +876,24 @@ class UpdateChecker {
     static int extract_zip_member(const std::string& zip_path, const std::string& extract_dir,
                                   const std::string& member, const helix::ChildEnvironment& env);
 
+    /**
+     * @brief Run a program with no shell, starting from @p env
+     *
+     * Stdout goes to /dev/null, and so does stderr unless it is captured.
+     * A bare program name is looked up on @p env's PATH (a default one when it
+     * has none), never in the working directory; one not found there is not
+     * run at all.
+     *
+     * Public and static so it can be unit-tested directly.
+     *
+     * @param args Argument list; args[0] is the program (a path, or a name on PATH)
+     * @param capture_stderr Pipe the child's stderr and log it when the command fails
+     * @return The child's exit code, 127 when the program could not be run, or
+     *         -1 when fork() or waitpid() failed or the child died on a signal
+     */
+    static int safe_exec(const std::vector<std::string>& args, const helix::ChildEnvironment& env,
+                         bool capture_stderr = false);
+
   private:
     // Test-only seam (tests/test_helpers/update_checker_test_access.h). Seeds
     // cached_info_ + status_ so has_update_available() answers true without a

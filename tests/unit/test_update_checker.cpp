@@ -2494,6 +2494,30 @@ TEST_CASE("The installer is told the platform of the build that runs it",
     remove_dir(tmp);
 }
 
+TEST_CASE("A program not on PATH is not run, even with one of that name in the working directory",
+          "[update_checker][installer]") {
+    namespace fs = std::filesystem;
+    auto tmp = make_temp_dir("helix_exec_cwd");
+    REQUIRE(!tmp.empty());
+    const std::string ran = tmp + "/ran";
+    // A shell redirect, not touch: the child's PATH names no directory with tools.
+    create_file(tmp + "/helix-cwd-only-tool", "#!/bin/sh\n: > '" + ran + "'\nexit 0\n", true);
+    const std::string empty_dir = tmp + "/empty";
+    mkdir(empty_dir.c_str(), 0755);
+
+    auto env = helix::ChildEnvironment::snapshot();
+    env.set("PATH", empty_dir);
+    const fs::path cwd = fs::current_path();
+    REQUIRE(chdir(tmp.c_str()) == 0);
+    const int rc = UpdateChecker::safe_exec({"helix-cwd-only-tool"}, env);
+    REQUIRE(chdir(cwd.c_str()) == 0);
+
+    CHECK(rc == 127);
+    CHECK(access(ran.c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
 TEST_CASE("An install's children get the environment the main thread planned it with",
           "[update_checker][installer][do_install]") {
     auto tmp = make_temp_dir("helix_install_env_snapshot");
