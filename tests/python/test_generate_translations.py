@@ -361,6 +361,63 @@ class TestFileOperations:
         assert "<translations" in content
 
 
+class TestAtomicWrites:
+    """Generated files are replaced whole: a reader never sees a partial file."""
+
+    @staticmethod
+    def _writers(tmp_path):
+        from generate_translations import write_per_locale_xml, write_xml_file
+
+        tr = {"en": {"Test": "NEW"}}
+        return [
+            (tmp_path / "translations.xml", lambda: write_xml_file(tr, tmp_path / "translations.xml")),
+            (tmp_path / "en.xml", lambda: write_per_locale_xml(tr, tmp_path)),
+        ]
+
+    def test_target_is_whole_old_content_until_the_swap(self, tmp_path, monkeypatch):
+        import os
+
+        for target, write in self._writers(tmp_path):
+            target.write_text("OLD")
+            seen = {}
+            real_replace = os.replace
+
+            def spy(src, dst, seen=seen, target=target):
+                seen["target"] = target.read_text()
+                seen["src_complete"] = "NEW" in open(src, encoding="utf-8").read()
+                real_replace(src, dst)
+
+            monkeypatch.setattr(os, "replace", spy)
+            write()
+            monkeypatch.undo()
+
+            assert seen["target"] == "OLD"
+            assert seen["src_complete"]
+            assert "NEW" in target.read_text()
+
+    def test_failed_swap_keeps_old_file_and_leaves_no_temp(self, tmp_path, monkeypatch):
+        import os
+
+        for target, write in self._writers(tmp_path):
+            target.write_text("OLD")
+
+            def boom(src, dst):
+                raise OSError("swap failed")
+
+            monkeypatch.setattr(os, "replace", boom)
+            with pytest.raises(OSError):
+                write()
+            monkeypatch.undo()
+
+            assert target.read_text() == "OLD"
+            assert {p.name for p in tmp_path.iterdir()} <= {"translations.xml", "en.xml"}
+
+    def test_success_leaves_only_the_output(self, tmp_path):
+        for target, write in self._writers(tmp_path):
+            write()
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["en.xml", "translations.xml"]
+
+
 # =============================================================================
 # Test: Integration / End-to-End
 # =============================================================================

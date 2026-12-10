@@ -11,6 +11,8 @@ Usage:
 """
 
 import argparse
+import os
+import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -307,6 +309,26 @@ def load_translations_from_directory(path: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
+def write_atomic(path: Path, content: str) -> None:
+    """Write `content` to `path` so a concurrent reader sees the old file or the
+    new one, never a partial file. The temp file sits in the target's directory
+    so os.replace stays on one filesystem; the target always gets a fresh mtime,
+    which the Makefile's translations rule depends on."""
+    path = Path(path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def write_xml_file(translations: dict[str, dict[str, str]], output_path: Path) -> None:
     """
     Write translations to an XML file.
@@ -319,7 +341,7 @@ def write_xml_file(translations: dict[str, dict[str, str]], output_path: Path) -
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     xml_content = generate_lvgl_xml(translations)
-    output_path.write_text(xml_content, encoding="utf-8")
+    write_atomic(output_path, xml_content)
 
 
 def write_per_locale_xml(
@@ -348,7 +370,7 @@ def write_per_locale_xml(
     for locale in sorted(translations.keys()):
         single = {locale: translations[locale]}
         path = output_dir / f"{locale}.xml"
-        path.write_text(generate_lvgl_xml(single), encoding="utf-8")
+        write_atomic(path, generate_lvgl_xml(single))
         written.append(path)
     return written
 
