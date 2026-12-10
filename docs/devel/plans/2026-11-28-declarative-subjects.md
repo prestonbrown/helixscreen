@@ -43,7 +43,7 @@ committed.
 | Other C++ registration paths (`INIT_SUBJECT_*`, bare `register_subject_in_current_scope`, `lv_xml_register_subject`) | ~550 more mentions (PrinterState-style state objects, plugins, globals) |
 | `ui_xml/` files with a `<subjects>` block | 13 of 627 |
 | `<subject_expr>` declarations | 14 |
-| plain `<subject>` declarations | 6, of which **4 are dead** (`hidden_ssid`, `hidden_password`, `hidden_error`, `hidden_show_password` in `hidden_network_modal.xml` are bound nowhere) |
+| plain `<subject>` declarations | 6 (4 more, in `hidden_network_modal.xml`, were bound nowhere and are deleted) |
 | `<subject_*_event>` uses in `ui_xml/` | **0** |
 
 By call site, the per-panel split (calibration 416, filament 304, print 195, panel widgets 190,
