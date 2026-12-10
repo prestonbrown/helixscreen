@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
 #include "ui_event_safety.h"
 #include "ui_nav_manager.h"
@@ -39,12 +40,21 @@ lv_obj_t* NavigationManager::navbar_target_at(lv_obj_t* navbar, const lv_point_t
     return nullptr;
 }
 
+void NavigationManager::register_navbar_callback() {
+    lv_xml_register_event_cb(nullptr, "on_nav_clicked", nav_button_clicked_cb);
+}
+
 void NavigationManager::nav_button_clicked_cb(lv_event_t* event) {
     LVGL_SAFE_EVENT_CB_BEGIN("nav_button_clicked_cb");
 
     auto& mgr = NavigationManager::instance();
     lv_event_code_t code = lv_event_get_code(event);
-    int panel_id = (int)(uintptr_t)lv_event_get_user_data(event);
+    const std::optional<int> bound = helix::ui::event_user_int(event);
+    if (!bound || *bound < 0 || *bound >= kUiPanelCount) {
+        spdlog::warn("[NavigationManager] nav click without a valid panel id");
+        return;
+    }
+    const int panel_id = *bound;
 
     spdlog::trace("[NavigationManager] nav_button_clicked_cb fired: code={}, panel_id={}, "
                   "active_panel={}",
@@ -85,9 +95,6 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
             spdlog::trace("[NavigationManager] Nav button {} not found (may be intentional)", i);
             continue;
         }
-
-        // DECLARATIVE_OK: one callback serves every navbar button, told apart by its index
-        lv_obj_add_event_cb(btn, nav_button_clicked_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
 
         // Remove focus ring — nav buttons use icon color swap for active state
         lv_obj_set_click_focusable(btn, false);

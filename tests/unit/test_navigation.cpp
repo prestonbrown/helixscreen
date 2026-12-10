@@ -14,6 +14,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
@@ -522,6 +523,45 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
         lv_subject_set_int(&get_home_edit_page_deletable_subject(), r.deletable);
         CHECK(is_visible("nav_btn_edit_delete_page") == r.shown);
     }
+}
+
+// Each nav button, as the XML binds it, switches to its own panel.
+TEST_CASE_METHOD(NavbarIconTestFixture, "Navbar: tapping a nav button switches to its panel",
+                 "[navbar][ui_integration]") {
+    REQUIRE(navbar_ != nullptr);
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(test_screen());
+    }
+    auto& nav = NavigationManager::instance();
+    nav.set_panels(panels.data());
+    set_nav_buttons_enabled(true);
+    // Controls and Filament need a connected printer with Klipper ready.
+    lv_subject_t* conn = state().network_state().get_printer_connection_state_subject();
+    lv_subject_t* klippy = state().network_state().get_klippy_state_subject();
+    const int old_conn = lv_subject_get_int(conn);
+    const int old_klippy = lv_subject_get_int(klippy);
+    lv_subject_set_int(conn, 2);
+    lv_subject_set_int(klippy, 0);
+    nav.set_active(PanelId::Home);
+
+    struct Tap {
+        const char* button;
+        PanelId panel;
+    };
+    for (const Tap& tap :
+         {Tap{"nav_btn_settings", PanelId::Settings}, Tap{"nav_btn_filament", PanelId::Filament},
+          Tap{"nav_btn_advanced", PanelId::Advanced}, Tap{"nav_btn_controls", PanelId::Controls},
+          Tap{"nav_btn_home", PanelId::Home}}) {
+        CAPTURE(tap.button);
+        lv_obj_t* button = lv_obj_find_by_name(navbar_, tap.button);
+        REQUIRE(button != nullptr);
+        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(nav.get_active() == tap.panel);
+    }
+    lv_subject_set_int(conn, old_conn);
+    lv_subject_set_int(klippy, old_klippy);
 }
 
 // The edit buttons need the bar's room at 480x272, so the nav buttons, which
