@@ -9,7 +9,8 @@
 
 namespace helix::dryer_model {
 
-/// Registers `home_dryer_available` and `home_dryer_version` and starts watching the
+/// Registers `home_dryer_available`, `home_dryer_version` and `home_dryer_rh_x10` (the
+/// highest box humidity in tenths of a percent, -1 with no reading) and starts watching the
 /// three drying sources: the box dryers (per-unit environment subjects and
 /// `ams_units_dryer_version`, and the standalone-dryer registry's version), the chamber heater's
 /// cycle and drying on the heated bed. Called from the dryer widget's subject hook, so the gate
