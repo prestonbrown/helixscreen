@@ -424,6 +424,9 @@ On the XML side, every part of a tile binds its face with
 (`include/ui_tile_rung.h`). The ladders there are the one table TileSizing measures in
 and the binding draws in, and each rung names a TOKEN (`#icon_font_*`, `font_*`), never a
 literal face, because a literal face a platform did not link renders tofu.
+A part that stands where a glyph would (the ams tile's spool view) binds
+`ladder="glyph_height"`: the glyph box's height at the icon rung, width left alone. A
+caption under a tile's content is `<home_tile_caption>`, the one `home_action_tile` draws.
 The icon's top rung, xxl, is a size rather than a token (`#tile_icon_xxl_size`, twice the
 tier's xl): it draws in the largest MDI face the build links at or below that size and scales
 it up to reach it, at most 2x (`ui::TileFace`), so a tile grows past a cell and a half on every
