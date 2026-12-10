@@ -46,6 +46,12 @@ EGL_APP_CXXFLAGS := $(CXXFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 EGL_LVGL_CFLAGS := $(SUBMODULE_CFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 EGL_LVGL_CXXFLAGS := $(SUBMODULE_CXXFLAGS) -fpermissive $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 
+# The EGL objects rebuild when the flags they compile with change, a new rename
+# included; the base build's $(FLAGS_STAMP) does not carry these.
+EGL_FLAGS_STAMP := $(EGL_VARIANT_DIR)/.egl-build-flags
+EGL_FLAGS_STAMP_TEXT := $(CC) $(CXX) $(EGL_APP_CXXFLAGS) $(EGL_LVGL_CFLAGS) $(EGL_LVGL_CXXFLAGS)
+$(eval $(call write_flags_stamp,$(EGL_FLAGS_STAMP),EGL_FLAGS_STAMP_TEXT))
+
 # LVGL driver objects that change with the config
 # The DRM drivers decide which of the two back ends compiles at all, and the
 # OpenGL ES drivers compile to nothing without it. The shader asset is held out
@@ -68,7 +74,7 @@ EGL_LVGL_LINKED_OBJS := $(EGL_LVGL_SHADER_OBJ) $(filter-out \
     $(EGL_LVGL_VARIANT_DIR)/src/drivers/display/drm/lv_linux_drm_common.o, \
     $(EGL_LVGL_VARIANT_OBJS))
 
-$(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[CC/egl]$(RESET) $<"
 	$(Q)$(CC) $(EGL_LVGL_CFLAGS) $(DEPFLAGS) $(INCLUDES) $(LV_CONF) -c $< -o $@
@@ -78,7 +84,7 @@ $(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_ST
 # must land at DIFFERENT object paths: the base build already wrote a C object
 # for this source, and linking that one into the EGL binary produces a binary
 # with no shaders and no error. An explicit rule beats the pattern above.
-$(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[CXX/egl]$(RESET) $< (raw string literals)"
 	$(Q)$(CXX) $(EGL_LVGL_CXXFLAGS) $(INCLUDES) $(LV_CONF) -c $< -o $@
@@ -90,7 +96,7 @@ $(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_
 
 EGL_APP_VARIANT_OBJS := $(EGL_VARIANT_DIR)/display_backend_drm.o
 
-$(EGL_VARIANT_DIR)/display_backend_drm.o: src/platform/display/display_backend_drm.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) | $(EGL_VARIANT_DIR) $(PATCH_MARKER_STAMP)
+$(EGL_VARIANT_DIR)/display_backend_drm.o: src/platform/display/display_backend_drm.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(EGL_VARIANT_DIR) $(PATCH_MARKER_STAMP)
 	$(ECHO) "$(CYAN)[CXX/egl]$(RESET) $<"
 	$(Q)$(CXX) $(EGL_APP_CXXFLAGS) $(DEPFLAGS) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CONF) -c $< -o $@
 
