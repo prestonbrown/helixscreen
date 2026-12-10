@@ -41,9 +41,10 @@ EXIT_RELINK_CURRENT=0
 EXIT_RELINK_DONE=3
 EXIT_RELINK_NOT_OURS=4
 
-# Exit code for --auto when Moonraker's components directory is read-only and
-# this host offers no writable layer over it (HelixPluginInstaller reads it).
-# Every other failed install exits 1.
+# Exit code for --auto when Moonraker's components directory is on a read-only
+# filesystem and this host offers no writable layer over it
+# (HelixPluginInstaller reads it). Every other failed install exits 1,
+# a components directory that is only unwritable to this user included.
 EXIT_INSTALL_READ_ONLY=5
 
 # COSMOS (OpenCentauri) ships Moonraker on a read-only squashfs. The plugin
@@ -252,6 +253,27 @@ can_link_in() {
     rm -f "$probe"
 }
 
+# Print the mount point and options of the filesystem holding path @1, the
+# /proc/mounts entry with the longest mount point above it, as "point opts".
+# Prints nothing when the mount table cannot be read.
+mount_holding() {
+    awk -v p="$1" '
+        {
+            t = $2
+            if (t == "/" || p == t || index(p, t "/") == 1)
+                if (length(t) > best) { best = length(t); found = t " " $4 }
+        }
+        END { if (best) print found }' "${HELIX_PROC_ROOT:-/proc}/mounts" 2>/dev/null
+}
+
+# Whether path @1 lies on a filesystem mounted read-only.
+on_read_only_fs() {
+    case ",$(mount_holding "$1" | awk '{ print $2 }')," in
+        *,ro,*) return 0 ;;
+    esac
+    return 1
+}
+
 # Whether this host is COSMOS, the only firmware given an overlay over a
 # read-only components directory.
 host_is_cosmos() {
@@ -279,6 +301,10 @@ components_overlay_line() {
 mount_components_overlay() {
     host_is_cosmos || return 1
     grep -qw overlay "${HELIX_PROC_ROOT:-/proc}/filesystems" 2>/dev/null || return 1
+    # The layer has to outlive a reboot: on a mounted partition, never the root.
+    case "$(mount_holding "$COMPONENTS_OVERLAY_DIR")" in
+        "" | "/ "*) return 1 ;;
+    esac
     _mco_line=$(components_overlay_line "$1")
     if ! grep -qxF "$_mco_line" "$FSTAB" 2>/dev/null; then
         [ -w "$FSTAB" ] || return 1
@@ -286,7 +312,9 @@ mount_components_overlay() {
     mkdir -p "$COMPONENTS_OVERLAY_DIR/upper" "$COMPONENTS_OVERLAY_DIR/work" || return 1
     mount -t overlay overlay -o "$(components_overlay_opts "$1")" "$1" || return 1
     if ! grep -qxF "$_mco_line" "$FSTAB"; then
-        printf '%s\n%s\n' "$COMPONENTS_OVERLAY_MARKER" "$_mco_line" >> "$FSTAB" ||
+        # A last line with no newline would swallow the marker.
+        { if [ -s "$FSTAB" ] && [ -n "$(tail -c 1 "$FSTAB")" ]; then printf '\n'; fi
+            printf '%s\n%s\n' "$COMPONENTS_OVERLAY_MARKER" "$_mco_line"; } >> "$FSTAB" ||
             { umount "$1"; return 1; }
     fi
     info "Mounted a writable overlay on $1 (layer in $COMPONENTS_OVERLAY_DIR, listed in $FSTAB)"
@@ -319,7 +347,11 @@ remove_components_overlay() {
             _rco_status=1
         fi
     fi
-    if grep -qF " $1 overlay " "${HELIX_PROC_ROOT:-/proc}/mounts" 2>/dev/null; then
+    # Only our overlay, the one whose layer is COMPONENTS_OVERLAY_DIR: one the
+    # firmware put there stays.
+    if awk -v d="$1" -v up="upperdir=$COMPONENTS_OVERLAY_DIR/upper" '
+        $2 == d && $3 == "overlay" && index("," $4 ",", "," up ",") { found = 1 }
+        END { exit !found }' "${HELIX_PROC_ROOT:-/proc}/mounts" 2>/dev/null; then
         if umount "$1" 2>/dev/null; then
             info "Unmounted the overlay on $1"
             rm -rf "$COMPONENTS_OVERLAY_DIR"
@@ -341,13 +373,15 @@ remove_components_overlay() {
 # component (@2, default the plugin) from its root, and it can read what the
 # link names. Sets link_to to the component's path as Moonraker names it, which
 # differs from ours when Moonraker runs in a chroot. Stops through error() when
-# one fails, with EXIT_INSTALL_READ_ONLY when no link can be made.
+# one fails, with EXIT_INSTALL_READ_ONLY when no link can be made on a
+# read-only filesystem.
 check_plugin_link() {
     _cpl_file="${2:-$PLUGIN_FILE}"
     if ! can_link_in "$1" "$_cpl_file"; then
         if ! mount_components_overlay "$1" || ! can_link_in "$1" "$_cpl_file"; then
-            error "Cannot write to components directory: $1
-Moonraker's components are read-only on this printer and it has no writable place for plugins, so the HelixPrint plugin cannot be installed here." "$EXIT_INSTALL_READ_ONLY"
+            on_read_only_fs "$1" && error "Cannot write to components directory: $1
+It is on a read-only filesystem and this printer has no writable place for Moonraker plugins, so the HelixPrint plugin cannot be installed here." "$EXIT_INSTALL_READ_ONLY"
+            error "Cannot write to components directory: $1"
         fi
     fi
     # shellcheck disable=SC2034  # read by the caller that makes the link
