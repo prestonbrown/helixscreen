@@ -35,12 +35,11 @@ namespace helix::settings {
 
 namespace {
 
-/// Explicit UI scale steps offered below Automatic, in dropdown order. 100% is
-/// a real choice rather than a synonym for Automatic: it pins a high-DPI panel
-/// back to authored sizing. The top of the range is
-/// DisplayMetrics::kMaxScaleSettingPercent, so the dropdown cannot ask for a
-/// scale the curve itself would refuse.
-constexpr int kUiScalePercents[] = {100, 125, 150, 175, 200};
+/// Explicit UI scale steps, percentages of the device's normal size (the layout
+/// factor), in dropdown order after Automatic. A device offers only the steps
+/// whose effective scale lies in [1, kMaxScale] (offered_ui_scale_percents()), so
+/// a printer sees 100-200% and a factor-2 Android TV 50-100%.
+constexpr int kUiScalePercents[] = {50, 75, 100, 125, 150, 175, 200};
 static_assert(kUiScalePercents[0] == helix::DisplayMetrics::kMinScaleSettingPercent);
 static_assert(kUiScalePercents[std::size(kUiScalePercents) - 1] ==
               helix::DisplayMetrics::kMaxScaleSettingPercent);
@@ -64,7 +63,8 @@ lv_obj_t* screensaver_rows_root(lv_obj_t* obj) {
 }
 
 int display_auto_percent() {
-    return static_cast<int>(std::lround(helix::DisplayMetrics::auto_scale() * 100.0));
+    return auto_ui_scale_percent(helix::DisplayMetrics::auto_scale(),
+                                 helix::DisplayMetrics::layout_factor());
 }
 
 } // namespace
@@ -240,13 +240,31 @@ void select_sleep_row(lv_obj_t* root) {
     }
 }
 
-std::vector<int> fitting_ui_scale_percents(int width, int height) {
-    const int long_side = std::max(width, height);
-    const int short_side = std::min(width, height);
+int auto_ui_scale_percent(double auto_scale, double layout_factor) {
+    const double factor = layout_factor > 1.0 ? layout_factor : 1.0;
+    return static_cast<int>(std::lround(auto_scale / factor * 100.0));
+}
+
+std::vector<int> offered_ui_scale_percents(double layout_factor) {
     std::vector<int> out;
     for (int percent : kUiScalePercents) {
-        if (long_side * 100 >= UI_SCREEN_MICRO_W * percent &&
-            short_side * 100 >= UI_SCREEN_MICRO_H * percent) {
+        const double scale = helix::DisplayMetrics::setting_scale(percent, layout_factor);
+        if (scale >= 1.0 - 1e-9 && scale <= helix::DisplayMetrics::kMaxScale + 1e-9) {
+            out.push_back(percent);
+        }
+    }
+    return out;
+}
+
+std::vector<int> fitting_ui_scale_percents(int width, int height, double layout_factor) {
+    const double long_side = std::max(width, height);
+    const double short_side = std::min(width, height);
+    std::vector<int> out;
+    for (int percent : offered_ui_scale_percents(layout_factor)) {
+        // The layout this step leaves, in layout pixels, must still hold the smallest one.
+        const double scale = helix::DisplayMetrics::setting_scale(percent, layout_factor);
+        if (long_side >= UI_SCREEN_MICRO_W * scale - 1e-6 &&
+            short_side >= UI_SCREEN_MICRO_H * scale - 1e-6) {
             out.push_back(percent);
         }
     }
@@ -263,15 +281,16 @@ bool fitting_ui_scale_has_choice() {
 }
 
 std::vector<int> ui_scale_percents(UiScaleOffer offer) {
+    const double factor = helix::DisplayMetrics::layout_factor();
     if (offer == UiScaleOffer::All) {
-        return {std::begin(kUiScalePercents), std::end(kUiScalePercents)};
+        return offered_ui_scale_percents(factor);
     }
     lv_display_t* display = lv_display_get_default();
     if (!display) {
         return {};
     }
     return fitting_ui_scale_percents(lv_display_get_horizontal_resolution(display),
-                                     lv_display_get_vertical_resolution(display));
+                                     lv_display_get_vertical_resolution(display), factor);
 }
 
 void populate_ui_scale_row(lv_obj_t* root, UiScaleOffer offer) {

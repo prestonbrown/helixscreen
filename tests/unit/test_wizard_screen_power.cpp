@@ -59,6 +59,24 @@ TEST_CASE("UI scale: a size is offered only where the smallest layout still fits
     CHECK(fitting_ui_scale_percents(600, 340) == std::vector<int>{100, 125});
 }
 
+TEST_CASE("UI scale: steps are percentages of the device's normal size",
+          "[wizard][screen_power][display_settings]") {
+    using helix::settings::offered_ui_scale_percents;
+    // Automatic reads relative to the factor too.
+    CHECK(helix::settings::auto_ui_scale_percent(2.0, 2.0) == 100);
+    CHECK(helix::settings::auto_ui_scale_percent(1.5, 1.0) == 150);
+    // A printer offers 100-200%; a factor-2 Android device only what keeps it in [1, 2].
+    CHECK(offered_ui_scale_percents(1.0) == std::vector<int>{100, 125, 150, 175, 200});
+    CHECK(offered_ui_scale_percents(2.0) == std::vector<int>{50, 75, 100});
+    CHECK(offered_ui_scale_percents(1.5) == std::vector<int>{75, 100, 125});
+    // Fit is judged in layout pixels: a 1080p TV at factor 2 lays 100% out as 960x540.
+    CHECK(fitting_ui_scale_percents(1920, 1080, 2.0) == std::vector<int>{50, 75, 100});
+    // 1280x720 at factor 2: 100% leaves 640x360, which still holds 480x272.
+    CHECK(fitting_ui_scale_percents(1280, 720, 2.0) == std::vector<int>{50, 75, 100});
+    // 960x540 at factor 2: 100% leaves 480x270, too short for the smallest layout.
+    CHECK(fitting_ui_scale_percents(960, 540, 2.0) == std::vector<int>{50, 75});
+}
+
 TEST_CASE("UI scale: the row is a choice only with a size other than Automatic's",
           "[wizard][screen_power][display_settings]") {
     CHECK_FALSE(ui_scale_has_choice({100}, 100));

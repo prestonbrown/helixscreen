@@ -15,6 +15,7 @@
  */
 
 #include "ui_breakpoint.h"
+#include "ui_fonts.h"
 #include "ui_panel_print_select.h"
 #include "ui_switch.h"
 
@@ -25,6 +26,7 @@
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "helix-xml/src/xml/lv_xml_px_scale.h"
 #include "lvgl/lvgl.h"
+#include "render_theme.h"
 #include "theme_manager.h"
 
 #include <optional>
@@ -121,9 +123,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "The tier comes from the display size divided 
 
 TEST_CASE("Halfway between two rungs an icon steps up and text steps down",
           "[ui_scale][display_metrics]") {
-    // 48 * 1.5 = 72, as far from 64 as from 80; 24 * 1.5 = 36, between 32 and 40.
+    // 48 * 1.5 = 72, as far from 64 as from 80; 28 * 2 = 56, between 48 and 64.
     CHECK(DisplayMetrics::scaled_font_name("mdi_icons_48", 1.5) == "mdi_icons_80");
-    CHECK(DisplayMetrics::scaled_font_name("noto_sans_24", 1.5) == "noto_sans_32");
+    CHECK(DisplayMetrics::scaled_font_name("noto_sans_28", 2.0) == "noto_sans_48");
 }
 
 TEST_CASE("is_font_face_name recognises faces by their value", "[ui_scale][display_metrics]") {
@@ -156,6 +158,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "A scaled UI steps every font token up, whatev
     CHECK(global_const("font_heading") == "noto_sans_48");
     // String tokens that are not faces are left alone.
     CHECK(global_const("icon_size") == icon_size_unscaled);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A face named in code scales like a font token",
+                 "[ui_scale][theme]") {
+    const lv_font_t* fallback = lv_font_get_default();
+    {
+        ScopedScale unscaled(1.0);
+        CHECK(helix::theme_scaled_face("mdi_icons_24") == &mdi_icons_24);
+    }
+    {
+        ScopedScale doubled(2.0);
+        CHECK(helix::theme_scaled_face("mdi_icons_24") == &mdi_icons_48);
+        CHECK(helix::theme_scaled_face("noto_sans_14") == &noto_sans_28);
+        // The render layer answers the same way through its installed source.
+        CHECK(helix::render_theme::font("noto_sans_14", fallback) == &noto_sans_28);
+        // A face nobody registered gives the caller's fallback.
+        CHECK(helix::theme_scaled_face("no_such_face_24", fallback) == fallback);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "A component's own px consts scale with the UI",

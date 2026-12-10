@@ -11,7 +11,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("Android render scale picks the scale for each panel class", "[render_scale]") {
+TEST_CASE("Android layout scale picks the scale for each panel class", "[render_scale]") {
     struct Row {
         const char* name;
         int native_w;
@@ -28,6 +28,8 @@ TEST_CASE("Android render scale picks the scale for each panel class", "[render_
         {"3000-wide hdpi tablet", 3000, 240.0f, 2.0f},
         {"unknown dpi", 1920, 0.0f, 2.0f},
         {"unknown dpi, wide", 4000, 0.0f, 3.0f},
+        {"4K TV at 320 dpi lays out at exactly 1920", 3840, 320.0f, 2.0f},
+        {"just past 4K at 320 dpi", 3842, 320.0f, 3.0f},
         {"225 dpi boundary", 1600, 225.0f, 1.0f},
         {"just over 225 dpi", 1600, 226.0f, 1.5f},
         {"260 dpi boundary", 1920, 260.0f, 1.5f},
@@ -37,6 +39,19 @@ TEST_CASE("Android render scale picks the scale for each panel class", "[render_
         INFO(r.name);
         CHECK(helix_render_scale_for_density(r.native_w, r.ddpi) == r.scale);
     }
+}
+
+TEST_CASE("Android layout scale does not change when the device turns", "[render_scale]") {
+    // A 4000x2160 surface at 320 dpi reads 3 on its long side; judged on the
+    // short side, turned upright, it would read 2.
+    CHECK(helix::android_layout_scale(4000, 2160, 320.0f) == 3.0f);
+    CHECK(helix::android_layout_scale(2160, 4000, 320.0f) == 3.0f);
+}
+
+TEST_CASE("Android layout scale is 1 while the surface size is unknown", "[render_scale]") {
+    CHECK(helix::android_layout_scale(0, 1080, 320.0f) == 1.0f);
+    CHECK(helix::android_layout_scale(1920, 0, 320.0f) == 1.0f);
+    CHECK(helix::android_layout_scale(1920, 1080, 320.0f) == 2.0f);
 }
 
 TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {

@@ -144,9 +144,9 @@ fi
 #
 # They cost the printers nothing: FONTS_XXLARGE in mk/fonts.mk is where they are
 # listed, and no printer platform in mk/cross.mk includes the xxlarge tier.
-SIZES_REGULAR="8 10 11 12 14 16 18 20 24 26 28 32 40 48 64"
+SIZES_REGULAR="8 10 11 12 14 16 18 20 24 26 28 32 36 40 48 64"
 SIZES_LIGHT="10 11 12 14 16 18 20 26 32 40"
-SIZES_BOLD="14 16 18 20 24 28 32 40 48 64"
+SIZES_BOLD="14 16 18 20 24 28 32 36 40 48 64"
 
 echo ""
 echo "Regenerating Noto Sans text fonts for LVGL..."

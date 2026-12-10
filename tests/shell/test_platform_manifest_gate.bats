@@ -724,7 +724,7 @@ EOF
 make_font_stage() {
     make_stage
     mkdir -p "$STAGE/assets/fonts/cjk/filename"
-    for px in 10 11 12 14 16 18 20 24 26 28 32 40 48 64; do
+    for px in 10 11 12 14 16 18 20 24 26 28 32 36 40 48 64; do
         echo x > "$STAGE/assets/fonts/cjk/filename/noto_sans_cjk_filename_$px.bin"
     done
 }
@@ -744,7 +744,7 @@ make_font_stage() {
     make_font_stage
     run python3 "$DERIVE" prune-assets pi "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
-    [ "$(ls "$STAGE/assets/fonts/cjk/filename" | wc -l)" -eq 14 ] || fail "pruned a pi filename font"
+    [ "$(ls "$STAGE/assets/fonts/cjk/filename" | wc -l)" -eq 15 ] || fail "pruned a pi filename font"
 }
 
 @test "prune: refuses a package missing a filename glyph size its panel draws" {

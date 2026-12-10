@@ -29,6 +29,7 @@
 #include "lvgl_log_handler.h"
 #include "memory_monitor.h"
 #include "moonraker_manager.h"
+#include "render_scale.h"
 #include "rotation_probe.h"
 #include "runtime_config.h"
 #include "splash_screen.h"
@@ -72,24 +73,25 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     int native_w = 0, native_h = 0;
     const int logical_w = lv_display_get_horizontal_resolution(display);
     const int logical_h = lv_display_get_vertical_resolution(display);
+    double layout_factor = 1.0;
 #ifdef __ANDROID__
     float ddpi = 0, hdpi = 0, vdpi = 0;
     if (SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0 && ddpi > 0) {
         native_dpi = static_cast<double>(ddpi);
     }
-    // The SDL driver draws at an integer fraction of the native resolution and
-    // upscales, so the DPI is reported per native pixel while the UI lays out
-    // in logical ones.
+    // The SDL driver draws at the native resolution, and the density's layout
+    // scale (how large the UI reads) is the UI scale's to draw.
     if (auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display))) {
         SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
     }
+    layout_factor = helix::android_layout_scale(native_w, native_h, ddpi);
     spdlog::info("[Application] Android display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
-                 "{}x{} logical, {}x{} native",
-                 ddpi, hdpi, vdpi, logical_w, logical_h, native_w, native_h);
+                 "{}x{} logical, {}x{} native, layout factor {:.2f}",
+                 ddpi, hdpi, vdpi, logical_w, logical_h, native_w, native_h, layout_factor);
 #endif
     return helix::DisplayMetrics::decide_scale(s_user_override_dpi, native_dpi, native_w, native_h,
                                                logical_w, logical_h, helix::board::current(),
-                                               s_scale_setting);
+                                               s_scale_setting, layout_factor);
 }
 
 /// Make @p d the process-wide scale: design tokens and fonts read it the next
@@ -97,6 +99,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
 /// chrome follows the display DPI.
 void apply_display_scale(lv_display_t* display, const helix::ScaleDecision& d) {
     helix::DisplayMetrics::set_auto_scale(d.auto_scale);
+    helix::DisplayMetrics::set_layout_factor(d.layout_factor);
     helix::DisplayMetrics::set_active_scale(d.ui_scale);
     lv_display_set_dpi(display, d.lvgl_dpi);
     spdlog::info("[Application] Display metrics: dpi={:.0f} (source={}) → ui_scale={:.3f} "
