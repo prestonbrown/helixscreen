@@ -3,6 +3,8 @@
 
 #include "ui_progress_bar.h"
 
+#include "ui_obj_flags.h"
+
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_utils.h"
@@ -285,7 +287,7 @@ void* progress_bar_core_create(lv_xml_parser_state_t* state, const char** attrs)
     auto& theme = ThemeManager::instance();
     lv_obj_add_style(bar, theme.get_style(StyleRole::ProgressTrack), LV_PART_MAIN);
     lv_obj_add_style(bar, theme.get_style(StyleRole::ProgressIndicator), LV_PART_INDICATOR);
-    lv_obj_add_flag(bar, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    helix::ui::obj_set_flags(bar, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS, true);
     const char* sheen = lv_xml_get_value_of(attrs, "sheen");
     const bool sheen_on = sheen && lv_xml_to_bool(sheen);
     lv_obj_add_event_cb(bar, on_core_draw_task_added, LV_EVENT_DRAW_TASK_ADDED, nullptr);
