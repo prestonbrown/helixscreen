@@ -27,9 +27,6 @@
 #include <unistd.h>
 #include <utility>
 
-// NAMESPACE_OK: the POSIX process environment is a global
-extern char** environ;
-
 namespace helix::terminal {
 
 namespace {
@@ -55,11 +52,6 @@ void close_fd(int& fd) {
         ::close(fd);
         fd = -1;
     }
-}
-
-/// The name part of an environment entry, "NAME" of "NAME=value".
-std::string_view env_name(std::string_view entry) {
-    return entry.substr(0, entry.find('='));
 }
 
 } // namespace
@@ -221,29 +213,25 @@ bool PtySession::start(const std::vector<std::string>& argv, const std::vector<s
     // Everything the child needs is built before the fork: between fork and exec only
     // async-signal-safe calls are allowed, because another thread may have held the
     // allocator's lock at the moment of the fork.
-    std::vector<std::string> env_entries;
-    for (char** e = environ; e && *e; ++e) {
-        const std::string_view name = env_name(*e);
-        const bool overridden = std::any_of(
-            env.begin(), env.end(), [&](const std::string& o) { return env_name(o) == name; });
-        if (!overridden) {
-            env_entries.emplace_back(*e);
+    // The app's environment, copied under the lock a TZ change takes, with each
+    // NAME=value of @p env in place of the app's own.
+    auto child_env = ChildEnvironment::snapshot();
+    for (const std::string& entry : env) {
+        const auto eq = entry.find('=');
+        if (eq != std::string::npos) {
+            child_env.set(std::string_view(entry).substr(0, eq),
+                          std::string_view(entry).substr(eq + 1));
         }
     }
-    env_entries.insert(env_entries.end(), env.begin(), env.end());
-    std::vector<char*> envp;
-    for (auto& entry : env_entries) {
-        envp.push_back(entry.data());
-    }
-    envp.push_back(nullptr);
     std::vector<std::string> argv_copy = argv;
     std::vector<char*> argvp;
     for (auto& arg : argv_copy) {
         argvp.push_back(arg.data());
     }
     argvp.push_back(nullptr);
-    const char* home = std::getenv("HOME");
+    const char* home = child_env.get("HOME");
     const std::string home_dir = home ? home : "/";
+    char* const* envp = child_env.envp();
 
     const pid_t pid = ::fork();
     if (pid < 0) {
@@ -276,7 +264,7 @@ bool PtySession::start(const std::vector<std::string>& argv, const std::vector<s
         if (::chdir(home_dir.c_str()) != 0) {
             ::chdir("/");
         }
-        ::execve(argvp[0], argvp.data(), envp.data());
+        ::execve(argvp[0], argvp.data(), envp);
         ::_exit(127);
     }
 

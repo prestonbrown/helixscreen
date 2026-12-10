@@ -22,8 +22,6 @@
 #include <unistd.h>
 #include <vector>
 
-extern char** environ; // NAMESPACE_OK: libc global, handed to posix_spawnp
-
 namespace helix::net {
 
 namespace {
@@ -53,13 +51,24 @@ RunResult run_capture(const std::string& program, const std::vector<std::string>
         result.out = std::string("pipe: ") + std::strerror(errno);
         return result;
     }
+    // Copied under the lock a TZ change takes, and the program found on that
+    // copy's PATH: posix_spawnp would read the live environment for it.
+    auto env = ChildEnvironment::snapshot();
+    env.ensure_path();
+    const std::string resolved = env.find_program(program);
+    if (resolved.empty()) {
+        close(pipe_fd[0]);
+        close(pipe_fd[1]);
+        result.out = program + ": " + std::strerror(ENOENT);
+        return result;
+    }
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, pipe_fd[1], STDOUT_FILENO);
     posix_spawn_file_actions_adddup2(&actions, pipe_fd[1], STDERR_FILENO);
     posix_spawn_file_actions_addclose(&actions, pipe_fd[0]);
     pid_t pid = -1;
-    const int rc = posix_spawnp(&pid, program.c_str(), &actions, nullptr, argv.data(), environ);
+    const int rc = posix_spawn(&pid, resolved.c_str(), &actions, nullptr, argv.data(), env.envp());
     posix_spawn_file_actions_destroy(&actions);
     close(pipe_fd[1]);
     if (rc != 0) {
