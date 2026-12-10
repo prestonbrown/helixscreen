@@ -4,6 +4,7 @@
 #pragma once
 
 #include "prerender_size_class.h"
+#include "printer_image_filament.h"
 
 #include <string>
 
@@ -88,8 +89,9 @@ namespace helix {
  * @param height Exact widget height in pixels
  * @return Filesystem path to the cache .bin file
  */
-[[nodiscard]] std::string get_cached_printer_image_path(const std::string& source_image_path,
-                                                        int width, int height);
+[[nodiscard]] std::string
+get_cached_printer_image_path(const std::string& source_image_path, int width, int height,
+                              const PrinterImageFilamentPalette& palette = {});
 
 /**
  * @brief The source image's "<mtime>-<size>", as the cache names carry it
@@ -129,7 +131,8 @@ namespace helix {
  * @return true on success
  */
 bool generate_cached_printer_image(const std::string& source_image_path, int width, int height,
-                                   const std::string& output_path);
+                                   const std::string& output_path,
+                                   const PrinterImageFilamentPalette& palette = {});
 
 /// True when the file behind an LVGL image path (A: prefix or none) is on disk.
 bool printer_image_source_exists(const std::string& source_image_path);
