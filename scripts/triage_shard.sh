@@ -8,7 +8,9 @@
 # shard's console log as DIR/SHARD.log and the binary's last progress record
 # (HELIX_TEST_PROGRESS_FILE) as DIR/SHARD.progress; FILTER and ORDER_FLAGS are
 # what the sweep passed, so `--shard-count COUNT --shard-index SHARD` selects
-# the same cases in the same order.
+# the same cases in the same order. A sweep split by measured time passes COUNT
+# as plan:PLAN_DIR, and `-# --input-file PLAN_DIR/SHARD.txt` (scripts/shard_plan.py)
+# selects them instead.
 #
 # It names the failing case(s) and re-runs them in up to four ways, cheapest
 # first, stopping at the first that fails:
@@ -135,7 +137,10 @@ if command -v "$taskset_cmd" >/dev/null 2>&1; then
     pin_note=" (pinned to CPU $cpu$(l=$(load_note); [ -n "$l" ] && echo ", $l"))"
 fi
 
-shard_args=("$filter" ${order[@]+"${order[@]}"} --shard-count "$count" --shard-index "$shard")
+case $count in
+    plan:*) shard_args=(-# --input-file "${count#plan:}/$shard.txt" ${order[@]+"${order[@]}"}) ;;
+    *) shard_args=("$filter" ${order[@]+"${order[@]}"} --shard-count "$count" --shard-index "$shard") ;;
+esac
 
 # Print a command so it can be pasted back into a shell: plain words as they
 # are, anything else single-quoted.

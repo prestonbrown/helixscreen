@@ -194,7 +194,7 @@ tests/shell/test_bats_parallel_guard.bats	tests/shell/setup_suite.bash tests/she
 tests/shell/test_screensaver_perf_names.bats	include/screensaver_registry.h scripts/screensaver-perf/
 tests/shell/test_screenshot_printer_ids.bats	include/mock_persona.h scripts/screenshot.sh
 tests/shell/test_section_return_gate.bats	scripts/check_source_rules.py scripts/code_lint.sh scripts/source_strip.py
-tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py
+tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py scripts/shard_plan.py
 tests/shell/test_shared_callback_std_function.bats	include/exception_policy.h include/helix_callback.h include/helix_shared_callback.h
 tests/shell/test_shellcheck_gate.bats	scripts/qc/shellcheck.sh config/creality-backend.init config/helixscreen.init docs/devel/BUILD_SYSTEM.md scripts/helix-launcher.sh scripts/install-dev.sh scripts/lib/installer/main.sh scripts/qc/_lib.sh src/ui/controls/ui_panel_macros.cpp ui_xml/globals.xml
 tests/shell/test_shipped_spacing_tokens_gate.bats	mk/cross.mk scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py

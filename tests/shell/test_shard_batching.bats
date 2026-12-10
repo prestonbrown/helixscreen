@@ -83,12 +83,115 @@ EOF
     chmod +x "$HELIX_JOBPOOL"
 }
 
-# sweep SHARDS [make overrides...]: run the shard runner alone, no build.
+# sweep SHARDS [make overrides...]: run the shard runner alone, no build,
+# split by position (this fake binary cannot list its cases).
 sweep() {
     local n=$1; shift
-    scratch_make TEST_BIN="$FAKE_BIN" NPROCS="$n" \
+    scratch_make TEST_BIN="$FAKE_BIN" NPROCS="$n" SHARD_PLAN=0 \
         SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" SHARD_RETRIES=1 "$@" \
         --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test
+}
+
+# A fake binary with six cases, each in a file of its own. Listed with an
+# --input-file it lists the names the file's lines quote (LOSE_CASE is never
+# listed); run with one it logs "<shard file> <line>" for each to RAN_LOG and
+# reports their count, one fewer from SHORT_SHARD's file.
+plan_fake() {
+    FAKE_BIN="$BATS_TEST_TMPDIR/fake-plan-tests"
+    export RAN_LOG="$BATS_TEST_TMPDIR/ran.log"
+    cat > "$FAKE_BIN" <<'EOF'
+#!/bin/bash
+input="" listing=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --input-file) input=$2; shift ;;
+        --list-tests) listing=1 ;;
+        --shard-index) echo "split by position"; echo "All tests passed (1 assertion in 1 test case)"; exit 0 ;;
+    esac
+    shift
+done
+if [ "$listing" = 1 ]; then
+    if [ -n "$input" ]; then
+        mapfile -t names < <(sed -e 's/^"\(.*\)"$/\1/' -e 's/\\\(.\)/\1/g' "$input")
+    else
+        names=(heavy-a heavy-b "#7 cheap, one" cheap-2 cheap-3 cheap-4)
+    fi
+    echo '<?xml version="1.0"?><MatchingTests>'
+    i=0
+    for n in "${names[@]}"; do
+        i=$((i + 1))
+        [ -n "$input" ] && [ "$n" = "${LOSE_CASE:-}" ] && continue
+        echo "<TestCase><Name>$n</Name><SourceInfo><File>tests/unit/f$i.cpp</File></SourceInfo></TestCase>"
+    done
+    echo '</MatchingTests>'
+    exit 0
+fi
+sed "s|^|${input##*/} |" "$input" >> "$RAN_LOG"
+k=$(wc -l < "$input" | tr -d ' ')
+case "$input" in */"${SHORT_SHARD:-x}".txt) k=$((k - 1)) ;; esac
+echo "All tests passed (1 assertion in $k test cases)"
+EOF
+    chmod +x "$FAKE_BIN"
+    WEIGHTS="$BATS_TEST_TMPDIR/weights.tsv"
+    printf '# default 0.01\n5.0\theavy-a\n5.0\theavy-b\n' > "$WEIGHTS"
+}
+
+# planned_sweep SHARDS [make overrides...]: the runner as unit-sweep calls it.
+planned_sweep() {
+    local n=$1; shift
+    scratch_make TEST_BIN="$FAKE_BIN" NPROCS="$n" SHARD_WEIGHTS="$WEIGHTS" \
+        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" SHARD_RETRIES=1 "$@" \
+        --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test
+}
+
+@test "a declaration-order sweep runs each shard from its measured plan, every case once" {
+    plan_fake
+    JOBPOOL=0 run planned_sweep 2
+    [ "$status" -eq 0 ]
+    contains "shard plan: 6 cases in 2 shards, 2 by measured time" "$output"
+    contains "split=measured" "$output"
+    lacks "split by position" "$output"
+    [ "$(cut -d' ' -f2- "$RAN_LOG" | sort)" = "$(printf '%s\n' '"#7 cheap\, one"' '"cheap-2"' '"cheap-3"' '"cheap-4"' '"heavy-a"' '"heavy-b"')" ]
+    # The two measured cases hold nearly all the time, so they run apart.
+    [ "$(grep heavy-a "$RAN_LOG" | cut -d' ' -f1)" != "$(grep heavy-b "$RAN_LOG" | cut -d' ' -f1)" ]
+}
+
+@test "a plan whose shards do not list every case once fails the sweep before any shard runs" {
+    plan_fake
+    JOBPOOL=0 LOSE_CASE=cheap-3 run planned_sweep 2
+    [ "$status" -ne 0 ]
+    contains "1 case(s) in no shard, e.g. 'cheap-3'" "$output"
+    contains "the shard plan failed" "$output"
+    [ ! -e "$RAN_LOG" ]
+}
+
+@test "a planned sweep whose shards ran fewer cases than the plan holds fails" {
+    plan_fake
+    JOBPOOL=0 SHORT_SHARD=1 run planned_sweep 2
+    [ "$status" -ne 0 ]
+    contains "the shard plan holds 6 case(s), but the shards ran 5" "$output"
+}
+
+@test "a sweep with order flags, or SHARD_PLAN=0, splits by position" {
+    plan_fake
+    JOBPOOL=0 run scratch_make TEST_BIN="$FAKE_BIN" NPROCS=2 SHARD_WEIGHTS="$WEIGHTS" \
+        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" \
+        --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]",2,--order rand)' sweep-under-test
+    [ "$status" -eq 0 ]
+    contains "split by position" "$output"
+    lacks "shard plan:" "$output"
+    JOBPOOL=0 run planned_sweep 2 SHARD_PLAN=0
+    [ "$status" -eq 0 ]
+    contains "split by position" "$output"
+    lacks "shard plan:" "$output"
+}
+
+@test "a sweep with no weights file says so and splits by position" {
+    plan_fake
+    JOBPOOL=0 run planned_sweep 2 SHARD_WEIGHTS="$BATS_TEST_TMPDIR/none.tsv"
+    [ "$status" -eq 0 ]
+    contains "shards split by position" "$output"
+    contains "split by position" "$output"
 }
 
 token_of() { # <shard> <output>

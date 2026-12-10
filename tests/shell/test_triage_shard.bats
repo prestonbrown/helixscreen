@@ -51,7 +51,7 @@ XML
     exit 0
 fi
 if [ -n "$input" ]; then
-    selected=$(sed -e 's/\\\(.\)/\1/g' "$input")
+    selected=$(sed -e 's/^"\(.*\)"$/\1/' -e 's/\\\(.\)/\1/g' "$input")
     if ! printf '%s\n' "$selected" | grep -qx victim; then
         echo "No test cases matched '$(head -1 "$input")'"
         exit 2
@@ -196,6 +196,16 @@ triage() {
     contains "repro: $FAKE '~[.] ~[slow]' --order rand --rng-seed 29499066 --shard-count 12 --shard-index 5" "$output"
     # The whole-shard re-runs carry the sweep's own order flags.
     grep -q -- "--order rand --rng-seed 29499066 --shard-count 12 --shard-index 5 pinned=0" "$CALLS"
+}
+
+@test "a shard split by measured time is re-run from its own plan file" {
+    plan="$BATS_TEST_TMPDIR/plan"
+    mkdir -p "$plan"
+    printf '"polluter"\n"victim"\n' > "$plan/5.txt"
+    FAKE_MODE=composition run bash "$SCRIPT" "$FAKE" "$DIR" 5 "plan:$plan" "~[.] ~[slow]"
+    contains "verdict: fails only in shard composition" "$output"
+    contains "repro: $FAKE '-#' --input-file $plan/5.txt" "$output"
+    grep -q -- "^-# --input-file $plan/5.txt pinned=0" "$CALLS"
 }
 
 @test "a shard that needs both its composition and one core is reported as timing" {

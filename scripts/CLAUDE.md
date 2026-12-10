@@ -140,6 +140,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `tsan_resplit_shard.sh` | `make test-tsan` retry that re-splits a shard killed by TSan's reporter abort |
 | `triage_shard.sh` | Unit sweep post-mortem for a failed shard: alone, pinned, repeated |
 | `flake_hunt.py` + `flake-hunt.sh` | `make flake-hunt`: the fast tier in random order for several rounds (216 shards, a logged seed per round), on the test host when one is set. Names every case that fails in some rounds and not others, and every shard that died, each with the command that runs its shard again. The nightly runs it. Tests: `tests/python/test_flake_hunt.py`, `tests/shell/test_flake_hunt.bats` |
+| `shard_plan.py` | The unit sweep's shards split by measured case time (`tests/shard_weights.tsv`, `make shard-weights`), one `--input-file` each; CI's unit legs use the same plan. Tests: `tests/python/test_shard_plan.py` |
 | `shard_budget.sh` | A sweep shard's time budget: the timeout stretched by the load other work puts on the host, at most to twice. Tests: `tests/shell/test_shard_batching.bats` |
 | `check_required_names.py` | Fail if a `find_required()` name is missing from the XML its unit creates |
 | `check_test_tmp_paths.py` | Fail on a `/tmp` path literal in a test that another test process can name too: no `XXXXXX` template, pid or `unique_suffix()`, and not only compared. A path a case only reads takes `// FIXED_TMP_OK: <reason>`. Per-file gate `qc_test_tmp_paths` |
