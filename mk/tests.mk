@@ -220,6 +220,8 @@ define run_tests_parallel
 			echo "$(YELLOW)⚠ Environment leak gate not run: scripts/check_env_leaks.py is not in this tree$(RESET)"; \
 		fi; \
 	fi; \
+	ran_cases=$$(cat "$$shard_dir"/*.log 2>/dev/null | grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" | \
+		grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
 	if [ -n "$$shard_plan" ]; then \
 		for i in $$(seq 0 $$(($(or $(2),$(NPROCS))-1))); do \
 			ran=$$(grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" "$$shard_dir/$$i.log" 2>/dev/null | \
