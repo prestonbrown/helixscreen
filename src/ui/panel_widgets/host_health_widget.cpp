@@ -22,14 +22,12 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
 #include "value_status.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -44,70 +42,6 @@ namespace {
 
 constexpr const char* kTickSubject = "perf_history_tick";
 constexpr const char* kDotSep = " \xc2\xb7 ";
-
-// The verdict and readings the widget publishes, read by panel_widget_host_health.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_rung_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_mcu_row_subject{};
-HELIX_PSRAM_BSS helix::Subject s_mcu_rows_subject{};
-HELIX_PSRAM_BSS helix::Subject s_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cause_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cpu_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_temp_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_throttle_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_disk_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_busiest_load_subject{};
-HELIX_PSRAM_BSS helix::Subject s_glance_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cpu_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_temp_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_mem_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_detail_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_busiest_name_subject{};
-HELIX_PSRAM_BSS helix::Subject s_busiest_text_subject{};
-HELIX_PSRAM_BSS char s_glance_text_buf[16];
-HELIX_PSRAM_BSS char s_cpu_text_buf[16];
-HELIX_PSRAM_BSS char s_temp_text_buf[24];
-HELIX_PSRAM_BSS char s_mem_text_buf[16];
-HELIX_PSRAM_BSS char s_detail_text_buf[48];
-HELIX_PSRAM_BSS char s_busiest_name_buf[48];
-HELIX_PSRAM_BSS char s_busiest_text_buf[64];
-helix::WidgetSubjects s_subjects{"HostHealthWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes: a transient instance (a
-// rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::HostHealthWidget> s_tile;
-
-void host_health_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Wide),
-                               "host_health_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_mcu_row_subject, 0, "host_health_show_mcu_row", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_mcu_rows_subject, 0, "host_health_mcu_rows", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_status_subject, 0, "host_health_status", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_cause_subject, 0, "host_health_cause", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_cpu_status_subject, 0, "host_health_cpu_status", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_temp_status_subject, 0, "host_health_temp_status", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_throttle_status_subject, 0, "host_health_throttle_status",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_disk_status_subject, 0, "host_health_disk_status", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_busiest_load_subject, 0, "host_health_busiest_load", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_glance_text_subject, s_glance_text_buf, "",
-                                  "host_health_glance_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_cpu_text_subject, s_cpu_text_buf, "", "host_health_cpu_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_temp_text_subject, s_temp_text_buf, "", "host_health_temp_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_mem_text_subject, s_mem_text_buf, "", "host_health_mem_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_detail_text_subject, s_detail_text_buf, "",
-                                  "host_health_detail_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_busiest_name_subject, s_busiest_name_buf, "",
-                                  "host_health_busiest_name", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_busiest_text_subject, s_busiest_text_buf, "",
-                                  "host_health_busiest_text", s_subjects);
-    });
-}
 
 /// A perf subject's value, or `fallback` when the subject does not exist (the performance
 /// state is not up, or an MCU has not been seen).
@@ -250,7 +184,27 @@ struct HostHealthWidget::Sample {
     std::vector<Mcu> mcus;
 };
 
-HostHealthWidget::HostHealthWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+HostHealthWidget::HostHealthWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Wide));
+    subj_.show_mcu_row = own.add_int("show_mcu_row", 0);
+    subj_.mcu_rows = own.add_int("mcu_rows", 0);
+    subj_.status = own.add_int("status", 0);
+    subj_.cause = own.add_int("cause", 0);
+    subj_.cpu_status = own.add_int("cpu_status", 0);
+    subj_.temp_status = own.add_int("temp_status", 0);
+    subj_.throttle_status = own.add_int("throttle_status", 0);
+    subj_.disk_status = own.add_int("disk_status", 0);
+    subj_.busiest_load = own.add_int("busiest_load", 0);
+    subj_.glance_text = own.add_string("glance_text", 16, "");
+    subj_.cpu_text = own.add_string("cpu_text", 16, "");
+    subj_.temp_text = own.add_string("temp_text", 24, "");
+    subj_.mem_text = own.add_string("mem_text", 16, "");
+    subj_.detail_text = own.add_string("detail_text", 48, "");
+    subj_.busiest_name = own.add_string("busiest_name", 48, "");
+    subj_.busiest_text = own.add_string("busiest_text", 64, "");
+}
 
 HostHealthWidget::~HostHealthWidget() {
     detach();
@@ -339,7 +293,6 @@ HostHealthVerdict HostHealthWidget::decide(int width_px, int height_px, bool pri
 
 void HostHealthWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
     widget_obj_ = widget_obj;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
     if (!disk_consumer_) {
         disk_consumer_ = true;
@@ -387,10 +340,6 @@ void HostHealthWidget::detach() {
     }
     sample_observer_.reset();
     print_active_observer_.reset();
-    if (HostHealthWidget* displaced = s_tile.release(this)) {
-        displaced->relayout_for_granted_size();
-        displaced->on_sample();
-    }
     widget_obj_ = nullptr;
     built_rows_key_.clear();
 }
@@ -402,12 +351,10 @@ void HostHealthWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int wid
     verdict_ = decide(width_px, height_px, printing, static_cast<int>(mcu_names_.size()));
     decided_printing_ = printing;
     decided_mcu_count_ = static_cast<int>(mcu_names_.size());
-    if (!s_tile.is_owner(this))
-        return;
 
-    set_int_if_changed(&s_rung_subject, static_cast<int>(verdict_.rung));
-    set_int_if_changed(&s_show_mcu_row_subject, verdict_.show_mcu_row ? 1 : 0);
-    set_int_if_changed(&s_mcu_rows_subject, verdict_.mcu_rows);
+    set_int_if_changed(subj_.rung, static_cast<int>(verdict_.rung));
+    set_int_if_changed(subj_.show_mcu_row, verdict_.show_mcu_row ? 1 : 0);
+    set_int_if_changed(subj_.mcu_rows, verdict_.mcu_rows);
     sync_mcu_rows();
     on_sample();
 
@@ -463,8 +410,8 @@ void HostHealthWidget::publish_status(const Sample& sample) {
     in.mcu_retransmits_rose = sample.retransmits_rose;
     in.disk_free_mb = sample.disk_free_mb;
     const auto verdict = status::host_health_status(in);
-    set_int_if_changed(&s_status_subject, static_cast<int>(verdict.status));
-    set_int_if_changed(&s_cause_subject, static_cast<int>(verdict.cause));
+    set_int_if_changed(subj_.status, static_cast<int>(verdict.status));
+    set_int_if_changed(subj_.cause, static_cast<int>(verdict.cause));
 
     // Each reading's own status, judged alone, colours that reading wherever it is drawn.
     const auto alone = [](auto set) {
@@ -472,80 +419,72 @@ void HostHealthWidget::publish_status(const Sample& sample) {
         set(one);
         return static_cast<int>(status::host_health_status(one).status);
     };
-    set_int_if_changed(&s_cpu_status_subject,
+    set_int_if_changed(subj_.cpu_status,
                        alone([&](status::HostHealthInput& i) { i.cpu_pct = sample.cpu_pct; }));
-    set_int_if_changed(&s_temp_status_subject, alone([&](status::HostHealthInput& i) {
-        i.cpu_temp_c10 = sample.cpu_temp_c10;
-    }));
-    set_int_if_changed(&s_throttle_status_subject, alone([&](status::HostHealthInput& i) {
-        i.throttle_bits = sample.throttle_bits;
-    }));
-    set_int_if_changed(&s_disk_status_subject, alone([&](status::HostHealthInput& i) {
-        i.disk_free_mb = sample.disk_free_mb;
-    }));
+    set_int_if_changed(subj_.temp_status, alone([&](status::HostHealthInput& i) {
+                           i.cpu_temp_c10 = sample.cpu_temp_c10;
+                       }));
+    set_int_if_changed(subj_.throttle_status, alone([&](status::HostHealthInput& i) {
+                           i.throttle_bits = sample.throttle_bits;
+                       }));
+    set_int_if_changed(subj_.disk_status, alone([&](status::HostHealthInput& i) {
+                           i.disk_free_mb = sample.disk_free_mb;
+                       }));
 }
 
 void HostHealthWidget::publish_texts(const Sample& sample) {
     switch (verdict_.rung) {
     case SizeRung::Glance: {
-        const auto cause = static_cast<status::HealthCause>(lv_subject_get_int(&s_cause_subject));
+        const auto cause = static_cast<status::HealthCause>(lv_subject_get_int(subj_.cause));
         copy_string_if_changed(
-            &s_glance_text_subject,
+            subj_.glance_text,
             std::string(format_glance_text(cause, {sample.cpu_pct, sample.cpu_temp_c10,
                                                    sample.mcu_max_load, sample.disk_free_mb}))
                 .c_str());
         break;
     }
     case SizeRung::Strip:
-        copy_string_if_changed(&s_cpu_text_subject,
-                               std::string(format_percent(sample.cpu_pct)).c_str());
-        copy_string_if_changed(&s_temp_text_subject,
+        copy_string_if_changed(subj_.cpu_text, std::string(format_percent(sample.cpu_pct)).c_str());
+        copy_string_if_changed(subj_.temp_text,
                                std::string(format_cpu_temp(sample.cpu_temp_c10, 0)).c_str());
         break;
     case SizeRung::Column:
-        copy_string_if_changed(&s_cpu_text_subject,
-                               std::string(format_percent(sample.cpu_pct)).c_str());
-        copy_string_if_changed(&s_temp_text_subject,
+        copy_string_if_changed(subj_.cpu_text, std::string(format_percent(sample.cpu_pct)).c_str());
+        copy_string_if_changed(subj_.temp_text,
                                std::string(format_cpu_temp(sample.cpu_temp_c10, 0)).c_str());
-        copy_string_if_changed(&s_mem_text_subject,
-                               std::string(format_percent(sample.mem_pct)).c_str());
+        copy_string_if_changed(subj_.mem_text, std::string(format_percent(sample.mem_pct)).c_str());
         break;
     case SizeRung::Cell:
-        copy_string_if_changed(&s_cpu_text_subject,
-                               std::string(format_percent(sample.cpu_pct)).c_str());
-        copy_string_if_changed(&s_detail_text_subject,
+        copy_string_if_changed(subj_.cpu_text, std::string(format_percent(sample.cpu_pct)).c_str());
+        copy_string_if_changed(subj_.detail_text,
                                std::string(format_cpu_temp(sample.cpu_temp_c10, 0) + kDotSep +
                                            format_percent(sample.mem_pct))
                                    .c_str());
         break;
     case SizeRung::Wide:
-        copy_string_if_changed(&s_cpu_text_subject,
-                               std::string(format_percent(sample.cpu_pct)).c_str());
+        copy_string_if_changed(subj_.cpu_text, std::string(format_percent(sample.cpu_pct)).c_str());
         if (verdict_.show_mcu_row && sample.busiest >= 0) {
             const auto& mcu = sample.mcus[static_cast<size_t>(sample.busiest)];
-            copy_string_if_changed(&s_busiest_name_subject, mcu.name.c_str());
+            copy_string_if_changed(subj_.busiest_name, mcu.name.c_str());
             copy_string_if_changed(
-                &s_busiest_text_subject,
+                subj_.busiest_text,
                 std::string(perf_string("perf_mcu_" + mcu.safe + "_text")).c_str());
-            set_int_if_changed(&s_busiest_load_subject, std::max(0, mcu.load));
+            set_int_if_changed(subj_.busiest_load, std::max(0, mcu.load));
         } else {
-            copy_string_if_changed(&s_mem_text_subject,
+            copy_string_if_changed(subj_.mem_text,
                                    std::string(format_percent(sample.mem_pct)).c_str());
         }
         break;
     case SizeRung::Full:
     case SizeRung::Large:
-        copy_string_if_changed(&s_cpu_text_subject,
-                               std::string(format_percent(sample.cpu_pct)).c_str());
-        copy_string_if_changed(&s_temp_text_subject,
+        copy_string_if_changed(subj_.cpu_text, std::string(format_percent(sample.cpu_pct)).c_str());
+        copy_string_if_changed(subj_.temp_text,
                                std::string(format_cpu_temp(sample.cpu_temp_c10, 1)).c_str());
         break;
     }
 }
 
 void HostHealthWidget::on_sample() {
-    if (!s_tile.is_owner(this))
-        return;
     const Sample sample = read_sample();
     // A change in how many MCUs report changes the rows the Full rung holds.
     if (static_cast<int>(mcu_names_.size()) != decided_mcu_count_) {
@@ -569,10 +508,9 @@ void HostHealthWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_host_health_widget() {
-    register_widget_factory("host_health", [](const std::string&) {
-        return std::make_unique<HostHealthWidget>(get_printer_state());
+    register_widget_factory("host_health", [](const std::string& instance_id) {
+        return std::make_unique<HostHealthWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("host_health", host_health_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "host_health_clicked_cb", HostHealthWidget::clicked_cb);
 }

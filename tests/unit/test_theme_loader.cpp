@@ -7,11 +7,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -433,5 +435,149 @@ TEST_CASE_METHOD(ThemeDirFixture,
         write_file(other, kShippedNordJson);
         REQUIRE(helix::ensure_themes_directory(themes_dir));
         CHECK(stat(other.c_str(), &st) == 0);
+    }
+}
+
+namespace {
+constexpr const char* kMinimalDarkTheme = R"({
+    "name": "Spacing Test",
+    "dark": {"screen_bg": "#101010"},
+    "border_radius_size": 3%s
+})";
+
+ThemeData parse_with(const std::string& extra) {
+    char buf[512];
+    std::snprintf(buf, sizeof(buf), kMinimalDarkTheme, extra.c_str());
+    return helix::parse_theme_json(buf, "spacing_test.json");
+}
+} // namespace
+
+TEST_CASE("parse_theme_json reads widget_spacing and card_style", "[theme]") {
+    auto theme = parse_with(R"(, "widget_spacing": 2, "card_style": "separate")");
+    CHECK(theme.properties.widget_spacing == 2);
+    CHECK(theme.properties.card_style == CardStyle::Separate);
+}
+
+TEST_CASE("parse_theme_json keeps today's grid look for a theme without the keys", "[theme]") {
+    auto theme = parse_with("");
+    CHECK(theme.properties.widget_spacing == 0);
+    CHECK(theme.properties.card_style == CardStyle::Fused);
+}
+
+TEST_CASE("parse_theme_json bounds widget_spacing and reads an unknown card_style as fused",
+          "[theme]") {
+    auto high = parse_with(R"(, "widget_spacing": 9, "card_style": "floating")");
+    CHECK(high.properties.widget_spacing == 2);
+    CHECK(high.properties.card_style == CardStyle::Fused);
+    auto low = parse_with(R"(, "widget_spacing": -1)");
+    CHECK(low.properties.widget_spacing == 0);
+}
+
+TEST_CASE("theme_to_json writes widget_spacing and card_style back", "[theme]") {
+    auto theme = parse_with(R"(, "widget_spacing": 1, "card_style": "separate")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.widget_spacing == 1);
+    CHECK(again.properties.card_style == CardStyle::Separate);
+}
+
+TEST_CASE("the shipped Bamboo theme has separate cards one spacing step up", "[theme]") {
+    auto bamboo =
+        helix::load_theme_from_file(helix::get_default_themes_directory() + "/bamboo.json");
+    CHECK(bamboo.properties.widget_spacing == 1);
+    CHECK(bamboo.properties.card_style == CardStyle::Separate);
+    auto helix_default =
+        helix::load_theme_from_file(helix::get_default_themes_directory() + "/helixscreen.json");
+    CHECK(helix_default.properties.widget_spacing == 0);
+    CHECK(helix_default.properties.card_style == CardStyle::Fused);
+}
+
+TEST_CASE("parse_theme_json reads button_style and button_radius_size", "[theme]") {
+    auto theme = parse_with(R"(, "button_style": "tonal", "button_radius_size": 6)");
+    CHECK(theme.properties.button_style == ButtonStyle::Tonal);
+    CHECK(theme.properties.effective_button_radius_size() == 6);
+    CHECK(theme.properties.border_radius_size == 3);
+}
+
+TEST_CASE("parse_theme_json keeps solid buttons with the card radius for a theme without the keys",
+          "[theme]") {
+    auto theme = parse_with("");
+    CHECK(theme.properties.button_style == ButtonStyle::Solid);
+    CHECK_FALSE(theme.properties.button_radius_size.has_value());
+    CHECK(theme.properties.effective_button_radius_size() == 3);
+}
+
+TEST_CASE("parse_theme_json reads an unknown button_style as solid and bounds the button radius",
+          "[theme]") {
+    auto bad = parse_with(R"(, "button_style": "neon", "button_radius_size": 12)");
+    CHECK(bad.properties.button_style == ButtonStyle::Solid);
+    CHECK(bad.properties.effective_button_radius_size() == 7);
+    for (const char* word : {"tinted", "outline"}) {
+        auto theme = parse_with(std::string(R"(, "button_style": ")") + word + "\"");
+        CHECK(std::string(button_style_keyword(theme.properties.button_style)) == word);
+    }
+}
+
+TEST_CASE("theme_to_json writes button_style back and leaves an unset button radius unset",
+          "[theme]") {
+    auto theme = parse_with(R"(, "button_style": "outline")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.button_style == ButtonStyle::Outline);
+    CHECK_FALSE(again.properties.button_radius_size.has_value());
+    theme.properties.button_radius_size = 5;
+    again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.effective_button_radius_size() == 5);
+}
+
+TEST_CASE("the shipped themes carry the approved button styles", "[theme]") {
+    auto load = [](const char* name) {
+        return helix::load_theme_from_file(helix::get_default_themes_directory() + "/" + name +
+                                           ".json")
+            .properties;
+    };
+    CHECK(load("helixscreen").button_style == ButtonStyle::Tonal);
+    CHECK(load("nord").button_style == ButtonStyle::Tinted);
+    CHECK(load("hazard").button_style == ButtonStyle::Outline);
+    CHECK(load("gruvbox").button_style == ButtonStyle::Solid);
+    CHECK(load("material-design").effective_button_radius_size() == 6);
+    CHECK_FALSE(load("nord").button_radius_size.has_value());
+}
+
+TEST_CASE("parse_theme_json reads progress_style, sweep when missing or unknown", "[theme]") {
+    CHECK(parse_with(R"(, "progress_style": "glow")").properties.progress_style ==
+          helix::ProgressStyle::Glow);
+    CHECK(parse_with("").properties.progress_style == helix::ProgressStyle::Sweep);
+    CHECK(parse_with(R"(, "progress_style": "neon")").properties.progress_style ==
+          helix::ProgressStyle::Sweep);
+    for (const char* word : {"flat", "glass"}) {
+        auto theme = parse_with(std::string(R"(, "progress_style": ")") + word + "\"");
+        CHECK(std::string(helix::progress_style_keyword(theme.properties.progress_style)) == word);
+    }
+}
+
+TEST_CASE("theme_to_json writes progress_style back", "[theme]") {
+    auto theme = parse_with(R"(, "progress_style": "glass")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.progress_style == helix::ProgressStyle::Glass);
+}
+
+TEST_CASE("every shipped theme names its approved progress style", "[theme]") {
+    const std::pair<const char*, const char*> picks[] = {
+        {"helixscreen", "sweep"}, {"catppuccin", "sweep"},     {"rose-pine", "sweep"},
+        {"everforest", "sweep"},  {"kanagawa", "sweep"},       {"nord", "sweep"},
+        {"ayu", "sweep"},         {"onedark", "sweep"},        {"bamboo", "flat"},
+        {"hazard", "flat"},       {"material-design", "flat"}, {"chatgpt", "flat"},
+        {"gruvbox", "flat"},      {"solarized", "flat"},       {"cupertino", "glass"},
+        {"tokyonight", "glow"},   {"dracula", "glow"},         {"midnight", "glow"},
+        {"yami", "glow"},
+    };
+    for (const auto& [name, word] : picks) {
+        INFO(name);
+        const std::string path = helix::get_default_themes_directory() + "/" + name + ".json";
+        // Written out in every file, so a changed default never moves a shipped theme.
+        std::ifstream in(path);
+        const std::string text((std::istreambuf_iterator<char>(in)), {});
+        CHECK(text.find(std::string("\"progress_style\": \"") + word + "\"") != std::string::npos);
+        CHECK(std::string(helix::progress_style_keyword(
+                  helix::load_theme_from_file(path).properties.progress_style)) == word);
     }
 }

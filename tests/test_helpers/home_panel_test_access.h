@@ -77,6 +77,14 @@ struct HomePanelTestAccess {
         panel.pages_.at(page).visible_ids = std::move(ids);
     }
 
+    /// Watch theme changes for a new grid look, as finalize_setup() does; and stop.
+    static void observe_theme_look(HomePanel& panel) {
+        panel.observe_theme_look();
+    }
+    static void stop_observing_theme(HomePanel& panel) {
+        panel.theme_observer_.reset();
+    }
+
     static void clear_page_containers(HomePanel& panel) {
         panel.pages_.clear();
         panel.active_page_index_ = 0;

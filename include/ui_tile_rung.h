@@ -27,6 +27,9 @@ enum class TileLadder : int {
     /// The disc behind a badged glyph: the icon ladder, drawn as a square of
     /// tile_disc_edge() of that face instead of as a face.
     Disc = 3,
+    /// A part standing where a glyph would: the icon ladder, setting the
+    /// object's height to tile_glyph_box() of that face and leaving its width.
+    GlyphHeight = 4,
 };
 
 /// The face a tile part draws in at a rung, and the scale it is drawn at.

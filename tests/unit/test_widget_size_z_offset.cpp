@@ -183,7 +183,7 @@ bool shown(lv_obj_t* obj) {
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: medium-tier budgets land on their rung",
                  "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     const auto& boxes = test::kMediumLadder;
     for (const auto& b : boxes) {
         INFO(b.w << "x" << b.h);
@@ -194,7 +194,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: medium-tier budgets land on their ru
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a box draws the same parts whatever it was before",
                  "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     CHECK(h.unsettled_boxes(box_sweep(234, 234, 40, 260)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
 }
@@ -202,7 +202,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a box draws the same parts whatever 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: each rung shows exactly its parts",
                  "[widget_size][z_offset]") {
     set_offset_microns(-100); // something to save, so Save may show
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(shown(part(h, "z_offset_icon")));
@@ -243,7 +243,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: each rung shows exactly its parts",
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: Save shows only while there is something to save",
                  "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK_FALSE(shown(part(h, "z_offset_save_wide")));
     set_offset_microns(-100);
@@ -260,7 +260,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: Save shows only while there is somet
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: Save disables while a job holds the machine",
                  "[widget_size][z_offset]") {
     set_offset_microns(-100);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK_FALSE(lv_obj_has_state(part(h, "z_offset_save_full"), LV_STATE_DISABLED));
     set_machine_blocked(true);
@@ -272,7 +272,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: Save disables while a job holds the 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the value reads two decimals at Glance, three above",
                  "[widget_size][z_offset]") {
     set_offset_microns(-126);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
 
     h.resize(1, 1, 55, 54);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
@@ -288,7 +288,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the value follows the persisted offs
                  "[widget_size][z_offset]") {
     // Firmware that persists the offset itself reads 0 live at idle; the value shown is
     // the stored one, and the live one takes over mid-print.
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 114, 113);
     auto& motion = state().motion_state();
     lv_subject_set_int(motion.get_persisted_z_offset_subject(), -250);
@@ -307,7 +307,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the value follows the persisted offs
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the caption is the unit, or the unsaved session delta",
                  "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 114, 113);
     CHECK(subject_text("z_offset_caption_text") == "mm Z-offset");
 
@@ -323,7 +323,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the caption is the unit, or the unsa
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: the value draws amber at every rung while a save is due",
                  "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 114, 113);
     const lv_color_t warning = theme_manager_get_color("warning");
     const auto value_color = [&] {
@@ -345,21 +345,24 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK_FALSE(lv_color_eq(value_color(), warning));
 }
 
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "z_offset: a transient instance does not publish over the live tile",
-                 "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: two copies each draw the rung of their own box",
+                 "[widget_size][z_offset][multi_instance]") {
+    PanelWidgetHarness<ZOffsetWidget> big(test_screen(), "z_offset", state());
+    PanelWidgetHarness<ZOffsetWidget> small(test_screen(), "z_offset:2", state());
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, 55, 54);
 
-    ZOffsetWidget transient(state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("z_offset_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("z_offset_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "z_offset_indicator")));
+    CHECK(shown(part(big, "z_offset_steppers")));
+    CHECK_FALSE(shown(part(small, "z_offset_indicator")));
+    CHECK_FALSE(shown(part(small, "z_offset_steppers")));
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: fits_at refuses what Glance cannot draw",
                  "[widget_size][z_offset]") {
-    ZOffsetWidget widget(state());
+    ZOffsetWidget widget("z_offset", state());
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
     CHECK(widget.fits_at(114, 54));
@@ -395,7 +398,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: half-cell boxes at large and micro l
                  "[widget_size][z_offset]") {
     {
         helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+        PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
         h.resize(1, 1, 51, 53);
         CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
         h.resize(1, 1, 108, 53);
@@ -411,7 +414,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: tool changer shows its tool's offset and name from Full",
                  "[widget_size][z_offset]") {
     make_tool_changer(-100);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
 
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_text("z_offset_value_text") == "-0.100");
@@ -438,7 +441,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a lane rig shows the mounted head's 
     ToolState::instance().set_tool_offset_local(2, Axis::Z, -150);
     ToolState::instance().set_tool_offset_local(0, Axis::Z, -900);
     drain();
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 234, 260);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
     CHECK(subject_text("z_offset_value_text") == "-0.150");
@@ -452,14 +455,14 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a tool that has reported nothing rea
     make_tool_changer(0);
     lv_subject_set_int(ToolState::instance().get_active_tool_subject(), 1);
     drain();
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 114, 113);
     CHECK(subject_text("z_offset_value_text") == "--");
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: steppers send the persisted step, idle and printing",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(subject_int("z_offset_show_steppers") == 1);
 
@@ -483,7 +486,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: steppers send the persisted step, id
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: a stepper press moves the value and arms the unsaved caption",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     tap(part(h, "z_offset_closer"));
     drain();
@@ -494,7 +497,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the indicator is a tape zoomed by the baby step",
                  "[widget_size][z_offset][tape]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* tape = part(h, "z_offset_indicator");
     REQUIRE(tape != nullptr);
@@ -508,7 +511,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the indicator is a tape zoomed by th
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the tape's range note shows at Full, not at Wide",
                  "[widget_size][z_offset][tape]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kWide.w, kWide.h);
     lv_obj_t* tape = part(h, "z_offset_indicator");
     REQUIRE(tape != nullptr);
@@ -522,7 +525,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the tape's range note shows at Full,
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a step picked elsewhere reaches the chip and the tape",
                  "[widget_size][z_offset][tape]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* tape = part(h, "z_offset_indicator");
     REQUIRE(tape != nullptr);
@@ -538,7 +541,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a step picked elsewhere reaches the 
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step table and wraps",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(subject_text("z_offset_step_text") == "0.01");
 
@@ -552,7 +555,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: the step chip cycles the shared step
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: session travel is bounded from where the steps began",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     zoffset::set_persisted_step_index(0); // 0.05mm: forty steps reach the 2mm limit
 
@@ -573,7 +576,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: a tool changer's steppers adjust the tool, not the machine",
                  "[widget_size][z_offset][actions]") {
     make_tool_changer(-100);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, 234, 260);
     REQUIRE(subject_int("z_offset_show_steppers") == 1);
 
@@ -586,7 +589,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: hidden controls send nothing",
                  "[widget_size][z_offset][actions]") {
     set_offset_microns(-100);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     // Wide has no steppers and Cell has no Save; the objects still exist, so a stray
     // event must not reach the printer.
     h.resize(1, 1, kWide.w, kWide.h);
@@ -607,7 +610,7 @@ TEST_CASE_METHOD(ZOffsetFixture, "z_offset: hidden controls send nothing",
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: Save starts the shared save only when one is due and allowed",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     // Nothing to save.
@@ -634,7 +637,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
 TEST_CASE_METHOD(ZOffsetFixture,
                  "z_offset: a stepper tap does not open the Tune overlay, a tile tap does",
                  "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     tap(part(h, "z_offset_farther"));
@@ -653,7 +656,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
     // 2mm window would then sit around zero and clamp a step taken at 1.98mm.
     state().motion_state().add_pending_z_offset_delta(50);
     set_offset_microns(1980);
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), state());
+    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
     zoffset::set_persisted_step_index(0);
 
@@ -661,20 +664,27 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.050") == 0);
 }
 
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a transient instance leaving hands the tile back",
-                 "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> live(test_screen(), state());
-    live.resize(1, 1, kFull.w, kFull.h);
-    {
-        PanelWidgetHarness<ZOffsetWidget> transient(test_screen(), state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
+TEST_CASE_METHOD(ZOffsetFixture,
+                 "z_offset: two copies share the step amount and each acts for its own box",
+                 "[widget_size][z_offset][actions][multi_instance]") {
+    PanelWidgetHarness<ZOffsetWidget> full(test_screen(), "z_offset", state());
+    PanelWidgetHarness<ZOffsetWidget> wide(test_screen(), "z_offset:2", state());
+    full.resize(1, 1, kFull.w, kFull.h);
+    wide.resize(1, 1, kWide.w, kWide.h);
+    REQUIRE(subject_text("z_offset_2_step_text") == "0.01");
 
-    // The live tile owns its subjects again and still acts.
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-    set_offset_microns(-100);
-    CHECK(subject_text("z_offset_value_text") == "-0.100");
-    tap(part(live, "z_offset_farther"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.010") == 0);
+    // The chip on one copy moves the one shared step; the other copy follows it.
+    tap(part(full, "z_offset_step_chip"));
+    drain();
+    CHECK(subject_text("z_offset_step_text") == "0.005");
+    CHECK(subject_text("z_offset_2_step_text") == "0.005");
+
+    // The Wide copy has no steppers: its hidden button sends nothing, the Full copy's does.
+    tap(part(wide, "z_offset_farther"));
+    CHECK(last_sent() == "M117 sentinel");
+    tap(part(full, "z_offset_farther"));
+    drain();
+    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.005") == 0);
+    CHECK(subject_text("z_offset_value_text") == "0.005");
+    CHECK(subject_text("z_offset_2_value_text") == "0.005");
 }

@@ -62,8 +62,8 @@ using namespace helix;
 
 // Construction / Destruction
 
-TempGraphWidget::TempGraphWidget(const std::string& instance_id) : instance_id_(instance_id) {
-    spdlog::debug("[TempGraphWidget] Created instance '{}'", instance_id_);
+TempGraphWidget::TempGraphWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    spdlog::debug("[TempGraphWidget] Created instance '{}'", id());
 }
 
 TempGraphWidget::~TempGraphWidget() {
@@ -76,10 +76,6 @@ TempGraphWidget::~TempGraphWidget() {
 }
 
 // PanelWidget interface
-
-std::string TempGraphWidget::get_component_name() const {
-    return "panel_widget_temp_graph";
-}
 
 namespace {
 
@@ -135,8 +131,7 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     const bool merged = merge_discovered_extruders(config_, true);
     if (adopt_follow_default() || merged) {
         save_widget_config(config_);
-        spdlog::info("[TempGraphWidget] '{}' auto-upgraded config with discovered extruders",
-                     instance_id_);
+        spdlog::info("[TempGraphWidget] '{}' auto-upgraded config with discovered extruders", id());
     }
 
     // Seed features from the measured 800x480 two-span (colspan=2/rowspan=2)
@@ -222,7 +217,7 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     lv_obj_add_style(widget_obj_, ThemeManager::instance().get_style(StyleRole::Card),
                      LV_PART_MAIN);
 
-    spdlog::debug("[TempGraphWidget] Attached '{}' (seed {}x{}px)", instance_id_, kSeedWidthPx,
+    spdlog::debug("[TempGraphWidget] Attached '{}' (seed {}x{}px)", id(), kSeedWidthPx,
                   kSeedHeightPx);
 }
 
@@ -238,15 +233,15 @@ void TempGraphWidget::detach() {
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 
-    spdlog::debug("[TempGraphWidget] Detached '{}'", instance_id_);
+    spdlog::debug("[TempGraphWidget] Detached '{}'", id());
 }
 
 void TempGraphWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
     if (controller_) {
         uint32_t features = features_for_size(width_px, height_px);
         controller_->set_features(features);
-        spdlog::debug("[TempGraphWidget] '{}' resized to {}x{} ({}x{}px), features=0x{:x}",
-                      instance_id_, colspan, rowspan, width_px, height_px, features);
+        spdlog::debug("[TempGraphWidget] '{}' resized to {}x{} ({}x{}px), features=0x{:x}", id(),
+                      colspan, rowspan, width_px, height_px, features);
     }
 }
 
@@ -294,7 +289,7 @@ void TempGraphWidget::rebuild_in_place() {
     detach();
     if (!current_widget) {
         spdlog::warn("[TempGraphWidget] '{}' rebuild: widget container gone, skipping reattach",
-                     instance_id_);
+                     id());
         return;
     }
     attach(current_widget, current_parent);
@@ -337,7 +332,7 @@ void TempGraphWidget::run_discovery_rebuild() {
     adopt_follow_default();
 
     save_widget_config(config_);
-    spdlog::info("[TempGraphWidget] '{}' rebuilding: discovery added extruders", instance_id_);
+    spdlog::info("[TempGraphWidget] '{}' rebuilding: discovery added extruders", id());
     rebuild_in_place();
 }
 
@@ -498,7 +493,7 @@ void TempGraphWidget::apply_followed_tool() {
             controller_->set_series_visible(*name, *name == followed);
         }
     }
-    spdlog::debug("[TempGraphWidget] '{}' follows {}", instance_id_, followed);
+    spdlog::debug("[TempGraphWidget] '{}' follows {}", id(), followed);
 }
 
 // Default config
@@ -561,7 +556,7 @@ void TempGraphWidget::build_default_config() {
     default_config_built_ = true;
     adopt_follow_default();
     spdlog::debug("[TempGraphWidget] Built default config with {} sensors for '{}'", sensors.size(),
-                  instance_id_);
+                  id());
 }
 
 bool TempGraphWidget::merge_discovered_extruders(nlohmann::json& config, bool enabled) {
@@ -864,6 +859,6 @@ void TempGraphWidget::on_temp_graph_widget_clicked(lv_event_t* e) {
         return;
 
     self->record_interaction();
-    spdlog::debug("[TempGraphWidget] Clicked '{}', opening overlay", self->instance_id_);
+    spdlog::debug("[TempGraphWidget] Clicked '{}', opening overlay", self->id());
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::GraphOnly, self->parent_screen_);
 }

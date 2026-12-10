@@ -171,6 +171,43 @@ class GCodeLayerRenderer {
     void render(lv_layer_t* layer, const lv_area_t* clip_area);
 
     /**
+     * @brief Move the caches toward the current layer without drawing anything.
+     *
+     * Everything render() does except the blits: fit, cache allocation, ghost
+     * start and publish, warm-up, one progressive batch of the solid build, the
+     * hatch and rim stamps and the SSAO pass. render() calls it first, and a
+     * timer calls it for a preview nobody is drawing. Main thread only.
+     *
+     * @return true when cache or ghost pixels changed (frame_version() moved).
+     */
+    bool advance_cache();
+
+    /**
+     * @brief Draw the ghost and the solid cache, cropped to the whole model and
+     *        contain-fit into @p dest, which also clips the draw.
+     *
+     * The crop is model_frame_area(): every layer, not just the printed ones,
+     * so it holds still as the print grows. Reads the buffers as they are at
+     * the call; it never resizes, allocates or advances them, so the caller's
+     * frame and the owner's canvas size are left alone. The ghost is skipped
+     * when its size differs from the solid cache's.
+     *
+     * @return false when there is nothing drawable yet.
+     */
+    bool draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest) const;
+
+    /// The whole model's projected box in cache pixels, clipped to the cache;
+    /// the whole cache when no fit has run. Follows the framing the cache was
+    /// drawn with, recomputed only when frame_version() moves.
+    lv_area_t model_frame_area() const;
+
+    /// Counts changes to the cache and ghost pixels: equal values mean the
+    /// buffers hold the same picture.
+    uint32_t frame_version() const {
+        return frame_version_;
+    }
+
+    /**
      * @brief Check if renderer needs more frames to complete caching
      *
      * Progressive rendering renders N layers per frame to avoid UI blocking.
@@ -749,6 +786,16 @@ class GCodeLayerRenderer {
     // Note: We only use draw buffers (no canvas widgets) to avoid clip area
     // contamination from overlays/toasts on lv_layer_top().
     lv_draw_buf_t* cache_buf_ = nullptr;
+    /// Bumped by note_pixels_changed(); read through frame_version().
+    uint32_t frame_version_ = 0;
+    /// model_frame_area() for model_area_version_; recomputed when the frame moves.
+    mutable lv_area_t model_area_{};
+    mutable uint32_t model_area_version_ = 0;
+    mutable bool model_area_valid_ = false;
+    /// Record that cache or ghost pixels changed.
+    void note_pixels_changed() {
+        ++frame_version_;
+    }
     int cached_up_to_layer_ = -1; // Highest layer rendered in cache
     int cached_width_ = 0;        // Dimensions cache was built for
     int cached_height_ = 0;
@@ -876,6 +923,9 @@ class GCodeLayerRenderer {
 
     /// Adjust layers_per_frame based on last render time (when config_layers_per_frame_ == 0)
     void adapt_layers_per_frame();
+    /// advance_cache() without the timing: @p built is set when the solid
+    /// build ran, so the caller times and adapts over its own whole frame.
+    bool advance_cache_step(bool& built);
 
     /// Clear the solid layer cache (and its SSAO derivative) only. Leaves the
     /// ghost cache and the background ghost worker alone — the ghost pass does

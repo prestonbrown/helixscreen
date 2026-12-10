@@ -11,6 +11,10 @@
      rows, while tool_switcher_change_blocked. Sized by the
      widget's cell, which is never under the touch floor. -->
 <component>
+  <api>
+    <!-- The owning copy's subject prefix. -->
+    <prop name="inst" type="string" default="tool_switcher"/>
+  </api>
   <styles>
     <!-- Not inline: an inline bg_color would outrank the bound mounted fill. -->
     <style name="face_idle" bg_color="#elevated_bg" bg_opa="255"/>
@@ -21,8 +25,8 @@
   <view extends="lv_obj"
         flex_flow="column" style_pad_all="0" style_pad_gap="0" style_radius="0" style_border_width="0" clickable="true"
         scrollable="false">
-    <bind_style_prop prop="width" subject="tool_switcher_face_w"/>
-    <bind_style_prop prop="height" subject="tool_switcher_face_h"/>
+    <bind_style_prop prop="width" subject="${inst}_face_w"/>
+    <bind_style_prop prop="height" subject="${inst}_face_h"/>
     <style name="face_idle"/>
     <style name="styles.press_wash" selector="pressed"/>
     <style name="face_disabled" selector="disabled"/>
@@ -33,23 +37,23 @@
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="0">
       <text_body name="tool_switcher_face_label"
                  width="content" style_max_width="100%" style_pad_hor="#space_xs" long_mode="dots"
-                 bind_text="tool_switcher_face_label" style_text_align="center" clickable="false" event_bubble="true">
+                 bind_text="${inst}_face_label" style_text_align="center" clickable="false" event_bubble="true">
         <bind_style_if name="face_mounted_text" cond="active_tool ge 0 and tool_switcher_heads gt 0"/>
       </text_body>
       <pass_through name="tool_switcher_face_sub_row"
                     width="content" height="content" style_max_width="100%" flex_flow="row"
                     style_flex_cross_place="center" style_pad_gap="#space_xs">
-        <bind_flag_if_eq subject="tool_switcher_two_line" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_two_line" flag="hidden" ref_value="0"/>
         <text_small name="tool_switcher_face_sub"
-                    bind_text="tool_switcher_face_sub" long_mode="dots" clickable="false" event_bubble="true">
+                    bind_text="${inst}_face_sub" long_mode="dots" clickable="false" event_bubble="true">
           <bind_style_if name="face_mounted_text" cond="active_tool ge 0 and tool_switcher_heads gt 0"/>
         </text_small>
       </pass_through>
     </pass_through>
     <tool_switcher_band name="tool_switcher_face_band"
-                        color="tool_switcher_face_color" colors="tool_switcher_face_colors"
-                        finish="tool_switcher_face_finish" has_color="tool_switcher_face_has_color"
-                        text="tool_switcher_face_material" text_color="tool_switcher_face_band_text"/>
+                        band_h="${inst}_band_h" band_labelled="${inst}_band_labelled" color="${inst}_face_color"
+                        colors="${inst}_face_colors" finish="${inst}_face_finish" has_color="${inst}_face_has_color"
+                        text="${inst}_face_material" text_color="${inst}_face_band_text"/>
     <event_cb trigger="clicked" callback="tool_switcher_face_cb"/>
   </view>
 </component>

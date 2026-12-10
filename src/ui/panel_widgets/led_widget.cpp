@@ -82,8 +82,7 @@ LightIconLook light_icon_look(const std::vector<led::DeviceState>& states) {
 LedWidget::LedWidget(const std::string& instance_id, PrinterState& /*printer_state*/,
                      IMoonrakerAPI* /*api*/)
     : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Light", false}),
-      instance_id_(instance_id), name_subject_name_(instance_id + "_led_name"),
-      wide_subject_name_(instance_id + "_led_wide") {
+      name_subject_name_(instance_id + "_led_name"), wide_subject_name_(instance_id + "_led_wide") {
     UI_MANAGED_SUBJECT_STRING(name_subject_, name_buf_, "", name_subject_name_.c_str(), subjects_);
     UI_MANAGED_SUBJECT_INT(wide_subject_, 0, wide_subject_name_.c_str(), subjects_);
 
@@ -185,7 +184,7 @@ void LedWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
     bind_led();
 
-    spdlog::debug("[LedWidget] Attached {} (led: '{}')", instance_id_, led_key_);
+    spdlog::debug("[LedWidget] Attached {} (led: '{}')", id(), led_key_);
 }
 
 void LedWidget::detach() {
@@ -239,11 +238,11 @@ void LedWidget::select_light(const std::string& key) {
     led_key_ = key;
     save_widget_config({{"led", key}});
     bind_led();
-    spdlog::info("[LedWidget] {} now controls '{}'", instance_id_, key);
+    spdlog::info("[LedWidget] {} now controls '{}'", id(), key);
 }
 
 void LedWidget::handle_light_toggle() {
-    if (toggle_lights(targets(), instance_id_.c_str()).unconfirmed) {
+    if (toggle_lights(targets(), id()).unconfirmed) {
         flash_light_icon(light_icon_);
     }
 }

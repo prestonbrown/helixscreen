@@ -82,10 +82,10 @@ using helix::ui::measure_text_px;
 
 TempStackWidget::TempStackWidget(const std::string& instance_id, PrinterState& printer_state,
                                  TemperatureService* temp_panel)
-    : instance_id_(instance_id), printer_state_(printer_state), temp_control_panel_(temp_panel) {
+    : PanelWidget(instance_id), printer_state_(printer_state), temp_control_panel_(temp_panel) {
     // Published before the manager parses the component, which drops a
     // binding whose subject is missing at parse time.
-    shape_.publish(subjects_, instance_id_ + "_shape", attr_storage_, true);
+    shape_.publish(subjects_, std::string(id()) + "_shape", attr_storage_, true);
     for (const auto& a : attr_storage_) {
         attrs_.push_back(a.c_str());
     }

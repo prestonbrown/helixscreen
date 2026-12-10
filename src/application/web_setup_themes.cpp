@@ -5,6 +5,7 @@
 
 #include "ui_theme_editor_overlay.h"
 
+#include "border_radius_sizes.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
 #include "display_settings_manager.h"
@@ -31,10 +32,9 @@ namespace {
 /// The editor's property sliders, by row (theme_editor_overlay.xml), and the theme file key
 /// each edits. The XML gives their labels and bounds.
 const std::vector<std::pair<const char*, const char*>> kPropertyRows = {
-    {"row_border_radius", "border_radius_size"},
-    {"row_border_width", "border_width"},
-    {"row_border_opacity", "border_opacity"},
-    {"row_shadow_intensity", "shadow_intensity"},
+    {"row_border_radius", "border_radius_size"}, {"row_border_width", "border_width"},
+    {"row_border_opacity", "border_opacity"},    {"row_shadow_intensity", "shadow_intensity"},
+    {"row_widget_spacing", "widget_spacing"},
 };
 constexpr const char* kEditorPage = "theme_editor_overlay";
 
@@ -158,10 +158,12 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         }
     }
     if (!int_in("shadow_opa", 0, kMaxShadowOpa) ||
-        !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset)) {
+        !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset) ||
+        !int_in("button_radius_size", 0, BorderRadiusSizes::count() - 1)) {
         return std::nullopt;
     }
-    for (const char* key : {"handle_style", "handle_color"}) {
+    for (const char* key :
+         {"handle_style", "handle_color", "card_style", "button_style", "progress_style"}) {
         const auto v = t.find(key);
         if (v == t.end()) {
             continue;

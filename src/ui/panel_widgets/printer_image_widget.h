@@ -44,11 +44,17 @@ enum class PrinterImageChange {
 PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
                                                  const PrinterImageStamp& next);
 
+/// Pure: the printer container's padding for a widget of `colspan` x `rowspan`
+/// grid tracks. `base_px` up to the default two-cell square, then one `step_px`
+/// more for each whole cell the shorter side grows past it, so a picture that
+/// fills half the screen keeps a margin in proportion.
+int printer_image_padding_px(int colspan, int rowspan, int base_px, int step_px);
+
 } // namespace ui
 
 class PrinterImageWidget : public PanelWidget {
   public:
-    PrinterImageWidget();
+    explicit PrinterImageWidget(const std::string& instance_id);
     ~PrinterImageWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -60,10 +66,6 @@ class PrinterImageWidget : public PanelWidget {
     /// widget list can match on id() and static_cast, instead of dynamic_cast —
     /// the firmware builds -fno-rtti.
     static constexpr const char* kWidgetId = "printer_image";
-
-    const char* id() const override {
-        return kWidgetId;
-    }
 
     /// Its `led` config: which lights the light chip switches, with the same
     /// values as a home light button's (unset: the chamber light).
@@ -196,6 +198,25 @@ class PrinterImageWidget : public PanelWidget {
     /// Each text chip's full text, indexed by CalloutKind. Its subject carries the
     /// compact form while the chips are pinned; measuring reads this.
     std::array<std::string, 6> callout_full_text_{};
+    /// This copy's callout subjects, owned by instance_subjects() and bound in
+    /// XML as `${inst}_callout_*`. text is indexed by CalloutKind, null for the
+    /// kinds without a text chip.
+    struct CalloutSubjects {
+        lv_subject_t* mode;
+        lv_subject_t* toolhead_merged;
+        lv_subject_t* nozzle_shown;
+        lv_subject_t* bed_shown;
+        lv_subject_t* chamber_shown;
+        lv_subject_t* fan_shown;
+        lv_subject_t* light_shown;
+        lv_subject_t* light_on;
+        lv_subject_t* bed_heating;
+        lv_subject_t* bed_glow_level;
+        lv_subject_t* chamber_glow_level;
+        std::array<lv_subject_t*, 6> text;
+    };
+    CalloutSubjects callout_{};
+    [[nodiscard]] lv_subject_t* callout_text(CalloutKind kind) const;
     SubjectLifetime bed_temp_lt_, bed_target_lt_, chamber_temp_lt_, chamber_target_lt_;
     helix::ui::HeaterIconBinder nozzle_binder_, bed_binder_, chamber_binder_;
 };

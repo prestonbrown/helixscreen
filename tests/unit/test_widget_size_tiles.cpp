@@ -18,6 +18,8 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_widget_labels.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -35,6 +37,7 @@
 #include "theme_manager.h"
 
 #include <cstdlib>
+#include <memory>
 
 #include "../catch_amalgamated.hpp"
 
@@ -44,11 +47,9 @@ namespace {
 /// have not opted in must keep exactly their registry limits.
 class PlainWidget : public helix::PanelWidget {
   public:
+    PlainWidget() : PanelWidget("plain") {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "plain";
-    }
 };
 
 /// Every widget whose home tile is a centred icon sized by a TileSizing.
@@ -1230,4 +1231,72 @@ TEST_CASE("the notifications tile publishes the rung its bell draws at",
     }
     // The biggest box asks for the top rung, which the default seed never holds.
     CHECK(lv_subject_get_int(icon) != 2);
+}
+
+TEST_CASE("a captioned ams tile places its caption as the Files tile does",
+          "[widget_size][tile][ams_caption]") {
+    LVGLUITestFixture fixture;
+    helix::init_widget_registrations();
+    helix::test::ScopedWidgetLabelsShown labels;
+    require_font_tokens_distinct();
+    // Lanes to draw: the spool view stays hidden until it has some.
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    AmsBackendMock* backend = owned.get();
+    backend->set_operation_delay(0);
+    REQUIRE(backend->start());
+    AmsState::instance().set_backend(std::move(owned));
+    AmsState::instance().sync_from_backend();
+    struct BackendGone {
+        AmsBackendMock* backend;
+        ~BackendGone() {
+            backend->wait_for_operation_thread();
+            AmsState::instance().set_backend(nullptr);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } gone{backend};
+
+    const auto* files_def = find_widget_def("files");
+    const auto* ams_def = find_widget_def("ams");
+    REQUIRE(files_def != nullptr);
+    REQUIRE(ams_def != nullptr);
+    RegistryWidgetHarness files(fixture.test_screen(), *files_def);
+    RegistryWidgetHarness ams(fixture.test_screen(), *ams_def);
+    REQUIRE(files.created());
+    REQUIRE(ams.created());
+    lv_obj_t* files_caption = lv_obj_find_by_name(files.root(), "home_tile_caption");
+    lv_obj_t* ams_caption = lv_obj_find_by_name(ams.root(), "home_tile_caption");
+    REQUIRE(files_caption != nullptr);
+    REQUIRE(ams_caption != nullptr);
+
+    auto rung = [](const char* subject) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, subject));
+    };
+    auto top_in_tile = [](lv_obj_t* tile, lv_obj_t* caption) {
+        lv_area_t t;
+        lv_area_t c;
+        lv_obj_get_coords(tile, &t);
+        lv_obj_get_coords(caption, &c);
+        return c.y1 - t.y1;
+    };
+
+    int compared = 0;
+    for (int edge = 80; edge <= 300; edge += 10) {
+        CAPTURE(edge);
+        files.resize(1, 1, edge, edge);
+        ams.resize(1, 1, edge, edge);
+        lv_obj_update_layout(fixture.test_screen());
+        // Equal tiles that chose one rung draw one caption: same face, same
+        // place. A longer caption may take a lower rung than "Files" does.
+        if (lv_obj_is_hidden(files_caption) || lv_obj_is_hidden(ams_caption) ||
+            rung("files_tile_icon") != rung("ams_tile_icon") || rung("files_tile_dir") != 0 ||
+            rung("ams_tile_dir") != 0)
+            continue;
+        ++compared;
+        CHECK(lv_obj_get_style_text_font(ams_caption, LV_PART_MAIN) ==
+              lv_obj_get_style_text_font(files_caption, LV_PART_MAIN));
+        CHECK(lv_obj_get_style_text_color(ams_caption, LV_PART_MAIN).red ==
+              lv_obj_get_style_text_color(files_caption, LV_PART_MAIN).red);
+        CHECK(top_in_tile(ams.root(), ams_caption) == top_in_tile(files.root(), files_caption));
+    }
+    CHECK(compared > 0);
 }

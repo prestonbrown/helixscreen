@@ -19,7 +19,7 @@
 #include "bed_plate_context.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
-#include "helix_psram_attr.h"
+#include "core/update_queue.h"
 #include "i18n_plural.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
@@ -31,8 +31,8 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "src/ui/panel_widgets/bed_mesh_tile_model.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"
@@ -41,7 +41,6 @@
 #include "theme_manager.h"
 #include "toolhead_homing.h"
 #include "value_status.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -58,66 +57,9 @@ using helix::ui::widest_word_px;
 
 namespace {
 
-// The verdict and texts the widget publishes, read by panel_widget_bed_mesh_tile.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_rung_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_map_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_range_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_empty_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_details_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_scale_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_footer_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_calibrate_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_load_subject{};
-HELIX_PSRAM_BSS helix::Subject s_calibrating_subject{};
-HELIX_PSRAM_BSS helix::Subject s_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_range_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_extent_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_scale_low_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_scale_high_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_count_text_subject{};
-HELIX_PSRAM_BSS char s_range_text_buf[16];
-HELIX_PSRAM_BSS char s_extent_text_buf[32];
-HELIX_PSRAM_BSS char s_scale_low_text_buf[16];
-HELIX_PSRAM_BSS char s_scale_high_text_buf[16];
-HELIX_PSRAM_BSS char s_count_text_buf[32];
-helix::WidgetSubjects s_subjects{"BedMeshTileWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes and acts: a transient instance
-// (a fits_at probe, a rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::BedMeshTileWidget> s_tile;
 std::optional<bool> s_full_tier_override;
 std::optional<bool> s_panel_available_override;
 std::function<void()> s_open_hook;
-
-void bed_mesh_tile_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Cell),
-                               "bed_mesh_tile_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_map_subject, 0, "bed_mesh_tile_show_map", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_range_subject, 0, "bed_mesh_tile_show_range", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_empty_subject, 0, "bed_mesh_tile_show_empty", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_details_subject, 0, "bed_mesh_tile_show_details", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_scale_subject, 0, "bed_mesh_tile_show_scale", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_footer_subject, 0, "bed_mesh_tile_show_footer", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_calibrate_subject, 0, "bed_mesh_tile_show_calibrate",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_load_subject, 0, "bed_mesh_tile_show_load", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_calibrating_subject, 0, "bed_mesh_tile_calibrating", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_status_subject, 0, "bed_mesh_tile_status", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_range_text_subject, s_range_text_buf, "",
-                                  "bed_mesh_tile_range_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_extent_text_subject, s_extent_text_buf, "",
-                                  "bed_mesh_tile_extent_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_scale_low_text_subject, s_scale_low_text_buf, "",
-                                  "bed_mesh_tile_scale_low_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_scale_high_text_subject, s_scale_high_text_buf, "",
-                                  "bed_mesh_tile_scale_high_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_count_text_subject, s_count_text_buf, "",
-                                  "bed_mesh_tile_count_text", s_subjects);
-    });
-}
 
 std::string profile_count_text(int count) {
     char buf[48];
@@ -277,7 +219,29 @@ struct BedMeshTileWidget::LiveState {
     bool full_tier = false;
 };
 
-BedMeshTileWidget::BedMeshTileWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+BedMeshTileWidget::BedMeshTileWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Cell));
+    subj_.show_map = own.add_int("show_map", 0);
+    subj_.show_range = own.add_int("show_range", 0);
+    subj_.show_empty = own.add_int("show_empty", 0);
+    subj_.show_details = own.add_int("show_details", 0);
+    subj_.show_scale = own.add_int("show_scale", 0);
+    subj_.show_footer = own.add_int("show_footer", 0);
+    subj_.show_calibrate = own.add_int("show_calibrate", 0);
+    subj_.show_load = own.add_int("show_load", 0);
+    subj_.status = own.add_int("status", 0);
+    subj_.range_text = own.add_string("range_text", 16, "");
+    subj_.extent_text = own.add_string("extent_text", 32, "");
+    subj_.scale_low_text = own.add_string("scale_low_text", 16, "");
+    subj_.scale_high_text = own.add_string("scale_high_text", 16, "");
+    subj_.count_text = own.add_string("count_text", 32, "");
+}
+
+bool BedMeshTileWidget::calibrating() const {
+    return bed_mesh_tile_model::calibrating();
+}
 
 BedMeshTileWidget::~BedMeshTileWidget() {
     detach();
@@ -324,7 +288,6 @@ BedMeshTileVerdict BedMeshTileWidget::decide(int width_px, int height_px,
 void BedMeshTileWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     auto& mesh_state = BedMeshState::instance();
@@ -375,7 +338,6 @@ void BedMeshTileWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     fed_version_.reset();
     applied_3d_.reset();
     panel_hidden_ = false;
-    set_calibrating(false);
 
     // Instances are recycled across rebuilds: the verdict is republished here too.
     relayout_for_granted_size();
@@ -389,11 +351,11 @@ void BedMeshTileWidget::detach() {
     profile_count_observer_.reset();
     build_volume_observer_.reset();
     language_observer_.reset();
-    if (BedMeshTileWidget* displaced = s_tile.release(this)) {
-        displaced->fed_version_.reset();
-        displaced->applied_3d_.reset();
-        displaced->relayout_for_granted_size();
-        displaced->publish_texts(displaced->read_live());
+    // The homing this copy waits on answers into callbacks that die with it, so the
+    // calibration it was about to send never goes out.
+    if (homing_for_calibration_) {
+        homing_for_calibration_ = false;
+        bed_mesh_tile_model::set_calibrating(false);
     }
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
@@ -410,8 +372,6 @@ void BedMeshTileWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int wi
     decided_loaded_ = live.measure.loaded;
     decided_print_active_ = live.measure.print_active;
     decided_profile_count_ = live.measure.profile_count;
-    if (!s_tile.is_owner(this))
-        return;
 
     publish_verdict();
     publish_texts(live);
@@ -434,27 +394,25 @@ bool BedMeshTileWidget::fits_at(int width_px, int height_px) const {
 }
 
 void BedMeshTileWidget::publish_verdict() {
-    lv_subject_set_int(&s_rung_subject, static_cast<int>(verdict_.rung));
-    set_int_if_changed(&s_show_map_subject, verdict_.show_map ? 1 : 0);
-    set_int_if_changed(&s_show_range_subject, verdict_.show_range ? 1 : 0);
-    set_int_if_changed(&s_show_empty_subject, verdict_.show_empty_text ? 1 : 0);
-    set_int_if_changed(&s_show_details_subject, verdict_.show_details ? 1 : 0);
-    set_int_if_changed(&s_show_scale_subject, verdict_.show_scale ? 1 : 0);
-    set_int_if_changed(&s_show_footer_subject, verdict_.show_footer ? 1 : 0);
-    set_int_if_changed(&s_show_calibrate_subject, verdict_.show_calibrate ? 1 : 0);
-    set_int_if_changed(&s_show_load_subject, verdict_.show_load_profile ? 1 : 0);
+    lv_subject_set_int(subj_.rung, static_cast<int>(verdict_.rung));
+    set_int_if_changed(subj_.show_map, verdict_.show_map ? 1 : 0);
+    set_int_if_changed(subj_.show_range, verdict_.show_range ? 1 : 0);
+    set_int_if_changed(subj_.show_empty, verdict_.show_empty_text ? 1 : 0);
+    set_int_if_changed(subj_.show_details, verdict_.show_details ? 1 : 0);
+    set_int_if_changed(subj_.show_scale, verdict_.show_scale ? 1 : 0);
+    set_int_if_changed(subj_.show_footer, verdict_.show_footer ? 1 : 0);
+    set_int_if_changed(subj_.show_calibrate, verdict_.show_calibrate ? 1 : 0);
+    set_int_if_changed(subj_.show_load, verdict_.show_load_profile ? 1 : 0);
 }
 
 void BedMeshTileWidget::publish_texts(const LiveState& live) {
-    if (!s_tile.is_owner(this))
-        return;
     const MeshStats& st = live.stats;
     copy_string_if_changed(
-        &s_range_text_subject,
+        subj_.range_text,
         std::string(st.loaded ? format_mesh_range(st.range, verdict_.decimals) : std::string())
             .c_str());
     copy_string_if_changed(
-        &s_extent_text_subject,
+        subj_.extent_text,
         std::string(st.loaded ? format_mesh_extent(st.min_z, st.max_z) : std::string()).c_str());
     char low[16] = "";
     char high[16] = "";
@@ -462,11 +420,11 @@ void BedMeshTileWidget::publish_texts(const LiveState& live) {
         std::snprintf(low, sizeof(low), "%.2f", static_cast<double>(st.min_z));
         std::snprintf(high, sizeof(high), "%.2f", static_cast<double>(st.max_z));
     }
-    copy_string_if_changed(&s_scale_low_text_subject, low);
-    copy_string_if_changed(&s_scale_high_text_subject, high);
-    copy_string_if_changed(&s_count_text_subject,
+    copy_string_if_changed(subj_.scale_low_text, low);
+    copy_string_if_changed(subj_.scale_high_text, high);
+    copy_string_if_changed(subj_.count_text,
                            std::string(profile_count_text(live.measure.profile_count)).c_str());
-    lv_subject_set_int(&s_status_subject,
+    lv_subject_set_int(subj_.status,
                        st.loaded ? static_cast<int>(status::mesh_flatness_status(st.range)) : 0);
 }
 
@@ -493,15 +451,9 @@ void BedMeshTileWidget::on_deactivate() {
     panel_hidden_ = true;
 }
 
-void BedMeshTileWidget::set_calibrating(bool on) {
-    calibrating_ = on;
-    if (s_tile.is_owner(this))
-        set_int_if_changed(&s_calibrating_subject, on ? 1 : 0);
-}
-
 void BedMeshTileWidget::on_mesh_changed() {
     // A new mesh is the calibration's result.
-    set_calibrating(false);
+    bed_mesh_tile_model::set_calibrating(false);
     if (panel_hidden_)
         return;
     // A different mesh can change what the rungs need (loaded or not, the profile name's
@@ -509,8 +461,7 @@ void BedMeshTileWidget::on_mesh_changed() {
     relayout_for_granted_size();
     const LiveState live = read_live();
     publish_texts(live);
-    if (s_tile.is_owner(this))
-        feed_map(live);
+    feed_map(live);
 }
 
 void BedMeshTileWidget::feed_map(const LiveState& live) {
@@ -578,13 +529,13 @@ void BedMeshTileWidget::open_panel() {
 }
 
 void BedMeshTileWidget::calibrate() {
-    if (!verdict_.show_calibrate || !s_tile.is_owner(this) || calibrating_)
+    if (!verdict_.show_calibrate || bed_mesh_tile_model::calibrating())
         return;
     ensure_bed_clear_then(lifetime_.token(), [this]() { calibrate_once_bed_clear(); });
 }
 
 void BedMeshTileWidget::calibrate_once_bed_clear() {
-    if (!verdict_.show_calibrate || !s_tile.is_owner(this) || calibrating_)
+    if (!verdict_.show_calibrate || bed_mesh_tile_model::calibrating())
         return;
     const bool blocked =
         lv_subject_get_int(printer_state_.print_state().get_machine_motion_blocked_subject()) != 0;
@@ -600,24 +551,30 @@ void BedMeshTileWidget::calibrate_once_bed_clear() {
         lv_subject_get_int(printer_state_.temperature_state().get_bed_temp_subject()));
     const auto plan = bed_mesh::plan_calibration(info, bed_mesh::kDefaultProfile, bed_temp_c);
 
-    set_calibrating(true);
+    bed_mesh_tile_model::set_calibrating(true);
+    homing_for_calibration_ = true;
     ensure_homed_then(
         api, lifetime_,
         [this, api, plan]() {
+            homing_for_calibration_ = false;
             spdlog::info("[BedMeshTileWidget] Calibrating with: {}", plan.command);
-            // The error arrives on the WebSocket thread; the toast is main-thread only.
+            // The error arrives on the WebSocket thread, and may outlive this copy: the
+            // flag it clears is every copy's, and the toast is main-thread only.
             api->advanced().start_bed_mesh_calibrate(
                 IAdvancedAPI::BedMeshCommand{plan.command, plan.self_prepares, plan.shipped},
                 [](int, int) {}, []() {},
-                lifetime_.bg_cb(
-                    "BedMeshTileWidget::calibrate_error", [this](const MoonrakerError& err) {
-                        set_calibrating(false);
-                        spdlog::warn("[BedMeshTileWidget] Calibration failed: {}", err.message);
-                        NOTIFY_ERROR(lv_tr("Bed mesh calibration failed: {}"), err.message);
-                    }));
+                [](const MoonrakerError& err) {
+                    ui::queue_update(
+                        "BedMeshTileWidget::calibrate_error", [message = err.message]() {
+                            bed_mesh_tile_model::set_calibrating(false);
+                            spdlog::warn("[BedMeshTileWidget] Calibration failed: {}", message);
+                            NOTIFY_ERROR(lv_tr("Bed mesh calibration failed: {}"), message);
+                        });
+                });
         },
         [this](const MoonrakerError& err) {
-            set_calibrating(false);
+            homing_for_calibration_ = false;
+            bed_mesh_tile_model::set_calibrating(false);
             spdlog::warn("[BedMeshTileWidget] Homing before calibration failed: {}", err.message);
             NOTIFY_ERROR(lv_tr("Homing failed: {}"), err.message);
         });
@@ -633,25 +590,25 @@ void BedMeshTileWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_bed_mesh_tile_widget() {
-    register_widget_factory("bed_mesh_tile", [](const std::string&) {
-        return std::make_unique<BedMeshTileWidget>(get_printer_state());
+    register_widget_factory("bed_mesh_tile", [](const std::string& instance_id) {
+        return std::make_unique<BedMeshTileWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("bed_mesh_tile", bed_mesh_tile_init_subjects);
+    register_widget_subjects("bed_mesh_tile", bed_mesh_tile_model::init_subjects);
 
     lv_xml_register_event_cb(nullptr, "bed_mesh_tile_clicked_cb", BedMeshTileWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "bed_mesh_tile_calibrate_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[BedMeshTileWidget] calibrate_cb");
         // A button tap is not a tap on the tile, which opens the panel.
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->calibrate();
+        if (auto* self = panel_widget_from_event<BedMeshTileWidget>(e))
+            self->calibrate();
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "bed_mesh_tile_load_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[BedMeshTileWidget] load_cb");
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->open_panel();
+        if (auto* self = panel_widget_from_event<BedMeshTileWidget>(e))
+            self->open_panel();
         LVGL_SAFE_EVENT_CB_END();
     });
 }

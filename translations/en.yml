@@ -769,6 +769,9 @@ translations:
   'Building preview: %d%%': 'Building preview: %d%%'
   Bundle Uploaded: Bundle Uploaded
   Busy: Busy
+  Button Radius: Button Radius
+  Button Style: Button Style
+  Button corner roundness: Button corner roundness
   Button taps and navigation sounds: Button taps and navigation sounds
   Buzz Servo: Buzz Servo
   Buzzing the motor of {}: Buzzing the motor of {}
@@ -2205,6 +2208,7 @@ translations:
   File not found on printer.: File not found on printer.
   'File not found: {}': 'File not found: {}'
   Filename: Filename
+  Files: Files
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
@@ -2250,6 +2254,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: Flashforge VDS
+  Flat: Flat
   Flat, lines fused, smooth: Flat, lines fused, smooth
   Flip: Flip
   Flip Clock: Flip Clock
@@ -2323,6 +2328,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Game Over!\nScore: {}\nTap to restart"
   Gantry leveling failed: Gantry leveling failed
+  Gap between home screen widgets: Gap between home screen widgets
   Gate: Gate
   Gates: Gates
   Gateway: Gateway
@@ -2340,9 +2346,12 @@ translations:
   GitHub response too large: GitHub response too large
   Give a material your slicer sends its own offset: Give a material your slicer sends its own offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
+  Give each home screen widget its own card: Give each home screen widget its own card
+  Glass: Glass
   Glass Effects: Glass Effects
   Global: Global
   Global Z offset: Global Z offset
+  Glow: Glow
   Good: Good
   Good Accuracy: Good Accuracy
   Good Enough: Good Enough
@@ -2581,6 +2590,7 @@ translations:
   Hours: Hours
   Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
+  How action buttons are drawn: How action buttons are drawn
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
   How far filament is pushed back into the box on eject (mm): How far filament is pushed back into the box on eject (mm)
@@ -2591,6 +2601,7 @@ translations:
   : How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   How many labels to print: How many labels to print
   How much a load pushes through the nozzle: How much a load pushes through the nozzle
+  How progress bars are drawn: How progress bars are drawn
   How the Jog tab arranges its buttons: How the Jog tab arranges its buttons
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
@@ -3704,6 +3715,7 @@ translations:
   'Off:': 'Off:'
   'Off: runs with these values without asking': 'Off: runs with these values without asking'
   Offer to save Z-offset changes to the printer config: Offer to save Z-offset changes to the printer config
+  Offline: Offline
   Offset: Offset
   Offset per material: Offset per material
   Offsets Saved: Offsets Saved
@@ -3745,6 +3757,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: Open the door or lid to let it cool, check the exhaust fan, then resume.
   Open the extruder as your manual shows.: Open the extruder as your manual shows.
   Open the slot editor when you load a new spool: Open the slot editor when you load a new spool
+  Open your print files: Open your print files
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here
   OpenAMS manages this spool's link: OpenAMS manages this spool's link
   This filament system has no tip forming to tune: This filament system has no tip forming to tune
@@ -3770,6 +3783,7 @@ translations:
   Other: Other
   Other…: Other…
   Outcome: Outcome
+  Outline: Outline
   Output Device: Output Device
   Output Mode: Output Mode
   Output Pin: Output Pin
@@ -4115,6 +4129,7 @@ translations:
   'Printer Setup: Review': 'Printer Setup: Review'
   'Printer Setup: Touch Calibration': 'Printer Setup: Touch Calibration'
   Printer Shutdown: Printer Shutdown
+  Printer State: Printer State
   Printer Type: Printer Type
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})
   "Printer command '{}' failed: {}": "Printer command '{}' failed: {}"
@@ -4155,6 +4170,7 @@ translations:
   Printing now: Printing now
   Printing test label...: Printing test label...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Printing with the wrong material can cause clogs, poor adhesion, or failed prints.
+  Printing, paused, idle or offline at a glance: Printing, paused, idle or offline at a glance
   'Printing: start after this job': 'Printing: start after this job'
   Prints: Prints
   Prints Trend: Prints Trend
@@ -4199,6 +4215,7 @@ translations:
   Profile renamed: Profile renamed
   Profiles: Profiles
   Progress: Progress
+  Progress Style: Progress Style
   Progress, file, and time remaining: Progress, file, and time remaining
   Prompt before running this macro: Prompt before running this macro
   Provide a boolean {}: Provide a boolean {}
@@ -4500,6 +4517,7 @@ translations:
   Restart to apply: Restart to apply
   Restart, seat the toolhead again and check that the hotend is fully inserted.: Restart, seat the toolhead again and check that the hotend is fully inserted.
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide
+  Restarting: Restarting
   Restarting HelixScreen...: Restarting HelixScreen...
   Restarting Klipper to drop the results...: Restarting Klipper to drop the results...
   Restarting Klipper...: Restarting Klipper...
@@ -4571,6 +4589,7 @@ translations:
   Right: Right
   Right belt: Right belt
   'Role:': 'Role:'
+  Roomy: Roomy
   Rotate: Rotate
   Rotating tips for using your printer: Rotating tips for using your printer
   Rotation: Rotation
@@ -4856,6 +4875,7 @@ translations:
   Sensors: Sensors
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.
+  Separate Cards: Separate Cards
   Separate on/off macros. HelixScreen tracks the state.: Separate on/off macros. HelixScreen tracks the state.
   Server Setup: Server Setup
   Server-side edits: Server-side edits
@@ -5012,6 +5032,7 @@ translations:
   Soft: Soft
   Soft filament is never unloaded: Soft filament is never unloaded
   Software Updates: Software Updates
+  Solid: Solid
   Some filaments don't match the slicer's intent.: Some filaments don't match the slicer's intent.
   'Some mapped slots are short on filament:': 'Some mapped slots are short on filament:'
   Some settings will take effect after restart.: Some settings will take effect after restart.
@@ -5023,6 +5044,7 @@ translations:
   Sounds: Sounds
   Source: Source
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
+  Spacious: Spacious
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
   Spaghetti detected (%d%%): Spaghetti detected (%d%%)
@@ -5122,6 +5144,7 @@ translations:
   Start the calibration again: Start the calibration again
   Start the calibration again from the screen.: Start the calibration again from the screen.
   Started: Started
+  Starting: Starting
   Starting Print...: Starting Print...
   Starting download...: Starting download...
   'Starting nozzle clean...': 'Starting nozzle clean...'
@@ -6074,6 +6097,7 @@ translations:
   Timeout: Timeout
   Times: Times
   Timezone: Timezone
+  Tinted: Tinted
   Tip Forming: Tip Forming
   Tip Forming Failed: Tip Forming Failed
   Tip forming: Tip forming
@@ -6102,6 +6126,7 @@ translations:
   Toggle this tool's toolhead LED: Toggle this tool's toolhead LED
   Toggle toolhead LED for an extruder: Toggle toolhead LED for an extruder
   'Toggle:': 'Toggle:'
+  Tonal: Tonal
   Too high: Too high
   'Too high: lines not sticking': 'Too high: lines not sticking'
   Too humid: Too humid
@@ -6553,6 +6578,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi unavailable. Cannot scan for networks.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi was configured but hardware is not available. Check system configuration.
   Widget Labels: Widget Labels
+  Widget Spacing: Widget Spacing
   Widget removed: Widget removed
   Width: Width
   Width Sensor: Width Sensor

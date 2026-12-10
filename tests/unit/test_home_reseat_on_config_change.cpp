@@ -13,6 +13,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/home_panel_test_access.h"
 #include "../test_helpers/scoped_widget_factory.h"
+#include "active_theme.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -36,13 +37,9 @@ namespace {
 constexpr int kTpc = helix::GridLayout::TRACKS_PER_CELL;
 
 struct StubWidget : PanelWidget {
-    std::string id_;
-    explicit StubWidget(std::string id) : id_(std::move(id)) {}
+    explicit StubWidget(std::string id) : PanelWidget(id) {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return id_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_home_reseat_stub";
     }
@@ -224,4 +221,55 @@ TEST_CASE_METHOD(XMLTestFixture,
     HomePanelTestAccess::release_carousel(panel);
     HomePanelTestAccess::set_panel_root(panel, nullptr);
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Home theme change: new spacing and separate cards re-lay the pages live",
+                 "[home][reseat][theme]") {
+    helix::test::init_panel_widget_subjects();
+    lv_xml_register_component_from_data(
+        "test_home_reseat_stub",
+        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    ScopedWidgetFactory a("shutdown", stub_factory());
+    ScopedWidgetFactory b("lock", stub_factory());
+    ScopedHomeLayout home;
+    // Touching widgets: fused, they share one card.
+    home.set(layout({entry("shutdown", true, 0, 0), entry("lock", true, kTpc, 0)}));
+
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* main_container = lv_obj_create(test_screen());
+    lv_obj_t* container = lv_obj_create(test_screen());
+    for (lv_obj_t* c : {main_container, container}) {
+        lv_obj_set_size(c, 800, 480);
+        lv_obj_update_layout(c);
+    }
+    HomePanelTestAccess::set_page_containers(panel, {main_container, container});
+    HomePanelTestAccess::populate(panel);
+    HomePanelTestAccess::observe_theme_look(panel);
+
+    // Card backgrounds are the container's unnamed children.
+    auto cards = [container]() {
+        int n = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
+            if (!lv_obj_get_name(lv_obj_get_child(container, static_cast<int32_t>(i)))) {
+                ++n;
+            }
+        }
+        return n;
+    };
+    REQUIRE(lv_obj_get_style_pad_column(container, LV_PART_MAIN) == 5);
+    REQUIRE(cards() == 1);
+
+    helix::ThemeData theme = helix::active_theme();
+    theme.properties.widget_spacing = 1;
+    theme.properties.card_style = helix::CardStyle::Separate;
+    theme_manager_preview(theme);
+    REQUIRE(advance_until(
+        [&]() { return lv_obj_get_style_pad_column(container, LV_PART_MAIN) == 10; }, 200));
+    lv_obj_update_layout(container);
+    CHECK(lv_obj_get_style_pad_row(container, LV_PART_MAIN) == 10);
+    CHECK(cards() == 2);
+
+    HomePanelTestAccess::stop_observing_theme(panel);
+    HomePanelTestAccess::clear_page_containers(panel);
 }

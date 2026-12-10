@@ -12,7 +12,6 @@
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
-#include "core/subject.h"
 #include "display_numbering.h"
 #include "lvgl.h"
 #include "panel_widget_registry.h"
@@ -20,14 +19,11 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
-#include "subject_managed_panel.h"
 #include "text_measure.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "value_status.h"
-#include "widget_subjects.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/spdlog.h>
@@ -41,57 +37,6 @@
 using helix::ui::measure_text_px;
 
 namespace {
-
-// The verdict and readings the widget publishes, read by panel_widget_z_offset.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-helix::Subject s_rung_subject{};
-helix::Subject s_show_save_subject{};
-helix::Subject s_show_steppers_subject{};
-helix::Subject s_show_tool_label_subject{};
-helix::Subject s_show_tape_range_subject{};
-helix::Subject s_status_subject{};
-helix::Subject s_value_text_subject{};
-helix::Subject s_caption_text_subject{};
-helix::Subject s_step_text_subject{};
-helix::Subject s_step_microns_subject{};
-helix::Subject s_tool_text_subject{};
-char s_value_text_buf[32];
-char s_caption_text_buf[48];
-char s_step_text_buf[16];
-char s_tool_text_buf[32];
-helix::WidgetSubjects s_subjects{"ZOffsetWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes and acts: a transient
-// instance (a fits_at probe, a rebuild's outgoing widget) must not overwrite the
-// tile's verdict.
-helix::LiveTileOwner<helix::ZOffsetWidget> s_tile;
-
-void z_offset_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Wide),
-                               "z_offset_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_save_subject, 0, "z_offset_show_save", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_steppers_subject, 0, "z_offset_show_steppers", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_tool_label_subject, 0, "z_offset_show_tool_label",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_tape_range_subject, 0, "z_offset_show_tape_range",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_status_subject, 0, "z_offset_status", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_value_text_subject, s_value_text_buf, "", "z_offset_value_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_caption_text_subject, s_caption_text_buf, "",
-                                  "z_offset_caption_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_step_text_subject, s_step_text_buf, "", "z_offset_step_text",
-                                  s_subjects);
-        // The baby step's size zooms the indicator's tape.
-        UI_MANAGED_SUBJECT_INT(s_step_microns_subject,
-                               helix::zoffset::step_microns(helix::zoffset::kZStepDefaultIndex),
-                               "z_offset_step_microns", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_tool_text_subject, s_tool_text_buf, "", "z_offset_tool_text",
-                                  s_subjects);
-    });
-}
 
 /// The readings every text is composed from.
 struct Readings {
@@ -203,7 +148,23 @@ struct ZOffsetWidget::LiveState {
     std::string tool_label;
 };
 
-ZOffsetWidget::ZOffsetWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+ZOffsetWidget::ZOffsetWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Wide));
+    subj_.show_save = own.add_int("show_save", 0);
+    subj_.show_steppers = own.add_int("show_steppers", 0);
+    subj_.show_tool_label = own.add_int("show_tool_label", 0);
+    subj_.show_tape_range = own.add_int("show_tape_range", 0);
+    subj_.status = own.add_int("status", 0);
+    subj_.value_text = own.add_string("value_text", 32, "");
+    subj_.caption_text = own.add_string("caption_text", 48, "");
+    subj_.step_text = own.add_string("step_text", 16, "");
+    // The baby step's size zooms the indicator's tape.
+    subj_.step_microns =
+        own.add_int("step_microns", zoffset::step_microns(zoffset::kZStepDefaultIndex));
+    subj_.tool_text = own.add_string("tool_text", 32, "");
+}
 
 ZOffsetWidget::~ZOffsetWidget() {
     detach();
@@ -251,7 +212,6 @@ ZOffsetVerdict ZOffsetWidget::decide(int width_px, int height_px, bool tool_chan
 void ZOffsetWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     auto& motion = printer_state_.motion_state();
@@ -318,11 +278,6 @@ void ZOffsetWidget::detach() {
     tools_version_observer_.reset();
     active_tool_observer_.reset();
     per_tool_observer_.reset();
-    if (ZOffsetWidget* displaced = s_tile.release(this)) {
-        displaced->indicator_microns_.reset();
-        displaced->relayout_for_granted_size();
-        displaced->publish(displaced->read_live());
-    }
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 }
@@ -332,14 +287,12 @@ void ZOffsetWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_
     const bool tool_changer = live.readings.tool_changer;
     verdict_ = decide(width_px, height_px, tool_changer);
     decided_tool_changer_ = tool_changer;
-    if (!s_tile.is_owner(this))
-        return;
 
-    lv_subject_set_int(&s_rung_subject, static_cast<int>(verdict_.rung));
-    lv_subject_set_int(&s_show_save_subject, verdict_.show_save_row ? 1 : 0);
-    lv_subject_set_int(&s_show_steppers_subject, verdict_.show_steppers ? 1 : 0);
-    lv_subject_set_int(&s_show_tool_label_subject, verdict_.show_tool_label ? 1 : 0);
-    lv_subject_set_int(&s_show_tape_range_subject, verdict_.show_tape_range ? 1 : 0);
+    lv_subject_set_int(subj_.rung, static_cast<int>(verdict_.rung));
+    lv_subject_set_int(subj_.show_save, verdict_.show_save_row ? 1 : 0);
+    lv_subject_set_int(subj_.show_steppers, verdict_.show_steppers ? 1 : 0);
+    lv_subject_set_int(subj_.show_tool_label, verdict_.show_tool_label ? 1 : 0);
+    lv_subject_set_int(subj_.show_tape_range, verdict_.show_tape_range ? 1 : 0);
     publish(live);
 
     spdlog::debug("[ZOffsetWidget] on_size_changed {}x{} rung={} decimals={} save={} steppers={} "
@@ -356,19 +309,16 @@ bool ZOffsetWidget::fits_at(int width_px, int height_px) const {
 }
 
 void ZOffsetWidget::publish(const LiveState& live) {
-    if (!s_tile.is_owner(this))
-        return;
     const auto set = [](lv_subject_t* subject, const std::string& text) {
         if (text != lv_subject_get_string(subject))
             lv_subject_set_string(subject, text.c_str());
     };
-    set(&s_value_text_subject, format_z_offset_value(live.readings.microns, verdict_.decimals));
-    set(&s_caption_text_subject, compose_caption(live.readings));
-    set(&s_step_text_subject, step_text(zoffset::persisted_step_index()));
-    lv_subject_set_int(&s_step_microns_subject,
-                       zoffset::step_microns(zoffset::persisted_step_index()));
-    set(&s_tool_text_subject, live.tool_label);
-    lv_subject_set_int(&s_status_subject,
+    set(subj_.value_text, format_z_offset_value(live.readings.microns, verdict_.decimals));
+    set(subj_.caption_text, compose_caption(live.readings));
+    set(subj_.step_text, step_text(zoffset::persisted_step_index()));
+    lv_subject_set_int(subj_.step_microns, zoffset::step_microns(zoffset::persisted_step_index()));
+    set(subj_.tool_text, live.tool_label);
+    lv_subject_set_int(subj_.status,
                        static_cast<int>(status::z_offset_status(live.save_available)));
 
     // A tool that has reported nothing leaves the indicator where it was: 0 would draw
@@ -394,7 +344,7 @@ void ZOffsetWidget::on_live_changed() {
 }
 
 void ZOffsetWidget::step(int direction) {
-    if (!verdict_.show_steppers || !s_tile.is_owner(this))
+    if (!verdict_.show_steppers)
         return;
     const double amount = zoffset::kZStepAmountsMm[zoffset::persisted_step_index()];
     const double delta = direction * amount;
@@ -420,7 +370,7 @@ void ZOffsetWidget::step(int direction) {
 }
 
 void ZOffsetWidget::cycle_step() {
-    if (!verdict_.show_steppers || !s_tile.is_owner(this))
+    if (!verdict_.show_steppers)
         return;
     const int count = static_cast<int>(std::size(zoffset::kZStepAmountsMm));
     zoffset::set_persisted_step_index((zoffset::persisted_step_index() + 1) % count);
@@ -428,7 +378,7 @@ void ZOffsetWidget::cycle_step() {
 }
 
 void ZOffsetWidget::save() {
-    if (!verdict_.show_save_row || !s_tile.is_owner(this))
+    if (!verdict_.show_save_row)
         return;
     // save_dirty_offsets_shared() refuses a machine-wide save while a job holds
     // the machine and lets a per-material one through.
@@ -451,32 +401,32 @@ void ZOffsetWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_z_offset_widget() {
-    register_widget_factory("z_offset", [](const std::string&) {
-        return std::make_unique<ZOffsetWidget>(get_printer_state());
+    register_widget_factory("z_offset", [](const std::string& instance_id) {
+        return std::make_unique<ZOffsetWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("z_offset", z_offset_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "z_offset_clicked_cb", ZOffsetWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "z_offset_step_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ZOffsetWidget] step_cb");
         // A button tap is not a tap on the tile, which opens the Tune overlay.
         lv_event_stop_bubbling(e);
-        if (auto direction = ui::event_user_int(e); direction && s_tile.owner())
-            s_tile.owner()->step(*direction);
+        auto* self = panel_widget_from_event<ZOffsetWidget>(e);
+        if (auto direction = ui::event_user_int(e); direction && self)
+            self->step(*direction);
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "z_offset_chip_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ZOffsetWidget] chip_cb");
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->cycle_step();
+        if (auto* self = panel_widget_from_event<ZOffsetWidget>(e))
+            self->cycle_step();
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "z_offset_save_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ZOffsetWidget] save_cb");
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->save();
+        if (auto* self = panel_widget_from_event<ZOffsetWidget>(e))
+            self->save();
         LVGL_SAFE_EVENT_CB_END();
     });
 }

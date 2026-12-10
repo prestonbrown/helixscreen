@@ -20,19 +20,16 @@
 #include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "format_utils.h"
-#include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/dryer_model.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -45,116 +42,9 @@ using helix::ui::measure_text_px;
 
 namespace {
 
-constexpr int kMaxRows = 8;
 constexpr int kMaxTimes = 4;
 
-// The verdict, flags and texts the widget publishes, read by panel_widget_dryer.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-struct Flags {
-    helix::Subject rung{};
-    helix::Subject show_icon{};
-    helix::Subject show_drop{};
-    helix::Subject drop_rung{};
-    helix::Subject rh_x10{};
-    helix::Subject show_ring{};
-    helix::Subject ring_pct{};
-    helix::Subject show_info{};
-    helix::Subject show_time{};
-    helix::Subject show_name{};
-    helix::Subject show_temp{};
-    helix::Subject show_rh_detail{};
-    helix::Subject show_rh{};
-    helix::Subject show_status{};
-    helix::Subject show_end{};
-    helix::Subject show_count{};
-    helix::Subject show_times{};
-    helix::Subject row_count{};
-};
-HELIX_PSRAM_BSS Flags s_flags;
-
-struct TextSubject {
-    helix::Subject subject{};
-    char buf[64]{};
-};
-struct Texts {
-    TextSubject time, name, temp, rh_detail, rh, status, end, count, times;
-};
-HELIX_PSRAM_BSS Texts s_texts;
-
-struct RowSubjects {
-    TextSubject name, time, detail;
-    helix::Subject pct{};
-};
-HELIX_PSRAM_BSS RowSubjects s_rows[kMaxRows];
-
-helix::WidgetSubjects s_subjects{"DryerWidgetSubjects"};
-bool s_rows_composed = false;
-
-// The instance bound to the live tile is the only one that publishes.
-helix::LiveTileOwner<helix::DryerWidget> s_tile;
 std::function<void(const helix::DryerTap&)> s_open_hook;
-
-void init_int(helix::Subject& subject, int value, const char* name) {
-    subject.init_int(value);
-    s_subjects.register_subject(&subject, name);
-    helix::xml::register_subject_in_current_scope(name, &subject);
-}
-
-void init_text(TextSubject& text, const char* name) {
-    text.subject.init_string(text.buf, nullptr, sizeof(text.buf), "");
-    s_subjects.register_subject(&text.subject, name);
-    helix::xml::register_subject_in_current_scope(name, &text.subject);
-}
-
-void dryer_init_subjects() {
-    // The gate and the summary the widget renders come first: the registry resolves the
-    // gate subject before any widget exists. Every call, so a model that was deinited on
-    // its own comes back with its sources attached.
-    helix::dryer_model::init_subjects();
-    s_subjects.ensure_init([] {
-        init_int(s_flags.rung, static_cast<int>(helix::SizeRung::Cell), "home_dryer_rung");
-        init_int(s_flags.show_icon, 0, "home_dryer_show_icon");
-        init_int(s_flags.show_drop, 1, "home_dryer_show_drop");
-        init_int(s_flags.drop_rung, 0, "home_dryer_drop_rung");
-        init_int(s_flags.rh_x10, -1, "home_dryer_rh_x10");
-        init_int(s_flags.show_ring, 0, "home_dryer_show_ring");
-        init_int(s_flags.ring_pct, 0, "home_dryer_ring_pct");
-        init_int(s_flags.show_info, 1, "home_dryer_show_info");
-        init_int(s_flags.show_time, 0, "home_dryer_show_time");
-        init_int(s_flags.show_name, 0, "home_dryer_show_name");
-        init_int(s_flags.show_temp, 0, "home_dryer_show_temp");
-        init_int(s_flags.show_rh_detail, 0, "home_dryer_show_rh_detail");
-        init_int(s_flags.show_rh, 0, "home_dryer_show_rh");
-        init_int(s_flags.show_status, 0, "home_dryer_show_status");
-        init_int(s_flags.show_end, 0, "home_dryer_show_end");
-        init_int(s_flags.show_count, 0, "home_dryer_show_count");
-        init_int(s_flags.show_times, 0, "home_dryer_show_times");
-        init_int(s_flags.row_count, 0, "home_dryer_row_count");
-        init_text(s_texts.time, "home_dryer_time_text");
-        init_text(s_texts.name, "home_dryer_name_text");
-        init_text(s_texts.temp, "home_dryer_temp_text");
-        init_text(s_texts.rh_detail, "home_dryer_rh_detail_text");
-        init_text(s_texts.rh, "home_dryer_rh_text");
-        init_text(s_texts.status, "home_dryer_status_text");
-        init_text(s_texts.end, "home_dryer_end_text");
-        init_text(s_texts.count, "home_dryer_count_text");
-        init_text(s_texts.times, "home_dryer_times_text");
-        for (int i = 0; i < kMaxRows; ++i) {
-            // The names must outlive the registration, so they live in a static table.
-            static HELIX_PSRAM_BSS char names[kMaxRows][4][32];
-            snprintf(names[i][0], sizeof(names[i][0]), "home_dryer_row_%d_name", i);
-            snprintf(names[i][1], sizeof(names[i][1]), "home_dryer_row_%d_time", i);
-            snprintf(names[i][2], sizeof(names[i][2]), "home_dryer_row_%d_detail", i);
-            snprintf(names[i][3], sizeof(names[i][3]), "home_dryer_row_%d_pct", i);
-            init_text(s_rows[i].name, names[i][0]);
-            init_text(s_rows[i].time, names[i][1]);
-            init_text(s_rows[i].detail, names[i][2]);
-            init_int(s_rows[i].pct, -1, names[i][3]);
-        }
-    });
-}
 
 // "2:30" while a cycle has hours left, "45m" under one, "9h" at ten or more, so the
 // string always fits inside a ring half a cell wide.
@@ -507,9 +397,47 @@ DryerWidget::SummaryState DryerWidget::read_state() {
     return state;
 }
 
+DryerWidget::DryerWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Cell));
+    subj_.show_icon = own.add_int("show_icon", 0);
+    subj_.show_drop = own.add_int("show_drop", 1);
+    subj_.drop_rung = own.add_int("drop_rung", 0);
+    subj_.show_ring = own.add_int("show_ring", 0);
+    subj_.ring_pct = own.add_int("ring_pct", 0);
+    subj_.show_info = own.add_int("show_info", 1);
+    subj_.show_time = own.add_int("show_time", 0);
+    subj_.show_name = own.add_int("show_name", 0);
+    subj_.show_temp = own.add_int("show_temp", 0);
+    subj_.show_rh_detail = own.add_int("show_rh_detail", 0);
+    subj_.show_rh = own.add_int("show_rh", 0);
+    subj_.show_status = own.add_int("show_status", 0);
+    subj_.show_end = own.add_int("show_end", 0);
+    subj_.show_count = own.add_int("show_count", 0);
+    subj_.show_times = own.add_int("show_times", 0);
+    subj_.row_count = own.add_int("row_count", 0);
+    constexpr size_t kTextCap = 64;
+    // Not "time_text": AmsState publishes dryer_time_text for the AMS dryer controls.
+    subj_.time_text = own.add_string("time_left_text", kTextCap, "");
+    subj_.name_text = own.add_string("name_text", kTextCap, "");
+    subj_.temp_text = own.add_string("temp_text", kTextCap, "");
+    subj_.rh_detail_text = own.add_string("rh_detail_text", kTextCap, "");
+    subj_.rh_text = own.add_string("rh_text", kTextCap, "");
+    subj_.status_text = own.add_string("status_text", kTextCap, "");
+    subj_.end_text = own.add_string("end_text", kTextCap, "");
+    subj_.count_text = own.add_string("count_text", kTextCap, "");
+    subj_.times_text = own.add_string("times_text", kTextCap, "");
+    for (int i = 0; i < kMaxRows; ++i) {
+        Row& row = subj_.rows[static_cast<size_t>(i)];
+        row.name = own.add_string(fmt::format("row_{}_name", i).c_str(), kTextCap, "");
+        row.time = own.add_string(fmt::format("row_{}_time", i).c_str(), kTextCap, "");
+        row.detail = own.add_string(fmt::format("row_{}_detail", i).c_str(), kTextCap, "");
+        row.pct = own.add_int(fmt::format("row_{}_pct", i).c_str(), -1);
+    }
+}
+
 void DryerWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
     install_delete_hook(widget_obj);
-    s_tile.claim(this);
     // Sources that came up since the model last looked.
     dryer_model::refresh();
 
@@ -543,11 +471,6 @@ void DryerWidget::detach() {
     version_observer_.reset();
     language_observer_.reset();
     temp_unit_observer_.reset();
-    if (DryerWidget* displaced = s_tile.release(this)) {
-        // The tile beneath a transient one is still on screen and publishes again.
-        displaced->publish_verdict();
-        displaced->publish_texts();
-    }
 }
 
 void DryerWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px, int height_px) {
@@ -557,8 +480,6 @@ void DryerWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px
     decided_multi_ = state.multi;
     decided_progress_known_ = state.progress_known;
     decided_sources_ = state.sources;
-    if (!s_tile.is_owner(this))
-        return;
     publish_verdict();
     publish_texts();
 
@@ -578,15 +499,13 @@ bool DryerWidget::fits_at(int width_px, int height_px) const {
 }
 
 void DryerWidget::publish_verdict() {
-    helix::ui::set_int_if_changed(&s_flags.rung, static_cast<int>(verdict_.rung));
-    helix::ui::set_int_if_changed(&s_flags.show_ring, verdict_.show_ring ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_flags.row_count, verdict_.row_count);
-    helix::ui::set_int_if_changed(&s_flags.drop_rung, verdict_.drop_rung);
+    helix::ui::set_int_if_changed(subj_.rung, static_cast<int>(verdict_.rung));
+    helix::ui::set_int_if_changed(subj_.show_ring, verdict_.show_ring ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.row_count, verdict_.row_count);
+    helix::ui::set_int_if_changed(subj_.drop_rung, verdict_.drop_rung);
 }
 
 void DryerWidget::publish_texts() {
-    if (!s_tile.is_owner(this))
-        return;
     const DryerSummary& summary = dryer_model::summary();
     const SizeRung rung = verdict_.rung;
     const bool use_24h =
@@ -597,34 +516,32 @@ void DryerWidget::publish_texts() {
     TextSet t;
     if (rung != SizeRung::Full)
         t = compose_single(summary, rung, use_24h);
-    helix::ui::copy_string_if_changed(&s_texts.time.subject, t.time.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.name.subject, t.name.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.temp.subject, t.temp.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.rh_detail.subject, t.rh_detail.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.rh.subject, t.rh.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.status.subject, t.status.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.end.subject, t.end.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.count.subject, t.count.c_str());
-    helix::ui::copy_string_if_changed(&s_texts.times.subject, t.times.c_str());
+    helix::ui::copy_string_if_changed(subj_.time_text, t.time.c_str());
+    helix::ui::copy_string_if_changed(subj_.name_text, t.name.c_str());
+    helix::ui::copy_string_if_changed(subj_.temp_text, t.temp.c_str());
+    helix::ui::copy_string_if_changed(subj_.rh_detail_text, t.rh_detail.c_str());
+    helix::ui::copy_string_if_changed(subj_.rh_text, t.rh.c_str());
+    helix::ui::copy_string_if_changed(subj_.status_text, t.status.c_str());
+    helix::ui::copy_string_if_changed(subj_.end_text, t.end.c_str());
+    helix::ui::copy_string_if_changed(subj_.count_text, t.count.c_str());
+    helix::ui::copy_string_if_changed(subj_.times_text, t.times.c_str());
 
     const bool single = rung != SizeRung::Full;
     const auto flag = [](const std::string& s) { return s.empty() ? 0 : 1; };
     const bool ring = verdict_.show_ring;
-    helix::ui::set_int_if_changed(&s_flags.show_drop, single && !drying ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_flags.show_icon,
+    helix::ui::set_int_if_changed(subj_.show_drop, single && !drying ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_icon,
                                   single && drying && rung == SizeRung::Column ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_flags.rh_x10,
-                                  summary.highest_rh_pct >= 0 ? summary.highest_rh_pct * 10 : -1);
-    helix::ui::set_int_if_changed(&s_flags.show_time, flag(t.time) && !ring ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_flags.show_name, flag(t.name));
-    helix::ui::set_int_if_changed(&s_flags.show_temp, flag(t.temp));
-    helix::ui::set_int_if_changed(&s_flags.show_rh_detail, flag(t.rh_detail));
-    helix::ui::set_int_if_changed(&s_flags.show_rh, flag(t.rh));
-    helix::ui::set_int_if_changed(&s_flags.show_status, flag(t.status));
-    helix::ui::set_int_if_changed(&s_flags.show_end, flag(t.end));
-    helix::ui::set_int_if_changed(&s_flags.show_count, flag(t.count));
-    helix::ui::set_int_if_changed(&s_flags.show_times, flag(t.times));
-    helix::ui::set_int_if_changed(&s_flags.show_info,
+    helix::ui::set_int_if_changed(subj_.show_time, flag(t.time) && !ring ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_name, flag(t.name));
+    helix::ui::set_int_if_changed(subj_.show_temp, flag(t.temp));
+    helix::ui::set_int_if_changed(subj_.show_rh_detail, flag(t.rh_detail));
+    helix::ui::set_int_if_changed(subj_.show_rh, flag(t.rh));
+    helix::ui::set_int_if_changed(subj_.show_status, flag(t.status));
+    helix::ui::set_int_if_changed(subj_.show_end, flag(t.end));
+    helix::ui::set_int_if_changed(subj_.show_count, flag(t.count));
+    helix::ui::set_int_if_changed(subj_.show_times, flag(t.times));
+    helix::ui::set_int_if_changed(subj_.show_info,
                                   (flag(t.time) && !ring) || flag(t.name) || flag(t.temp) ||
                                           flag(t.rh_detail) || flag(t.rh) || flag(t.status) ||
                                           flag(t.end) || flag(t.count) || flag(t.times)
@@ -632,45 +549,45 @@ void DryerWidget::publish_texts() {
                                       : 0);
 
     const DryerSource* primary = primary_source(summary);
-    helix::ui::set_int_if_changed(&s_flags.ring_pct,
+    helix::ui::set_int_if_changed(subj_.ring_pct,
                                   ring && primary ? std::clamp(primary->progress_pct, 0, 100) : 0);
 
     // Rows only exist at Full; below it nothing is composed for them, and what Full left
     // behind is cleared once.
     if (rung != SizeRung::Full) {
-        if (s_rows_composed) {
-            for (auto& row : s_rows) {
-                helix::ui::copy_string_if_changed(&row.name.subject, "");
-                helix::ui::copy_string_if_changed(&row.time.subject, "");
-                helix::ui::copy_string_if_changed(&row.detail.subject, "");
-                helix::ui::set_int_if_changed(&row.pct, -1);
+        if (rows_composed_) {
+            for (const Row& row : subj_.rows) {
+                helix::ui::copy_string_if_changed(row.name, "");
+                helix::ui::copy_string_if_changed(row.time, "");
+                helix::ui::copy_string_if_changed(row.detail, "");
+                helix::ui::set_int_if_changed(row.pct, -1);
             }
-            s_rows_composed = false;
+            rows_composed_ = false;
         }
         return;
     }
-    s_rows_composed = true;
+    rows_composed_ = true;
     for (int i = 0; i < kMaxRows; ++i) {
-        RowSubjects& row = s_rows[i];
+        const Row& row = subj_.rows[static_cast<size_t>(i)];
         const bool shown = i < verdict_.row_count && i < static_cast<int>(summary.sources.size());
         if (!shown) {
-            helix::ui::set_int_if_changed(&row.pct, -1);
+            helix::ui::set_int_if_changed(row.pct, -1);
             continue;
         }
         const DryerSource& s = summary.sources[static_cast<size_t>(i)];
-        helix::ui::copy_string_if_changed(&row.name.subject, std::string(source_name(s)).c_str());
+        helix::ui::copy_string_if_changed(row.name, std::string(source_name(s)).c_str());
         // A dryer that does not answer has no reading to list, only the fact.
         helix::ui::copy_string_if_changed(
-            &row.time.subject, std::string(s.offline  ? std::string(lv_tr("Not connected"))
-                                           : s.drying ? format_time_left(s.remaining_min)
-                                                      : std::string(lv_tr("Idle")))
-                                   .c_str());
+            row.time, std::string(s.offline  ? std::string(lv_tr("Not connected"))
+                                  : s.drying ? format_time_left(s.remaining_min)
+                                             : std::string(lv_tr("Idle")))
+                          .c_str());
         std::string detail = s.offline ? std::string{} : temp_text(s, !s.drying);
         const std::string rh = s.offline ? std::string{} : rh_text(s.humidity_pct, true);
         if (!rh.empty())
             detail += detail.empty() ? rh : "  " + rh;
-        helix::ui::copy_string_if_changed(&row.detail.subject, detail.c_str());
-        helix::ui::set_int_if_changed(&row.pct, s.drying ? s.progress_pct : -1);
+        helix::ui::copy_string_if_changed(row.detail, detail.c_str());
+        helix::ui::set_int_if_changed(row.pct, s.drying ? s.progress_pct : -1);
     }
 }
 
@@ -697,9 +614,13 @@ void set_dryer_open_hook_for_test(std::function<void(const DryerTap&)> hook) {
 }
 
 void register_dryer_widget() {
-    register_widget_factory("dryer",
-                            [](const std::string&) { return std::make_unique<DryerWidget>(); });
-    register_widget_subjects("dryer", dryer_init_subjects);
+    register_widget_factory("dryer", [](const std::string& instance_id) {
+        return std::make_unique<DryerWidget>(instance_id);
+    });
+    // The gate and the summary every copy renders: the registry resolves the gate subject
+    // before any widget exists. Every call, so a model that was deinited on its own comes
+    // back with its sources attached.
+    register_widget_subjects("dryer", dryer_model::init_subjects);
 
     lv_xml_register_event_cb(nullptr, "dryer_clicked_cb", DryerWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "dryer_row_clicked_cb", [](lv_event_t* e) {

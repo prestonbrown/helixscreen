@@ -252,9 +252,10 @@ bool parse_http_date(const char* value, std::time_t& epoch_s) {
     return true;
 }
 
-std::string eta_clock_time(int remaining_seconds, std::time_t now, bool use_24h) {
+FinishClock finish_clock(int remaining_seconds, std::time_t now, bool use_24h) {
+    FinishClock out;
     if (remaining_seconds <= 0) {
-        return "";
+        return out;
     }
 
     if (now == 0) {
@@ -262,26 +263,42 @@ std::string eta_clock_time(int remaining_seconds, std::time_t now, bool use_24h)
     }
     std::time_t finish = now + static_cast<std::time_t>(remaining_seconds);
 
+    struct std::tm today_tm;
     struct std::tm local_tm;
-    if (localtime_r(&finish, &local_tm) == nullptr) {
-        return "";
+    if (localtime_r(&now, &today_tm) == nullptr || localtime_r(&finish, &local_tm) == nullptr) {
+        return out;
     }
+
+    // Whole days between the two local dates, counted at noon so a DST change
+    // between them cannot round a day away.
+    struct std::tm a = today_tm;
+    struct std::tm b = local_tm;
+    a.tm_hour = b.tm_hour = 12;
+    a.tm_min = b.tm_min = a.tm_sec = b.tm_sec = 0;
+    a.tm_isdst = b.tm_isdst = -1;
+    const double diff = std::difftime(std::mktime(&b), std::mktime(&a));
+    out.days_later = static_cast<int>(diff / 86400.0 + (diff >= 0 ? 0.5 : -0.5));
 
     int hour = local_tm.tm_hour;
     int minute = local_tm.tm_min;
-    char buf[32];
-
+    char buf[16];
     if (use_24h) {
-        std::snprintf(buf, sizeof(buf), "(~%d:%02d)", hour, minute);
+        std::snprintf(buf, sizeof(buf), "%d:%02d", hour, minute);
     } else {
         const char* ampm = (hour >= 12) ? "PM" : "AM";
         int hour12 = hour % 12;
         if (hour12 == 0) {
             hour12 = 12;
         }
-        std::snprintf(buf, sizeof(buf), "(~%d:%02d %s)", hour12, minute, ampm);
+        std::snprintf(buf, sizeof(buf), "%d:%02d %s", hour12, minute, ampm);
     }
-    return std::string(buf);
+    out.time = buf;
+    return out;
+}
+
+std::string eta_clock_time(int remaining_seconds, std::time_t now, bool use_24h) {
+    const FinishClock clock = finish_clock(remaining_seconds, now, use_24h);
+    return clock.time.empty() ? std::string() : "(~" + clock.time + ")";
 }
 
 int round_eta_seconds(int seconds) {

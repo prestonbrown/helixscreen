@@ -58,7 +58,7 @@ class PreheatWidgetTestAccess {
     /// tile's label to bind.
     static std::string tool_target_caption(PreheatWidget& widget) {
         widget.update_tool_target_label();
-        return lv_subject_get_string(&widget.tool_target_text_);
+        return lv_subject_get_string(widget.tool_target_text_);
     }
 };
 

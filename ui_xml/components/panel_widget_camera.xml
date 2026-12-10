@@ -1,25 +1,57 @@
 <?xml version="1.0"?>
 <component>
+  <api>
+    <!-- Per-instance subject names, supplied by the widget at creation. They
+         must exist before this component is parsed: a binding whose subject is
+         missing at parse time is dropped permanently and silently. -->
+    <prop name="tile_icon_subject" type="string" default=""/>
+    <prop name="tile_label_subject" type="string" default=""/>
+    <prop name="tile_dir_subject" type="string" default=""/>
+    <prop name="tile_target_subject" type="string" default=""/>
+    <!-- This copy's subject prefix: <inst>_icon_form is 1 below one whole cell. -->
+    <prop name="inst" type="string" default=""/>
+  </api>
+  <styles>
+    <!-- The icon form sits on the screen background like the strip's other items. -->
+    <style name="camera_icon_form_bg" bg_opa="0"/>
+  </styles>
   <view name="panel_widget_camera"
         extends="ui_card" width="100%" height="100%" style_clip_corner="true" style_pad_all="0" style_border_width="0"
         clickable="true">
+    <bind_style_if_eq name="camera_icon_form_bg" subject="${inst}_icon_form" ref_value="1"/>
     <event_cb trigger="clicked" callback="on_camera_clicked"/>
-    <lv_image name="camera_image"
-              width="100%" height="100%" style_radius="#border_radius" style_clip_corner="true"
-              style_image_recolor="#screen_bg" style_image_recolor_opa="0" clickable="false" event_bubble="true"/>
-    <lv_obj name="camera_overlay"
-            width="100%" height="100%" align="center" style_pad_all="#space_md" scrollbar_mode="off"
-            style_bg_color="#card_bg" style_bg_opa="cover" style_radius="#border_radius" style_clip_corner="true"
-            flex_flow="column" style_flex_cross_place="center" style_layout="flex" style_flex_main_place="center"
-            style_flex_track_place="center" style_pad_row="#space_sm" clickable="false" event_bubble="true">
-      <bind_flag_if_eq subject="camera_overlay_shown" flag="hidden" ref_value="0"/>
-      <icon name="camera_icon"
-            src="webcam" size="lg" variant="secondary" align="center" clickable="false" event_bubble="true"/>
-      <text_body name="camera_status"
-                 width="100%" style_text_color="#text_muted" style_text_align="center" bind_text="camera_status_text"
-                 clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="camera_compact" flag="hidden" ref_value="1"/>
-      </text_body>
+    <lv_obj name="camera_live"
+            width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+            clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="${inst}_icon_form" flag="hidden" ref_value="1"/>
+      <lv_image name="camera_image"
+                width="100%" height="100%" style_radius="#border_radius" style_clip_corner="true"
+                style_image_recolor="#screen_bg" style_image_recolor_opa="0" clickable="false" event_bubble="true"/>
+      <lv_obj name="camera_overlay"
+              width="100%" height="100%" align="center" style_pad_all="#space_md" scrollbar_mode="off"
+              style_bg_color="#card_bg" style_bg_opa="cover" style_radius="#border_radius" style_clip_corner="true"
+              flex_flow="column" style_flex_cross_place="center" style_layout="flex" style_flex_main_place="center"
+              style_flex_track_place="center" style_pad_row="#space_sm" clickable="false" event_bubble="true">
+        <bind_flag_if_eq subject="camera_overlay_shown" flag="hidden" ref_value="0"/>
+        <icon name="camera_icon"
+              src="webcam" size="lg" variant="secondary" align="center" clickable="false" event_bubble="true"/>
+        <text_body name="camera_status"
+                   width="100%" style_text_color="#text_muted" style_text_align="center" bind_text="camera_status_text"
+                   clickable="false" event_bubble="true">
+          <bind_flag_if_eq subject="camera_compact" flag="hidden" ref_value="1"/>
+        </text_body>
+      </lv_obj>
+    </lv_obj>
+    <!-- Icon form: the glyph and caption of any icon tile; a tap opens the fullscreen view. -->
+    <lv_obj name="camera_icon_form"
+            width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+            hidden="true">
+      <bind_flag_if_eq subject="${inst}_icon_form" flag="hidden" ref_value="0"/>
+      <home_action_tile width="100%"
+                        height="100%" icon="webcam" label="Camera" callback="on_camera_clicked"
+                        button_name="camera_icon_button" icon_name="camera_icon_glyph"
+                        tile_icon_subject="$tile_icon_subject" tile_label_subject="$tile_label_subject"
+                        tile_dir_subject="$tile_dir_subject"/>
     </lv_obj>
   </view>
 </component>

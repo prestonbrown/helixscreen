@@ -1107,6 +1107,8 @@ const TokenEntry k_token_table[] = {
     {"px", "ps_strip_button_xlarge", "120"},
     {"px", "ps_strip_button_xxlarge", "144"},
     {"px", "progress_bar_height", "12"},
+    {"px", "progress_bar_height_glow", "4"},
+    {"px", "progress_bar_height_glass", "10"},
     {"px", "header_height_micro", "40"},
     {"px", "header_height_tiny", "33"},
     {"px", "header_height_small", "48"},

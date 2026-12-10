@@ -10,18 +10,20 @@
 #include "panel_widget.h"
 #include "src/ui/panel_widgets/job_queue_tile_layout.h"
 
+#include <array>
 #include <string>
 
 namespace helix {
 
 /// Home tile for the job queue. Reads the queue into a JobQueueTileState, measures
 /// what each rung would draw, decides the rung with decide_job_queue_tile_layout(),
-/// and publishes the verdict and the texts as subjects that
-/// panel_widget_job_queue.xml binds. A tap opens the queue modal; the start button
-/// (Strip and up, while a job waits) starts the front job through QueuedJobStarter.
+/// and publishes the verdict and the texts as this copy's subjects, which
+/// panel_widget_job_queue.xml binds as `${inst}_tile_<name>`. A tap opens the queue
+/// modal; the start button (Strip and up, while a job waits) starts the front job
+/// through QueuedJobStarter. Activating any number of copies fetches the queue once.
 class JobQueueWidget : public PanelWidget {
   public:
-    JobQueueWidget();
+    explicit JobQueueWidget(const std::string& instance_id);
     ~JobQueueWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -29,9 +31,6 @@ class JobQueueWidget : public PanelWidget {
     void on_activate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "job_queue";
-    }
 
     static void on_tile_clicked(lv_event_t* e);   // XML "on_job_queue_widget_clicked"
     static void on_action_clicked(lv_event_t* e); // XML "on_job_queue_tile_action"
@@ -49,6 +48,26 @@ class JobQueueWidget : public PanelWidget {
     void schedule_refresh();
     void refresh();
     void publish(const JobQueueTileInputs& in);
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* state;
+        lv_subject_t* action;
+        lv_subject_t* rung;
+        lv_subject_t* show_thumb;
+        lv_subject_t* show_detail;
+        lv_subject_t* show_auto;
+        lv_subject_t* show_more;
+        lv_subject_t* list_rows;
+        lv_subject_t* hero;
+        lv_subject_t* count;
+        lv_subject_t* cell_name;
+        lv_subject_t* detail;
+        lv_subject_t* more;
+        lv_subject_t* action_text;
+        std::array<lv_subject_t*, kJobQueueTileListRows> after;
+    };
+    Subjects subj_;
 
     int granted_w_ = 0;
     int granted_h_ = 0;

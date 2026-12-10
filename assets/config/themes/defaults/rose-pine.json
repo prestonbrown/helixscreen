@@ -22,10 +22,10 @@
     "screen_bg": "#FAF4ED",
     "overlay_bg": "#FFFAF3",
     "card_bg": "#F2E9E1",
-    "elevated_bg": "#F4EDE8",
+    "elevated_bg": "#E6DCD3",
     "border": "#DFDAD9",
     "text": "#575279",
-    "text_muted": "#797593",
+    "text_muted": "#6B6688",
     "text_subtle": "#9893A5",
     "primary": "#907AA9",
     "secondary": "#D7827E",
@@ -41,5 +41,7 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tinted",
+  "progress_style": "sweep"
 }

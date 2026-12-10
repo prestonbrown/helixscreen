@@ -68,7 +68,8 @@
     <style name="home_btn_unhomed_micro" bg_color="#card_bg"/>
     <!-- Cooling card body: Part Fan over the other fans in landscape, beside
          them in portrait. The slider row keeps its knob inside the card: the
-         value sits to its right in landscape, and alone it pads both ends. -->
+         value sits to its right in landscape, and alone (portrait, or the
+         compact breakpoint that hides the value) it pads both ends. -->
     <style name="cooling_body_stacked" layout="flex" flex_flow="column" pad_gap="0"/>
     <style name="cooling_body_columns" layout="flex" flex_flow="row" pad_gap="#space_md"/>
     <style name="cooling_col_full" width="100%"/>
@@ -399,8 +400,8 @@
                 <lv_obj width="100%"
                         height="content" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
                         style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false">
-                  <bind_style_if_eq name="slider_row_beside_value" subject="ui_is_portrait" ref_value="0"/>
-                  <bind_style_if_eq name="slider_row_alone" subject="ui_is_portrait" ref_value="1"/>
+                  <bind_style_if name="slider_row_beside_value" cond="ui_breakpoint ne 1 and ui_is_portrait eq 0"/>
+                  <bind_style_if name="slider_row_alone" cond="ui_breakpoint eq 1 or ui_is_portrait eq 1"/>
                   <bind_style_if_eq name="slider_container_micro" subject="ui_breakpoint" ref_value="0"/>
                   <bind_style_if_eq name="slider_container_compact" subject="ui_breakpoint" ref_value="1"/>
                   <bind_style_if_ge name="slider_container_standard" subject="ui_breakpoint" ref_value="2"/>

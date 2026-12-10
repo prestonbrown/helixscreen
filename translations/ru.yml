@@ -765,6 +765,9 @@ translations:
   'Building preview: %d%%': 'Создание предпросмотра: %d%%'
   Bundle Uploaded: Пакет отправлен
   Busy: 'Занят'
+  Button Radius: 'Скругление кнопок'
+  Button Style: 'Стиль кнопок'
+  Button corner roundness: 'Скругление углов кнопок'
   Button taps and navigation sounds: Звуки нажатий и навигации
   Buzz Servo: 'Дёрнуть сервопривод'
   Buzzing the motor of {}: "Двигатель жужжит: {}"
@@ -2214,6 +2217,7 @@ translations:
   File not found on printer.: Файл не найден на принтере.
   'File not found: {}': 'Файл не найден: {}'
   Filename: Имя файла
+  Files: Файлы
   Filter: "Фильтр"
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
@@ -2259,6 +2263,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Плоский'
   Flat, lines fused, smooth: Плоская, линии слились, гладкая
   Flip: Отразить
   Flip Clock: Перекидные часы
@@ -2333,6 +2338,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "Игра окончена!\nСчёт: {}\nНажмите, чтобы начать заново"
   Gantry leveling failed: Ошибка выравнивания портала
+  Gap between home screen widgets: Промежуток между виджетами главного экрана
   Gate: Шлюз
   Gates: Шлюзы
   Gateway: 'Шлюз'
@@ -2350,9 +2356,12 @@ translations:
   GitHub response too large: 'Ответ GitHub слишком большой'
   Give a material your slicer sends its own offset: "Задать отдельное смещение для материала, который передаёт слайсер"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
+  Give each home screen widget its own card: Каждый виджет главного экрана на своей карточке
+  Glass: 'Стекло'
   Glass Effects: Эффекты стекла
   Global: Общий
   Global Z offset: Общее смещение Z
+  Glow: 'Свечение'
   Good: Хорошо
   Good Accuracy: Хорошая точность
   Good Enough: "Достаточно"
@@ -2592,6 +2601,7 @@ translations:
   Hours: Часы
   Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
+  How action buttons are drawn: 'Как отображаются кнопки действий'
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
@@ -2602,6 +2612,7 @@ translations:
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
   How much a load pushes through the nozzle: 'Сколько филамента загрузка выдавливает через сопло'
+  How progress bars are drawn: 'Как рисуются полосы прогресса'
   How the Jog tab arranges its buttons: 'Как вкладка «Джог» располагает кнопки'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Как приводятся в движение оси принтера, согласно конфигурации Klipper. HelixScreen использует это, чтобы определить, как работает хоуминг и какие инструменты для ремней и движения применимы.'
@@ -3728,6 +3739,7 @@ translations:
   'Off:': 'Выкл:'
   'Off: runs with these values without asking': 'Выкл.: запуск с этими значениями без запроса'
   Offer to save Z-offset changes to the printer config: 'Предлагать сохранить изменения Z-Offset в конфигурации принтера'
+  Offline: 'Не в сети'
   Offset: Смещение
   Offset per material: "Смещение по материалу"
   Offsets Saved: Смещения сохранены
@@ -3770,6 +3782,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Откройте дверцу или крышку, чтобы охладить, проверьте вытяжной вентилятор, затем продолжите.'
   Open the extruder as your manual shows.: "Откройте экструдер по руководству."
   Open the slot editor when you load a new spool: 'Открывать редактор слота при установке новой катушки'
+  Open your print files: Открыть файлы для печати
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS хранит эту катушку в Spoolman, который здесь принимает только материал, цвет, бренд и вес"
   OpenAMS manages this spool's link: "Привязкой этой катушки управляет OpenAMS"
   This filament system has no tip forming to tune: 'У этой системы подачи нет настраиваемого формирования кончика'
@@ -3795,6 +3808,7 @@ translations:
   Other: Другое
   Other…: 'Другое…'
   Outcome: Результат
+  Outline: 'Контур'
   Output Device: Устройство вывода
   Output Mode: Режим вывода
   Output Pin: Выходной пин
@@ -4139,6 +4153,7 @@ translations:
   'Printer Setup: Review': 'Настройка принтера: Обзор'
   'Printer Setup: Touch Calibration': 'Настройка принтера: Калибровка сенсора'
   Printer Shutdown: Остановка принтера
+  Printer State: 'Состояние принтера'
   Printer Type: Тип принтера
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Принтер принял задание, но не печатает — проверьте крышку, бумагу и тип этикеток (статус прошивки=0x{:02X} ошибка=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Команда принтера ''{}'' не выполнена: {}'
@@ -4179,6 +4194,7 @@ translations:
   Printing now: Печать
   Printing test label...: Печать тестовой этикетки...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Печать неподходящим материалом может привести к засорам, плохой адгезии или неудачным печатям.
+  Printing, paused, idle or offline at a glance: 'Печать, пауза, ожидание или не в сети — с одного взгляда'
   'Printing: start after this job': 'Идёт печать: начать после этой печати'
   Prints: Печати
   Prints Trend: Тренд печатей
@@ -4223,6 +4239,7 @@ translations:
   Profile renamed: Профиль переименован
   Profiles: Профили
   Progress: 'Прогресс'
+  Progress Style: 'Стиль прогресса'
   Progress, file, and time remaining: Прогресс, файл и остаток времени
   Prompt before running this macro: Спрашивать перед запуском этого макроса
   Provide a boolean {}: 'Укажите логическое значение для {}'
@@ -4526,6 +4543,7 @@ translations:
   Restart to apply: 'Перезапустить для применения'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Перезапустите, заново установите печатающую головку и проверьте, что хотэнд вставлен до конца.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Перезапустите принтер. Если SSH по-прежнему отклоняет подключение, см. руководство по установке Snapmaker U1'
+  Restarting: 'Перезапуск'
   Restarting HelixScreen...: Перезапуск HelixScreen...
   Restarting Klipper to drop the results...: 'Перезапуск Klipper для отмены результатов...'
   Restarting Klipper...: Перезапуск Klipper...
@@ -4597,6 +4615,7 @@ translations:
   Right: 'Справа'
   Right belt: "Правый ремень"
   'Role:': 'Тип:'
+  Roomy: Просторно
   Rotate: Вращать
   Rotating tips for using your printer: Сменяющиеся советы по печати
   Rotation: Поворот
@@ -4882,6 +4901,7 @@ translations:
   Sensors: Датчики
   Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.: 'Датчики, которые определяют окончание или застревание филамента. Действие каждого задается в настройках датчиков.'
   Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.: 'Датчики, измеряющие диаметр филамента при подаче. Настраиваются в настройках датчиков.'
+  Separate Cards: Отдельные карточки
   Separate on/off macros. HelixScreen tracks the state.: Отдельные макросы вкл/выкл. HelixScreen отслеживает состояние.
   Server Setup: Настройка сервера
   Server-side edits: 'Правка на сервере'
@@ -5038,6 +5058,7 @@ translations:
   Soft: Мягкий
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
   Software Updates: Обновления ПО
+  Solid: 'Заливка'
   Some filaments don't match the slicer's intent.: Некоторые филаменты не соответствуют замыслу слайсера.
   'Some mapped slots are short on filament:': 'В некоторых сопоставленных слотах мало филамента:'
   Some settings will take effect after restart.: Некоторые настройки вступят в силу после перезапуска.
@@ -5049,6 +5070,7 @@ translations:
   Sounds: Звуки
   Source: Источник
   Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris мод от Markus 'Captain' Kaarlonen
+  Spacious: Очень просторно
   Spaghetti Detection: Обнаружение «спагетти»
   Spaghetti detected: Обнаружены «спагетти»
   Spaghetti detected (%d%%): Обнаружены «спагетти» (%d%%)
@@ -5152,6 +5174,7 @@ translations:
   Start the calibration again: Запустите калибровку снова
   Start the calibration again from the screen.: 'Снова запустите калибровку с экрана.'
   Started: Начато
+  Starting: 'Запуск'
   Starting Print...: Запуск печати...
   Starting download...: Начало загрузки...
   Starting nozzle clean...: Запуск очистки сопла...
@@ -6113,6 +6136,7 @@ translations:
   Timeout: 'Время ожидания истекло'
   Times: 'Количество'
   Timezone: Часовой пояс
+  Tinted: 'Оттенок'
   Tip Forming: 'Формирование кончика'
   Tip Forming Failed: 'Не удалось сформировать кончик'
   Tip forming: 'Формирование кончика'
@@ -6141,6 +6165,7 @@ translations:
   Toggle this tool's toolhead LED: "Переключить LED печатающей головки этого инструмента"
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
+  Tonal: 'Тональный'
   Too high: Слишком высоко
   'Too high: lines not sticking': 'Слишком высоко: не липнет'
   Too humid: Слишком влажно
@@ -6586,6 +6611,7 @@ translations:
   WiFi unavailable. Cannot scan for networks.: WiFi недоступен. Невозможно выполнить поиск сетей.
   WiFi was configured but hardware is not available. Check system configuration.: WiFi был настроен, но оборудование недоступно. Проверьте конфигурацию системы.
   Widget Labels: Подписи виджетов
+  Widget Spacing: Отступы виджетов
   Widget removed: 'Виджет удалён'
   Width: Ширина
   Width Sensor: 'Датчик диаметра'

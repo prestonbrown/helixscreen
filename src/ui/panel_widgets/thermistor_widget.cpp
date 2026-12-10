@@ -219,7 +219,7 @@ void thermistor_widget_init_subjects() {
 } // namespace helix
 
 ThermistorWidget::ThermistorWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id, sizing_content(kDefaultUnit)), instance_id_(instance_id),
+    : TiledPanelWidget(instance_id, sizing_content(kDefaultUnit)),
       page_prefix_(instance_id + "_thermistor_page"),
       page_temp_(std::make_unique<IndexedSubjectPool>(
           page_prefix_.c_str(), IndexedSubjectPool::Type::String, 48, "_temp")),
@@ -605,7 +605,7 @@ void ThermistorWidget::select_icon(const std::string& name) {
     // Move the selection ring if the grid that raised this is still on screen
     configure_picker_.refresh_icon_highlights();
 
-    spdlog::info("[ThermistorWidget] {} selected icon: {}", instance_id_,
+    spdlog::info("[ThermistorWidget] {} selected icon: {}", id(),
                  icon_name_.empty() ? "thermometer (default)" : icon_name_);
 }
 
@@ -618,7 +618,7 @@ void ThermistorWidget::set_unit_override(std::optional<std::string> unit) {
     save_config();
     apply_unit();
     configure_picker_.fill_unit_row();
-    spdlog::info("[ThermistorWidget] {} unit: {}", instance_id_,
+    spdlog::info("[ThermistorWidget] {} unit: {}", id(),
                  unit_override_ ? "\"" + *unit_override_ + "\"" : std::string("default"));
 }
 
@@ -840,7 +840,7 @@ void ThermistorWidget::ConfigurePicker::edit_unit() {
     ThermistorWidget* owner = &owner_;
     LifetimeToken token = owner_.lifetime_.token();
     std::string panel = owner_.panel_id();
-    std::string id = owner_.instance_id_;
+    std::string id = owner_.id();
     std::string initial = unit_text(owner_.unit_override_);
     commit();
     show_unit_entry(owner, std::move(token), std::move(panel), std::move(id), std::move(initial));

@@ -65,12 +65,11 @@ A widget's `config` holds the choices you make with its gear button. Which keys 
 | Key | Widgets | Values |
 |-----|---------|--------|
 | `display_mode` | Temperatures, Fan Speeds, Temperature Sensors | `"stack"` (default) or `"carousel"` |
-| `layout_style` | Print Status | `"detailed"` for the expanded card, otherwise the compact one |
 | `fan` | Fan | The name of the fan to show |
 | `sensor`, `sensors` | Temperature Sensors | One sensor name, or a list of names |
 | `sensors` | Temperature Graph | A list of the series to plot, each with its `name`, whether it is `enabled` and its `color` |
 | `follow_overlay` | Temperature Graph | `true` to follow the temperature overlay |
-| `nozzle_tool_override` | Temperature Graph, Print Status | `"auto"` follows the active tool on a printer with several nozzles. Print Status also accepts the name of one nozzle. A new graph on such a printer starts at `"auto"`, and one saved without the key keeps its choices |
+| `nozzle_tool_override` | Temperature Graph | `"auto"` follows the active tool on a printer with several nozzles. A new graph on such a printer starts at `"auto"`, and one saved without the key keeps its choices |
 | `macro`, `color`, `require_confirmation` | Macro Button | The macro to run, the icon tint, and whether a tap asks first |
 | `device` | Power | The Moonraker power device to bind |
 | `icon` | Macro Button, Power, Temperatures, Fan Speeds, Temperature Sensors | An icon name |
@@ -96,6 +95,7 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `control_buttons` | Print Controls | No | |
 | `print_stats` | Print Stats | No | |
 | `display_message` | Printer Message | No | |
+| `printer_state` | Printer State | No | |
 | `speed_flow` | Speed / Flow | No | |
 | `z_offset` | Z-Offset | No | |
 | `exclude_map` | Exclude Objects | No | Klipper `exclude_object` |
@@ -141,4 +141,4 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `firmware_restart` | Firmware Restart | No | |
 | `lock` | Lock Screen | No | |
 
-A widget whose hardware is missing stays hidden even when it is enabled. `power_device`, `fan`, `fan_stack`, `thermistor`, `favorite_macro`, `temp_graph` and `led` can appear more than once, and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.
+A widget whose hardware is missing stays hidden even when it is enabled. Every widget except `camera` can appear more than once, and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.

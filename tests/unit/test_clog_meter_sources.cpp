@@ -52,14 +52,19 @@ AmsSystemInfo fps_info(float pressure) {
     return info;
 }
 
-/// The meter subjects and the override are the singleton's, read by later tests.
+/// The meter subjects are the singleton's, read by later tests.
 struct ResetMeter {
     AmsState& ams;
     ~ResetMeter() {
-        ams.set_source_override(0);
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
     }
 };
+
+/// The reading a meter configured with @p source shows, published onto the
+/// clog_meter_* subjects for mode() to read.
+void publish_for_source(AmsState& ams, int source) {
+    ams.publish_clog_meter(ams.clog_meter_subjects(), source, 0);
+}
 
 } // namespace
 
@@ -91,8 +96,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer reading alone is not clo
     }
 
     SECTION("a forced detector this printer lacks leaves the meter empty") {
-        ams.set_source_override(2); // Flowguard
         AmsStateTestAccess::sync_clog_meter(ams, fps_info(0.32f));
+        publish_for_source(ams, 2); // Flowguard
         CHECK(mode(ams) == 0);
     }
 }
@@ -179,7 +184,6 @@ struct MotionSensorFixture : LVGLTestFixture {
     ~MotionSensorFixture() override {
         AmsStateTestAccess::remove_motion_sensor_observer(ams);
         FilamentSensorManagerTestAccess::reset(fsm);
-        ams.set_source_override(0);
         print(PrintJobState::STANDBY);
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
         get_printer_state().set_hardware(saved_discovery);
@@ -262,11 +266,10 @@ TEST_CASE_METHOD(MotionSensorFixture, "clog meter: a motion sensor is a state, n
         CHECK(status() == static_cast<int>(ClogMeterStatus::Fault));
     }
 
-    SECTION("the danger threshold override does not draw a band on a state") {
-        ams.set_danger_threshold_override(60);
+    SECTION("a configured danger threshold does not draw a band on a state") {
         feed(motion_frame(kEncoder, true, true));
+        ams.publish_clog_meter(ams.clog_meter_subjects(), 0, 60);
         CHECK(lv_subject_get_int(ams.get_clog_meter_danger_pct_subject()) == 0);
-        ams.set_danger_threshold_override(0);
     }
 }
 
@@ -309,16 +312,16 @@ TEST_CASE_METHOD(MotionSensorFixture, "clog meter: the motion sensor only stands
     }
 
     SECTION("a forced source this printer lacks still falls back to the sensor") {
-        ams.set_source_override(2); // Flowguard
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
+        publish_for_source(ams, 2); // Flowguard
         CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Motion));
     }
 
     SECTION("a forced source beside a backend detector does not fall back") {
-        ams.set_source_override(2); // Flowguard, absent
         AmsSystemInfo info;
         info.encoder_info.enabled = true;
         AmsStateTestAccess::sync_clog_meter(ams, info);
+        publish_for_source(ams, 2); // Flowguard, absent
         CHECK(mode(ams) == 0);
     }
 }

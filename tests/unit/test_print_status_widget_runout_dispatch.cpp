@@ -35,6 +35,7 @@
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "standard_macros.h"
 
 #include <map>
@@ -65,7 +66,7 @@ class IdleRunoutDispatchFixture : public LVGLTestFixture {
         // PrintStatusWidget's static-inline subjects come from its own ctor, not
         // from init_widget_subjects(): the "print_status" registry row carries a
         // null init_subjects hook. Idempotent.
-        PrintStatusWidget::init_static_subjects();
+        helix::print_status_model_init_subjects();
 
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<MoonrakerAPI>(mock_client, state);
@@ -145,7 +146,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture,
 
     const helix::PanelId before = NavigationManager::instance().get_active();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 
@@ -162,7 +163,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture, "Idle runout load never prompts for 
     // guidance dialog is what ParamPolicy::Suppress exists to prevent.
     configure_filament_macros();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 
@@ -175,7 +176,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture,
                  "[print_status_widget][dispatch][runout]") {
     clear_filament_macros();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 

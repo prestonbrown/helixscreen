@@ -21,6 +21,7 @@
 
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -94,7 +95,7 @@ TEST_CASE_METHOD(WebThemesFixture,
     for (const XmlSettingRow& r : scan_page_rows(read_ui_xml, "theme_editor_overlay")) {
         max_of[r.row] = text_io::parse_int<int>(r.max).value_or(-1);
     }
-    REQUIRE(j["properties"].size() == 4);
+    REQUIRE(j["properties"].size() == 5);
     for (const auto& p : j["properties"]) {
         INFO(p["key"]);
         if (p["key"] == "border_width") {
@@ -111,6 +112,8 @@ TEST_CASE_METHOD(WebThemesFixture,
     theme["name"] = "My Shop!";
     theme["dark"]["primary"] = "#123456";
     theme["not_a_theme_key"] = 7;
+    theme["button_style"] = "tinted";
+    theme["button_radius_size"] = 6;
     int status = 0;
     const json j = call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
     REQUIRE(status == 200);
@@ -122,6 +125,8 @@ TEST_CASE_METHOD(WebThemesFixture,
     const json file = json::parse(*saved, nullptr, false);
     CHECK(file["dark"]["primary"] == "#123456");
     CHECK_FALSE(file.contains("not_a_theme_key"));
+    CHECK(file["button_style"] == "tinted");
+    CHECK(file["button_radius_size"] == 6);
 
     call(SetupRoute::RevertTheme, "", status);
     CHECK(status == 200);
@@ -165,6 +170,10 @@ TEST_CASE_METHOD(WebThemesFixture, "web themes: a theme outside the editor's rul
     json too_wide = base_theme();
     too_wide["border_width"] = 99;
     CHECK(refused({{"theme", too_wide}}));
+
+    json round_buttons = base_theme();
+    round_buttons["button_radius_size"] = 9;
+    CHECK(refused({{"theme", round_buttons}}));
 
     CHECK(refused({{"filename", "../settings"}, {"theme", base_theme()}}));
     CHECK(std::filesystem::is_empty(dir + "/themes"));
@@ -302,29 +311,34 @@ TEST_CASE_METHOD(WebThemesFixture,
         CHECK_FALSE(unreadable_text_pair(t, {t}).has_value());
     }
 
-    // A shipped theme with pairs under the floor saves when the edit leaves them alone.
-    json midnight = theme_to_json(load_theme_from_file("midnight"));
-    REQUIRE(unreadable_text_pair(midnight, {}).has_value());
-    midnight["name"] = "Midnight Square";
-    midnight["border_radius_size"] = 0;
+    // A theme on the device with a pair under the floor saves when the edit leaves it alone.
+    json dim = base_theme();
+    dim["name"] = "Dim";
+    dim["dark"]["text_muted"] = "#3a3a40";
+    std::ofstream(user_file("dim")) << dim.dump();
+    REQUIRE(unreadable_text_pair(dim, {}).has_value());
+
+    json square = dim;
+    square["name"] = "Dim Square";
+    square["border_radius_size"] = 0;
     // The page writes colors upper-case: the same color is still unchanged.
     for (const char* role : {"text", "text_muted", "card_bg", "elevated_bg", "overlay_bg"}) {
-        std::string c = midnight["dark"][role].get<std::string>();
+        std::string c = square["dark"][role].get<std::string>();
         for (char& ch : c) {
             ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         }
-        midnight["dark"][role] = c;
+        square["dark"][role] = c;
     }
     int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", midnight}, {"base", "midnight"}}.dump(), status);
+    call(SetupRoute::SaveTheme, json{{"theme", square}, {"base", "dim"}}.dump(), status);
     CHECK(status == 200);
 
     // A pair the edit changed is checked, overlay_bg included.
-    json changed = theme_to_json(load_theme_from_file("midnight"));
-    changed["name"] = "Midnight Dim";
+    json changed = dim;
+    changed["name"] = "Dim Overlay";
     changed["dark"]["overlay_bg"] = changed["dark"]["text_muted"];
     const json j =
-        call(SetupRoute::SaveTheme, json{{"theme", changed}, {"base", "midnight"}}.dump(), status);
+        call(SetupRoute::SaveTheme, json{{"theme", changed}, {"base", "dim"}}.dump(), status);
     CHECK(status == 400);
     CHECK(j["error"].get<std::string>().find("on overlay_bg") != std::string::npos);
 }

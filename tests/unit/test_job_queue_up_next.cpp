@@ -22,13 +22,16 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/job_queue_state_test_access.h"
 #include "../test_helpers/job_queue_subjects_fixture.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "core/subject.h"
+#include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "job_queue_start.h"
 #include "job_queue_state.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/print_status_widget.h"
 
 #include <string>
 
@@ -294,29 +297,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home print status widget shows the up next 
     ScopedJobQueueSubjects subject_guard;
     jqs.init_subjects();
 
-    // The up next line belongs to the active views, which the card builds only during a print.
-    lv_subject_t* view = helix::test::xml_stand_in("print_status_view", 0);
-    const int32_t saved_view = lv_subject_get_int(view);
-    lv_subject_set_int(view, 3);
-
-    lv_obj_t* card =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_print_status", nullptr));
+    // A printing tile with room for the row: it shows while a job waits.
+    helix::PrintStatusWidget widget(helix::PrintStatusWidget::kWidgetId);
+    std::vector<const char*> attrs = widget.component_attrs();
+    lv_obj_t* card = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_print_status", attrs.data()));
     REQUIRE(card != nullptr);
+    widget.attach_tile(card, test_screen());
+    lv_obj_set_size(card, 400, 400);
+    widget.notify_size_changed(8, 8, 400, 400);
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    process_lvgl(10);
 
-    lv_obj_t* row = require_named(card, "up_next_row");
+    lv_obj_t* row = require_named(card, "ps_active_up_next");
     lv_obj_t* label = require_named(card, "up_next_label");
 
     CHECK(lv_obj_is_hidden(row));
 
     JobQueueStateTestAccess::deliver_status(jqs, status_with(2));
+    process_lvgl(10);
     CHECK_FALSE(lv_obj_is_hidden(row));
     CHECK(std::string(lv_label_get_text(label)) == format_up_next_text("file-0", 2));
 
     JobQueueStateTestAccess::deliver_status(jqs, status_with(0));
+    process_lvgl(10);
     CHECK(lv_obj_is_hidden(row));
 
+    widget.detach_tile();
     lv_obj_delete(card);
-    lv_subject_set_int(view, saved_view);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "print status panel shows the up next line while queued",

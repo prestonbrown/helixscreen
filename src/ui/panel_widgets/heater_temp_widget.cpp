@@ -100,7 +100,6 @@ HeaterTempWidget::HeaterTempWidget(PrinterState& printer_state, TemperatureServi
                                            /*label_always_drawn=*/false, TileSizing::IconBox::Glyph,
                                            /*icon_animates=*/true}),
       printer_state_(printer_state), temp_control_panel_(temp_panel), cfg_(config),
-      instance_id_(instance_id.empty() ? std::string(config.widget_id) : instance_id),
       full_page_(
           sizing_, heater_full_page_function(config),
           []() -> OverlayBase& { return get_global_temp_graph_overlay(); },

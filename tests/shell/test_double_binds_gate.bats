@@ -60,6 +60,33 @@ XML
     contains "scan_double_binds.py --emit-cpp" "$output"
 }
 
+@test "a subject named through a prop is driven by the prop's default" {
+    cat > ui_xml/tile.xml <<'XML'
+<component>
+  <api>
+    <prop name="inst" type="string" default="tile"/>
+    <prop name="bare" type="string"/>
+  </api>
+  <view>
+  <lv_obj name="dot">
+    <bind_flag_if_eq subject="${inst}_rung" flag="hidden" ref_value="0"/>
+    <bind_flag_if_eq subject="${inst}_busy" flag="hidden" ref_value="1"/>
+  </lv_obj>
+  <lv_obj name="ring">
+    <bind_flag_if_eq subject="${bare}_rung" flag="hidden" ref_value="0"/>
+    <bind_flag_if_eq subject="tile_busy" flag="hidden" ref_value="1"/>
+  </lv_obj>
+  </view>
+</component>
+XML
+    run python3 "$SCAN" --emit-cpp
+    [ "$status" -eq 0 ]
+    run cat "$INC"
+    contains '{"tile", "dot", 0, {}, 0, BindKind::Flag, "hidden", {{"tile_rung", ' "$output"
+    contains '{"tile_busy", ' "$output"
+    ! grep -q '"ring"' "$INC"
+}
+
 @test "a hand-edited table fails" {
     sed -i 's|"go_btn"|"go_button"|' "$INC"
     run python3 "$SCAN" --check

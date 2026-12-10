@@ -2,12 +2,17 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- The instance subject prefix (PanelWidget::instance_subjects()). -->
+    <prop name="inst" type="string" default="dryer"/>
+  </api>
   <!--
-    Filament dryer home widget. DryerWidget publishes home_dryer_rung (SizeRung), the show
+    Filament dryer home widget. DryerWidget publishes ${inst}_rung (SizeRung), the show
     flags and the texts below from decide_dryer_layout(); everything this file shows,
     hides or sizes binds off them. A tap opens the environment overlay (or the chamber or
     bed modal when no box has a dryer); at Full a tap on a row opens that row's source.
-    Nothing here starts or stops a cycle.
+    Nothing here starts or stops a cycle. The idle drop binds dryer_model's
+    home_dryer_rh_x10, the highest box humidity every copy shows.
 
     Rungs: 0 glance (drop over RH, or a ring), 1 strip (one row: drop and RH, or time and
     temperature), 2 column (a stack of the same), 3 cell (stack with a ring), 4 wide (ring beside its details, or drop beside
@@ -34,79 +39,78 @@
       <!-- Glance to Wide -->
       <pass_through name="dryer_single"
                     width="100%" height="content" style_pad_row="#space_xxs" style_pad_column="#space_xs">
-        <bind_flag_if_eq subject="home_dryer_rung" flag="hidden" ref_value="5"/>
-        <bind_style_if name="df_stack" cond="home_dryer_rung eq 0 or home_dryer_rung eq 2 or home_dryer_rung eq 3"/>
-        <bind_style_if name="df_beside" cond="home_dryer_rung eq 1 or home_dryer_rung eq 4"/>
+        <bind_flag_if_eq subject="${inst}_rung" flag="hidden" ref_value="5"/>
+        <bind_style_if name="df_stack" cond="${inst}_rung eq 0 or ${inst}_rung eq 2 or ${inst}_rung eq 3"/>
+        <bind_style_if name="df_beside" cond="${inst}_rung eq 1 or ${inst}_rung eq 4"/>
         <!-- Idle: a drop filled to the highest box humidity, an empty outline with no reading,
              as large as the room the text leaves (DryerVerdict::drop_rung). -->
         <humidity_drop name="dryer_drop" bind_value="home_dryer_rh_x10" size="xs" clickable="false" event_bubble="true">
-          <bind_flag_if_eq subject="home_dryer_show_drop" flag="hidden" ref_value="0"/>
-          <bind_tile_rung ladder="icon" subject="home_dryer_drop_rung"/>
+          <bind_flag_if_eq subject="${inst}_show_drop" flag="hidden" ref_value="0"/>
+          <bind_tile_rung ladder="icon" subject="${inst}_drop_rung"/>
         </humidity_drop>
         <!-- Drying, in a Column: the heater over the time and temperature. -->
         <icon name="dryer_icon" src="heat_wave" size="xs" variant="warning" clickable="false" event_bubble="true">
-          <bind_flag_if_eq subject="home_dryer_show_icon" flag="hidden" ref_value="0"/>
+          <bind_flag_if_eq subject="${inst}_show_icon" flag="hidden" ref_value="0"/>
         </icon>
         <!-- The time left inside a ring of the cycle's progress. -->
         <pass_through name="dryer_ring_box">
-          <bind_flag_if_eq subject="home_dryer_show_ring" flag="hidden" ref_value="0"/>
-          <bind_style_if_eq name="df_ring_sm" subject="home_dryer_rung" ref_value="0"/>
-          <bind_style_if_not_eq name="df_ring_md" subject="home_dryer_rung" ref_value="0"/>
+          <bind_flag_if_eq subject="${inst}_show_ring" flag="hidden" ref_value="0"/>
+          <bind_style_if_eq name="df_ring_sm" subject="${inst}_rung" ref_value="0"/>
+          <bind_style_if_not_eq name="df_ring_md" subject="${inst}_rung" ref_value="0"/>
           <helix_progress_arc name="dryer_ring"
-                              width="100%" height="100%" bind_value="home_dryer_ring_pct" bg_start_angle="270"
+                              width="100%" height="100%" bind_value="${inst}_ring_pct" bg_start_angle="270"
                               bg_end_angle="269" start_angle="270" end_angle="270" style_arc_width="#space_xs"
                               style_arc_width-indicator="#space_xs"/>
           <text_tiny name="dryer_ring_time"
-                     align="center" bind_text="home_dryer_time_text" clickable="false" event_bubble="true">
-            <bind_style_if_ge name="df_small" subject="home_dryer_rung" ref_value="3"/>
+                     align="center" bind_text="${inst}_time_left_text" clickable="false" event_bubble="true">
+            <bind_style_if_ge name="df_small" subject="${inst}_rung" ref_value="3"/>
           </text_tiny>
         </pass_through>
         <pass_through name="dryer_info"
                       width="content" height="content" style_pad_row="#space_xxs" style_pad_column="#space_xs">
-          <bind_flag_if_eq subject="home_dryer_show_info" flag="hidden" ref_value="0"/>
-          <bind_style_if_not_eq name="df_stack" subject="home_dryer_rung" ref_value="1"/>
-          <bind_style_if_eq name="df_beside" subject="home_dryer_rung" ref_value="1"/>
-          <text_tiny name="dryer_time" bind_text="home_dryer_time_text" clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_time" flag="hidden" ref_value="0"/>
-            <bind_style_if_eq name="df_small" subject="home_dryer_rung" ref_value="3"/>
+          <bind_flag_if_eq subject="${inst}_show_info" flag="hidden" ref_value="0"/>
+          <bind_style_if_not_eq name="df_stack" subject="${inst}_rung" ref_value="1"/>
+          <bind_style_if_eq name="df_beside" subject="${inst}_rung" ref_value="1"/>
+          <text_tiny name="dryer_time" bind_text="${inst}_time_left_text" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_time" flag="hidden" ref_value="0"/>
+            <bind_style_if_eq name="df_small" subject="${inst}_rung" ref_value="3"/>
           </text_tiny>
-          <text_body name="dryer_name" bind_text="home_dryer_name_text" clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_name" flag="hidden" ref_value="0"/>
+          <text_body name="dryer_name" bind_text="${inst}_name_text" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_name" flag="hidden" ref_value="0"/>
           </text_body>
-          <text_tiny name="dryer_temp" bind_text="home_dryer_temp_text" clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_temp" flag="hidden" ref_value="0"/>
-            <bind_style_if_ge name="df_small" subject="home_dryer_rung" ref_value="3"/>
+          <text_tiny name="dryer_temp" bind_text="${inst}_temp_text" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_temp" flag="hidden" ref_value="0"/>
+            <bind_style_if_ge name="df_small" subject="${inst}_rung" ref_value="3"/>
           </text_tiny>
           <text_small name="dryer_rh_detail"
-                      bind_text="home_dryer_rh_detail_text" style_text_color="#text_muted" clickable="false"
+                      bind_text="${inst}_rh_detail_text" style_text_color="#text_muted" clickable="false"
                       event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_rh_detail" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="${inst}_show_rh_detail" flag="hidden" ref_value="0"/>
           </text_small>
           <!-- Highest box humidity while nothing is drying. -->
-          <text_tiny name="dryer_rh" bind_text="home_dryer_rh_text" clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_rh" flag="hidden" ref_value="0"/>
-            <bind_style_if_eq name="df_body" subject="home_dryer_rung" ref_value="3"/>
-            <bind_style_if_eq name="df_heading" subject="home_dryer_rung" ref_value="4"/>
+          <text_tiny name="dryer_rh" bind_text="${inst}_rh_text" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_rh" flag="hidden" ref_value="0"/>
+            <bind_style_if_eq name="df_body" subject="${inst}_rung" ref_value="3"/>
+            <bind_style_if_eq name="df_heading" subject="${inst}_rung" ref_value="4"/>
           </text_tiny>
           <text_small name="dryer_status"
-                      bind_text="home_dryer_status_text" style_text_color="#text_muted" clickable="false"
+                      bind_text="${inst}_status_text" style_text_color="#text_muted" clickable="false"
                       event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_status" flag="hidden" ref_value="0"/>
-            <bind_style_if_eq name="df_xs" subject="home_dryer_rung" ref_value="2"/>
-            <bind_style_if_eq name="df_body" subject="home_dryer_rung" ref_value="4"/>
+            <bind_flag_if_eq subject="${inst}_show_status" flag="hidden" ref_value="0"/>
+            <bind_style_if_eq name="df_xs" subject="${inst}_rung" ref_value="2"/>
+            <bind_style_if_eq name="df_body" subject="${inst}_rung" ref_value="4"/>
           </text_small>
           <text_small name="dryer_end"
-                      bind_text="home_dryer_end_text" style_text_color="#text_muted" clickable="false"
-                      event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_end" flag="hidden" ref_value="0"/>
+                      bind_text="${inst}_end_text" style_text_color="#text_muted" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_end" flag="hidden" ref_value="0"/>
           </text_small>
-          <text_heading name="dryer_count" bind_text="home_dryer_count_text" clickable="false" event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_count" flag="hidden" ref_value="0"/>
+          <text_heading name="dryer_count" bind_text="${inst}_count_text" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_count" flag="hidden" ref_value="0"/>
           </text_heading>
           <text_small name="dryer_times"
-                      bind_text="home_dryer_times_text" style_text_color="#text_muted" clickable="false"
+                      bind_text="${inst}_times_text" style_text_color="#text_muted" clickable="false"
                       event_bubble="true">
-            <bind_flag_if_eq subject="home_dryer_show_times" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="${inst}_show_times" flag="hidden" ref_value="0"/>
           </text_small>
         </pass_through>
       </pass_through>
@@ -114,28 +118,28 @@
       <pass_through name="dryer_list"
                     width="100%" height="content" flex_flow="column" style_flex_main_place="center"
                     style_flex_cross_place="start" style_pad_row="#space_xs">
-        <bind_flag_if_not_eq subject="home_dryer_rung" flag="hidden" ref_value="5"/>
+        <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="5"/>
         <repeat count="8">
           <lv_obj name="dryer_row_${i}"
                   width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_row="#space_xxs"
                   style_bg_opa="0" style_border_width="0" scrollable="false" clickable="true">
-            <bind_flag_if_lt subject="home_dryer_row_count" flag="hidden" ref_value="${i + 1}"/>
+            <bind_flag_if_lt subject="${inst}_row_count" flag="hidden" ref_value="${i + 1}"/>
             <event_cb trigger="clicked" callback="dryer_row_clicked_cb" user_data="$i"/>
             <pass_through width="100%"
                           height="content" flex_flow="row" style_flex_main_place="space_between"
                           style_flex_cross_place="center" style_pad_column="#space_xs">
               <text_small name="dryer_row_name_${i}"
-                          bind_text="home_dryer_row_${i}_name" flex_grow="1" long_mode="dots" clickable="false"
+                          bind_text="${inst}_row_${i}_name" flex_grow="1" long_mode="dots" clickable="false"
                           event_bubble="true"/>
               <text_small name="dryer_row_time_${i}"
-                          bind_text="home_dryer_row_${i}_time" clickable="false" event_bubble="true"/>
+                          bind_text="${inst}_row_${i}_time" clickable="false" event_bubble="true"/>
             </pass_through>
             <progress_bar name="dryer_row_bar_${i}"
-                          height="#space_xs" bind_value="home_dryer_row_${i}_pct" clickable="false" event_bubble="true">
-              <bind_flag_if_lt subject="home_dryer_row_${i}_pct" flag="hidden" ref_value="0"/>
+                          height="#space_xs" bind_value="${inst}_row_${i}_pct" clickable="false" event_bubble="true">
+              <bind_flag_if_lt subject="${inst}_row_${i}_pct" flag="hidden" ref_value="0"/>
             </progress_bar>
             <text_tiny name="dryer_row_detail_${i}"
-                       bind_text="home_dryer_row_${i}_detail" style_text_color="#text_muted" clickable="false"
+                       bind_text="${inst}_row_${i}_detail" style_text_color="#text_muted" clickable="false"
                        event_bubble="true"/>
           </lv_obj>
         </repeat>

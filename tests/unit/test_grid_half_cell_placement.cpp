@@ -160,18 +160,14 @@ namespace {
 /// Stand-in for any registry widget, so these tests exercise placement without
 /// dragging real widgets' subjects and hardware gates in behind them.
 struct StubWidget : PanelWidget {
-    explicit StubWidget(std::string widget_id) : id_(std::move(widget_id)) {}
+    explicit StubWidget(std::string widget_id) : PanelWidget(widget_id) {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return id_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_half_cell_stub";
     }
 
   private:
-    std::string id_;
 };
 
 /// A registry factory building a StubWidget for the id it is asked for.

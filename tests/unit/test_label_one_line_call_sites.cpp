@@ -52,7 +52,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "job queue tile holds the filename to one li
     JobQueueStateTestAccess::deliver_status(jqs, status);
 
     {
-        PanelWidgetHarness<JobQueueWidget> h(test_screen());
+        PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
         h.resize(1, 1, 114, 54);
         process_lvgl(30);
         lv_obj_t* hero = h.child("jq_hero");

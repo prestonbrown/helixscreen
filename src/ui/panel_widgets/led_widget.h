@@ -66,12 +66,6 @@ class LedWidget : public TiledPanelWidget {
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    std::string get_component_name() const override {
-        return "panel_widget_led";
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     bool has_edit_configure() const override {
         return true;
     }
@@ -117,7 +111,6 @@ class LedWidget : public TiledPanelWidget {
     static std::unordered_set<LedWidget*>& live_instances();
     static LedWidget* from_event(lv_event_t* e);
 
-    std::string instance_id_;
     std::string led_key_;
 
     helix::ui::WidgetRef widget_obj_;

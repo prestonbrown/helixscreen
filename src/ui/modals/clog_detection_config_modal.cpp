@@ -31,8 +31,9 @@ ClogDetectionConfigModal* get_modal(lv_event_t* e) {
 } // namespace
 
 ClogDetectionConfigModal::ClogDetectionConfigModal(const std::string& widget_id,
-                                                   const std::string& panel_id)
-    : widget_id_(widget_id), panel_id_(panel_id) {
+                                                   const std::string& panel_id,
+                                                   SavedCallback on_saved)
+    : widget_id_(widget_id), on_saved_(std::move(on_saved)), panel_id_(panel_id) {
     // Register callbacks before show() parses the XML
     lv_xml_register_event_cb(nullptr, "on_clog_source_auto", on_source_auto);
     lv_xml_register_event_cb(nullptr, "on_clog_source_encoder", on_source_encoder);
@@ -191,9 +192,9 @@ void ClogDetectionConfigModal::on_ok() {
     auto& wc = helix::PanelWidgetManager::instance().get_widget_config(panel_id_);
     wc.set_widget_config(widget_id_, config);
 
-    auto& ams = helix::AmsState::instance();
-    ams.set_source_override(source_);
-    ams.set_danger_threshold_override(danger_threshold_);
+    if (on_saved_) {
+        on_saved_(source_, danger_threshold_);
+    }
 
     if (auto cmd = detection_save_gcode(helix::AmsState::instance().get_backend(), detection_mode_,
                                         original_detection_mode_, detection_length_,

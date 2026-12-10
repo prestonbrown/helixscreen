@@ -115,7 +115,6 @@ class LiveDefaultFixture : public LVGLUITestFixture {
             PanelWidgetManager::clear_gate_observers(id);
             mgr.clear_panel_config(id);
         }
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         res_.reset();
@@ -679,33 +678,6 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     const nlohmann::json node_10 = saved_node(panel);
     CHECK(node_10.value("grid", std::string{}) == "10x8");
     CHECK_FALSE(node_10.contains("parked_grids"));
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: a re-resolve keeps the table's config under the widget's own",
-                 "[live_default]") {
-    use_geometry(kMedium12x8);
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_config_merge");
-    populate(panel);
-    REQUIRE(config(panel).get_widget_config("print_status") ==
-            nlohmann::json{{"layout_style", "detailed"}});
-
-    SECTION("a key the widget does not set keeps the table's value") {
-        config(panel).set_widget_config("print_status", {{"zz_user_key", 1}});
-        set("ams_slot_count", 4);
-        REQUIRE(PanelWidgetManager::instance().refresh_live_default(panel));
-        CHECK(config(panel).get_widget_config("print_status") ==
-              nlohmann::json{{"layout_style", "detailed"}, {"zz_user_key", 1}});
-    }
-    SECTION("a key the widget sets wins") {
-        config(panel).set_widget_config("print_status", {{"layout_style", "compact"}});
-        set("ams_slot_count", 4);
-        REQUIRE(PanelWidgetManager::instance().refresh_live_default(panel));
-        CHECK(config(panel).get_widget_config("print_status") ==
-              nlohmann::json{{"layout_style", "compact"}});
-    }
 }
 
 TEST_CASE_METHOD(

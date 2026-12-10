@@ -1,5 +1,12 @@
 <?xml version="1.0"?>
 <component name="panel_widget_tool_switcher">
+  <api>
+    <!-- This copy's subject prefix, and the keys its segment label and second
+         line subjects end in (tool_switcher_seg_<head><key>). -->
+    <prop name="inst" type="string" default="tool_switcher"/>
+    <prop name="seg_label_key" type="string" default="_label"/>
+    <prop name="seg_sub_key" type="string" default="_sub"/>
+  </api>
   <styles>
     <!-- A Pair stacked along a tall tile. layout="flex" is load-bearing: a
          style carrying flex_flow alone activates no layout. -->
@@ -7,7 +14,6 @@
     <style name="tool_switcher_side_by_side" layout="flex" flex_flow="row"/>
     <style name="tool_switcher_detail_other" text_color="#text_muted"/>
     <style name="tool_switcher_detail_main" text_font="#font_body" text_color="#text"/>
-    <style name="tool_switcher_detail_hot" text_color="#danger"/>
   </styles>
   <!-- The widget decides a mode from this content box (the tile less
        #space_md each side) and publishes it with every cell's size; the
@@ -24,7 +30,7 @@
             width="100%" height="100%" flex_flow="column" style_flex_cross_place="center"
             style_flex_track_place="center" style_pad_all="0" style_pad_gap="2" style_bg_opa="0" style_border_width="0"
             scrollable="false">
-      <bind_flag_if_gt subject="tool_switcher_mode" flag="hidden" ref_value="1"/>
+      <bind_flag_if_gt subject="${inst}_mode" flag="hidden" ref_value="1"/>
       <!-- The repeat is the rail's only child: a rebuilt expansion is appended
            to the end of its parent. So the action cells (Park, then the feeder)
            ride in every iteration and show only after the last head, each on a
@@ -35,24 +41,30 @@
               style_clip_corner="true" style_bg_opa="0" style_border_width="0" scrollable="false">
         <!-- Exactly the columns' span, centred by the rail view, so the
              clipped corners fall on the outer cells. -->
-        <bind_style_prop prop="width" subject="tool_switcher_rail_w"/>
+        <bind_style_prop prop="width" subject="${inst}_rail_w"/>
         <repeat count="tool_switcher_rail_heads">
-          <tool_switcher_segment name="tool_switcher_seg_${i}" index="${i}" callback="tool_switcher_segment_cb"/>
+          <tool_switcher_segment name="tool_switcher_seg_${i}"
+                                 index="${i}" size="${inst}_cell" band_h="${inst}_band_h"
+                                 band_labelled="${inst}_band_labelled" two_line="${inst}_two_line"
+                                 label_key="$seg_label_key" sub_key="$seg_sub_key" callback="tool_switcher_segment_cb"/>
           <lv_obj name="tool_switcher_rail_park_${i}"
                   style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
-            <bind_flag_if cond="tool_switcher_mode ne 0 or tool_switcher_rail_heads ne ${i + 1} or tool_switcher_park_supported eq 0"
+            <bind_flag_if cond="${inst}_mode ne 0 or tool_switcher_rail_heads ne ${i + 1} or tool_switcher_park_supported eq 0"
                           flag="hidden"/>
-            <bind_style_prop prop="width" subject="tool_switcher_cell_w"/>
-            <bind_style_prop prop="height" subject="tool_switcher_cell_h"/>
-            <tool_switcher_park_segment name="tool_switcher_rail_park_btn_${i}" width="100%" height="100%"/>
+            <bind_style_prop prop="width" subject="${inst}_cell_w"/>
+            <bind_style_prop prop="height" subject="${inst}_cell_h"/>
+            <tool_switcher_park_segment name="tool_switcher_rail_park_btn_${i}"
+                                        width="100%" height="100%" two_line="${inst}_two_line"/>
           </lv_obj>
           <lv_obj name="tool_switcher_rail_feeder_${i}"
                   style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
-            <bind_flag_if cond="tool_switcher_mode ne 0 or tool_switcher_rail_heads ne ${i + 1} or tool_switcher_feeder_supported eq 0"
+            <bind_flag_if cond="${inst}_mode ne 0 or tool_switcher_rail_heads ne ${i + 1} or tool_switcher_feeder_supported eq 0"
                           flag="hidden"/>
-            <bind_style_prop prop="width" subject="tool_switcher_cell_w"/>
-            <bind_style_prop prop="height" subject="tool_switcher_cell_h"/>
-            <tool_switcher_feeder_segment name="tool_switcher_rail_feeder_btn_${i}" width="100%" height="100%"/>
+            <bind_style_prop prop="width" subject="${inst}_cell_w"/>
+            <bind_style_prop prop="height" subject="${inst}_cell_h"/>
+            <tool_switcher_feeder_segment name="tool_switcher_rail_feeder_btn_${i}"
+                                          width="100%" height="100%" two_line="${inst}_two_line"
+                                          label_form="${inst}_feeder_label"/>
           </lv_obj>
         </repeat>
       </lv_obj>
@@ -62,23 +74,23 @@
       <lv_obj name="tool_switcher_detail"
               width="100%" flex_grow="1" flex_flow="column" style_flex_cross_place="center" style_pad_all="0"
               style_pad_gap="0" style_bg_opa="0" style_border_width="0" scrollable="false">
-        <bind_flag_if_eq subject="tool_switcher_detail" flag="hidden" ref_value="0"/>
-        <repeat count="tool_switcher_detail_rows">
+        <bind_flag_if_eq subject="${inst}_detail" flag="hidden" ref_value="0"/>
+        <!-- A slot per row any copy could show; this copy shows as many as fit. -->
+        <repeat count="tool_switcher_detail_slots">
           <lv_obj name="tool_switcher_detail_row_${i}"
                   width="100%" height="content" flex_flow="row" style_flex_main_place="center"
                   style_flex_cross_place="center" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
                   style_border_width="0" scrollable="false">
+            <bind_flag_if cond="${inst}_detail_rows le ${i}" flag="hidden"/>
             <color_dot name="tool_switcher_detail_dot_${i}"
-                       color_subject="tool_switcher_detail_${i}_color" colors_subject="tool_switcher_detail_${i}_colors"
+                       color_subject="${inst}_detail_${i}_color" colors_subject="${inst}_detail_${i}_colors"
                        size="#space_sm">
-              <bind_flag_if_eq subject="tool_switcher_detail_${i}_has_color" flag="hidden" ref_value="0"/>
+              <bind_flag_if_eq subject="${inst}_detail_${i}_has_color" flag="hidden" ref_value="0"/>
             </color_dot>
             <text_small name="tool_switcher_detail_text_${i}"
-                        width="content" style_max_width="100%" long_mode="dots"
-                        bind_text="tool_switcher_detail_${i}_text">
-              <bind_style_if_eq name="tool_switcher_detail_other" subject="tool_switcher_detail_${i}_main" ref_value="0"/>
-              <bind_style_if_eq name="tool_switcher_detail_main" subject="tool_switcher_detail_${i}_main" ref_value="1"/>
-              <bind_style_if_eq name="tool_switcher_detail_hot" subject="tool_switcher_detail_${i}_hot" ref_value="1"/>
+                        width="content" style_max_width="100%" long_mode="dots" bind_text="${inst}_detail_${i}_text">
+              <bind_style_if_eq name="tool_switcher_detail_other" subject="${inst}_detail_${i}_main" ref_value="0"/>
+              <bind_style_if_eq name="tool_switcher_detail_main" subject="${inst}_detail_${i}_main" ref_value="1"/>
             </text_small>
           </lv_obj>
         </repeat>
@@ -90,17 +102,18 @@
     <lv_obj name="tool_switcher_face_view"
             width="100%" height="100%" style_pad_all="0" style_pad_gap="2" style_radius="#border_radius"
             style_clip_corner="true" style_bg_opa="0" style_border_width="0" scrollable="false">
-      <bind_flag_if_lt subject="tool_switcher_mode" flag="hidden" ref_value="2"/>
+      <bind_flag_if_lt subject="${inst}_mode" flag="hidden" ref_value="2"/>
       <!-- Two bound flows, no inline one: an inline flex_flow would outrank
            the stacked style. -->
-      <bind_style_if_eq name="tool_switcher_stacked" subject="tool_switcher_rows" ref_value="2"/>
-      <bind_style_if name="tool_switcher_side_by_side" cond="tool_switcher_rows ne 2"/>
-      <tool_switcher_face name="tool_switcher_face"/>
+      <bind_style_if_eq name="tool_switcher_stacked" subject="${inst}_rows" ref_value="2"/>
+      <bind_style_if name="tool_switcher_side_by_side" cond="${inst}_rows ne 2"/>
+      <tool_switcher_face name="tool_switcher_face" inst="$inst"/>
       <lv_obj name="tool_switcher_face_park"
               width="100%" height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
               scrollable="false">
-        <bind_flag_if cond="tool_switcher_mode ne 2" flag="hidden"/>
-        <tool_switcher_park_segment name="tool_switcher_face_park_btn" width="100%" height="100%"/>
+        <bind_flag_if cond="${inst}_mode ne 2" flag="hidden"/>
+        <tool_switcher_park_segment name="tool_switcher_face_park_btn"
+                                    width="100%" height="100%" two_line="${inst}_two_line"/>
       </lv_obj>
     </lv_obj>
   </view>

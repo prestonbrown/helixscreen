@@ -19,7 +19,7 @@
     "focus": "#8AB4F8"
   },
   "light": {
-    "screen_bg": "#F8F9FA",
+    "screen_bg": "#F3F4F5",
     "overlay_bg": "#FFFFFF",
     "card_bg": "#FFFFFF",
     "elevated_bg": "#E8EAED",
@@ -41,5 +41,8 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tinted",
+  "button_radius_size": 6,
+  "progress_style": "flat"
 }

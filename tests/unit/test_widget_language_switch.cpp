@@ -97,7 +97,6 @@ struct LanguageSwitchFixture : public LVGLUITestFixture {
     ~LanguageSwitchFixture() override {
         SystemSettingsManager::instance().set_language("en");
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         BedMeshState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -206,7 +205,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "preheat's tool target re-translates on 
     PanelWidgetManager::instance().init_widget_subjects();
     seed_two_hotends(state());
 
-    PanelWidgetHarness<PreheatWidget> h(test_screen(), state());
+    PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", state());
     lv_obj_t* label = h.child("tool_target_label");
     REQUIRE(label != nullptr);
     REQUIRE(std::string(lv_label_get_text(label)) == "All (2)");

@@ -8,18 +8,15 @@
 
 #include "core/observer_factory.h"
 #include "core/subject.h"
-#include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/maintenance_model.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -29,29 +26,6 @@
 using helix::ui::measure_text_px;
 
 namespace {
-
-// The verdict panel_widget_maintenance.xml binds. Module-level because the widget is
-// single-instance and the subjects must exist before the XML that binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_rung_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_total_subject{};
-HELIX_PSRAM_BSS helix::Subject s_ring_d_subject{};
-HELIX_PSRAM_BSS helix::Subject s_tile_rows_subject{};
-helix::WidgetSubjects s_subjects{"MaintenanceWidgetSubjects"};
-helix::LiveTileOwner<helix::MaintenanceWidget> s_tile;
-
-void maintenance_init_subjects() {
-    // The meters first: the tile binds their subjects too, and they accrue whether or not
-    // the tile is placed.
-    helix::maintenance_model::init_subjects();
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Cell),
-                               "maintenance_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_total_subject, 0, "maintenance_show_total", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_ring_d_subject, 0, "maintenance_ring_d", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_tile_rows_subject, helix::maintenance::kTileRows,
-                               "maintenance_tile_rows", s_subjects);
-    });
-}
 
 using helix::line_px;
 
@@ -134,14 +108,22 @@ Measured measure(const helix::ContentChrome& chrome) {
 namespace helix {
 
 void register_maintenance_widget() {
-    register_widget_factory(
-        "maintenance", [](const std::string&) { return std::make_unique<MaintenanceWidget>(); });
-    register_widget_subjects("maintenance", maintenance_init_subjects);
+    register_widget_factory("maintenance", [](const std::string& instance_id) {
+        return std::make_unique<MaintenanceWidget>(instance_id);
+    });
+    // The meters accrue whether or not a tile is placed, and every copy binds them.
+    register_widget_subjects("maintenance", maintenance_model::init_subjects);
     lv_xml_register_event_cb(nullptr, "maintenance_clicked_cb",
                              MaintenanceWidget::maintenance_clicked_cb);
 }
 
-MaintenanceWidget::MaintenanceWidget() = default;
+MaintenanceWidget::MaintenanceWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Cell));
+    subj_.show_total = own.add_int("show_total", 0);
+    subj_.ring_d = own.add_int("ring_d", 0);
+    subj_.tile_rows = own.add_int("tile_rows", maintenance::kTileRows);
+}
 
 MaintenanceWidget::~MaintenanceWidget() {
     detach();
@@ -169,7 +151,6 @@ MaintenanceTileVerdict MaintenanceWidget::decide(int width_px, int height_px) co
 
 void MaintenanceWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     // A language switch and every meter change arrive as a version bump: the names and
@@ -187,8 +168,6 @@ void MaintenanceWidget::detach() {
     version_observer_.reset();
     uninstall_delete_hook();
     parent_screen_ = nullptr;
-    if (MaintenanceWidget* displaced = s_tile.release(this))
-        displaced->refresh();
 }
 
 void MaintenanceWidget::on_hooked_root_deleted() {
@@ -208,13 +187,13 @@ bool MaintenanceWidget::fits_at(int width_px, int height_px) const {
 }
 
 void MaintenanceWidget::refresh() {
-    if (granted_w_ <= 0 || granted_h_ <= 0 || !s_tile.is_owner(this))
+    if (granted_w_ <= 0 || granted_h_ <= 0)
         return;
     const MaintenanceTileVerdict v = decide(granted_w_, granted_h_);
-    ui::set_int_if_changed(&s_rung_subject, static_cast<int>(v.rung));
-    ui::set_int_if_changed(&s_show_total_subject, v.show_total ? 1 : 0);
-    ui::set_int_if_changed(&s_ring_d_subject, v.ring_d);
-    ui::set_int_if_changed(&s_tile_rows_subject, v.rows);
+    ui::set_int_if_changed(subj_.rung, static_cast<int>(v.rung));
+    ui::set_int_if_changed(subj_.show_total, v.show_total ? 1 : 0);
+    ui::set_int_if_changed(subj_.ring_d, v.ring_d);
+    ui::set_int_if_changed(subj_.tile_rows, v.rows);
     spdlog::trace("[MaintenanceWidget] {}x{} rung={} total={} ring={}", granted_w_, granted_h_,
                   static_cast<int>(v.rung), v.show_total, v.ring_d);
 }

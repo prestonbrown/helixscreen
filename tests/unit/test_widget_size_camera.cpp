@@ -56,12 +56,15 @@
 #if HELIX_HAS_CAMERA
 
 #include "ui_breakpoint.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/camera_widget_test_access.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_size.h"
@@ -182,7 +185,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // camera_status label binds to it.
     PanelWidgetManager::instance().init_widget_subjects();
 
-    PanelWidgetHarness<CameraWidget> h(test_screen());
+    PanelWidgetHarness<CameraWidget> h(test_screen(), "camera");
 
     lv_obj_t* camera_image = h.child("camera_image");
     lv_obj_t* camera_overlay = h.child("camera_overlay");
@@ -232,7 +235,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // implementation must NOT re-enter the "compact && !was_compact" branch,
     // so the sentinel must survive AND stop_stream_calls must not advance.
     lv_image_set_src(camera_image, "A:assets/images/ams/afc_64.png");
-    h.resize(3, 3, w_normal() - 1, h_tall() - 1); // spans vary, width identical
+    h.resize(6, 6, w_normal() - 1, h_tall() - 1); // spans vary, width identical
     process_lvgl(30);
 
     CHECK(lv_image_get_src(camera_image) != nullptr);                  // NOT re-cleared
@@ -244,7 +247,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // clears what used to be the tall threshold (141px), so reading height
     // at all here would open a stream for a widget that never grew past one
     // column.
-    h.resize(1, 1, 107, 141);
+    h.resize(2, 2, 107, 141);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_overlay)); // still icon-only
@@ -254,7 +257,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // --- XLarge-tier 1x1 (134x169): same shape, taller still — must also
     // stay compact.
-    h.resize(1, 1, 134, 169);
+    h.resize(2, 2, 134, 169);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_overlay));
@@ -267,7 +270,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // compact too — a stream scaled to LV_IMAGE_ALIGN_COVER doesn't need
     // width *content* the way a resolved label would, but the rule tracks
     // width alone regardless of why a widget happens to be tall.
-    h.resize(1, 2, 70, 131);
+    h.resize(2, 4, 70, 131);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_overlay));
@@ -281,7 +284,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // most common panel size in the fleet, so losing this would be the
     // regression that matters most. Leaving compact here must invoke
     // start_stream() exactly once.
-    h.resize(2, 1, 233, 112);
+    h.resize(4, 2, 233, 112);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_status)); // status text shown again
@@ -292,7 +295,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // edge-trigger check in the same direction — width clears the floor at a
     // different value, compact_ was already false, so this must NOT re-fire
     // start_stream().
-    h.resize(2, 1, 309, 106);
+    h.resize(4, 2, 309, 106);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_status));
@@ -301,7 +304,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // --- Back to compact (Large 1x1 again): confirms the transition still
     // fires both directions, not just once at startup.
-    h.resize(1, 1, 107, 141);
+    h.resize(2, 2, 107, 141);
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_overlay));
@@ -309,9 +312,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(CameraWidgetTestAccess::start_stream_calls(h.widget()) == 2);
     CHECK(CameraWidgetTestAccess::stop_stream_calls(h.widget()) == 2);
 
-    // --- Leaving compact: width at/over its floor. Contradicting span: 1x1
-    // (old shipping predicate -> compact stays true).
-    h.resize(1, 1, w_wide(), h_taller());
+    // --- Leaving compact: width at/over its floor, at one whole cell.
+    h.resize(2, 2, w_wide(), h_taller());
     process_lvgl(30);
 
     CHECK_FALSE(lv_obj_is_hidden(camera_status)); // status text shown again
@@ -327,12 +329,111 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // branch, so the manually-set hidden flag must survive AND
     // start_stream_calls must not advance.
     lv_obj_set_hidden(camera_status, true);
-    h.resize(2, 2, w_wide(), h_taller()); // spans vary, width identical
+    h.resize(3, 3, w_wide(), h_taller()); // spans vary, width identical
     process_lvgl(30);
 
     CHECK(lv_obj_is_hidden(camera_status));                             // NOT re-shown
     CHECK(CameraWidgetTestAccess::start_stream_calls(h.widget()) == 3); // NOT re-called
     CHECK(CameraWidgetTestAccess::stop_stream_calls(h.widget()) == 2);
+}
+
+namespace {
+
+constexpr const char* kIconFormStreamUrl = "http://127.0.0.1:9/stream";
+
+/// A printer with one webcam that refuses connections, so a stream the widget
+/// starts is real (CameraView holds it) without any traffic, and a navigation
+/// stack the fullscreen view can push onto.
+class CameraIconFormFixture : public LVGLUITestFixture {
+  public:
+    CameraIconFormFixture() {
+        animations_were_enabled_ = DisplaySettingsManager::instance().get_animations_enabled();
+        DisplaySettingsManager::instance().set_animations_enabled(false);
+        home_ = lv_obj_create(test_screen());
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        panels[static_cast<int>(PanelId::Home)] = home_;
+        NavigationManager::instance().set_panels(panels);
+        get_printer_state().capabilities_state().set_webcam_available(true, kIconFormStreamUrl, "");
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        PanelWidgetManager::instance().init_widget_subjects();
+    }
+    ~CameraIconFormFixture() override {
+        NavigationManagerTestAccess::set_panel_stack(NavigationManager::instance(), {home_});
+        get_printer_state().capabilities_state().set_webcam_available(false);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
+    }
+
+  private:
+    lv_obj_t* home_ = nullptr;
+    bool animations_were_enabled_ = true;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CameraIconFormFixture,
+                 "camera: under one whole cell it is a glyph button with no stream",
+                 "[camera][widget_size]") {
+    PanelWidgetHarness<CameraWidget> h(test_screen(), "camera");
+    lv_obj_t* glyph = h.child("camera_icon_form");
+    lv_obj_t* live = h.child("camera_live");
+    REQUIRE(glyph != nullptr);
+    REQUIRE(live != nullptr);
+
+    // The one-track strip at 800x480, active the way the home panel makes it.
+    h.resize(1, 1, 54, 53);
+    h.widget().on_activate();
+    process_lvgl(30);
+
+    CHECK_FALSE(lv_obj_is_hidden(glyph));
+    CHECK(lv_obj_is_hidden(live));
+    CHECK_FALSE(h.widget().streaming());
+
+    // Half a cell on one axis is still under a cell.
+    for (auto [cols, rows] : {std::pair{1, 2}, std::pair{2, 1}, std::pair{1, 4}}) {
+        h.resize(cols, rows, 108, 108);
+        process_lvgl(10);
+        INFO(cols << "x" << rows << " tracks");
+        CHECK_FALSE(lv_obj_is_hidden(glyph));
+        CHECK_FALSE(h.widget().streaming());
+    }
+
+    // Grown to the default 4x4 tracks, the live view streams.
+    h.resize(4, 4, w_wide(), h_taller());
+    process_lvgl(30);
+    CHECK(lv_obj_is_hidden(glyph));
+    CHECK_FALSE(lv_obj_is_hidden(live));
+    CHECK(h.widget().streaming());
+
+    // Shrunk back, the stream stops.
+    h.resize(1, 1, 54, 53);
+    process_lvgl(30);
+    CHECK_FALSE(lv_obj_is_hidden(glyph));
+    CHECK_FALSE(h.widget().streaming());
+}
+
+TEST_CASE_METHOD(CameraIconFormFixture, "camera: tapping the glyph opens the fullscreen view",
+                 "[camera][widget_size]") {
+    PanelWidgetHarness<CameraWidget> h(test_screen(), "camera");
+    h.resize(1, 1, 40, 37);
+    h.widget().on_activate();
+    process_lvgl(10);
+    REQUIRE_FALSE(h.widget().has_overlay_open());
+
+    lv_obj_t* button = h.child("camera_icon_button");
+    REQUIRE(button != nullptr);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+
+    CHECK(h.widget().has_overlay_open());
+    CHECK(h.widget().streaming());
+
+    // Closing it leaves the glyph streaming nothing.
+    h.widget().close_fullscreen();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(h.widget().has_overlay_open());
+    CHECK_FALSE(h.widget().streaming());
 }
 
 #endif // HELIX_HAS_CAMERA

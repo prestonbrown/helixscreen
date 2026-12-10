@@ -16,14 +16,15 @@
 namespace helix {
 
 void register_bypass_widget() {
-    register_widget_factory("bypass",
-                            [](const std::string&) { return std::make_unique<BypassWidget>(); });
+    register_widget_factory("bypass", [](const std::string& instance_id) {
+        return std::make_unique<BypassWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "bypass_widget_clicked_cb", BypassWidget::clicked_cb);
 }
 
-BypassWidget::BypassWidget()
-    : TiledPanelWidget("bypass", TileSizing::Content{"", "", "Bypass", false}) {}
+BypassWidget::BypassWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Bypass", false}) {}
 
 BypassWidget::~BypassWidget() {
     detach();

@@ -2,6 +2,10 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- This copy's subject prefix: <inst>_tool_target_text is its tool target caption. -->
+    <prop name="inst" type="string" default=""/>
+  </api>
   <view name="panel_widget_preheat"
         extends="lv_obj" height="100%" flex_grow="1" style_pad_all="0" style_pad_left="#space_xxs"
         style_pad_right="#space_xxs" scrollable="false" flex_flow="row" style_flex_main_place="space_between"
@@ -21,7 +25,7 @@
                width="content" height="#button_height" variant="ghost" style_pad_left="#space_sm"
                style_pad_right="#space_sm">
       <bind_flag_if_lt subject="extruder_count" flag="hidden" ref_value="2"/>
-      <text_small name="tool_target_label" bind_text="preheat_tool_target_text"/>
+      <text_small name="tool_target_label" bind_text="${inst}_tool_target_text"/>
       <event_cb trigger="clicked" callback="preheat_tool_target_cb"/>
     </ui_button>
 

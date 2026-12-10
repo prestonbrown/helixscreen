@@ -536,7 +536,6 @@ class SeedPopulateFixture : public HomeLayoutSyncFixture {
         global_config_->set<json>(home_path(), saved_home_);
         mgr.clear_all_panel_configs();
         mgr.clear_panel_config("home");
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         res_.reset();

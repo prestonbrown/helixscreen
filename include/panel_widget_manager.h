@@ -6,6 +6,7 @@
 #include "core/observer_guard.h"
 #include "helix_type_tag.h"
 #include "panel_widget_config.h"
+#include "theme_loader.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -67,12 +68,16 @@ struct CardRect {
     }
 };
 
-/// The card backgrounds behind @p footprints. Merging widgets that touch form
-/// one component (4-way adjacency over tracks); each component's bounding box,
-/// minus the tracks a non-merging widget sits in, is split into maximal
-/// rectangles, none of which ends partway through a merging widget. Pure, so
-/// a full populate and an in-place relayout derive the same cards.
-std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints);
+/// The card backgrounds behind @p footprints. A widget one track tall gets no
+/// card and blocks one like a non-merging widget. Fused (@p style): merging
+/// widgets that touch form one component (4-way adjacency over tracks); each
+/// component's bounding box, minus the tracks a non-merging widget sits in, is
+/// split into maximal rectangles, none of which ends partway through a merging
+/// widget. Separate: every merging widget gets a card of exactly its own
+/// footprint. Pure, so a full populate and an in-place relayout derive the same
+/// cards.
+std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints,
+                                            CardStyle style);
 
 /// Central manager for panel widget lifecycle, shared resources, and config change
 /// notifications. Widgets and panels interact through this singleton rather than

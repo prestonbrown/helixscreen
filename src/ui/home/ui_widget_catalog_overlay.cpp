@@ -624,10 +624,9 @@ void WidgetCatalogOverlay::on_widget_row_clicked(lv_event_t* e) {
     }
     std::string widget_id(def->id);
     if (def->multi_instance) {
-        // Clicking a multi-instance widget always mints a new instance.
         auto& mgr_config = PanelWidgetManager::instance().get_widget_config("home");
-        widget_id = mgr_config.mint_instance_id(def->id);
-        spdlog::info("[WidgetCatalog] Minted multi-instance widget: {}", widget_id);
+        widget_id = mgr_config.next_placeable_id(def->id);
+        spdlog::info("[WidgetCatalog] Placing multi-instance widget: {}", widget_id);
     } else {
         spdlog::info("[WidgetCatalog] Selected widget: {}", widget_id);
     }

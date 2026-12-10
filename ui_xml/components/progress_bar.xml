@@ -1,26 +1,21 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Shared progress bar component with gradient indicator -->
-<!-- Indicator: secondary → tertiary gradient, 15% blend zone at leading edge -->
-<!-- C++ dynamically adjusts gradient stops on draw -->
-<!-- Usage: <progress_bar bind_value="my_subject"/> -->
+<!-- Shared progress bar. The theme's progress_style draws it: the track, the
+     fill, the height (progress_bar_core in src/ui/components/ui_progress_bar.cpp).
+     sheen="true" adds motion while the bar is part-way done: a light band along
+     a sweep fill, a breathing cap on a glow fill. Set it only on bars a user
+     watches for a long time (a print, a download).
+     Usage: <progress_bar bind_value="my_subject"/> -->
 <component>
   <api>
     <prop name="bind_value" type="string" default=""/>
     <prop name="min_value" type="string" default="0"/>
     <prop name="max_value" type="string" default="100"/>
     <prop name="value" type="string" default="0"/>
+    <prop name="sheen" type="bool" default="false"/>
   </api>
-  <view extends="lv_bar"
-        width="100%" height="#progress_bar_height" style_bg_color="#overlay_bg" style_bg_opa="255"
-        style_radius="#border_radius" min_value="$min_value" max_value="$max_value" value="$value"
-        bind_value="$bind_value" style_bg_color-indicator="#secondary" style_bg_grad_color-indicator="#tertiary"
-        style_bg_grad_dir-indicator="hor" style_bg_opa-indicator="255" style_radius-indicator="#border_radius">
-    <!-- The track is close to the card under it in both themes; the hairline
-         keeps the unfilled length visible. -->
-    <style name="styles.contrast_edge"/>
-    <!-- C++ handles gradient stops dynamically on each draw -->
-    <event_cb trigger="draw_main_begin" callback="on_progress_bar_draw"/>
-  </view>
+  <view extends="progress_bar_core"
+        width="100%" min_value="$min_value" max_value="$max_value" value="$value" bind_value="$bind_value"
+        sheen="$sheen"/>
 </component>

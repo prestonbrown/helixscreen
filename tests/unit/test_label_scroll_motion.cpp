@@ -269,37 +269,6 @@ TEST_CASE_METHOD(ScrollMotionFixture, "print status card stops scrolling when an
     CHECK_FALSE(is_animating(label));
 }
 
-// The component the device's XML parse log shows on screen during a print. It
-// carries TWO scrolling labels — the filename and the filament line — so a print
-// with a long filename and a long filament string runs two infinite invalidating
-// animations on one card at once. Both must stop.
-TEST_CASE_METHOD(ScrollMotionFixture, "detailed print card stops both scrolling labels",
-                 "[ui_text][label][scroll][1440]") {
-    REQUIRE(lv_xml_register_component_from_file(
-                "A:ui_xml/components/print_status_detailed_active.xml") == LV_RESULT_OK);
-
-    auto* card = static_cast<lv_obj_t*>(
-        lv_xml_create(test_screen(), "print_status_detailed_active", nullptr));
-    REQUIRE(card != nullptr);
-    lv_obj_update_layout(card);
-
-    lv_obj_t* filename = lv_obj_find_by_name(card, "detailed_filename");
-    lv_obj_t* filament = lv_obj_find_by_name(card, "detailed_filament_text");
-    REQUIRE(filename != nullptr);
-    REQUIRE(filament != nullptr);
-
-    // Premise: both overflow mid-print, so both are animating.
-    REQUIRE(is_animating(filename));
-    REQUIRE(is_animating(filament));
-
-    set_animations(false);
-
-    CHECK(lv_label_get_long_mode(filename) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK(lv_label_get_long_mode(filament) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK_FALSE(is_animating(filename));
-    CHECK_FALSE(is_animating(filament));
-}
-
 // A scrolling mode measures its text unwrapped, so the label is exactly one line
 // tall and the layout around it is built for that. CLIP sets the same
 // LV_TEXT_FLAG_EXPAND and is the only still mode that does; DOTS clears it, so
@@ -528,32 +497,4 @@ TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis is recomputed when the fo
     CHECK(in_large->find(kEllipsis) != std::string::npos);
     CHECK(in_large->size() < in_small->size());
     CHECK(drawn_width(*in_large, large) <= lv_obj_get_content_width(label));
-}
-
-// The shipping card, with the filename the issue was opened on.
-TEST_CASE_METHOD(ScrollMotionFixture, "detailed print card elides the filename's middle when still",
-                 "[ui_text][label][ellipsis][1441]") {
-    REQUIRE(lv_xml_register_component_from_file(
-                "A:ui_xml/components/print_status_detailed_active.xml") == LV_RESULT_OK);
-    set_filename(kDeltaJob);
-    set_animations(false);
-
-    auto* card = static_cast<lv_obj_t*>(
-        lv_xml_create(test_screen(), "print_status_detailed_active", nullptr));
-    REQUIRE(card != nullptr);
-    lv_obj_set_width(card, 200);
-    lv_obj_update_layout(card);
-    lv_obj_t* filename = lv_obj_find_by_name(card, "detailed_filename");
-    REQUIRE(filename != nullptr);
-    REQUIRE(drawn_width(kDeltaJob, lv_obj_get_style_text_font(filename, LV_PART_MAIN)) >
-            lv_obj_get_content_width(filename));
-
-    const auto drawn = rendered_text(filename);
-
-    REQUIRE(drawn.has_value());
-    INFO("drawn: " << *drawn);
-    CHECK(drawn->rfind("Delta", 0) == 0);
-    CHECK(drawn->find(kEllipsis) != std::string::npos);
-    CHECK(drawn->rfind("_49m") == drawn->size() - std::strlen("_49m"));
-    CHECK(std::string(lv_label_get_text(filename)) == kDeltaJob);
 }

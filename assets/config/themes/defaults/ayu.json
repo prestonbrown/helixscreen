@@ -19,13 +19,13 @@
     "focus": "#FFCC66"
   },
   "light": {
-    "screen_bg": "#FAFAFA",
+    "screen_bg": "#F2F2F2",
     "overlay_bg": "#F3F4F5",
     "card_bg": "#FFFFFF",
     "elevated_bg": "#E7E8E9",
     "border": "#D1D2D3",
     "text": "#5C6166",
-    "text_muted": "#787B80",
+    "text_muted": "#73767B",
     "text_subtle": "#8A9199",
     "primary": "#FFAA33",
     "secondary": "#F07171",
@@ -41,5 +41,7 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tinted",
+  "progress_style": "sweep"
 }

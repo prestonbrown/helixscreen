@@ -37,6 +37,7 @@
 #include "ui_icon_codepoints.h"
 #include "ui_leader_line.h"
 #include "ui_lock_screen.h"
+#include "ui_print_render_view.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
 #endif
@@ -343,6 +344,7 @@ void register_custom_widgets() {
     ui::register_helix_sparkline_widget();
     ui::register_unit_art_widget();
     ui::register_humidity_drop_widget();
+    ui::register_print_render_view_widget();
     ui::register_filament_motion_glyph_widget();
     ui::register_plate_glow_widget();
     ui_component_header_bar_init();

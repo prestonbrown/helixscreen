@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!--
+    The caption under a home tile's content: in the text color (the color a
+    button's contrast pass gives an icon tile's caption), centred, in the label face
+    the tile's rung names, hidden where the tile has no room for it. Every home
+    tile that captions its content draws it with this, so the captions of tiles
+    side by side match.
+
+    label_hidden_cond is an expression: home tiles follow show_widget_labels,
+    and a tile elsewhere can follow the breakpoint or nothing. Empty subjects
+    install no binding, so a caller that does not size itself keeps text_tiny.
+  -->
+  <api>
+    <prop name="caption_name" type="string" default="home_tile_caption"/>
+    <prop name="label" type="string" default=""/>
+    <prop name="label_tag" type="string" default=""/>
+    <prop name="label_hidden_cond" type="string" default="show_widget_labels eq 0"/>
+    <prop name="tile_icon_subject" type="string" default=""/>
+    <prop name="tile_label_subject" type="string" default=""/>
+  </api>
+  <view name="$caption_name"
+        extends="text_tiny" text="$label" translation_tag="$label_tag" style_text_color="#text"
+        style_text_align="center" clickable="false" event_bubble="true">
+    <bind_flag_if cond="$label_hidden_cond" flag="hidden"/>
+    <bind_tile_rung ladder="label" subject="$tile_icon_subject"/>
+    <bind_flag_if_eq subject="$tile_label_subject" flag="hidden" ref_value="0"/>
+  </view>
+</component>

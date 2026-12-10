@@ -127,7 +127,7 @@ struct Box {
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: medium-tier budgets land on their rung",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     // Half cells, a whole cell, then 2x1 and 2x2 (two cells plus the gutter).
     const Box boxes[] = {
         {55, 54, SizeRung::Glance}, {114, 54, SizeRung::Strip}, {55, 113, SizeRung::Column},
@@ -142,7 +142,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: medium-tier budgets land on thei
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whatever it was before",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     CHECK(h.unsettled_boxes(box_sweep(55, 55, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(114, 114, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
@@ -150,7 +150,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whate
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows exactly its parts",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(hidden(h.child("speed_flow_flow_part")));
@@ -186,7 +186,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readi
                  "[widget_size][speed_flow]") {
     set_print_active(true);
     set_live(60, 500);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
 
     h.resize(1, 1, 114, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Cell));
@@ -209,7 +209,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readi
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: print_active re-decides the rung",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     // Room for the Full box idle but not printing: the steppers cost width.
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
@@ -227,7 +227,7 @@ TEST_CASE_METHOD(SpeedFlowFixture,
     set_print_active(true);
     set_live(45, 300);
     set_physical_units(true);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
 
     // The measured reading keeps its unit, so it needs more width than the percentage:
     // a half cell keeps the percentage rather than give up its rung.
@@ -257,7 +257,7 @@ TEST_CASE_METHOD(SpeedFlowFixture,
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: the physical-units setting never moves fits_at",
                  "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget(state());
+    SpeedFlowWidget widget("speed_flow", state());
     std::vector<bool> without;
     for (int w = 20; w <= 120; w += 4)
         without.push_back(widget.fits_at(w, 50));
@@ -269,22 +269,27 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: the physical-units setting never
     CHECK(with == without);
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture,
-                 "speed_flow: a transient instance does not publish over the live tile",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: two copies each draw the rung of their own box",
+                 "[widget_size][speed_flow][multi_instance]") {
+    PanelWidgetHarness<SpeedFlowWidget> big(test_screen(), "speed_flow", state());
+    PanelWidgetHarness<SpeedFlowWidget> small(test_screen(), "speed_flow:2", state());
+    big.resize(1, 1, 234, 232);
+    small.resize(1, 1, 55, 54);
 
-    SpeedFlowWidget transient(state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("speed_flow_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("speed_flow_2_rung") == static_cast<int>(SizeRung::Glance));
+    // Each copy's parts follow its own rung: the passed-down inst reaches both parts.
+    CHECK(shown(part(big, "speed", "speed_flow_full")));
+    CHECK(shown(part(big, "flow", "speed_flow_full")));
+    CHECK_FALSE(shown(part(small, "speed", "speed_flow_full")));
+    CHECK(shown(part(small, "speed", "speed_flow_main")));
+    CHECK_FALSE(shown(part(small, "flow", "speed_flow_main")));
 }
 
 TEST_CASE_METHOD(SpeedFlowFixture,
                  "speed_flow: velocity ticks only reformat while a measured reading shows",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 114, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Cell));
     drain(); // the observers' initial notifications
@@ -341,7 +346,7 @@ TEST_CASE_METHOD(
     SpeedFlowActionFixture,
     "speed_flow: speed steppers step 5 percent, flow 1 percent, never against the button",
     "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 232);
     REQUIRE(subject_int("speed_flow_show_steppers") == 1);
 
@@ -387,7 +392,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(SpeedFlowActionFixture, "speed_flow: long-press resets that axis to 100",
                  "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 232);
     set_percentages(130, 80);
 
@@ -401,7 +406,7 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
                  "speed_flow: a long-press while the steppers are hidden sends nothing",
                  "[widget_size][speed_flow][actions]") {
     set_print_active(false);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
     REQUIRE(subject_int("speed_flow_show_steppers") == 0);
@@ -416,7 +421,7 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
 TEST_CASE_METHOD(SpeedFlowActionFixture,
                  "speed_flow: a stepper tap does not open the Tune overlay, a tile tap does",
                  "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 232);
     set_percentages(100, 100);
 
@@ -438,7 +443,7 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE_FALSE(get_print_tune_overlay().is_visible());
 
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 232);
     set_percentages(130, 100);
     helix::ui::set_event_bubble_recursive(h.root());
@@ -481,7 +486,7 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     lv_obj_t* page_container = helix_test::make_long_press_container(test_screen());
     helix_test::ScopedHomePanelPage page(panel, page_container);
 
-    PanelWidgetHarness<SpeedFlowWidget> h(page_container, state());
+    PanelWidgetHarness<SpeedFlowWidget> h(page_container, "speed_flow", state());
     h.resize(1, 1, 234, 232);
     set_percentages(100, 100);
     helix::ui::set_event_bubble_recursive(page_container);
@@ -530,7 +535,7 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber at every rung",
                  "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 113);
     const lv_color_t warning = theme_manager_get_color("warning");
     const lv_color_t normal =
@@ -563,7 +568,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber 
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: fits_at refuses what Glance cannot draw",
                  "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget(state());
+    SpeedFlowWidget widget("speed_flow", state());
     // The measured half-cell budgets at each tier must hold the Glance content.
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
@@ -602,7 +607,7 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: half-cell boxes at large and mic
                  "[widget_size][speed_flow]") {
     {
         helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
+        PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
         h.resize(1, 1, 51, 53);
         CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
         h.resize(1, 1, 108, 53);
@@ -615,19 +620,23 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: half-cell boxes at large and mic
 }
 
 TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: a transient instance leaving hands the tile back",
-                 "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> live(test_screen(), state());
-    live.resize(1, 1, 234, 232);
-    {
-        PanelWidgetHarness<SpeedFlowWidget> transient(test_screen(), state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
+                 "speed_flow: two copies show the same overrides and each acts for its own box",
+                 "[widget_size][speed_flow][actions][multi_instance]") {
+    PanelWidgetHarness<SpeedFlowWidget> full(test_screen(), "speed_flow", state());
+    PanelWidgetHarness<SpeedFlowWidget> cell(test_screen(), "speed_flow:2", state());
+    full.resize(1, 1, 234, 232);
+    cell.resize(1, 1, 114, 113);
+    REQUIRE(subject_int("speed_flow_show_steppers") == 1);
+    REQUIRE(subject_int("speed_flow_2_show_steppers") == 0);
 
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
     set_percentages(120, 100);
     CHECK(subject_text("speed_flow_speed_text") == "120%");
-    tap(part(live, "speed", "speed_flow_plus"));
-    CHECK(last_sent() == "M220 S125");
+    CHECK(subject_text("speed_flow_2_speed_text") == "120%");
+    CHECK(subject_int("speed_flow_2_speed_status") == subject_int("speed_flow_speed_status"));
+
+    // The Cell copy has no steppers, so a long-press on its value resets nothing.
+    lv_obj_send_event(part(cell, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
+    CHECK(last_sent() == "M220 S77");
+    lv_obj_send_event(part(full, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
+    CHECK(last_sent() == "M220 S100");
 }

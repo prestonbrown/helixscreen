@@ -74,7 +74,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: what each size and reading
     const auto* def = find_widget_def("filament_buffer");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<FilamentBufferWidget> h(test_screen());
+    PanelWidgetHarness<FilamentBufferWidget> h(test_screen(), "filament_buffer");
     REQUIRE(h.root() != nullptr);
 
     AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.71f}), 0);
@@ -130,12 +130,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: what each size and reading
     AmsStateTestAccess::clear_buffer_traces(ams);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: two copies each show their own width",
+                 "[filament_buffer][multi_instance]") {
+    PanelWidgetManager::instance().init_widget_subjects();
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    const auto* def = find_widget_def("filament_buffer");
+    REQUIRE(def != nullptr);
+
+    PanelWidgetHarness<FilamentBufferWidget> narrow(test_screen(), "filament_buffer");
+    PanelWidgetHarness<FilamentBufferWidget> wide(test_screen(), "filament_buffer:2");
+    AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.71f}), 0);
+    narrow.resize(def->colspan, def->rowspan, 112, 112);
+    wide.resize(2 * kCell, def->rowspan, 240, 112);
+
+    CHECK(hidden(narrow.child("buffer_trace")));
+    CHECK(hidden(narrow.child("buffer_lean")));
+    CHECK_FALSE(hidden(wide.child("buffer_trace")));
+    CHECK_FALSE(hidden(wide.child("buffer_lean")));
+
+    AmsStateTestAccess::sync_buffer(ams, AmsSystemInfo{}, 0);
+    AmsStateTestAccess::clear_buffer_traces(ams);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: nothing is drawn over or against the slider",
                  "[filament_buffer]") {
     PanelWidgetManager::instance().init_widget_subjects();
     auto& ams = AmsState::instance();
     ams.init_subjects(true);
-    PanelWidgetHarness<FilamentBufferWidget> h(test_screen());
+    PanelWidgetHarness<FilamentBufferWidget> h(test_screen(), "filament_buffer");
     REQUIRE(h.root() != nullptr);
     AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.32f}), 0);
 

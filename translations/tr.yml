@@ -763,6 +763,9 @@ translations:
   "Building preview: %d%%": "Önizleme oluşturuluyor: %d%%"
   "Bundle Uploaded": "Paket yüklendi"
   "Busy": "Meşgul"
+  Button Radius: 'Düğme Köşe Yarıçapı'
+  Button Style: 'Düğme Stili'
+  Button corner roundness: 'Düğme köşelerinin yuvarlaklığı'
   "Button taps and navigation sounds": "Düğme dokunuşları ve gezinme sesleri"
   "Buzz Servo": "Buzz Servo"
   "Buzzing the motor of {}": "{} motoruna titreşim uygulanıyor"
@@ -2192,6 +2195,7 @@ translations:
   "File not found on printer.": "Dosya yazıcıda bulunamadı."
   "File not found: {}": "Dosya bulunamadı: {}"
   "Filename": "Dosya adı"
+  Files: Dosyalar
   "Filter": "Filtre"
   "Filter Fan": "Filtre Fanı"
   "Find the print speeds that shake the printer": "Yazıcıda titreşim oluşturan baskı hızlarını belirle"
@@ -2304,6 +2308,7 @@ translations:
   ? "Game Over!\nScore: {}\nTap to restart"
   : "OYUN BİTTİ!\nPuan: {}\nYeniden başlamak için dokunun"
   "Gantry leveling failed": "Gantry seviyeleme başarısız"
+  Gap between home screen widgets: "Ana ekran widget'ları arasındaki boşluk"
   "Gate": "Geçit"
   "Gates": "Geçitler"
   "Gateway": "Ağ geçidi"
@@ -2321,9 +2326,12 @@ translations:
   "GitHub response too large": "GitHub yanıtı çok büyük"
   "Give a material your slicer sends its own offset": "Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"
   "Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.": "Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."
+  Give each home screen widget its own card: "Her ana ekran widget'ına kendi kartını ver"
+  Glass: 'Cam'
   "Glass Effects": "Cam Efektleri"
   "Global": "Genel"
   "Global Z offset": "Genel Z Ofseti"
+  Glow: 'Parıltı'
   "Good": "İyi"
   "Good Accuracy": "İyi Doğruluk"
   "Good Enough": "Yeterince İyi"
@@ -2560,6 +2568,7 @@ translations:
   "Hours": "Saat"
   "Hours left": "Kalan saat"
   "How Z-axis movement is displayed": "Z ekseni hareketinin gösterim biçimi"
+  How action buttons are drawn: 'Eylem düğmelerinin görünümü'
   "How far and how fast a lane ejects": "Kanalın ne kadar uzağa ve ne hızda filament çıkardığı"
   "How far filament is pushed back into the box on eject": "Çıkarma sırasında filamentin kutuya ne kadar geri itileceği"
   "How far filament is pushed back into the box on eject (mm)": "Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"
@@ -2570,6 +2579,7 @@ translations:
   : "Basmanın uzun basış sayılması için gereken süre (ms). Yanlışlıkla tetikleniyorsa artırın."
   "How many labels to print": "Yazdırılacak etiket sayısı"
   "How much a load pushes through the nozzle": "Yükleme sırasında nozuldan sürülen filament miktarı"
+  How progress bars are drawn: 'İlerleme çubuklarının görünümü'
   "How the Jog tab arranges its buttons": "Hareket sekmesinin düğme yerleşimi"
   ? "How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply."
   : "Yazıcının Klipper yapılandırmasında belirtilen eksen tahrik düzenidir. HelixScreen bu bilgiye göre referanslama yöntemini ve uygulanabilir kayış/hareket araçlarını belirler."
@@ -3675,6 +3685,7 @@ translations:
   "Off:": "Kapalı:"
   "Off: runs with these values without asking": "Kapalı: bu değerlerle onay istemeden çalışır"
   "Offer to save Z-offset changes to the printer config": "Z ofset değişikliklerini yazıcı yapılandırmasına kaydetmeyi öner"
+  Offline: 'Çevrimdışı'
   "Offset": "Ofset"
   "Offset per material": "Malzemeye göre ofset"
   "Offsets Saved": "Ofsetler Kaydedildi"
@@ -3716,6 +3727,7 @@ translations:
   "Open the door or lid to let it cool, check the exhaust fan, then resume.": "Soğutmak için kapağı açın, egzoz fanını kontrol edin ve ardından baskıya devam edin."
   "Open the extruder as your manual shows.": "Ekstrüderi kullanım kılavuzunda gösterildiği şekilde açın."
   "Open the slot editor when you load a new spool": "Yeni makara yüklerken yuva düzenleyicisini aç"
+  Open your print files: Baskı dosyalarınızı açın
   "OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here": "OpenAMS bu makarayı Spoolman içinde tutar; burada yalnızca malzeme, renk, marka ve ağırlık alınır"
   "OpenAMS manages this spool's link": "Bu makaranın bağlantısını OpenAMS yönetir"
   "This filament system has no tip forming to tune": "Bu filament sisteminde ayarlanabilir uç şekillendirme yok"
@@ -3741,6 +3753,7 @@ translations:
   "Other": "Diğer"
   "Other…": "Diğer…"
   "Outcome": "Sonuç"
+  Outline: 'Çerçeve'
   "Output Device": "Çıkış Aygıtı"
   "Output Mode": "Çıkış Modu"
   "Output Pin": "Çıkış Pini"
@@ -4083,6 +4096,7 @@ translations:
   "Printer Setup: Review": "Yazıcı Kurulumu: Gözden Geçir"
   "Printer Setup: Touch Calibration": "Yazıcı Kurulumu: Dokunmatik Kalibrasyonu"
   "Printer Shutdown": "Yazıcı Kapatıldı"
+  Printer State: 'Yazıcı Durumu'
   "Printer Type": "Yazıcı Türü"
   "Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})": "Yazıcı işi kabul etti ancak yazdırmıyor — kapağı, kâğıdı ve etiket türünü kontrol edin (firmware durumu=0x{:02X} hata=0x{:02X})"
   "Printer command '{}' failed: {}": "Yazıcı komutu '{}' başarısız: {}"
@@ -4123,6 +4137,7 @@ translations:
   "Printing now": "Şimdi yazdırılıyor"
   "Printing test label...": "Test etiketi yazdırılıyor..."
   "Printing with the wrong material can cause clogs, poor adhesion, or failed prints.": "Yanlış malzemeyle baskı almak tıkanmaya, zayıf tabla tutunmasına veya baskının başarısız olmasına neden olabilir."
+  Printing, paused, idle or offline at a glance: 'Yazdırıyor, duraklatıldı, boşta veya çevrimdışı tek bakışta'
   "Printing: start after this job": "Baskı: bu işten sonra başlat"
   "Prints": "Baskılar"
   "Prints Trend": "Baskı Eğilimi"
@@ -4166,6 +4181,7 @@ translations:
   "Profile renamed": "Profil yeniden adlandırıldı"
   "Profiles": "Profiller"
   "Progress": "İlerleme"
+  Progress Style: 'İlerleme stili'
   "Progress, file, and time remaining": "İlerleme, dosya ve kalan süre"
   "Prompt before running this macro": "Bu makroyu çalıştırmadan önce sor"
   "Provide a boolean {}": "Bir mantıksal değer girin: {}"
@@ -4467,6 +4483,7 @@ translations:
   "Restart to apply": "Uygulamak için yeniden başlat"
   "Restart, seat the toolhead again and check that the hotend is fully inserted.": "Yeniden başlatın, baskı kafasını tekrar yerine oturtun ve sıcak ucun tamamen takıldığını kontrol edin."
   "Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide": "Yazıcıyı yeniden başlatın. SSH hâlâ bağlantıyı reddediyorsa Snapmaker U1 kurulum kılavuzuna bakın"
+  Restarting: 'Yeniden başlatılıyor'
   "Restarting HelixScreen...": "HelixScreen yeniden başlatılıyor..."
   "Restarting Klipper to drop the results...": "Sonuçları temizlemek için Klipper yeniden başlatılıyor..."
   "Restarting Klipper...": "Klipper yeniden başlatılıyor..."
@@ -4537,6 +4554,7 @@ translations:
   "Right": "Sağ"
   "Right belt": "Sağ kayış"
   "Role:": "Rol:"
+  Roomy: Geniş
   "Rotate": "Döndür"
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
@@ -4818,6 +4836,7 @@ translations:
   "Sensors": "Sensörler"
   "Sensors that detect filament running out or jamming. Set what each one does in the sensor settings.": "Filamentin bitmesini veya sıkışmasını algılayan sensörler. Her birinin davranışını sensör ayarlarından belirleyin."
   "Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings.": "Filament beslenirken çapını ölçen sensörler. Bunları sensör ayarlarından yapılandırın."
+  Separate Cards: Ayrı Kartlar
   "Separate on/off macros. HelixScreen tracks the state.": "Açma ve kapatma için ayrı makrolar. HelixScreen durumu takip eder."
   "Server Setup": "Sunucu kurulumu"
   "Server-side edits": "Sunucu tarafındaki düzenlemeler"
@@ -4974,6 +4993,7 @@ translations:
   "Soft": "Yumuşak"
   "Soft filament is never unloaded": "Yumuşak filament hiçbir zaman geri boşaltılmaz"
   "Software Updates": "Yazılım Güncellemeleri"
+  Solid: 'Dolgulu'
   "Some filaments don't match the slicer's intent.": "Bazı filamentler dilimleyicide belirlenen malzemelerle eşleşmiyor."
   "Some mapped slots are short on filament:": "Eşleştirilmiş bazı yuvalardaki filament miktarı yetersiz:"
   "Some settings will take effect after restart.": "Bazı ayarlar yeniden başlatmadan sonra geçerli olacak."
@@ -4985,6 +5005,7 @@ translations:
   "Sounds": "Sesler"
   "Source": "Kaynak"
   "Space Debris mod by Markus 'Captain' Kaarlonen": "Space Debris mod by Markus 'Captain' Kaarlonen"
+  Spacious: Ferah
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"
   "Spaghetti detected (%d%%)": "Spagetti hatası algılandı (%d%%)"
@@ -5084,6 +5105,7 @@ translations:
   "Start the calibration again": "Kalibrasyonu yeniden başlat"
   "Start the calibration again from the screen.": "Kalibrasyonu ekrandan yeniden başlatın."
   "Started": "Başladı"
+  Starting: 'Başlatılıyor'
   "Starting Print...": "Baskı başlatılıyor..."
   "Starting download...": "İndirme başlatılıyor..."
   "Starting nozzle clean...": "Nozul temizliği başlatılıyor..."
@@ -6013,6 +6035,7 @@ translations:
   "Timeout": "Zaman aşımı"
   "Times": "Süreler"
   "Timezone": "Saat dilimi"
+  Tinted: 'Renkli'
   "Tip Forming": "Filament ucu şekillendirme"
   "Tip Forming Failed": "Filament Ucu Şekillendirme Başarısız"
   "Tip forming": "Uç şekillendirme"
@@ -6484,6 +6507,7 @@ translations:
   "WiFi unavailable. Cannot scan for networks.": "Wi-Fi kullanılamıyor. Ağlar taranamıyor."
   "WiFi was configured but hardware is not available. Check system configuration.": "Wi-Fi yapılandırılmış ancak donanım bulunamıyor. Sistem yapılandırmasını kontrol edin."
   "Widget Labels": "Bileşen Etiketleri"
+  Widget Spacing: Widget Aralığı
   "Widget removed": "Bileşen kaldırıldı"
   "Width": "Genişlik"
   "Width Sensor": "Çap Sensörü"
@@ -7079,6 +7103,7 @@ translations:
   "First-Layer Coach": "İlk Katman Rehberi"
   "First-layer coach": "İlk katman rehberi"
   "Flashforge VDS": "Flashforge VDS"
+  Flat: 'Düz'
   "Flat, lines fused, smooth": "Düz, çizgiler birleşmiş, pürüzsüz"
   "Held at {}": "{} değerinde tutuluyor"
   "Holding {}: the rest print at this height": "{} korunuyor: kalan şeritler bu yükseklikte basılır"
@@ -7119,6 +7144,7 @@ translations:
   "This printer keeps the Z offset on its own: nothing to save.": "Bu yazıcı Z ofsetini otomatik olarak saklar. Kaydetmeniz gerekmez."
   "This printer's Z limits leave no room for the test strips.": "Yazıcının Z sınırları test şeritleri için yeterli hareket alanı bırakmıyor."
   "This strip did not print.": "Bu şerit basılmadı."
+  Tonal: 'Tonal'
   "Too high": "Çok yüksek"
   "Too high: lines not sticking": "Çok yüksek: çizgiler yapışmıyor"
   "Too low": "Çok alçak"

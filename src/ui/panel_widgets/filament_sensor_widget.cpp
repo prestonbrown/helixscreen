@@ -39,8 +39,9 @@ void register_filament_sensor_widget() {
     FilamentSensorWidget::init_static_subjects();
     register_widget_subjects("filament", FilamentSensorWidget::init_static_subjects);
 
-    register_widget_factory(
-        "filament", [](const std::string&) { return std::make_unique<FilamentSensorWidget>(); });
+    register_widget_factory("filament", [](const std::string& instance_id) {
+        return std::make_unique<FilamentSensorWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "filament_widget_clicked_cb",
                              FilamentSensorWidget::clicked_cb);
@@ -60,25 +61,10 @@ static_assert(static_cast<int>(helix::ui::FilamentTileSource::Auto) == 0 &&
 
 void FilamentSensorWidget::init_static_subjects() {
     s_static_subjects.ensure_init([] {
-        // -1 = no sensor, matching FilamentSensorManager's encoding, so the tile
-        // reads "hidden" until the first real value arrives rather than "empty".
-        tile_state_subject_.init_int(-1);
         source_subject_.init_int(static_cast<int>(ui::FilamentTileSource::Auto));
 
-        // Global scope (not the "panel_widget_filament" component scope): the
-        // mirror is also read as a `subject`-type prop by the nested
-        // <filament_sensor_indicator> component, which resolves that prop via
-        // lv_xml_get_subject() against its OWN scope, falling back only to
-        // "globals" - never to the parent component's private scope. A
-        // component-scoped registration here left that lookup unresolved (8x "No
-        // subject was found" warnings) despite the same-component label bindings
-        // resolving it fine, since those short-circuit against the local scope
-        // before ever needing the fallback. lv_xml_register_subject(nullptr, ...)
-        // routes to "globals" (lib/helix-xml/src/xml/lv_xml.c#register_subject_impl).
-        s_static_subjects.publish("filament_tile_state", &tile_state_subject_);
-
-        // Same reasoning, same fallback trap: the check icons that bind this live in
-        // filament_source_row, a different component from filament_source_picker, and
+        // Global scope: the check icons that bind this live in filament_source_row,
+        // a different component from filament_source_picker, and
         // lv_xml_get_subject() only falls back from a component scope to "globals" -
         // never into another component's private scope
         // (lib/helix-xml/src/xml/lv_xml.c#lv_xml_find_subject). Register globally or
@@ -87,8 +73,15 @@ void FilamentSensorWidget::init_static_subjects() {
     });
 }
 
-FilamentSensorWidget::FilamentSensorWidget()
-    : TiledPanelWidget("filament", TileSizing::Content{"", "", "Loaded", false}) {}
+FilamentSensorWidget::FilamentSensorWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Loaded", false}) {
+    // -1 = no sensor, matching FilamentSensorManager's encoding, so the tile
+    // reads "hidden" until the first real value arrives rather than "empty".
+    // Published globally, before the manager parses the component: the nested
+    // <filament_sensor_indicator> resolves its `subject` prop against its own
+    // scope, falling back only to "globals".
+    tile_state_subject_ = instance_subjects().add_int("tile_state", -1);
+}
 
 FilamentSensorWidget::~FilamentSensorWidget() {
     detach();
@@ -180,7 +173,7 @@ void FilamentSensorWidget::clicked_cb(lv_event_t* e) {
 }
 
 void FilamentSensorWidget::handle_click() {
-    const int sensor_state = lv_subject_get_int(&tile_state_subject_);
+    const int sensor_state = lv_subject_get_int(tile_state_subject_);
     // Lifecycle, not the raw wire enum (check_source_rules raw-print-state). The tap
     // policy only asks whether a print is running right now; Paused keeps the
     // full modal on purpose (Load/Unload are safe then), so this is exactly
@@ -387,8 +380,7 @@ void FilamentSensorWidget::rebind_source() {
     source_observer_ = helix::ui::observe<int>(
         src, this,
         [](FilamentSensorWidget* self, int value) {
-            (void)self;
-            lv_subject_set_int(&tile_state_subject_, value);
+            lv_subject_set_int(self->tile_state_subject_, value);
         },
         FilamentSensorManager::instance().subjects_lifetime());
 }

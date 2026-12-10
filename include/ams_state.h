@@ -16,6 +16,7 @@
 #include "core/timer_guard.h"
 #include "filament_consumption_tracker.h"
 #include "filament_mapper.h"
+#include "filament_sensor_types.h"
 #include "filament_slot_override_store.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_error.h"
@@ -1508,17 +1509,37 @@ class AmsState {
      */
     [[nodiscard]] ClogMeterSubjects clog_meter_subjects();
 
+    /// What the clog meter's reading is computed from, kept from the last sync
+    /// so a configured meter can compute its own reading between syncs.
+    struct ClogInputs {
+        AmsSystemInfo::ClogSources sources;
+        FlowguardInfo flowguard;
+        EncoderClogInfo encoder;
+        /// The first unit's buffer health whose fault detection is on.
+        std::optional<BufferHealth> fault_buffer;
+        AmsType type = AmsType::NONE;
+        int clog_detection = 0;
+        int encoder_flow_rate = -1;
+        std::optional<ClogMotionSensor> motion;
+        bool print_running = false;
+    };
     /**
-     * @brief Set source override for the clog meter
-     * @param source 0=auto (priority logic), 1=encoder, 2=flowguard, 3=afc
+     * @brief Publish the reading a configured clog meter shows onto @p out
+     *
+     * The clog_meter_* subjects carry the unconfigured reading (automatic
+     * source, the source's own danger threshold). A meter with its own config
+     * publishes its reading onto its own subjects, from the inputs of the last
+     * sync, whenever get_clog_meter_revision_subject() moves.
+     *
+     * @param source 0=auto (priority logic), 1=encoder, 2=flowguard, 3=buffer fault
+     * @param danger_threshold 0=the source's own, 50-90=where the danger zone starts
      */
-    void set_source_override(int source);
+    void publish_clog_meter(const ClogMeterSubjects& out, int source, int danger_threshold);
 
-    /**
-     * @brief Set danger threshold override for clog meter
-     * @param pct 0=use computed default, 50-90=override danger zone percentage
-     */
-    void set_danger_threshold_override(int pct);
+    /// Moves on every clog meter sync; observe with get_subjects_lifetime().
+    lv_subject_t* get_clog_meter_revision_subject() {
+        return &clog_meter_revision_;
+    }
 
     /**
      * @brief Re-sync the clog meter whenever a filament motion sensor changes
@@ -2943,9 +2964,7 @@ class AmsState {
     helix::Subject modal_target_temp_{};  ///< Modal's target temp in °C (raw int subject)
     helix::Subject modal_duration_min_{}; ///< Modal's duration in minutes (raw int subject)
 
-    // Clog detection config overrides (set by ClogDetectionConfigModal)
-    int source_override_ = 0;           // 0=auto, 1=encoder, 2=flowguard, 3=afc
-    int danger_threshold_override_ = 0; // 0=use computed default
+    ClogInputs clog_inputs_;
 
     // Clog detection meter subjects
     /// Buffer reading traces, keyed by unit position, -1 for the system-level reading.
@@ -2995,6 +3014,7 @@ class AmsState {
     helix::Subject clog_meter_note_kind_{}; // helix::ui::ClogNote; 0 hides the note line
     helix::Subject clog_meter_note_text_{};
     char clog_meter_note_text_buf_[96]{}; // a firmware-supplied trip reason, or a translated phrase
+    helix::Subject clog_meter_revision_{}; // bumped by every clog meter sync
 
     // Currently Loaded display subjects (reactive binding for "Currently Loaded" card)
     helix::Subject current_material_text_{};

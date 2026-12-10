@@ -15,8 +15,6 @@
 #include "core/temp_unit_subject.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "helix/xml/indexed_subject_pool.h"
-#include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "nozzle_layout.h"
 #include "observe_language.h"
@@ -29,7 +27,6 @@
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -41,61 +38,8 @@
 
 namespace {
 
-// The published layout verdict, read by bind_flag_if / bind_style_if in
-// nozzle_temp_row.xml, nozzle_temp_bed_row.xml and panel_widget_nozzle_temps.xml.
-// Module-level (not members): the verdict belongs to the widget KIND, rows
-// read the CURRENT values the moment they are created, and registration rides
-// SubjectInitializer's panel-subject phase so the subjects exist before any
-// XML that binds them is parsed. Values mirror decide_nozzle_layout()'s
-// output: label_mode is NozzleLabelMode's int (0=none 1=number 2=short
-// 3=long), columns is 1 or 2, compact is 0 or 1.
-HELIX_PSRAM_BSS helix::Subject s_label_mode_subject{};
-HELIX_PSRAM_BSS helix::Subject s_columns_subject{};
-HELIX_PSRAM_BSS helix::Subject s_compact_font_subject{};
-helix::WidgetSubjects s_subjects{"NozzleTempsWidgetSubjects"};
-
-// The value each row shows, published for the row XML to bind: its current
-// and target halves as text, and the heat state that colors the current one
-// (HeatState's own value: 0 off, 1 heating, 2 at temperature, 3 cooling).
-// The bed row reads nozzle_bed_*; extruder row i reads the i-th slot of each
-// pool, nozzle_row_<i>_temp_text and so on. Registered here, with the layout
-// subjects, so they exist before any row that binds them is parsed.
+// The bytes a row's value text holds: a formatted reading, "off" translated.
 constexpr size_t kRowTextBytes = 32;
-HELIX_PSRAM_BSS helix::Subject s_bed_temp_text_subject{};
-HELIX_PSRAM_BSS char s_bed_temp_text_buf[kRowTextBytes];
-HELIX_PSRAM_BSS helix::Subject s_bed_target_text_subject{};
-HELIX_PSRAM_BSS char s_bed_target_text_buf[kRowTextBytes];
-HELIX_PSRAM_BSS helix::Subject s_bed_heat_subject{};
-helix::xml::IndexedSubjectPool s_row_temp_text{
-    "nozzle_row", helix::xml::IndexedSubjectPool::Type::String, kRowTextBytes, "_temp_text"};
-helix::xml::IndexedSubjectPool s_row_target_text{
-    "nozzle_row", helix::xml::IndexedSubjectPool::Type::String, kRowTextBytes, "_target_text"};
-helix::xml::IndexedSubjectPool s_row_heat{"nozzle_row", helix::xml::IndexedSubjectPool::Type::Int,
-                                          0, "_heat"};
-
-void nozzle_temps_widget_init_subjects() {
-    s_subjects.ensure_init(
-        [] {
-            s_label_mode_subject.init_int(
-                static_cast<int>(helix::NozzleLabelMode::Long)); // the degenerate default
-            s_subjects.publish("nozzle_row_label_mode", &s_label_mode_subject);
-            s_columns_subject.init_int(1);
-            s_subjects.publish("nozzle_row_columns", &s_columns_subject);
-            s_compact_font_subject.init_int(0);
-            s_subjects.publish("nozzle_row_compact", &s_compact_font_subject);
-            s_bed_temp_text_subject.init_string(s_bed_temp_text_buf, "");
-            s_subjects.publish("nozzle_bed_temp_text", &s_bed_temp_text_subject);
-            s_bed_target_text_subject.init_string(s_bed_target_text_buf, "");
-            s_subjects.publish("nozzle_bed_target_text", &s_bed_target_text_subject);
-            s_bed_heat_subject.init_int(static_cast<int>(helix::ui::temperature::HeatState::Off));
-            s_subjects.publish("nozzle_bed_heat", &s_bed_heat_subject);
-        },
-        [] {
-            s_row_temp_text.reclaim();
-            s_row_target_text.reclaim();
-            s_row_heat.reclaim();
-        });
-}
 
 /// The two strings a row's value shows: the current temperature and, when a
 /// target is set, the target half; "off" otherwise. Composed once, shared by
@@ -131,11 +75,10 @@ int reading_or_zero(lv_subject_t* subject) {
 namespace helix {
 
 void register_nozzle_temps_widget() {
-    register_widget_factory("nozzle_temps", [](const std::string&) {
+    register_widget_factory("nozzle_temps", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<NozzleTempsWidget>(ps);
+        return std::make_unique<NozzleTempsWidget>(instance_id, ps);
     });
-    register_widget_subjects("nozzle_temps", nozzle_temps_widget_init_subjects);
     lv_xml_register_event_cb(nullptr, "nozzle_temps_row_clicked_cb",
                              NozzleTempsWidget::extruder_row_clicked_cb);
     lv_xml_register_event_cb(nullptr, "nozzle_temps_bed_clicked_cb",
@@ -156,7 +99,22 @@ std::vector<std::string> helix::distinct_extruder_names(const std::vector<ToolIn
 
 using namespace helix;
 
-NozzleTempsWidget::NozzleTempsWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+NozzleTempsWidget::NozzleTempsWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    // The layout verdict on_size_changed() publishes (decide_nozzle_layout()'s
+    // output: label_mode is NozzleLabelMode's int, 0=none 1=number 2=short
+    // 3=long; columns is 1 or 2; compact is 0 or 1) and the bed's value. Rows
+    // read the current values the moment they are created. The single-column
+    // long-label default is the degenerate verdict.
+    auto& subj = instance_subjects();
+    subj_.label_mode = subj.add_int("row_label_mode", static_cast<int>(NozzleLabelMode::Long));
+    subj_.columns = subj.add_int("row_columns", 1);
+    subj_.compact = subj.add_int("row_compact", 0);
+    subj_.bed_temp_text = subj.add_string("bed_temp_text", kRowTextBytes, "");
+    subj_.bed_target_text = subj.add_string("bed_target_text", kRowTextBytes, "");
+    subj_.bed_heat =
+        subj.add_int("bed_heat", static_cast<int>(helix::ui::temperature::HeatState::Off));
+}
 
 NozzleTempsWidget::~NozzleTempsWidget() {
     detach();
@@ -234,7 +192,7 @@ void NozzleTempsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void NozzleTempsWidget::reformat_values() {
-    if (!widget_obj_ || !s_subjects.initialized())
+    if (!widget_obj_)
         return;
     for (size_t i = 0; i < extruder_rows_.size(); ++i)
         publish_row(extruder_rows_[i], i);
@@ -243,25 +201,35 @@ void NozzleTempsWidget::reformat_values() {
 }
 
 void NozzleTempsWidget::publish_row(const ExtruderRow& row, size_t index) {
-    // The pools are reclaimed when the widget's subjects are torn down, which
-    // can precede the rebuild that drops the rows still listed.
-    if (index >= s_row_temp_text.size())
+    if (index >= row_subj_.size())
         return;
+    const RowSubjects& subj = row_subj_[index];
     const auto [current, target] = value_halves(row.cached_temp, row.cached_target);
-    // A pool subject keeps no previous value, so an unchanged text is filtered
-    // here; its bound label would otherwise be rewritten on every reading.
-    helix::ui::copy_string_if_changed(s_row_temp_text.at(index), current.c_str());
-    helix::ui::copy_string_if_changed(s_row_target_text.at(index), target.c_str());
-    s_row_heat.set_int(index, heat_state_of(row.cached_temp, row.cached_target));
+    helix::ui::copy_string_if_changed(subj.temp_text, current.c_str());
+    helix::ui::copy_string_if_changed(subj.target_text, target.c_str());
+    helix::ui::set_int_if_changed(subj.heat, heat_state_of(row.cached_temp, row.cached_target));
 }
 
 void NozzleTempsWidget::publish_bed(int temp_deci, int target_deci) {
-    if (!s_subjects.initialized())
-        return;
     const auto [current, target] = value_halves(temp_deci, target_deci);
-    helix::ui::copy_string_if_changed(&s_bed_temp_text_subject, current.c_str());
-    helix::ui::copy_string_if_changed(&s_bed_target_text_subject, target.c_str());
-    helix::ui::set_int_if_changed(&s_bed_heat_subject, heat_state_of(temp_deci, target_deci));
+    helix::ui::copy_string_if_changed(subj_.bed_temp_text, current.c_str());
+    helix::ui::copy_string_if_changed(subj_.bed_target_text, target.c_str());
+    helix::ui::set_int_if_changed(subj_.bed_heat, heat_state_of(temp_deci, target_deci));
+}
+
+void NozzleTempsWidget::ensure_row_subjects(size_t count) {
+    // Grown, never shrunk: a row index keeps its names for this copy's life,
+    // so a rebuild with fewer rows leaves the spare subjects unbound.
+    auto& subj = instance_subjects();
+    while (row_subj_.size() < count) {
+        const std::string stem = "row_" + std::to_string(row_subj_.size());
+        RowSubjects row;
+        row.temp_text = subj.add_string((stem + "_temp_text").c_str(), kRowTextBytes, "");
+        row.target_text = subj.add_string((stem + "_target_text").c_str(), kRowTextBytes, "");
+        row.heat = subj.add_int((stem + "_heat").c_str(),
+                                static_cast<int>(helix::ui::temperature::HeatState::Off));
+        row_subj_.push_back(row);
+    }
 }
 
 void NozzleTempsWidget::observe_reading(lv_subject_t* subject, lv_observer_cb_t cb, lv_obj_t* row) {
@@ -443,15 +411,6 @@ void NozzleTempsWidget::rebuild_rows() {
         return;
     }
 
-    // The rows bind subjects that exist only while the widget's own are up. A
-    // rebuild that lands between their teardown and the next init, as after a
-    // printer switch, would refill the row pools with no teardown left to
-    // reclaim them.
-    if (!s_subjects.initialized()) {
-        rebuilding_ = false;
-        return;
-    }
-
     auto& temps = printer_state_.temperature_state();
 
     // One row per PHYSICAL extruder. Multiplexing backends (AFC BoxTurtle, Happy
@@ -465,9 +424,7 @@ void NozzleTempsWidget::rebuild_rows() {
     // A binding to a name that does not resolve while its row is parsed is
     // dropped, so every subject a row binds exists, and already holds the
     // row's value, before the row does.
-    s_row_temp_text.ensure_size(extruder_names.size());
-    s_row_target_text.ensure_size(extruder_names.size());
-    s_row_heat.ensure_size(extruder_names.size());
+    ensure_row_subjects(extruder_names.size());
     extruder_rows_.reserve(extruder_names.size());
 
     for (const auto& extruder_name : extruder_names) {
@@ -521,9 +478,9 @@ void NozzleTempsWidget::on_size_changed(int colspan, int rowspan, int width_px, 
     // default decide_nozzle_layout() returns, rather than dividing by an
     // unknown width.
     if (width_px <= 0 || avail_px <= 0) {
-        lv_subject_set_int(&s_label_mode_subject, static_cast<int>(NozzleLabelMode::Long));
-        lv_subject_set_int(&s_columns_subject, 1);
-        lv_subject_set_int(&s_compact_font_subject, 0);
+        lv_subject_set_int(subj_.label_mode, static_cast<int>(NozzleLabelMode::Long));
+        lv_subject_set_int(subj_.columns, 1);
+        lv_subject_set_int(subj_.compact, 0);
         spdlog::debug("[NozzleTempsWidget] on_size_changed {}x{} avail={} (pre-layout fallback)",
                       colspan, rowspan, avail_px);
         return;
@@ -642,9 +599,9 @@ void NozzleTempsWidget::on_size_changed(int colspan, int rowspan, int width_px, 
     // appearance (which labels are hidden, the row widths, the container flow,
     // the compact font) off them. Rows created later read the current values
     // at creation, so a late rebuild can never disagree with its siblings.
-    lv_subject_set_int(&s_label_mode_subject, static_cast<int>(decision.label_mode));
-    lv_subject_set_int(&s_columns_subject, decision.columns);
-    lv_subject_set_int(&s_compact_font_subject, decision.use_compact_font ? 1 : 0);
+    lv_subject_set_int(subj_.label_mode, static_cast<int>(decision.label_mode));
+    lv_subject_set_int(subj_.columns, decision.columns);
+    lv_subject_set_int(subj_.compact, decision.use_compact_font ? 1 : 0);
 
     spdlog::debug("[NozzleTempsWidget] on_size_changed {}x{} avail={}x{} cols={} mode={} "
                   "compact={} widths n[l{}] s[{}#{}i{}] c[l{} s{} #{} i{}] stack b{} rn{} rc{}",
@@ -704,10 +661,12 @@ void NozzleTempsWidget::create_extruder_row(lv_obj_t* container, ExtruderRow& ro
     // subjects, so the row reads the CURRENT verdict the moment it is
     // created — a late rebuild cannot disagree with its siblings.
     const std::string index_text = std::to_string(index);
-    const char* attrs[] = {
-        "tool_name",   row.long_name.c_str(),   "tool_short", row.short_name.c_str(),
-        "tool_number", row.number_name.c_str(), "index",      index_text.c_str(),
-        nullptr};
+    const char* attrs[] = {"tool_name",   row.long_name.c_str(),
+                           "tool_short",  row.short_name.c_str(),
+                           "tool_number", row.number_name.c_str(),
+                           "index",       index_text.c_str(),
+                           "inst",        instance_subjects().prefix().c_str(),
+                           nullptr};
     lv_obj_t* row_obj = static_cast<lv_obj_t*>(lv_xml_create(container, "nozzle_temp_row", attrs));
     if (!row_obj) {
         spdlog::error("[NozzleTempsWidget] lv_xml_create('nozzle_temp_row') returned NULL for '{}'",
@@ -755,8 +714,9 @@ void NozzleTempsWidget::handle_extruder_row_clicked(int index) {
 
 void NozzleTempsWidget::create_bed_row(lv_obj_t* container) {
     // Create bed row from XML template — divider, layout, colors are all declarative
+    const char* attrs[] = {"inst", instance_subjects().prefix().c_str(), nullptr};
     lv_obj_t* row_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(container, "nozzle_temp_bed_row", nullptr));
+        static_cast<lv_obj_t*>(lv_xml_create(container, "nozzle_temp_bed_row", attrs));
     if (!row_obj) {
         spdlog::error("[NozzleTempsWidget] lv_xml_create('nozzle_temp_bed_row') returned NULL");
         return;

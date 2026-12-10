@@ -457,8 +457,8 @@ TEST_CASE("TempGraphWidget: generation counter increments on config save path",
     // generation_ starts at 0 and is bumped on attach() and on config save.
     // We test that two widgets created independently get independent state.
 
-    TempGraphWidget w1("test_gen_1");
-    TempGraphWidget w2("test_gen_2");
+    TempGraphWidget w1("temp_graph");
+    TempGraphWidget w2("temp_graph:2");
 
     nlohmann::json cfg = {{"sensors",
                            {

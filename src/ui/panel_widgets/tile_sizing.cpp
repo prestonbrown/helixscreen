@@ -86,7 +86,21 @@ void TileSizing::rebuild_attrs() {
     attrs_.push_back(nullptr);
 }
 
+void TileSizing::follow_icon_min_height() {
+    if (follows_icon_min_h_) {
+        return;
+    }
+    follows_icon_min_h_ = true;
+    const std::string name = instance_id_ + "_tile_icon_min_h";
+    UI_MANAGED_SUBJECT_INT(icon_min_h_subject_, 0, name.c_str(), subjects_);
+    add_subject_attr("tile_icon_min_h_subject", name);
+    icon_min_h_observer_ = ui::observe<int>(
+        &icon_min_h_subject_, this, [](TileSizing* self, int /*min_h*/) { self->remeasure(); },
+        subjects_.get_subjects_lifetime());
+}
+
 TileSizing::~TileSizing() {
+    icon_min_h_observer_.reset();
     set_content_root(nullptr);
     // Withdraws each name from the XML scope before the subjects are freed, so
     // a later parse cannot bind to storage that is gone.
@@ -182,6 +196,10 @@ TileVerdict TileSizing::decide(int width_px, int height_px) const {
     TileVerdict verdict =
         decide_tile_layout(avail_w, avail_h, gap, rungs, content_.has_value, label_drawn(),
                            authored_rung(), row_inset, content_.label_is_identity);
+    if (follows_icon_min_h_) {
+        verdict = yield_label_to_icon(verdict, rungs[verdict.icon_rung].icon_h,
+                                      lv_subject_get_int(&icon_min_h_subject_), avail_h);
+    }
 
     // At micro and tiny a whole cell is barely wider than the glyph itself, so
     // a tile of one cell or less keeps the authored rung those screens were

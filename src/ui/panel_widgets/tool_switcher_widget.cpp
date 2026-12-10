@@ -17,13 +17,13 @@
 #include "core/temp_unit_subject.h"
 #include "helix/ui/text_metrics.h"
 #include "helix/xml/indexed_subject_pool.h"
-#include "helix_psram_attr.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
+#include "src/ui/panel_widgets/tool_switcher_model.h"
 #include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "tool_change_request.h"
@@ -31,7 +31,6 @@
 #include "tool_picker.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -41,165 +40,6 @@
 #include <utility>
 
 namespace {
-
-using helix::xml::IndexedSubjectPool;
-
-// The published verdict and per-head data, read by panel_widget_tool_switcher.xml
-// and the picker. Module-level, not members: they belong to the widget KIND,
-// rows read the CURRENT values the moment a <repeat> creates them, and
-// registration rides SubjectInitializer's panel-subject phase so they exist
-// before any XML that binds them is parsed. Mode and label form are the
-// ToolSwitcherMode and ToolLabelForm enum values.
-HELIX_PSRAM_BSS helix::Subject s_mode_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cols_subject{};
-HELIX_PSRAM_BSS helix::Subject s_rows_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cell_w_subject{};
-HELIX_PSRAM_BSS helix::Subject s_cell_h_subject{};
-HELIX_PSRAM_BSS helix::Subject s_rail_h_subject{};
-HELIX_PSRAM_BSS helix::Subject s_rail_w_subject{};
-HELIX_PSRAM_BSS helix::Subject s_detail_subject{};
-HELIX_PSRAM_BSS helix::Subject s_detail_rows_subject{};
-HELIX_PSRAM_BSS helix::Subject s_label_form_subject{};
-HELIX_PSRAM_BSS helix::Subject s_park_supported_subject{};
-HELIX_PSRAM_BSS helix::Subject s_feeder_supported_subject{};
-// The rail feeder cell's FeederLabelForm.
-HELIX_PSRAM_BSS helix::Subject s_feeder_label_subject{};
-HELIX_PSRAM_BSS helix::Subject s_change_blocked_subject{};
-// The mounted head as the Pair and Single faces read it.
-HELIX_PSRAM_BSS helix::Subject s_face_label_subject{};
-HELIX_PSRAM_BSS char s_face_label_buf[48] = {};
-HELIX_PSRAM_BSS helix::Subject s_face_sub_subject{};
-HELIX_PSRAM_BSS char s_face_sub_buf[16] = {};
-HELIX_PSRAM_BSS helix::Subject s_face_color_subject{};
-HELIX_PSRAM_BSS helix::Subject s_face_has_color_subject{};
-HELIX_PSRAM_BSS helix::Subject s_face_colors_subject{};
-HELIX_PSRAM_BSS char s_face_colors_buf[96] = {};
-HELIX_PSRAM_BSS helix::Subject s_face_finish_subject{};
-HELIX_PSRAM_BSS char s_face_finish_buf[160] = {};
-HELIX_PSRAM_BSS helix::Subject s_face_material_subject{};
-HELIX_PSRAM_BSS char s_face_material_buf[24] = {};
-HELIX_PSRAM_BSS helix::Subject s_face_band_text_subject{};
-// The face's size: its cell along the long axis, the whole view across it.
-HELIX_PSRAM_BSS helix::Subject s_face_w_subject{};
-HELIX_PSRAM_BSS helix::Subject s_face_h_subject{};
-// The tile's filament band (rail segments and the face): its height and
-// whether it carries the material name (tool_switcher_band()).
-HELIX_PSRAM_BSS helix::Subject s_band_h_subject{};
-HELIX_PSRAM_BSS helix::Subject s_band_labelled_subject{};
-// 1 where every cell shown holds its second line (a segment's sub, the face's
-// temperature) below its label, on both axes.
-HELIX_PSRAM_BSS helix::Subject s_two_line_subject{};
-// The rail's share of the heads: all of them where the rail can draw them,
-// none where the tile shows the face instead.
-HELIX_PSRAM_BSS helix::Subject s_rail_heads_subject{};
-// The tile that raised the Mount picker, which its Park and feeder buttons act
-// for; it is consulted only while that picker is open.
-helix::ToolSwitcherWidget* s_picker_owner = nullptr;
-helix::WidgetSubjects s_subjects{"ToolSwitcherWidgetSubjects"};
-
-// Per detail row, in display order (tool_switcher_detail_order()).
-IndexedSubjectPool s_detail_text{"tool_switcher_detail", IndexedSubjectPool::Type::String, 96,
-                                 "_text"};
-IndexedSubjectPool s_detail_color{"tool_switcher_detail", IndexedSubjectPool::Type::Color, 0,
-                                  "_color"};
-IndexedSubjectPool s_detail_has_color{"tool_switcher_detail", IndexedSubjectPool::Type::Int, 0,
-                                      "_has_color"};
-IndexedSubjectPool s_detail_colors{"tool_switcher_detail", IndexedSubjectPool::Type::String, 96,
-                                   "_colors"};
-IndexedSubjectPool s_detail_hot{"tool_switcher_detail", IndexedSubjectPool::Type::Int, 0, "_hot"};
-IndexedSubjectPool s_detail_main{"tool_switcher_detail", IndexedSubjectPool::Type::Int, 0, "_main"};
-
-IndexedSubjectPool* const s_pools[] = {&s_detail_text,   &s_detail_color, &s_detail_has_color,
-                                       &s_detail_colors, &s_detail_hot,   &s_detail_main};
-
-void tool_switcher_widget_init_subjects() {
-    s_subjects.ensure_init(
-        [] {
-            s_mode_subject.init_int(static_cast<int>(helix::ToolSwitcherMode::Single));
-            s_subjects.publish("tool_switcher_mode",
-                               &s_mode_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_cols_subject.init_int(0);
-            s_subjects.publish("tool_switcher_cols",
-                               &s_cols_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_rows_subject.init_int(0);
-            s_subjects.publish("tool_switcher_rows",
-                               &s_rows_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_cell_w_subject.init_int(0);
-            s_subjects.publish("tool_switcher_cell_w",
-                               &s_cell_w_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_cell_h_subject.init_int(0);
-            s_subjects.publish("tool_switcher_cell_h",
-                               &s_cell_h_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_rail_h_subject.init_int(0);
-            s_subjects.publish("tool_switcher_rail_h",
-                               &s_rail_h_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_rail_w_subject.init_int(0);
-            s_subjects.publish("tool_switcher_rail_w",
-                               &s_rail_w_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_detail_subject.init_int(0);
-            s_subjects.publish("tool_switcher_detail",
-                               &s_detail_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_detail_rows_subject.init_int(0);
-            s_subjects.publish(
-                "tool_switcher_detail_rows",
-                &s_detail_rows_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_label_form_subject.init_int(0);
-            s_subjects.publish(
-                "tool_switcher_label_form",
-                &s_label_form_subject); // SUBJECT_OK: published for the rail XML (#1784)
-            s_park_supported_subject.init_int(0);
-            s_subjects.publish("tool_switcher_park_supported", &s_park_supported_subject);
-            s_feeder_supported_subject.init_int(0);
-            s_subjects.publish("tool_switcher_feeder_supported", &s_feeder_supported_subject);
-            s_feeder_label_subject.init_int(0);
-            s_subjects.publish("tool_switcher_feeder_label", &s_feeder_label_subject);
-            s_change_blocked_subject.init_int(0);
-            s_subjects.publish("tool_switcher_change_blocked", &s_change_blocked_subject);
-            s_face_label_subject.init_string(s_face_label_buf, nullptr, sizeof(s_face_label_buf),
-                                             "");
-            s_subjects.publish("tool_switcher_face_label", &s_face_label_subject);
-            s_face_sub_subject.init_string(s_face_sub_buf, nullptr, sizeof(s_face_sub_buf), "");
-            s_subjects.publish("tool_switcher_face_sub", &s_face_sub_subject);
-            s_face_color_subject.init_color(lv_color_hex(0));
-            s_subjects.publish("tool_switcher_face_color", &s_face_color_subject);
-            s_face_has_color_subject.init_int(0);
-            s_subjects.publish("tool_switcher_face_has_color", &s_face_has_color_subject);
-            s_face_colors_subject.init_string(s_face_colors_buf, nullptr, sizeof(s_face_colors_buf),
-                                              "");
-            s_subjects.publish("tool_switcher_face_colors", &s_face_colors_subject);
-            s_face_finish_subject.init_string(s_face_finish_buf, nullptr, sizeof(s_face_finish_buf),
-                                              "");
-            s_subjects.publish("tool_switcher_face_finish", &s_face_finish_subject);
-            s_face_material_subject.init_string(s_face_material_buf, nullptr,
-                                                sizeof(s_face_material_buf), "");
-            s_subjects.publish("tool_switcher_face_material", &s_face_material_subject);
-            s_face_band_text_subject.init_color(lv_color_hex(0));
-            s_subjects.publish("tool_switcher_face_band_text", &s_face_band_text_subject);
-            s_face_w_subject.init_int(LV_PCT(100));
-            s_subjects.publish("tool_switcher_face_w", &s_face_w_subject);
-            s_face_h_subject.init_int(LV_PCT(100));
-            s_subjects.publish("tool_switcher_face_h", &s_face_h_subject);
-            s_band_h_subject.init_int(helix::tool_switcher_strip_px(0));
-            s_subjects.publish("tool_switcher_band_h", &s_band_h_subject);
-            s_band_labelled_subject.init_int(0);
-            s_subjects.publish("tool_switcher_band_labelled", &s_band_labelled_subject);
-            s_two_line_subject.init_int(0);
-            s_subjects.publish("tool_switcher_two_line", &s_two_line_subject);
-            s_rail_heads_subject.init_int(0);
-            s_subjects.publish("tool_switcher_rail_heads", &s_rail_heads_subject);
-            // Every detail row exists before any XML is parsed; publish_heads()
-            // grows the pools past this before it publishes a count that needs
-            // more.
-            for (IndexedSubjectPool* pool : s_pools) {
-                pool->ensure_size(helix::ToolSwitcherWidget::kMaxRailHeads);
-            }
-        },
-        [] {
-            for (IndexedSubjectPool* pool : s_pools) {
-                pool->reclaim();
-            }
-        });
-}
 
 void set_int_if_changed(lv_subject_t* subject, int value) {
     if (lv_subject_get_int(subject) != value) {
@@ -253,11 +93,10 @@ std::string with_lane(const helix::HeadIdentity& head, const std::string& text) 
 namespace helix {
 
 void register_tool_switcher_widget() {
-    register_widget_factory("tool_switcher", [](const std::string&) {
+    register_widget_factory("tool_switcher", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<ToolSwitcherWidget>(ps);
+        return std::make_unique<ToolSwitcherWidget>(instance_id, ps);
     });
-    register_widget_subjects("tool_switcher", tool_switcher_widget_init_subjects);
 
     // Register XML event callbacks at startup (before any XML is parsed)
     lv_xml_register_event_cb(nullptr, "tool_switcher_segment_cb",
@@ -268,13 +107,85 @@ void register_tool_switcher_widget() {
                              ToolSwitcherWidget::tool_feeder_cb);
 }
 
-ToolSwitcherWidget::ToolSwitcherWidget(PrinterState& printer_state)
-    : printer_state_(printer_state) {
+ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // A widget built outside the panel-subject phase still publishes into live
     // subjects. A no-op once they exist.
     ui::ToolHeadsModel::instance().init_subjects();
     ui::ToolPicker::init_subjects();
-    tool_switcher_widget_init_subjects();
+    tool_switcher_model::init_subjects();
+
+    // This copy's verdict and the per-head text it composes for its box: mode
+    // and label form are the ToolSwitcherMode and ToolLabelForm values. Rows
+    // read the current values the moment a <repeat> creates them.
+    auto& subj = instance_subjects();
+    subj_.mode = subj.add_int("mode", static_cast<int>(ToolSwitcherMode::Single));
+    subj_.cols = subj.add_int("cols", 0);
+    subj_.rows = subj.add_int("rows", 0);
+    subj_.cell_w = subj.add_int("cell_w", 0);
+    subj_.cell_h = subj.add_int("cell_h", 0);
+    subj_.rail_h = subj.add_int("rail_h", 0);
+    subj_.rail_w = subj.add_int("rail_w", 0);
+    subj_.detail = subj.add_int("detail", 0);
+    subj_.detail_rows = subj.add_int("detail_rows", 0);
+    subj_.label_form = subj.add_int("label_form", 0);
+    // The rail feeder cell's FeederLabelForm.
+    subj_.feeder_label = subj.add_int("feeder_label", 0);
+    // The mounted head as the Pair and Single faces read it.
+    subj_.face_label = subj.add_string("face_label", 48, "");
+    subj_.face_sub = subj.add_string("face_sub", 16, "");
+    subj_.face_color = subj.add_color("face_color", lv_color_hex(0));
+    subj_.face_has_color = subj.add_int("face_has_color", 0);
+    subj_.face_colors = subj.add_string("face_colors", 96, "");
+    subj_.face_finish = subj.add_string("face_finish", 160, "");
+    subj_.face_material = subj.add_string("face_material", 24, "");
+    subj_.face_band_text = subj.add_color("face_band_text", lv_color_hex(0));
+    // The face's size: its cell along the long axis, the whole view across it.
+    subj_.face_w = subj.add_int("face_w", LV_PCT(100));
+    subj_.face_h = subj.add_int("face_h", LV_PCT(100));
+    // The tile's filament band (rail segments and the face): its height and
+    // whether it carries the material name (tool_switcher_band()).
+    subj_.band_h = subj.add_int("band_h", tool_switcher_strip_px(0));
+    subj_.band_labelled = subj.add_int("band_labelled", 0);
+    // 1 where every cell shown holds its second line (a segment's sub, the
+    // face's temperature) below its label, on both axes.
+    subj_.two_line = subj.add_int("two_line", 0);
+
+    // Per detail row in display order (tool_switcher_detail_order()), and per
+    // segment the label and second line this copy composes for its cells:
+    // <prefix>_detail_<row>_* and tool_switcher_seg_<head>_label<copy>, where
+    // <copy> is what the prefix adds past the type id ("" or "_2"), so the
+    // first copy keeps tool_switcher_seg_<head>_label.
+    detail_stem_ = subj.prefix() + "_detail";
+    const std::string copy = subj.prefix().substr(type_id().size());
+    seg_label_key_ = "_label" + copy;
+    seg_sub_key_ = "_sub" + copy;
+    using Pool = xml::IndexedSubjectPool;
+    const char* stem = detail_stem_.c_str();
+    detail_text_ = std::make_unique<Pool>(stem, Pool::Type::String, 96, "_text");
+    detail_color_ = std::make_unique<Pool>(stem, Pool::Type::Color, 0, "_color");
+    detail_has_color_ = std::make_unique<Pool>(stem, Pool::Type::Int, 0, "_has_color");
+    detail_colors_ = std::make_unique<Pool>(stem, Pool::Type::String, 96, "_colors");
+    detail_main_ = std::make_unique<Pool>(stem, Pool::Type::Int, 0, "_main");
+    seg_label_ =
+        std::make_unique<Pool>("tool_switcher_seg", Pool::Type::String, 48, seg_label_key_.c_str());
+    seg_sub_ =
+        std::make_unique<Pool>("tool_switcher_seg", Pool::Type::String, 48, seg_sub_key_.c_str());
+    // Every slot the shared repeat counts can reach exists before the XML is
+    // parsed: kMaxRailHeads cells, and a detail row per head plus the empty
+    // carriage's.
+    for (Pool* pool : detail_pools()) {
+        pool->ensure_size(kMaxRailHeads + 1);
+    }
+    seg_label_->ensure_size(kMaxRailHeads);
+    seg_sub_->ensure_size(kMaxRailHeads);
+    xml_attrs_ = {"seg_label_key", seg_label_key_.c_str(), "seg_sub_key", seg_sub_key_.c_str(),
+                  nullptr};
+}
+
+std::array<xml::IndexedSubjectPool*, 5> ToolSwitcherWidget::detail_pools() const {
+    return {detail_text_.get(), detail_color_.get(), detail_has_color_.get(), detail_colors_.get(),
+            detail_main_.get()};
 }
 
 std::string ToolSwitcherWidget::tool_text(const HeadIdentity& head, ui::ToolLabelForm form) {
@@ -301,10 +212,8 @@ std::string ToolSwitcherWidget::segment_sub_text(const HeadIdentity& head,
 }
 
 ToolSwitcherWidget::~ToolSwitcherWidget() {
+    hide_mount_picker();
     forget_heads_listener();
-    if (s_picker_owner == this) {
-        s_picker_owner = nullptr;
-    }
 }
 
 void ToolSwitcherWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
@@ -396,16 +305,15 @@ void ToolSwitcherWidget::forget_heads_listener() {
 }
 
 void ToolSwitcherWidget::hide_mount_picker() {
-    if (auto* picker = ui::ContextMenu::active_as<ui::ToolPicker>();
-        picker && picker->mode() == ui::ToolPicker::Mode::Mount) {
-        picker->hide();
+    if (has_overlay_open()) {
+        ui::ContextMenu::active_as<ui::ToolPicker>()->hide();
     }
 }
 
 bool ToolSwitcherWidget::has_overlay_open() const {
-    // The picker is shared: it is this widget's only while this widget raised it.
+    // The picker is shared: it is this copy's only while this copy raised it.
     auto* picker = ui::ContextMenu::active_as<ui::ToolPicker>();
-    return picker && picker->mode() == ui::ToolPicker::Mode::Mount && s_picker_owner == this;
+    return picker && picker->mode() == ui::ToolPicker::Mode::Mount && picker->owner() == this;
 }
 
 void ToolSwitcherWidget::on_hooked_root_deleted() {
@@ -460,8 +368,8 @@ void ToolSwitcherWidget::publish_layout() {
     const int decided_heads = count > kMaxRailHeads ? kUnrailableHeads : count;
     // Only the action cells the backend offers are reserved.
     ToolSwitcherActions actions;
-    actions.park = lv_subject_get_int(&s_park_supported_subject) != 0;
-    actions.feeder = lv_subject_get_int(&s_feeder_supported_subject) != 0;
+    actions.park = tool_switcher_model::park_supported();
+    actions.feeder = tool_switcher_model::feeder_supported();
     layout_ = decide_tool_switcher_layout(decided_heads, content_w, content_h, min_target,
                                           kToolRailGap, body_px, small_px, actions);
     const bool rail =
@@ -491,30 +399,55 @@ void ToolSwitcherWidget::publish_layout() {
         return true;
     });
 
-    set_int_if_changed(&s_mode_subject, static_cast<int>(layout_.mode));
-    set_int_if_changed(&s_cols_subject, layout_.cols);
-    set_int_if_changed(&s_rows_subject, layout_.rows);
-    set_int_if_changed(&s_cell_w_subject, layout_.cell_w);
-    set_int_if_changed(&s_cell_h_subject, layout_.cell_h);
-    set_int_if_changed(&s_rail_h_subject, layout_.rail_h);
-    set_int_if_changed(&s_rail_w_subject, layout_.rail_w);
-    set_int_if_changed(&s_detail_subject, layout_.detail ? 1 : 0);
-    const ToolSwitcherBand band =
-        tool_switcher_band(layout_.cell_h, small_px, resolve_px_token("space_xxs", 2));
-    set_int_if_changed(&s_band_h_subject, band.px);
-    set_int_if_changed(&s_band_labelled_subject, band.labelled ? 1 : 0);
-    set_int_if_changed(&s_feeder_label_subject,
+    // The detail block only where its leading line fits the width in some
+    // form, and only as tall as its lines; the rail takes the rest.
+    if (layout_.detail) {
+        const std::vector<int> order =
+            tool_switcher_detail_order(model.head_count(), model.mounted_head());
+        const bool lead_fits = !order.empty() && !detail_row_text(order.front(), true).empty();
+        const int lines_px =
+            lead_fits ? body_px + static_cast<int>(order.size() - 1) * small_px : 0;
+        fit_tool_switcher_detail(layout_, content_h, kToolRailGap, lines_px);
+    }
+
+    set_int_if_changed(subj_.mode, static_cast<int>(layout_.mode));
+    set_int_if_changed(subj_.cols, layout_.cols);
+    set_int_if_changed(subj_.rows, layout_.rows);
+    set_int_if_changed(subj_.cell_w, layout_.cell_w);
+    set_int_if_changed(subj_.cell_h, layout_.cell_h);
+    set_int_if_changed(subj_.rail_h, layout_.rail_h);
+    set_int_if_changed(subj_.rail_w, layout_.rail_w);
+    set_int_if_changed(subj_.detail, layout_.detail ? 1 : 0);
+    // The band names the material only where every name it would show fits
+    // the cell, so none is cut short; the colour alone shows otherwise.
+    const int band_pad = resolve_px_token("space_xxs", 2);
+    const int band_room = layout_.cell_w - 2 * band_pad;
+    auto name_fits = [&](int head) {
+        const ui::HeadFilament& f = model.filament(head);
+        return !f.has_color || ui::text_width(f.material.c_str(), small) <= band_room;
+    };
+    bool names_fit = true;
+    if (rail) {
+        for (int i = 0; i < count && names_fit; ++i)
+            names_fit = name_fits(i);
+    } else if (model.mounted_head() >= 0 && model.mounted_head() < model.head_count()) {
+        names_fit = name_fits(model.mounted_head());
+    }
+    const ToolSwitcherBand band = tool_switcher_band(layout_.cell_h, small_px, band_pad, names_fit);
+    set_int_if_changed(subj_.band_h, band.px);
+    set_int_if_changed(subj_.band_labelled, band.labelled ? 1 : 0);
+    set_int_if_changed(subj_.feeder_label,
                        static_cast<int>(ui::feeder_label_form_for(layout_.cell_w)));
 
     // The face takes its cell along a Pair's long axis and fills the view
     // across it, so it matches Park even where the box the tile was told
     // differs from the one it lays out by a pixel.
     const bool pair = layout_.mode == ToolSwitcherMode::Pair;
-    set_int_if_changed(&s_face_w_subject,
+    set_int_if_changed(subj_.face_w,
                        pair && layout_.pair_horizontal ? layout_.cell_w : LV_PCT(100));
-    set_int_if_changed(&s_face_h_subject,
+    set_int_if_changed(subj_.face_h,
                        pair && !layout_.pair_horizontal ? layout_.cell_h : LV_PCT(100));
-    set_int_if_changed(&s_label_form_subject, static_cast<int>(label_form_));
+    set_int_if_changed(subj_.label_form, static_cast<int>(label_form_));
 
     spdlog::debug("[ToolSwitcher] {}x{} box, {} heads: mode {} {}x{} cells {}x{} rail_h {} "
                   "detail {} form {}",
@@ -527,45 +460,51 @@ std::string ToolSwitcherWidget::head_temp_text(int i) const {
     return ui::ToolHeadsModel::instance().head_temp_text(i);
 }
 
-bool ToolSwitcherWidget::head_hot(int i) const {
-    return ui::ToolHeadsModel::instance().head_hot(i);
-}
-
-std::string ToolSwitcherWidget::detail_head_text(int i, const HeadIdentity& head, bool main) const {
-    // The mounted head's line is in the body font and reads
-    // "Tool 2 (T1) · PLA · 215°C" where the content box is wide enough; the
-    // rest are small. Any line too wide for that reads "Tool 1 · ...", then the
-    // Short "1 · ..." (both "T0 · ..." on a printer labeled by G-code name).
-    const std::string& material = ui::ToolHeadsModel::instance().filament(i).material;
-    const std::string temp = head_temp_text(i);
-    const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
+std::string ToolSwitcherWidget::detail_row_text(int i, bool main) const {
+    // The leading line is in the body font, the rest small. A head's line reads
+    // "Tool 2 (T1) · PLA · 215°C" (the leading line only) where the row is wide
+    // enough, then "Tool 1 · ...", then the Short "1 · ..." (both "T0 · ..." on
+    // a printer labeled by G-code name), then the Short name and temperature
+    // alone. A row too narrow for every form shows nothing.
+    auto& model = ui::ToolHeadsModel::instance();
     const lv_font_t* font = theme_manager_get_font(main ? "font_body" : "font_small");
-    if (main) {
-        std::string text =
-            detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head), material, temp);
-        if (ui::text_width(text.c_str(), font) <= content_w)
-            return text;
+    int room = current_width_px_ - 2 * resolve_px_token("space_md", 10);
+    std::vector<std::string> forms;
+    if (i == kToolSwitcherEmptyCarriageRow) {
+        forms = {lv_tr("Carriage empty · tap a head"), lv_tr("Carriage empty")};
+    } else {
+        // The row's colour dot and the gap after it share the width.
+        if (model.filament(i).has_color)
+            room -= resolve_px_token("space_sm", 8) + resolve_px_token("space_xs", 4);
+        const HeadIdentity head = model.head_identity(i);
+        const std::string& material = model.filament(i).material;
+        const std::string temp = head_temp_text(i);
+        const std::string short_label = join_lane(short_text(head), head);
+        if (main)
+            forms.push_back(detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head),
+                                        material, temp));
+        forms.push_back(detail_line(join_lane(name_text(head), head), material, temp));
+        forms.push_back(detail_line(short_label, material, temp));
+        if (!material.empty() && !temp.empty())
+            forms.push_back(detail_line(short_label, {}, temp));
     }
-    std::string named = detail_line(join_lane(name_text(head), head), material, temp);
-    if (ui::text_width(named.c_str(), font) <= content_w)
-        return named;
-    return detail_line(join_lane(short_text(head), head), material, temp);
+    return tool_switcher_first_fit(forms, room, [font](const std::string& text) {
+        return ui::text_width(text.c_str(), font);
+    });
 }
 
 void ToolSwitcherWidget::publish_heads() {
-    if (!s_subjects.initialized())
-        return;
     auto& model = ui::ToolHeadsModel::instance();
     const int heads = model.head_count();
     const int active = model.mounted_head();
     const std::vector<int> order = tool_switcher_detail_order(heads, active);
-    // Every detail row gets its slots before a count that reaches it is
-    // published; the model sizes the per-head pools.
-    for (IndexedSubjectPool* pool : s_pools) {
+    // Every detail row and segment gets its slots before a count that reaches
+    // it is published.
+    for (xml::IndexedSubjectPool* pool : detail_pools()) {
         pool->ensure_size(order.size());
     }
-    model.label_pool().ensure_size(static_cast<size_t>(heads));
-    model.sub_pool().ensure_size(static_cast<size_t>(heads));
+    seg_label_->ensure_size(static_cast<size_t>(heads));
+    seg_sub_->ensure_size(static_cast<size_t>(heads));
 
     for (int i = 0; i < heads; ++i) {
         const HeadIdentity head = model.head_identity(i);
@@ -582,49 +521,49 @@ void ToolSwitcherWidget::publish_heads() {
                 sub = head_temp_text(i);
             }
         }
-        ui::copy_string_if_changed(model.label_pool().at(i), label.c_str());
-        ui::copy_string_if_changed(model.sub_pool().at(i), sub.c_str());
+        ui::copy_string_if_changed(seg_label_->at(i), label.c_str());
+        ui::copy_string_if_changed(seg_sub_->at(i), sub.c_str());
     }
-    set_int_if_changed(&s_rail_heads_subject, heads <= kMaxRailHeads ? heads : 0);
+    // The rail's share of the heads: all of them where the rail can draw
+    // them, none where the tile shows the face instead; the detail rows ride
+    // in the rail view.
+    const bool railable = heads <= kMaxRailHeads;
+    tool_switcher_model::set_slots(railable ? heads : 0,
+                                   railable ? static_cast<int>(order.size()) : 0);
 
     // Detail rows, mounted head first.
     const int rows = static_cast<int>(order.size());
-    const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const lv_font_t* small = theme_manager_get_font("font_small");
     const int body_px = line_px(body);
     const int small_px = line_px(small);
+    // Rows show down to the first one too narrow for any form of its line.
+    int drawable = rows;
     for (int r = 0; r < rows; ++r) {
         const int i = order[r];
         const bool main = r == 0 && (i == active || i == kToolSwitcherEmptyCarriageRow);
-        std::string text;
-        if (i == kToolSwitcherEmptyCarriageRow) {
-            // The hint goes where the block is too narrow for it.
-            text = lv_tr("Carriage empty · tap a head");
-            if (ui::text_width(text.c_str(), body) > content_w)
-                text = lv_tr("Carriage empty");
-        } else {
-            text = detail_head_text(i, model.head_identity(i), main);
-        }
+        const std::string text = detail_row_text(i, main);
+        if (text.empty() && drawable == rows)
+            drawable = r;
         const ui::HeadFilament& f = model.filament(i);
         const bool has_color = i >= 0 && f.has_color;
-        ui::copy_string_if_changed(s_detail_text.at(r), text.c_str());
-        set_int_if_changed(s_detail_main.at(r), main ? 1 : 0);
-        set_int_if_changed(s_detail_hot.at(r), head_hot(i) ? 1 : 0);
-        set_int_if_changed(s_detail_has_color.at(r), has_color ? 1 : 0);
+        ui::copy_string_if_changed(detail_text_->at(r), text.c_str());
+        set_int_if_changed(detail_main_->at(r), main ? 1 : 0);
+        set_int_if_changed(detail_has_color_->at(r), has_color ? 1 : 0);
         if (has_color) {
-            set_color_if_changed(s_detail_color.at(r), f.color_rgb);
+            set_color_if_changed(detail_color_->at(r), f.color_rgb);
         }
-        ui::copy_string_if_changed(s_detail_colors.at(r), has_color ? f.colors.c_str() : "");
+        ui::copy_string_if_changed(detail_colors_->at(r), has_color ? f.colors.c_str() : "");
     }
 
     int fit = 0;
     if (layout_.detail) {
         const int content_h = current_height_px_ - 2 * resolve_px_token("space_md", 10);
-        fit = tool_switcher_detail_rows_that_fit(rows, content_h - layout_.rail_h - kToolRailGap,
-                                                 body_px, small_px);
+        fit = std::min(drawable,
+                       tool_switcher_detail_rows_that_fit(
+                           rows, content_h - layout_.rail_h - kToolRailGap, body_px, small_px));
     }
-    set_int_if_changed(&s_detail_rows_subject, fit);
+    set_int_if_changed(subj_.detail_rows, fit);
 
     // The face: the mounted head by its full name where the cell has room,
     // else its Short number. With no tools there is no head to name, and an
@@ -650,51 +589,55 @@ void ToolSwitcherWidget::publish_heads() {
     } else {
         face = "?";
     }
-    ui::copy_string_if_changed(&s_face_label_subject, face.c_str());
-    ui::copy_string_if_changed(&s_face_sub_subject, face_sub.c_str());
-    set_int_if_changed(&s_face_has_color_subject, face_filament.has_color ? 1 : 0);
+    ui::copy_string_if_changed(subj_.face_label, face.c_str());
+    ui::copy_string_if_changed(subj_.face_sub, face_sub.c_str());
+    set_int_if_changed(subj_.face_has_color, face_filament.has_color ? 1 : 0);
     if (face_filament.has_color) {
-        set_color_if_changed(&s_face_color_subject, face_filament.color_rgb);
-        set_color_if_changed(
-            &s_face_band_text_subject,
-            lv_color_to_u32(theme_manager_get_readable_on(lv_color_hex(face_filament.color_rgb))) &
-                0xFFFFFF);
+        set_color_if_changed(subj_.face_color, face_filament.color_rgb);
+        set_color_if_changed(subj_.face_band_text, lv_color_to_u32(theme_manager_get_readable_on(
+                                                       lv_color_hex(face_filament.color_rgb))) &
+                                                       0xFFFFFF);
     }
-    ui::copy_string_if_changed(&s_face_colors_subject, face_filament.colors.c_str());
-    ui::copy_string_if_changed(&s_face_finish_subject, face_filament.finish.c_str());
-    ui::copy_string_if_changed(&s_face_material_subject, face_filament.material.c_str());
+    ui::copy_string_if_changed(subj_.face_colors, face_filament.colors.c_str());
+    ui::copy_string_if_changed(subj_.face_finish, face_filament.finish.c_str());
+    ui::copy_string_if_changed(subj_.face_material, face_filament.material.c_str());
 
     publish_two_line();
 }
 
 void ToolSwitcherWidget::publish_head_temp(int i) {
-    if (!s_subjects.initialized())
-        return;
     auto& model = ui::ToolHeadsModel::instance();
     const int heads = model.head_count();
-    if (i < 0 || i >= heads || static_cast<size_t>(i) >= model.sub_pool().size())
+    if (i < 0 || i >= heads || static_cast<size_t>(i) >= seg_sub_->size())
         return;
     const int active = model.mounted_head();
 
     const std::string temp = head_temp_text(i);
     const HeadIdentity head = model.head_identity(i);
     if (label_form_ == ui::ToolLabelForm::Short) {
-        ui::copy_string_if_changed(model.sub_pool().at(i), segment_sub_text(head, temp).c_str());
+        ui::copy_string_if_changed(seg_sub_->at(i), segment_sub_text(head, temp).c_str());
     }
 
     const std::vector<int> order = tool_switcher_detail_order(heads, active);
-    const int rows = static_cast<int>(std::min(order.size(), s_detail_text.size()));
+    const int rows = static_cast<int>(std::min(order.size(), detail_text_->size()));
     for (int r = 0; r < rows; ++r) {
         if (order[r] != i)
             continue;
         const bool main = r == 0 && i == active;
-        ui::copy_string_if_changed(s_detail_text.at(r), detail_head_text(i, head, main).c_str());
-        set_int_if_changed(s_detail_hot.at(r), head_hot(i) ? 1 : 0);
+        const std::string text = detail_row_text(i, main);
+        // A line that gains or loses its last form that fits changes which
+        // rows show, and for the leading line whether the block shows at all.
+        if (text.empty() != std::string(lv_subject_get_string(detail_text_->at(r))).empty()) {
+            publish_layout();
+            publish_heads();
+            return;
+        }
+        ui::copy_string_if_changed(detail_text_->at(r), text.c_str());
         break;
     }
 
     if (i == active) {
-        ui::copy_string_if_changed(&s_face_sub_subject, with_lane(head, temp).c_str());
+        ui::copy_string_if_changed(subj_.face_sub, with_lane(head, temp).c_str());
     }
 
     publish_two_line();
@@ -708,20 +651,20 @@ void ToolSwitcherWidget::publish_two_line() {
     const int body_px = line_px(body);
     const int small_px = line_px(small);
     const int room = layout_.cell_w - 2 * resolve_px_token("space_xs", 4);
-    const int band_px = lv_subject_get_int(&s_band_h_subject);
+    const int band_px = lv_subject_get_int(subj_.band_h);
     bool two_line = layout_.cell_h - band_px >= body_px + small_px;
     const bool rail =
         layout_.mode == ToolSwitcherMode::RailWithActions || layout_.mode == ToolSwitcherMode::Rail;
     auto fits = [&](const char* text) { return ui::text_width(text, small) <= room; };
     if (rail) {
-        const int heads = lv_subject_get_int(&s_rail_heads_subject);
+        const int heads = tool_switcher_model::rail_heads();
         for (int i = 0; i < heads && two_line; ++i) {
-            two_line = fits(lv_subject_get_string(ui::ToolHeadsModel::instance().sub_pool().at(i)));
+            two_line = fits(lv_subject_get_string(seg_sub_->at(static_cast<size_t>(i))));
         }
     } else {
-        two_line = two_line && fits(lv_subject_get_string(&s_face_sub_subject));
+        two_line = two_line && fits(lv_subject_get_string(subj_.face_sub));
     }
-    set_int_if_changed(&s_two_line_subject, two_line ? 1 : 0);
+    set_int_if_changed(subj_.two_line, two_line ? 1 : 0);
 }
 
 void ToolSwitcherWidget::on_active_tool_changed(int tool_index) {
@@ -752,14 +695,16 @@ void ToolSwitcherWidget::show_tool_picker() {
 
     // The card hangs off the widget tile's left edge; ContextMenu keeps it on
     // screen where the grid is wider than the room to the tile's right.
-    s_picker_owner = this;
     auto token = lifetime_.token();
-    ui::tool_picker().open(parent_screen_, widget_obj_, helix::ui::ContextMenu::AnchorAlign::Left,
-                           ui::ToolPicker::Mode::Mount, [this, token](int head) {
-                               if (!token.expired()) {
-                                   handle_tool_selected(head);
-                               }
-                           });
+    ui::tool_picker().open(
+        parent_screen_, widget_obj_, helix::ui::ContextMenu::AnchorAlign::Left,
+        ui::ToolPicker::Mode::Mount,
+        [this, token](int head) {
+            if (!token.expired()) {
+                handle_tool_selected(head);
+            }
+        },
+        this);
 }
 
 // Tool selection with safety gate
@@ -777,7 +722,7 @@ void ToolSwitcherWidget::refresh_print_gating() {
     // where a head change is offered behind its confirmation.
     const bool blocked =
         !tool_change_refusal().success() || printer_state_.print_state().spool_latch_active();
-    set_int_if_changed(&s_change_blocked_subject, blocked ? 1 : 0);
+    tool_switcher_model::set_change_blocked(blocked);
 }
 
 ToolSwitcherActions ToolSwitcherWidget::actions_offered() {
@@ -785,9 +730,7 @@ ToolSwitcherActions ToolSwitcherWidget::actions_offered() {
 }
 
 void ToolSwitcherWidget::refresh_action_support() {
-    const ToolSwitcherActions actions = actions_offered();
-    set_int_if_changed(&s_park_supported_subject, actions.park ? 1 : 0);
-    set_int_if_changed(&s_feeder_supported_subject, actions.feeder ? 1 : 0);
+    tool_switcher_model::refresh_action_support();
 }
 
 bool ToolSwitcherWidget::refuse_while_spools_on_bed() const {
@@ -874,8 +817,11 @@ ToolSwitcherWidget* ToolSwitcherWidget::from_event(lv_event_t* e) {
     if (auto* self = panel_widget_from_event<ToolSwitcherWidget>(e)) {
         return self;
     }
+    // A picker row: the copy that raised the picker.
     auto* picker = helix::ui::ContextMenu::active_as<ui::ToolPicker>();
-    return picker && picker->mode() == ui::ToolPicker::Mode::Mount ? s_picker_owner : nullptr;
+    return picker && picker->mode() == ui::ToolPicker::Mode::Mount
+               ? static_cast<ToolSwitcherWidget*>(picker->owner())
+               : nullptr;
 }
 
 void ToolSwitcherWidget::tool_park_cb(lv_event_t* e) {

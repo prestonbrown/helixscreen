@@ -33,6 +33,7 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_size.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/tips_model.h"
 #include "src/ui/panel_widgets/tips_widget.h"
 
 #include <string>
@@ -71,12 +72,15 @@ class FeaturedTipFixture : public LVGLUITestFixture {
 };
 
 /// The line the tile shows, whole: the label itself may end in an ellipsis.
-std::string shown_text() {
-    return lv_subject_get_string(lv_xml_get_subject(nullptr, "status_text"));
+/// @p inst names the copy by its subject prefix.
+std::string shown_text(const std::string& inst = "tips") {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, (inst + "_status_text").c_str());
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_string(subject);
 }
 
-bool tile_shows(const std::string& text, uint32_t budget_ms) {
-    return UITest::advance_until([&] { return shown_text() == text; }, budget_ms);
+bool tile_shows(const std::string& text, uint32_t budget_ms, const std::string& inst = "tips") {
+    return UITest::advance_until([&] { return shown_text(inst) == text; }, budget_ms);
 }
 
 /// Height @p label needs for all of its text at its own font and laid-out width.
@@ -94,7 +98,7 @@ TEST_CASE_METHOD(FeaturedTipFixture,
                  "a featured line drops the Tip label and shrinks until it fits, until the tips "
                  "come back",
                  "[widget_size][tips][featured_tip]") {
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     lv_obj_t* tip_container = h.child("tip_container");
     REQUIRE(tip_container != nullptr);
     lv_obj_t* label = h.child("status_text_label");
@@ -143,12 +147,38 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     h.widget().on_deactivate();
 }
 
+TEST_CASE_METHOD(FeaturedTipFixture,
+                 "two tips tiles share one featured poll and each fit the line to its own box",
+                 "[widget_size][tips][featured_tip][multi_instance]") {
+    PanelWidgetHarness<TipsWidget> wide(test_screen(), "tips");
+    PanelWidgetHarness<TipsWidget> narrow(test_screen(), "tips:2");
+    wide.resize(2, 1, 446, 108);
+    narrow.resize(2, 1, w_wide() - 1, 108);
+
+    post("two-tiles", "These go to eleven.");
+    wide.widget().on_activate();
+    narrow.widget().on_activate();
+    REQUIRE(tile_shows("These go to eleven.", 2000, "tips"));
+    REQUIRE(tile_shows("These go to eleven.", 2000, "tips_2"));
+    // Each copy picks its face for its own width: a compact tile never reads in the heading face.
+    CHECK(lv_obj_get_style_text_font(wide.child("status_text_label"), LV_PART_MAIN) ==
+          theme_manager_get_font("font_heading"));
+    CHECK(lv_obj_get_style_text_font(narrow.child("status_text_label"), LV_PART_MAIN) !=
+          theme_manager_get_font("font_heading"));
+
+    // The poll runs while any copy is on screen, and stops with the last.
+    wide.widget().on_deactivate();
+    CHECK(tips_model::polling());
+    narrow.widget().on_deactivate();
+    CHECK_FALSE(tips_model::polling());
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "tips text font follows width, not colspan",
                  "[widget_size][tips]") {
     require_font_tokens_distinct();
 
     PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
 
     lv_obj_t* tip_container = h.child("tip_container");
     REQUIRE(tip_container != nullptr);
@@ -181,7 +211,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "tips text font follows width, not colspan",
 TEST_CASE_METHOD(LVGLUITestFixture, "a long tip title fills the tile's height and stops inside it",
                  "[widget_size][tips]") {
     PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
 
     lv_obj_t* tip_container = h.child("tip_container");
     REQUIRE(tip_container != nullptr);
@@ -221,7 +251,7 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     const bool saved_animations = display.get_animations_enabled();
     display.set_animations_enabled(true);
     // Attaching fades the first tip in.
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     h.resize(2, 1, 446, 108);
     lv_obj_t* label = h.child("status_text_label");
     REQUIRE(label != nullptr);
@@ -242,7 +272,7 @@ TEST_CASE_METHOD(FeaturedTipFixture,
 
 TEST_CASE_METHOD(FeaturedTipFixture, "tapping a featured line titles its dialog with the source",
                  "[widget_size][tips][featured_tip]") {
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     h.resize(2, 1, 446, 108);
     post("tap-for-source", "Measure twice, slice once.");
     h.widget().on_activate();
@@ -262,7 +292,7 @@ TEST_CASE_METHOD(FeaturedTipFixture, "tapping a featured line titles its dialog 
 TEST_CASE_METHOD(FeaturedTipFixture,
                  "a detached tips tile keeps no timer and drops a featured reply in flight",
                  "[widget_size][tips][featured_tip]") {
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     // A cancelled timer keeps its node until LVGL reaps it, with no callback.
     auto timers_on_tile = [&h]() {
         int n = 0;

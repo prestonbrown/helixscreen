@@ -37,8 +37,8 @@ lv_obj_t* button_text_label(lv_obj_t* btn) {
 } // namespace
 
 void register_control_buttons_widget() {
-    register_widget_factory("control_buttons", [](const std::string&) {
-        return std::make_unique<ControlButtonsWidget>();
+    register_widget_factory("control_buttons", [](const std::string& instance_id) {
+        return std::make_unique<ControlButtonsWidget>(instance_id);
     });
     // No init_subjects: the print_control_* subjects are owned and registered
     // by the helix::ui::PrintControlButtons singleton at startup.
@@ -57,21 +57,15 @@ ControlButtonsLayout decide_control_buttons_layout(int colspan, int rowspan, int
     return layout;
 }
 
-ControlButtonsWidget::ControlButtonsWidget() {
-    UI_MANAGED_SUBJECT_INT(labels_subject_, 1, labels_name_.c_str(), subjects_);
-    UI_MANAGED_SUBJECT_INT(column_subject_, 0, column_name_.c_str(), subjects_);
-    UI_MANAGED_SUBJECT_INT(fill_subject_, 0, fill_name_.c_str(), subjects_);
-    attr_storage_ = {"labels_subject", labels_name_,   "column_subject",
-                     column_name_,     "fill_subject", fill_name_};
-    for (const auto& s : attr_storage_) {
-        attrs_.push_back(s.c_str());
-    }
-    attrs_.push_back(nullptr);
+ControlButtonsWidget::ControlButtonsWidget(const std::string& instance_id)
+    : PanelWidget(instance_id) {
+    labels_subject_ = instance_subjects().add_int("labels", 1);
+    column_subject_ = instance_subjects().add_int("column", 0);
+    fill_subject_ = instance_subjects().add_int("fill", 0);
 }
 
 ControlButtonsWidget::~ControlButtonsWidget() {
     detach();
-    subjects_.deinit_all();
 }
 
 void ControlButtonsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
@@ -147,9 +141,9 @@ void ControlButtonsWidget::on_size_changed(int colspan, int rowspan, int width_p
     spdlog::debug("[ControlButtonsWidget] {}x{}px span {}, labels need {}px -> {} {}", width_px,
                   height_px, colspan, need, layout.column ? "column" : "row",
                   layout.labels ? "labels" : "icons only");
-    lv_subject_set_int(&column_subject_, layout.column ? 1 : 0);
-    lv_subject_set_int(&fill_subject_, layout.fill ? 1 : 0);
-    lv_subject_set_int(&labels_subject_, layout.labels ? 1 : 0);
+    lv_subject_set_int(column_subject_, layout.column ? 1 : 0);
+    lv_subject_set_int(fill_subject_, layout.fill ? 1 : 0);
+    lv_subject_set_int(labels_subject_, layout.labels ? 1 : 0);
 }
 
 } // namespace helix

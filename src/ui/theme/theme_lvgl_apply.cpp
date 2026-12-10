@@ -16,7 +16,9 @@
 #include "active_theme.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
+#include "lvgl/src/draw/lv_draw_private.h" // task areas: no public setter
 #include "lvgl/src/themes/lv_theme_private.h"
+#include "lvgl/src/widgets/bar/lv_bar_private.h" // orientation: no public getter
 #include "platform_capabilities.h"
 #include "theme_manager.h"
 #include "theme_manager_internal.h"
@@ -53,6 +55,71 @@ static bool extra_styles_initialized = false;
 static void init_extra_styles(const theme_palette_t* palette);
 static void update_handle_styles(const theme_palette_t* palette, int border_radius, bool is_dark);
 static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj);
+
+#if LV_USE_SLIDER
+/**
+ * @brief Trim a slider's track to its knob's travel.
+ *
+ * A slider's padding along its length is the knob's room past the track's ends:
+ * LVGL insets the fill and the knob's travel by it, but paints the track across
+ * the whole box, leaving bare track before the fill. Trimming the track's
+ * background, border and shadow by the same padding starts the track where the
+ * fill and the knob's centre start.
+ */
+static void trim_slider_track_to_knob_travel(lv_event_t* e) {
+    // A bar with no indicator to draw (a slider at 0) sends this event with no task.
+    lv_draw_task_t* task = lv_event_get_draw_task(e);
+    if (!task) {
+        return;
+    }
+    const auto* base = static_cast<const lv_draw_dsc_base_t*>(lv_draw_task_get_draw_dsc(task));
+    if (!base || base->part != LV_PART_MAIN) {
+        return;
+    }
+    const lv_draw_task_type_t type = lv_draw_task_get_type(task);
+    if (type != LV_DRAW_TASK_TYPE_FILL && type != LV_DRAW_TASK_TYPE_BORDER &&
+        type != LV_DRAW_TASK_TYPE_BOX_SHADOW) {
+        return;
+    }
+    lv_obj_t* obj = lv_event_get_current_target_obj(e);
+    const auto* bar = reinterpret_cast<const lv_bar_t*>(obj);
+    const bool hor = bar->orientation == LV_BAR_ORIENTATION_HORIZONTAL ||
+                     (bar->orientation != LV_BAR_ORIENTATION_VERTICAL &&
+                      lv_obj_get_width(obj) >= lv_obj_get_height(obj));
+    // A negative padding widens the fill past the track instead: nothing to trim.
+    const int32_t start = LV_MAX(0, hor ? lv_obj_get_style_pad_left(obj, LV_PART_MAIN)
+                                        : lv_obj_get_style_pad_top(obj, LV_PART_MAIN));
+    const int32_t end = LV_MAX(0, hor ? lv_obj_get_style_pad_right(obj, LV_PART_MAIN)
+                                      : lv_obj_get_style_pad_bottom(obj, LV_PART_MAIN));
+    if (start == 0 && end == 0) {
+        return;
+    }
+    const int32_t length = hor ? lv_area_get_width(&task->area) : lv_area_get_height(&task->area);
+    if (start + end >= length) {
+        return;
+    }
+    for (lv_area_t* a : {&task->area, &task->_real_area}) {
+        if (hor) {
+            a->x1 += start;
+            a->x2 -= end;
+        } else {
+            a->y1 += start;
+            a->y2 -= end;
+        }
+    }
+}
+
+static bool has_track_trim(lv_obj_t* obj) {
+    const uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (dsc && lv_event_dsc_get_cb(dsc) == trim_slider_track_to_knob_travel) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
 
 /**
  * @brief Build theme_palette_t from ModePalette
@@ -373,6 +440,11 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_MAIN | LV_STATE_DISABLED);
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_INDICATOR | LV_STATE_DISABLED);
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_KNOB | LV_STATE_DISABLED);
+        if (!has_track_trim(obj)) {
+            lv_obj_set_send_draw_task_events(obj, true);
+            lv_obj_add_event_cb(obj, trim_slider_track_to_knob_travel, // DECLARATIVE_OK: draw hook
+                                LV_EVENT_DRAW_TASK_ADDED, nullptr);
+        }
     }
 #endif
 
@@ -413,7 +485,9 @@ static ThemePalette convert_to_theme_palette(const theme_palette_t* p,
     palette.focus = p->focus;
     palette.border_radius = resolve_border_radius(props);
     palette.button_radius =
-        helix::theme_button_radius_px(runtime().display, props.border_radius_size);
+        helix::theme_button_radius_px(runtime().display, props.effective_button_radius_size());
+    palette.button_style = props.button_style;
+    palette.progress_style = props.progress_style;
     palette.border_width = props.border_width;
     palette.border_opacity = props.border_opacity;
     palette.shadow_width = props.shadow_intensity;

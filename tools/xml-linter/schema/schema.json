@@ -1544,6 +1544,9 @@
           "type": "enum",
           "enum": "button_variant"
         },
+        "solid": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },
@@ -1844,6 +1847,9 @@
         "fill": {
           "type": "string"
         },
+        "min_height_subject": {
+          "type": "string"
+        },
         "bars_align": {
           "type": "string"
         }
@@ -2066,6 +2072,14 @@
       "attributes": {},
       "inherits": "lv_obj"
     },
+    "progress_bar_core": {
+      "attributes": {
+        "sheen": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_bar"
+    },
     "swatch_paint": {
       "attributes": {
         "color": {
@@ -2209,6 +2223,10 @@
           "type": "string"
         }
       },
+      "inherits": "lv_obj"
+    },
+    "print_render_view": {
+      "attributes": {},
       "inherits": "lv_obj"
     },
     "setting_group": {
@@ -3189,6 +3207,7 @@
     "helix_sparkline",
     "leader_line",
     "plate_glow",
+    "progress_bar_core",
     "swatch_paint",
     "ams_lane_bar",
     "ams_lane_spool",
@@ -3200,6 +3219,7 @@
     "lv_obj-bind_tile_rung",
     "plugin_canvas",
     "plugin_table",
+    "print_render_view",
     "setting_group"
   ],
   "runtime_constants": [
@@ -3738,6 +3758,8 @@
     "button_height_xlarge",
     "button_height_xxlarge",
     "button_padding",
+    "button_radius_size",
+    "button_style",
     "button_width_action",
     "cal_arrow_w",
     "cal_arrow_w_large",
@@ -3968,6 +3990,7 @@
     "card_max_width",
     "card_min_width",
     "card_radius",
+    "card_style",
     "card_width",
     "catalog_min_width",
     "cell_ring_inner",
@@ -4973,6 +4996,9 @@
     "preview_offset_y",
     "primary",
     "progress_bar_height",
+    "progress_bar_height_glass",
+    "progress_bar_height_glow",
+    "progress_style",
     "ps_strip_button",
     "ps_strip_button_large",
     "ps_strip_button_medium",
@@ -5399,6 +5425,7 @@
     "tune_pa_btn_w_tiny",
     "tune_pa_btn_w_xlarge",
     "warning",
+    "widget_spacing",
     "wizard_dropdown_height",
     "wizard_dropdown_height_large",
     "wizard_dropdown_height_medium",

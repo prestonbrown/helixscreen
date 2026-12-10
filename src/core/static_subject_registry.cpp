@@ -52,8 +52,8 @@ void StaticSubjectRegistry::register_deinit(const char* name,
                                             helix::SharedCallback<void()> deinit_fn,
                                             Lifetime lifetime, const void* owner) {
     // Names identify a subject source, not a registration event. A source that is
-    // torn down and rebuilt (PrintStatusWidget's DetailedFormatter, when the last
-    // print-status widget leaves the dashboard and one is added back) re-registers
+    // torn down and rebuilt (a widget's shared subjects, when the last copy
+    // leaves the dashboard and one is added back) re-registers
     // under the same name, and keeping both would leave a stale callback closed
     // over the previous instance to run alongside the live one.
     //

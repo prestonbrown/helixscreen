@@ -68,17 +68,15 @@ TEST_CASE_METHOD(SharedHeaterWidgetFixture,
                  "Tool switcher: a docked nozzle shows no heater reading",
                  "[tool_switcher][indx][shared_heater]") {
     seed(2);
-    ToolSwitcherWidget widget(state());
+    ToolSwitcherWidget widget("tool_switcher", state());
     widget.attach(make_tile("panel_widget_tool_switcher"), test_screen());
     state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 215.0}}}});
     UpdateQueue::instance().drain_until_empty();
 
     CHECK_FALSE(ToolSwitcherTestAccess::head_temp_text(widget, 2).empty());
-    CHECK(ToolSwitcherTestAccess::head_hot(widget, 2));
     for (int docked : {0, 1, 3}) {
         CAPTURE(docked);
         CHECK(ToolSwitcherTestAccess::head_temp_text(widget, docked).empty());
-        CHECK_FALSE(ToolSwitcherTestAccess::head_hot(widget, docked));
     }
     widget.detach();
 }
@@ -86,7 +84,7 @@ TEST_CASE_METHOD(SharedHeaterWidgetFixture,
 TEST_CASE_METHOD(SharedHeaterWidgetFixture, "Nozzle temps: the one row follows the mounted nozzle",
                  "[nozzle_temps][indx][shared_heater]") {
     seed(2);
-    NozzleTempsWidget widget(state());
+    NozzleTempsWidget widget("nozzle_temps", state());
     widget.attach(make_tile("panel_widget_nozzle_temps"), test_screen());
     UpdateQueue::instance().drain_until_empty();
     REQUIRE(NozzleTempsTestAccess::row_count(widget) == 1);

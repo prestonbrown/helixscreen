@@ -48,10 +48,7 @@
       <lv_obj width="100%"
               height="content" flex_flow="row" scrollable="false" clickable="false" style_bg_opa="0"
               style_border_width="0" style_pad_all="0" style_pad_gap="#space_xs" style_flex_cross_place="center">
-        <lv_bar width="0"
-                height="#space_xs" flex_grow="1" min_value="0" max_value="100" value="60" clickable="false"
-                style_radius="#border_radius" style_bg_color="#text_subtle" style_bg_opa="120"
-                style_bg_color-indicator="#primary"/>
+        <progress_bar width="0" flex_grow="1" value="60" clickable="false"/>
         <text_small text="Pause"/>
         <text_small text="Tune"/>
         <text_small text="Cancel" style_text_color="#danger"/>

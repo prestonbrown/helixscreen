@@ -39,13 +39,6 @@ class PowerDeviceWidget : public TiledPanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    std::string get_component_name() const override {
-        return "panel_widget_power_device";
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     void handle_clicked();
     static void power_device_clicked_cb(lv_event_t* e);
     /// A tile_color_grid swatch in the open picker; applies live and leaves the card up.
@@ -54,7 +47,6 @@ class PowerDeviceWidget : public TiledPanelWidget {
     static void picker_row_cb(lv_event_t* e);
 
   private:
-    std::string instance_id_;
     std::string device_name_;
     std::string icon_name_; // Custom icon, empty = "power_cycle" default
     uint32_t color_ = 0;    // User colour (RGB), 0 = the state colours

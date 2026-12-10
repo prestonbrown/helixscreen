@@ -158,6 +158,18 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::ButtonOutline)].configure = configure_button_outline;
     styles_[static_cast<size_t>(StyleRole::ButtonSuccess)].configure = configure_button_success;
     styles_[static_cast<size_t>(StyleRole::ButtonWarning)].configure = configure_button_warning;
+    styles_[static_cast<size_t>(StyleRole::ButtonPrimarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::primary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSecondarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::secondary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonTertiarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::tertiary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonDangerSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::danger>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSuccessSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::success>;
+    styles_[static_cast<size_t>(StyleRole::ButtonWarningSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::warning>;
     styles_[static_cast<size_t>(StyleRole::ButtonDisabled)].configure = configure_button_disabled;
     styles_[static_cast<size_t>(StyleRole::ButtonPressed)].configure = configure_button_pressed;
 
@@ -172,6 +184,10 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Slider)].configure = configure_slider;
     styles_[static_cast<size_t>(StyleRole::Spinner)].configure = configure_spinner;
     styles_[static_cast<size_t>(StyleRole::Arc)].configure = configure_arc;
+    styles_[static_cast<size_t>(StyleRole::ProgressTrack)].configure =
+        helix::configure_progress_track;
+    styles_[static_cast<size_t>(StyleRole::ProgressIndicator)].configure =
+        helix::configure_progress_indicator;
 }
 
 void ThemeManager::apply_palette(const ThemePalette& palette) {

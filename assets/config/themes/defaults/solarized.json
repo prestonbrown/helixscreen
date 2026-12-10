@@ -4,14 +4,14 @@
     "screen_bg": "#002B36",
     "overlay_bg": "#073642",
     "card_bg": "#094555",
-    "elevated_bg": "#586E75",
+    "elevated_bg": "#0E5568",
     "border": "#657B83",
     "text": "#FDF6E3",
-    "text_muted": "#EEE8D5",
+    "text_muted": "#A3AEAB",
     "text_subtle": "#93A1A1",
     "primary": "#268BD2",
-    "secondary": "#6C71C4",
-    "tertiary": "#2AA198",
+    "secondary": "#2AA198",
+    "tertiary": "#6C71C4",
     "info": "#268BD2",
     "success": "#859900",
     "warning": "#B58900",
@@ -19,7 +19,7 @@
     "focus": "#268BD2"
   },
   "light": {
-    "screen_bg": "#FDF6E3",
+    "screen_bg": "#F8F1DE",
     "overlay_bg": "#EEE8D5",
     "card_bg": "#FFFFFF",
     "elevated_bg": "#F5EFDC",
@@ -28,8 +28,8 @@
     "text_muted": "#073642",
     "text_subtle": "#586E75",
     "primary": "#268BD2",
-    "secondary": "#6C71C4",
-    "tertiary": "#2AA198",
+    "secondary": "#2AA198",
+    "tertiary": "#6C71C4",
     "info": "#268BD2",
     "success": "#859900",
     "warning": "#B58900",
@@ -41,5 +41,6 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "progress_style": "flat"
 }

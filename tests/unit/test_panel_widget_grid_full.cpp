@@ -27,6 +27,7 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/layout_manager_test_access.h"
+#include "../test_helpers/scoped_int_subject.h"
 #include "../test_helpers/scoped_xml_component_stub.h"
 #include "../ui_test_utils.h"
 #include "config.h"
@@ -63,21 +64,17 @@ struct GridFullSpyWidget : helix::PanelWidget {
         s_attached.clear();
     }
 
-    explicit GridFullSpyWidget(std::string wid) : wid_(std::move(wid)) {}
+    explicit GridFullSpyWidget(std::string wid) : PanelWidget(wid) {}
 
     void attach(lv_obj_t*, lv_obj_t*) override {
-        s_attached.push_back(wid_);
+        s_attached.push_back(id());
     }
     void detach() override {}
-    const char* id() const override {
-        return wid_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_grid_full_spy_widget";
     }
 
   private:
-    std::string wid_;
 };
 
 std::vector<std::string> GridFullSpyWidget::s_attached;
@@ -450,6 +447,37 @@ TEST_CASE_METHOD(GridFullFixture, "An evicted widget returns on its own when a c
     CHECK(shutdown.enabled);
     CHECK(shutdown.col >= 0);
     CHECK(shutdown.row >= 0);
+
+    PanelWidgetManager::instance().clear_panel_config(panel_id);
+}
+
+// AMS has no widget class: the manager builds its component by name. Every copy
+// builds the one component, so a second copy is a second tile.
+TEST_CASE_METHOD(GridFullFixture, "A second copy of a widget without a class gets its own tile",
+                 "[panel_widget][manager][multi_instance]") {
+    helix::test::ScopedIntSubject slots("ams_slot_count", 4);
+    const std::string panel_id = "test_grid_ams_copies";
+    auto* cfg = Config::get_instance();
+    nlohmann::json widgets = nlohmann::json::array();
+    for (const auto& [id, col] : {std::pair<const char*, int>{"ams", 0}, {"ams:2", 4}}) {
+        widgets.push_back({{"id", id},
+                           {"enabled", true},
+                           {"col", col},
+                           {"row", 0},
+                           {"colspan", 2 * GridLayout::TRACKS_PER_CELL},
+                           {"rowspan", 2 * GridLayout::TRACKS_PER_CELL}});
+    }
+    cfg->set<nlohmann::json>(
+        cfg->df() + "panel_widgets/" + panel_id,
+        nlohmann::json{{"main_page_index", 0},
+                       {"next_page_id", 2},
+                       {"pages",
+                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
+                         {{"id", "copies"}, {"widgets", widgets}}}}});
+    relaunch(panel_id);
+
+    CHECK(lv_obj_find_by_name(last_container, "ams") != nullptr);
+    CHECK(lv_obj_find_by_name(last_container, "ams:2") != nullptr);
 
     PanelWidgetManager::instance().clear_panel_config(panel_id);
 }

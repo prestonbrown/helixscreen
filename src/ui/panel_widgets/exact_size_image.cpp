@@ -3,16 +3,29 @@
 #include "exact_size_image.h"
 
 #include "core/http_executor.h"
+#include "core/update_queue.h"
 #include "helix_fs.h"
 #include "prerendered_images.h"
 
 #include <spdlog/spdlog.h>
 
+#include <map>
 #include <utility>
+#include <vector>
 
 namespace helix::ui {
 
 namespace {
+
+/// Every cache entry being generated, keyed by its cache path, with what each
+/// asker runs once it lands. Two surfaces asking for the same copy (two printer
+/// image copies the same size) share one generation. Main thread only.
+using GenerationDone = std::function<void(bool generated)>;
+std::map<std::string, std::vector<GenerationDone>>& generations_running() {
+    static std::map<std::string, std::vector<GenerationDone>> running;
+    return running;
+}
+size_t s_generations_started = 0;
 
 /// The size the image takes at the next layout pass. A callout move declares a
 /// pixel rect whose coords only follow once layout runs, and this is read from
@@ -127,55 +140,82 @@ void ExactSizeImage::generate_if_missing(const std::string& source) {
     }
 
     const std::string cache_path = helix::get_cached_printer_image_path(source, w, h);
-    spdlog::debug("[{}] Cache miss, generating {}x{} from '{}'", log_tag_, w, h, source);
     inflight_ = true;
     auto tok = lifetime_.token();
     const int gen_w = static_cast<int>(w);
     const int gen_h = static_cast<int>(h);
+    GenerationDone done = [this, tok, source, cache_path, gen_w, gen_h](bool generated) {
+        if (!tok.expired())
+            on_generated(source, cache_path, gen_w, gen_h, generated);
+    };
 
-    helix::http::HttpExecutor::fast().submit([this, tok, source, cache_path, gen_w, gen_h]() {
-        // Worker thread: no `this` access and no lv_* call. The generation reads
+    auto& running = generations_running();
+    if (auto it = running.find(cache_path); it != running.end()) {
+        spdlog::debug("[{}] {}x{} from '{}' is already being generated, waiting for it", log_tag_,
+                      w, h, source);
+        it->second.push_back(std::move(done));
+        return;
+    }
+    running[cache_path].push_back(std::move(done));
+    ++s_generations_started;
+    spdlog::debug("[{}] Cache miss, generating {}x{} from '{}'", log_tag_, w, h, source);
+
+    helix::http::HttpExecutor::fast().submit([source, cache_path, gen_w, gen_h]() {
+        // Worker thread: no lv_* call and no asker's state. The generation reads
         // and writes files and returns a plain bool.
         const bool generated =
             helix::generate_cached_printer_image(source, gen_w, gen_h, cache_path);
-
-        tok.defer("ExactSizeImage::cache_generated", [this, source, cache_path, gen_w, gen_h,
-                                                      generated]() {
-            inflight_ = false;
-            // Whatever was deferred is asked for again below, from the current state.
-            deferred_.reset();
-            if (source_ != source) {
-                // The owner moved to another image while the worker ran, and its
-                // own request was refused while this one ran. The entry stays on
-                // disk for whenever this source comes back.
-                spdlog::debug("[{}] Cache for '{}' is no longer the displayed source, "
-                              "discarding result",
-                              log_tag_, source);
-                if (!source_.empty())
-                    generate_if_missing(source_);
+        helix::ui::queue_update("ExactSizeImage::cache_generated", [cache_path, generated]() {
+            auto& waiting = generations_running();
+            auto it = waiting.find(cache_path);
+            if (it == waiting.end())
                 return;
-            }
-            if (!generated) {
-                spdlog::warn("[{}] Cache generation failed, using scaled source", log_tag_);
-                return;
-            }
-            lv_obj_t* img = image_ ? image_() : nullptr;
-            if (!img)
-                return;
-            int32_t now_w = 0, now_h = 0;
-            declared_image_size(img, now_w, now_h);
-            if (now_w != gen_w || now_h != gen_h) {
-                // The image was resized while the worker ran; this copy is cut
-                // for the old rect.
-                generate_if_missing(source);
-                return;
-            }
-            show_exact(img, "A:" + cache_path);
-            if (applied_source_ == source && applied_w_ == now_w && applied_h_ == now_h)
-                applied_exact_ = true;
-            spdlog::debug("[{}] Cached and loaded: {} ({}x{})", log_tag_, cache_path, gen_w, gen_h);
+            std::vector<GenerationDone> askers = std::move(it->second);
+            waiting.erase(it);
+            for (auto& asker : askers)
+                asker(generated);
         });
     });
+}
+
+void ExactSizeImage::on_generated(const std::string& source, const std::string& cache_path,
+                                  int gen_w, int gen_h, bool generated) {
+    inflight_ = false;
+    // Whatever was deferred is asked for again below, from the current state.
+    deferred_.reset();
+    if (source_ != source) {
+        // The owner moved to another image while the worker ran, and its own
+        // request was refused while this one ran. The entry stays on disk for
+        // whenever this source comes back.
+        spdlog::debug("[{}] Cache for '{}' is no longer the displayed source, discarding result",
+                      log_tag_, source);
+        if (!source_.empty())
+            generate_if_missing(source_);
+        return;
+    }
+    if (!generated) {
+        spdlog::warn("[{}] Cache generation failed, using scaled source", log_tag_);
+        return;
+    }
+    lv_obj_t* img = image_ ? image_() : nullptr;
+    if (!img)
+        return;
+    int32_t now_w = 0, now_h = 0;
+    declared_image_size(img, now_w, now_h);
+    if (now_w != gen_w || now_h != gen_h) {
+        // The image was resized while the worker ran; this copy is cut for the
+        // old rect.
+        generate_if_missing(source);
+        return;
+    }
+    show_exact(img, "A:" + cache_path);
+    if (applied_source_ == source && applied_w_ == now_w && applied_h_ == now_h)
+        applied_exact_ = true;
+    spdlog::debug("[{}] Cached and loaded: {} ({}x{})", log_tag_, cache_path, gen_w, gen_h);
+}
+
+size_t ExactSizeImage::generations_started() {
+    return s_generations_started;
 }
 
 bool ExactSizeImage::apply(const std::string& source) {
@@ -212,7 +252,8 @@ void ExactSizeImage::cancel() {
         return;
     const Deferred d = *deferred_;
     deferred_.reset();
-    if (!helix::http::HttpExecutor::fast().running())
+    if (!helix::http::HttpExecutor::fast().running() ||
+        generations_running().count(d.cache_path) != 0)
         return;
     helix::http::HttpExecutor::fast().submit([d]() {
         // Worker thread: files only. The running generation may have written it.

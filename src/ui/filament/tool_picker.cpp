@@ -106,13 +106,14 @@ FeederLabelForm feeder_label_form_for(int cell_w) {
 }
 
 bool ToolPicker::open(lv_obj_t* screen, lv_obj_t* anchor, AnchorAlign align, Mode mode,
-                      std::function<void(int)> on_pick) {
+                      std::function<void(int)> on_pick, void* owner) {
     if (is_visible() || !screen || !anchor || ToolState::instance().tools().empty()) {
         return false;
     }
     init_subjects();
     mode_ = mode;
     on_pick_ = std::move(on_pick);
+    owner_ = owner;
 
     auto& model = ToolHeadsModel::instance();
     const bool target = mode == Mode::Target;
