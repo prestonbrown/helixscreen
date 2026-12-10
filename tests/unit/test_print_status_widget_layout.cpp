@@ -25,6 +25,7 @@ PrintStatusWidgetLayoutInput printing(int w, int h) {
     PrintStatusWidgetLayoutInput in;
     in.content_w = w;
     in.content_h = h;
+    in.wide_column_w = w * 6 / 10;
     in.active = true;
     in.needs.glance = rung_box(90, 20);
     in.needs.cell = rung_box(120, 70);
@@ -153,6 +154,21 @@ TEST_CASE("print status tile: the picture", "[print_status_widget][layout]") {
     CHECK(decide(in).show_thumb);
     // Glance never.
     CHECK_FALSE(decide(printing(100, 400)).show_thumb);
+}
+
+TEST_CASE("print status tile: a Wide tile fits the detail line to its text column",
+          "[print_status_widget][layout]") {
+    // 300 wide holds the 150-wide line, but a Wide tile's column is 180 of it.
+    auto in = printing(300, 200);
+    in.needs.wide = rung_box(260, 70);
+    REQUIRE(decide(in).rung == SizeRung::Wide);
+    CHECK(decide(in).show_detail);
+    in.wide_column_w = 149;
+    CHECK_FALSE(decide(in).show_detail);
+    // A Cell's column is the whole width.
+    in.needs.wide = rung_box(400, 70);
+    REQUIRE(decide(in).rung == SizeRung::Cell);
+    CHECK(decide(in).show_detail);
 }
 
 TEST_CASE("print status tile: idle shows the detail line where it fits",

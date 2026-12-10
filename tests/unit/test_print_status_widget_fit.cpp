@@ -8,12 +8,16 @@
 // what the theme actually draws.
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/job_queue_state_test_access.h"
+#include "../test_helpers/job_queue_subjects_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_size.h"
+#include "print_start_phase.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 
@@ -70,10 +74,16 @@ std::string first_overrun(lv_obj_t* root) {
 
 TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at every span",
                  "[print_status_widget][layout][fit][slow]") {
-    // [slow]: one full XML layout per span and state, about a hundred of them.
+    // [slow]: one full XML layout per span and state, a few hundred of them.
     const UiBreakpoint bp = widget_size::current_breakpoint();
     const float track = static_cast<float>(GridLayout::GRID_CELL[to_int(bp)]);
     const int gutter = GridLayout::gutter_px();
+
+    // A job waits in the queue, so every state may also show the up-next row.
+    JobQueueState jqs(nullptr, nullptr);
+    ScopedJobQueueSubjects subject_guard;
+    jqs.init_subjects();
+    JobQueueStateTestAccess::deliver_status(jqs, status_with(2));
 
     PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     std::vector<const char*> attrs = widget.component_attrs();
@@ -82,11 +92,27 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
     REQUIRE(comp != nullptr);
     widget.attach_tile(comp, test_screen());
 
+    struct Case {
+        const char* name;
+        PrintJobState wire;
+        PrintStartPhase phase;
+    };
+    // Preparing shows the phase bar and a message long enough to wrap where the
+    // tile is narrow; paused adds the badge beside the name.
+    const Case cases[] = {
+        {"idle", PrintJobState::STANDBY, PrintStartPhase::IDLE},
+        {"printing", PrintJobState::PRINTING, PrintStartPhase::IDLE},
+        {"paused", PrintJobState::PAUSED, PrintStartPhase::IDLE},
+        {"preparing", PrintJobState::PRINTING, PrintStartPhase::HEATING_NOZZLE},
+    };
+
     int checked = 0;
     int refused = 0;
     std::string overrun;
-    for (const PrintJobState state : {PrintJobState::STANDBY, PrintJobState::PRINTING}) {
-        helix::test::set_wire_state(get_printer_state(), state);
+    for (const Case& c : cases) {
+        helix::test::set_wire_state(get_printer_state(), c.wire);
+        get_printer_state().print_state().set_print_start_state(
+            c.phase, "Heating the nozzle and the bed to print temperature", 40);
         helix::ui::UpdateQueue::instance().drain_until_empty();
         for (int cols = 2; cols <= 16 && overrun.empty(); ++cols) {
             for (int rows = 2; rows <= 10 && overrun.empty(); ++rows) {
@@ -103,18 +129,19 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
                 ++checked;
                 const std::string where = first_overrun(comp);
                 if (!where.empty()) {
-                    overrun = std::string(state == PrintJobState::PRINTING ? "printing" : "idle") +
-                              " " + std::to_string(cols) + "x" + std::to_string(rows) +
-                              " tracks: " + where;
+                    overrun = std::string(c.name) + " " + std::to_string(cols) + "x" +
+                              std::to_string(rows) + " tracks: " + where;
                 }
             }
         }
     }
+    get_printer_state().print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     widget.detach_tile();
     lv_obj_delete(comp);
 
     // The sweep reached both refused and accepted sizes, so it measured something.
     CHECK(refused > 0);
-    CHECK(checked > 100);
+    CHECK(checked > 200);
     CHECK(overrun == std::string{});
 }

@@ -44,6 +44,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 
 #include <memory>
@@ -64,7 +65,7 @@ class IdleRunoutEdgeFixture : public LVGLTestFixture {
   public:
     IdleRunoutEdgeFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
         PanelWidgetManager::instance().init_widget_subjects();
-        PrintStatusWidget::init_static_subjects();
+        helix::print_status_model_init_subjects();
 
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<MoonrakerAPI>(mock_client, get_printer_state());
@@ -316,7 +317,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     };
 
     PanelWidgetManager::instance().init_widget_subjects();
-    PrintStatusWidget::init_static_subjects();
+    helix::print_status_model_init_subjects();
     AmsState::instance().clear_backends();
     auto& fsm = FilamentSensorManager::instance();
     fsm.init_subjects();

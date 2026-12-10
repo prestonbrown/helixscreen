@@ -29,6 +29,7 @@
 #include "lock_manager.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/filament_sensor_widget.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "tile_color.h"
 
@@ -125,8 +126,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
          [] { helix::init_print_completion_subjects(); }, false},
         {"LockManager", "lock_pin_set", [] { helix::LockManager::instance().init_subjects(); },
          false},
-        {"PrintStatusWidgetSubjects", "print_status_idle_detail",
-         [] { PrintStatusWidget::init_static_subjects(); }, false},
+        {"PrintStatusModelSubjects", "print_status_idle_detail",
+         [] { helix::print_status_model_init_subjects(); }, false},
         {"TileColorSubjects", "tile_color_selected", [] { helix::tile_color::register_subjects(); },
          true},
         {"TileEditCallout", "tile_callout_title",

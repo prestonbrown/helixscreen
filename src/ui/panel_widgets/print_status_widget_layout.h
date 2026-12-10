@@ -34,7 +34,9 @@ struct PrintStatusWidgetLayoutInput {
     /// include the action buttons, which are the idle tile's reason to exist.
     RungNeeds needs;
     /// The secondary line: "Done 10:21 · 25 / 240" printing, "Completed 23h ago · 18m" idle.
+    /// It sits in the text column, which a Wide tile narrows to wide_column_w.
     PrintTileRow detail;
+    int wide_column_w = 0;
     /// Pause and Stop while printing, icon-only. Idle, the buttons are in the rungs.
     PrintTileRow controls;
     int controls_labelled_w = 0; ///< the button row with both captions
@@ -82,25 +84,27 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
     int left = in.content_h - base.h;
     v.used_h = base.h;
     const bool roomy = v.rung != SizeRung::Glance;
-    const auto take = [&](const PrintTileRow& row) {
-        if (left < row.h || in.content_w < row.w)
+    const auto take_in = [&](const PrintTileRow& row, int width) {
+        if (left < row.h || width < row.w)
             return false;
         left -= row.h;
         v.used_h += row.h;
         return true;
     };
+    const auto take = [&](const PrintTileRow& row) { return take_in(row, in.content_w); };
+    const int column_w = v.rung == SizeRung::Wide ? in.wide_column_w : in.content_w;
 
     // The idle buttons are inside every rung; printing, they are the first row
     // under the progress.
     bool open = roomy;
     if (in.active) {
-        v.show_detail = open && take(in.detail);
+        v.show_detail = open && take_in(in.detail, column_w);
         open = v.show_detail;
         v.show_controls = open && take(in.controls);
         open = v.show_controls;
     } else {
         v.show_controls = true;
-        v.show_detail = open && take(in.detail);
+        v.show_detail = open && take_in(in.detail, column_w);
         open = v.show_detail;
     }
     v.controls_labelled = v.show_controls && in.content_w >= in.controls_labelled_w;

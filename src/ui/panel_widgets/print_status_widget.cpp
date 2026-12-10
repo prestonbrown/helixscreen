@@ -9,6 +9,7 @@
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_print_select.h"
 #include "ui_panel_print_status.h"
+#include "ui_pause_markers.h"
 #include "ui_utils.h"
 
 #include "ams_backend.h"
@@ -32,6 +33,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "print_history_manager.h"
+#include "print_status_model.h"
 #include "printer_event_journal.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
@@ -55,31 +57,12 @@
 #include <cstring>
 
 namespace {
-/// The idle text and picture every copy of the tile shows.
-struct SharedSubjects {
-    helix::Subject idle_filename{};
-    helix::Subject idle_detail{};
-    helix::Subject idle_has_last{};
-    helix::Subject idle_thumb_path{};
-    char idle_filename_buf[160]{};
-    char idle_detail_buf[160]{};
-    char idle_thumb_path_buf[512]{};
-};
-SharedSubjects s_shared;
-helix::WidgetSubjects s_shared_subjects{"PrintStatusWidgetSubjects"};
-
-// The idle picture before history names one: the same image the print-thumbnail
-// subject publishes for a file with none. The pointer outlives the widget, which
-// lv_image_set_src and the subject both require.
-const char* benchy_thumb_path() {
-    return helix::PrinterPrintState::no_thumbnail_placeholder();
-}
-
 void open_temp_graph_for(lv_event_t* e, TempGraphOverlay::Mode mode);
 } // namespace
 
 namespace helix {
 void register_print_status_widget() {
+    register_widget_subjects("print_status", print_status_model_init_subjects);
     register_widget_factory("print_status", [](const std::string& instance_id) {
         return std::make_unique<PrintStatusWidget>(instance_id);
     });
@@ -122,9 +105,21 @@ PrintStatusTileParts measure_print_status_tile_parts() {
     const int progress_w =
         measure_text_px("100%", heading) + 2 * xs + icon_xs + measure_text_px("88h 88m", body);
     p.active.glance = rung_box(progress_w, heading_h);
-    p.active.cell = rung_box(std::max(progress_w, name_w), body_h + xxs + heading_h + xxs + bar);
+    // The name row also holds the Paused badge, a pill a little taller than small text.
+    const lv_font_t* badge_icon = lv_xml_get_font(nullptr, "mdi_icons_16");
+    const int badge_h = std::max(small_h, badge_icon ? line_px(badge_icon) : small_h) + 2 * xxs;
+    const int name_row_h = std::max(body_h, badge_h);
+    p.active.cell =
+        rung_box(std::max(progress_w, name_w), name_row_h + xxs + heading_h + xxs + bar);
     // Wide: the column takes 65% beside a 35% picture.
     p.active.wide = rung_box((p.active.cell.w + sm) * 100 / 65, p.active.cell.h);
+    // Preparing: the phase bar and its status line take the progress line's and the
+    // bar's place. The phase message and time left share a line and wrap to a second
+    // where the width runs out, so both lines are counted.
+    const int preparing_h = bar + xs + small_h + xs + small_h;
+    p.preparing.glance = rung_box(progress_w, preparing_h);
+    p.preparing.cell = rung_box(std::max(progress_w, name_w), name_row_h + xxs + preparing_h);
+    p.preparing.wide = rung_box(p.active.wide.w, p.preparing.cell.h);
     // The finish time alone; the layer count after it truncates.
     p.active_detail = {measure_text_px(fmt::format(lv_tr("Done {}"), "88:88 PM") + " +8", small),
                        small_h + xxs};
@@ -156,25 +151,10 @@ PrintStatusTileParts measure_print_status_tile_parts() {
 
 using namespace helix;
 
-void PrintStatusWidget::init_static_subjects() {
-    s_shared_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_STRING(s_shared.idle_filename, s_shared.idle_filename_buf, "",
-                                  "print_status_idle_filename", s_shared_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_shared.idle_detail, s_shared.idle_detail_buf, "",
-                                  "print_status_idle_detail", s_shared_subjects);
-        UI_MANAGED_SUBJECT_INT(s_shared.idle_has_last, 0, "print_status_idle_has_last",
-                               s_shared_subjects);
-        // Resolved to its bundle-absolute path before the subject captures it: a
-        // raw "A:assets/images/..." literal misses the /assets mount on firmware.
-        UI_MANAGED_SUBJECT_STRING(s_shared.idle_thumb_path, s_shared.idle_thumb_path_buf,
-                                  benchy_thumb_path(), "print_status_idle_thumb_path",
-                                  s_shared_subjects);
-    });
-}
-
 PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
     : PanelWidget(instance_id), printer_state_(get_printer_state()) {
-    init_static_subjects();
+    print_status_model_init_subjects();
+    verdict_.rung = SizeRung::Cell;
     // Published before the manager parses the component, which drops a binding
     // whose subject is missing at parse time.
     auto& bag = instance_subjects();
@@ -313,9 +293,9 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     update_idle_text();
     const PrintState state = printer_state_.print_state().get_print_lifecycle();
     is_active_ = job_holds_machine(state);
-    // A recycled instance lands on a fresh tree: publish what it last decided
-    // before the first layout, then decide again once the tick settles.
-    publish_tile_subjects();
+    // A recycled instance lands on a fresh tree with its last granted size: decide
+    // for the state it finds now, then again once the tick settles.
+    refresh();
     schedule_refresh();
     if (is_active_) {
         defer_apply_active_thumbnail();
@@ -349,6 +329,8 @@ void PrintStatusWidget::detach() {
     nozzle_icon_binder_.unbind();
     bed_icon_binder_.unbind();
     chamber_icon_binder_.unbind();
+    wired_temps_.reset();
+    wired_bar_.reset();
 #if defined(HELIX_PLATFORM_ESP32)
     print_psram_thumb_observer_.reset();
     // Instances are recycled, so the lv_image outlives this detach, and for a
@@ -387,16 +369,26 @@ void PrintStatusWidget::on_activate() {
 
 // Size-dependent layout
 
-PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int height_px, bool active,
-                                                         bool big_tile) const {
+PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int height_px,
+                                                         TileState state, bool big_tile) const {
     const ContentChrome chrome = content_padding_or_estimate(root(), "space_sm", "space_sm");
+    // The card's border sits inside its box too, and the padding measure leaves it
+    // out. Before the tree exists there is no border to read.
+    const int border =
+        root() ? static_cast<int>(lv_obj_get_style_border_width(root(), LV_PART_MAIN)) : 0;
     const PrintStatusTileParts parts = measure_print_status_tile_parts();
+    const bool active = state != TileState::Idle;
     PrintStatusWidgetLayoutInput in;
-    in.content_w = width_px - chrome.w;
-    in.content_h = height_px - chrome.h;
+    in.content_w = width_px - chrome.w - 2 * border;
+    in.content_h = height_px - chrome.h - 2 * border;
     in.active = active;
-    in.needs = active ? parts.active : parts.idle;
+    in.needs = state == TileState::Idle        ? parts.idle
+               : state == TileState::Preparing ? parts.preparing
+                                               : parts.active;
     in.detail = active ? parts.active_detail : parts.idle_detail;
+    // Wide: the picture takes 35% of the row and a gap before the text column.
+    in.wide_column_w =
+        in.content_w - in.content_w * 35 / 100 - theme_manager_get_spacing("space_sm");
     in.controls = parts.controls;
     in.controls_labelled_w = active ? parts.controls_labelled_w : parts.idle_labelled_w;
     in.up_next = parts.up_next;
@@ -416,8 +408,17 @@ void PrintStatusWidget::on_size_changed(int colspan, int rowspan, int width_px, 
 }
 
 bool PrintStatusWidget::fits_at(int width_px, int height_px) const {
-    return decide(width_px, height_px, false, false).fits &&
-           decide(width_px, height_px, true, false).fits;
+    return decide(width_px, height_px, TileState::Idle, false).fits &&
+           decide(width_px, height_px, TileState::Printing, false).fits &&
+           decide(width_px, height_px, TileState::Preparing, false).fits;
+}
+
+PrintStatusWidget::TileState PrintStatusWidget::tile_state() const {
+    if (!is_active_)
+        return TileState::Idle;
+    const int phase =
+        lv_subject_get_int(printer_state_.print_state().get_print_start_phase_subject());
+    return phase != 0 ? TileState::Preparing : TileState::Printing;
 }
 
 void PrintStatusWidget::schedule_refresh() {
@@ -428,9 +429,8 @@ void PrintStatusWidget::schedule_refresh() {
 }
 
 void PrintStatusWidget::refresh() {
-    if (granted_w_ <= 0 || granted_h_ <= 0)
-        return;
-    verdict_ = decide(granted_w_, granted_h_, is_active_, big_tile_);
+    if (granted_w_ > 0 && granted_h_ > 0)
+        verdict_ = decide(granted_w_, granted_h_, tile_state(), big_tile_);
     publish_tile_subjects();
     spdlog::debug("[PrintStatusWidget] {} {}x{} active={} rung={} detail={} controls={} "
                   "labelled={} up_next={} temps={} thumb={}",
@@ -450,19 +450,30 @@ void PrintStatusWidget::publish_tile_subjects() {
     set_int_if_changed(show_temps_subject_, verdict_.show_temps ? 1 : 0);
     // Last: it builds or drops the printing branch, which reads the rest.
     set_int_if_changed(active_subject_, is_active_ ? 1 : 0);
-    bind_heater_icons();
+    bind_active_branch();
 }
 
-void PrintStatusWidget::bind_heater_icons() {
-    nozzle_icon_binder_.unbind();
-    bed_icon_binder_.unbind();
-    chamber_icon_binder_.unbind();
+void PrintStatusWidget::bind_active_branch() {
+    // The printing branch is built and dropped with the state; wire each part once
+    // per build.
     lv_obj_t* temps = widget_obj_ ? lv_obj_find_by_name(widget_obj_, "ps_temps") : nullptr;
-    if (!temps)
-        return;
-    nozzle_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Nozzle);
-    bed_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Bed);
-    chamber_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Chamber);
+    if (temps != wired_temps_.get()) {
+        wired_temps_ = temps;
+        nozzle_icon_binder_.unbind();
+        bed_icon_binder_.unbind();
+        chamber_icon_binder_.unbind();
+        if (temps) {
+            nozzle_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Nozzle);
+            bed_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Bed);
+            chamber_icon_binder_.bind(temps, printer_state_, helix::HeaterType::Chamber);
+        }
+    }
+    // Scheduled-pause ticks on the bar; its fill stays on the XML binding.
+    lv_obj_t* bar = widget_obj_ ? lv_obj_find_by_name(widget_obj_, "ps_progress_bar") : nullptr;
+    if (bar != wired_bar_.get()) {
+        wired_bar_ = bar;
+        helix::ui::attach_bar_pause_markers(bar, printer_state_);
+    }
 }
 
 void PrintStatusWidget::on_print_state_changed(PrintState state) {
@@ -470,7 +481,6 @@ void PrintStatusWidget::on_print_state_changed(PrintState state) {
     // printer still reports standby while the machine homes and probes.
     is_active_ = job_holds_machine(state);
     refresh();
-    publish_tile_subjects();
     if (is_active_) {
         defer_apply_active_thumbnail();
     } else {
@@ -486,17 +496,13 @@ void PrintStatusWidget::update_idle_text() {
     // none left the tile reads as never-printed.
     const PrintHistoryJob* newest = hm ? hm->get_newest_existing_job() : nullptr;
     if (!newest) {
-        lv_subject_set_string(&s_shared.idle_filename, "");
-        lv_subject_set_string(&s_shared.idle_detail, lv_tr("No prints yet"));
-        lv_subject_set_int(&s_shared.idle_has_last, 0);
+        print_status_model_set_idle_text("", lv_tr("No prints yet"), false);
         return;
     }
     const LastPrintText text = describe_last_print(*newest, wall_now_s());
     const std::string detail =
         text.meta.empty() ? text.when : fmt::format("{} · {}", text.when, text.meta);
-    lv_subject_set_string(&s_shared.idle_filename, text.filename.c_str());
-    lv_subject_set_string(&s_shared.idle_detail, detail.c_str());
-    lv_subject_set_int(&s_shared.idle_has_last, 1);
+    print_status_model_set_idle_text(text.filename.c_str(), detail.c_str(), true);
 }
 
 // Taps
@@ -791,7 +797,7 @@ void PrintStatusWidget::reset_print_card_to_idle() {
     std::string thumb_rel_path = get_last_print_thumbnail_path();
     if (thumb_rel_path.empty()) {
         shown_idle_thumb_ = {};
-        set_thumb_on_widgets(benchy_thumb_path());
+        set_thumb_on_widgets(print_status_model_placeholder_thumb());
         spdlog::debug("[PrintStatusWidget] Idle thumbnail: benchy (no history)");
         return;
     }
@@ -824,7 +830,7 @@ void PrintStatusWidget::reset_print_card_to_idle() {
     if (!same_render ||
         !helix::fs::exists(ThumbnailCache::is_lvgl_path(shown) ? shown.substr(2) : shown)) {
         shown_idle_thumb_ = {};
-        set_thumb_on_widgets(benchy_thumb_path());
+        set_thumb_on_widgets(print_status_model_placeholder_thumb());
     }
 
     auto* api = get_moonraker_api();
@@ -860,7 +866,7 @@ void PrintStatusWidget::set_thumb_on_widgets(const char* src) {
     for (auto* img : idle_thumbs())
         lv_image_set_src(img, src);
 #endif
-    lv_subject_set_string(&s_shared.idle_thumb_path, src);
+    print_status_model_set_idle_thumb(src);
 }
 
 // Filament runout

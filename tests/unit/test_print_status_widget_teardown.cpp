@@ -7,13 +7,8 @@
  *        is deleted raw (prestonbrown/helixscreen#1298)
  *
  * A raw lv_obj_delete() of the page frees the tile without calling detach(), so
- * the widget's observers, lifetime token and live_instances() entry all stay
- * valid. Every deferred path guards on widget_obj_ and the cached children, so
- * those pointers must track the tree's lifetime, not the owner's.
- *
- * ~PrintStatusWidget leaves the static DetailedFormatter alone, so each case
- * destroys it while the fixture's subjects are still alive, as the recycle
- * tests do.
+ * the widget's observers and timers stay live. Every deferred path guards on
+ * widget_obj_, so that pointer must track the tree's lifetime, not the owner's.
  */
 
 #include "../lvgl_ui_test_fixture.h"

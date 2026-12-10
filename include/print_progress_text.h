@@ -20,6 +20,7 @@
 #include "print_lifecycle_state.h"
 #include "subject_managed_panel.h"
 
+#include <ctime>
 #include <string>
 
 namespace helix {
@@ -61,6 +62,9 @@ class PrintProgressText {
     void show_remaining(int seconds);
     /// Remaining time plus the wall-clock time it ends at.
     void show_time_left(int seconds);
+    /// "Done 10:21" from the last remaining time, read against @p now (0: the
+    /// current time). Every remaining and elapsed update calls it.
+    void refresh_finish(std::time_t now = 0);
 
   private:
     PrinterState& printer_state_;
@@ -78,6 +82,7 @@ class PrintProgressText {
     char elapsed_buf_[32] = "0h 00m";
     char remaining_buf_[32] = "0h 00m";
     char eta_buf_[32] = "";
+    int remaining_seconds_ = 0;
     char finish_buf_[48] = ""; // "Done 10:21 PM +1"
     char speed_buf_[48] = "0 mm/s\n0.0 mm\xC2\xB3/s";
 };

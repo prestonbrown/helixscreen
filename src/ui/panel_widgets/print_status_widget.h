@@ -5,6 +5,7 @@
 
 #include "ui_heater_icon_binder.h"
 #include "ui_runout_guidance_modal.h"
+#include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"
 #include "core/coalesced_timer.h"
@@ -94,21 +95,20 @@ class PrintStatusWidget : public PanelWidget {
                                                                const std::string& identity_file,
                                                                const std::string& thumbnail_file);
 
-    /// The subjects every copy shares: the idle text and the idle picture's
-    /// path. Idempotent; the constructor calls it.
-    static void init_static_subjects();
-
   protected:
     void on_hooked_root_deleted() override;
 
   private:
     void publish_tile_subjects();
-    /// Tints the temperature row's heater glyphs, which exist only while the
-    /// printing branch is built.
-    void bind_heater_icons();
+    /// Wires what the printing branch needs from C++ (the heater glyph tints, the
+    /// bar's pause ticks), once each time the branch is built.
+    void bind_active_branch();
 
-    [[nodiscard]] PrintStatusWidgetLayoutVerdict decide(int width_px, int height_px, bool active,
-                                                        bool big_tile) const;
+    enum class TileState { Idle, Printing, Preparing };
+    /// Printing covers paused; preparing is a job in its pre-print phases.
+    [[nodiscard]] TileState tile_state() const;
+    [[nodiscard]] PrintStatusWidgetLayoutVerdict decide(int width_px, int height_px,
+                                                        TileState state, bool big_tile) const;
     void schedule_refresh();
     void refresh();
 
@@ -212,6 +212,8 @@ class PrintStatusWidget : public PanelWidget {
     helix::ui::HeaterIconBinder nozzle_icon_binder_;
     helix::ui::HeaterIconBinder bed_icon_binder_;
     helix::ui::HeaterIconBinder chamber_icon_binder_;
+    helix::ui::WidgetRef wired_temps_; ///< the temperature row the binders tint
+    helix::ui::WidgetRef wired_bar_;   ///< the progress bar carrying pause ticks
 
     // Supersedes in-flight idle thumbnail loads; per copy, so two tiles resolve
     // independently instead of cancelling each other's fetch.
@@ -248,6 +250,7 @@ class PrintStatusWidget : public PanelWidget {
 struct PrintStatusTileParts {
     RungNeeds idle;
     RungNeeds active;
+    RungNeeds preparing; ///< the pre-print phase block in the progress line's place
     PrintTileRow idle_detail;
     PrintTileRow active_detail;
     PrintTileRow controls;

@@ -126,11 +126,12 @@
                   <text_small text="Paused" event_bubble="true"/>
                 </ui_button>
               </lv_obj>
-              <!-- The progress line: also all a Glance shows. -->
+              <!-- The progress line: also all a Glance shows. It waits for the printer
+                   to report the job running, and gives way to the pre-print block. -->
               <lv_obj name="ps_progress_row"
                       width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
                       style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-                <bind_flag_if_not_eq subject="print_start_phase" flag="hidden" ref_value="0"/>
+                <bind_flag_if cond="print_start_phase ne 0 or print_show_progress eq 0" flag="hidden"/>
                 <text_heading name="ps_progress_pct"
                               bind_text="print_progress_text" clickable="false" event_bubble="true"/>
                 <lv_obj height="1"
@@ -141,13 +142,15 @@
               </lv_obj>
               <progress_bar name="ps_progress_bar"
                             width="100%" bind_value="print_progress_display" clickable="false" event_bubble="true">
-                <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0" flag="hidden"/>
+                <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                              flag="hidden"/>
               </progress_bar>
               <print_start_preparing_info name="ps_preparing_info" hide_title="true" status_flow="row_wrap"/>
               <lv_obj name="ps_detail_row"
                       width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
                       style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-                <bind_flag_if cond="${inst}_tile_show_detail eq 0 or print_start_phase ne 0" flag="hidden"/>
+                <bind_flag_if cond="${inst}_tile_show_detail eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
+                              flag="hidden"/>
                 <text_small name="ps_finish"
                             bind_text="print_finish_text" style_text_color="#text_muted" clickable="false"
                             event_bubble="true"/>

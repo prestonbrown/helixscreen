@@ -92,11 +92,16 @@ void PrintProgressText::refresh_speed_flow() {
 void PrintProgressText::show_elapsed(int seconds) {
     std::string formatted = helix::format::duration_padded(seconds);
     lv_subject_set_string(&elapsed_subject_, formatted.c_str());
+    // The elapsed clock ticks through a pause, when the time left stands still
+    // and the finish time slides later.
+    refresh_finish();
 }
 
 void PrintProgressText::show_remaining(int seconds) {
     std::string formatted = helix::format::duration_padded(seconds);
     lv_subject_set_string(&remaining_subject_, formatted.c_str());
+    remaining_seconds_ = seconds;
+    refresh_finish();
 }
 
 void PrintProgressText::show_time_left(int seconds) {
@@ -105,10 +110,18 @@ void PrintProgressText::show_time_left(int seconds) {
     bool use_24h = DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_24;
     auto eta_str = helix::format::eta_clock_time(seconds, 0, use_24h);
     lv_subject_set_string(&eta_subject_, eta_str.c_str());
-    lv_subject_set_string(&finish_subject_,
-                          finish_text(helix::format::finish_clock(seconds, 0, use_24h)).c_str());
     spdlog::trace("[PrintProgressText] Time remaining updated: {}s, ETA: {}", seconds,
                   lv_subject_get_string(&eta_subject_));
+}
+
+void PrintProgressText::refresh_finish(std::time_t now) {
+    const bool use_24h =
+        DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_24;
+    const std::string text =
+        finish_text(helix::format::finish_clock(remaining_seconds_, now, use_24h));
+    if (text != lv_subject_get_string(&finish_subject_)) {
+        lv_subject_set_string(&finish_subject_, text.c_str());
+    }
 }
 
 } // namespace helix::ui
