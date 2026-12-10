@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..ea8ad1e6c 100644
+index 21d1de0a9..072e542df 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,10 @@
@@ -174,7 +174,7 @@ index 21d1de0a9..ea8ad1e6c 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,15 +375,111 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -278,15 +375,109 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -202,12 +202,10 @@ index 21d1de0a9..ea8ad1e6c 100644
 +
 +#ifdef __ANDROID__
 +/* The scale rule lives in src/platform/render_scale.cpp so the desktop
-+ * unit tests can run it. It divides the native surface by 1, 1.5, 2, 3 or 4:
-+ * the smallest candidate that keeps the logical width under 1920 and is at least
-+ * the panel density's minimum. Printer-class panels (<= 225 DPI, e.g. the Echo
-+ * Show 5 at 195) start at 1; Android's hdpi bucket (<= 260, the 10" 1920x1200
-+ * tablets) at 1.5; phones report 280 and up and start at 2. */
-+extern float helix_render_scale_for_density(int native_w, float ddpi);
++ * unit tests can run it. The density picks how large the UI reads; the
++ * render scale draws as much of that at native resolution as the UI scale
++ * (up to 2) and a 1080p pixel budget allow, and upscales the rest. */
++extern float helix_android_render_scale(int native_w, int native_h, float ddpi);
 +extern int helix_render_logical_size(int native, float scale);
 +#define HELIX_ANDROID_LOG_TAG "HelixSDL"
 +
@@ -249,7 +247,7 @@ index 21d1de0a9..ea8ad1e6c 100644
 +    float ddpi = 0.0f;
 +    if(SDL_GetDisplayDPI(0, &ddpi, NULL, NULL) != 0) ddpi = 0.0f;
 +
-+    const float scale = helix_render_scale_for_density(native_w, ddpi);
++    const float scale = helix_android_render_scale(native_w, native_h, ddpi);
 +    int32_t logical_w = helix_render_logical_size(native_w, scale);
 +    int32_t logical_h = helix_render_logical_size(native_h, scale);
 +    int32_t prev_w = lv_display_get_horizontal_resolution(disp);
@@ -289,7 +287,7 @@ index 21d1de0a9..ea8ad1e6c 100644
  
  static lv_result_t window_create(lv_display_t * disp)
  {
-@@ -303,24 +496,120 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -303,24 +494,120 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -399,7 +397,7 @@ index 21d1de0a9..ea8ad1e6c 100644
 +#ifdef __ANDROID__
 +    /* On Android with FULLSCREEN_DESKTOP, the window is at the native surface
 +     * size (e.g. 2272x954). Pick the render scale and logical resolution
-+     * (helix_render_scale_for_density) and let SDL_RenderSetLogicalSize handle
++     * (helix_android_render_scale) and let SDL_RenderSetLogicalSize handle
 +     * upscaling + touch coordinate mapping.  The same helper runs on SDL_WINDOWEVENT_RESIZED so fold/
 +     * unfold transitions on foldable devices keep the canvas in sync (#941). */
 +    apply_android_logical_resolution(disp);
@@ -412,7 +410,7 @@ index 21d1de0a9..ea8ad1e6c 100644
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +634,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -345,19 +632,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {

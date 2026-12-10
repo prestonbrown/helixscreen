@@ -270,10 +270,15 @@ bool DisplayManager::init(const Config& config) {
     // it can log warnings / enqueue toasts on fallback. Virtual dispatch: only
     // fbdev/DRM act on it; SDL ignores it.
     // Persistent choice in /display/render_scale (0 = automatic, else a percent);
-    // HELIX_RENDER_SCALE overrides it for development.
-    m_render_scale = helix::resolve_linux_render_scale(
-        std::getenv("HELIX_RENDER_SCALE"),
-        helix::Config::get_instance()->get<int>("/display/render_scale", 0));
+    // HELIX_RENDER_SCALE overrides it for development. Android's SDL driver picks
+    // its own scale and takes only the setting.
+    const int render_scale_setting =
+        helix::Config::get_instance()->get<int>("/display/render_scale", 0);
+    m_render_scale =
+        helix::resolve_linux_render_scale(std::getenv("HELIX_RENDER_SCALE"), render_scale_setting);
+#ifdef __ANDROID__
+    helix_android_set_render_scale_setting(render_scale_setting);
+#endif
     auto propagate_size_explicit = [&](DisplayBackend* backend) {
         if (backend) {
             backend->set_size_was_explicit(config.size_was_explicit);

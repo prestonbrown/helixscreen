@@ -4,6 +4,7 @@
 #include "render_scale.h"
 
 #include "core/text_io.h"
+#include "display_metrics.h"
 
 #include <cstring>
 
@@ -15,6 +16,11 @@ constexpr float kNativeScaleMaxDpi = 225.0f;
 constexpr float kHdpiScaleMaxDpi = 260.0f;
 constexpr float kScaleMin = 1.0f;
 constexpr float kScaleMax = 4.0f;
+constexpr float kUiScaleMax = static_cast<float>(helix::DisplayMetrics::kMaxScale);
+/// Most pixels Android renders in software per frame: a 1080p canvas.
+constexpr int64_t kAndroidCanvasPixelsMax = 1920 * 1080;
+
+int g_android_render_scale_setting = 0;
 
 float minimum_scale_for(float ddpi) {
     if (ddpi > 0.0f && ddpi <= kNativeScaleMaxDpi)
@@ -80,6 +86,38 @@ extern "C" float helix_render_scale_for_density(int native_w, float ddpi) {
             return s;
     }
     return kCandidates[sizeof(kCandidates) / sizeof(kCandidates[0]) - 1];
+}
+
+extern "C" float helix_android_render_scale_for(int native_w, int native_h, float ddpi,
+                                                int setting_percent) {
+    if (setting_percent >= helix::kRenderScalePercentMin &&
+        setting_percent <= helix::kRenderScalePercentMax)
+        return static_cast<float>(setting_percent) / 100.0f;
+    const float layout = helix_render_scale_for_density(native_w, ddpi);
+    for (float s : kCandidates) {
+        if (s >= layout)
+            break;
+        const int64_t pixels = static_cast<int64_t>(helix_render_logical_size(native_w, s)) *
+                               helix_render_logical_size(native_h, s);
+        if (layout / s <= kUiScaleMax && pixels <= kAndroidCanvasPixelsMax)
+            return s;
+    }
+    return layout;
+}
+
+extern "C" void helix_android_set_render_scale_setting(int setting_percent) {
+    g_android_render_scale_setting = setting_percent;
+}
+
+extern "C" float helix_android_render_scale(int native_w, int native_h, float ddpi) {
+    return helix_android_render_scale_for(native_w, native_h, ddpi, g_android_render_scale_setting);
+}
+
+extern "C" float helix_android_ui_scale_factor(int native_w, float ddpi, float render_scale) {
+    if (render_scale <= 0.0f)
+        return 1.0f;
+    const float factor = helix_render_scale_for_density(native_w, ddpi) / render_scale;
+    return factor < 1.0f ? 1.0f : factor;
 }
 
 int32_t helix::render_native_to_logical(int32_t native, int32_t native_len, int32_t logical_len) {

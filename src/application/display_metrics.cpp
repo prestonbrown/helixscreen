@@ -180,14 +180,17 @@ ResolvedDpi DisplayMetrics::resolve_dpi(int user_override_dpi,
 ScaleDecision DisplayMetrics::decide_scale(int user_override_dpi,
                                            std::optional<double> platform_native_dpi, int native_w,
                                            int native_h, int logical_w, int logical_h,
-                                           board::Board board, int scale_setting) {
+                                           board::Board board, int scale_setting,
+                                           double layout_factor) {
     std::optional<double> platform_dpi;
     if (platform_native_dpi) {
         platform_dpi = logical_dpi(*platform_native_dpi, native_w, native_h, logical_w, logical_h);
     }
+    const double factor =
+        (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
     ScaleDecision d{};
     d.resolved = resolve_dpi(user_override_dpi, platform_dpi, board);
-    d.auto_scale = ui_scale_for_dpi(d.resolved.dpi);
+    d.auto_scale = std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
     d.ui_scale = scale_for_setting(scale_setting, d.auto_scale);
     d.lvgl_dpi = static_cast<int32_t>(std::lround(kReferenceDpi * d.ui_scale));
     return d;

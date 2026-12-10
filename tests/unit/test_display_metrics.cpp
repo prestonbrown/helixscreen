@@ -614,6 +614,43 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(linux_panel.lvgl_dpi == 160);
 }
 
+TEST_CASE("a layout factor keeps the UI the size the upscale gave it",
+          "[display_metrics][decide_scale]") {
+    constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
+
+    // A 320 DPI 1080p TV drawn 2x lays out at 1.0; drawn natively with a layout
+    // factor of 2 it lays out at 2.0, the same size at twice the pixels.
+    const auto upscaled =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 960, 540, Board::Generic, kAuto);
+    CHECK(upscaled.ui_scale == Catch::Approx(1.0));
+    const auto native =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(native.ui_scale == Catch::Approx(2.0));
+    CHECK(native.lvgl_dpi == 320);
+
+    // Drawn at 1.5 with the remaining 4/3 as UI scale: same size again.
+    const auto partial = DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1280, 720,
+                                                      Board::Generic, kAuto, 4.0 / 3.0);
+    CHECK(partial.ui_scale == Catch::Approx(4.0 / 3.0));
+
+    // A dense phone whose upscaled layout already sat above the deadband keeps
+    // that growth, up to the ceiling.
+    const auto phone = DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 2133, 960, Board::Generic,
+                                                    kAuto, 4.0 / 3.0);
+    CHECK(phone.ui_scale ==
+          Catch::Approx(DisplayMetrics::ui_scale_for_dpi(240.0) * 4.0 / 3.0).epsilon(0.001));
+    CHECK(phone.ui_scale > 4.0 / 3.0);
+    const auto dense =
+        DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 3200, 1440, Board::Generic, kAuto, 2.0);
+    CHECK(dense.ui_scale == Catch::Approx(DisplayMetrics::kMaxScale));
+
+    // A stored percentage still wins over the factor.
+    const auto fixed =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, 150, 2.0);
+    CHECK(fixed.ui_scale == Catch::Approx(1.5));
+    CHECK(fixed.auto_scale == Catch::Approx(2.0));
+}
+
 // scripts/translations/font_scale_reach.txt records, for every face that takes a
 // CJK fallback, each face scaled_font_name() can step it up to at a UI scale in
 // [1, kMaxScale]: the stored setting takes any percent in that range and the

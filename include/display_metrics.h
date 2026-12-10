@@ -167,10 +167,16 @@ class DisplayMetrics {
     /// scale, and then the stored @p scale_setting has its say. A surface that
     /// changes size at runtime (a foldable folding) reruns this with its new
     /// native and logical sizes.
+    ///
+    /// @p layout_factor is how many logical pixels one layout pixel spans: Android
+    /// draws part of its layout scale at native resolution instead of upscaling it
+    /// (helix_android_ui_scale_factor()). The DPI is judged per layout pixel and
+    /// the auto scale multiplied back by the factor, capped at kMaxScale.
     static ScaleDecision decide_scale(int user_override_dpi,
                                       std::optional<double> platform_native_dpi, int native_w,
                                       int native_h, int logical_w, int logical_h,
-                                      board::Board board, int scale_setting);
+                                      board::Board board, int scale_setting,
+                                      double layout_factor = 1.0);
 
     /// Scale an authored pixel constant. The single choke point every future
     /// physical-units caller goes through, so a new platform needs no
