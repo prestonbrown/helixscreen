@@ -64,6 +64,7 @@
 #include <thread>
 #include <tuple>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -2287,6 +2288,54 @@ std::string get_update_fixture_dir() {
     return "";
 }
 
+/// A release tarball in @p tmp whose helixscreen/install.sh is @p script.
+std::string installer_tarball(const std::string& tmp, const std::string& script) {
+    const std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", script, true);
+    const std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+    return tmp + "/release.tar.gz";
+}
+
+/// Runs do_install() on this thread, for an install that ends before the
+/// restart: test mode, a failing install.sh, a timeout. A forked child of this
+/// threaded process would inherit every lock another thread held at the fork,
+/// spdlog's among them, and hang on the first it took. What the install reads
+/// from the process is put back when this ends.
+class InProcessInstall {
+  public:
+    explicit InProcessInstall(const std::string& tmp)
+        : checker_(UpdateChecker::instance()), settings_(checker_),
+          fallback_(std::exchange(helix::app_constants::update::detail::backup_fallback_dir_ref(),
+                                  tmp + "/.helixscreen")) {
+        get_runtime_config()->test_mode = false;
+        UpdateCheckerTestAccess::set_install_log(checker_, tmp + "/install.log");
+        UpdateCheckerTestAccess::set_restart_action(checker_, [] {});
+        UpdateCheckerTestAccess::set_status_hold_ms(checker_, 0, 0);
+    }
+    ~InProcessInstall() {
+        helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback_;
+    }
+    InProcessInstall(const InProcessInstall&) = delete;
+    InProcessInstall& operator=(const InProcessInstall&) = delete;
+
+    UpdateChecker& checker() {
+        return checker_;
+    }
+    void run(const std::string& tarball) {
+        UpdateCheckerTestAccess::do_install(checker_, tarball);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+  private:
+    ScopedRuntimeConfig runtime_;
+    UpdateChecker& checker_;
+    UpdateCheckerTestAccess::ScopedInstallSettings settings_;
+    std::string fallback_;
+};
+
 } // namespace
 
 TEST_CASE("do_install never runs the installer in test mode",
@@ -2297,34 +2346,12 @@ TEST_CASE("do_install never runs the installer in test mode",
     // An installer that only leaves a marker, so a missing gate shows up as the
     // marker existing rather than as anything done to the host.
     const std::string marker = tmp + "/installer_ran";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh", "#!/bin/sh\ntouch '" + marker + "'\n", true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\ntouch '" + marker + "'\n");
 
-    // A child process makes the install: past the installer, do_install()
-    // ends the process to restart it, which would take the assertions with it.
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
+    {
+        InProcessInstall install(tmp);
         get_runtime_config()->test_mode = true;
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+        install.run(tarball);
     }
 
     CHECK(access(marker.c_str(), F_OK) != 0);
@@ -2339,36 +2366,13 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
     REQUIRE(!tmp.empty());
     // An installer stuck in a pipeline, with a child of its own still running.
     const std::string child_pid = tmp + "/child_pid";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh",
-                "#!/bin/sh\nsleep 300 &\necho $! > '" + child_pid + "'\nsleep 300\n", true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nsleep 300 &\necho $! > '" +
+                                                           child_pid + "'\nsleep 300\n");
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
-        UpdateCheckerTestAccess::set_install_timeout(checker, 2);
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+    {
+        InProcessInstall install(tmp);
+        UpdateCheckerTestAccess::set_install_timeout(install.checker(), 2);
+        install.run(tarball);
     }
 
     std::ifstream in(child_pid);
@@ -2391,37 +2395,13 @@ TEST_CASE("The installer is told the platform of the build that runs it",
     auto tmp = make_temp_dir("helix_install_platform");
     REQUIRE(!tmp.empty());
     const std::string seen = tmp + "/seen_platform";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh",
-                "#!/bin/sh\nprintf '%s' \"${HELIX_APP_PLATFORM-unset}\" > '" + seen + "'\nexit 1\n",
-                true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(
+        tmp, "#!/bin/sh\nprintf '%s' \"${HELIX_APP_PLATFORM-unset}\" > '" + seen + "'\nexit 1\n");
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        unsetenv("HELIX_APP_PLATFORM");
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+    {
+        helix::ScopedEnv no_platform("HELIX_APP_PLATFORM", nullptr);
+        InProcessInstall install(tmp);
+        install.run(tarball);
     }
 
     std::ifstream in(seen);
@@ -2436,37 +2416,16 @@ TEST_CASE("The install log falls back beside the backups, outside the install tr
           "[update_checker][installer][do_install]") {
     auto tmp = make_temp_dir("helix_install_log");
     REQUIRE(!tmp.empty());
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh", "#!/bin/sh\necho from-installer\nexit 1\n", true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\necho from-installer\nexit 1\n");
     const std::string fallback = tmp + "/.helixscreen";
+    mkdir(fallback.c_str(), 0755);
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
-        mkdir(fallback.c_str(), 0755);
-        auto& checker = UpdateChecker::instance();
+    {
+        InProcessInstall install(tmp);
         // Unwritable even for root, so the fallback is always taken.
-        UpdateCheckerTestAccess::set_install_log(checker, "/proc/helix-no-such-dir/install.log");
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+        UpdateCheckerTestAccess::set_install_log(install.checker(),
+                                                 "/proc/helix-no-such-dir/install.log");
+        install.run(tarball);
     }
 
     std::ifstream log(fallback + "/helixscreen-install.log");
@@ -2482,45 +2441,19 @@ TEST_CASE("do_install holds the self-restart sentinel while install.sh runs",
           "[update_checker][installer][do_install][sentinel]") {
     auto tmp = make_temp_dir("helix_install_sentinel");
     REQUIRE(!tmp.empty());
-    const std::string fallback = tmp + "/.helixscreen";
-    const std::string sentinel = fallback + "/self_restart_sentinel";
+    const std::string sentinel = tmp + "/.helixscreen/self_restart_sentinel";
 
     // A failing installer that records what it saw: the sentinel exists, and
     // names it, while it runs.
     const std::string seen = tmp + "/seen";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh",
-                "#!/bin/sh\nsleep 1\n{ cat '" + sentinel +
-                    "' 2>/dev/null || echo missing; "
-                    "echo \"self=$$\"; } > '" +
-                    seen + "'\nexit 1\n",
-                true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nsleep 1\n{ cat '" + sentinel +
+                                                           "' 2>/dev/null || echo missing; "
+                                                           "echo \"self=$$\"; } > '" +
+                                                           seen + "'\nexit 1\n");
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+    {
+        InProcessInstall install(tmp);
+        install.run(tarball);
     }
 
     std::ifstream in(seen);
@@ -2600,38 +2533,14 @@ TEST_CASE("A manual install ends an automatic update's rollback trial first",
 
     // The installer records whether the trial was still armed when it ran.
     const std::string seen = tmp + "/seen";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh",
-                "#!/bin/sh\n{ [ -e '" + armed + "' ] && echo armed || echo disarmed; } > '" + seen +
-                    "'\nexit 1\n",
-                true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(
+        tmp, "#!/bin/sh\n{ [ -e '" + armed + "' ] && echo armed || echo disarmed; } > '" + seen +
+                 "'\nexit 1\n");
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        setenv("HELIX_ROLLBACK_DIR", guard.c_str(), 1);
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball); // a manual (user) install
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+    {
+        helix::ScopedEnv rollback_dir("HELIX_ROLLBACK_DIR", guard.c_str());
+        InProcessInstall install(tmp);
+        install.run(tarball); // a manual (user) install
     }
 
     std::ifstream in(seen);
@@ -4131,47 +4040,15 @@ TEST_CASE("A failed install reports the exit code of install.sh and releases the
           "[update_checker][installer][do_install]") {
     auto tmp = make_temp_dir("helix_install_failed_report");
     REQUIRE(!tmp.empty());
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh", "#!/bin/sh\nexit 3\n", true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nexit 3\n");
 
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
-        get_runtime_config()->test_mode = false;
-        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
-        auto& checker = UpdateChecker::instance();
-        checker.init();
-        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        // Zero is a pass; each set bit names what was missing.
-        int missing = 0;
-        if (checker.get_download_status() != UpdateChecker::DownloadStatus::Error)
-            missing |= 1;
-        if (checker.get_download_error() != "install.sh returned error code 3")
-            missing |= 2;
-        if (UpdateCheckerTestAccess::installing(checker))
-            missing |= 4;
-        _exit(missing);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
-    }
-    INFO("child exit " << WEXITSTATUS(wstatus)
-                       << " (bits: 1 no Error status, 2 wrong error text, 4 installing flag set)");
-    CHECK((WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0));
+    InProcessInstall install(tmp);
+    auto& checker = install.checker();
+    checker.init();
+    install.run(tarball);
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    CHECK(checker.get_download_error() == "install.sh returned error code 3");
+    CHECK_FALSE(UpdateCheckerTestAccess::installing(checker));
 
     remove_dir(tmp);
 }
