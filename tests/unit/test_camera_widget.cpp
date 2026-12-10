@@ -47,8 +47,9 @@ TEST_CASE("CameraWidget: registered in widget registry", "[camera][panel_widget]
     // Tracks, not cells — a track is half a cell (GridLayout::TRACKS_PER_CELL).
     REQUIRE(def->colspan == 4);
     REQUIRE(def->rowspan == 4);
-    REQUIRE(def->min_colspan == 2);
-    REQUIRE(def->min_rowspan == 2);
+    // One track on each axis: below a whole cell it is the icon form.
+    REQUIRE(def->min_colspan == 1);
+    REQUIRE(def->min_rowspan == 1);
     REQUIRE(def->max_colspan == 8);
     REQUIRE(def->max_rowspan == 6);
 }

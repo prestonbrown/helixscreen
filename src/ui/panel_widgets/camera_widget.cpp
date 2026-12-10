@@ -128,7 +128,13 @@ void CameraWidget::on_camera_clicked(lv_event_t* e) {
     self->open_fullscreen();
 }
 
-CameraWidget::CameraWidget(const std::string& instance_id) : PanelWidget(instance_id) {
+// The icon form's content, measured like any icon tile: the glyph over a
+// caption that follows show_widget_labels.
+CameraWidget::CameraWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Camera", false}) {
+    // Before the manager parses the component, which drops a binding whose
+    // subject is missing at parse time.
+    icon_form_subject_ = instance_subjects().add_int("icon_form", 0);
     // Another view taking this camera over; on_activate() starts it again.
     view_.on_preempted([this]() { stop_stream(); });
 }
@@ -320,14 +326,24 @@ void CameraWidget::on_deactivate() {
     }
 }
 
-void CameraWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
-                                   int /*height_px*/) {
+bool CameraWidget::fits_at(int width_px, int height_px) const {
+    const int cell = sizing_.whole_cell_px();
+    return (width_px >= cell && height_px >= cell) || sizing_.fits(width_px, height_px);
+}
+
+void CameraWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
+    sizing_.measure_and_publish(width_px, height_px);
+    // Spans are in tracks: under one whole cell on either axis is the icon
+    // form, a button that opens the fullscreen view and streams nothing.
+    icon_form_ = colspan < kTracksPerCell || rowspan < kTracksPerCell;
+    lv_subject_set_int(icon_form_subject_, icon_form_ ? 1 : 0);
+
     bool was_compact = compact_;
     // Width-only: the live view fills its cell edge-to-edge either way
     // (LV_IMAGE_ALIGN_COVER), so extra height alone never earns the widget
     // a stream it wouldn't otherwise get — only a second column does, same
     // as fan_stack's row layout.
-    compact_ = (width_px < widget_size::w_normal());
+    compact_ = icon_form_ || (width_px < widget_size::w_normal());
     set_camera_subject(&s_camera_compact_subject, compact_ ? 1 : 0);
 
     if (camera_image_) {
@@ -397,6 +413,11 @@ void CameraWidget::stop_stream() {
     }
     spdlog::debug("[CameraWidget] stop_stream: stopping active stream (active={})", active_);
     view_.stop({fullscreen_image_, camera_image_});
+    // The re-check only serves a paused stream.
+    if (fps_recheck_timer_) {
+        lv_timer_delete(fps_recheck_timer_);
+        fps_recheck_timer_ = nullptr;
+    }
 }
 
 void CameraWidget::set_config(const nlohmann::json& config) {
