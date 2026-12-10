@@ -46,17 +46,22 @@ TEST_CASE("a speed step inside the range moves by the step", "[tune_controller]"
 }
 
 TEST_CASE("a speed step stops at the edge of the range", "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(52, -5) == 50);
+    REQUIRE(helix::tune::step_speed_percent(12, -5) == 10);
     REQUIRE(helix::tune::step_speed_percent(198, 5) == 200);
-    REQUIRE(helix::tune::step_speed_percent(50, -5) == 50);
+    REQUIRE(helix::tune::step_speed_percent(10, -5) == 10);
     REQUIRE(helix::tune::step_speed_percent(200, 5) == 200);
 }
 
 // #2302: Fluidd set 30%, and every Tune step sent M220 S50.
+TEST_CASE("a speed of 30 percent steps by 5 both ways", "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(30, 5) == 35);
+    REQUIRE(helix::tune::step_speed_percent(30, -5) == 25);
+}
+
 TEST_CASE("a speed set below the range by another client steps from where it is",
           "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(30, 5) == 35);
-    REQUIRE(helix::tune::step_speed_percent(30, -5) == 30);
+    REQUIRE(helix::tune::step_speed_percent(5, 5) == 10);
+    REQUIRE(helix::tune::step_speed_percent(5, -5) == 5);
 }
 
 TEST_CASE("a speed set above the range by another client steps from where it is",
