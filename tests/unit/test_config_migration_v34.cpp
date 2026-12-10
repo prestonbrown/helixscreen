@@ -21,7 +21,7 @@ TEST_CASE("v34 retires filament/external_spool and parks each printer's for the 
         {"printers",
          {{"a", {{"filament", {{"external_spool", {{"assigned", true}}}, {"keep", 1}}}}},
           {"b", {{"name", "B"}}}}}};
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     CHECK_FALSE(config["filament"].contains("external_spool"));
     CHECK(config["filament"]["cooldown_delay_seconds"] == 5);

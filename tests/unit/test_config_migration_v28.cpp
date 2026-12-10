@@ -20,7 +20,7 @@ namespace {
 /// Runs the ladder over a v27 document whose display holds `stored` as screensaver_type.
 json migrate(const json& stored) {
     json config{{"config_version", 27}, {"display", {{"screensaver_type", stored}}}};
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     return config["display"]["screensaver_type"];
 }
@@ -64,11 +64,11 @@ TEST_CASE("v28 leaves a stored name and every other value as it is",
 TEST_CASE("v28 writes nothing when there is no screensaver setting",
           "[config][migration][screensaver_setting]") {
     json without_type{{"config_version", 27}, {"display", {{"sleep_sec", 600}}}};
-    helix::config_detail::run_versioned_migrations(without_type, "");
+    helix::config::detail::run_versioned_migrations(without_type, "");
     CHECK_FALSE(without_type["display"].contains("screensaver_type"));
 
     json without_display{{"config_version", 27}};
-    helix::config_detail::run_versioned_migrations(without_display, "");
+    helix::config::detail::run_versioned_migrations(without_display, "");
     CHECK_FALSE(without_display.contains("display"));
 }
 
@@ -76,8 +76,8 @@ TEST_CASE("v28 replayed over a migrated document changes nothing",
           "[config][migration][screensaver_setting]") {
     // A rollback stamps config_version back down, so the ladder runs again over names.
     json config{{"config_version", 27}, {"display", {{"screensaver_type", 7}}}};
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     config["config_version"] = 27;
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     CHECK(config["display"]["screensaver_type"] == "maze");
 }
