@@ -500,9 +500,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     CHECK(subject_string(detail(3, "text")).rfind("Tool 4", 0) == 0);
 }
 
-TEST_CASE_METHOD(ToolSwitcherFixture,
-                 "tool_switcher: a head's temperature reaches its detail line and reads hot "
-                 "from 150 C",
+TEST_CASE_METHOD(ToolSwitcherFixture, "tool_switcher: a head's temperature reaches its detail line",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(2, /*active_index=*/0);
     PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
@@ -518,12 +516,10 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 215.0}}}});
     process_lvgl(30);
     CHECK(subject_string(detail(0, "text")).find("215°C") != std::string::npos);
-    CHECK(subject_int(detail(0, "hot").c_str()) == 1);
 
     state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 149.0}}}});
     process_lvgl(30);
     CHECK(subject_string(detail(0, "text")).find("149°C") != std::string::npos);
-    CHECK(subject_int(detail(0, "hot").c_str()) == 0);
 }
 
 TEST_CASE_METHOD(ToolSwitcherFixture,

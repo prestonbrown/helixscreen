@@ -83,7 +83,6 @@ class ToolHeadsModel {
     [[nodiscard]] const HeadFilament& filament(int i) const;
     /// Head @p i's temperature, empty while unknown.
     [[nodiscard]] std::string head_temp_text(int i) const;
-    [[nodiscard]] bool head_hot(int i) const;
     /// Whether a changer whose heads dock reports a fault.
     [[nodiscard]] static bool changer_fault();
 

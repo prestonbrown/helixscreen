@@ -14,7 +14,6 @@
     <style name="tool_switcher_side_by_side" layout="flex" flex_flow="row"/>
     <style name="tool_switcher_detail_other" text_color="#text_muted"/>
     <style name="tool_switcher_detail_main" text_font="#font_body" text_color="#text"/>
-    <style name="tool_switcher_detail_hot" text_color="#danger"/>
   </styles>
   <!-- The widget decides a mode from this content box (the tile less
        #space_md each side) and publishes it with every cell's size; the
@@ -92,7 +91,6 @@
                         width="content" style_max_width="100%" long_mode="dots" bind_text="${inst}_detail_${i}_text">
               <bind_style_if_eq name="tool_switcher_detail_other" subject="${inst}_detail_${i}_main" ref_value="0"/>
               <bind_style_if_eq name="tool_switcher_detail_main" subject="${inst}_detail_${i}_main" ref_value="1"/>
-              <bind_style_if_eq name="tool_switcher_detail_hot" subject="${inst}_detail_${i}_hot" ref_value="1"/>
             </text_small>
           </lv_obj>
         </repeat>

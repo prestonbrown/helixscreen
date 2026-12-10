@@ -166,7 +166,6 @@ ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterSt
     detail_color_ = std::make_unique<Pool>(stem, Pool::Type::Color, 0, "_color");
     detail_has_color_ = std::make_unique<Pool>(stem, Pool::Type::Int, 0, "_has_color");
     detail_colors_ = std::make_unique<Pool>(stem, Pool::Type::String, 96, "_colors");
-    detail_hot_ = std::make_unique<Pool>(stem, Pool::Type::Int, 0, "_hot");
     detail_main_ = std::make_unique<Pool>(stem, Pool::Type::Int, 0, "_main");
     seg_label_ =
         std::make_unique<Pool>("tool_switcher_seg", Pool::Type::String, 48, seg_label_key_.c_str());
@@ -184,9 +183,9 @@ ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterSt
                   nullptr};
 }
 
-std::array<xml::IndexedSubjectPool*, 6> ToolSwitcherWidget::detail_pools() const {
-    return {detail_text_.get(),   detail_color_.get(), detail_has_color_.get(),
-            detail_colors_.get(), detail_hot_.get(),   detail_main_.get()};
+std::array<xml::IndexedSubjectPool*, 5> ToolSwitcherWidget::detail_pools() const {
+    return {detail_text_.get(), detail_color_.get(), detail_has_color_.get(), detail_colors_.get(),
+            detail_main_.get()};
 }
 
 std::string ToolSwitcherWidget::tool_text(const HeadIdentity& head, ui::ToolLabelForm form) {
@@ -400,6 +399,17 @@ void ToolSwitcherWidget::publish_layout() {
         return true;
     });
 
+    // The detail block only where its leading line fits the width in some
+    // form, and only as tall as its lines; the rail takes the rest.
+    if (layout_.detail) {
+        const std::vector<int> order =
+            tool_switcher_detail_order(model.head_count(), model.mounted_head());
+        const bool lead_fits = !order.empty() && !detail_row_text(order.front(), true).empty();
+        const int lines_px =
+            lead_fits ? body_px + static_cast<int>(order.size() - 1) * small_px : 0;
+        fit_tool_switcher_detail(layout_, content_h, kToolRailGap, lines_px);
+    }
+
     set_int_if_changed(subj_.mode, static_cast<int>(layout_.mode));
     set_int_if_changed(subj_.cols, layout_.cols);
     set_int_if_changed(subj_.rows, layout_.rows);
@@ -408,8 +418,22 @@ void ToolSwitcherWidget::publish_layout() {
     set_int_if_changed(subj_.rail_h, layout_.rail_h);
     set_int_if_changed(subj_.rail_w, layout_.rail_w);
     set_int_if_changed(subj_.detail, layout_.detail ? 1 : 0);
-    const ToolSwitcherBand band =
-        tool_switcher_band(layout_.cell_h, small_px, resolve_px_token("space_xxs", 2));
+    // The band names the material only where every name it would show fits
+    // the cell, so none is cut short; the colour alone shows otherwise.
+    const int band_pad = resolve_px_token("space_xxs", 2);
+    const int band_room = layout_.cell_w - 2 * band_pad;
+    auto name_fits = [&](int head) {
+        const ui::HeadFilament& f = model.filament(head);
+        return !f.has_color || ui::text_width(f.material.c_str(), small) <= band_room;
+    };
+    bool names_fit = true;
+    if (rail) {
+        for (int i = 0; i < count && names_fit; ++i)
+            names_fit = name_fits(i);
+    } else if (model.mounted_head() >= 0 && model.mounted_head() < model.head_count()) {
+        names_fit = name_fits(model.mounted_head());
+    }
+    const ToolSwitcherBand band = tool_switcher_band(layout_.cell_h, small_px, band_pad, names_fit);
     set_int_if_changed(subj_.band_h, band.px);
     set_int_if_changed(subj_.band_labelled, band.labelled ? 1 : 0);
     set_int_if_changed(subj_.feeder_label,
@@ -436,29 +460,37 @@ std::string ToolSwitcherWidget::head_temp_text(int i) const {
     return ui::ToolHeadsModel::instance().head_temp_text(i);
 }
 
-bool ToolSwitcherWidget::head_hot(int i) const {
-    return ui::ToolHeadsModel::instance().head_hot(i);
-}
-
-std::string ToolSwitcherWidget::detail_head_text(int i, const HeadIdentity& head, bool main) const {
-    // The mounted head's line is in the body font and reads
-    // "Tool 2 (T1) · PLA · 215°C" where the content box is wide enough; the
-    // rest are small. Any line too wide for that reads "Tool 1 · ...", then the
-    // Short "1 · ..." (both "T0 · ..." on a printer labeled by G-code name).
-    const std::string& material = ui::ToolHeadsModel::instance().filament(i).material;
-    const std::string temp = head_temp_text(i);
-    const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
+std::string ToolSwitcherWidget::detail_row_text(int i, bool main) const {
+    // The leading line is in the body font, the rest small. A head's line reads
+    // "Tool 2 (T1) · PLA · 215°C" (the leading line only) where the row is wide
+    // enough, then "Tool 1 · ...", then the Short "1 · ..." (both "T0 · ..." on
+    // a printer labeled by G-code name), then the Short name and temperature
+    // alone. A row too narrow for every form shows nothing.
+    auto& model = ui::ToolHeadsModel::instance();
     const lv_font_t* font = theme_manager_get_font(main ? "font_body" : "font_small");
-    if (main) {
-        std::string text =
-            detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head), material, temp);
-        if (ui::text_width(text.c_str(), font) <= content_w)
-            return text;
+    int room = current_width_px_ - 2 * resolve_px_token("space_md", 10);
+    std::vector<std::string> forms;
+    if (i == kToolSwitcherEmptyCarriageRow) {
+        forms = {lv_tr("Carriage empty · tap a head"), lv_tr("Carriage empty")};
+    } else {
+        // The row's colour dot and the gap after it share the width.
+        if (model.filament(i).has_color)
+            room -= resolve_px_token("space_sm", 8) + resolve_px_token("space_xs", 4);
+        const HeadIdentity head = model.head_identity(i);
+        const std::string& material = model.filament(i).material;
+        const std::string temp = head_temp_text(i);
+        const std::string short_label = join_lane(short_text(head), head);
+        if (main)
+            forms.push_back(detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head),
+                                        material, temp));
+        forms.push_back(detail_line(join_lane(name_text(head), head), material, temp));
+        forms.push_back(detail_line(short_label, material, temp));
+        if (!material.empty() && !temp.empty())
+            forms.push_back(detail_line(short_label, {}, temp));
     }
-    std::string named = detail_line(join_lane(name_text(head), head), material, temp);
-    if (ui::text_width(named.c_str(), font) <= content_w)
-        return named;
-    return detail_line(join_lane(short_text(head), head), material, temp);
+    return tool_switcher_first_fit(forms, room, [font](const std::string& text) {
+        return ui::text_width(text.c_str(), font);
+    });
 }
 
 void ToolSwitcherWidget::publish_heads() {
@@ -501,28 +533,22 @@ void ToolSwitcherWidget::publish_heads() {
 
     // Detail rows, mounted head first.
     const int rows = static_cast<int>(order.size());
-    const int content_w = current_width_px_ - 2 * resolve_px_token("space_md", 10);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const lv_font_t* small = theme_manager_get_font("font_small");
     const int body_px = line_px(body);
     const int small_px = line_px(small);
+    // Rows show down to the first one too narrow for any form of its line.
+    int drawable = rows;
     for (int r = 0; r < rows; ++r) {
         const int i = order[r];
         const bool main = r == 0 && (i == active || i == kToolSwitcherEmptyCarriageRow);
-        std::string text;
-        if (i == kToolSwitcherEmptyCarriageRow) {
-            // The hint goes where the block is too narrow for it.
-            text = lv_tr("Carriage empty · tap a head");
-            if (ui::text_width(text.c_str(), body) > content_w)
-                text = lv_tr("Carriage empty");
-        } else {
-            text = detail_head_text(i, model.head_identity(i), main);
-        }
+        const std::string text = detail_row_text(i, main);
+        if (text.empty() && drawable == rows)
+            drawable = r;
         const ui::HeadFilament& f = model.filament(i);
         const bool has_color = i >= 0 && f.has_color;
         ui::copy_string_if_changed(detail_text_->at(r), text.c_str());
         set_int_if_changed(detail_main_->at(r), main ? 1 : 0);
-        set_int_if_changed(detail_hot_->at(r), head_hot(i) ? 1 : 0);
         set_int_if_changed(detail_has_color_->at(r), has_color ? 1 : 0);
         if (has_color) {
             set_color_if_changed(detail_color_->at(r), f.color_rgb);
@@ -533,8 +559,9 @@ void ToolSwitcherWidget::publish_heads() {
     int fit = 0;
     if (layout_.detail) {
         const int content_h = current_height_px_ - 2 * resolve_px_token("space_md", 10);
-        fit = tool_switcher_detail_rows_that_fit(rows, content_h - layout_.rail_h - kToolRailGap,
-                                                 body_px, small_px);
+        fit = std::min(drawable,
+                       tool_switcher_detail_rows_that_fit(
+                           rows, content_h - layout_.rail_h - kToolRailGap, body_px, small_px));
     }
     set_int_if_changed(subj_.detail_rows, fit);
 
@@ -597,8 +624,15 @@ void ToolSwitcherWidget::publish_head_temp(int i) {
         if (order[r] != i)
             continue;
         const bool main = r == 0 && i == active;
-        ui::copy_string_if_changed(detail_text_->at(r), detail_head_text(i, head, main).c_str());
-        set_int_if_changed(detail_hot_->at(r), head_hot(i) ? 1 : 0);
+        const std::string text = detail_row_text(i, main);
+        // A line that gains or loses its last form that fits changes which
+        // rows show, and for the leading line whether the block shows at all.
+        if (text.empty() != std::string(lv_subject_get_string(detail_text_->at(r))).empty()) {
+            publish_layout();
+            publish_heads();
+            return;
+        }
+        ui::copy_string_if_changed(detail_text_->at(r), text.c_str());
         break;
     }
 

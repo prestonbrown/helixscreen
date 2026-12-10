@@ -105,11 +105,10 @@ class ToolSwitcherWidget : public PanelWidget {
     std::unique_ptr<xml::IndexedSubjectPool> detail_color_;
     std::unique_ptr<xml::IndexedSubjectPool> detail_has_color_;
     std::unique_ptr<xml::IndexedSubjectPool> detail_colors_;
-    std::unique_ptr<xml::IndexedSubjectPool> detail_hot_;
     std::unique_ptr<xml::IndexedSubjectPool> detail_main_;
     std::unique_ptr<xml::IndexedSubjectPool> seg_label_;
     std::unique_ptr<xml::IndexedSubjectPool> seg_sub_;
-    [[nodiscard]] std::array<xml::IndexedSubjectPool*, 6> detail_pools() const;
+    [[nodiscard]] std::array<xml::IndexedSubjectPool*, 5> detail_pools() const;
 
     /// This tile's listener on ui::ToolHeadsModel, 0 while detached.
     int heads_listener_ = 0;
@@ -164,12 +163,11 @@ class ToolSwitcherWidget : public PanelWidget {
     void publish_two_line();
     /// Head @p i's temperature, empty while unknown.
     std::string head_temp_text(int i) const;
-    /// Whether head @p i reads hot.
-    bool head_hot(int i) const;
-    /// Head @p i's detail line, named for @p head: its name, the lane it holds
-    /// where it has several, material and temperature, in the full form for
-    /// the @p main line where the content box has room for it.
-    std::string detail_head_text(int i, const HeadIdentity& head, bool main) const;
+    /// The detail line for head @p i (or kToolSwitcherEmptyCarriageRow): its
+    /// name, the lane it holds where it has several, material and temperature,
+    /// in the fullest form the row's width holds, the full name only on the
+    /// @p main line. Empty where no form fits.
+    std::string detail_row_text(int i, bool main) const;
 
     /// @p head's label in @p form, in the connected printer's tool noun.
     static std::string tool_text(const HeadIdentity& head, ui::ToolLabelForm form);
