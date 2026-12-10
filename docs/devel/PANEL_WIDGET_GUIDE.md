@@ -197,13 +197,15 @@ How speed/flow uses them (`src/ui/panel_widgets/speed_flow_widget.cpp`):
   fixed ceilings for the measured readings), so the rung holds still while the numbers
   move; it re-decides when the print starts or ends or the units setting flips, because
   those change what each rung draws.
-- **Publish.** Module-level subjects registered through `register_widget_subjects()`,
-  written only by the `LiveTileOwner`'s owner.
+- **Publish.** Each copy's own subjects from `instance_subjects()`, named
+  `<instance id>_<name>`, so the first copy publishes `speed_flow_rung` and a second
+  `speed_flow_2_rung`.
 - **Refuse.** `fits_at()` accepts a size only when the `Glance` content fits both idle
   and printing; the units setting never refuses a size.
 - **Bind.** `speed_flow_part.xml` binds every part's visibility, flow and font off
-  `speed_flow_rung`, `speed_flow_show_measured` and `speed_flow_show_steppers`, and
-  the value colour off `speed_flow_speed_status` / `speed_flow_flow_status`.
+  `${inst}_rung`, `${inst}_show_measured` and `${inst}_show_steppers`, and the value
+  colour off `${inst}_speed_status` / `${inst}_flow_status`; the widget's XML passes
+  its `inst` prop down to both parts.
 
 ### The sized-widget family
 
