@@ -428,7 +428,9 @@ bool OverlayBase::rebuild() {
     helix::ui::reset_input_within(old_root);
     helix::ui::safe_delete_subtree(old_root);
     // Every widget pointer the subclass cached lived in that tree.
+    rebuilding_tree_ = true;
     on_ui_destroyed();
+    rebuilding_tree_ = false;
 
     lv_obj_t* new_root = create(parent_screen_);
     if (!new_root) {

@@ -450,15 +450,25 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     virtual void on_dismissed() {}
 
     /**
-     * @brief Called after widget tree is destroyed by destroy_overlay_ui()
+     * @brief Called after widget tree is destroyed by destroy_overlay_ui() or rebuild()
      *
      * Override to null derived-class widget pointers so that create()
      * works correctly when re-invoked. The base overlay_root_ is already
      * nulled before this is called.
      *
+     * rebuild() calls it on every layout change, for closed cached overlays
+     * too, and create() follows at once: work the view owns (a pending
+     * command, a download, queued state) must survive it. rebuilding_tree()
+     * tells the two cases apart.
+     *
      * Default implementation does nothing.
      */
     virtual void on_ui_destroyed() {}
+
+    /// True while rebuild() tears the tree down to create it again at once.
+    [[nodiscard]] bool rebuilding_tree() const {
+        return rebuilding_tree_;
+    }
 
     //
     // === Subject Init/Deinit Guards ===
@@ -519,6 +529,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
   private:
+    bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
     void on_view_hidden() override;
     void report_foreign_close_callback() const;
 

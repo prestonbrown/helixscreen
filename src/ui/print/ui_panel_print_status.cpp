@@ -1099,10 +1099,14 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
             },
             this);
 
-        exclude_manager_ = std::make_unique<helix::ui::PrintExcludeObjectManager>(
-            api_, printer_state_, gcode_viewer_);
-        exclude_manager_->init();
-        spdlog::debug("[{}]   ✓ Created and initialized exclude object manager", get_name());
+        if (exclude_manager_) {
+            exclude_manager_->set_gcode_viewer(gcode_viewer_);
+        } else {
+            exclude_manager_ = std::make_unique<helix::ui::PrintExcludeObjectManager>(
+                api_, printer_state_, gcode_viewer_);
+            exclude_manager_->init();
+            spdlog::debug("[{}]   ✓ Created and initialized exclude object manager", get_name());
+        }
 
         // The strip is a flex sibling BELOW the preview here, so this measures no
         // overlap and the render stays centred. Wired anyway so a layout change
@@ -1404,7 +1408,11 @@ void PrintStatusPanel::on_ui_destroyed() {
     uninstall_root_delete_hook(delete_hook_root_, on_root_deleted, this);
 
     // Drops the queued and in-flight G-code load, the viewer reference and both
-    // markers, so the next open reloads everything.
+    // markers, so the next open reloads everything. A rebuilt tree adopts the
+    // parsed file instead.
+    if (rebuilding_tree()) {
+        preview_.park_for_new_tree();
+    }
     preview_.on_tree_destroyed();
 
     // Note: LVGL animations are already cancelled by lv_obj_delete() in the base
@@ -1412,11 +1420,8 @@ void PrintStatusPanel::on_ui_destroyed() {
 
     exclude_mode_.hide();
 
-    // Deinit exclude manager (holds gcode_viewer_ reference)
-    if (exclude_manager_) {
-        exclude_manager_->deinit();
-        exclude_manager_.reset();
-    }
+    // The exclude manager outlives the tree, so an exclusion in its undo window
+    // is still sent; forget_cached_widgets() below detaches it from the viewer.
 
     tiles_.on_tree_destroyed();
     more_menu_.set_action_callback(nullptr);

@@ -135,10 +135,11 @@ class PrintStatusPanel : public OverlayBase {
      * Pauses G-code viewer rendering to save CPU cycles.
      */
     void on_deactivating(DeactivateReason reason) override;
-    /// Deactivating sends nothing and on_activate() reloads the preview into a
-    /// new tree; only an open More menu would be lost.
+    /// Deactivating sends nothing, a pending exclusion outlives the tree and the
+    /// new tree adopts the parsed preview; an open More menu or exclude picker
+    /// would close.
     [[nodiscard]] bool rebuild_safe() const override {
-        return !more_menu_.is_visible();
+        return !more_menu_.is_visible() && !exclude_mode_.is_open();
     }
 
     /**

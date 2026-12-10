@@ -177,3 +177,33 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
 
     CHECK(transfers_.held_count() == held_before + 1);
 }
+
+TEST_CASE_METHOD(PrintStatusPreviewFixture,
+                 "Print status: a tree rebuilt for a layout change adopts the parsed preview",
+                 "[print_status][preview_fetch][runtime-rotation][slow]") {
+    report_print(kPrintA);
+    start_fetch(kPrintA);
+    land(kPrintA);
+    REQUIRE(helix::ui::gcode_viewer_has_content(viewer_));
+
+    PrintStatusPanelTestAccess::tear_down_preview_for_rebuild(*panel_);
+    lv_obj_t* rebuilt = helix::ui::gcode_viewer_create(test_screen());
+    REQUIRE(rebuilt != nullptr);
+    lv_obj_set_size(rebuilt, 240, 240);
+    lv_obj_update_layout(rebuilt);
+    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, rebuilt);
+
+    const size_t held_before = transfers_.held_count();
+    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
+    drain();
+
+    // No second download: the new viewer holds the file the old one parsed.
+    CHECK(transfers_.held_count() == held_before);
+    CHECK(helix::ui::gcode_viewer_has_content(rebuilt));
+    CHECK(gcode_displayed_file() == kPrintA);
+
+    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, viewer_);
+    helix::ui::gcode_viewer_clear(rebuilt);
+    lv_obj_delete(rebuilt);
+    helix::ui::gcode_viewer_discard_handoff();
+}

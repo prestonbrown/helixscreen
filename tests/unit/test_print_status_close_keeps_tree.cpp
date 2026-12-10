@@ -21,6 +21,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
+#include "../test_helpers/print_exclude_object_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
@@ -574,4 +575,27 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     settle();
     CHECK(PrintStatusPanelTestAccess::is_active(panel()));
     CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
+}
+
+TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "An exclusion in its undo window is still sent after a layout rebuild",
+                 "[print_status][runtime-rotation][exclude]") {
+    use_memory(roomy_host);
+    set_wire_state(PrintJobState::PRINTING);
+    open_print_status();
+    helix::ui::PrintExcludeObjectManager* manager =
+        PrintStatusPanelTestAccess::exclude_manager(panel());
+    REQUIRE(manager != nullptr);
+    PrintExcludeObjectManagerTestAccess::confirm_exclude(*manager, "part_1");
+    REQUIRE(manager->has_pending_timer());
+
+    REQUIRE(panel().rebuild());
+    settle();
+
+    manager = PrintStatusPanelTestAccess::exclude_manager(panel());
+    REQUIRE(manager != nullptr);
+    REQUIRE(manager->has_pending_timer());
+    PrintExcludeObjectManagerTestAccess::expire_undo_window(*manager);
+    CHECK(PrintExcludeObjectManagerTestAccess::is_awaiting_confirmation(*manager, "part_1"));
+    drain();
 }
