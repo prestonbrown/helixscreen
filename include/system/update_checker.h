@@ -124,9 +124,6 @@ class UpdateChecker {
   public:
     static constexpr const char* kDefaultR2BaseUrl = "https://releases.helixscreen.org";
 
-    /**
-     * @brief Release information from GitHub or a release manifest
-     */
     struct ReleaseInfo {
         std::string version;       ///< Stripped version (e.g., "1.2.3")
         std::string tag_name;      ///< Original tag (e.g., "v1.2.3")
@@ -146,9 +143,6 @@ class UpdateChecker {
         bool signature_verified = false;
     };
 
-    /**
-     * @brief Update check status
-     */
     enum class Status {
         Idle = 0,            ///< No check in progress
         Checking = 1,        ///< HTTP request pending
@@ -157,14 +151,8 @@ class UpdateChecker {
         Error = 4            ///< Check failed
     };
 
-    /**
-     * @brief Update channel selection
-     */
     enum class UpdateChannel { Stable = 0, Beta = 1, Dev = 2 };
 
-    /**
-     * @brief Download and install status
-     */
     enum class DownloadStatus {
         Idle = 0,        ///< No download in progress
         Confirming = 1,  ///< User confirming download
@@ -176,9 +164,6 @@ class UpdateChecker {
         Restarting = 7   ///< Static "restarting" screen before _exit(0)
     };
 
-    /**
-     * @brief Get singleton instance
-     */
     static UpdateChecker& instance();
 
     /**
@@ -708,7 +693,6 @@ class UpdateChecker {
      */
     static void cleanup_stale_old_install(const std::string& install_root);
 
-    /** @brief Check if a version is dismissed (user chose to ignore) */
     bool is_version_dismissed(const std::string& version) const;
 
     /** @brief Dismiss the current cached update version (persists to config) */
@@ -798,7 +782,6 @@ class UpdateChecker {
     /** @brief Start automatic update checking (15s initial, then 24h periodic) */
     void start_auto_check();
 
-    /** @brief Stop automatic update checking */
     void stop_auto_check();
 
     /// What the auto-update tick reads from the clock and the touch screen.
@@ -827,7 +810,6 @@ class UpdateChecker {
     lv_subject_t* release_notes_subject();
     lv_subject_t* changelog_visible_subject();
 
-    /** @brief Result of a portable zip integrity probe. */
     enum class ZipIntegrity {
         Ok,           ///< Archive verified intact.
         Corrupt,      ///< Archive is damaged or not a zip at all.
@@ -859,7 +841,6 @@ class UpdateChecker {
      */
     static ZipIntegrity verify_zip_integrity(const std::string& zip_path);
 
-    /** @brief Which tool this system can use to read a .zip. */
     enum class ZipTool {
         Unzip,  ///< An `unzip` binary is available.
         Python, ///< No unzip, but python3 with zipfile+zlib can do the job.
@@ -905,9 +886,6 @@ class UpdateChecker {
     UpdateChecker(const UpdateChecker&) = delete;
     UpdateChecker& operator=(const UpdateChecker&) = delete;
 
-    /**
-     * @brief Worker thread entry point
-     */
     void do_check();
 
     // Channel-specific fetch methods
@@ -1292,7 +1270,6 @@ class UpdateChecker {
     /// @see the implementation for why detaching is the only option available.
     void reap_download_thread(std::chrono::milliseconds wait);
 
-    /** @brief Validate downloaded tarball contains binary for correct architecture */
     static bool validate_elf_architecture(const std::string& tarball_path);
 
     /// Cancel the auto-check timer without logging. Split out of stop_auto_check()
@@ -1324,7 +1301,6 @@ class UpdateChecker {
     /// Persists @p version as installed by the scheduler, so the restart that follows does not
     /// install it again while the running build still differs from it. Main thread.
     void remember_auto_installed(const std::string& version);
-    /// Replaces start_download() for auto_update_tick() in tests.
     std::function<void()> auto_install_hook_;
     /// Replaces machine_busy()'s main-thread question in tests.
     std::function<bool()> machine_busy_hook_;

@@ -507,10 +507,9 @@ inline const char* ams_action_to_string(AmsAction action) {
  * Lowercases and drops every non-alphanumeric character, so "Tool swap",
  * "ToolSwap", "TOOL_SWAP" and "tool-swap" all collapse to "toolswap".
  *
- * Firmware state vocabularies get reworded without notice — AFC renamed its
- * TOOL_SWAP value from "Tool swap" to "ToolSwap" in v1.2.0. Comparing
- * normalized tokens makes that entire class of rename a non-event instead of a
- * silent fall-through to IDLE.
+ * Firmware state vocabularies get reworded without notice (AFC spells its
+ * TOOL_SWAP state "Tool swap" or "ToolSwap" by version). Comparing normalized
+ * tokens makes a rename a non-event instead of a silent fall-through to IDLE.
  */
 inline std::string ams_normalize_state_token(std::string_view s) {
     std::string out;
@@ -568,8 +567,8 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
         {"exitingext", AmsAction::UNLOADING},
         {"ejecting", AmsAction::UNLOADING},
         {"selecting", AmsAction::SELECTING},
-        // AFC toolchanger states (v1.2.0 #768). "Tool swap" was the pre-1.2.0
-        // spelling; both normalize to "toolswap".
+        // AFC toolchanger states (#768). Older AFC spells it "Tool swap"; both
+        // normalize to "toolswap".
         {"toolswap", AmsAction::SELECTING},
         {"tooldock", AmsAction::SELECTING},
         {"toolpickup", AmsAction::SELECTING},
@@ -634,9 +633,7 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
     return AmsAction::IDLE;
 }
 
-// ============================================================================
 // Tip Handling Method
-// ============================================================================
 
 /**
  * @brief How the AMS handles filament tip during unload
@@ -669,9 +666,7 @@ inline const char* tip_method_to_string(TipMethod method) {
     return "Unknown";
 }
 
-// ============================================================================
 // Filament Path Visualization Types
-// ============================================================================
 
 /**
  * @brief Path topology - affects visual rendering of the filament path
@@ -1289,10 +1284,6 @@ struct SlotInfo {
         return filament::temp_for_window(nozzle_temp_min, nozzle_temp_max, nozzle_temp_recommended);
     }
 
-    /**
-     * @brief Check if this is a multi-color filament
-     * @return true if multi_color_hexes contains color data
-     */
     [[nodiscard]] bool is_multi_color() const {
         return !multi_color_hexes.empty();
     }
@@ -1424,17 +1415,17 @@ struct SlotInfo {
     /**
      * @brief Fill-bar level for the slot UI, or nullopt to leave the bar as-is.
      *
-     * EMPTY lanes render empty (0.0) — even when a Spoolman link and material
-     * were deliberately RETAINED across an eject (#1071), so a ghost lane
-     * never shows a phantom fill (#1071 BUG-1). UNKNOWN carries no presence
-     * signal (a backend that publishes none, or the startup skeleton before
-     * the first status parse lands), so it falls through to the same logic as
-     * a present lane: the real remaining/total ratio when both weights are
-     * known, else full when any filament metadata is present (some backends,
-     * e.g. Snapmaker RFID, report a total but never a remaining, and a lane
-     * outside Spoolman has no weights at all). Full is what every other
-     * printer UI shows for an unweighed spool, and matching them beats a
-     * half-bar nobody reads as "unknown". Else nullopt (leave unchanged).
+     * EMPTY lanes render empty (0.0) even when a Spoolman link and material
+     * are deliberately retained across an eject (#1071), so a ghost lane
+     * never shows a phantom fill. UNKNOWN carries no presence signal (a backend
+     * that publishes none, or the startup skeleton before the first status
+     * parse lands), so it falls through to the same logic as a present lane:
+     * the real remaining/total ratio when both weights are known, else full
+     * when any filament metadata is present (some backends, e.g. Snapmaker
+     * RFID, report a total but never a remaining, and a lane outside Spoolman
+     * has no weights at all). Full is what every other printer UI shows for an
+     * unweighed spool, and matching them beats a half-bar nobody reads as
+     * "unknown". Else nullopt (leave unchanged).
      */
     [[nodiscard]] std::optional<float> display_fill_level() const {
         // A real weight wins over presence. The spool graphic answers "how much
@@ -1592,10 +1583,6 @@ struct AmsUnit {
     /// Empty vector means routing info unavailable (treat as uniform topology).
     std::vector<bool> lane_is_hub_routed;
 
-    /**
-     * @brief Check if any slot in this unit has an error
-     * @return true if at least one slot has error.has_value()
-     */
     [[nodiscard]] bool has_any_error() const {
         return std::any_of(slots.begin(), slots.end(),
                            [](const SlotInfo& s) { return s.has_fault(); });
@@ -1633,9 +1620,7 @@ inline std::string ams_unit_identity(const AmsUnit& unit) {
     return unit.name.empty() ? "#" + std::to_string(unit.first_slot_global_index) : unit.name;
 }
 
-// ============================================================================
 // Spoolman Integration Mode (Happy Hare v4)
-// ============================================================================
 
 /**
  * @brief Spoolman integration mode for Happy Hare v4
@@ -1648,9 +1633,6 @@ inline std::string ams_unit_identity(const AmsUnit& unit) {
  */
 enum class SpoolmanMode { OFF = 0, READONLY = 1, PUSH = 2, PULL = 3 };
 
-/**
- * @brief Convert SpoolmanMode to display string
- */
 inline const char* spoolman_mode_to_string(SpoolmanMode mode) {
     switch (mode) {
     case SpoolmanMode::OFF:
@@ -2048,10 +2030,6 @@ struct AmsSystemInfo {
         return current_slot;
     }
 
-    /**
-     * @brief Check if system is available and connected
-     * @return true if AMS type is detected and has at least one unit
-     */
     [[nodiscard]] bool is_available() const {
         return type != AmsType::NONE && !units.empty();
     }
@@ -2061,28 +2039,16 @@ struct AmsSystemInfo {
         return type != AmsType::NONE && !external_spool_only;
     }
 
-    /**
-     * @brief Check if an operation is in progress
-     * @return true if actively loading, unloading, etc.
-     */
     [[nodiscard]] bool is_busy() const {
         return ams_action_holds_system(action);
     }
 
-    // === Multi-unit helpers ===
+    // Multi-unit helpers
 
-    /**
-     * @brief Check if this is a multi-unit setup (2+ physical units)
-     * @return true if more than one AmsUnit exists
-     */
     [[nodiscard]] bool is_multi_unit() const {
         return units.size() > 1;
     }
 
-    /**
-     * @brief Get number of physical units
-     * @return Number of AmsUnit entries
-     */
     [[nodiscard]] int unit_count() const {
         return static_cast<int>(units.size());
     }
@@ -2242,27 +2208,18 @@ struct FilamentRequirement {
     std::string material;                      ///< Material hint from slicer (if available)
     int mapped_slot = -1;                      ///< Which slot is mapped to this tool
 
-    /**
-     * @brief Check if this requirement is satisfied by a slot
-     * @return true if a slot is mapped to this tool
-     */
     [[nodiscard]] bool is_satisfied() const {
         return mapped_slot >= 0;
     }
 };
 
-/**
- * @brief Print color requirements summary
- */
 struct PrintColorInfo {
     std::vector<FilamentRequirement> requirements;
     int initial_tool = 0;       ///< First tool used in print
     bool all_satisfied = false; ///< All requirements have mapped slots
 };
 
-// ============================================================================
 // Endless Spool Types
-// ============================================================================
 
 namespace printer {
 
@@ -2565,9 +2522,6 @@ struct EndlessSpoolStatus {
  */
 [[nodiscard]] EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps);
 
-/**
- * @brief Action type for dynamic device controls
- */
 enum class ActionType {
     BUTTON,   ///< Simple action button
     TOGGLE,   ///< On/off toggle switch
@@ -2576,9 +2530,6 @@ enum class ActionType {
     INFO      ///< Read-only information display
 };
 
-/**
- * @brief Convert ActionType to string for display/debug
- */
 inline const char* action_type_to_string(ActionType type) {
     switch (type) {
     case ActionType::BUTTON:

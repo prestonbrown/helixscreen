@@ -1,7 +1,6 @@
 # Commit SHAs cited in comments, per file. Ratchet: may fall, never rise.
 # Lower one by deleting the citation, then re-run with --write-baseline.
 1 include/ams_backend.h
-1 include/ams_backend_qidi.h
 1 include/panel_widget_config.h
 1 include/system/debug_bundle_collector.h
 1 scripts/check_x11_macro_collisions.py
