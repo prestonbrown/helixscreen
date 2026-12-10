@@ -33,6 +33,7 @@ extern lv_font_t noto_sans_40;
 // 36/48/64 exist only for the high-DPI UI scale factor, which steps the XXLarge
 // tier's face up rather than moving tier. Linked on the xxlarge tier only, so
 // no printer build carries them (see FONTS_XXLARGE in mk/fonts.mk).
+// NAMESPACE_OK: lv_font_conv emits the face as a global C symbol
 extern lv_font_t noto_sans_36;
 extern lv_font_t noto_sans_48;
 extern lv_font_t noto_sans_64;
@@ -60,6 +61,7 @@ extern lv_font_t noto_sans_bold_28;
 extern lv_font_t noto_sans_bold_32;
 extern lv_font_t noto_sans_bold_40;
 // High-DPI scale rungs — see the noto_sans_48/64 note above.
+// NAMESPACE_OK: lv_font_conv emits the face as a global C symbol
 extern lv_font_t noto_sans_bold_36;
 extern lv_font_t noto_sans_bold_48;
 extern lv_font_t noto_sans_bold_64;
