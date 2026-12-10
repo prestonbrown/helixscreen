@@ -34,6 +34,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import compact_translation_pack
 import esp32_printer_images
 from translation_packs import MERGED_CATALOGUE, UNLOADED_TRANSLATION_FILES
 
@@ -195,30 +196,29 @@ def stage_ui_xml_overrides(overrides_dir: Path, out_dir: Path) -> int:
 
 def stage_translations(ui_xml_dir: Path, out_dir: Path,
                        with_cjk: bool = False) -> tuple[int, list[str]]:
-    """Minify and stage the per-language translation files, all but en.xml and,
-    unless with_cjk, the CJK_LOCALES. en.xml maps every tag to itself and the
-    runtime never loads it: English lookups fall back to the tag
-    (src/system/translation_loader.cpp#ensure_translation_loaded), so on the
-    firmware it would be flash spent on nothing. Returns (raw bytes written,
-    included language codes)."""
+    """Stage the per-language translation packs as compact packs
+    (scripts/compact_translation_pack.py): one key table plus a value table per
+    language, so the English tags are stored once instead of once per language.
+    Leaves out en.xml and, unless with_cjk, the
+    CJK_LOCALES. en.xml maps every tag to itself and the runtime never loads it:
+    English lookups fall back to the tag
+    (src/system/translation_loader.cpp#ensure_translation_loaded). Returns (raw
+    bytes written, included language codes)."""
     translations_dir = ui_xml_dir / "translations"
     if not translations_dir.is_dir():
         return 0, []
 
-    included: list[str] = []
-    total = 0
+    xml_packs: dict[str, Path] = {}
     for src in sorted(translations_dir.glob("*.xml")):
         if src.name in UNLOADED_TRANSLATION_FILES:
             continue
         if src.stem in CJK_LOCALES and not with_cjk:
             continue
-        minified = minify_xml(src.read_text(encoding="utf-8"))
-        dest = out_dir / "ui_xml" / "translations" / src.name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(minified, encoding="utf-8")
-        total += len(minified.encode("utf-8"))
-        included.append(src.stem)
-    return total, included
+        xml_packs[src.stem] = src
+    if not xml_packs:
+        return 0, []
+    total = compact_translation_pack.write_packs(xml_packs, out_dir / "ui_xml" / "translations")
+    return total, list(xml_packs)
 
 
 def _stage_minified_json(src: Path, dest: Path) -> int:

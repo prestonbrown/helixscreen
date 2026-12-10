@@ -15,6 +15,7 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | pl   | Polish     |
 | pt   | Portuguese |
 | ru   | Russian    |
+| tr   | Turkish    |
 | zh   | Chinese    |
 
 ## Architecture
@@ -160,6 +161,42 @@ exists as a tag, point the reference (C++ / XML / `printer_database.json`) at
 the existing tag instead of adding a near-duplicate key.
 `scripts/check_translation_identity.py` (wired into `quality-checks.sh`) fails
 the build if `en.yml` ever grows a non-identity entry.
+
+### Compact packs (ESP32)
+
+The ESP32 firmware's `storage` partition cannot hold the XML packs: every one
+repeats the English tags, about half its bytes. `scripts/esp32_stage_assets.py`
+stages them through `scripts/compact_translation_pack.py` instead, which reads
+each `<lang>.xml` and writes:
+
+- `ui_xml/translations/_keys.hxtr`: every tag once, sorted.
+- `ui_xml/translations/<lang>.hxtr`: string i translates key i; empty where the
+  language has no value.
+
+Both are a 16-byte header, then exactly `count` NUL-terminated UTF-8 strings:
+
+| Bytes | Field |
+|-------|-------|
+| 0-3 | magic, `HXK1` (keys) or `HXV1` (values) |
+| 4-7 | `count`, u32 little-endian |
+| 8-11 | FNV-1a of the key table's body: pairs a value table with its key table |
+| 12-15 | FNV-1a of this file's body |
+
+```
+_keys.hxtr  HXK1 | 7 | 8230d071 | 8230d071 | "%s" failed to load\0 Cancel\0 ...
+qx.hxtr     HXV1 | 7 | 8230d071 | 6ec7206d | "%s" ne se charge pas\0 Annuler\0 ...
+```
+
+- The stager decodes every pack it writes and compares it with the XML; any
+  difference fails the staging.
+- On the device `ensure_translation_loaded()` registers the pair with
+  `compact_pack::register_pack()` (`src/system/compact_translation_pack.cpp`) as an
+  LVGL static pack. The file bytes are the strings, so nothing is copied, and the
+  key table is read once for every language.
+- A pack that fails its hash, count or pairing registers nothing and the UI
+  stays English, as with a missing XML pack.
+- A key without a value is left out of the pack, so the lookup falls back to the
+  key, exactly as with the XML pack. Desktop, Android and Linux keep the XML packs.
 
 ## XML Usage
 

@@ -3,6 +3,7 @@
 
 #include "translation_loader.h"
 
+#include "compact_translation_pack.h"
 #include "data_root_resolver.h"
 #include "helix_regex.h"
 #include "lvgl/src/misc/lv_text_private.h"
@@ -45,9 +46,18 @@ void ensure_translation_loaded(const std::string& lang) {
     if (loaded_locales().count(lang) > 0)
         return;
 
-    std::string path = "A:" + helix::asset_path("ui_xml/translations/" + lang + ".xml");
-    lv_result_t res = lv_xml_register_translation_from_file(path.c_str());
-    if (res != LV_RESULT_OK) {
+#if defined(ESP_PLATFORM)
+    // The firmware ships compact packs (compact_translation_pack.h): the English
+    // tags once for every language instead of inside each language's XML.
+    const std::string dir = helix::asset_path("ui_xml/translations/");
+    const std::string path = dir + lang + std::string(compact_pack::kExtension);
+    const bool loaded =
+        compact_pack::register_pack(lang, dir + std::string(compact_pack::kKeysFile), path);
+#else
+    const std::string path = "A:" + helix::asset_path("ui_xml/translations/" + lang + ".xml");
+    const bool loaded = lv_xml_register_translation_from_file(path.c_str()) == LV_RESULT_OK;
+#endif
+    if (!loaded) {
         spdlog::warn("[TranslationLoader] Failed to load '{}' — UI will fall back to English",
                      path);
         return;
