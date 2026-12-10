@@ -703,7 +703,7 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
                           visible_inside(focused, root);
 
     if (key == LV_KEY_ESC || (key == LV_KEY_BACKSPACE && !(in_scope && is_text_field(focused)))) {
-        if (in_scope && is_type(focused, &lv_dropdown_class)) {
+        if (in_scope && is_type(focused, &lv_dropdown_class) && lv_dropdown_is_open(focused)) {
             return false; // the dropdown closes its own list on Escape
         }
         back();
