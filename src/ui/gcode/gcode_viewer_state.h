@@ -507,6 +507,11 @@ void gcode_viewer_watchdog_restart(gcode_viewer_state_t* st);
 /// preview reset handler. Main-thread-only access.
 std::vector<lv_obj_t*>& active_viewers();
 
+/// Publish what the live viewers hold for the memory snapshot: loaded while any viewer holds
+/// a file, and the heaviest render path among them (3D over 2D). Main thread; call after a
+/// viewer's state, render path or membership in active_viewers() changes.
+void publish_viewer_telemetry();
+
 /// The one sequence that creates a 2D renderer for a fully parsed file.
 void create_2d_renderer_for_file(gcode_viewer_state_t* st, int width, int height);
 

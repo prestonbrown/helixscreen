@@ -94,7 +94,7 @@ namespace telemetry_context {
 extern std::atomic<int> print_state_int;
 /// PanelId enum value (cast to int). -1 = unset (no active panel yet).
 extern std::atomic<int> active_panel_int;
-/// True while a GCodeViewer holds parser data + renderer geometry.
+/// True while any live GCodeViewer holds parser data + renderer geometry.
 extern std::atomic<bool> gcode_renderer_loaded;
 /// KlippyState enum value (cast to int). -1 = no state reported yet.
 extern std::atomic<int> klippy_state_int;
@@ -105,8 +105,8 @@ extern std::atomic<bool> awake_hold_held;     ///< helix::display_awake_hold() i
 extern std::atomic<bool> job_holding_machine; ///< job_holds_machine() of the print lifecycle
 /// A long Moonraker or Klipper outage lapsed the awake holds (helix::DisconnectedHoldLapse).
 extern std::atomic<bool> awake_holds_lapsed;
-/// The G-code viewer that last loaded or ticked with a file: 0 none loaded, 1 2D, 2 3D.
-extern std::atomic<int> gcode_viewer_mode;
+/// The heaviest render path among live G-code viewers: 0 none loaded, 1 2D, 2 3D.
+extern std::atomic<int> gcode_viewer_render_mode;
 /// Stalled-render invalidates by every G-code viewer's watchdog since process start.
 extern std::atomic<uint32_t> gcode_watchdog_kicks;
 

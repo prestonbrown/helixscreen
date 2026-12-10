@@ -282,7 +282,7 @@ const std::vector<Pinned>& pinned_values() {
         {"memory_snapshot", "job_holds_machine", false, false},
         {"memory_snapshot", "awake_holds_lapsed", false, false},
         {"memory_snapshot", "gcode_renderer_loaded", false, false},
-        {"memory_snapshot", "gcode_viewer_mode", 0, false},
+        {"memory_snapshot", "gcode_viewer_render_mode", 0, false},
         {"memory_snapshot", "gcode_watchdog_kicks", 0, false},
         {"memory_warning", "print_state", 0, false},
         {"memory_warning", "active_panel", 0, false},
@@ -531,7 +531,7 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     tc::job_holding_machine.store(true);
     tc::awake_holds_lapsed.store(false);
     tc::gcode_renderer_loaded.store(true);
-    tc::gcode_viewer_mode.store(1);
+    tc::gcode_viewer_render_mode.store(1);
     tc::set_top_overlay("print_status_panel");
     tc::set_top_modal("print_cancel_modal");
 
@@ -557,7 +557,7 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     tc::job_holding_machine.store(false);
     tc::awake_holds_lapsed.store(false);
     tc::gcode_renderer_loaded.store(false);
-    tc::gcode_viewer_mode.store(0);
+    tc::gcode_viewer_render_mode.store(0);
     tc::set_top_overlay("");
     tc::set_top_modal("");
 
@@ -572,7 +572,7 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     CHECK(snapshot["job_holds_machine"] == true);
     CHECK(snapshot["awake_holds_lapsed"] == false);
     CHECK(snapshot["gcode_renderer_loaded"] == true);
-    CHECK(snapshot["gcode_viewer_mode"] == 1);
+    CHECK(snapshot["gcode_viewer_render_mode"] == 1);
 
     // Nothing rendered or kicked since: the counted fields start again from zero.
     tm.record_memory_snapshot("hourly");
