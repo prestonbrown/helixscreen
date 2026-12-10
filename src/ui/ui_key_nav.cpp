@@ -43,10 +43,19 @@ bool is_text_field(const lv_obj_t* obj) {
     return is_type(obj, &lv_textarea_class) && !is_spinbox(obj);
 }
 
+bool is_roller(const lv_obj_t* obj) {
+#if LV_USE_ROLLER
+    return is_type(obj, &lv_roller_class);
+#else
+    (void)obj;
+    return false;
+#endif
+}
+
 /// Widgets OK puts in edit mode, where arrows change the value instead of moving focus.
 bool takes_edit_mode(const lv_obj_t* obj) {
-    return is_type(obj, &lv_slider_class) || is_type(obj, &lv_arc_class) ||
-           is_type(obj, &lv_roller_class) || is_spinbox(obj);
+    return is_type(obj, &lv_slider_class) || is_type(obj, &lv_arc_class) || is_roller(obj) ||
+           is_spinbox(obj);
 }
 
 /// Widgets whose arrows and OK LVGL already handles: an open dropdown's list and a button
