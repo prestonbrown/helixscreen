@@ -266,9 +266,6 @@ class DisplayBackendDRM : public DisplayBackend {
     /// Shrinks the display to the mode divided by requested_render_scale().
     void apply_render_scale();
 
-    /// VtSwitchOps over vt_terminal_ and this backend.
-    class VtOps;
-
     /// Stops drawing and input for a VT switch, after the last frame has landed.
     void suspend_for_vt_switch();
     /// Sets the mode again, repaints everything and restarts input after a VT switch.

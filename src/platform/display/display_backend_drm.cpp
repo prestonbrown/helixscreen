@@ -56,6 +56,7 @@ set ENABLE_OPENGLES in the build, do not edit LV_USE_OPENGLES in lv_conf.h"
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
+#include <functional>
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/kd.h>
@@ -1689,10 +1690,21 @@ void DisplayBackendDRM::clear_calibration() {
 
 // VT switching (#955)
 
-class DisplayBackendDRM::VtOps final : public helix::VtSwitchOps {
+namespace helix {
+namespace {
+
+/// VtSwitchOps over the VT terminal and the backend's display half.
+class DrmVtSwitchOps final : public VtSwitchOps {
   public:
-    VtOps(DisplayBackendDRM& backend, helix::VtTerminal& terminal, void (*wake)() noexcept)
-        : backend_(backend), terminal_(terminal), wake_(wake) {}
+    struct Display {
+        std::function<void()> suspend;
+        std::function<bool()> drop_master;
+        std::function<bool()> set_master;
+        std::function<void()> resume;
+    };
+
+    DrmVtSwitchOps(VtTerminal& terminal, VtTerminal::WakeFn wake, Display display)
+        : terminal_(terminal), wake_(wake), display_(std::move(display)) {}
 
     bool enter_process_mode() override {
         return terminal_.enter_process_mode(wake_);
@@ -1707,23 +1719,26 @@ class DisplayBackendDRM::VtOps final : public helix::VtSwitchOps {
         terminal_.ack_acquire();
     }
     void suspend_display() override {
-        backend_.suspend_for_vt_switch();
+        display_.suspend();
     }
     bool drop_master() override {
-        return backend_.drop_drm_master();
+        return display_.drop_master();
     }
     bool set_master() override {
-        return backend_.set_drm_master();
+        return display_.set_master();
     }
     void resume_display() override {
-        backend_.resume_after_vt_switch();
+        display_.resume();
     }
 
   private:
-    DisplayBackendDRM& backend_;
-    helix::VtTerminal& terminal_;
-    void (*wake_)() noexcept;
+    VtTerminal& terminal_;
+    VtTerminal::WakeFn wake_;
+    Display display_;
 };
+
+} // namespace
+} // namespace helix
 
 namespace {
 
@@ -1753,7 +1768,11 @@ void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
         return;
     }
     vt_terminal_ = std::move(terminal);
-    vt_ops_ = std::make_unique<VtOps>(*this, *vt_terminal_, wake);
+    vt_ops_ = std::make_unique<helix::DrmVtSwitchOps>(
+        *vt_terminal_, wake,
+        helix::DrmVtSwitchOps::Display{
+            [this] { suspend_for_vt_switch(); }, [this] { return drop_drm_master(); },
+            [this] { return set_drm_master(); }, [this] { resume_after_vt_switch(); }});
     vt_switch_ = std::make_unique<helix::VtSwitchController>(*vt_ops_);
     vt_switch_->start();
 #endif
