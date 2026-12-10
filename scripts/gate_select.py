@@ -85,6 +85,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catch2_shard_tests import spec_line  # noqa: E402
+
 MAX_CHANGED = 200
 # Where the data the app loads at run time lives, and how many data files a
 # source may name and still count as one file's loader.
@@ -543,11 +546,6 @@ def list_cases(test_bin, spec):
     return out
 
 
-def catch2_quote(name):
-    """One --input-file line naming exactly this case."""
-    return '"' + re.sub(r'([\\,\[\]"])', r'\\\1', name) + '"'
-
-
 # --------------------------------------------------------------------------
 # tests/ui: which pytest files a change reaches
 # --------------------------------------------------------------------------
@@ -873,7 +871,7 @@ def cmd_cxx(root, args, changed):
         out.write_text('')
         print(f'NONE {sel.why}, but none has a case matching {args.filter}')
         return 0
-    out.write_text(''.join(catch2_quote(n) + '\n' for n, _ in cases))
+    out.write_text(''.join(spec_line(n) + '\n' for n, _ in cases))
     files = sorted({f for _, f in cases})
     print(f'SELECT {len(cases)} case(s) in {len(files)} file(s): {sel.why}')
     for f in files:

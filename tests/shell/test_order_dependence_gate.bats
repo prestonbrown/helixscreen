@@ -24,7 +24,8 @@ setup() {
     REPO_ROOT="$PWD"
     WORK="${BATS_TEST_TMPDIR:-$(mktemp -d)}/repo"
     rm -rf "$WORK"; mkdir -p "$WORK/scripts" "$WORK/build/bin"
-    cp "$REPO_ROOT/scripts/check_test_order_dependence.py" "$REPO_ROOT/scripts/catch2_xml_source.py" "$WORK/scripts/"
+    cp "$REPO_ROOT/scripts/check_test_order_dependence.py" "$REPO_ROOT/scripts/catch2_xml_source.py" \
+        "$REPO_ROOT/scripts/catch2_shard_tests.py" "$WORK/scripts/"
     git -C "$WORK" init -q
     git -C "$WORK" config user.email t@t
     git -C "$WORK" config user.name t
@@ -298,7 +299,7 @@ EOF
         echo "spec line still begins with # - Catch2 drops it" >&2
         return 1
     fi
-    grep -q '\\#1127 seeding state' /tmp/last-spec.txt
+    grep -qF '"#1127 seeding state' /tmp/last-spec.txt
     grep -q 'permissions \\"r\\" is not writable' /tmp/last-spec.txt
 }
 

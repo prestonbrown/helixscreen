@@ -49,7 +49,6 @@
 
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -60,6 +59,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catch2_shard_tests import spec_line  # noqa: E402
 from catch2_xml_source import CleanReport  # noqa: E402
 
 # An isolated run also gets this many seconds per assertion its file's cases
@@ -104,29 +104,6 @@ def parse_report(path, strict=True, assertions=None):
     finally:
         src.close()
     return out
-
-
-# Catch2 test specs give , [ ] * ~ \ " their own meaning, and Catch2's
-# --input-file reader drops any line that begins with # as a comment before the
-# spec parser ever sees it. Each unescaped form loses the file's verdict a
-# different way, and none of them says so:
-#
-#   ,   a case named "Drag end uses snap position, not release point" parses as
-#       two specs and the run dies with `Invalid Filter` -- for the WHOLE file,
-#       leaving a report with nothing but an XML header.
-#   "   a name carrying a quote is re-quoted by the reader into a spec that
-#       matches nothing, so the case is judged by nobody.
-#   #   the line is dropped outright. A file whose names ALL begin with # (an
-#       issue-numbered file: "#1127 ...") leaves an empty spec file, which is no
-#       filter at all -- Catch2 then runs the entire suite in the name of one
-#       file and the run is killed by the timeout.
-#
-# Escape first, and verify cases actually ran.
-SPEC_META = re.compile(r'([,\[\]\\*~#"])')
-
-
-def escape_spec(name):
-    return SPEC_META.sub(r'\\\1', name)
 
 
 def evidence_root_for(report_path):
@@ -201,7 +178,9 @@ def run_isolated(binary, names, workdir, timeout, evidence=None, suite_failed=()
     """
     with tempfile.TemporaryDirectory() as tmp:
         spec = Path(tmp) / 'names.txt'
-        spec.write_text('\n'.join(escape_spec(n) for n in names) + '\n')
+        # One quoted, escaped line per case: a bare comma splits the spec and a
+        # leading # makes the line a comment (catch2_shard_tests.py).
+        spec.write_text('\n'.join(spec_line(n) for n in names) + '\n')
         report = Path(tmp) / 'r.xml'
         output = Path(tmp) / 'output.txt'
         stage = open_stage()

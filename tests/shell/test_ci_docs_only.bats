@@ -74,7 +74,7 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
 docs_push_repo() { # <docs|code>: BEFORE is a code commit, HEAD changes docs or code
     T="$BATS_TEST_TMPDIR/push"
     mkdir -p "$T/src" "$T/docs" "$T/scripts"
-    cp "$SELECT" "$T/scripts/"
+    cp "$SELECT" "$REPO_ROOT/scripts/catch2_shard_tests.py" "$T/scripts/"
     git -C "$T" init -q
     echo a >"$T/src/a.cpp"
     git -C "$T" add -A
