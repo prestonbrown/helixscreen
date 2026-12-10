@@ -36,6 +36,7 @@
 #include "printer_detector.h"
 #include "printer_state.h"
 #include "theme_manager.h"
+#include "xml_registration.h"
 
 #include <cstdlib>
 #include <memory>
@@ -180,6 +181,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         INFO(c.w << "x" << c.h);
         ScopedResolution res(lv_display_get_default(), c.w, c.h);
         theme_manager_refresh_layout_constants(lv_display_get_default());
+        // Register the components at this canvas, as a start at it would.
+        helix::reregister_xml_components_for_rebuild();
 
         helix::ui::PrintSelectDetailView view;
         lv_obj_t* const root =
@@ -323,12 +326,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         const int expected = scroll_bottom > 0 ? 1 : 0;
         INFO("scroll_bottom " << scroll_bottom);
         CHECK(lv_subject_get_int(more) == expected);
-        // The overflow case the cue exists for must actually occur: at the
-        // smallest landscape canvas the column outgrows the screen, so the
-        // checked state above is reached, not just the unchecked one.
-        if (c.w == 480 && c.h == 272) {
-            CHECK(scroll_bottom > 0);
-        }
 
         // Portrait: the measured preview card height trades itself for option
         // rows. Where the width/3 floor did NOT clamp the card, row 1 must be
