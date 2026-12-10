@@ -763,7 +763,7 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "job_holds_machine",
       "awake_holds_lapsed",
       "gcode_renderer_loaded",
-      "gcode_viewer_mode",
+      "gcode_viewer_render_mode",
       "gcode_watchdog_kicks",
     ],
     memory_warning: [

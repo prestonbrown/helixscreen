@@ -76,6 +76,18 @@ static std::vector<lv_obj_t*>& active_viewers() {
     return instances;
 }
 
+void helix::gcode_viewer::publish_viewer_telemetry() {
+    int mode = 0;
+    for (lv_obj_t* viewer : active_viewers()) {
+        const gcode_viewer_state_t* st = get_state(viewer);
+        if (st && st->viewer_state == GcodeViewerState::Loaded) {
+            mode = std::max(mode, st->is_using_2d_mode() ? 1 : 2);
+        }
+    }
+    helix::telemetry_context::gcode_renderer_loaded.store(mode != 0, std::memory_order_relaxed);
+    helix::telemetry_context::gcode_viewer_render_mode.store(mode, std::memory_order_relaxed);
+}
+
 static void gcode_viewer_refresh_content_offset(gcode_viewer_state_t* st, lv_obj_t* obj,
                                                 int canvas_width, int canvas_height);
 
@@ -716,8 +728,8 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     // just mean the watchdog has nothing useful to do this tick.
     if (st->viewer_state != GcodeViewerState::Loaded)
         return;
-    helix::telemetry_context::gcode_viewer_mode.store(st->is_using_2d_mode() ? 1 : 2,
-                                                      std::memory_order_relaxed);
+    // A viewer can switch between 2D and 3D while loaded.
+    publish_viewer_telemetry();
     if (st->rendering_paused_)
         return;
     if (st->print_progress_layer_ < 0)
@@ -788,6 +800,13 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     st->watchdog_last_target_layer_ = target;
 }
 
+void helix::test_access::gcode_viewer_run_watchdog_tick(lv_obj_t* viewer) {
+    gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
+    if (st && st->watchdog_timer_) {
+        gcode_viewer_watchdog_cb(st->watchdog_timer_);
+    }
+}
+
 /**
  * @brief Cleanup callback - free resources on widget deletion
  */
@@ -799,6 +818,7 @@ static void gcode_viewer_delete_cb(lv_event_t* e) {
     // Drain from active-viewers registry (mirror of the push in _create).
     auto& reg = active_viewers();
     reg.erase(std::remove(reg.begin(), reg.end(), obj), reg.end());
+    publish_viewer_telemetry();
 
     if (state) {
         // The occluder carries an LV_EVENT_DELETE handler that reaches back
@@ -1015,8 +1035,7 @@ void helix::ui::gcode_viewer_clear(lv_obj_t* obj) {
     st->view_options.tool_colors.clear(); // Per-tool AMS colors belong to one load
     st->applied_3d.tool_colors.clear();
     st->viewer_state = GcodeViewerState::Empty;
-    helix::telemetry_context::gcode_renderer_loaded.store(false, std::memory_order_relaxed);
-    helix::telemetry_context::gcode_viewer_mode.store(0, std::memory_order_relaxed);
+    publish_viewer_telemetry();
 
     // Release all GPU and CPU geometry resources
 #ifdef ENABLE_3D_RENDERER
@@ -2102,6 +2121,7 @@ GcodeViewerWatchdogTrack gcode_viewer_watchdog_track(lv_obj_t*) {
     return {};
 }
 void gcode_viewer_set_watchdog_track(lv_obj_t*, const GcodeViewerWatchdogTrack&) {}
+void gcode_viewer_run_watchdog_tick(lv_obj_t*) {}
 } // namespace helix::test_access
 
 #endif // HELIX_HAS_GCODE_VIEWER

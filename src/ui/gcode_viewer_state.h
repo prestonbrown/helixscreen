@@ -502,6 +502,11 @@ void apply_view_options(gcode_viewer_state_t* st);
 /// Forget what the stall watchdog has observed.
 void gcode_viewer_watchdog_restart(gcode_viewer_state_t* st);
 
+/// Publish what the live viewers hold for the memory snapshot: loaded while any viewer holds
+/// a file, and the heaviest render path among them (3D over 2D). Main thread; call after a
+/// viewer's state, render path or membership in the live-viewer list changes.
+void publish_viewer_telemetry();
+
 /// Register the touch handlers (press, drag, release, two-finger gesture) on a viewer.
 void install_input_handlers(lv_obj_t* obj);
 

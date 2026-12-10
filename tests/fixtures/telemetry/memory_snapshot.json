@@ -14,7 +14,7 @@
   "fd_count": 0,
   "frames_rendered": 0,
   "gcode_renderer_loaded": false,
-  "gcode_viewer_mode": 0,
+  "gcode_viewer_render_mode": 0,
   "gcode_watchdog_kicks": 0,
   "job_holds_machine": false,
   "klippy_state": 0,

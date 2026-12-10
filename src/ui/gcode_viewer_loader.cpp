@@ -510,10 +510,7 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
 
                         st->viewer_state = GcodeViewerState::Loaded;
                         st->first_render = false;
-                        helix::telemetry_context::gcode_renderer_loaded.store(
-                            true, std::memory_order_relaxed);
-                        helix::telemetry_context::gcode_viewer_mode.store(
-                            st->is_using_2d_mode() ? 1 : 2, std::memory_order_relaxed);
+                        helix::gcode_viewer::publish_viewer_telemetry();
 
                         // Trigger initial render
                         lv_obj_invalidate(obj);

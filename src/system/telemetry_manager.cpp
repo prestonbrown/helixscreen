@@ -238,7 +238,7 @@ std::atomic<bool> screensaver_active{false};
 std::atomic<bool> awake_hold_held{false};
 std::atomic<bool> job_holding_machine{false};
 std::atomic<bool> awake_holds_lapsed{false};
-std::atomic<int> gcode_viewer_mode{0};
+std::atomic<int> gcode_viewer_render_mode{0};
 std::atomic<uint32_t> gcode_watchdog_kicks{0};
 TimedState conn_state{-1};
 TimedState display_sleep{0};
@@ -1961,7 +1961,8 @@ void TelemetryManager::add_ui_activity(json& event) const {
     event["awake_holds_lapsed"] = tc::awake_holds_lapsed.load(std::memory_order_relaxed);
 
     event["gcode_renderer_loaded"] = tc::gcode_renderer_loaded.load(std::memory_order_relaxed);
-    event["gcode_viewer_mode"] = tc::gcode_viewer_mode.load(std::memory_order_relaxed);
+    event["gcode_viewer_render_mode"] =
+        tc::gcode_viewer_render_mode.load(std::memory_order_relaxed);
     event["gcode_watchdog_kicks"] =
         static_cast<int64_t>(tc::gcode_watchdog_kicks.load(std::memory_order_relaxed) -
                              watchdog_kicks_at_memory_snapshot_);
