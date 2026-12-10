@@ -9,6 +9,18 @@
 #include <filesystem>
 #include <fstream>
 
+#ifdef __ANDROID__
+#include "helix_version.h"
+
+#include <SDL.h>
+#include <android/asset_manager.h>
+#include <android/asset_manager_jni.h>
+#include <cstdlib>
+#include <jni.h>
+#include <sstream>
+#include <vector>
+#endif
+
 namespace fs = std::filesystem;
 
 namespace helix {
@@ -169,16 +181,6 @@ AndroidStorageLayout android_storage_layout(const std::string& internal_storage)
 }
 
 #ifdef __ANDROID__
-
-#include "helix_version.h"
-
-#include <SDL.h>
-#include <android/asset_manager.h>
-#include <android/asset_manager_jni.h>
-#include <cstdlib>
-#include <jni.h>
-#include <sstream>
-#include <vector>
 
 // Get AAssetManager from the Android Activity via JNI
 static AAssetManager* get_asset_manager() {
