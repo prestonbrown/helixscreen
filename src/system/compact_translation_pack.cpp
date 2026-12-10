@@ -118,10 +118,6 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
         auto keys = load_table(keys_path, kKeysMagic);
         if (!keys)
             return false;
-        if (keys->table.table_hash != fnv1a(std::string_view(keys->bytes).substr(kHeaderSize))) {
-            spdlog::warn("[CompactPack] '{}' names another key table than its own", keys_path);
-            return false;
-        }
         keys_it = reg.keys_by_path.emplace(keys_path, std::move(keys)).first;
     }
     const Table& keys = keys_it->second->table;
