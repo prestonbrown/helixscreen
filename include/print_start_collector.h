@@ -712,8 +712,10 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
 
     int calculate_progress() const;
 
+    /// Caller holds state_mutex_.
     int calculate_progress_locked() const;
 
+    /// Caller holds state_mutex_.
     [[nodiscard]] std::set<int> get_completed_phase_ints_locked() const;
 
     /**
