@@ -157,6 +157,7 @@ class Unit:
     cases: list[int]  # indices into the selection
     lines: list[str] = field(default_factory=list)
     cost: float = 0.0
+    whole: bool = False  # cases that select each other: never split
 
 
 def build_units(
@@ -195,7 +196,7 @@ def build_units(
             by_tag[key].append(g[0])
             tag_spelling[key] = tag
         else:
-            units.append(Unit(g, [name_line(names[i]) for i in g]))
+            units.append(Unit(g, [name_line(names[i]) for i in g], whole=len(g) > 1))
 
     share = sum(cost) / shards
     for key, idx in by_tag.items():
@@ -212,9 +213,10 @@ def build_units(
         units.append(Unit(idx, [file_line(tag_spelling[key], excluded)]))
 
     # More shards than units: open the units with the most cases into one
-    # line per case until every shard can get one.
+    # line per case until every shard can get one. A group's lines each
+    # select the whole group, so a group never opens.
     while len(units) < shards:
-        big = max(units, key=lambda u: len(u.cases), default=None)
+        big = max((u for u in units if not u.whole), key=lambda u: len(u.cases), default=None)
         if big is None or len(big.cases) < 2:
             raise ValueError(f"{len(names)} case(s) cannot fill {shards} shards")
         units.remove(big)

@@ -142,6 +142,20 @@ def test_a_name_catch2_would_match_to_another_case_shares_its_shard():
         assert (4 in held) == (5 in held)
 
 
+def test_opening_units_for_more_shards_never_splits_a_group():
+    # Each of a group's lines selects the whole group, so a group split over
+    # two shards runs its cases twice.
+    wanted = [("fill a*", "tests/unit/test_g.cpp"), ("fill a bit", "tests/unit/test_h.cpp"),
+              ("c1", "tests/unit/test_c.cpp"), ("c2", "tests/unit/test_c.cpp")]
+    units, plan = _plan(wanted, {}, 3)
+    _every_case_once(units, plan, 4)
+    for shard in plan:
+        held = {i for u in shard for i in u.cases}
+        assert (0 in held) == (1 in held)
+    with pytest.raises(ValueError):
+        build_units(wanted[:3], wanted[:3], {}, 0.01, 3)
+
+
 @pytest.mark.parametrize(
     "name, line",
     [
