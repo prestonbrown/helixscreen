@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..582380af2 100644
+index 21d1de0a9..a7432a944 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,10 @@
@@ -18,7 +18,7 @@ index 21d1de0a9..582380af2 100644
  static void release_disp_cb(lv_event_t * e);
  static void res_chg_event_cb(lv_event_t * e);
 +#ifdef __ANDROID__
-+static void apply_android_logical_resolution(lv_display_t * disp);
++static void apply_android_native_resolution(lv_display_t * disp);
 +#endif
  
  /**********************
@@ -107,7 +107,7 @@ index 21d1de0a9..582380af2 100644
 +                     * LV_EVENT_SIZE_CHANGED on the root screen, which the
 +                     * application uses to refresh theme constants and
 +                     * relayout panels. */
-+                    apply_android_logical_resolution(disp);
++                    apply_android_native_resolution(disp);
                      lv_refr_now(disp);
 +#else
 +                    {
@@ -212,11 +212,11 @@ index 21d1de0a9..582380af2 100644
 +/* Size LVGL's canvas to the native surface and push it into LVGL + SDL.  Called at startup from window_create() (after
 + * init_display) AND from SDL_WINDOWEVENT_RESIZED so the LVGL canvas tracks
 + * fold/unfold transitions on foldable devices (#941). */
-+static void apply_android_logical_resolution(lv_display_t * disp)
++static void apply_android_native_resolution(lv_display_t * disp)
 +{
 +    SDL_Renderer * renderer = lv_sdl_backend_ops.get_renderer(disp);
 +    if(renderer == NULL) {
-+        HELIX_ANDROID_LOG(ANDROID_LOG_WARN, "apply_android_logical_resolution: renderer null");
++        HELIX_ANDROID_LOG(ANDROID_LOG_WARN, "apply_android_native_resolution: renderer null");
 +        return;
 +    }
 +
@@ -235,7 +235,7 @@ index 21d1de0a9..582380af2 100644
 +
 +    if(native_w <= 0 || native_h <= 0) {
 +        HELIX_ANDROID_LOG(ANDROID_LOG_WARN,
-+            "apply_android_logical_resolution: native size unavailable (%dx%d)",
++            "apply_android_native_resolution: native size unavailable (%dx%d)",
 +            native_w, native_h);
 +        return;
 +    }
@@ -391,7 +391,7 @@ index 21d1de0a9..582380af2 100644
 +     * texture, touch and window coordinates are all native pixels.  The same
 +     * helper runs on SDL_WINDOWEVENT_RESIZED so fold/unfold transitions on
 +     * foldable devices keep the canvas in sync (#941). */
-+    apply_android_logical_resolution(disp);
++    apply_android_native_resolution(disp);
 +#endif
 +
 +#ifndef __ANDROID__
