@@ -17,9 +17,11 @@
  */
 
 #include "ui_ams_sidebar.h"
+#include "ui_timer_guard.h"
 #include "ui_update_queue.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/armed_timers.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
@@ -254,14 +256,9 @@ struct OptimisticSidebarFixture : public XMLTestFixture {
     void let_watchdog_run() {
         // A deferred callback can queue another, so drain until quiet.
         helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
-        int fired = 0;
-        for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
-            if (lv_timer_get_user_data(t) == sidebar_.get()) {
-                t->timer_cb(t);
-                ++fired;
-            }
-        }
-        REQUIRE(fired == 1);
+        const auto armed = helix::test::armed_timers_for(sidebar_.get());
+        REQUIRE(armed.size() == 1);
+        armed[0]->timer_cb(armed[0]);
     }
 
     [[nodiscard]] helix::HhOptimisticBackend& build_hh() {
@@ -316,6 +313,20 @@ struct OptimisticSidebarFixture : public XMLTestFixture {
 };
 
 } // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "The watchdog pump passes over a cancelled timer at the sidebar's address",
+                 "[ams][optimistic_action]") {
+    // A cancelled timer keeps its callback-less slot, and its dead owner's
+    // pointer, until lv_timer_handler() reaps it. The test pump never reaps,
+    // so a sidebar allocated where that owner lived shares its user data.
+    (void)build_u1();
+    lv_timer_t* stale = lv_timer_create([](lv_timer_t*) {}, 1000, sidebar_.get());
+    helix::ui::lv_timer_cancel_safe(stale);
+
+    let_watchdog_run();
+    lv_timer_delete(stale);
+}
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare load: the UI preheat window does not read as Idle",
