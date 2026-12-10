@@ -5,8 +5,10 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/scripted_http_responder.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "hv/HttpMessage.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "plugin_backend.h"
@@ -115,6 +117,23 @@ TEST_CASE("plan_http_target leaves an https URL unpinned", "[plugin][backend]") 
     REQUIRE(t.ok);
     CHECK(t.connect_url == "https://93.184.216.34/x");
     CHECK(t.host_header.empty());
+}
+
+TEST_CASE("a plugin HTTP body that drops once holds only the retried response",
+          "[plugin][backend][slow]") {
+    const std::string body = "0123456789abcdefghij";
+    const std::string head = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n";
+    helix::test::ScriptedResponder server(
+        std::vector<std::string>{head + body.substr(0, 8), head + body});
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.base_url() + "/x";
+
+    const CappedHttpResult result = send_capped(req, 1024);
+
+    REQUIRE(result.ok);
+    CHECK(result.status == 200);
+    CHECK(result.body == body);
 }
 
 TEST_CASE("app backend http refuses the printer's own host", "[plugin][backend]") {
