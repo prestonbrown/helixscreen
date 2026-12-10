@@ -5,6 +5,9 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/draw/lv_draw_buf_private.h" // handler fields: no public setters
 
+#include <array>
+#include <cstdlib>
+
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -152,4 +155,27 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_image_get_src(img) != old_src);
     process_lvgl(30);
     lv_obj_delete(img);
+}
+
+TEST_CASE("gradient canvas: each theme tints its preview gradient", "[gradient_canvas]") {
+    using helix::ui::theme_gradient_ends;
+    auto gray = [](lv_color_t c) { return std::array<int, 3>{c.red, c.green, c.blue}; };
+
+    // The default theme's dark and light card/text pairs keep the grays the
+    // preview has always drawn: 123 to 43 dark, 235 to 188 light.
+    const auto dark = theme_gradient_ends(lv_color_hex(0x202023), lv_color_hex(0xE8E8EC), true);
+    CHECK(std::abs(dark.start.red - 123) <= 2);
+    CHECK(std::abs(dark.end.red - 43) <= 2);
+    const auto light = theme_gradient_ends(lv_color_hex(0xFFFFFF), lv_color_hex(0x2A2A2E), false);
+    CHECK(std::abs(light.start.red - 235) <= 2);
+    CHECK(std::abs(light.end.red - 188) <= 2);
+
+    // A blue card yields a blue-leaning gradient, not gray.
+    const auto blue = theme_gradient_ends(lv_color_hex(0x10204A), lv_color_hex(0xE0E0E0), true);
+    const auto s = gray(blue.start);
+    const auto e = gray(blue.end);
+    CHECK(s[2] > s[0]);
+    CHECK(e[2] > e[0] + 20);
+    // The bright corner stays brighter than the dark one.
+    CHECK(s[0] + s[1] + s[2] > e[0] + e[1] + e[2]);
 }
