@@ -463,3 +463,10 @@ SH
   contains "RAN" "$output"
   contains "left:[]" "$output"
 }
+
+@test "a plain commit runs the doc anchor gate" {
+  run with_driver true 'unset HELIX_QC_ALL_AT_COMMIT; qc_wanted qc_doc_anchors && echo RAN; echo "left:[$QC_LEFT_WHOLE]"'
+  [ "$status" -eq 0 ]
+  contains "RAN" "$output"
+  lacks "qc_doc_anchors" "$(printf '%s' "$output" | grep '^left')"
+}
