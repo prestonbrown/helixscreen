@@ -20,6 +20,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -30,6 +31,10 @@
 // Forward declarations for lifecycle dispatch
 class PanelBase;
 class OverlayBase;
+
+namespace helix {
+enum class LayoutChange : uint8_t; // layout_manager.h
+} // namespace helix
 
 /**
  * @brief Singleton manager for navigation and panel management
@@ -327,8 +332,10 @@ class NavigationManager {
      * not suspended. Until then a timer retries, so an open dialog, a running
      * measurement or a half-typed field is never torn down. Call after the
      * tokens are refreshed and the components re-registered.
+     *
+     * @param change What the resize moved (classify_layout_change())
      */
-    void rebuild_for_layout_change();
+    void rebuild_for_layout_change(helix::LayoutChange change);
 
     /**
      * @brief Activate the initial panel after all panels are registered

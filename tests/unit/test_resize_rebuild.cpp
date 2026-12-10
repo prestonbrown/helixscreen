@@ -20,6 +20,7 @@
 #include "../test_fixtures.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "layout_manager.h"
 #include "lvgl/src/themes/lv_theme_private.h"
 #include "overlay_base.h"
 #include "theme_manager.h"
@@ -185,7 +186,7 @@ TEST_CASE_METHOD(ResizeRebuildFixture,
     REQUIRE(modal.show(test_screen()));
     const int activations = home.activations;
 
-    nav.rebuild_for_layout_change();
+    nav.rebuild_for_layout_change(helix::LayoutChange::Restyle);
     process_lvgl(600);
 
     // The modal's owner is neither rebuilt nor deactivated, so its confirm still answers.
@@ -222,7 +223,7 @@ TEST_CASE_METHOD(ResizeRebuildFixture,
     helix::ui::UpdateQueue::instance().drain();
     lv_obj_t* open_root = overlay.get_root();
 
-    nav.rebuild_for_layout_change();
+    nav.rebuild_for_layout_change(helix::LayoutChange::Restyle);
     process_lvgl(600);
     // A running measurement in the open overlay is left alone.
     CHECK(overlay.get_root() == open_root);
@@ -257,7 +258,7 @@ TEST_CASE_METHOD(ResizeRebuildFixture, "a layout change waits while text is bein
     keyboard.show(field);
     REQUIRE(keyboard.is_visible());
 
-    NavigationManager::instance().rebuild_for_layout_change();
+    NavigationManager::instance().rebuild_for_layout_change(helix::LayoutChange::Restyle);
     process_lvgl(600);
     CHECK(shown_home() == panels[static_cast<int>(PanelId::Home)]);
 

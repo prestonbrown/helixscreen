@@ -103,6 +103,17 @@ bool is_portrait_layout(LayoutType type) {
            type == LayoutType::MICRO_PORTRAIT;
 }
 
+LayoutChange classify_layout_change(LayoutType before, LayoutType after, bool tokens_moved,
+                                    bool scale_moved) {
+    if (is_portrait_layout(before) != is_portrait_layout(after)) {
+        return LayoutChange::Rotation;
+    }
+    if (tokens_moved || scale_moved || before != after) {
+        return LayoutChange::Restyle;
+    }
+    return LayoutChange::None;
+}
+
 LayoutType app_layout_type(int width, int height) {
     const LayoutManager& lm = LayoutManager::instance();
     return lm.is_initialized() ? lm.type() : detect_layout_type(width, height);

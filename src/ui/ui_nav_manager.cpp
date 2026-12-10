@@ -1192,10 +1192,12 @@ void NavigationManager::rebuild_views(bool rebuild_panel, bool rebuild_top_modal
     }
 }
 
-void NavigationManager::rebuild_for_layout_change() {
-    if (shutting_down_) {
+void NavigationManager::rebuild_for_layout_change(helix::LayoutChange change) {
+    if (shutting_down_ || change == helix::LayoutChange::None) {
         return;
     }
+    spdlog::debug("[NavigationManager] Layout change: {}",
+                  change == helix::LayoutChange::Rotation ? "rotation" : "restyle");
     panels_.mark_stale_except(-1);
     layout_rebuild_pending_ = true;
     try_layout_rebuild();
