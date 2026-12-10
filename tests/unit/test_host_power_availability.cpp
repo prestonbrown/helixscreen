@@ -2,14 +2,15 @@
 
 /**
  * @file test_host_power_availability.cpp
- * @brief Host power controls (shutdown/reboot UI) are unavailable on Android.
+ * @brief Which power controls each platform offers.
  *
- * On Android, helixscreen is a tablet app: "screen" reboot/shutdown cannot
- * work (no logind, systemctl, or busybox init to call), and users reported
- * the host reboot RPC failing against their printer hosts. The availability
- * rule lives in ONE predicate — helix::platform_host_power_supported() —
- * which seeds the platform_host_power_supported subject; the home-grid
- * widget registry gates the shutdown widget on that subject.
+ * Two facts, each in one predicate:
+ * - platform_screen_power_supported(): this screen can power its own host.
+ *   False on Android, an app with no logind, systemctl or busybox to call.
+ * - platform_printer_power_supported(): this screen can send the printer's
+ *   machine.shutdown/reboot RPCs. True everywhere, Android included. It seeds
+ *   the platform_printer_power_supported subject that gates the shutdown home
+ *   widget and the Advanced panel's POWER group.
  */
 
 #include "ui_split_button.h"
@@ -18,6 +19,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "async_lifetime_guard.h"
+#include "core/static_subject_registry.h"
 #include "lvgl/lvgl.h"
 #include "panel_widget_registry.h"
 #include "platform_info.h"
@@ -45,35 +47,33 @@ class PlatformOverrideGuard {
 
 } // namespace
 
-TEST_CASE("Host power predicate follows the platform override", "[android][platform][power]") {
-    SECTION("non-Android default supports host power") {
-        set_platform_override(-1);
-        CHECK(platform_host_power_supported() == !is_android_platform());
-        CHECK(platform_host_power_supported()); // desktop/test builds
-    }
-    SECTION("Android does not support host power") {
-        PlatformOverrideGuard android(1);
-        CHECK_FALSE(platform_host_power_supported());
-    }
-    SECTION("explicit non-Android override supports host power") {
+TEST_CASE("Power predicates follow the platform override", "[android][platform][power]") {
+    SECTION("desktop powers both the screen and the printer") {
         PlatformOverrideGuard desktop(0);
-        CHECK(platform_host_power_supported());
+        CHECK(platform_screen_power_supported());
+        CHECK(platform_printer_power_supported());
+    }
+    SECTION("Android powers the printer but not its own device") {
+        PlatformOverrideGuard android(1);
+        CHECK_FALSE(platform_screen_power_supported());
+        CHECK(platform_printer_power_supported());
     }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "platform_host_power_supported subject is seeded from the predicate",
+                 "platform_printer_power_supported subject is seeded from the predicate",
                  "[android][platform][power]") {
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_host_power_supported");
+    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
     REQUIRE(subj != nullptr);
-    CHECK(lv_subject_get_int(subj) == (platform_host_power_supported() ? 1 : 0));
+    CHECK(lv_subject_get_int(subj) == (platform_printer_power_supported() ? 1 : 0));
 }
 
-TEST_CASE("Shutdown widget is gated on host power availability", "[android][panel_widget][power]") {
+TEST_CASE("Shutdown widget is gated on printer power availability",
+          "[android][panel_widget][power]") {
     const auto* def = find_widget_def("shutdown");
     REQUIRE(def != nullptr);
     REQUIRE(def->hardware_gate_subject != nullptr);
-    CHECK(std::string(def->hardware_gate_subject) == "platform_host_power_supported");
+    CHECK(std::string(def->hardware_gate_subject) == "platform_printer_power_supported");
     CHECK(def->hardware_gate_hint != nullptr);
 }
 
@@ -98,8 +98,8 @@ class AdvancedPowerGroupFixture : public XMLTestFixture {
         process_lvgl(50);
     }
 
-    lv_subject_t* host_power_subject() {
-        auto* subj = lv_xml_get_subject(nullptr, "platform_host_power_supported");
+    lv_subject_t* printer_power_subject() {
+        auto* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
         REQUIRE(subj != nullptr);
         return subj;
     }
@@ -111,54 +111,58 @@ class AdvancedPowerGroupFixture : public XMLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(AdvancedPowerGroupFixture,
-                 "Advanced panel POWER group follows host power availability",
+                 "Advanced panel POWER group follows printer power availability",
                  "[android][advanced][power]") {
-    // Sanity: a platform that supports host power shows the group.
-    REQUIRE(lv_subject_get_int(host_power_subject()) == 1);
+    // Sanity: a platform that can power the printer shows the group.
+    REQUIRE(lv_subject_get_int(printer_power_subject()) == 1);
     CHECK_FALSE(lv_obj_is_hidden(group_));
 
     // The feature: unsupported platforms hide the whole POWER group — rows and
     // header, no orphaned "POWER" heading left behind.
-    lv_subject_set_int(host_power_subject(), 0);
+    lv_subject_set_int(printer_power_subject(), 0);
     process_lvgl(10);
     CHECK(lv_obj_is_hidden(group_));
 
     // And it comes back when the platform supports it again.
-    lv_subject_set_int(host_power_subject(), 1);
+    lv_subject_set_int(printer_power_subject(), 1);
     process_lvgl(10);
     CHECK_FALSE(lv_obj_is_hidden(group_));
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog is a no-op without host power support",
+TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog on Android offers only the printer",
                  "[android][shutdown][power]") {
     REQUIRE(register_component("shutdown_modal"));
     ui_split_button_init();
 
-    // Control case first: with host power supported the dialog shows, so the
-    // suppression below can only be the platform guard.
-    SECTION("supported platform shows the dialog") {
-        ShutdownModal modal;
-        helix::AsyncLifetimeGuard lifetime;
-        set_platform_override(0);
-        helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
-        CHECK(modal.is_visible());
-    }
+    // ShutdownModal registers its subjects into the component scope once per
+    // process; this fixture's scope is new, so drop the stale registration.
+    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
 
     // Both entry points (home widget, Advanced panel rows) funnel through
-    // show_shutdown_dialog — the guard keeps any future caller honest too.
-    SECTION("Android shows nothing") {
-        PlatformOverrideGuard android(1);
-        ShutdownModal modal;
-        helix::AsyncLifetimeGuard lifetime;
-        helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
-        CHECK_FALSE(modal.is_visible());
-    }
+    // show_shutdown_dialog.
+    PlatformOverrideGuard android(1);
+    ShutdownModal modal;
+    helix::AsyncLifetimeGuard lifetime;
+    helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
+    REQUIRE(modal.is_visible());
+    process_lvgl(10);
+
+    lv_obj_t* dlg = modal.dialog();
+    lv_obj_t* dual = lv_obj_find_by_name(dlg, "dual_buttons");
+    lv_obj_t* printer_text = lv_obj_find_by_name(dlg, "confirm_printer");
+    REQUIRE(dual != nullptr);
+    REQUIRE(printer_text != nullptr);
+    CHECK(lv_obj_is_hidden(dual));
+    CHECK_FALSE(lv_obj_is_hidden(printer_text));
+
+    modal.hide();
+    process_lvgl(10);
 }
 
-TEST_CASE("platform_host_power_supported outlives its registering fixture",
+TEST_CASE("platform_printer_power_supported outlives its registering fixture",
           "[android][advanced][power][regression]") {
     // The XML subject registry is process-global and never forgets an entry,
-    // so the subject behind "platform_host_power_supported" must live for the
+    // so the subject behind "platform_printer_power_supported" must live for the
     // whole binary. It was a fixture MEMBER until 2026-08-19: every test after
     // this fixture's death that touched the name (the home panel's
     // shutdown-widget gate walk in setup_gate_observers, XML
@@ -170,7 +174,7 @@ TEST_CASE("platform_host_power_supported outlives its registering fixture",
         (void)poison;
     } // registering fixture is dead here
 
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_host_power_supported");
+    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
     REQUIRE(subj != nullptr);
 
     // The exact operation that faulted: observe through the registry entry

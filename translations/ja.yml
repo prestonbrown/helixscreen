@@ -530,6 +530,7 @@ translations:
   Archive Spool?: スプールをアーカイブしますか？
   Arctic White: 'アークティックホワイト'
   Are you sure you want to cancel this print? All progress will be lost.: この印刷をキャンセルしますか？すべての進行状況が失われます。
+  Are you sure? This will power off or restart the printer.: よろしいですか？プリンターの電源がオフまたは再起動されます。
   Are you sure? This will power off or restart this device.: よろしいですか？このデバイスの電源がオフまたは再起動されます。
   Arrows + Home: '方向キー + ホーム'
   Arrows: '方向キー'
@@ -3593,7 +3594,7 @@ translations:
   Not added: 未追加
   Not available here. Update from a terminal.: ここでは利用できません。ターミナルから更新してください。
   Not available now: 現在は利用できません
-  Not available on Android: Androidでは利用できません
+  Not available on this platform: このプラットフォームでは利用できません
   Not calibrated: キャリブレーション未実施
   Not checked yet: '未確認'
   Not compared yet: まだ比較していません

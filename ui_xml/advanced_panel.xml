@@ -284,11 +284,11 @@
            which handles single-/dual-host scope and confirms the action. With
            Safety's power confirmation off, a single-host screen skips the
            dialog and runs the row's own action.
-           Hidden whole (header + rows) on platforms without host power
-           controls (Android) — see platform_host_power_supported in
+           Hidden whole (header + rows) on a platform that cannot send the
+           printer's power RPCs; see platform_printer_power_supported in
            app_globals.cpp. -->
       <setting_group name="group_power">
-        <bind_flag_if_eq subject="platform_host_power_supported" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="platform_printer_power_supported" flag="hidden" ref_value="0"/>
         <setting_group_header title="POWER" icon="power" hide_icon="false"/>
         <!-- Shutdown / Reboot — both rows open the same dialog (which presents
            both actions plus, on dual-host, the printer/screen/both scope). -->

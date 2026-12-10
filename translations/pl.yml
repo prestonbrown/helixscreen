@@ -533,6 +533,7 @@ translations:
   Archive Spool?: Zarchiwizować szpulę?
   Arctic White: Arktyczna biel
   Are you sure you want to cancel this print? All progress will be lost.: Na pewno anulować ten druk? Cały postęp zostanie utracony.
+  Are you sure? This will power off or restart the printer.: Na pewno? To wyłączy lub zrestartuje drukarkę.
   Are you sure? This will power off or restart this device.: Na pewno? To wyłączy lub zrestartuje to urządzenie.
   Arrows + Home: Strzałki + bazowanie
   Arrows: Strzałki
@@ -3673,7 +3674,7 @@ translations:
   Not added: Nie dodano
   Not available here. Update from a terminal.: Niedostępne tutaj. Zaktualizuj z terminala.
   Not available now: Teraz niedostępne
-  Not available on Android: Niedostępne na Androidzie
+  Not available on this platform: Niedostępne na tej platformie
   Not calibrated: Nieskalibrowany
   Not checked yet: 'Jeszcze nie sprawdzono'
   Not compared yet: Jeszcze nieporównane

@@ -122,7 +122,7 @@ static helix::Subject g_notification_subject;
 static helix::Subject g_show_beta_features_subject;
 static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
-static helix::Subject g_host_power_supported_subject;
+static helix::Subject g_printer_power_supported_subject;
 static helix::Subject g_platform_extras_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
@@ -196,9 +196,9 @@ void app_globals_init_subjects() {
     lv_xml_register_subject(nullptr, "u1_restore_stock_offered",
                             &g_u1_restore_stock_offered_subject);
     // The shutdown home widget's hardware gate reads it by name.
-    g_host_power_supported_subject.init_int(helix::platform_host_power_supported() ? 1 : 0);
-    lv_xml_register_subject(nullptr, "platform_host_power_supported",
-                            &g_host_power_supported_subject);
+    g_printer_power_supported_subject.init_int(helix::platform_printer_power_supported() ? 1 : 0);
+    lv_xml_register_subject(nullptr, "platform_printer_power_supported",
+                            &g_printer_power_supported_subject);
     // overlay_panel.xml binds square corners below STANDARD.
     g_platform_tier_subject.init_int(static_cast<int>(helix::PlatformCapabilities::detect().tier));
     lv_xml_register_subject(nullptr, "platform_tier", &g_platform_tier_subject);

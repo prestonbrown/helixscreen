@@ -493,6 +493,7 @@
   <translation tag="Archive Spool?" zh="归档料盘？"/>
   <translation tag="Arctic White" zh="极地白"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." zh="确定要取消此打印吗？所有进度将丢失。"/>
+  <translation tag="Are you sure? This will power off or restart the printer." zh="确定吗？这将关闭或重启打印机。"/>
   <translation tag="Are you sure? This will power off or restart this device." zh="确定吗？这将关闭或重启此设备。"/>
   <translation tag="Arrows" zh="方向键"/>
   <translation tag="Arrows + Home" zh="方向键 + 归位"/>
@@ -3459,7 +3460,7 @@
   <translation tag="Not added" zh="未添加"/>
   <translation tag="Not available here. Update from a terminal." zh="此处不可用。请通过终端更新。"/>
   <translation tag="Not available now" zh="当前不可用"/>
-  <translation tag="Not available on Android" zh="Android 上不可用"/>
+  <translation tag="Not available on this platform" zh="此平台上不可用"/>
   <translation tag="Not calibrated" zh="未校准"/>
   <translation tag="Not checked yet" zh="尚未检查"/>
   <translation tag="Not compared yet" zh="尚未比较"/>

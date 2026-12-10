@@ -493,6 +493,7 @@
   <translation tag="Archive Spool?" tr="Makarayı Arşivle?"/>
   <translation tag="Arctic White" tr="Arctic White"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." tr="Bu baskıyı iptal etmek istiyor musunuz? Tüm ilerleme kaybolacak."/>
+  <translation tag="Are you sure? This will power off or restart the printer." tr="Emin misiniz? Bu işlem yazıcıyı kapatacak veya yeniden başlatacak."/>
   <translation tag="Are you sure? This will power off or restart this device." tr="Emin misiniz? Bu işlem cihazı kapatacak veya yeniden başlatacak."/>
   <translation tag="Arrows" tr="Oklar"/>
   <translation tag="Arrows + Home" tr="Oklar + Başlangıç"/>
@@ -3459,7 +3460,7 @@
   <translation tag="Not added" tr="Eklenmedi"/>
   <translation tag="Not available here. Update from a terminal." tr="Buradan kullanılamıyor. Terminalden güncelleyin."/>
   <translation tag="Not available now" tr="Şu anda kullanılamıyor"/>
-  <translation tag="Not available on Android" tr="Android üzerinde kullanılamıyor"/>
+  <translation tag="Not available on this platform" tr="Bu platformda kullanılamıyor"/>
   <translation tag="Not calibrated" tr="Kalibre edilmedi"/>
   <translation tag="Not checked yet" tr="Henüz kontrol edilmedi"/>
   <translation tag="Not compared yet" tr="Henüz karşılaştırılmadı"/>

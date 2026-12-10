@@ -86,7 +86,7 @@ static helix::Subject g_show_beta_features_subject;
 static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
 static helix::Subject g_platform_extras_subject;
-static helix::Subject g_host_power_supported_subject;
+static helix::Subject g_printer_power_supported_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
@@ -258,15 +258,13 @@ void app_globals_init_subjects() {
 #endif
     g_subjects.publish("platform_extras_available", &g_platform_extras_subject);
 
-    // Host power availability. Screen reboot/shutdown has no meaning on Android
-    // (an app cannot call logind/systemctl/busybox), and the host-power RPCs
-    // are gated off there too — see helix::platform_host_power_supported(),
-    // the single home of the rule. Seeded at init (platform identity does not
-    // change mid-run). XML gates via:
-    //   <bind_flag_if_eq subject="platform_host_power_supported" flag="hidden" ref_value="0"/>
+    // Whether this screen can send the printer's machine.shutdown/reboot; see
+    // helix::platform_printer_power_supported(), the single home of the rule.
+    // Seeded at init (platform identity does not change mid-run). XML gates via:
+    //   <bind_flag_if_eq subject="platform_printer_power_supported" flag="hidden" ref_value="0"/>
     // and the shutdown home widget's hardware gate reads it by name.
-    g_host_power_supported_subject.init_int(helix::platform_host_power_supported() ? 1 : 0);
-    g_subjects.publish("platform_host_power_supported", &g_host_power_supported_subject);
+    g_printer_power_supported_subject.init_int(helix::platform_printer_power_supported() ? 1 : 0);
+    g_subjects.publish("platform_printer_power_supported", &g_printer_power_supported_subject);
 
     // Whether this build can show a camera at all. HELIX_HAS_CAMERA (lv_conf.h)
     // compiles the camera view out of the low-RAM printer-embedded builds, where

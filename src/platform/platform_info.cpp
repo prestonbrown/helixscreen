@@ -62,8 +62,12 @@ void set_external_updates_default_override(int override_value) {
     s_external_updates_default_override = override_value;
 }
 
-bool platform_host_power_supported() {
+bool platform_screen_power_supported() {
     return !is_android_platform();
+}
+
+bool platform_printer_power_supported() {
+    return true;
 }
 
 bool platform_host_terminal_supported() {
