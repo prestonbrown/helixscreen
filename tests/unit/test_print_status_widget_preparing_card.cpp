@@ -47,7 +47,6 @@ class PreparingCardFixture : public LVGLTestFixture {
     PreparingCardFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
         PanelWidgetManager::instance().init_widget_subjects();
         PrintStatusWidget::init_static_subjects();
-        PrintStatusWidget::destroy_formatter_for_test();
 
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<MoonrakerAPI>(mock_client, get_printer_state());
@@ -69,7 +68,6 @@ class PreparingCardFixture : public LVGLTestFixture {
         }
         ps.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
         settle();
-        PrintStatusWidget::destroy_formatter_for_test();
         set_moonraker_api(previous_api_);
         AmsState::instance().clear_backends();
         settle();
@@ -105,37 +103,16 @@ class PreparingCardFixture : public LVGLTestFixture {
         REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
     }
 
-    /// Minimal tree carrying the names attach() looks up. Same shape as
-    /// test_print_status_widget_detailed_visibility.cpp - visibility is asserted
-    /// through the print_status_view subject, not through flags on these objects.
+    /// A bare root: whether the tile reads as printing is its active subject,
+    /// which the XML's two branches bind.
     lv_obj_t* create_mock_tree() {
-        lv_obj_t* container = lv_obj_create(test_screen());
-        auto add = [container](const char* name, bool as_image = false) {
-            lv_obj_t* obj = as_image ? lv_image_create(container) : lv_obj_create(container);
-            lv_obj_set_name(obj, name);
-        };
-        add("print_card_idle");
-        add("print_card_thumb", /*as_image=*/true);
-        add("print_card_idle_compact");
-        add("print_card_idle_detailed");
-        add("print_card_thumb_compact", /*as_image=*/true);
-        add("print_card_printing");
-        add("print_card_layout");
-        add("print_card_thumb_wrap");
-        add("print_card_active_thumb", /*as_image=*/true);
-        add("print_card_info");
-        add("print_card_preparing_info");
-        add("print_card_printing_detailed");
-        return container;
+        return lv_obj_create(test_screen());
     }
 
-    static int view_value() {
-        return lv_subject_get_int(PrintStatusWidget::view_subject_for_test());
-    }
-
-    /// view_subject_: 0-2 are the idle variants, 3-4 the active ones.
     static bool card_is_active() {
-        return view_value() >= 3;
+        lv_subject_t* active = lv_xml_get_subject(nullptr, "print_status_tile_active");
+        REQUIRE(active != nullptr);
+        return lv_subject_get_int(active) == 1;
     }
 
     MoonrakerClientMock mock_client;

@@ -15,6 +15,7 @@
 #pragma once
 
 #include "core/subject.h"
+#include "format_utils.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "subject_managed_panel.h"
@@ -26,6 +27,10 @@ class PrinterState;
 } // namespace helix
 
 namespace helix::ui {
+
+/// "Done 10:21 PM", plus " +N" when the finish falls N calendar days after
+/// today; empty while there is no estimate.
+[[nodiscard]] std::string finish_text(const helix::format::FinishClock& clock);
 
 class PrintProgressText {
   public:
@@ -66,12 +71,14 @@ class PrintProgressText {
     helix::Subject elapsed_subject_{};
     helix::Subject remaining_subject_{};
     helix::Subject eta_subject_{};
+    helix::Subject finish_subject_{};
 
     char layer_text_buf_[80] = "Layer 0 / 0";
     char filament_used_text_buf_[32] = "";
     char elapsed_buf_[32] = "0h 00m";
     char remaining_buf_[32] = "0h 00m";
     char eta_buf_[32] = "";
+    char finish_buf_[48] = ""; // "Done 10:21 PM +1"
     char speed_buf_[48] = "0 mm/s\n0.0 mm\xC2\xB3/s";
 };
 

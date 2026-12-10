@@ -61,6 +61,8 @@
       <bind_flag_if_eq subject="preparing_visible" flag="hidden" ref_value="1"/>
     </print_status_job_stats>
     <print_status_filament_row width="100%"/>
-    <print_status_up_next name="up_next_row" width="100%"/>
+    <print_status_up_next name="up_next_row" width="100%">
+      <bind_flag_if cond="job_queue_count eq 0 or (ui_breakpoint eq 0 and ps_strip_stacked eq 0)" flag="hidden"/>
+    </print_status_up_next>
   </view>
 </component>

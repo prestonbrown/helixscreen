@@ -215,6 +215,21 @@ std::string format_filament_length(double mm);
 
 // Clock Time Formatting
 
+/// A print's finish as a wall clock reads it: the time of day, and how many
+/// calendar days after today that falls on.
+struct FinishClock {
+    std::string time; ///< "2:45 PM" in 12-hour mode, "14:45" in 24-hour mode; "" for none
+    int days_later = 0;
+};
+
+/**
+ * @brief The local wall-clock time @p remaining_seconds after @p now
+ *
+ * @param now Current time (default: system clock). Pass explicit value for deterministic tests.
+ * @return An empty time when remaining_seconds <= 0
+ */
+FinishClock finish_clock(int remaining_seconds, std::time_t now = 0, bool use_24h = false);
+
 /**
  * @brief Format remaining seconds as an estimated finish clock time string
  *

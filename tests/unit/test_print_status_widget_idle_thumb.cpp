@@ -52,48 +52,19 @@ class PrintStatusIdleThumbFixture : public LVGLTestFixture {
     }
 
     /// Create minimal mock widget tree matching the XML names
+    /// A root holding the idle picture the widget sizes its fetch from.
     lv_obj_t* create_mock_print_card(lv_obj_t* parent) {
         lv_obj_t* container = lv_obj_create(parent);
-
-        // Idle state container
-        lv_obj_t* idle = lv_obj_create(container);
-        lv_obj_set_name(idle, "print_card_idle");
-
-        lv_obj_t* thumb = lv_image_create(idle);
-        lv_obj_set_name(thumb, "print_card_thumb");
-
-        lv_obj_t* label = lv_label_create(idle);
-        lv_obj_set_name(label, "print_card_label");
-        lv_label_set_text(label, "Print Files");
-
-        // Printing state container
-        lv_obj_t* printing = lv_obj_create(container);
-        lv_obj_set_name(printing, "print_card_printing");
-
-        lv_obj_t* layout = lv_obj_create(printing);
-        lv_obj_set_name(layout, "print_card_layout");
-
-        lv_obj_t* thumb_wrap = lv_obj_create(layout);
-        lv_obj_set_name(thumb_wrap, "print_card_thumb_wrap");
-
-        lv_obj_t* active_thumb = lv_image_create(thumb_wrap);
-        lv_obj_set_name(active_thumb, "print_card_active_thumb");
-
-        lv_obj_t* info = lv_obj_create(layout);
-        lv_obj_set_name(info, "print_card_info");
-
+        lv_obj_t* thumb = lv_image_create(container);
+        lv_obj_set_name(thumb, "ps_idle_thumb_top");
         return container;
     }
 
-    /// Get the image source string from the idle thumbnail widget
-    std::string get_idle_thumb_src(lv_obj_t* container) {
-        auto* thumb = lv_obj_find_by_name(container, "print_card_thumb");
-        if (!thumb)
-            return "";
-        auto* src = lv_image_get_src(thumb);
-        if (!src)
-            return "";
-        return reinterpret_cast<const char*>(src);
+    /// The idle picture's source: the shared path subject its XML binds.
+    std::string get_idle_thumb_src(lv_obj_t* /*container*/) {
+        lv_subject_t* path = lv_xml_get_subject(nullptr, "print_status_idle_thumb_path");
+        REQUIRE(path != nullptr);
+        return lv_subject_get_string(path);
     }
 
     static constexpr const char* kBenchyPath = "A:assets/images/benchy_thumbnail_white.png";
@@ -105,7 +76,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
                  "PrintStatusWidget: idle state shows benchy when no history available",
                  "[print_status_widget][idle_thumb]") {
     // get_print_history_manager() returns nullptr in test environment
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     widget.attach(container, test_screen());
@@ -119,25 +90,9 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
-                 "PrintStatusWidget: label stays 'Print Files' in idle state",
-                 "[print_status_widget][idle_thumb]") {
-    PrintStatusWidget widget("print_status");
-    lv_obj_t* container = create_mock_print_card(test_screen());
-
-    widget.attach(container, test_screen());
-    process_lvgl(200);
-
-    auto* label = lv_obj_find_by_name(container, "print_card_label");
-    REQUIRE(label != nullptr);
-    REQUIRE(std::string(lv_label_get_text(label)) == "Print Files");
-
-    widget.detach();
-}
-
-TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
                  "PrintStatusWidget: attach/detach lifecycle with idle thumb is clean",
                  "[print_status_widget][idle_thumb]") {
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     // Detached before its deferred idle reset ran.
@@ -158,7 +113,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
 TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
                  "PrintStatusWidget: detach invalidates alive guard for async safety",
                  "[print_status_widget][idle_thumb]") {
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     widget.attach(container, test_screen());
@@ -210,7 +165,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
     };
     REQUIRE(current_value() == kSentinel);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     widget.attach(container, test_screen());
@@ -239,7 +194,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
     auto* subj = PrintStatusWidgetTestAccess::idle_thumb_path_subject();
     static constexpr const char* kSentinel = "A:assets/images/__test_seed__.png";
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     widget.attach(container, test_screen());
@@ -261,7 +216,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
 TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
                  "PrintStatusWidget: triggers queued together resolve the idle thumbnail once",
                  "[print_status_widget][idle_thumb]") {
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     const uint32_t before = PrintStatusWidgetTestAccess::idle_thumb_generation(widget);
 
@@ -388,7 +343,7 @@ class PrintStatusIdleThumbHistoryFixture : public PrintStatusIdleThumbFixture {
     /// derive from it. Computed with the production function off the MEASURED
     /// size, not hardcoded, so it cannot drift from what the widget picks.
     helix::ThumbnailTarget size_thumb(lv_obj_t* container, int w, int h) {
-        auto* thumb = lv_obj_find_by_name(container, "print_card_thumb");
+        auto* thumb = lv_obj_find_by_name(container, "ps_idle_thumb_top");
         REQUIRE(thumb != nullptr);
         lv_obj_set_size(thumb, w, h);
         lv_obj_update_layout(thumb);
@@ -441,7 +396,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200); // deferred reset #0 — no API installed yet, so inert
@@ -483,7 +438,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200);
@@ -539,7 +494,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200);
@@ -572,7 +527,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200);
@@ -613,7 +568,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200); // deferred reset #0 — no API installed, so inert
@@ -677,7 +632,7 @@ TEST_CASE_METHOD(
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200); // deferred reset #0 - no API installed, so inert
@@ -746,7 +701,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* first = create_mock_print_card(test_screen());
     widget.attach(first, test_screen());
     process_lvgl(200);
@@ -780,7 +735,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbHistoryFixture,
     const std::string key = head_thumbnail_key();
     cache.invalidate(key);
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
     widget.attach(container, test_screen());
     process_lvgl(200);
@@ -856,7 +811,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
         {thumb_job("deleted.gcode", false, ".thumbs/deleted.png", 900.0),
          thumb_job("survivor.gcode", true, ".thumbs/survivor.png", 500.0)});
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
 
     // Unattached: no measured thumb widget, so the resolve takes the
     // pre-selected largest thumbnail off whichever job it picked.
@@ -874,7 +829,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
     ScopedIdleThumbHistory history({thumb_job("deleted_a.gcode", false, ".thumbs/a.png", 900.0),
                                     thumb_job("deleted_b.gcode", false, ".thumbs/b.png", 500.0)});
 
-    PrintStatusWidget widget("print_status");
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     lv_obj_t* container = create_mock_print_card(test_screen());
 
     // No key at all - reset_print_card_to_idle() takes its "no history" exit
@@ -894,14 +849,14 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
     SECTION("pre-selected thumbnail, unattached") {
         SECTION("root job") {
             ScopedIdleThumbHistory history({thumb_job("Foo.gcode", true, ".thumbs/Foo.png", 1.0)});
-            PrintStatusWidget widget("print_status");
+            PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
             REQUIRE(PrintStatusWidgetTestAccess::last_print_thumbnail_path(widget) ==
                     ".thumbs/Foo.png");
         }
         SECTION("job in a subdirectory") {
             ScopedIdleThumbHistory history(
                 {thumb_job("sub/dir/Foo.gcode", true, ".thumbs/Foo.png", 1.0)});
-            PrintStatusWidget widget("print_status");
+            PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
             REQUIRE(PrintStatusWidgetTestAccess::last_print_thumbnail_path(widget) ==
                     "sub/dir/.thumbs/Foo.png");
         }
@@ -917,7 +872,7 @@ TEST_CASE_METHOD(PrintStatusIdleThumbFixture,
         job.thumbnails = {info};
         ScopedIdleThumbHistory history({job});
 
-        PrintStatusWidget widget("print_status");
+        PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
         lv_obj_t* container = create_mock_print_card(test_screen());
         widget.attach(container, test_screen());
         REQUIRE(PrintStatusWidgetTestAccess::last_print_thumbnail_path(widget) ==

@@ -13,12 +13,23 @@
 #include "printer_state.h"
 #include "tune_controller.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
 #include <cstring>
 
 namespace helix::ui {
+
+std::string finish_text(const helix::format::FinishClock& clock) {
+    if (clock.time.empty())
+        return {};
+    // The day count stays outside the sentence: "+1" reads the same in every locale.
+    std::string text = fmt::format(lv_tr("Done {}"), clock.time);
+    if (clock.days_later > 0)
+        text += fmt::format(" +{}", clock.days_later);
+    return text;
+}
 
 void PrintProgressText::init_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_STRING(layer_text_subject_, layer_text_buf_, "0 / 0", "print_layer_text",
@@ -29,6 +40,7 @@ void PrintProgressText::init_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_STRING(remaining_subject_, remaining_buf_, "0h 00m", "print_remaining",
                               subjects);
     UI_MANAGED_SUBJECT_STRING(eta_subject_, eta_buf_, "", "print_eta", subjects);
+    UI_MANAGED_SUBJECT_STRING(finish_subject_, finish_buf_, "", "print_finish_text", subjects);
     helix::print_cost::ActivePrintCost::instance().init_subjects();
 }
 
@@ -93,6 +105,8 @@ void PrintProgressText::show_time_left(int seconds) {
     bool use_24h = DisplaySettingsManager::instance().get_time_format() == TimeFormat::HOUR_24;
     auto eta_str = helix::format::eta_clock_time(seconds, 0, use_24h);
     lv_subject_set_string(&eta_subject_, eta_str.c_str());
+    lv_subject_set_string(&finish_subject_,
+                          finish_text(helix::format::finish_clock(seconds, 0, use_24h)).c_str());
     spdlog::trace("[PrintProgressText] Time remaining updated: {}s, ETA: {}", seconds,
                   lv_subject_get_string(&eta_subject_));
 }

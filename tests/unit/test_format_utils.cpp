@@ -371,6 +371,24 @@ TEST_CASE("eta_clock_time produces clock time from remaining seconds", "[format_
     }
 }
 
+TEST_CASE("finish_clock counts the calendar days the finish falls after today",
+          "[format_utils][eta]") {
+    // Same day, then just past midnight, then two midnights later.
+    auto same = finish_clock(3 * 3600, make_ref_time(14, 0), true);
+    CHECK(same.time == "17:00");
+    CHECK(same.days_later == 0);
+
+    auto tomorrow = finish_clock(2 * 60, make_ref_time(23, 59), true);
+    CHECK(tomorrow.time == "0:01");
+    CHECK(tomorrow.days_later == 1);
+
+    auto later = finish_clock(36 * 3600, make_ref_time(14, 0));
+    CHECK(later.time == "2:00 AM");
+    CHECK(later.days_later == 2);
+
+    CHECK(finish_clock(0, make_ref_time(14, 0)).time.empty());
+}
+
 // =============================================================================
 // Second-resolution time formatting (helix::ui)
 // =============================================================================

@@ -564,7 +564,6 @@ The table has two kinds of entry in `anchors`.
 
 ```json
 { "id": "print_status",
-  "config": { "layout_style": "detailed" },
   "placements": {
     "medium": { "col": 0, "row": 2, "colspan": 8, "rowspan": 4 }
   } }
@@ -662,8 +661,8 @@ in that table's `disabled` map, unless a candidate list names it (the resolver s
 losers off itself). The guard is the "no shipped table mixes authored and inherited
 placements" case in `test_default_layout.cpp`.
 
-**`config` on an anchor** seeds that widget's per-instance settings, so a layout can ship
-`print_status` in its Detailed style without a C++ branch. Anchor-level config is merged
+**`config` on an anchor** seeds that widget's per-instance settings, so a layout can ship a
+widget preconfigured without a C++ branch. Anchor-level config is merged
 *under* placement-level config.
 
 **No default places `toolhead`, `host_health` or `exclude_map`.** They stay in the catalog.

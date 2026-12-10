@@ -48,10 +48,9 @@ lv_obj_t* make_print_status(lv_obj_t* parent) {
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status widget drops its cached tree when the page is deleted raw",
                  "[print_status][panel_widget][teardown][uaf][1298]") {
-    bool root_null = false, thumb_null = false, active_null = false, row_null = false;
+    bool root_null = false;
     {
-        PrintStatusWidget widget("print_status");
-        widget.set_config({{"layout_style", "library"}});
+        PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
         lv_obj_t* page = make_page(test_screen());
         lv_obj_t* comp = make_print_status(page);
         REQUIRE(comp != nullptr);
@@ -63,25 +62,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
         // Populated first, or the checks below pass for the wrong reason.
         REQUIRE(Access::widget_obj(widget) == comp);
-        REQUIRE(Access::thumb(widget) != nullptr);
-        REQUIRE(Access::active_thumb(widget) != nullptr);
-        REQUIRE(Access::library_row_last(widget) != nullptr);
+        REQUIRE(lv_obj_find_by_name(comp, "ps_active_thumb_top") != nullptr);
 
         lv_obj_delete(page);
 
         root_null = Access::widget_obj(widget) == nullptr;
-        thumb_null = Access::thumb(widget) == nullptr;
-        active_null = Access::active_thumb(widget) == nullptr;
-        row_null = Access::library_row_last(widget) == nullptr;
 
         // The owner outlives its tree: the widget's destructor runs detach()
         // against the dead tile.
     }
-    PrintStatusWidget::destroy_formatter_for_test();
     CHECK(root_null);
-    CHECK(thumb_null);
-    CHECK(active_null);
-    CHECK(row_null);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -89,8 +79,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[print_status][panel_widget][teardown][uaf][1298]") {
     bool root_null = false;
     {
-        PrintStatusWidget widget("print_status");
-        widget.set_config({{"layout_style", "library"}});
+        PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
         lv_obj_t* page = make_page(test_screen());
         lv_obj_t* comp = make_print_status(page);
         REQUIRE(comp != nullptr);
@@ -99,7 +88,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
         process_lvgl(10);
         process_lvgl(30);
-        REQUIRE(Access::active_thumb(widget) != nullptr);
+        REQUIRE(lv_obj_find_by_name(comp, "ps_active_thumb_top") != nullptr);
 
         lv_obj_delete(page);
         root_null = Access::widget_obj(widget) == nullptr;
@@ -111,6 +100,5 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         Access::reset_to_idle(widget);
         process_lvgl(30);
     }
-    PrintStatusWidget::destroy_formatter_for_test();
     CHECK(root_null);
 }

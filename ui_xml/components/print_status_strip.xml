@@ -94,7 +94,9 @@
       </progress_bar_estimate>
       <!-- Filament: the runout glyph, or the active lane with an AMS, and tool changes. -->
       <print_status_filament_row width="100%"/>
-      <print_status_up_next name="up_next_row" width="100%"/>
+      <print_status_up_next name="up_next_row" width="100%">
+        <bind_flag_if cond="job_queue_count eq 0 or (ui_breakpoint eq 0 and ps_strip_stacked eq 0)" flag="hidden"/>
+      </print_status_up_next>
     </lv_obj>
 
     <!-- Pause, Tune, More, Cancel / Reprint. -->

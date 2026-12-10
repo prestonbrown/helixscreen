@@ -1,0 +1,120 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Print Status tile never draws past its card. Every span the grid offers
+// at the test display is built from the real XML, laid out in both states, and
+// every part left showing must sit inside the card's content box. The decision
+// header is tested against synthetic sizes; this is the same rule measured on
+// what the theme actually draws.
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/print_state_test_drivers.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "grid_layout.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "panel_widget_size.h"
+#include "printer_state.h"
+#include "src/ui/panel_widgets/print_status_widget.h"
+
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix;
+
+namespace {
+
+bool shown(lv_obj_t* obj, lv_obj_t* root) {
+    for (lv_obj_t* o = obj; o && o != root; o = lv_obj_get_parent(o)) {
+        if (lv_obj_is_hidden(o))
+            return false;
+    }
+    return true;
+}
+
+/// The first shown descendant of @p root drawn outside its content box, named
+/// with how far; empty when everything fits.
+std::string first_overrun(lv_obj_t* root) {
+    lv_area_t box;
+    lv_obj_get_content_coords(root, &box);
+    std::string found;
+    const auto walk = [&](auto&& self, lv_obj_t* obj) -> void {
+        const uint32_t n = lv_obj_get_child_count(obj);
+        for (uint32_t i = 0; i < n && found.empty(); ++i) {
+            lv_obj_t* child = lv_obj_get_child(obj, static_cast<int32_t>(i));
+            if (!shown(child, root))
+                continue;
+            lv_area_t a;
+            lv_obj_get_coords(child, &a);
+            // One pixel of rounding either way is the grid's, not the tile's.
+            if (a.x1 < box.x1 - 1 || a.y1 < box.y1 - 1 || a.x2 > box.x2 + 1 || a.y2 > box.y2 + 1) {
+                const char* name = lv_obj_get_name(child);
+                found = std::string(name ? name : "(unnamed)") + " at " +
+                        std::to_string(a.x1 - box.x1) + "," + std::to_string(a.y1 - box.y1) +
+                        " to " + std::to_string(a.x2 - box.x1) + "," +
+                        std::to_string(a.y2 - box.y1) + " in a " +
+                        std::to_string(box.x2 - box.x1 + 1) + "x" +
+                        std::to_string(box.y2 - box.y1 + 1) + " box";
+                return;
+            }
+            self(self, child);
+        }
+    };
+    walk(walk, root);
+    return found;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at every span",
+                 "[print_status_widget][layout][fit][slow]") {
+    // [slow]: one full XML layout per span and state, about a hundred of them.
+    const UiBreakpoint bp = widget_size::current_breakpoint();
+    const float track = static_cast<float>(GridLayout::GRID_CELL[to_int(bp)]);
+    const int gutter = GridLayout::gutter_px();
+
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
+    std::vector<const char*> attrs = widget.component_attrs();
+    lv_obj_t* comp = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_print_status", attrs.data()));
+    REQUIRE(comp != nullptr);
+    widget.attach_tile(comp, test_screen());
+
+    int checked = 0;
+    int refused = 0;
+    std::string overrun;
+    for (const PrintJobState state : {PrintJobState::STANDBY, PrintJobState::PRINTING}) {
+        helix::test::set_wire_state(get_printer_state(), state);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        for (int cols = 2; cols <= 16 && overrun.empty(); ++cols) {
+            for (int rows = 2; rows <= 10 && overrun.empty(); ++rows) {
+                const int w = static_cast<int>(grid_track_extent(track, gutter, cols));
+                const int h = static_cast<int>(grid_track_extent(track, gutter, rows));
+                if (!widget.fits_at(w, h)) {
+                    ++refused;
+                    continue;
+                }
+                lv_obj_set_size(comp, w, h);
+                widget.notify_size_changed(cols, rows, w, h);
+                process_lvgl(5);
+                lv_obj_update_layout(comp);
+                ++checked;
+                const std::string where = first_overrun(comp);
+                if (!where.empty()) {
+                    overrun = std::string(state == PrintJobState::PRINTING ? "printing" : "idle") +
+                              " " + std::to_string(cols) + "x" + std::to_string(rows) +
+                              " tracks: " + where;
+                }
+            }
+        }
+    }
+    widget.detach_tile();
+    lv_obj_delete(comp);
+
+    // The sweep reached both refused and accepted sizes, so it measured something.
+    CHECK(refused > 0);
+    CHECK(checked > 100);
+    CHECK(overrun == std::string{});
+}
