@@ -5,6 +5,7 @@
 // into KeyNavigator, and the tests read where LVGL's focus lands.
 
 #include "ui_key_nav.h"
+#include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 
@@ -676,7 +677,8 @@ TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never
     int root_backs = 0;
     KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
     lv_obj_t* wizard = sibling(800, 480);
-    make_button(wizard, 600, 400);
+    lv_obj_t* busy_button = make_button(wizard, 600, 400);
+    lv_obj_add_state(busy_button, LV_STATE_DISABLED); // a step busy connecting
     uint32_t wizard_key = 0;
     lv_obj_add_event_cb(
         wizard,
@@ -686,6 +688,8 @@ TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never
         LV_EVENT_KEY, &wizard_key);
     lv_obj_update_layout(test_screen());
 
+    keys.press(LV_KEY_RIGHT); // nothing to press in the flow, and nothing under it either
+    CHECK(keys.focused() != home_button);
     keys.press(LV_KEY_ESC);
     CHECK(wizard_key == LV_KEY_ESC);
     CHECK(root_backs == 0);
@@ -743,6 +747,86 @@ TEST_CASE_METHOD(CoverFx, "a full-screen layer on the top layer takes the keys a
     CHECK(keys.focused() == tour_button);
     keys.press(LV_KEY_ESC);
     CHECK(tour_key == LV_KEY_ESC);
+}
+
+namespace {
+
+/// A full-screen layer with one button on LVGL's top layer, deleted with the case.
+struct TopLayer {
+    lv_obj_t* root = lv_obj_create(lv_layer_top());
+    lv_obj_t* button = nullptr;
+    uint32_t last_key = 0;
+    TopLayer() {
+        lv_obj_set_size(root, 800, 480);
+        button = make_button(root, 600, 400);
+        lv_obj_add_event_cb(
+            root,
+            [](lv_event_t* e) {
+                static_cast<TopLayer*>(lv_event_get_user_data(e))->last_key = lv_event_get_key(e);
+            },
+            LV_EVENT_KEY, this);
+        lv_obj_update_layout(lv_layer_top());
+    }
+    ~TopLayer() {
+        lv_obj_delete(root);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CoverFx, "a top-layer screen outranks a dialog under it, Back included",
+                 "[key_nav]") {
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    TopLayer lock;
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == lock.button);
+    keys.press(LV_KEY_ESC);
+    CHECK(lock.last_key == LV_KEY_ESC);
+    CHECK(ModalStack::instance().top_dialog() == dialog); // Back never reached it
+
+    Modal::hide(dialog);
+    process_lvgl(400);
+}
+
+TEST_CASE_METHOD(CoverFx, "a dialog raised onto the top layer outranks the screen below it",
+                 "[key_nav]") {
+    TopLayer tour;
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+    REQUIRE(backdrop != nullptr);
+    lv_obj_set_parent(backdrop, lv_layer_top()); // as the crash report does
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(in_dialog_tree(keys.focused(), dialog));
+
+    Modal::hide(dialog);
+    process_lvgl(400);
+}
+
+TEST_CASE_METHOD(CoverFx, "a keyboard left open under the lock screen gets no keys", "[key_nav]") {
+    auto& kb = KeyboardManager::instance();
+    kb.init(test_screen());
+    lv_obj_t* field = lv_textarea_create(layout);
+    lv_obj_set_size(field, 120, 32);
+    kb.register_textarea(field);
+    kb.show(field);
+    helix::ScopeExit reset_keyboard([] {
+        KeyboardManager::instance().reset();
+        helix::ui::UpdateQueue::instance().drain();
+    });
+    REQUIRE(kb.is_visible());
+    TopLayer lock;
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == lock.button);
+    keys.press(LV_KEY_ESC);
+    CHECK(lock.last_key == LV_KEY_ESC);
+    CHECK(kb.is_visible()); // Back went to the lock screen, not the keyboard under it
 }
 
 TEST_CASE_METHOD(CoverFx, "a closing dialog's backdrop never takes the keys", "[key_nav]") {

@@ -135,25 +135,40 @@ void draw_ring_over_children(lv_event_t* e) {
     lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
 }
 
-/// The topmost visible child of @p parent, above @p stop, that covers all of @p area and
-/// holds a control, else nullptr. A child smaller than the area (a toast), a backdrop, screen
-/// chrome, or a layer with nothing to press (confetti, a busy scrim) never takes the keys.
-lv_obj_t* cover_in(lv_obj_t* parent, const lv_area_t& area, const lv_obj_t* stop) {
+/// Where a cover is looked for: the screen beside the app layout, or LVGL's top layer.
+enum class CoverLayer { Screen, Top };
+
+/// The topmost visible child of @p parent, above @p stop, that covers all of @p area, else
+/// nullptr. A child smaller than the area (a toast) and screen chrome never take the keys.
+/// On the screen a backdrop is passed over, as one can outlive its closing dialog. On the
+/// top layer a backdrop belongs to a dialog drawn over everything below it, so the search
+/// stops there and the dialog takes the keys; a top-layer child with nothing to press
+/// (confetti, a busy scrim) is passed over.
+lv_obj_t* cover_in(lv_obj_t* parent, const lv_area_t& area, const lv_obj_t* stop,
+                   CoverLayer layer) {
     for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(parent)) - 1; i >= 0; --i) {
         lv_obj_t* child = lv_obj_get_child(parent, i);
         if (child == stop) {
             break;
         }
-        if (lv_obj_is_hidden(child) || nav::is_backdrop(child) ||
-            helix::ui::is_screen_chrome(child)) {
+        if (lv_obj_is_hidden(child) || helix::ui::is_screen_chrome(child)) {
+            continue;
+        }
+        if (nav::is_backdrop(child)) {
+            if (layer == CoverLayer::Top) {
+                return nullptr;
+            }
             continue;
         }
         lv_area_t over;
         lv_obj_get_coords(child, &over);
-        if (over.x1 <= area.x1 && over.y1 <= area.y1 && over.x2 >= area.x2 && over.y2 >= area.y2 &&
-            !KeyNavigator::candidates(child).empty()) {
-            return child;
+        if (over.x1 > area.x1 || over.y1 > area.y1 || over.x2 < area.x2 || over.y2 < area.y2) {
+            continue;
         }
+        if (layer == CoverLayer::Top && KeyNavigator::candidates(child).empty()) {
+            continue;
+        }
+        return child;
     }
     return nullptr;
 }
@@ -168,11 +183,12 @@ lv_obj_t* top_layer_cover() {
     }
     lv_area_t area;
     lv_obj_get_coords(screen, &area);
-    return cover_in(top, area, nullptr);
+    return cover_in(top, area, nullptr, CoverLayer::Top);
 }
 
 /// A full-screen flow built on the screen beside the app layout (the setup wizard), above
-/// the layout and any overlay on it, else nullptr.
+/// the layout and any overlay on it, else nullptr. It owns the keys even while its every
+/// button is disabled, so nothing hidden under it is reached.
 lv_obj_t* app_cover() {
     lv_obj_t* layout = nav::app_layout();
     lv_obj_t* parent = layout != nullptr ? lv_obj_get_parent(layout) : nullptr;
@@ -182,8 +198,31 @@ lv_obj_t* app_cover() {
     lv_obj_t* overlay = nav::top_overlay();
     lv_area_t area;
     lv_obj_get_coords(layout, &area);
-    lv_obj_t* cover = cover_in(parent, area, overlay != nullptr ? overlay : layout);
+    lv_obj_t* cover =
+        cover_in(parent, area, overlay != nullptr ? overlay : layout, CoverLayer::Screen);
     return cover != layout ? cover : nullptr;
+}
+
+/// True when @p obj is @p root or inside it.
+bool within(const lv_obj_t* obj, const lv_obj_t* root) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (obj == root) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// The open on-screen keyboard that takes the keys, else nullptr. A top-layer cover (the
+/// lock screen) hides a keyboard left open under it, unless the keyboard is its own.
+lv_obj_t* live_keyboard() {
+    KeyboardManager& kb = KeyboardManager::instance();
+    lv_obj_t* keyboard = kb.is_visible() ? kb.get_instance() : nullptr;
+    if (keyboard == nullptr) {
+        return nullptr;
+    }
+    lv_obj_t* cover = top_layer_cover();
+    return cover == nullptr || within(keyboard, cover) ? keyboard : nullptr;
 }
 
 bool center_inside(const lv_obj_t* obj, const lv_obj_t* other) {
@@ -369,9 +408,8 @@ lv_obj_t* KeyNavigator::scope_root() const {
     if (scope_provider_) {
         return scope_provider_();
     }
-    KeyboardManager& kb = KeyboardManager::instance();
-    if (kb.is_visible() && kb.get_instance() != nullptr) {
-        return kb.get_instance();
+    if (lv_obj_t* keyboard = live_keyboard()) {
+        return keyboard;
     }
     if (lv_obj_t* cover = top_layer_cover()) {
         return cover;
@@ -587,9 +625,8 @@ bool KeyNavigator::back() {
         lv_dropdown_close(focused);
         return true;
     }
-    KeyboardManager& kb = KeyboardManager::instance();
-    if (kb.is_visible()) {
-        kb.hide();
+    if (live_keyboard() != nullptr) {
+        KeyboardManager::instance().hide();
         scope_changed();
         return true;
     }
