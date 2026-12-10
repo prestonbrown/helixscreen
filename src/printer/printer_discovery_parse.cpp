@@ -1498,4 +1498,55 @@ bool PrinterDiscovery::contains_word(const std::string& name, const std::string&
     return false;
 }
 
+bool PrinterDiscovery::has_filament_system(AmsType type) const {
+    if (type == AmsType::NONE) {
+        return false;
+    }
+    return mmu_type_ == type || std::find(coexisting_systems_.begin(), coexisting_systems_.end(),
+                                          type) != coexisting_systems_.end();
+}
+
+bool PrinterDiscovery::has_macro(const std::string& name) const {
+    return macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+std::string PrinterDiscovery::macro_config_name(const std::string& name) const {
+    auto it = macro_config_names_.find(helix::text_io::to_upper(name));
+    return it == macro_config_names_.end() ? std::string{} : it->second;
+}
+
+bool PrinterDiscovery::macro_restarts_host(const std::string& name) const {
+    return host_restarting_macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+bool PrinterDiscovery::macro_halts_host(const std::string& name) const {
+    return host_halting_macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+bool PrinterDiscovery::print_macros_drive_leds() const {
+    static constexpr const char* kPrintMacroNames[] = {
+        "PRINT_START", "START_PRINT", "_PRINT_START", "_START_PRINT",
+        "PRINT_END",   "END_PRINT",   "_PRINT_END",   "_END_PRINT"};
+    for (const char* name : kPrintMacroNames) {
+        if (led_driving_macros_.count(name) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PrinterDiscovery::has_helix_macro(const std::string& macro_name) const {
+    return helix_macros_.count(helix::text_io::to_upper(macro_name)) > 0;
+}
+
+bool PrinterDiscovery::matches_any(const std::string& name,
+                                   const std::vector<std::string>& patterns) {
+    for (const auto& pattern : patterns) {
+        if (name == pattern) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace helix

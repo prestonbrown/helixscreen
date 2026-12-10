@@ -5,7 +5,6 @@
 #include "capability_overrides.h"
 #include "core/subject.h"
 #include "moonraker_types.h"
-#include "printer_discovery.h"
 #include "subject_managed_panel.h"
 
 #include <array>
@@ -16,6 +15,8 @@
 #include <vector>
 
 namespace helix {
+
+class PrinterDiscovery;
 
 /// Every integer capability subject. XML names and defaults live in the table
 /// in printer_capabilities_state.cpp, in this order.

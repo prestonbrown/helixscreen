@@ -6,6 +6,7 @@
 #include "json_utils.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
+#include "printer_discovery.h"
 #include "snapmaker_nozzle_offset.h"
 
 #include <spdlog/spdlog.h>

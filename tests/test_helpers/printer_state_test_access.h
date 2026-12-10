@@ -7,7 +7,6 @@
 #include "i_moonraker_api.h"
 #include "printer_calibration_state.h"
 #include "printer_capabilities_state.h"
-#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"

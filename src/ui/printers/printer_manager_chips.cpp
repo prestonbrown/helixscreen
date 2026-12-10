@@ -28,6 +28,7 @@
 #include "led/ui_led_control_overlay.h"
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"

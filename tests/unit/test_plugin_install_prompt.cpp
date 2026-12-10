@@ -39,6 +39,7 @@
 #include "discovery_steps.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"

@@ -37,6 +37,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "save_config_restart.h"

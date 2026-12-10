@@ -18,6 +18,7 @@
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "discovery_wiring.h"
 #include "display_settings_manager.h"
 #include "filament_consumption_tracker.h"
 #include "first_run_tour.h"

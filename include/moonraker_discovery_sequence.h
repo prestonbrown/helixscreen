@@ -5,7 +5,6 @@
 
 #include "helix_shared_callback.h"
 #include "i_moonraker_client.h"
-#include "printer_discovery.h"
 #include "webcam_selection.h"
 
 #include <atomic>
@@ -21,6 +20,7 @@
 namespace helix {
 
 class MoonrakerClient; // Forward declaration
+class PrinterDiscovery;
 
 /**
  * @brief Owns the multi-step async printer discovery flow
@@ -150,22 +150,15 @@ class MoonrakerDiscoverySequence {
      * parse on the WebSocket thread sees the whole list or none of it; clear_cache()
      * hands it to the fresh PrinterDiscovery.
      */
-    void set_non_tool_extruders(std::vector<std::string> names) {
-        std::lock_guard<std::mutex> lock(hardware_mutex_);
-        non_tool_extruders_ = std::move(names);
-        hardware_.set_non_tool_extruders(non_tool_extruders_);
-    }
+    void set_non_tool_extruders(std::vector<std::string> names);
 
     /** @brief Get a thread-safe snapshot of discovered hardware data */
-    [[nodiscard]] PrinterDiscovery hardware() const {
-        std::lock_guard<std::mutex> lock(hardware_mutex_);
-        return hardware_;
-    }
+    [[nodiscard]] PrinterDiscovery hardware() const;
 
     /** @brief Mutate hardware_ under lock (for kinematics update from BG thread, etc.) */
     template <typename Fn> void modify_hardware(Fn&& fn) {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        fn(hardware_);
+        fn(*hardware_);
     }
 
     /** @brief Set callback for early hardware discovery phase (after parse_objects) */
@@ -194,16 +187,7 @@ class MoonrakerDiscoverySequence {
     // ======== Callback invocation (for mock to trigger discovery callbacks) ========
 
     /** @brief Invoke the on_hardware_discovered callback with current hardware */
-    void invoke_hardware_discovered() {
-        if (on_hardware_discovered_) {
-            PrinterDiscovery snapshot;
-            {
-                std::lock_guard<std::mutex> lock(hardware_mutex_);
-                snapshot = hardware_;
-            }
-            on_hardware_discovered_(snapshot);
-        }
-    }
+    void invoke_hardware_discovered();
 
     /** @brief Invoke the on_discovery_complete callback with current hardware (mock use) */
     void invoke_discovery_complete();
@@ -499,7 +483,10 @@ class MoonrakerDiscoverySequence {
     std::vector<std::string> leds_;
     std::vector<std::string> filament_sensors_;
 
-    PrinterDiscovery hardware_;
+    // Allocated once by the constructor and never null or reseated: a reconnect
+    // resets the object in place. The pointer keeps printer_discovery.h out of
+    // this header's includers.
+    const std::unique_ptr<PrinterDiscovery> hardware_;
     mutable std::mutex hardware_mutex_; // Protects hardware_ from concurrent read/write (#777)
     std::vector<std::string> non_tool_extruders_; // Guarded by hardware_mutex_
     // Identity strings as each reply reports them, kept apart from the resolved

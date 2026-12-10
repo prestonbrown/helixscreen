@@ -85,9 +85,7 @@ class MoonrakerClientMock::Impl {
                                 bool whole_objects = false) {
         hub_.dispatch_status_update(status, from_cached_snapshot, whole_objects);
     }
-    [[nodiscard]] helix::PrinterDiscovery hardware() const {
-        return hub_.hardware();
-    }
+    [[nodiscard]] helix::PrinterDiscovery hardware() const;
     void parse_objects(const json& objects) {
         hub_.parse_objects(objects);
     }

@@ -30,6 +30,7 @@
 #include "moonraker_client_mock.h"
 #include "preprint_skip_wrappers.h"
 #include "printer_composite_visibility_state.h"
+#include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"

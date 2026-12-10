@@ -19,6 +19,7 @@
 #include "app_globals.h"
 #include "capability_overrides.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "filament_sensor_manager.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"

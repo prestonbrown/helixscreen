@@ -29,6 +29,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "host_identity.h"
 #include "i_moonraker_client.h"
 #include "moonraker_error.h"

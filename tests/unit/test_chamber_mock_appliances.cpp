@@ -36,6 +36,7 @@
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 
 #include <algorithm>
 #include <cmath>

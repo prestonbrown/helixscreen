@@ -20,6 +20,7 @@
 #include "hardware_role_registry.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 
 #include <algorithm>
 

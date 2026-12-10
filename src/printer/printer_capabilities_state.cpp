@@ -16,6 +16,7 @@
 #include "lvgl.h"
 #include "motor_ripple_view.h"
 #include "pa_calibration.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "sound_manager.h"
 #include "state/subject_macros.h"

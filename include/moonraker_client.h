@@ -50,7 +50,6 @@
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "moonraker_types.h"
-#include "printer_discovery.h"
 #include "spdlog/spdlog.h"
 #include "status_snapshot_freshness.h"
 
@@ -397,9 +396,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      * @brief Get discovered hardware data
      * @return A snapshot of the discovered hardware, copied under the discovery lock
      */
-    [[nodiscard]] helix::PrinterDiscovery hardware() const override {
-        return discovery_.hardware();
-    }
+    [[nodiscard]] helix::PrinterDiscovery hardware() const override;
 
     /**
      * @brief Check if client has been identified to Moonraker

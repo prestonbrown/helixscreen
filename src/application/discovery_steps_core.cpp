@@ -22,6 +22,7 @@
 #include "material_z_offset_state.h"
 #include "pa_calibration_run.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"

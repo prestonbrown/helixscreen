@@ -13,6 +13,7 @@
 #include "core/subject.h"
 #include "helix_plugin_installer.h"
 #include "macro_manager.h"
+#include "preprint_skip_wrappers.h"
 
 #include <functional>
 #include <memory>

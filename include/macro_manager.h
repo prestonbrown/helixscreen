@@ -6,7 +6,6 @@
 #include "async_lifetime_guard.h"
 #include "i_moonraker_api.h"
 #include "moonraker_error.h"
-#include "printer_discovery.h"
 
 #include <functional>
 #include <optional>
@@ -62,6 +61,8 @@
  */
 
 namespace helix {
+
+class PrinterDiscovery;
 
 /**
  * @brief Filename for the HelixScreen macros config file

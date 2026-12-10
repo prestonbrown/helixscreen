@@ -31,7 +31,6 @@
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "preflight_validator.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"

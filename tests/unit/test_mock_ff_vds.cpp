@@ -3,6 +3,7 @@
 #include "../helix_test_fixture.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "test_helpers/scoped_env.h"
 
 #include <algorithm>

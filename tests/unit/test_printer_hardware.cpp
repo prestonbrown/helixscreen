@@ -17,6 +17,7 @@
 
 #include "../helix_test_fixture.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_hardware.h"
 
 #include <string>

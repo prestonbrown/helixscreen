@@ -40,7 +40,6 @@
 #include "moonraker_api_mock.h"
 #include "preflight_validator.h"
 #include "print_start_inputs.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/afc_test_access.h"

@@ -12,6 +12,7 @@
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/moonraker_discovery_sequence.h"
 #include "../helix_test_fixture.h"
+#include "printer_discovery.h"
 #include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>

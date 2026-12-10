@@ -9,6 +9,7 @@
 #include "core/error_reporting.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
+#include "discovery_wiring.h"
 #include "filament_sensor_manager.h"
 #include "helix_fs.h"
 #include "json_utils.h"

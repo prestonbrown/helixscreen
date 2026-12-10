@@ -248,7 +248,6 @@
 #endif
 #include "cleanup_hold.h"
 #include "platform_table.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "sigterm_decision.h"
 #include "splash_screen.h"
