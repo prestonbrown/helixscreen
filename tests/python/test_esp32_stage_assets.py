@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import esp32_printer_images  # noqa: E402
+import esp32_stage_assets  # noqa: E402
 from esp32_stage_assets import (CJK_LOCALES, FIRMWARE_OMITTED_LOCALES, minify_xml, stage_config, stage_printer_images,  # noqa: E402
                                 stage_translations)
 
@@ -138,8 +139,9 @@ def test_stage_translations_ships_every_language_but_the_identity_en(tmp_path):
     _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out")
 
     staged = tmp_path / "out" / "ui_xml" / "translations"
-    assert included == ["de", "fr"]
-    assert sorted(p.name for p in staged.iterdir()) == ["de.xml", "fr.xml"]
+    assert included == ["de", "fr", "tr"]
+    assert sorted(p.name for p in staged.iterdir()) == ["_keys.hxtr", "de.hxtr", "fr.hxtr",
+                                                         "tr.hxtr"]
 
 
 def test_stage_translations_ships_cjk_only_when_asked(tmp_path):
@@ -154,7 +156,8 @@ def test_stage_translations_ships_cjk_only_when_asked(tmp_path):
     assert included == ["fr", "ja", "zh"]
 
 
-def test_stage_translations_keeps_omitted_locales_out_even_with_cjk(tmp_path):
+def test_stage_translations_keeps_omitted_locales_out_even_with_cjk(tmp_path, monkeypatch):
+    monkeypatch.setattr(esp32_stage_assets, "FIRMWARE_OMITTED_LOCALES", ("tr",))
     translations_dir = tmp_path / "ui_xml" / "translations"
     translations_dir.mkdir(parents=True)
     for lang in ("fr", "tr", "ja"):
@@ -164,6 +167,28 @@ def test_stage_translations_keeps_omitted_locales_out_even_with_cjk(tmp_path):
 
     _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out", with_cjk=True)
     assert included == ["fr", "ja"]
+
+
+def test_staged_packs_carry_the_xml_packs_translations(tmp_path):
+    """Each staged language decodes back to exactly its XML pack: the firmware
+    reads the same text the desktop does."""
+    from compact_translation_pack import KEYS_FILE, decode, read_xml_pack
+    translations_dir = tmp_path / "ui_xml" / "translations"
+    translations_dir.mkdir(parents=True)
+    (translations_dir / "de.xml").write_text(
+        '<translations languages="de"><translation tag="Cancel" de="Abbrechen"/>'
+        '<translation tag="Save" de="Speichern"/></translations>', encoding="utf-8")
+    (translations_dir / "fr.xml").write_text(
+        '<translations languages="fr"><translation tag="Cancel" fr="Annuler"/>'
+        '<translation tag="Line&#10;two" fr="Ligne&#10;deux"/></translations>', encoding="utf-8")
+
+    stage_translations(tmp_path / "ui_xml", tmp_path / "out")
+
+    staged = tmp_path / "out" / "ui_xml" / "translations"
+    keys = (staged / KEYS_FILE).read_bytes()
+    for lang in ("de", "fr"):
+        assert decode(keys, (staged / f"{lang}.hxtr").read_bytes()) == \
+            read_xml_pack(translations_dir / f"{lang}.xml")
 
 
 def test_firmware_language_list_matches_the_staged_packs(tmp_path):
