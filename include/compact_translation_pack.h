@@ -46,6 +46,9 @@ std::optional<Table> parse_table(std::string_view data, std::string_view magic);
  * language registered from it. Keys with no value are left out of the pack, so
  * their lookup falls back to the key as with an XML pack.
  *
+ * Registers again each time it is called, so a caller registers a language once:
+ * ensure_translation_loaded() guards that with its loaded-locale set.
+ *
  * @return false, registering nothing, when either file is missing or fails
  *         parse_table(), or the value table was built for another key table.
  */
