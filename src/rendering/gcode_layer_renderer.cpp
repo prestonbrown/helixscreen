@@ -52,6 +52,8 @@ constexpr int kGhostWallBrightPercent = 100;  // solid surfaces = visible washed
 /// Ghost wash factor: % blend of the base/tool color toward white. Kept low so the ghost
 /// keeps its hue (teal stays teal) rather than graying out — just a touch of lift.
 constexpr int kGhostWashPercent = 15;
+// The ghost is drawn translucent over the background, under the solid build.
+constexpr lv_opa_t kGhostOpa = LV_OPA_30;
 
 /// Lerp a single 8-bit channel toward white (255) by pct%.
 inline uint8_t wash_to_white(uint8_t c, int pct) {
@@ -1162,7 +1164,7 @@ void GCodeLayerRenderer::blit_ghost_cache(lv_layer_t* target) {
     lv_draw_image_dsc_t dsc;
     lv_draw_image_dsc_init(&dsc);
     dsc.src = ghost_buf_;
-    dsc.opa = LV_OPA_30; // translucent ghost overlay (see-through)
+    dsc.opa = kGhostOpa;
 
     lv_area_t coords = {widget_offset_x_, widget_offset_y_,
                         widget_offset_x_ + ghost_cached_width_ - 1,
@@ -1172,6 +1174,19 @@ void GCodeLayerRenderer::blit_ghost_cache(lv_layer_t* target) {
 }
 
 bool GCodeLayerRenderer::advance_cache() {
+    const uint32_t start_time = lv_tick_get();
+    bool built = false;
+    const bool changed = advance_cache_step(built);
+    // Called on its own, the advance is the whole frame's cost.
+    if (built) {
+        last_frame_render_ms_ = lv_tick_get() - start_time;
+        adapt_layers_per_frame();
+    }
+    return changed;
+}
+
+bool GCodeLayerRenderer::advance_cache_step(bool& built) {
+    built = false;
     int layer_count = get_layer_count();
     if (layer_count == 0) {
         spdlog::debug("[GCodeLayerRenderer] advance_cache(): no gcode data");
@@ -1185,7 +1200,6 @@ bool GCodeLayerRenderer::advance_cache() {
     }
 
     const uint32_t version_before = frame_version_;
-    const uint32_t start_time = lv_tick_get();
 
     // Selection classification runs off an index map snapshotted from the data
     // source's name table; refresh it before anything classifies, and before the
@@ -1322,12 +1336,7 @@ bool GCodeLayerRenderer::advance_cache() {
         }
     }
 
-    last_frame_render_ms_ = lv_tick_get() - start_time;
-
-    // Adapt layers_per_frame for the next batch (if in adaptive mode)
-    if (config_layers_per_frame_ == 0) {
-        adapt_layers_per_frame();
-    }
+    built = true;
 
     const bool changed = frame_version_ != version_before;
     if (changed) {
@@ -1350,7 +1359,8 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
 
     const uint32_t start_time = lv_tick_get();
     const bool warming_up = warmup_frames_remaining_ > 0;
-    advance_cache();
+    bool built = false;
+    advance_cache_step(built);
 
     const int layer_count = get_layer_count();
     if (layer_count == 0 || current_layer_ < 0 || current_layer_ >= layer_count) {
@@ -1371,6 +1381,12 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
     render_selection_brackets(layer);
 
     last_render_time_ms_ = lv_tick_get() - start_time;
+    // The batch size adapts to the whole frame, blits included: on a board
+    // with software blits they are most of it.
+    if (built) {
+        last_frame_render_ms_ = last_render_time_ms_;
+        adapt_layers_per_frame();
+    }
     if (current_layer_ != last_rendered_layer_ || last_render_time_ms_ > 50) {
         spdlog::trace("[GCodeLayerRenderer] Layer {}: {}ms (cached_up_to={}, lpf={})",
                       current_layer_, last_render_time_ms_, cached_up_to_layer_, layers_per_frame_);
@@ -1459,7 +1475,7 @@ bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& d
         lv_draw_image(layer, &dsc, &coords);
     };
     if (ghost_ready) {
-        blit(ghost_buf_, LV_OPA_30);
+        blit(ghost_buf_, kGhostOpa);
     }
     if (solid_ready) {
         blit(cache_buf_, LV_OPA_COVER);

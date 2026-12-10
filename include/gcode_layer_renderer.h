@@ -923,6 +923,9 @@ class GCodeLayerRenderer {
 
     /// Adjust layers_per_frame based on last render time (when config_layers_per_frame_ == 0)
     void adapt_layers_per_frame();
+    /// advance_cache() without the timing: @p built is set when the solid
+    /// build ran, so the caller times and adapts over its own whole frame.
+    bool advance_cache_step(bool& built);
 
     /// Clear the solid layer cache (and its SSAO derivative) only. Leaves the
     /// ghost cache and the background ghost worker alone — the ghost pass does
