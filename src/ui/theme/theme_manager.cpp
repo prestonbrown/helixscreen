@@ -189,7 +189,7 @@ static const lv_font_t* resolve_base_font(lv_display_t* display) {
     }
 
     const lv_font_t* base_font =
-        font_body_name ? theme_manager_get_scaled_face(font_body_name) : nullptr;
+        font_body_name ? helix::theme_scaled_face(font_body_name) : nullptr;
     if (!base_font) {
         // Resolve the fallback through the font REGISTRY (returns NULL if the
         // face isn't linked/registered — e.g. a pruned firmware tier has no
@@ -680,7 +680,7 @@ namespace {
 // the renderers must resolve exactly what it does in every state.
 [[maybe_unused]] const bool g_render_theme_installed =
     (helix::render_theme::set_color_source(&theme_manager_get_color),
-     helix::render_theme::set_font_source(&theme_manager_get_scaled_face), true);
+     helix::render_theme::set_font_source(&helix::theme_scaled_face), true);
 } // namespace
 
 // NAMESPACE_OK: joins this header's global theme_manager_* free-function API

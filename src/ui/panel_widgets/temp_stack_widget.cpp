@@ -266,10 +266,10 @@ void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, in
     // tier. Side by side, then big rows, each take the largest text tier whose
     // arrangement fits the width and height, with the largest glyph that suits
     // that text, so a wider or taller box reads bigger.
-    const lv_font_t* icon_16 = theme_manager_get_scaled_face("mdi_icons_16", &mdi_icons_16);
-    const lv_font_t* icon_24 = theme_manager_get_scaled_face("mdi_icons_24", &mdi_icons_24);
-    const lv_font_t* icon_32 = theme_manager_get_scaled_face("mdi_icons_32", &mdi_icons_32);
-    const lv_font_t* icon_48 = theme_manager_get_scaled_face("mdi_icons_48", &mdi_icons_48);
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+    const lv_font_t* icon_48 = helix::theme_scaled_face("mdi_icons_48", &mdi_icons_48);
     const char* big_size = kSizeStacked;
     const lv_font_t* big_icon = icon_24;
     StackLayout layout = decide(kSizeStacked, icon_24);

@@ -312,7 +312,7 @@ int32_t theme_manager_get_font_height(const lv_font_t* font) {
  * @param token Font token name (e.g., "font_small", "font_body", "font_heading")
  * @return Font pointer, or nullptr if not found
  */
-const lv_font_t* theme_manager_get_scaled_face(const char* face, const lv_font_t* fallback) {
+const lv_font_t* helix::theme_scaled_face(const char* face, const lv_font_t* fallback) {
     const std::string scaled = helix::theme::detail::scaled_linked_face(nullptr, face);
     const lv_font_t* font =
         scaled.empty() ? nullptr : lv_xml_get_font_silent(nullptr, scaled.c_str());

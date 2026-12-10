@@ -298,9 +298,9 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     const int icon_gap_px = static_cast<int>(theme_manager_get_spacing("space_xxs"));
     const int row_gap_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
 
-    const lv_font_t* icon_16 = theme_manager_get_scaled_face("mdi_icons_16", &mdi_icons_16);
-    const lv_font_t* icon_24 = theme_manager_get_scaled_face("mdi_icons_24", &mdi_icons_24);
-    const lv_font_t* icon_32 = theme_manager_get_scaled_face("mdi_icons_32", &mdi_icons_32);
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
 
     // Measure the layout being considered, not the one on screen: stacking
     // buys its vertical room back as type, so ask whether the LARGER text fits.

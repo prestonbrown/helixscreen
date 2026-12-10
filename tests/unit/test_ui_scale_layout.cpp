@@ -165,16 +165,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "A face named in code scales like a font token
     const lv_font_t* fallback = lv_font_get_default();
     {
         ScopedScale unscaled(1.0);
-        CHECK(theme_manager_get_scaled_face("mdi_icons_24") == &mdi_icons_24);
+        CHECK(helix::theme_scaled_face("mdi_icons_24") == &mdi_icons_24);
     }
     {
         ScopedScale doubled(2.0);
-        CHECK(theme_manager_get_scaled_face("mdi_icons_24") == &mdi_icons_48);
-        CHECK(theme_manager_get_scaled_face("noto_sans_14") == &noto_sans_28);
+        CHECK(helix::theme_scaled_face("mdi_icons_24") == &mdi_icons_48);
+        CHECK(helix::theme_scaled_face("noto_sans_14") == &noto_sans_28);
         // The render layer answers the same way through its installed source.
         CHECK(helix::render_theme::font("noto_sans_14", fallback) == &noto_sans_28);
         // A face nobody registered gives the caller's fallback.
-        CHECK(theme_manager_get_scaled_face("no_such_face_24", fallback) == fallback);
+        CHECK(helix::theme_scaled_face("no_such_face_24", fallback) == fallback);
     }
 }
 
