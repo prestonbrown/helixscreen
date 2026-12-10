@@ -45,7 +45,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 namespace {
 
 int theme_apply_count() {
-    return helix::theme_detail::runtime().apply_count;
+    return helix::theme::detail::runtime().apply_count;
 }
 
 int theme_index(const std::string& filename) {

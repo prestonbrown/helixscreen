@@ -27,14 +27,14 @@
 #include <unordered_map>
 #include <vector>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 const char* ui_xml_dir() {
     static const std::string dir = helix::asset_path("ui_xml");
     return dir.c_str();
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
 // Helper: check if string ends with suffix
 static bool ends_with_suffix(const char* str, const char* suffix) {
@@ -216,7 +216,7 @@ std::shared_ptr<const XmlTokens> file_tokens(const char* filepath) {
 
 } // namespace
 
-int64_t helix::theme_detail::set_token_racy_window_ns(int64_t ns) {
+int64_t helix::theme::detail::set_token_racy_window_ns(int64_t ns) {
     return g_racy_window_ns.exchange(ns, std::memory_order_relaxed);
 }
 
@@ -314,7 +314,7 @@ theme_manager_parse_all_xml_for_element(const char* directory, const char* eleme
     // enabled, carries this element type, and the caller wants the canonical
     // ui_xml dir (tests, alternate dirs and uncovered types always scan live).
     if (helix::theme_tokens::answers_from_table(helix::theme_tokens::enabled(), element_type,
-                                                directory, helix::theme_detail::ui_xml_dir())) {
+                                                directory, helix::theme::detail::ui_xml_dir())) {
         return helix::theme_tokens::for_element(element_type);
     }
     std::unordered_map<std::string, std::string> token_values;
@@ -330,7 +330,7 @@ theme_manager_parse_all_xml_for_suffix(const char* directory, const char* elemen
                                        const char* suffix) {
     // Build-time token table: same fast-path guard as _for_element above.
     if (helix::theme_tokens::answers_from_table(helix::theme_tokens::enabled(), element_type,
-                                                directory, helix::theme_detail::ui_xml_dir())) {
+                                                directory, helix::theme::detail::ui_xml_dir())) {
         return helix::theme_tokens::for_suffix(element_type, suffix);
     }
 

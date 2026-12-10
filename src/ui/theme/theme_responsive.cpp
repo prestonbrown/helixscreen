@@ -30,8 +30,8 @@
 #include <vector>
 
 using namespace helix;
-using helix::theme_detail::runtime;
-using helix::theme_detail::scale_px_token;
+using helix::theme::detail::runtime;
+using helix::theme::detail::scale_px_token;
 
 // Returns the smaller dimension of the display — used for responsive breakpoint
 // selection so portrait layouts pick a breakpoint suited to the cramped axis.
@@ -68,7 +68,7 @@ int32_t responsive_vertical_dimension(lv_display_t* display) {
 // single canonical ladder shared with theme_manager_get_breakpoint_suffix() and
 // FONT_TIERS ordering. Both axes feed the same ladder; only the scalar differs.
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 /// Apply the high-DPI UI scale to one authored px token.
 ///
@@ -102,7 +102,7 @@ std::string scale_px_token(const std::string& name, const std::string& value, do
     return std::to_string(helix::DisplayMetrics::scaled_px(static_cast<int32_t>(authored), scale));
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
 namespace {
 /// The helix-xml const hook behind helix::install_xml_px_scale(). The
@@ -160,10 +160,10 @@ void helix::install_xml_px_scale() {
  * @return One of the seven suffix strings above (valid for lv_xml_get_const lookups).
  */
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution) {
-    return theme_detail::kSizeSuffixes[to_int(breakpoint_for(resolution))];
+    return theme::detail::kSizeSuffixes[to_int(breakpoint_for(resolution))];
 }
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 int tier_for_suffix(const char* suffix) {
     for (int tier = 0; tier < kSizeSuffixCount; ++tier) {
@@ -187,7 +187,7 @@ bool has_dynamic_suffix(const std::string& name) {
     return false;
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
 // ============================================================================
 // Responsive px token resolution — one implementation, two callers
@@ -273,17 +273,17 @@ const std::string& helix::theme_manager_pick_px_tier(const PxTierTables& t, cons
 
 std::unordered_map<std::string, std::string>
 theme_manager_resolve_px_tokens(lv_display_t* display) {
-    // theme_detail::ui_xml_dir(), not the "ui_xml" literal: on ESP-IDF the asset root is a
+    // theme::detail::ui_xml_dir(), not the "ui_xml" literal: on ESP-IDF the asset root is a
     // VFS mount, and the literal would scan an empty path AND miss the
     // build-time token-table fast path (its guard string-compares the dir).
     PxTierTables t{
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_micro"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_tiny"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_small"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_medium"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_large"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_xlarge"),
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "px", "_xxlarge"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_micro"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_tiny"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_small"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_medium"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_large"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_xlarge"),
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "px", "_xxlarge"),
     };
 
     return theme_manager_resolve_px_tables(t, display, true);

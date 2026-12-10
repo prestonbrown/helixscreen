@@ -789,9 +789,9 @@ TEST_CASE("Token discovery parses an unchanged file once", "[ui_theme][responsiv
     // peer editing ui_xml/ cannot make one look freshly changed.
     REQUIRE_FALSE(helix::theme_tokens::enabled());
     struct RestoreWindow {
-        int64_t previous = helix::theme_detail::set_token_racy_window_ns(-1);
+        int64_t previous = helix::theme::detail::set_token_racy_window_ns(-1);
         ~RestoreWindow() {
-            helix::theme_detail::set_token_racy_window_ns(previous);
+            helix::theme::detail::set_token_racy_window_ns(previous);
         }
     } restore_window;
     TempXmlDirectory temp_dir;

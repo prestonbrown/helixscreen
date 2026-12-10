@@ -22,7 +22,7 @@
 
 using namespace helix;
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 /**
  * Auto-register theme-aware color constants from all XML files
@@ -33,9 +33,9 @@ namespace helix::theme_detail {
  */
 void register_color_pairs(lv_xml_component_scope_t* scope, bool dark_mode) {
     auto light_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "color", "_light");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "color", "_light");
     auto dark_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "color", "_dark");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "color", "_dark");
 
     int registered = 0;
     for (const auto& [base_name, light_val] : light_tokens) {
@@ -65,7 +65,7 @@ void register_static_constants(lv_xml_component_scope_t* scope) {
     int color_count = 0, px_count = 0, string_count = 0;
 
     auto color_tokens =
-        theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "color");
+        theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "color");
 
     for (const auto& [name, value] : color_tokens) {
         if (!has_dynamic_suffix(name)) {
@@ -76,19 +76,19 @@ void register_static_constants(lv_xml_component_scope_t* scope) {
 
     const double px_scale = helix::DisplayMetrics::active_scale();
     for (const auto& [name, value] :
-         theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "px")) {
+         theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "px")) {
         if (!has_dynamic_suffix(name)) {
             // Static tokens scale too. They are fixed-size boxes (icon badges,
             // chips, swatches, column widths) whose contents are scaled fonts,
             // so leaving them authored-size is what makes the glyph overflow.
-            const std::string scaled = theme_detail::scale_px_token(name, value, px_scale);
+            const std::string scaled = theme::detail::scale_px_token(name, value, px_scale);
             lv_xml_register_const(scope, name.c_str(), scaled.c_str());
             px_count++;
         }
     }
 
     for (const auto& [name, value] :
-         theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "string")) {
+         theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "string")) {
         if (!has_dynamic_suffix(name)) {
             lv_xml_register_const(scope, name.c_str(), value.c_str());
             string_count++;
@@ -327,4 +327,4 @@ void register_object_colors(lv_xml_component_scope_t* scope) {
     spdlog::debug("[Theme] Registered {} object color palette tokens", std::size(OBJECT_COLORS));
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

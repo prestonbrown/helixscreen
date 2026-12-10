@@ -134,7 +134,7 @@ struct RestoreShadowIntensity {
     int saved = helix::active_theme().properties.shadow_intensity;
     ~RestoreShadowIntensity() {
         set_shadow_intensity(saved);
-        helix::theme_detail::theme_update_colors(helix::theme_detail::runtime().dark);
+        helix::theme::detail::theme_update_colors(helix::theme::detail::runtime().dark);
     }
 };
 
@@ -146,7 +146,7 @@ struct RestoreShadowIntensity {
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "style cache: a theme color update refreshes a slider knob on the top layer",
                  "[style_cache][theme-manager]") {
-    using helix::theme_detail::runtime;
+    using helix::theme::detail::runtime;
     RestoreShadowIntensity restore;
 
     lv_obj_t* slider = lv_slider_create(lv_layer_top());
@@ -156,7 +156,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // The knob shadow counts toward the slider's extra draw area.
     set_shadow_intensity(restore.saved + 40);
-    helix::theme_detail::theme_update_colors(runtime().dark);
+    helix::theme::detail::theme_update_colors(runtime().dark);
     const int32_t seen = lv_obj_get_ext_draw_size(slider);
 
     lv_obj_refresh_ext_draw_size(slider);
