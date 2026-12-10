@@ -452,8 +452,13 @@ TEST_CASE("ChildEnvironment snapshots stay whole while another thread changes th
     helix::ScopedEnv tz("TZ");
     helix::ScopedEnv kept("HELIX_ENV_RACE_KEPT", "1");
     constexpr int kChanges = 400;
+    std::atomic<bool> reading{false};
     std::atomic<bool> done{false};
     std::thread writer([&] {
+        // The changes only race the snapshots if the reader is already copying.
+        while (!reading.load()) {
+            std::this_thread::yield();
+        }
         for (int i = 0; i < kChanges; ++i) {
             helix::set_process_env("TZ", (i % 2) != 0 ? "UTC0" : nullptr);
             const std::string grow = "HELIX_ENV_RACE_GROW_" + std::to_string(i);
@@ -463,12 +468,13 @@ TEST_CASE("ChildEnvironment snapshots stay whole while another thread changes th
     });
     int snapshots = 0;
     int whole = 0;
-    while (!done.load()) {
+    do {
         const auto env = helix::ChildEnvironment::snapshot();
         const char* value = env.get("HELIX_ENV_RACE_KEPT");
         whole += (value != nullptr && std::string(value) == "1") ? 1 : 0;
         ++snapshots;
-    }
+        reading.store(true);
+    } while (!done.load());
     writer.join();
     for (int i = 0; i < kChanges; ++i) {
         helix::set_process_env(("HELIX_ENV_RACE_GROW_" + std::to_string(i)).c_str(), nullptr);
