@@ -151,17 +151,20 @@ tree does not exist yet when the load path asks `fits_at()`, so each widget's `d
 falls back to the root's padding from `theme_manager_get_spacing()` until `root()` is
 set (`src/ui/panel_widgets/speed_flow_widget.cpp#decide`).
 
-**`src/ui/panel_widgets/live_tile_owner.h`** says which instance of a single-instance
-widget publishes. These widgets keep their subjects at module level, so only the instance
-bound to the tile on screen may write them. A second instance exists briefly: a
-`fits_at()` probe is never attached and so never claims, and a rebuild's incoming and
-outgoing instances can overlap.
-`helix::LiveTileOwner<W>` is a stack: `claim()` in `attach()`, `release()` in `detach()`.
-When the releasing instance was the owner and another is still attached, `release()`
-returns that instance and the caller has it republish, so the tile beneath a transient one
-does not go dead (`src/ui/panel_widgets/speed_flow_widget.cpp#detach`). A method that
-publishes opens with `if (!s_tile.is_owner(this)) return;`, and `on_size_changed()` stores
-its verdict first and publishes only when it owns.
+**Every copy publishes its own presentation.** A widget can be placed more than once, at
+different sizes, so what a copy decides for its own box or config (a rung, a show flag, a
+text composed for that box) lives in the copy's `instance_subjects()` (`include/panel_widget.h`),
+created in the constructor with `add_int()` / `add_string()`. Each name is the instance id's
+expression-safe prefix plus a suffix (`host_health_rung`, `host_health_2_rung`), so the first
+copy keeps the type id's names. The component declares `<prop name="inst">` defaulting to its
+type id and binds `${inst}_rung`; the manager passes `inst` through `component_attrs()`.
+Data every copy shows the same way has one writer: a printer or manager subject, or a
+`<widget>_model.{h,cpp}` beside the widget with module subjects and one refresh
+(`src/ui/panel_widgets/clock_model.cpp`). Repeated work (a fetch, a poll, a command guard)
+has one owner the copies hold and release, never one per copy
+(`src/ui/panel_widgets/print_stats_model.cpp`). Callbacks find their copy with
+`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_copies.cpp` builds two copies
+of every widget and fails when the widget's own code publishes a subject both bind.
 
 **`include/value_status.h`** is the one classification for a reading a widget colours.
 `helix::ValueStatus` is `Normal = 0`, `Warn = 1`, `Danger = 2`, the same ints as the
