@@ -74,7 +74,7 @@ struct alignas(32) OverAligned {
 
 struct BigAddressReporter {
     const void** seen;
-    std::array<char, helix::callback_detail::kInlineSize + 1> pad{};
+    std::array<char, helix::callback::detail::kInlineSize + 1> pad{};
     void operator()() const {
         *seen = this;
     }
@@ -100,7 +100,7 @@ TEST_CASE("Callback: storage path follows the callable's shape", "[helix_callbac
     auto trivial = [&x, y = 3]() { x += y; };
     auto with_string = [s = std::string("payload")]() { (void)s; };
     auto with_token = [t = std::make_shared<int>(1)]() { (void)t; };
-    auto oversized = [pad = std::array<char, helix::callback_detail::kInlineSize + 1>{}]() {
+    auto oversized = [pad = std::array<char, helix::callback::detail::kInlineSize + 1>{}]() {
         (void)pad;
     };
 
@@ -241,10 +241,9 @@ TEST_CASE("Callback: a non-trivial callable is destroyed exactly once", "[helix_
 
     SECTION("oversized, on the heap") {
         {
-            Callback<void()> a = [c = DtorCounter(&dtors),
-                                  pad = std::array<char, helix::callback_detail::kInlineSize>{}]() {
-                (void)pad;
-            };
+            Callback<void()> a =
+                [c = DtorCounter(&dtors),
+                 pad = std::array<char, helix::callback::detail::kInlineSize>{}]() { (void)pad; };
             Callback<void()> b = std::move(a);
             REQUIRE(dtors == 0);
         }
