@@ -57,7 +57,7 @@ FONTS_XLARGE := assets/fonts/noto_sans_24.c assets/fonts/noto_sans_32.c \
                 assets/fonts/mdi_icons_48.c assets/fonts/mdi_icons_64.c \
                 assets/fonts/mdi_icons_80.c
 
-# The 48/64 regular+bold and 32/40 light faces serve the high-DPI UI scale
+# The 36/48/64 regular+bold and 32/40 light faces serve the high-DPI UI scale
 # factor (DisplayMetrics), which multiplies the authored sizes of the tier the
 # scaled layout lands on: 1920x1200 at 150% takes the XLarge faces up a rung or
 # two (font_heading 32 needs 48, icons 48 need 80). Without them the layout would
@@ -69,8 +69,9 @@ FONTS_XLARGE := assets/fonts/noto_sans_24.c assets/fonts/noto_sans_32.c \
 # android/app/jni/CMakeLists.txt, which globs assets/fonts/*.c, so it picks them
 # up without a tier declaration.
 FONTS_XXLARGE := assets/fonts/noto_sans_32.c assets/fonts/noto_sans_40.c \
-                 assets/fonts/noto_sans_48.c assets/fonts/noto_sans_64.c \
-                 assets/fonts/noto_sans_bold_40.c \
+                 assets/fonts/noto_sans_36.c assets/fonts/noto_sans_48.c \
+                 assets/fonts/noto_sans_64.c \
+                 assets/fonts/noto_sans_bold_36.c assets/fonts/noto_sans_bold_40.c \
                  assets/fonts/noto_sans_bold_48.c assets/fonts/noto_sans_bold_64.c \
                  assets/fonts/noto_sans_light_20.c assets/fonts/noto_sans_light_26.c \
                  assets/fonts/noto_sans_light_32.c assets/fonts/noto_sans_light_40.c \

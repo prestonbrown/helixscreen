@@ -693,7 +693,7 @@ TEST_CASE("DisplayMetrics: the scaled-font reach file matches scaled_font_name",
 #define HELIX_CJK_FACE(face, bin, px) faces.emplace_back(#face);
 #include "cjk_font_faces.inc"
 #undef HELIX_CJK_FACE
-    REQUIRE(faces.size() == 35);
+    REQUIRE(faces.size() == 37);
 
     auto px_of = [](const std::string& face) {
         return std::stoi(face.substr(face.rfind('_') + 1));

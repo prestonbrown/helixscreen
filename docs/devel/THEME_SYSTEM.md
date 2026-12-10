@@ -267,7 +267,7 @@ Startup logs which source won: `[Application] Display metrics: dpi=... (source=.
 
 **Fonts above the authored ladder**
 
-The tier ladder tops out at `noto_sans_40` (26 for light), so the scale needs larger faces to step into: `noto_sans_48/64`, `noto_sans_bold_48/64`, `noto_sans_light_32/40`. These live in `FONTS_XXLARGE` only (`mk/fonts.mk`), and no printer platform in `mk/cross.mk` declares the xxlarge tier, so the constrained targets link none of them. Android builds via CMake, which globs `assets/fonts/*.c`, and picks them up automatically. A scaled face is adopted only after `lv_xml_get_font_silent()` confirms it is linked, so a build that pruned them degrades to the unscaled tier font rather than losing text.
+The tier ladder tops out at `noto_sans_40` (26 for light), so the scale needs larger faces to step into: `noto_sans_36/48/64`, `noto_sans_bold_36/48/64`, `noto_sans_light_32/40`. These live in `FONTS_XXLARGE` only (`mk/fonts.mk`), and no printer platform in `mk/cross.mk` declares the xxlarge tier, so the constrained targets link none of them. Android builds via CMake, which globs `assets/fonts/*.c`, and picks them up automatically. A scaled face is adopted only after `lv_xml_get_font_silent()` confirms it is linked, so a build that pruned them degrades to the unscaled tier font rather than losing text.
 
 Testing note: `[content_fits]` cannot cover the scale, because the scale is process-wide while the sweep varies geometry per row. Verify scaled rendering against a running instance: `-s 1080x2400 --dpi 405`.
 
