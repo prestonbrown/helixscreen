@@ -30,9 +30,15 @@ class ToolPicker : public ContextMenu {
     static void init_subjects();
 
     /// Raise the picker under @p anchor. @p on_pick gets the chosen head
-    /// (an index into ToolState::physical_heads()).
+    /// (an index into ToolState::physical_heads()). @p owner is the surface
+    /// that raised it, which its footer actions act for (owner()).
     bool open(lv_obj_t* screen, lv_obj_t* anchor, AnchorAlign align, Mode mode,
-              std::function<void(int)> on_pick);
+              std::function<void(int)> on_pick, void* owner = nullptr);
+
+    /// The surface that raised the open picker, as open() was told.
+    [[nodiscard]] void* owner() const {
+        return owner_;
+    }
 
     /// A cell's tap: close, then hand the head to the pick callback.
     void choose(int head);
@@ -50,6 +56,7 @@ class ToolPicker : public ContextMenu {
   private:
     Mode mode_ = Mode::Mount;
     std::function<void(int)> on_pick_;
+    void* owner_ = nullptr;
 };
 
 /// The app's one tool picker.

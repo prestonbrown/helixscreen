@@ -30,9 +30,8 @@ namespace {
 
 using xml::IndexedSubjectPool;
 
-// Per head, indexed by head: tool_switcher_seg_<i>_label and so on.
-IndexedSubjectPool s_seg_label{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48, "_label"};
-IndexedSubjectPool s_seg_sub{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48, "_sub"};
+// Per head, indexed by head: tool_switcher_seg_<i>_color and so on. The rail's
+// label and second line are each tool switcher copy's own.
 IndexedSubjectPool s_seg_color{"tool_switcher_seg", IndexedSubjectPool::Type::Color, 0, "_color"};
 IndexedSubjectPool s_seg_has_color{"tool_switcher_seg", IndexedSubjectPool::Type::Int, 0,
                                    "_has_color"};
@@ -71,10 +70,9 @@ IndexedSubjectPool s_seg_band_text{"tool_switcher_seg", IndexedSubjectPool::Type
                                    "_band_text"};
 
 IndexedSubjectPool* const s_pools[] = {
-    &s_seg_label,    &s_seg_sub,        &s_seg_color,    &s_seg_has_color,
-    &s_seg_colors,   &s_seg_finish,     &s_seg_temp,     &s_seg_pick,
-    &s_seg_pick_sub, &s_seg_pick_state, &s_seg_state,    &s_seg_target_state,
-    &s_seg_row,      &s_seg_row_graph,  &s_seg_material, &s_seg_band_text};
+    &s_seg_color, &s_seg_has_color, &s_seg_colors,     &s_seg_finish,   &s_seg_temp,
+    &s_seg_pick,  &s_seg_pick_sub,  &s_seg_pick_state, &s_seg_state,    &s_seg_target_state,
+    &s_seg_row,   &s_seg_row_graph, &s_seg_material,   &s_seg_band_text};
 
 const HeadFilament kNoFilament{};
 
@@ -392,12 +390,6 @@ void ToolHeadsModel::on_row_resized(lv_event_t* e) {
     instance().fit_row_labels(key, lv_obj_get_width(cell));
 }
 
-IndexedSubjectPool& ToolHeadsModel::label_pool() {
-    return s_seg_label;
-}
-IndexedSubjectPool& ToolHeadsModel::sub_pool() {
-    return s_seg_sub;
-}
 IndexedSubjectPool& ToolHeadsModel::pick_pool() {
     return s_seg_pick;
 }

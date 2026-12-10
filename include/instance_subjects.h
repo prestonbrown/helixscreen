@@ -104,6 +104,15 @@ class InstanceSubjects {
         return subject.get();
     }
 
+    /// add_int() for a color subject.
+    lv_subject_t* add_color(const char* suffix, lv_color_t initial) {
+        Subject& subject = owned_ints_.emplace_back();
+        names_.push_back(prefix_ + "_" + suffix);
+        UI_MANAGED_SUBJECT_COLOR(subject, initial, names_.back().c_str(), subjects_);
+        props_.emplace_back();
+        return subject.get();
+    }
+
     /// add_int() for a string of up to @p capacity - 1 characters.
     lv_subject_t* add_string(const char* suffix, size_t capacity, const char* initial) {
         OwnedString& owned = owned_strings_.emplace_back();
@@ -137,7 +146,7 @@ class InstanceSubjects {
     std::string base_;
     std::string prefix_;
     bool exact_ = false;
-    /// Storage for add_int()/add_string(). Declared before subjects_, so the
+    /// Storage for add_int()/add_color()/add_string(). Declared before subjects_, so the
     /// names are withdrawn before the storage goes.
     std::deque<Subject> owned_ints_;
     std::deque<OwnedString> owned_strings_;

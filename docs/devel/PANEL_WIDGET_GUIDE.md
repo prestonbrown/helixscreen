@@ -555,13 +555,17 @@ cell gap, the body and small line heights and the action cells the backend offer
 the first that fits: a segment per head plus every action cell (`RailWithActions`), a segment per head (`Rail`), the mounted head's face beside Park
 (`Pair`), or the face alone (`Single`). Every cell it hands back clears the floor on both
 axes, and `fits_at()` refuses a tile whose content box cannot hold one face, so no size
-draws a target a finger cannot hit. The widget publishes the verdict as
-`tool_switcher_mode` (the `ToolSwitcherMode` ints), `_cols`, `_rows`, `_cell_w`,
-`_cell_h`, `_rail_h`, `_detail` and `_two_line`, plus per-head pools (`tool_switcher_seg_<i>_*`)
-and the face's text (`tool_switcher_face_label`, `_sub`, `_color`, `_has_color`), and the
-XML (`ui_xml/components/panel_widget_tool_switcher.xml`) sizes segments with
-`bind_style_prop` off `_cell_w`/`_cell_h`. The face sizes itself off `tool_switcher_face_w`
-and `tool_switcher_face_h`: its cell along a `Pair`'s long axis, the whole view across it.
+draws a target a finger cannot hit. Each copy publishes its verdict on its own subjects
+(`${inst}_mode`, the `ToolSwitcherMode` ints, then `_cols`, `_rows`, `_cell_w`, `_cell_h`,
+`_rail_h`, `_detail` and `_two_line`), its detail rows (`${inst}_detail_<row>_*`), its
+segment texts (`tool_switcher_seg_<i>_label<copy>`, `_sub<copy>`, where `<copy>` is empty for
+the first copy and `_2` for `tool_switcher:2`) and the face's text (`${inst}_face_label`,
+`_sub`, `_color`, `_has_color`), and the XML (`ui_xml/components/panel_widget_tool_switcher.xml`)
+sizes segments with `bind_style_prop` off `_cell_w`/`_cell_h`. The face sizes itself off
+`${inst}_face_w` and `${inst}_face_h`: its cell along a `Pair`'s long axis, the whole view
+across it. What every copy shows alike lives in `src/ui/panel_widgets/tool_switcher_model.h`:
+whether a change is blocked, the action cells offered, and the rail's and detail block's
+slot counts its `<repeat>`s expand over (each copy hides the detail rows it has no room for).
 Every cell carries its filament colour as one band (`ui_xml/components/tool_switcher_band.xml`),
 sized per surface by the pure `tool_switcher_band()`: the lower part of the cell with the
 material name on it where one small line fits, else a plain bar. Each head's look follows

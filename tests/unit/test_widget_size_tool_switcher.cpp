@@ -206,6 +206,45 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
 }
 
 TEST_CASE_METHOD(ToolSwitcherFixture,
+                 "tool_switcher: two copies each draw the mode of their own box",
+                 "[widget_size][tool_switcher][multi_instance]") {
+    configure_tools(4);
+    PanelWidgetHarness<ToolSwitcherWidget> rail(test_screen(), "tool_switcher", state());
+    PanelWidgetHarness<ToolSwitcherWidget> face(test_screen(), "tool_switcher:2", state());
+    process_lvgl(30);
+    resize_content(rail, 600, 93);
+    resize_content(face, 95, 93);
+    process_lvgl(30);
+
+    CHECK(subject_int("tool_switcher_mode") == static_cast<int>(ToolSwitcherMode::Rail));
+    CHECK(subject_int("tool_switcher_2_mode") == static_cast<int>(ToolSwitcherMode::Single));
+    auto shown = [](PanelWidgetHarnessBase& h, const char* name) {
+        lv_obj_t* obj = h.child(name);
+        REQUIRE(obj != nullptr);
+        return !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    };
+    CHECK(shown(rail, "tool_switcher_rail_view"));
+    CHECK_FALSE(shown(rail, "tool_switcher_face_view"));
+    CHECK(shown(face, "tool_switcher_face_view"));
+    CHECK_FALSE(shown(face, "tool_switcher_rail_view"));
+
+    // Each copy's segments read the labels it composed for its own cells:
+    // the wide rail's room for the full name, the face's for the number.
+    auto seg_label = [](PanelWidgetHarnessBase& h) {
+        lv_obj_t* cell = h.child("tool_switcher_seg_0");
+        REQUIRE(cell != nullptr);
+        lv_obj_t* label = lv_obj_find_by_name(cell, "tool_switcher_seg_label");
+        REQUIRE(label != nullptr);
+        return std::string(lv_label_get_text(label));
+    };
+    INFO("rail " << subject_string(seg(0, "label")) << ", face "
+                 << subject_string(seg(0, "label_2")));
+    REQUIRE(subject_string(seg(0, "label")) != subject_string(seg(0, "label_2")));
+    CHECK(seg_label(rail) == subject_string(seg(0, "label")));
+    CHECK(seg_label(face) == subject_string(seg(0, "label_2")));
+}
+
+TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: a tile fits only where its content box holds one touch target",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(4);

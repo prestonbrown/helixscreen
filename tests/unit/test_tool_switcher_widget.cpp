@@ -100,7 +100,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[tool_switcher][panel_widget][1792]") {
     ToolSwitcherWidget widget("tool_switcher", state());
     CHECK(widget.tile_sizing() == nullptr);
-    CHECK(widget.xml_attrs() == nullptr);
+    // Its only attributes name its own segment subjects, none a tile size.
+    const char** attrs = widget.xml_attrs();
+    REQUIRE(attrs != nullptr);
+    std::vector<std::string> keys;
+    for (int i = 0; attrs[i]; i += 2) {
+        keys.emplace_back(attrs[i]);
+    }
+    CHECK(keys == std::vector<std::string>{"seg_label_key", "seg_sub_key"});
 }
 
 TEST_CASE("ToolSwitcherWidget: not enabled by default (requires multi-tool)",
@@ -225,7 +232,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[tool_switcher][panel_widget][from_event]") {
     ToolChangerRig rig(4);
     PanelWidgetHarness<ToolSwitcherWidget> a(test_screen(), "tool_switcher", state());
-    PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), "tool_switcher", state());
+    PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), "tool_switcher:2", state());
     process_lvgl(30);
     resize_content(a, 214, 93);
     resize_content(b, 214, 93);
@@ -235,6 +242,31 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     tap(named(a, "tool_switcher_seg_0"));
     CHECK(a.widget().has_overlay_open());
     CHECK_FALSE(b.widget().has_overlay_open());
+    ToolSwitcherTestAccess::hide_picker(a.widget());
+    process_lvgl(30);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ToolSwitcherWidget: a copy leaving keeps the picker another copy raised",
+                 "[tool_switcher][panel_widget][multi_instance]") {
+    ToolChangerRig rig(4);
+    PanelWidgetHarness<ToolSwitcherWidget> a(test_screen(), "tool_switcher", state());
+    process_lvgl(30);
+    resize_content(a, 214, 93);
+    {
+        PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), "tool_switcher:2", state());
+        process_lvgl(30);
+        resize_content(b, 214, 93);
+        process_lvgl(30);
+
+        tap(named(a, "tool_switcher_seg_0"));
+        REQUIRE(a.widget().has_overlay_open());
+        CHECK_FALSE(b.widget().has_overlay_open());
+    }
+    process_lvgl(30);
+    CHECK(a.widget().has_overlay_open());
+    ToolSwitcherTestAccess::hide_picker(a.widget());
+    process_lvgl(30);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

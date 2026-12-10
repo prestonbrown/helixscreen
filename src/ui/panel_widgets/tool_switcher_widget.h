@@ -7,10 +7,12 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "display_numbering.h"
+#include "helix/xml/indexed_subject_pool.h"
 #include "panel_widget.h"
 #include "src/ui/panel_widgets/tool_switcher_layout.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <memory>
 #include <string>
 #include <utility>
@@ -42,6 +44,11 @@ class ToolSwitcherWidget : public PanelWidget {
     bool fits_at(int width_px, int height_px) const override;
     /// Whether the picker this tile raised is open.
     bool has_overlay_open() const override;
+    /// The keys this copy's segment label and second-line subjects end in,
+    /// handed to panel_widget_tool_switcher.xml as seg_label_key/seg_sub_key.
+    const char** xml_attrs() const override {
+        return const_cast<const char**>(xml_attrs_.data());
+    }
 
   private:
     friend class ToolSwitcherTestAccess;
@@ -59,6 +66,51 @@ class ToolSwitcherWidget : public PanelWidget {
     /// The verdict last published, and the label form the segments read in.
     ToolSwitcherLayout layout_{};
     ui::ToolLabelForm label_form_ = ui::ToolLabelForm::Full;
+    /// This copy's subjects, owned by instance_subjects() and bound in XML as
+    /// `${inst}_<name>`.
+    struct Subjects {
+        lv_subject_t* mode;
+        lv_subject_t* cols;
+        lv_subject_t* rows;
+        lv_subject_t* cell_w;
+        lv_subject_t* cell_h;
+        lv_subject_t* rail_h;
+        lv_subject_t* rail_w;
+        lv_subject_t* detail;
+        lv_subject_t* detail_rows;
+        lv_subject_t* label_form;
+        lv_subject_t* feeder_label;
+        lv_subject_t* face_label;
+        lv_subject_t* face_sub;
+        lv_subject_t* face_color;
+        lv_subject_t* face_has_color;
+        lv_subject_t* face_colors;
+        lv_subject_t* face_finish;
+        lv_subject_t* face_material;
+        lv_subject_t* face_band_text;
+        lv_subject_t* face_w;
+        lv_subject_t* face_h;
+        lv_subject_t* band_h;
+        lv_subject_t* band_labelled;
+        lv_subject_t* two_line;
+    };
+    Subjects subj_{};
+    /// The names the pools below compose theirs from; they must outlive the pools.
+    std::string detail_stem_;
+    std::string seg_label_key_;
+    std::string seg_sub_key_;
+    std::array<const char*, 5> xml_attrs_{};
+    /// This copy's detail rows and segment texts, grown to the head count.
+    std::unique_ptr<xml::IndexedSubjectPool> detail_text_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_color_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_has_color_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_colors_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_hot_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_main_;
+    std::unique_ptr<xml::IndexedSubjectPool> seg_label_;
+    std::unique_ptr<xml::IndexedSubjectPool> seg_sub_;
+    [[nodiscard]] std::array<xml::IndexedSubjectPool*, 6> detail_pools() const;
+
     /// This tile's listener on ui::ToolHeadsModel, 0 while detached.
     int heads_listener_ = 0;
     /// Re-publishes the head readings on a °C/°F switch.
@@ -149,7 +201,7 @@ class ToolSwitcherWidget : public PanelWidget {
      */
     [[nodiscard]] AmsError tool_change_refusal() const;
 
-    /// Publish tool_switcher_change_blocked: tool_change_refusal(), or spools
+    /// Publish tool_switcher_change_blocked (tool_switcher_model): tool_change_refusal(), or spools
     /// on the bed. Called from publish() and the print-state and latch
     /// observers, so a recycled instance re-applies it on attach as well as on
     /// state change.
