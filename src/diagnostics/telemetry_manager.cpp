@@ -3,8 +3,6 @@
 
 #include "system/telemetry_manager.h"
 
-#include "ui_modal.h"
-
 #include "accel_sensor_manager.h"
 #include "active_material_provider.h"
 #include "active_theme.h"
@@ -461,6 +459,7 @@ struct ScreenContext {
     GlRenderer gl_renderer;
     GlRenderer persisted_gl_renderer; ///< previous run's, for the session event only
     std::string top_overlay;
+    std::string top_modal;
 };
 
 ScreenContext& screen_context() {
@@ -567,6 +566,18 @@ std::string top_overlay() {
     auto& ctx = screen_context();
     std::lock_guard<std::mutex> lock(ctx.mutex);
     return ctx.top_overlay;
+}
+
+void set_top_modal(std::string component_name) {
+    auto& ctx = screen_context();
+    std::lock_guard<std::mutex> lock(ctx.mutex);
+    ctx.top_modal = std::move(component_name);
+}
+
+std::string top_modal() {
+    auto& ctx = screen_context();
+    std::lock_guard<std::mutex> lock(ctx.mutex);
+    return ctx.top_modal;
 }
 } // namespace telemetry_context
 
@@ -2808,7 +2819,7 @@ void TelemetryManager::add_ui_activity(json& event) const {
     namespace tc = helix::telemetry_context;
     // Ids are XML component names, never user text.
     event["top_overlay"] = tc::top_overlay();
-    event["top_modal"] = ModalStack::instance().top_component_name();
+    event["top_modal"] = tc::top_modal();
 
     int timers = 0;
     int anims = 0;

@@ -170,6 +170,7 @@ ModalStack& ModalStack::instance() {
 static void stack_changed(const ModalStack& stack) {
     helix::ui::set_chrome_covered(stack.covers_chrome());
     helix::ui::KeyNavigator::instance().scope_changed();
+    helix::telemetry_context::set_top_modal(stack.top_component_name());
 }
 
 // A handle whose widget died reads nullptr: it must not match a nullptr query.

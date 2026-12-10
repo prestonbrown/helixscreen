@@ -185,6 +185,11 @@ void load_persisted_gl_renderer();
 /// the main thread is wedged.
 void set_top_overlay(std::string overlay_id);
 std::string top_overlay();
+
+/// The component name of the top visible modal, "" when none shows. ModalStack writes it on
+/// the main thread whenever the stack changes.
+void set_top_modal(std::string component_name);
+std::string top_modal();
 } // namespace telemetry_context
 
 /**
@@ -1314,7 +1319,7 @@ class TelemetryManager {
     nlohmann::json build_memory_snapshot_event(const std::string& trigger) const;
 
     /// LVGL and screen state for the memory snapshot. Main thread: it reads LVGL's timer and
-    /// animation lists and the modal stack.
+    /// animation lists.
     void add_ui_activity(nlohmann::json& event) const;
 
     /**

@@ -710,6 +710,10 @@ void set_top_overlay(std::string) {}
 std::string top_overlay() {
     return {};
 }
+void set_top_modal(std::string) {}
+std::string top_modal() {
+    return {};
+}
 } // namespace telemetry_context
 } // namespace helix
 

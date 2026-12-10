@@ -533,6 +533,7 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     tc::gcode_renderer_loaded.store(true);
     tc::gcode_viewer_mode.store(1);
     tc::set_top_overlay("print_status_panel");
+    tc::set_top_modal("print_cancel_modal");
 
     // The previous snapshot is the baseline the counted fields start from.
     tm.record_memory_snapshot("hourly");
@@ -558,13 +559,14 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     tc::gcode_renderer_loaded.store(false);
     tc::gcode_viewer_mode.store(0);
     tc::set_top_overlay("");
+    tc::set_top_modal("");
 
     CHECK(snapshot["frames_rendered"] == 3);
     CHECK(snapshot["gcode_watchdog_kicks"] == 4);
     CHECK(snapshot["lv_timer_count"] == timers_before + 2);
     CHECK(snapshot["lv_anim_count"].is_number_integer());
     CHECK(snapshot["top_overlay"] == "print_status_panel");
-    CHECK(snapshot["top_modal"].is_string());
+    CHECK(snapshot["top_modal"] == "print_cancel_modal");
     CHECK(snapshot["screensaver_active"] == true);
     CHECK(snapshot["awake_hold"] == false);
     CHECK(snapshot["job_holds_machine"] == true);
