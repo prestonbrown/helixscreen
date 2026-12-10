@@ -424,6 +424,14 @@ TEST_CASE("DisconnectedHoldLapse: holds lapse after a continuous outage of the l
         CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
         CHECK_FALSE(lapse.holds_apply(false, t0 + 2U * kDisconnectedHoldLapseMs));
     }
+    SECTION("an outage longer than the clock's wrap stays lapsed until a reconnect") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        // 2^32 ms after the outage began the clock reads t0 again.
+        CHECK_FALSE(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + 1000U));
+        CHECK(lapse.holds_apply(true, t0 + 2000U));
+    }
     SECTION("a reconnect restores them and a later outage starts its own clock") {
         CHECK(lapse.holds_apply(false, t0));
         CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
