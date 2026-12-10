@@ -211,6 +211,8 @@ class RemoteControlServer {
     nlohmann::json handle_pointer_move(const nlohmann::json& params);
     nlohmann::json handle_pointer_release(const nlohmann::json& params);
     nlohmann::json handle_pointer_tap(const nlohmann::json& params);
+    /// Press keys through a synthetic keypad, as a TV remote does: {"keys": ["down", "ok"]}.
+    nlohmann::json handle_key(const nlohmann::json& params);
     nlohmann::json handle_overflow(const nlohmann::json& params);
     nlohmann::json handle_home(const nlohmann::json& params);
     /// Press, hold past the long-press threshold, and release, all without

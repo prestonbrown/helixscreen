@@ -13,6 +13,8 @@
 
 #include "display_manager.h"
 
+#include "ui_key_nav.h"
+
 #include "image_cache_env.h"
 #include "lvgl/src/misc/lv_timer_private.h" // lv_timer_t::timer_cb: LVGL has no getter
 #include "print_lifecycle_state.h"
@@ -645,6 +647,7 @@ void DisplayManager::configure_pointer(int scroll_throw, int scroll_limit) {
 
 void DisplayManager::watch_pointer() {
     m_indev_delete_watch.watch(m_pointer, &m_pointer, &DisplayManager::on_pointer_deleted, this);
+    helix::ui::KeyNavigator::instance().watch_pointer(m_pointer);
 }
 
 void DisplayManager::on_pointer_deleted(void* ctx, const lv_indev_t* /*indev*/) {
@@ -827,6 +830,14 @@ void DisplayManager::setup_keyboard_group() {
     m_input_group = lv_group_create();
     lv_group_set_default(m_input_group);
     lv_indev_set_group(m_keyboard, m_input_group);
+    auto& keys = helix::ui::KeyNavigator::instance();
+    keys.attach(m_keyboard);
+    // A press on a sleeping, dimmed or screensaver screen wakes it and does nothing else,
+    // as a touch does.
+    keys.set_wake_hook([] {
+        DisplayManager* dm = DisplayManager::instance();
+        return dm != nullptr && dm->note_wake_key("keypad");
+    });
     spdlog::trace("[DisplayManager] Created default input group for keyboard");
 }
 

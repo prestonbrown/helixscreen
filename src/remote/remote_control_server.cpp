@@ -3,6 +3,7 @@
 
 #include "remote_control_server.h"
 
+#include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -428,6 +429,7 @@ void RemoteControlServer::register_builtin_handlers() {
         return handle_pointer_release(p);
     };
     handlers_["pointer_tap"] = [this](const nlohmann::json& p) { return handle_pointer_tap(p); };
+    handlers_["key"] = [this](const nlohmann::json& p) { return handle_key(p); };
     handlers_["overflow"] = [this](const nlohmann::json& p) { return handle_overflow(p); };
     handlers_["home"] = [this](const nlohmann::json& p) { return handle_home(p); };
     handlers_["geom"] = [this](const nlohmann::json& p) { return handle_geom(p); };
@@ -2427,6 +2429,99 @@ nlohmann::json RemoteControlServer::handle_pointer_tap(const nlohmann::json& par
     const auto [x, y] = required_point(params);
     apply_pointer_state(x, y, true, "tap");
     return apply_pointer_state(x, y, false, "tap");
+}
+
+namespace {
+
+/// The LVGL key a `ctl key` name stands for: a TV remote's buttons and a keyboard's.
+std::optional<uint32_t> key_code_for(const std::string& name) {
+    static const std::pair<const char*, uint32_t> kKeys[] = {
+        {"up", LV_KEY_UP},       {"down", LV_KEY_DOWN},      {"left", LV_KEY_LEFT},
+        {"right", LV_KEY_RIGHT}, {"ok", LV_KEY_ENTER},       {"enter", LV_KEY_ENTER},
+        {"back", LV_KEY_ESC},    {"esc", LV_KEY_ESC},        {"backspace", LV_KEY_BACKSPACE},
+        {"tab", LV_KEY_NEXT},    {"shift-tab", LV_KEY_PREV},
+    };
+    for (const auto& [n, code] : kKeys) {
+        if (name == n) {
+            return code;
+        }
+    }
+    return std::nullopt;
+}
+
+/// A keypad for `ctl key`, read on demand like SDL's keyboard: one press and one
+/// release per key, through KeyNavigator as a real remote's keys go.
+class RemoteKeypad {
+  public:
+    static RemoteKeypad& instance() {
+        static RemoteKeypad keypad;
+        return keypad;
+    }
+
+    /// UI thread only.
+    bool press(uint32_t key) {
+        if (indev_ == nullptr) {
+            if (lv_display_get_default() == nullptr) {
+                return false;
+            }
+            indev_ = lv_indev_create();
+            lv_indev_set_type(indev_, LV_INDEV_TYPE_KEYPAD);
+            lv_indev_set_mode(indev_, LV_INDEV_MODE_EVENT);
+            lv_indev_set_read_cb(indev_, &RemoteKeypad::read_cb);
+            helix::ui::KeyNavigator::instance().attach(indev_);
+            lv_indev_add_event_cb(
+                indev_, [](lv_event_t*) { instance().indev_ = nullptr; }, LV_EVENT_DELETE, nullptr);
+        }
+        lv_indev_set_group(indev_, lv_group_get_default());
+        for (bool pressed : {true, false}) {
+            key_ = key;
+            pressed_ = pressed;
+            lv_indev_read(indev_);
+        }
+        return true;
+    }
+
+  private:
+    static void read_cb(lv_indev_t* /*indev*/, lv_indev_data_t* data) {
+        data->key = instance().key_;
+        data->state = instance().pressed_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    }
+
+    lv_indev_t* indev_ = nullptr;
+    uint32_t key_ = 0;
+    bool pressed_ = false;
+};
+
+} // namespace
+
+nlohmann::json RemoteControlServer::handle_key(const nlohmann::json& params) {
+    const nlohmann::json* keys = json_util::find_member(params, "keys");
+    if (keys == nullptr || !keys->is_array() || keys->empty()) {
+        throw std::invalid_argument("Missing required parameter: keys");
+    }
+    std::vector<uint32_t> codes;
+    for (const auto& k : *keys) {
+        const std::string name = k.is_string() ? k.get<std::string>() : std::string();
+        const std::optional<uint32_t> code = key_code_for(name);
+        if (!code) {
+            throw std::invalid_argument("Unknown key '" + name +
+                                        "' (up, down, left, right, ok, back, backspace, tab, "
+                                        "shift-tab)");
+        }
+        codes.push_back(*code);
+    }
+    return execute_on_ui_thread([codes, names = *keys]() -> nlohmann::json {
+        for (uint32_t code : codes) {
+            if (!RemoteKeypad::instance().press(code)) {
+                throw std::runtime_error("No display available for the synthetic keypad");
+            }
+        }
+        lv_group_t* group = lv_group_get_default();
+        lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+        return {{"keys", names},
+                {"focused", focused ? nlohmann::json(path_of(focused)) : nlohmann::json()},
+                {"editing", group != nullptr && lv_group_get_editing(group)}};
+    });
 }
 
 nlohmann::json RemoteControlServer::handle_pointer_long_press(const nlohmann::json& params) {

@@ -142,6 +142,14 @@ class NavigationManager {
         return navbar_widget_;
     }
 
+    /// The overlay on top of the nav stack, or nullptr while a main panel is on top.
+    [[nodiscard]] lv_obj_t* top_overlay() const;
+
+    /// The app layout set_app_layout() was given (navbar and panel slots), or nullptr.
+    [[nodiscard]] lv_obj_t* app_layout() const {
+        return app_layout_widget_.get();
+    }
+
     /// The E-stop kept over the navbar's nav_estop_slot, or nullptr.
     [[nodiscard]] lv_obj_t* navbar_estop() const {
         return navbar_estop_.widget();

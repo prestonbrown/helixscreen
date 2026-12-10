@@ -7,6 +7,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_effects.h"
 #include "ui_event_safety.h"
+#include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
@@ -165,8 +166,10 @@ ModalStack& ModalStack::instance() {
 
 // A visible modal blocks the navbar: its backdrop covers the always-on-top
 // chrome (E-stop included) until the last visible modal starts to close.
-static void sync_chrome_cover(const ModalStack& stack) {
+/// The top of the stack changed: the chrome cover follows it, and so does key focus.
+static void stack_changed(const ModalStack& stack) {
     helix::ui::set_chrome_covered(stack.covers_chrome());
+    helix::ui::KeyNavigator::instance().scope_changed();
 }
 
 // A handle whose widget died reads nullptr: it must not match a nullptr query.
@@ -270,7 +273,7 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
     lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
     if (focused && !in_tree(focused, backdrop))
         stack_.back().focus_before = helix::ui::WeakWidget(focused);
-    sync_chrome_cover(*this);
+    stack_changed(*this);
     // Fit now, then again once the owner's on_show() has filled the content.
     helix::ui::fit_dialog_to_screen(dialog);
     helix::ui::run_next_tick(
@@ -319,7 +322,7 @@ void ModalStack::remove(lv_obj_t* backdrop, bool free_owned_now) {
         TelemetryManager::instance().notify_modal_closed(it->usage_id, it->closed_by_user);
         std::unique_ptr<Modal> owned = std::move(it->owned_instance);
         stack_.erase(it);
-        sync_chrome_cover(*this);
+        stack_changed(*this);
         if (owned) {
             // An owned instance must die BEFORE its widget tree: subclass
             // destructors may touch widgets they created in on_show()
@@ -359,7 +362,7 @@ void ModalStack::prune_dead() {
         }
     }
     if (pruned) {
-        sync_chrome_cover(*this);
+        stack_changed(*this);
     }
 }
 
@@ -408,7 +411,7 @@ void ModalStack::clear() {
         }
         lv_obj_delete(backdrop);
     }
-    sync_chrome_cover(*this);
+    stack_changed(*this);
 }
 
 lv_obj_t* ModalStack::top_dialog() const {
@@ -506,14 +509,14 @@ bool ModalStack::empty() const {
 
 void ModalStack::add_external_cover() {
     ++external_covers_;
-    sync_chrome_cover(*this);
+    stack_changed(*this);
 }
 
 void ModalStack::remove_external_cover() {
     if (external_covers_ > 0) {
         --external_covers_;
     }
-    sync_chrome_cover(*this);
+    stack_changed(*this);
 }
 
 bool ModalStack::covers_chrome() const {
@@ -532,7 +535,7 @@ void ModalStack::set_covers_chrome(lv_obj_t* backdrop, bool covers) {
     for (auto& entry : stack_) {
         if (handle_names(entry.backdrop, backdrop)) {
             entry.covers_chrome = covers;
-            sync_chrome_cover(*this);
+            stack_changed(*this);
             return;
         }
     }
@@ -609,7 +612,7 @@ bool ModalStack::mark_exiting(lv_obj_t* backdrop, ModalCloseReason reason) {
             entry.closed_by_user =
                 reason == ModalCloseReason::BackdropTap || reason == ModalCloseReason::EscKey;
             spdlog::debug("[ModalStack] Marked modal '{}' as exiting", entry.component_name);
-            sync_chrome_cover(*this);
+            stack_changed(*this);
             return true;
         }
     }

@@ -44,6 +44,50 @@ void configure_card_pressed(lv_style_t* s, const ThemePalette& p) {
     configure_pressed_for_tier(s, PlatformCapabilities::detect().tier, &p);
 }
 
+// Key focus ring: wide enough to read from across a room, in the text color, which
+// contrasts with every surface and button fill the theme draws (the focus token matches
+// the primary button's fill). It sits inside the widget's edge, since a row in a card or
+// a tile in a grid is clipped at its own bounds.
+void configure_focus_ring(lv_style_t* s, const ThemePalette& p) {
+    const int32_t width = p.border_width + 2;
+    lv_style_set_outline_color(s, p.text);
+    lv_style_set_outline_width(s, width);
+    lv_style_set_outline_pad(s, -width);
+    lv_style_set_outline_opa(s, LV_OPA_COVER);
+}
+
+// Edit mode: the accent color, a step wider than the focus ring, so the change reads at a glance.
+void configure_focus_edit(lv_style_t* s, const ThemePalette& p) {
+    const int32_t width = p.border_width + 4;
+    lv_style_set_outline_color(s, p.primary);
+    lv_style_set_outline_width(s, width);
+    lv_style_set_outline_pad(s, -width);
+    lv_style_set_outline_opa(s, LV_OPA_COVER);
+}
+
+// A slider's track is too thin to carry a ring, so the knob does, inside its own edge:
+// a ring outside it would be cut off by the row the slider sits in.
+void configure_focus_knob(lv_style_t* s, const ThemePalette& p) {
+    lv_style_set_border_color(s, p.text);
+    lv_style_set_border_width(s, p.border_width + 2);
+    lv_style_set_border_opa(s, LV_OPA_COVER);
+}
+
+// Edit mode hollows the knob into a thick accent ring: the knob is in hand. The accent
+// at full opacity holds 3:1 or better against the card in both modes.
+void configure_focus_knob_edit(lv_style_t* s, const ThemePalette& p) {
+    lv_style_set_bg_color(s, p.card_bg);
+    lv_style_set_border_color(s, p.primary);
+    lv_style_set_border_width(s, p.border_width + 4);
+    lv_style_set_border_opa(s, LV_OPA_COVER);
+}
+
+// LVGL's base theme rings a focused or edited track in the accent at half opacity, too
+// faint to read across a room; the knob carries the cue instead.
+void configure_focus_track(lv_style_t* s, const ThemePalette& /*p*/) {
+    lv_style_set_outline_width(s, 0);
+}
+
 } // namespace helix
 
 namespace style_configs {

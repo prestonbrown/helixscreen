@@ -2,10 +2,11 @@
 
 #include "ui_tap_audit.h"
 
+#include "ui_tap_target.h"
+
 #include "core/breakpoint.h"
 #include "display_settings_manager.h"
 #include "fnv1a.h"
-#include "lvgl/src/misc/lv_event_private.h" // frozen: no public getter for a callback's filter
 #include "panel_widget_size.h"
 #include "system/telemetry_manager.h"
 
@@ -51,48 +52,6 @@ constexpr NameChunk kXmlNameChunks[] = {
 /// Longest name the generator keeps.
 constexpr size_t kMaxNameLen = 48;
 
-/// Event codes that make an object react to a tap.
-bool is_tap_event(uint32_t filter) {
-    const auto code = static_cast<lv_event_code_t>(filter & ~LV_EVENT_PREPROCESS);
-    switch (code) {
-    case LV_EVENT_ALL:
-    case LV_EVENT_PRESSED:
-    case LV_EVENT_RELEASED:
-    case LV_EVENT_CLICKED:
-    case LV_EVENT_SHORT_CLICKED:
-    case LV_EVENT_SINGLE_CLICKED:
-    case LV_EVENT_LONG_PRESSED:
-        return true;
-    default:
-        return false;
-    }
-}
-
-bool is_input_widget(const lv_obj_t* obj) {
-    static const lv_obj_class_t* const kInputClasses[] = {
-        &lv_button_class,   &lv_checkbox_class, &lv_switch_class,
-        &lv_slider_class,   &lv_arc_class,      &lv_textarea_class,
-        &lv_dropdown_class, &lv_roller_class,   &lv_buttonmatrix_class,
-    };
-    return std::any_of(std::begin(kInputClasses), std::end(kInputClasses),
-                       [obj](const lv_obj_class_t* c) { return lv_obj_has_class(obj, c); });
-}
-
-/// True when @p obj itself handles a tap, ignoring bubbling.
-bool handles_tap(lv_obj_t* obj) {
-    if (is_input_widget(obj) || lv_obj_is_checkable(obj)) {
-        return true;
-    }
-    const uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; ++i) {
-        const lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
-        if (dsc != nullptr && is_tap_event(dsc->filter)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool is_descendant_or_self(lv_obj_t* obj, const lv_obj_t* ancestor) {
     for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
         if (obj == ancestor) {
@@ -128,7 +87,8 @@ void collect_candidates(lv_obj_t* obj, lv_point_t point, std::vector<Candidate>&
     if (lv_obj_is_hidden(obj)) {
         return;
     }
-    if (lv_obj_is_clickable(obj) && !lv_obj_has_state(obj, LV_STATE_DISABLED) && handles_tap(obj)) {
+    if (lv_obj_is_clickable(obj) && !lv_obj_has_state(obj, LV_STATE_DISABLED) &&
+        helix::ui::handles_tap(obj)) {
         lv_area_t area;
         lv_obj_get_click_area(obj, &area);
         const lv_point_t nearest{std::clamp(point.x, area.x1, area.x2),
@@ -200,7 +160,7 @@ std::string control_key(lv_obj_t* obj) {
 
 bool reacts_to_tap(lv_obj_t* obj) {
     for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
-        if (handles_tap(obj)) {
+        if (helix::ui::handles_tap(obj)) {
             return true;
         }
         if (!lv_obj_is_event_bubble(obj)) {

@@ -716,6 +716,7 @@ src/ui/components/ui_icon_picker.cpp
 src/ui/components/ui_info_qr_modal.cpp
 src/ui/print/ui_job_queue_modal.cpp
 src/ui/controls/ui_jog_pad.cpp
+src/ui/ui_key_nav.cpp
 src/ui/components/ui_keyboard_manager.cpp
 src/ui/components/ui_keycap_style.cpp
 src/ui/components/ui_leader_line.cpp
@@ -862,6 +863,7 @@ src/ui/filament/ui_system_path_plan.cpp
 src/ui/filament/ui_toolhead_badge.cpp
 src/ui/controls/ui_temp_display.cpp
 src/ui/controls/ui_temp_graph.cpp
+src/ui/ui_tap_target.cpp
 src/ui/controls/ui_temperature_utils.cpp
 src/ui/components/ui_text.cpp
 src/ui/home/ui_tile_rung.cpp
