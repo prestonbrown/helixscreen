@@ -8,6 +8,8 @@
 // extrude, and which uploaded files are a tuner's own. Nothing here knows what
 // is being tuned. Pure: no LVGL, no network.
 
+#include "macro_params.h"
+
 #include <functional>
 #include <optional>
 #include <string>
@@ -39,15 +41,15 @@ struct MachineMacros {
     /// The parameter the start macro reads the print's material from; empty
     /// when it reads none.
     std::string start_material_param;
-    /// The parameter the start macro reads the chamber target from; the call
-    /// passes 0 under it. Empty when it reads none.
+    /// The chamber target parameter the start macro reads with no default; the
+    /// call passes 0 under it. Empty when it reads none, or gives it a default.
     std::string start_chamber_param;
 };
 
-/// The parameters a macro takes (upper case), or nullopt when the printer has
-/// no macro of that name.
+/// The parameters a macro takes (upper-case names, with any |default), or
+/// nullopt when the printer has no macro of that name.
 using MacroParamsLookup =
-    std::function<std::optional<std::vector<std::string>>(const std::string& name)>;
+    std::function<std::optional<std::vector<MacroParam>>(const std::string& name)>;
 
 /// The first start and end macros the printer defines, in candidate order, and
 /// the start macro's bed and nozzle temperature and material parameters.

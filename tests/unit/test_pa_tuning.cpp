@@ -432,13 +432,24 @@ TEST_CASE("the Moonraker record keeps every filament and extruder it has seen", 
 
 namespace {
 
+/// Each param is "NAME", or "NAME|default" for one the macro reads with a default.
 MacroParamsLookup lookup(std::map<std::string, std::vector<std::string>> macros) {
-    return [macros](const std::string& name) -> std::optional<std::vector<std::string>> {
+    return [macros](const std::string& name) -> std::optional<std::vector<helix::MacroParam>> {
         auto it = macros.find(name);
         if (it == macros.end()) {
             return std::nullopt;
         }
-        return it->second;
+        std::vector<helix::MacroParam> params;
+        for (const auto& spec : it->second) {
+            const auto bar = spec.find('|');
+            helix::MacroParam p;
+            p.name = spec.substr(0, bar);
+            if (bar != std::string::npos) {
+                p.default_value = spec.substr(bar + 1);
+            }
+            params.push_back(p);
+        }
+        return params;
     };
 }
 
@@ -462,6 +473,11 @@ TEST_CASE("the printer's own start and end macros are picked with their temperat
             kStart, kEnd, lookup({{"PRINT_START", {"BED", "BED_TEMP", "EXTRUDER_TEMP"}}}));
         CHECK(both.start_bed_param == "BED_TEMP");
         CHECK(both.end.empty());
+    }
+    SECTION("a chamber target the macro defaults keeps its own default") {
+        auto soak = pick_machine_macros(
+            kStart, kEnd, lookup({{"PRINT_START", {"BED", "EXTRUDER", "CHAMBER|45"}}}));
+        CHECK(start_macro_call(soak, 100, 250) == "PRINT_START BED=100 EXTRUDER=250");
     }
     SECTION("a macro with no recognisable temperatures is called bare") {
         auto bare = pick_machine_macros(kStart, kEnd, lookup({{"PRINT_START", {"MESH"}}}));
