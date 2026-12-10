@@ -311,3 +311,28 @@ TEST_CASE_METHOD(
     token.reset();
     mgr.wake_display();
 }
+
+#if HELIX_ENABLE_SCREENSAVER
+TEST_CASE_METHOD(SleepWhilePrintingFixture, "the idle tick reports a running screensaver",
+                 "[application][display][sleep][2215]") {
+    namespace tc = helix::telemetry_context;
+    DisplaySettingsManager::instance().set_sleep_while_printing(true);
+    drive_lifecycle("standby");
+    DisplayManager mgr;
+    mgr.check_display_sleep();
+    CHECK_FALSE(tc::screensaver_active.load());
+
+    // Idle past a one-second dim stage with no sleep stage: the screensaver starts.
+    DisplaySettingsManager::instance().set_display_sleep_sec(0);
+    mgr.set_dim_timeout(1);
+    lv_display_trigger_activity(nullptr);
+    process_lvgl(1500);
+    mgr.check_display_sleep();
+    REQUIRE(mgr.is_display_dimmed());
+    CHECK(tc::screensaver_active.load());
+
+    mgr.wake_display();
+    mgr.check_display_sleep();
+    CHECK_FALSE(tc::screensaver_active.load());
+}
+#endif

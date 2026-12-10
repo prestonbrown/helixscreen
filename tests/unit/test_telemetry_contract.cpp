@@ -31,10 +31,13 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -497,7 +500,25 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 }
 
 namespace {
-struct UiSnapshotFixture : LVGLTestFixture, TelemetryTestFixture {};
+/// Restores the screen context every UI-activity test writes, however the test ends.
+struct UiSnapshotFixture : LVGLTestFixture, TelemetryTestFixture {
+    ~UiSnapshotFixture() {
+        namespace tc = helix::telemetry_context;
+        tc::screensaver_active.store(false);
+        tc::awake_hold_held.store(false);
+        tc::job_holding_machine.store(false);
+        tc::awake_holds_lapsed.store(false);
+        tc::gcode_renderer_loaded.store(false);
+        tc::gcode_viewer_render_mode.store(0);
+    }
+};
+
+struct TimerDeleter {
+    void operator()(lv_timer_t* timer) const {
+        lv_timer_delete(timer);
+    }
+};
+using TimerPtr = std::unique_ptr<lv_timer_t, TimerDeleter>;
 
 /// The newest memory_snapshot in the queue.
 json last_memory_snapshot(TelemetryManager& tm) {
@@ -512,44 +533,61 @@ json last_memory_snapshot(TelemetryManager& tm) {
 }
 } // namespace
 
+TEST_CASE_METHOD(UiSnapshotFixture, "memory snapshot: each screen-hold flag reads its own source",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    struct Flag {
+        std::atomic<bool>* source;
+        const char* field;
+    };
+    const Flag flags[] = {
+        {&tc::screensaver_active, "screensaver_active"},
+        {&tc::awake_hold_held, "awake_hold"},
+        {&tc::job_holding_machine, "job_holds_machine"},
+        {&tc::awake_holds_lapsed, "awake_holds_lapsed"},
+        {&tc::gcode_renderer_loaded, "gcode_renderer_loaded"},
+    };
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    // One flag set at a time: a field reading another flag's source shows the wrong one.
+    for (const Flag& set : flags) {
+        for (const Flag& f : flags) {
+            f.source->store(&f == &set);
+        }
+        tm.record_memory_snapshot("hourly");
+        const json snapshot = last_memory_snapshot(tm);
+        for (const Flag& f : flags) {
+            INFO("set " << set.field << ", reading " << f.field);
+            CHECK(snapshot[f.field] == (&f == &set));
+        }
+    }
+}
+
 TEST_CASE_METHOD(UiSnapshotFixture,
-                 "memory snapshot: what holds the screen up and what the UI runs",
+                 "memory snapshot: what the UI runs, and counts since the previous snapshot",
                  "[telemetry][2215][ui-activity]") {
     namespace tc = helix::telemetry_context;
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
-
-    // Mixed values, so a field reading the wrong source differs.
-    tc::screensaver_active.store(true);
-    tc::awake_hold_held.store(false);
-    tc::job_holding_machine.store(true);
-    tc::awake_holds_lapsed.store(false);
-    tc::gcode_renderer_loaded.store(true);
-    tc::gcode_viewer_render_mode.store(1);
+    tc::gcode_viewer_render_mode.store(2);
 
     // The previous snapshot is the baseline the counted fields start from.
     tm.record_memory_snapshot("hourly");
+    const int timers_before = last_memory_snapshot(tm)["lv_timer_count"].get<int>();
     tm.record_frame_time(20000);
     tm.record_frame_time(20000);
     tm.record_frame_time(100); // an idle pass that drew nothing
     tm.record_frame_time(20000);
     tc::gcode_watchdog_kicks.fetch_add(4);
 
-    const json before = last_memory_snapshot(tm);
-    const int timers_before = before["lv_timer_count"].get<int>();
-    lv_timer_t* a = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
-    lv_timer_t* b = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
-    tm.record_memory_snapshot("hourly");
-    const json snapshot = last_memory_snapshot(tm);
-    lv_timer_delete(a);
-    lv_timer_delete(b);
-
-    tc::screensaver_active.store(false);
-    tc::awake_hold_held.store(false);
-    tc::job_holding_machine.store(false);
-    tc::awake_holds_lapsed.store(false);
-    tc::gcode_renderer_loaded.store(false);
-    tc::gcode_viewer_render_mode.store(0);
+    json snapshot;
+    {
+        TimerPtr a(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        TimerPtr b(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        tm.record_memory_snapshot("hourly");
+        snapshot = last_memory_snapshot(tm);
+    }
 
     CHECK(snapshot["frames_rendered"] == 3);
     CHECK(snapshot["gcode_watchdog_kicks"] == 4);
@@ -558,12 +596,7 @@ TEST_CASE_METHOD(UiSnapshotFixture,
     // No overlay or modal is open in this test.
     CHECK(snapshot["top_overlay"] == "");
     CHECK(snapshot["top_modal"] == "");
-    CHECK(snapshot["screensaver_active"] == true);
-    CHECK(snapshot["awake_hold"] == false);
-    CHECK(snapshot["job_holds_machine"] == true);
-    CHECK(snapshot["awake_holds_lapsed"] == false);
-    CHECK(snapshot["gcode_renderer_loaded"] == true);
-    CHECK(snapshot["gcode_viewer_render_mode"] == 1);
+    CHECK(snapshot["gcode_viewer_render_mode"] == 2);
 
     // Nothing rendered or kicked since: the counted fields start again from zero.
     tm.record_memory_snapshot("hourly");
