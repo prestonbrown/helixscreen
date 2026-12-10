@@ -277,6 +277,11 @@ DisplayBackendDRM::~DisplayBackendDRM() {
         // Lets a switch the kernel is waiting on go ahead, then returns the VT to
         // VT_AUTO. Touches only the terminal: LVGL may already be past saving.
         vt_switch_->shutdown(helix::VtTerminal::take_pending().release);
+        // The display outlives this backend until lv_deinit(); its callback must not.
+        if (display_ != nullptr && lv_is_initialized()) {
+            lv_display_remove_event_cb_with_user_data(
+                display_, &DisplayBackendDRM::on_flush_finish_after_vt, this);
+        }
     }
     restore_console();
 }
@@ -1791,6 +1796,19 @@ void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
             [this] { return set_drm_master(); }, [this] { resume_after_vt_switch(); }});
     vt_switch_ = std::make_unique<helix::VtSwitchController>(*vt_ops_);
     vt_switch_->start();
+    lv_display_add_event_cb(display_, &DisplayBackendDRM::on_flush_finish_after_vt,
+                            LV_EVENT_FLUSH_FINISH, this);
+}
+
+void DisplayBackendDRM::on_flush_finish_after_vt(lv_event_t* e) {
+    auto* self = static_cast<DisplayBackendDRM*>(lv_event_get_user_data(e));
+    // The frame's last area is the flush that commits or flips it to the panel.
+    if (!self->vt_first_frame_pending_ || !lv_display_flush_is_last(self->display_)) {
+        return;
+    }
+    self->vt_first_frame_pending_ = false;
+    spdlog::info("[VtSwitch] Acquire: first frame sent to the panel {:.1f} ms after resume",
+                 elapsed_ms(self->vt_resumed_at_));
 }
 
 helix::VtTransition DisplayBackendDRM::service_vt_switch() {
@@ -1847,6 +1865,8 @@ void DisplayBackendDRM::suspend_for_vt_switch() {
 
 void DisplayBackendDRM::resume_after_vt_switch() {
     const auto start = std::chrono::steady_clock::now();
+    vt_resumed_at_ = start;
+    vt_first_frame_pending_ = true;
     lv_linux_drm_request_modeset(display_);
     drain_driver_read(pointer_read_, pointer_);
     drain_driver_read(mouse_read_, mouse_);

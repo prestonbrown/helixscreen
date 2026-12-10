@@ -17,6 +17,7 @@
 #include "vt_switch_controller.h"
 #include "vt_terminal.h"
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -291,6 +292,10 @@ class DisplayBackendDRM : public DisplayBackend {
 
     /// Input devices suspend_for_vt_switch() turned off, to turn back on.
     std::vector<lv_indev_t*> vt_disabled_indevs_;
+    /// Logs the first frame sent to the panel after an acquire, timed from the resume.
+    static void on_flush_finish_after_vt(lv_event_t* e);
+    std::chrono::steady_clock::time_point vt_resumed_at_{};
+    bool vt_first_frame_pending_ = false;
     std::unique_ptr<helix::VtTerminal> vt_terminal_;
     std::unique_ptr<helix::VtSwitchOps> vt_ops_;
     std::unique_ptr<helix::VtSwitchController> vt_switch_;
