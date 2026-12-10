@@ -50,6 +50,7 @@
 #include "print_start_profile.h"
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_versions_state.h"
@@ -180,10 +181,33 @@ bool probe_stream_reachable(const std::string& stream_url) {
     return probe_status_is_ok(stream_url);
 }
 
-MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client) : client_(client) {}
+MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client)
+    : client_(client), hardware_(std::make_unique<PrinterDiscovery>()) {}
 
 MoonrakerDiscoverySequence::~MoonrakerDiscoverySequence() {
     ++*webcam_generation_;
+}
+
+void MoonrakerDiscoverySequence::set_non_tool_extruders(std::vector<std::string> names) {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    non_tool_extruders_ = std::move(names);
+    hardware_->set_non_tool_extruders(non_tool_extruders_);
+}
+
+PrinterDiscovery MoonrakerDiscoverySequence::hardware() const {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    return *hardware_;
+}
+
+void MoonrakerDiscoverySequence::invoke_hardware_discovered() {
+    if (on_hardware_discovered_) {
+        PrinterDiscovery snapshot;
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            snapshot = *hardware_;
+        }
+        on_hardware_discovered_(snapshot);
+    }
 }
 
 void MoonrakerDiscoverySequence::clear_cache() {
@@ -194,8 +218,8 @@ void MoonrakerDiscoverySequence::clear_cache() {
     filament_sensors_.clear();
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_ = PrinterDiscovery{};
-        hardware_.set_non_tool_extruders(non_tool_extruders_);
+        *hardware_ = PrinterDiscovery{};
+        hardware_->set_non_tool_extruders(non_tool_extruders_);
     }
     discovery_completed_.store(false);
     // A webcam probe still running belongs to the printer this cache described.
@@ -439,8 +463,8 @@ void MoonrakerDiscoverySequence::discover_sensors() {
 // imaged with, which on a stock vendor image is a distro default shared by every
 // unit of every model.
 void MoonrakerDiscoverySequence::publish_identity_locked() {
-    hardware_.set_hostname(reported_machine_name_.empty() ? reported_hostname_
-                                                          : reported_machine_name_);
+    hardware_->set_hostname(reported_machine_name_.empty() ? reported_hostname_
+                                                           : reported_machine_name_);
 }
 
 void MoonrakerDiscoverySequence::fetch_version_if_placeholder(uint64_t seq, const std::string& app,
@@ -462,7 +486,7 @@ void MoonrakerDiscoverySequence::publish_versions_without_klippy(uint64_t seq,
     update_manager_listed_ = listed;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_moonraker_version(moonraker_version);
+        hardware_->set_moonraker_version(moonraker_version);
     }
     get_printer_state().set_moonraker_version(moonraker_version);
     fetch_version_if_placeholder(seq, "moonraker", moonraker_version);
@@ -480,7 +504,7 @@ void MoonrakerDiscoverySequence::publish_versions_without_klippy(uint64_t seq,
                 helix::json_util::safe_string(*result, "software_version", "unknown");
             {
                 std::lock_guard<std::mutex> lock(hardware_mutex_);
-                hardware_.set_software_version(version);
+                hardware_->set_software_version(version);
             }
             get_printer_state().set_klipper_version(version);
             fetch_version_if_placeholder(seq, "klipper", version);
@@ -510,9 +534,9 @@ void MoonrakerDiscoverySequence::fetch_update_manager_version(uint64_t seq,
             {
                 std::lock_guard<std::mutex> lock(hardware_mutex_);
                 if (klipper)
-                    hardware_.set_software_version(version);
+                    hardware_->set_software_version(version);
                 else
-                    hardware_.set_moonraker_version(version);
+                    hardware_->set_moonraker_version(version);
             }
             if (klipper)
                 get_printer_state().set_klipper_version(version);
@@ -542,7 +566,7 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         std::string os_name = std::move(*name);
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hardware_.set_os_version(os_name);
+            hardware_->set_os_version(os_name);
         }
         spdlog::debug("[Moonraker Client] OS version: {}", os_name);
     }
@@ -552,7 +576,7 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         std::string os_codename = std::move(*codename);
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hardware_.set_os_codename(os_codename);
+            hardware_->set_os_codename(os_codename);
         }
         spdlog::debug("[Moonraker Client] OS codename: {}", os_codename);
     }
@@ -565,7 +589,7 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         std::string cpu_arch = std::move(*processor);
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hardware_.set_cpu_arch(cpu_arch);
+            hardware_->set_cpu_arch(cpu_arch);
         }
         spdlog::debug("[Moonraker Client] CPU architecture: {}", cpu_arch);
     }
@@ -790,7 +814,7 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
     if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
         const bool takes_tools = helix::print_start::server_takes_tool_slots(*result);
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_server_takes_print_start_tools(takes_tools);
+        hardware_->set_server_takes_print_start_tools(takes_tools);
     }
 
     // Allow "ready" and "shutdown" — both have valid Klipper objects.
@@ -913,7 +937,7 @@ void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& res
     json claim_query;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        claim_query = hardware_.claim_status_query();
+        claim_query = hardware_->claim_status_query();
     }
     if (claim_query.empty()) {
         spdlog::debug("[Moonraker Client] Invoking early hardware discovery callback");
@@ -951,7 +975,7 @@ void MoonrakerDiscoverySequence::on_status_claims(uint64_t seq, const json& stat
         return;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.settle_status_claims(status);
+        hardware_->settle_status_claims(status);
     }
     spdlog::debug("[Moonraker Client] Invoking early hardware discovery callback");
     invoke_hardware_discovered();
@@ -1003,7 +1027,7 @@ void MoonrakerDiscoverySequence::apply_server_info(uint64_t seq, const json& res
     auto moonraker_version = helix::json_util::safe_string(result, "moonraker_version", "unknown");
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_moonraker_version(moonraker_version);
+        hardware_->set_moonraker_version(moonraker_version);
     }
 
     spdlog::debug("[Moonraker Client] Moonraker version: {}", moonraker_version);
@@ -1183,7 +1207,7 @@ void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& print
         std::string software_version;
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            software_version = hardware_.software_version();
+            software_version = hardware_->software_version();
         }
         // Klipper run from outside a git checkout reports "?".
         fetch_version_if_placeholder(seq, "klipper", software_version);
@@ -1208,9 +1232,9 @@ void MoonrakerDiscoverySequence::publish_printer_info(const json& result) {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
         reported_hostname_ = hostname;
         publish_identity_locked();
-        hardware_.apply_printer_info(result);
-        software_version = hardware_.software_version();
-        kalico = hardware_.is_kalico();
+        hardware_->apply_printer_info(result);
+        software_version = hardware_->software_version();
+        kalico = hardware_->is_kalico();
     }
     const KlippyStatus status = parse_klippy_status(result);
     const std::string& state = status.state;
@@ -1287,9 +1311,9 @@ void MoonrakerDiscoverySequence::apply_configfile_config(const json& cfg) {
     std::shared_ptr<PrinterDiscovery> configured_hardware;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.parse_config_keys(cfg);
-        macros_snapshot = hardware_.macros();
-        configured_hardware = std::make_shared<PrinterDiscovery>(hardware_);
+        hardware_->parse_config_keys(cfg);
+        macros_snapshot = hardware_->macros();
+        configured_hardware = std::make_shared<PrinterDiscovery>(*hardware_);
     }
     MacroParamCache::instance().populate_from_configfile(cfg, macros_snapshot);
 
@@ -1360,28 +1384,28 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // later and calls notify_build_volume_changed(), so any UI that observes the volume is
         // refreshed from the main thread.
         //
-        hardware_.parse_build_volume(settings);
-        hardware_.parse_extruder_dimensions(settings);
-        hardware_.parse_stepper_geometry(settings);
-        hardware_.parse_pa_test_size(settings);
-        hardware_.parse_respond(settings);
-        hardware_.parse_fit_limits(settings);
+        hardware_->parse_build_volume(settings);
+        hardware_->parse_extruder_dimensions(settings);
+        hardware_->parse_stepper_geometry(settings);
+        hardware_->parse_pa_test_size(settings);
+        hardware_->parse_respond(settings);
+        hardware_->parse_fit_limits(settings);
         spdlog::debug(
             "[Discovery] Fit-check limits: {}",
-            helix::json_util::safe_dump(helix::fit_machine_json(*hardware_.fit_machine())));
-        hardware_.parse_leveling_probe_points(settings);
-        hardware_.parse_probe_xy_offset(settings);
-        hardware_.parse_z_position_endstop(settings);
-        hardware_.parse_calibration_in_config(settings);
-        hardware_.parse_start_macro_injection(settings);
+            helix::json_util::safe_dump(helix::fit_machine_json(*hardware_->fit_machine())));
+        hardware_->parse_leveling_probe_points(settings);
+        hardware_->parse_probe_xy_offset(settings);
+        hardware_->parse_z_position_endstop(settings);
+        hardware_->parse_calibration_in_config(settings);
+        hardware_->parse_start_macro_injection(settings);
 
-        hardware_.set_host_restarting_macros(std::move(restarting));
-        hardware_.set_host_halting_macros(std::move(halting));
-        hardware_.set_led_driving_macros(std::move(led_driving));
-        hardware_.set_skip_wrappers(std::move(skip_wrappable), std::move(skip_active));
-        hardware_.set_signal_macro_scan(std::move(signal_scan));
-        hardware_.parse_sensor_toggle_command(settings);
-        hardware_.parse_screws_tilt_builtin(settings);
+        hardware_->set_host_restarting_macros(std::move(restarting));
+        hardware_->set_host_halting_macros(std::move(halting));
+        hardware_->set_led_driving_macros(std::move(led_driving));
+        hardware_->set_skip_wrappers(std::move(skip_wrappable), std::move(skip_active));
+        hardware_->set_signal_macro_scan(std::move(signal_scan));
+        hardware_->parse_sensor_toggle_command(settings);
+        hardware_->parse_screws_tilt_builtin(settings);
 
         // Record the chamber cooling fan's configured resting/off
         // target. M141 S0 resets the cooling fan to this value (35°C
@@ -1393,7 +1417,7 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // fan's object name for the lookup. Stored on hardware_ and
         // read in PrinterState::set_hardware (same path as the
         // cooling-fan name).
-        std::string fan = hardware_.chamber_cooling_fan_name();
+        std::string fan = hardware_->chamber_cooling_fan_name();
         if (!fan.empty()) {
             std::string key = fan;
             key = helix::text_io::to_lower(key);
@@ -1402,14 +1426,14 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
                     fan_cfg ? helix::json_util::read_field<double>(*fan_cfg, "target_temp")
                             : std::nullopt) {
                 int resting_deci = helix::units::to_decidegrees(*target_temp);
-                hardware_.set_chamber_fan_resting_deci(resting_deci);
+                hardware_->set_chamber_fan_resting_deci(resting_deci);
                 spdlog::debug("[Discovery] Chamber cooling fan '{}' "
                               "resting target: {} deci",
                               fan, resting_deci);
             }
         }
 
-        hardware_.parse_configured_tool_numbers(settings);
+        hardware_->parse_configured_tool_numbers(settings);
 
         // Record each fan's configured max_power. Klipper reports
         // `speed` as last_fan_value = value * max_power, so the UI
@@ -1435,12 +1459,12 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
             if (mp <= 0.0 || mp >= 1.0) {
                 return; // 1.0 (or invalid) means no scaling
             }
-            hardware_.set_fan_max_power(section, mp);
+            hardware_->set_fan_max_power(section, mp);
             spdlog::debug("[Discovery] Fan '{}' max_power: {}", section, mp);
         });
-        hardware_.set_fan_tachometers(helix::fan_tach::map_from_config(settings));
-        hardware_.set_heater_fans(helix::fan_heaters::map_from_config(settings));
-        for (const auto& t : hardware_.fan_tachometers()) {
+        hardware_->set_fan_tachometers(helix::fan_tach::map_from_config(settings));
+        hardware_->set_heater_fans(helix::fan_heaters::map_from_config(settings));
+        for (const auto& t : hardware_->fan_tachometers()) {
             spdlog::debug("[Discovery] Tachometer {}.{} -> '{}'", t.object, t.field, t.fan);
         }
     }
@@ -1463,7 +1487,7 @@ void MoonrakerDiscoverySequence::query_mcu_info(uint64_t seq) {
     std::vector<std::string> mcu_objects;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        mcu_objects = hardware_.mcus();
+        mcu_objects = hardware_->mcus();
     }
 
     if (mcu_objects.empty()) {
@@ -1581,9 +1605,9 @@ void MoonrakerDiscoverySequence::publish_mcu_results(McuQueryState& state) {
     // Update hardware discovery with MCU info
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_mcu(primary_mcu);
-        hardware_.set_mcu_list(mcu_list);
-        hardware_.set_mcu_versions(state.versions);
+        hardware_->set_mcu(primary_mcu);
+        hardware_->set_mcu_list(mcu_list);
+        hardware_->set_mcu_versions(state.versions);
     }
 
     if (!primary_mcu.empty()) {
@@ -1858,7 +1882,7 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
     PrinterDiscovery hw;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hw = hardware_;
+        hw = *hardware_;
     }
 
     // Step 5: Subscribe to all discovered objects + core objects. The pure
@@ -2051,13 +2075,13 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
     // position.
     if (const json* toolchanger = helix::json_util::find_member(initial_status, "toolchanger")) {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.order_tools_by_number(*toolchanger);
+        hardware_->order_tools_by_number(*toolchanger);
     }
     if (on_discovery_complete_) {
         PrinterDiscovery hw_snapshot;
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hw_snapshot = hardware_;
+            hw_snapshot = *hardware_;
         }
         on_discovery_complete_(hw_snapshot, initial_status, status_generation);
     }
@@ -2208,7 +2232,7 @@ void MoonrakerDiscoverySequence::invoke_discovery_complete() {
         PrinterDiscovery snapshot;
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            snapshot = hardware_;
+            snapshot = *hardware_;
         }
         on_discovery_complete_(snapshot, json::object(), 0);
     }
@@ -2226,14 +2250,14 @@ void MoonrakerDiscoverySequence::parse_objects(const json& objects) {
     // PrinterDiscovery classifies every name once; the buckets and the
     // subscription map are views of that classification.
     std::lock_guard<std::mutex> lock(hardware_mutex_);
-    hardware_.parse_objects(objects);
+    hardware_->parse_objects(objects);
     spdlog::debug("[Moonraker Client] Discovered: {} heaters, {} sensors, {} load cells, {} fans, "
                   "{} LEDs, {} steppers, {} filament sensors, {} MCUs",
-                  hardware_.heaters().size(), hardware_.sensors().size(),
-                  hardware_.load_cells().size(), hardware_.fans().size(), hardware_.leds().size(),
-                  hardware_.steppers().size(), hardware_.filament_sensor_names().size(),
-                  hardware_.mcus().size());
-    hardware_.set_printer_objects(all_objects);
+                  hardware_->heaters().size(), hardware_->sensors().size(),
+                  hardware_->load_cells().size(), hardware_->fans().size(),
+                  hardware_->leds().size(), hardware_->steppers().size(),
+                  hardware_->filament_sensor_names().size(), hardware_->mcus().size());
+    hardware_->set_printer_objects(all_objects);
 }
 
 void MoonrakerDiscoverySequence::parse_bed_mesh(const json& bed_mesh) {
