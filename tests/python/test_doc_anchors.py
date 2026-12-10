@@ -21,6 +21,7 @@ from doc_anchors import (  # noqa: E402
     NotFound,
     Region,
     check,
+    docs_citing,
     definitions,
     format_citation,
     is_scaffolding,
@@ -1235,3 +1236,50 @@ def test_cite_re_accepts_a_bare_makefile_path(text, expected):
 def test_cite_re_still_needs_a_filename_shape():
     """An extensionless word is prose, not a citation, unless it is a make file."""
     assert CITE_RE.search("run `make` then read `build/output`") is None
+
+
+def _doc(tmp_path, name, body):
+    p = tmp_path / name
+    p.write_text(body)
+    return str(p)
+
+
+def test_docs_citing_names_the_docs_that_cite_a_changed_file(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `src/widget.cpp#open`.\n")
+    other = _doc(tmp_path, "b.md", "See `src/gadget.cpp#close`.\n")
+    assert docs_citing(["src/widget.cpp"], [cites, other]) == [cites]
+
+
+def test_docs_citing_counts_a_file_that_no_longer_exists(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `src/gone.cpp#open`.\n")
+    assert docs_citing(["src/gone.cpp"], [cites]) == [cites]
+
+
+def test_docs_citing_ignores_a_bare_path_and_a_fenced_example(tmp_path):
+    bare = _doc(tmp_path, "a.md", "Lives in `src/widget.cpp`.\n")
+    fenced = _doc(tmp_path, "b.md", "```\n`src/widget.cpp#open`\n```\n")
+    assert docs_citing(["src/widget.cpp"], [bare, fenced]) == []
+
+
+def test_docs_citing_follows_a_doc_relative_path(tmp_path):
+    sub = tmp_path / "docs"
+    sub.mkdir()
+    cites = _doc(sub, "a.md", "See `widget.cpp#open`.\n")
+    assert docs_citing([str(sub / "widget.cpp")], [cites]) == [cites]
+
+
+def test_docs_citing_with_no_changed_files_selects_nothing(tmp_path):
+    assert docs_citing([], [_doc(tmp_path, "a.md", "`src/w.cpp#x`\n")]) == []
+
+
+def test_strict_check_exits_nonzero_on_a_finding_and_plain_check_does_not(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    bad = _doc(tmp_path, "bad.md", "See `src/zz_missing_fixture.cpp#nothing`.\n")
+    assert main(["--check", bad]) == 0
+    assert main(["--check", bad, "--strict"]) == 1
+
+
+def test_strict_check_passes_a_clean_doc(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    good = _doc(tmp_path, "good.md", "See `scripts/doc_anchors.py#main`.\n")
+    assert main(["--check", good, "--strict"]) == 0

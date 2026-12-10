@@ -858,6 +858,34 @@ def _pin_line(line, repo_root, doc_dir, dest_dir):
     return _PIN_RE.sub(replace, line)
 
 
+def docs_citing(files, docs, repo_root="."):
+    """The docs among `docs` that cite any of `files`, in `docs` order.
+
+    `files` are repo-root-relative paths of changed code, including renamed
+    and deleted ones: a citation into a file that is gone is exactly the
+    breakage to catch, so nothing here needs the file to exist. A citation
+    is matched by every base `_locate` would try for it (repo root, the
+    citing doc's directory, that directory's parent), so a doc-relative
+    citation counts too. Reads each doc once and resolves nothing, so it
+    costs a fraction of `check`.
+    """
+    touched = {os.path.normpath(f) for f in files}
+    if not touched:
+        return []
+    hits = []
+    for doc in docs:
+        doc_dir = os.path.dirname(str(doc))
+        bases = ("", doc_dir, os.path.dirname(doc_dir))
+        for _, _, text in iter_citations([doc]):
+            if "#" not in text:
+                continue
+            path = text.split("#", 1)[0]
+            if any(os.path.normpath(os.path.join(b, path)) in touched for b in bases):
+                hits.append(str(doc))
+                break
+    return hits
+
+
 def _default_doc_targets():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import check_doc_refs as refs
@@ -875,6 +903,10 @@ def main(argv=None):
                         help="print path:line for one citation")
     parser.add_argument("--check", nargs="*", metavar="PATH",
                         help="report unresolvable citations (advisory, always exit 0)")
+    parser.add_argument("--strict", action="store_true",
+                        help="with --check: exit 1 when any citation is unresolved")
+    parser.add_argument("--citing", nargs="+", metavar="FILE",
+                        help="print the docs that cite any of these changed files")
     parser.add_argument("--render", metavar="OUT_DIR",
                         help="render docs with citations expanded to real line numbers")
     args = parser.parse_args(argv)
@@ -894,6 +926,10 @@ def main(argv=None):
             return 1
         print(f"{citation.path}:{line}")
         return 0
+    if args.citing:
+        for doc in docs_citing(args.citing, _default_doc_targets()):
+            print(doc)
+        return 0
     if args.check is not None:
         # --check is advisory: its whole purpose is surfacing broken
         # citations, so nothing it examines - a malformed citation, an
@@ -909,8 +945,9 @@ def main(argv=None):
             print(f)
         n = len(findings)
         print("✅ Citation anchors: all resolve" if not n
-              else f"⚠️  Citation anchors: {n} finding(s), advisory")
-        return 0
+              else f"⚠️  Citation anchors: {n} finding(s)"
+              + ("" if args.strict else ", advisory"))
+        return 1 if (n and args.strict) else 0
     if args.render is not None:
         problems = []
         written = render(_default_doc_targets(), args.render, problems=problems)

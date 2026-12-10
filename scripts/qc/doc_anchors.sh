@@ -8,25 +8,41 @@
 # Citation anchors: every `path#scope` citation in the docs a change touches
 # resolves in the code (scripts/doc_anchors.py --check on those docs).
 #
-# Scoped to the change so it stays fast and never fails a commit for a doc it
-# did not touch: at commit, the staged markdown; on a full run (pre-push,
-# land-gate, CI), the markdown changed since the fork point. One doc checks in
-# about 0.2 s; the whole tree takes about a minute, so the whole-tree sweep is
-# `make check-doc-anchors`, run by hand. QC_DOC_ANCHORS_PATHS (space-separated)
-# overrides the selection; QC_DOC_ANCHORS_STRICT=0 reports without failing.
+# Scoped to the change so it stays fast: at commit, the staged files; on a full
+# run (pre-push, land-gate, CI), the files changed since the fork point. The
+# docs checked are the changed markdown plus every doc that cites a changed
+# non-markdown file (scripts/doc_anchors.py --citing), so a rename or delete in
+# code fails here even when the citing doc is untouched. A renamed or deleted
+# file counts as changed under its old path. Choosing the docs costs about
+# 0.1 s; one doc checks in about 0.2 s. The whole tree takes about a minute, so
+# the whole-tree sweep is `make check-doc-anchors`, which CI also runs on every
+# push and pull request. QC_DOC_ANCHORS_PATHS (space-separated) overrides the
+# selection; QC_DOC_ANCHORS_STRICT=0 reports without failing.
 # ====================================================================
 QC_DOC_ANCHORS_STRICT_DEFAULT=1
+
+# The changed files, deletions and both sides of a rename included.
+qc_doc_anchors_changed() {
+  if [ "${STAGED_ONLY:-false}" = true ]; then
+    printf '%s\n' "${QC_STAGED_ALL:-}"
+  else
+    local base
+    base=$(python3 scripts/diff_base.py 2>/dev/null) || base=""
+    [ -n "$base" ] && git diff --name-only --no-renames "$base"...HEAD 2>/dev/null
+  fi | grep -v '^$' || true
+}
 
 qc_doc_anchors_paths() {
   if [ -n "${QC_DOC_ANCHORS_PATHS:-}" ]; then
     printf '%s\n' $QC_DOC_ANCHORS_PATHS
-  elif [ "${STAGED_ONLY:-false}" = true ]; then
-    printf '%s\n' "${QC_STAGED_ALL:-}" | grep -E '\.md$' || true
   else
-    local base
-    base=$(python3 scripts/diff_base.py 2>/dev/null) || base=""
-    [ -n "$base" ] && git diff --name-only --diff-filter=ACMR "$base"...HEAD -- '*.md' 2>/dev/null
-  fi | while read -r f; do [ -n "$f" ] && [ -f "$f" ] && printf '%s\n' "$f"; done
+    local changed code
+    changed=$(qc_doc_anchors_changed)
+    printf '%s\n' "$changed" | grep -E '\.md$' || true
+    code=$(printf '%s\n' "$changed" | grep -v -E '\.md$|^$' || true)
+    # shellcheck disable=SC2086
+    [ -n "$code" ] && python3 scripts/doc_anchors.py --citing $code
+  fi | sort -u | while read -r f; do [ -n "$f" ] && [ -f "$f" ] && printf '%s\n' "$f"; done
 }
 
 qc_doc_anchors() {
@@ -69,4 +85,4 @@ echo ""
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_doc_anchors='\.md$|^scripts/doc_anchors\.py$|^scripts/qc/doc_anchors\.sh$|^(src|include|ui_xml|scripts|mk)/|^Makefile$'
+QC_TRIGGER_qc_doc_anchors='.'
