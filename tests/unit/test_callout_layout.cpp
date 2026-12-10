@@ -999,28 +999,37 @@ TEST_CASE("toolhead group orders by anchor, fan above temp on a shared point",
     CHECK(nozzle->rect.y < fan->rect.y);
 }
 
-TEST_CASE("band units spread over the full height", "[printer_image][callout_layout]") {
+TEST_CASE("band chips sit level with their points, parted where they meet",
+          "[printer_image][callout_layout]") {
+    // Points far apart: each chip is level with its own point, its leader level.
     auto in = bands();
-    in.budget = {{CalloutKind::Nozzle, 60, NormPoint{0.3f, 0.30f}},
-                 {CalloutKind::Bed, 60, NormPoint{0.3f, 0.34f}},
-                 {CalloutKind::Chamber, 60, NormPoint{0.3f, 0.38f}}};
+    in.budget = {{CalloutKind::Nozzle, 60, NormPoint{0.3f, 0.15f}},
+                 {CalloutKind::Bed, 60, NormPoint{0.3f, 0.5f}},
+                 {CalloutKind::Chamber, 60, NormPoint{0.3f, 0.85f}}};
     in.active = in.budget;
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::BothSides);
     REQUIRE(l.chips.size() == 3);
-    int top = in.area_h, bottom = 0;
     for (const auto& c : l.chips) {
-        top = std::min(top, c.rect.y);
-        bottom = std::max(bottom, c.rect.y + c.rect.h);
+        INFO("chip " << int(c.kind));
+        REQUIRE(c.has_line);
+        CHECK(std::abs(centre_y(c) - c.line_y0) <= 1);
+        CHECK(c.line_ym == c.line_y0);
     }
-    CHECK(top == in.gap);
-    CHECK(bottom == in.area_h - in.gap);
-    // Equal gaps between the three.
-    std::vector<int> ys;
-    for (const auto& c : l.chips)
-        ys.push_back(c.rect.y);
-    std::sort(ys.begin(), ys.end());
-    CHECK((ys[1] - ys[0] - in.chip_h) / 2 == (ys[2] - ys[1] - in.chip_h) / 2);
+    // Points close together: the chips stack a gap apart, in their points'
+    // order, around them rather than spread over the band.
+    in.budget = {{CalloutKind::Nozzle, 60, NormPoint{0.3f, 0.30f}},
+                 {CalloutKind::Bed, 60, NormPoint{0.3f, 0.34f}},
+                 {CalloutKind::Chamber, 60, NormPoint{0.3f, 0.38f}}};
+    in.active = in.budget;
+    const auto close = compute_callout_layout(in);
+    REQUIRE(close.chips.size() == 3);
+    const auto *n = find(close, CalloutKind::Nozzle), *b = find(close, CalloutKind::Bed),
+               *c = find(close, CalloutKind::Chamber);
+    REQUIRE((n && b && c));
+    CHECK(b->rect.y == n->rect.y + n->rect.h + in.gap);
+    CHECK(c->rect.y == b->rect.y + b->rect.h + in.gap);
+    check_apart_and_inside(close, in);
     // A band with one unit sits level with its point.
     auto one = bands();
     one.budget = {{CalloutKind::Light, 60, NormPoint{0.811f, 0.5f}}};

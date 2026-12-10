@@ -727,7 +727,8 @@ inline bool band_slots(const CalloutLayoutInput& in, std::vector<BandUnit>& unit
 }
 
 /// The chips of `chips` that `sides` puts in the right (or left) band, placed
-/// against the area edge with leaders running 45 degrees, then level into the chip.
+/// against the area edge level with their points where they can be, with
+/// leaders running 45 degrees, then level into the chip.
 inline bool place_band(const CalloutLayoutInput& in, const CalloutRect& img, bool right,
                        const BandSides& sides, const std::vector<CalloutChipIn>& chips,
                        std::vector<CalloutChipOut>& out) {
@@ -739,6 +740,17 @@ inline bool place_band(const CalloutLayoutInput& in, const CalloutRect& img, boo
     std::vector<int> tops;
     if (!band_slots(in, units, tops))
         return false;
+    // Each unit with a point starts level with it, so its leader runs short and
+    // level; the evenly spread slots place only the units without one. Then
+    // spread_1d parts any that meet, in the same order, so no two leaders cross.
+    std::vector<int> sizes;
+    for (size_t k = 0; k < units.size(); ++k) {
+        const BandUnit& u = units[k];
+        if (u.y)
+            tops[k] = int(*u.y) - chip_h_of(in, u.chips.front()) / 2;
+        sizes.push_back(u.h);
+    }
+    spread_1d(tops, sizes, in.gap, in.area_h - in.gap, in.gap);
     for (size_t k = 0; k < units.size(); ++k) {
         int y = tops[k];
         for (const auto& c : units[k].chips) {
