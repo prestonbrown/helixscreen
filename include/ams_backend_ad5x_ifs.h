@@ -846,7 +846,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // on "Extruder: N" and clears on "Extruder: None" ONLY when physical presence
     // corroborates an empty head — never strands seated filament on a firmware
     // that drops the extruder pointer post-runout (#995) nor clobbers a real
-    // head switch sensor whose lane still reads present (C2). Returns true if
+    // head switch sensor whose lane still reads present. Returns true if
     // head_filament_ changed. Caller MUST hold mutex_.
     bool derive_head_loaded_from_summary_locked(const ZColorSilentResult& result);
     // A COMMANDED unload that reached its terminal state empties the toolhead, so
