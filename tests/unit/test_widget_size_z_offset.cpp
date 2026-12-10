@@ -345,16 +345,19 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK_FALSE(lv_color_eq(value_color(), warning));
 }
 
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "z_offset: a transient instance does not publish over the live tile",
-                 "[widget_size][z_offset]") {
-    PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+TEST_CASE_METHOD(ZOffsetFixture, "z_offset: two copies each draw the rung of their own box",
+                 "[widget_size][z_offset][multi_instance]") {
+    PanelWidgetHarness<ZOffsetWidget> big(test_screen(), "z_offset", state());
+    PanelWidgetHarness<ZOffsetWidget> small(test_screen(), "z_offset:2", state());
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, 55, 54);
 
-    ZOffsetWidget transient("z_offset", state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("z_offset_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("z_offset_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "z_offset_indicator")));
+    CHECK(shown(part(big, "z_offset_steppers")));
+    CHECK_FALSE(shown(part(small, "z_offset_indicator")));
+    CHECK_FALSE(shown(part(small, "z_offset_steppers")));
 }
 
 TEST_CASE_METHOD(ZOffsetFixture, "z_offset: fits_at refuses what Glance cannot draw",
@@ -661,20 +664,27 @@ TEST_CASE_METHOD(ZOffsetFixture,
     CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.050") == 0);
 }
 
-TEST_CASE_METHOD(ZOffsetFixture, "z_offset: a transient instance leaving hands the tile back",
-                 "[widget_size][z_offset][actions]") {
-    PanelWidgetHarness<ZOffsetWidget> live(test_screen(), "z_offset", state());
-    live.resize(1, 1, kFull.w, kFull.h);
-    {
-        PanelWidgetHarness<ZOffsetWidget> transient(test_screen(), "z_offset", state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
+TEST_CASE_METHOD(ZOffsetFixture,
+                 "z_offset: two copies share the step amount and each acts for its own box",
+                 "[widget_size][z_offset][actions][multi_instance]") {
+    PanelWidgetHarness<ZOffsetWidget> full(test_screen(), "z_offset", state());
+    PanelWidgetHarness<ZOffsetWidget> wide(test_screen(), "z_offset:2", state());
+    full.resize(1, 1, kFull.w, kFull.h);
+    wide.resize(1, 1, kWide.w, kWide.h);
+    REQUIRE(subject_text("z_offset_2_step_text") == "0.01");
 
-    // The live tile owns its subjects again and still acts.
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-    set_offset_microns(-100);
-    CHECK(subject_text("z_offset_value_text") == "-0.100");
-    tap(part(live, "z_offset_farther"));
-    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.010") == 0);
+    // The chip on one copy moves the one shared step; the other copy follows it.
+    tap(part(full, "z_offset_step_chip"));
+    drain();
+    CHECK(subject_text("z_offset_step_text") == "0.005");
+    CHECK(subject_text("z_offset_2_step_text") == "0.005");
+
+    // The Wide copy has no steppers: its hidden button sends nothing, the Full copy's does.
+    tap(part(wide, "z_offset_farther"));
+    CHECK(last_sent() == "M117 sentinel");
+    tap(part(full, "z_offset_farther"));
+    drain();
+    CHECK(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.005") == 0);
+    CHECK(subject_text("z_offset_value_text") == "0.005");
+    CHECK(subject_text("z_offset_2_value_text") == "0.005");
 }

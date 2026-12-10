@@ -35,11 +35,6 @@ static const BindGroup kDoubleBindWidgets[] = {
     {"components/motion_leveling_row", "leveling_qgl", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/motion_leveling_row", "leveling_z_tilt", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/move_preset_grid", "move_motors_off", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"nav_buttons_enabled", -1}}, 2, {{0, 1}, {1, 0}}, 2, true},
-    {"components/panel_widget_toolhead", "toolhead_preset_0", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"toolhead_preset_0_state", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
-    {"components/panel_widget_toolhead", "toolhead_preset_1", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"toolhead_preset_1_state", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
-    {"components/panel_widget_toolhead", "toolhead_preset_2", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"toolhead_preset_2_state", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
-    {"components/speed_flow_part", "speed_flow_measured_right", 0, {}, 0, BindKind::Flag, "hidden", {{"speed_flow_rung", 4}, {"speed_flow_show_measured", -1}}, 2, {{0, 5}, {1, 0}}, 2, true},
-    {"components/speed_flow_part", "speed_flow_measured_below", 0, {}, 0, BindKind::Flag, "hidden", {{"speed_flow_rung", 3}, {"speed_flow_show_measured", -1}}, 2, {{0, 4}, {1, 0}}, 2, true},
     {"components/tool_switcher_park_segment", "<view>", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"active_tool", 0}}, 2, {{0, 1}, {1, -1}}, 2, true},
     {"controls_panel", "btn_home_all", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"controls_panel", "btn_home_x", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
@@ -80,6 +75,6 @@ static const BindGroup kDoubleBindWidgets[] = {
 };
 // clang-format on
 
-// Groups in ui_xml/: 56 drivable, 72 that no test can drive (see the header
+// Groups in ui_xml/: 51 drivable, 77 that no test can drive (see the header
 // comment), 128 total. qc_double_binds fails a commit that leaves this file
 // behind ui_xml/.

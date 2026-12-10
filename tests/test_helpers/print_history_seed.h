@@ -30,6 +30,7 @@ class TotalsHistoryAPI : public MoonrakerHistoryAPI {
     explicit TotalsHistoryAPI(helix::IMoonrakerClient& client) : MoonrakerHistoryAPI(client) {}
 
     void get_history_totals(HistoryTotalsCallback on_success, ErrorCallback on_error) override {
+        ++totals_requests;
         if (totals) {
             on_success(*totals);
             return;
@@ -38,6 +39,8 @@ class TotalsHistoryAPI : public MoonrakerHistoryAPI {
     }
 
     std::optional<PrintHistoryTotals> totals;
+    /// Every totals request, answered or not.
+    int totals_requests = 0;
 };
 
 class TotalsMoonrakerAPI : public MoonrakerAPI {

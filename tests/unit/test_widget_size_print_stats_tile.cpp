@@ -423,3 +423,46 @@ TEST_CASE_METHOD(PrintStatsTileFixture,
     CHECK(subject_int("print_stats_strip_text") ==
           static_cast<int>(PrintStatsStripText::HeadingWeek));
 }
+
+TEST_CASE_METHOD(PrintStatsTileFixture,
+                 "print stats tile: two copies each draw the rung of their own box",
+                 "[widget_size][print_stats][multi_instance]") {
+    seed({job(0, 3600)});
+    PanelWidgetHarness<PrintStatsWidget> big(test_screen(), "print_stats");
+    PanelWidgetHarness<PrintStatsWidget> small(test_screen(), "print_stats:2");
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, kStrip.w, kStrip.h);
+
+    CHECK(subject_int("print_stats_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("print_stats_2_rung") == static_cast<int>(SizeRung::Strip));
+    CHECK(shown(big, "ps_bars"));
+    CHECK(shown(big, "ps_day_label_6"));
+    CHECK_FALSE(shown(small, "ps_bars"));
+    // Both copies show the same week.
+    CHECK(subject_text("print_stats_2_hero") == subject_text("print_stats_hero"));
+    CHECK(subject_int("print_stats_2_day_6") == subject_int("print_stats_day_6"));
+}
+
+TEST_CASE_METHOD(PrintStatsTileFixture,
+                 "print stats tile: two copies ask the server for the lifetime totals once",
+                 "[widget_size][print_stats][multi_instance]") {
+    PrintHistoryTotals totals;
+    totals.total_jobs = 128;
+    totals.total_time = 412 * 3600;
+    history_api->totals_api().totals = totals;
+    seed({job(0, 3600)});
+    PanelWidgetHarness<PrintStatsWidget> wide(test_screen(), "print_stats");
+    PanelWidgetHarness<PrintStatsWidget> cell(test_screen(), "print_stats:2");
+    wide.resize(1, 1, kWide.w, kWide.h);
+    cell.resize(1, 1, kCell.w, kCell.h);
+    const int before = history_api->totals_api().totals_requests;
+
+    wide.widget().on_activate();
+    cell.widget().on_activate();
+    settle();
+
+    CHECK(history_api->totals_api().totals_requests - before == 1);
+    // One answer, each copy's line drawn for its own box.
+    CHECK(subject_text("print_stats_support_text") == format_lifetime_line(totals, true));
+    CHECK(subject_text("print_stats_2_support_text") == format_print_count(128));
+}

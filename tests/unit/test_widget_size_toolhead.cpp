@@ -396,33 +396,33 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All does not open Motion, a ti
     CHECK(get_global_motion_panel().is_visible());
 }
 
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead: a transient instance does not publish over the live tile",
-                 "[widget_size][toolhead]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+TEST_CASE_METHOD(ToolheadFixture, "toolhead: two copies each draw the rung of their own box",
+                 "[widget_size][toolhead][multi_instance]") {
+    PanelWidgetHarness<ToolheadWidget> big(test_screen(), "toolhead", state());
+    PanelWidgetHarness<ToolheadWidget> small(test_screen(), "toolhead:2", state());
+    big.resize(1, 1, kFull.w, kFull.h);
+    small.resize(1, 1, 55, 54);
 
-    ToolheadWidget transient("toolhead", state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("toolhead_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("toolhead_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "toolhead_plate")));
+    CHECK(shown(part(big, "toolhead_home_all")));
+    CHECK_FALSE(shown(part(small, "toolhead_plate")));
+    CHECK_FALSE(shown(part(small, "toolhead_home_all")));
 }
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead: a transient instance leaving hands the tile back",
-                 "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> live(test_screen(), "toolhead", state());
-    live.resize(1, 1, kFull.w, kFull.h);
-    {
-        PanelWidgetHarness<ToolheadWidget> transient(test_screen(), "toolhead", state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-        // The displaced tile does not act while the transient owns the subjects.
-        live.widget().home_all();
-        CHECK(last_sent() == "M117 sentinel");
-    }
+TEST_CASE_METHOD(ToolheadFixture, "toolhead: each copy's buttons act for its own box",
+                 "[widget_size][toolhead][actions][multi_instance]") {
+    PanelWidgetHarness<ToolheadWidget> full(test_screen(), "toolhead", state());
+    PanelWidgetHarness<ToolheadWidget> cell(test_screen(), "toolhead:2", state());
+    full.resize(1, 1, kFull.w, kFull.h);
+    cell.resize(1, 1, 114, 113);
+    REQUIRE(subject_int("toolhead_2_show_home") == 0);
 
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-    live.widget().home_all();
+    // The Cell copy draws no Home All: its hidden button sends nothing.
+    tap(part(cell, "toolhead_home_all"));
+    CHECK(last_sent() == "M117 sentinel");
+    tap(part(full, "toolhead_home_all"));
     CHECK(last_sent() == "G28");
 }
 

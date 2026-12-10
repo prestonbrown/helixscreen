@@ -13,7 +13,9 @@ class PrinterState;
 
 /// Home widget for the speed and flow overrides. Measures what each rung would
 /// draw, decides the rung with decide_speed_flow_layout(), and publishes the
-/// verdict and the readings as subjects that panel_widget_speed_flow.xml binds.
+/// verdict and the readings as this copy's subjects, which panel_widget_speed_flow.xml
+/// and its speed_flow_part children bind as `${inst}_<name>`. The overrides themselves
+/// are the printer's: every copy reads and steps the same ones.
 /// A tap opens the Tune overlay; the Full rung adds steppers while printing.
 class SpeedFlowWidget : public PanelWidget {
   public:
@@ -27,6 +29,12 @@ class SpeedFlowWidget : public PanelWidget {
 
     static void clicked_cb(lv_event_t* e);
 
+    /// Whether this copy's Full rung shows the steppers, which is when they and the
+    /// long-press reset act.
+    bool steppers_shown() const {
+        return verdict_.show_steppers;
+    }
+
   private:
     struct LiveState;
     LiveState read_live() const;
@@ -38,6 +46,20 @@ class SpeedFlowWidget : public PanelWidget {
     PrinterState& printer_state_;
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* rung;
+        lv_subject_t* show_measured;
+        lv_subject_t* show_steppers;
+        lv_subject_t* speed_status;
+        lv_subject_t* flow_status;
+        lv_subject_t* speed_text;
+        lv_subject_t* flow_text;
+        lv_subject_t* speed_measured;
+        lv_subject_t* flow_measured;
+    };
+    Subjects subj_;
 
     SpeedFlowVerdict verdict_;
     /// The state the verdict was decided for; a change re-decides, because the

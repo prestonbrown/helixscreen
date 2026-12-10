@@ -120,8 +120,8 @@ TEST_CASE("display_message widget is registered as an opt-in home widget",
     REQUIRE(def != nullptr);
     CHECK(def->factory != nullptr);
     CHECK_FALSE(def->default_enabled);
-    // The verdict subjects and the live-tile owner are module-level: one tile at a time.
-    CHECK_FALSE(def->multi_instance);
+    // Each copy publishes its own verdict.
+    CHECK(def->multi_instance);
     // A half row is a legal status-line height.
     CHECK(def->supports_half_row);
     CHECK(def->min_rowspan == 1);
@@ -224,17 +224,18 @@ TEST_CASE_METHOD(DisplayMessageFixture, "display_message: fits_at refuses a box 
 }
 
 TEST_CASE_METHOD(DisplayMessageFixture,
-                 "display_message: a transient instance does not overwrite the live tile",
-                 "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> live(test_screen(), "display_message");
-    live.resize(2, 1, 234, 54);
-    REQUIRE(subject_int("display_message_widget_multiline") == 0);
-    {
-        // A rebuild's incoming instance takes the tile while it is attached...
-        PanelWidgetHarness<DisplayMessageWidget> incoming(test_screen(), "display_message");
-        incoming.resize(2, 2, 234, 113);
-        CHECK(subject_int("display_message_widget_multiline") == 1);
-    }
-    // ...and the instance it displaced republishes its own verdict when it goes.
+                 "display_message: two copies each draw the verdict of their own box",
+                 "[display_message][widget_size][multi_instance]") {
+    PanelWidgetHarness<DisplayMessageWidget> strip(test_screen(), "display_message");
+    PanelWidgetHarness<DisplayMessageWidget> tall(test_screen(), "display_message:2");
+    set_message("Heating bed to 60C, then probing the mesh");
+    strip.resize(2, 1, 234, 54);
+    tall.resize(2, 2, 234, 113);
+
     CHECK(subject_int("display_message_widget_multiline") == 0);
+    CHECK(subject_int("display_message_2_widget_multiline") == 1);
+    CHECK_FALSE(hidden(strip.child("display_message_line")));
+    CHECK(hidden(strip.child("display_message_wrapped")));
+    CHECK_FALSE(hidden(tall.child("display_message_wrapped")));
+    CHECK(hidden(tall.child("display_message_line")));
 }

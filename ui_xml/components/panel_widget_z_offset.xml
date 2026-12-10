@@ -2,11 +2,14 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <prop name="inst" type="string" default="z_offset"/>
+  </api>
   <!--
-    Live Z-offset home widget. ZOffsetWidget publishes z_offset_rung (SizeRung),
-    z_offset_show_save, z_offset_show_steppers, z_offset_show_tool_label,
-    z_offset_show_tape_range (the tape's range note, Full only), z_offset_status and the
-    value, caption, step and tool texts, and z_offset_step_microns, which zooms the
+    Live Z-offset home widget. ZOffsetWidget publishes ${inst}_rung (SizeRung),
+    ${inst}_show_save, ${inst}_show_steppers, ${inst}_show_tool_label,
+    ${inst}_show_tape_range (the tape's range note, Full only), ${inst}_status and the
+    value, caption, step and tool texts, and ${inst}_step_microns, which zooms the
     indicator's tape; everything below binds off them. A tap
     anywhere that is not a button opens the Tune overlay.
 
@@ -37,39 +40,37 @@
                       style_flex_cross_place="center" style_pad_row="#space_xxs">
           <pass_through name="z_offset_valuerow"
                         width="content" height="content" style_pad_row="0" style_pad_column="#space_xs">
-            <bind_style_if name="zo_stacked" cond="z_offset_rung eq 0 or z_offset_rung eq 2"/>
-            <bind_style_if name="zo_inline" cond="z_offset_rung eq 1 or z_offset_rung gt 2"/>
+            <bind_style_if name="zo_stacked" cond="${inst}_rung eq 0 or ${inst}_rung eq 2"/>
+            <bind_style_if name="zo_inline" cond="${inst}_rung eq 1 or ${inst}_rung gt 2"/>
             <icon name="z_offset_icon"
                   src="axis_z_arrow" size="xs" variant="muted" clickable="false" event_bubble="true"/>
-            <text_body name="z_offset_value" bind_text="z_offset_value_text" clickable="false" event_bubble="true">
-              <bind_style_if_lt name="zo_font_xs" subject="z_offset_rung" ref_value="3"/>
-              <bind_style_if_ge name="zo_font_heading" subject="z_offset_rung" ref_value="5"/>
-              <bind_style_if_eq name="zo_warn" subject="z_offset_status" ref_value="1"/>
+            <text_body name="z_offset_value" bind_text="${inst}_value_text" clickable="false" event_bubble="true">
+              <bind_style_if_lt name="zo_font_xs" subject="${inst}_rung" ref_value="3"/>
+              <bind_style_if_ge name="zo_font_heading" subject="${inst}_rung" ref_value="5"/>
+              <bind_style_if_eq name="zo_warn" subject="${inst}_status" ref_value="1"/>
             </text_body>
           </pass_through>
           <text_tiny name="z_offset_unit" text="mm" style_text_color="#text_muted" clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="z_offset_rung" flag="hidden" ref_value="2"/>
+            <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="2"/>
           </text_tiny>
           <text_tiny name="z_offset_caption"
-                     bind_text="z_offset_caption_text" style_text_color="#text_muted" clickable="false"
+                     bind_text="${inst}_caption_text" style_text_color="#text_muted" clickable="false"
                      event_bubble="true">
-            <bind_flag_if_lt subject="z_offset_rung" flag="hidden" ref_value="3"/>
+            <bind_flag_if_lt subject="${inst}_rung" flag="hidden" ref_value="3"/>
           </text_tiny>
           <text_small name="z_offset_tool"
-                      bind_text="z_offset_tool_text" style_text_color="#text_muted" clickable="false"
-                      event_bubble="true">
-            <bind_flag_if_eq subject="z_offset_show_tool_label" flag="hidden" ref_value="0"/>
+                      bind_text="${inst}_tool_text" style_text_color="#text_muted" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_show_tool_label" flag="hidden" ref_value="0"/>
           </text_small>
         </pass_through>
         <z_offset_indicator name="z_offset_indicator"
-                            height="100%" flex_grow="1" mode="tape" bed="none" bind_step_microns="z_offset_step_microns"
-                            bind_range_shown="z_offset_show_tape_range">
-          <bind_flag_if_lt subject="z_offset_rung" flag="hidden" ref_value="4"/>
+                            height="100%" flex_grow="1" mode="tape" bed="none" bind_step_microns="${inst}_step_microns"
+                            bind_range_shown="${inst}_show_tape_range">
+          <bind_flag_if_lt subject="${inst}_rung" flag="hidden" ref_value="4"/>
         </z_offset_indicator>
         <ui_button name="z_offset_save_wide"
                    width="#button_height_sm" height="#button_height_sm" variant="success" icon="check" hidden="true">
-          <bind_flag_if cond="z_offset_save_available eq 0 or z_offset_show_save eq 0 or z_offset_rung eq 5"
-                        flag="hidden"/>
+          <bind_flag_if cond="z_offset_save_available eq 0 or ${inst}_show_save eq 0 or ${inst}_rung eq 5" flag="hidden"/>
           <bind_state_if_eq subject="z_offset_save_motion_blocked" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="z_offset_save_cb"/>
         </ui_button>
@@ -77,11 +78,11 @@
       <pass_through name="z_offset_steppers"
                     width="100%" height="content" flex_flow="row" style_flex_main_place="space_between"
                     style_flex_cross_place="center" style_pad_column="#space_xs">
-        <bind_flag_if_eq subject="z_offset_show_steppers" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_show_steppers" flag="hidden" ref_value="0"/>
         <ui_button name="z_offset_closer" width="#button_height_sm" height="#button_height_sm" icon="arrow_down">
           <event_cb trigger="clicked" callback="z_offset_step_cb" user_data="-1"/>
         </ui_button>
-        <ui_button name="z_offset_step_chip" width="content" height="#button_height_sm" bind_text="z_offset_step_text">
+        <ui_button name="z_offset_step_chip" width="content" height="#button_height_sm" bind_text="${inst}_step_text">
           <event_cb trigger="clicked" callback="z_offset_chip_cb"/>
         </ui_button>
         <ui_button name="z_offset_farther" width="#button_height_sm" height="#button_height_sm" icon="arrow_up">
@@ -90,7 +91,7 @@
       </pass_through>
       <ui_button name="z_offset_save_full"
                  width="100%" height="#button_height_sm" variant="success" icon="check" text="Save" hidden="true">
-        <bind_flag_if cond="z_offset_save_available eq 0 or z_offset_show_save eq 0 or z_offset_rung ne 5" flag="hidden"/>
+        <bind_flag_if cond="z_offset_save_available eq 0 or ${inst}_show_save eq 0 or ${inst}_rung ne 5" flag="hidden"/>
         <bind_state_if_eq subject="z_offset_save_motion_blocked" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="z_offset_save_cb"/>
       </ui_button>
