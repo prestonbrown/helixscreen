@@ -16,7 +16,7 @@
 # file counts as changed under its old path. At commit a doc that is only
 # cited-into is judged on its citations into the staged files (--only-files),
 # which keeps the hook under a second; a full run checks it whole. Choosing the
-# docs costs about 0.1 s; one doc checks whole in about 0.2 to 0.6 s. The whole tree takes about a minute, so
+# docs costs about 0.1 s; one doc checks whole in about 0.2 to 0.6 s. The whole tree takes about ten seconds, so
 # the whole-tree sweep is `make check-doc-anchors`, which CI also runs on every
 # push and pull request. QC_DOC_ANCHORS_PATHS (space-separated) overrides the
 # selection; QC_DOC_ANCHORS_STRICT=0 reports without failing.

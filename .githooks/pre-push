@@ -50,7 +50,7 @@
 # job is the ESP32 check.
 #
 # Doc anchors are not checked here: the commit hook already checks the docs a
-# change touches or cites, and CI sweeps the whole tree (about a minute).
+# change touches or cites, and CI sweeps the whole tree (about ten seconds).
 #
 # A push that only updates work branches runs no quality sweep. Each commit's hook
 # judged its staged files, and make land-gate and CI run every gate before anything
