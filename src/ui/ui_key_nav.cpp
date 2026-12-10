@@ -9,6 +9,7 @@
 #include "ui_tap_target.h"
 
 #include "core/update_queue.h"
+#include "lvgl/src/indev/lv_indev_private.h" // long_press_time, long_press_repeat_time: no public getter
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -653,14 +654,26 @@ void KeyNavigator::read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     const bool press_edge = pressed && !it->down;
     it->down = pressed;
 
+    // on_key() may push an overlay or delete widgets, but never the indev or this entry.
+    const size_t index = static_cast<size_t>(it - nav.wrapped_.begin());
     if (press_edge) {
         const bool woke = nav.wake_hook_ && nav.wake_hook_();
-        // on_key() may push an overlay or delete widgets, but never the indev or this entry.
-        const size_t index = static_cast<size_t>(it - nav.wrapped_.begin());
         const bool handled = woke || nav.on_key(indev, data->key);
-        nav.wrapped_[index].swallowing = handled;
-        it = nav.wrapped_.begin() + static_cast<std::ptrdiff_t>(index);
+        Wrapped& w = nav.wrapped_[index];
+        w.swallowing = handled;
+        w.repeats = handled && !woke && is_arrow(data->key);
+        w.key = data->key;
+        w.pressed_at = w.repeated_at = lv_tick_get();
+    } else if (pressed && it->swallowing && it->repeats) {
+        // A held arrow repeats on the indev's long-press timings, as LVGL repeats a key it
+        // sees held. A device that sends its own repeats as fresh presses never gets here.
+        if (lv_tick_elaps(it->pressed_at) >= indev->long_press_time &&
+            lv_tick_elaps(it->repeated_at) >= indev->long_press_repeat_time) {
+            it->repeated_at = lv_tick_get();
+            nav.on_key(indev, it->key);
+        }
     }
+    it = nav.wrapped_.begin() + static_cast<std::ptrdiff_t>(index);
     if (it->swallowing) {
         // LVGL sees the key as never pressed. The release clears the latch.
         data->state = LV_INDEV_STATE_RELEASED;

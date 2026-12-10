@@ -91,6 +91,10 @@ class KeyNavigator {
         lv_indev_read_cb_t original;
         bool down = false;       ///< the device reports a key held
         bool swallowing = false; ///< the held key was consumed here; hide it until release
+        bool repeats = false;    ///< the held key is an arrow handled here, so holding repeats it
+        uint32_t key = 0;
+        uint32_t pressed_at = 0;  ///< lv_tick of the press
+        uint32_t repeated_at = 0; ///< lv_tick of the last repeat
     };
 
     void forget(lv_indev_t* indev);
