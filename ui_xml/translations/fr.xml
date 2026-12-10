@@ -499,6 +499,7 @@
   <translation tag="Archive Spool?" fr="Archiver la bobine ?"/>
   <translation tag="Arctic White" fr="Blanc arctique"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." fr="Êtes-vous sûr de vouloir annuler cette impression ? Toute la progression sera perdue."/>
+  <translation tag="Are you sure? This will power off or restart the printer." fr="Êtes-vous sûr ? Cela va éteindre ou redémarrer l&apos;imprimante."/>
   <translation tag="Are you sure? This will power off or restart this device." fr="Êtes-vous sûr ? Cela va éteindre ou redémarrer cet appareil."/>
   <translation tag="Arrows" fr="Flèches"/>
   <translation tag="Arrows + Home" fr="Flèches + Origine"/>
@@ -3465,7 +3466,6 @@
   <translation tag="Not added" fr="Non ajouté"/>
   <translation tag="Not available here. Update from a terminal." fr="Indisponible ici. Mettez à jour depuis un terminal."/>
   <translation tag="Not available now" fr="Indisponible pour le moment"/>
-  <translation tag="Not available on Android" fr="Non disponible sur Android"/>
   <translation tag="Not calibrated" fr="Non calibré"/>
   <translation tag="Not checked yet" fr="Pas encore vérifié"/>
   <translation tag="Not compared yet" fr="Pas encore comparé"/>

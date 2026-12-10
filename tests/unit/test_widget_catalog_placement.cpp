@@ -60,8 +60,7 @@ namespace {
 // Widget IDs used below, all single-instance and un-gated (no
 // hardware_gate_subject in panel_widget_registry.cpp) — a gated row is dimmed
 // and unclickable for an unrelated reason, which would mask what these tests
-// assert. ("lock" took this role after "shutdown" grew the
-// platform_host_power_supported gate.)
+// assert.
 constexpr const char* kPlacedId = "lock";            // enabled, has a cell
 constexpr const char* kLimboId = "macros";           // enabled, no cell
 constexpr const char* kDisabledId = "gcode_console"; // not enabled

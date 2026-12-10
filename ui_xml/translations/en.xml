@@ -493,6 +493,7 @@
   <translation tag="Archive Spool?" en="Archive Spool?"/>
   <translation tag="Arctic White" en="Arctic White"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." en="Are you sure you want to cancel this print? All progress will be lost."/>
+  <translation tag="Are you sure? This will power off or restart the printer." en="Are you sure? This will power off or restart the printer."/>
   <translation tag="Are you sure? This will power off or restart this device." en="Are you sure? This will power off or restart this device."/>
   <translation tag="Arrows" en="Arrows"/>
   <translation tag="Arrows + Home" en="Arrows + Home"/>
@@ -3459,7 +3460,6 @@
   <translation tag="Not added" en="Not added"/>
   <translation tag="Not available here. Update from a terminal." en="Not available here. Update from a terminal."/>
   <translation tag="Not available now" en="Not available now"/>
-  <translation tag="Not available on Android" en="Not available on Android"/>
   <translation tag="Not calibrated" en="Not calibrated"/>
   <translation tag="Not checked yet" en="Not checked yet"/>
   <translation tag="Not compared yet" en="Not compared yet"/>

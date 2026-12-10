@@ -530,6 +530,7 @@ translations:
   Archive Spool?: Archiviare bobina?
   Arctic White: 'Bianco artico'
   Are you sure you want to cancel this print? All progress will be lost.: Sei sicuro di voler annullare questa stampa? Tutto il progresso verrà perso.
+  Are you sure? This will power off or restart the printer.: Sei sicuro? Questo spegnerà o riavvierà la stampante.
   Are you sure? This will power off or restart this device.: Sei sicuro? Questo spegnerà o riavvierà questo dispositivo.
   Arrows + Home: 'Frecce + Home'
   Arrows: 'Frecce'
@@ -3593,7 +3594,6 @@ translations:
   Not added: Non aggiunto
   Not available here. Update from a terminal.: Non disponibile qui. Aggiorna da un terminale.
   Not available now: Non disponibile ora
-  Not available on Android: Non disponibile su Android
   Not calibrated: Non calibrato
   Not checked yet: 'Non ancora controllato'
   Not compared yet: Non ancora confrontato

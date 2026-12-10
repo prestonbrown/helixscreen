@@ -534,6 +534,7 @@ translations:
   Archive Spool?: Archive Spool?
   Arctic White: Arctic White
   Are you sure you want to cancel this print? All progress will be lost.: Are you sure you want to cancel this print? All progress will be lost.
+  Are you sure? This will power off or restart the printer.: Are you sure? This will power off or restart the printer.
   Are you sure? This will power off or restart this device.: Are you sure? This will power off or restart this device.
   Arrows + Home: Arrows + Home
   Arrows: Arrows
@@ -3569,7 +3570,6 @@ translations:
   Not added: Not added
   Not available here. Update from a terminal.: Not available here. Update from a terminal.
   Not available now: Not available now
-  Not available on Android: Not available on Android
   Not calibrated: Not calibrated
   Not checked yet: Not checked yet
   Not compared yet: Not compared yet

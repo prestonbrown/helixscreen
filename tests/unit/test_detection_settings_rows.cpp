@@ -282,3 +282,24 @@ TEST_CASE_METHOD(DetectionRowsFixture, "Safety rows write the motors-off and pow
     safety.set_power_require_confirmation(saved_power);
     safety.set_power_target(saved_target);
 }
+
+TEST_CASE_METHOD(DetectionRowsFixture,
+                 "The power target row hides on a screen that cannot power itself",
+                 "[settings][safety][binding][android]") {
+    lv_subject_t* screen_power = lv_xml_get_subject(nullptr, "platform_screen_power_supported");
+    REQUIRE(screen_power != nullptr);
+    const int seeded = lv_subject_get_int(screen_power);
+    build();
+    lv_obj_t* target = lv_obj_find_by_name(root_, "container_power_target_screen");
+    REQUIRE(target != nullptr);
+
+    lv_subject_set_int(screen_power, 1);
+    process_lvgl(10);
+    CHECK_FALSE(lv_obj_is_hidden(target));
+
+    lv_subject_set_int(screen_power, 0);
+    process_lvgl(10);
+    CHECK(lv_obj_is_hidden(target));
+
+    lv_subject_set_int(screen_power, seeded);
+}

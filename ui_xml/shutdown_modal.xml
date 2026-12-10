@@ -8,6 +8,7 @@
          4 = printer shutdown,      5 = printer reboot,
          6 = both shutting down,    7 = both rebooting
        shutdown_status_unknown: 1 while the printer's job state is not known.
+       shutdown_single_target: what the single-scope text names, 0 = this device, 1 = the printer.
        Both owned by the ShutdownModal C++ class, registered into component scope. -->
   <view name="shutdown_modal"
         extends="dialog_frame" title="Shutdown / Reboot" icon="power" icon_variant="warning" hide_close="false"
@@ -19,9 +20,16 @@
               height="content" style_min_height="80" style_pad_left="#space_lg" style_pad_right="#space_lg"
               style_pad_top="0" style_pad_bottom="#space_lg">
         <bind_flag_if_not_eq subject="shutdown_view_state" flag="hidden" ref_value="0"/>
-        <text_body width="100%"
-                   text="Are you sure? This will power off or restart this device." style_text_align="left"
-                   long_mode="wrap"/>
+        <text_body name="confirm_this_device"
+                   width="100%" text="Are you sure? This will power off or restart this device." style_text_align="left"
+                   long_mode="wrap">
+          <bind_flag_if_not_eq subject="shutdown_single_target" flag="hidden" ref_value="0"/>
+        </text_body>
+        <text_body name="confirm_printer"
+                   width="100%" text="Are you sure? This will power off or restart the printer." style_text_align="left"
+                   long_mode="wrap" hidden="true">
+          <bind_flag_if_not_eq subject="shutdown_single_target" flag="hidden" ref_value="1"/>
+        </text_body>
       </lv_obj>
 
       <!-- Confirm message — dual scope -->
@@ -105,9 +113,9 @@
     </dialog_frame-body>
 
     <dialog_frame-footer>
-      <!-- Single-scope buttons: Reboot + Shutdown (single row; same host, both go via Moonraker) -->
-      <lv_obj width="100%"
-              height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
+      <!-- Single-scope buttons: Reboot + Shutdown (single row: same host, or printer only) -->
+      <lv_obj name="single_buttons"
+              width="100%" height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
               style_pad_bottom="#space_lg">
         <bind_flag_if_not_eq subject="shutdown_view_state" flag="hidden" ref_value="0"/>
         <modal_button_row secondary_icon="restart"
@@ -121,8 +129,8 @@
          scope passed to set_dual_callbacks (plan_shutdown_dialog picks Screen);
          selected="2" here only matches it at parse time. The dropdown widens the
          scope to the printer when the user means it. -->
-      <lv_obj width="100%"
-              height="content" flex_flow="row" style_pad_gap="#space_sm" style_pad_left="#space_lg"
+      <lv_obj name="dual_buttons"
+              width="100%" height="content" flex_flow="row" style_pad_gap="#space_sm" style_pad_left="#space_lg"
               style_pad_right="#space_lg" style_pad_top="0" style_pad_bottom="#space_lg">
         <bind_flag_if_not_eq subject="shutdown_view_state" flag="hidden" ref_value="1"/>
 
