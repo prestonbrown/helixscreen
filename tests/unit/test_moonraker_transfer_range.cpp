@@ -44,6 +44,7 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 // Not every platform has MSG_NOSIGNAL; the loopback responder needs it so a
 // client hangup fails send() instead of killing the test process with SIGPIPE.
@@ -275,10 +276,16 @@ struct TransferHarness {
 /// Answers one connection with @p raw, a whole HTTP response as bytes, then
 /// closes it, or with hold_open keeps it open and silent until destroyed.
 /// With every_connection it answers each connection the same way until destroyed.
+/// Given a list of replies, it answers the Nth connection with the Nth, then the last.
 class ScriptedResponder {
   public:
     ScriptedResponder(std::string raw, bool hold_open, bool every_connection = false)
-        : raw_(std::move(raw)), hold_(hold_open), repeat_(every_connection) {
+        : ScriptedResponder(std::vector<std::string>{std::move(raw)}, hold_open, every_connection) {
+    }
+    explicit ScriptedResponder(std::vector<std::string> replies)
+        : ScriptedResponder(std::move(replies), false, true) {}
+    ScriptedResponder(std::vector<std::string> replies, bool hold_open, bool every_connection)
+        : replies_(std::move(replies)), hold_(hold_open), repeat_(every_connection) {
         listen_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
         REQUIRE(listen_fd_ >= 0);
         sockaddr_in addr{};
@@ -323,7 +330,8 @@ class ScriptedResponder {
             }
             request.append(buf, static_cast<size_t>(n));
         }
-        ::send(conn, raw_.data(), raw_.size(), MSG_NOSIGNAL);
+        const std::string& raw = replies_[std::min(served_++, replies_.size() - 1)];
+        ::send(conn, raw.data(), raw.size(), MSG_NOSIGNAL);
         if (hold_) {
             conn_ = conn;
             // Silent until the destructor shuts the socket down.
@@ -334,7 +342,8 @@ class ScriptedResponder {
         return true;
     }
 
-    std::string raw_;
+    std::vector<std::string> replies_;
+    size_t served_ = 0;
     bool hold_;
     bool repeat_;
     int listen_fd_ = -1;
@@ -651,6 +660,33 @@ TEST_CASE("a whole-file download with no length ends where the server hangs up",
         await([&](auto ok, auto err) { harness.api->download_file("gcodes", "a.gcode", ok, err); });
     REQUIRE(out.ok);
     CHECK(out.body == body);
+}
+
+TEST_CASE("a ranged read whose first response drops returns only the retried one's bytes",
+          "[api][transfer][range][slow]") {
+    const std::string payload = make_payload(kPayloadSize);
+    const uint64_t offset = 1000;
+    const size_t len = 3000;
+    std::string full;
+    SECTION("a 206") {
+        full = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 1000-3999/" +
+               std::to_string(kPayloadSize) + "\r\nContent-Length: 3000\r\n\r\n" +
+               payload.substr(offset, len);
+    }
+    SECTION("a 200 that ignores the Range") {
+        full = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(kPayloadSize) + "\r\n\r\n" +
+               payload;
+    }
+    // The first reply stops part-way into the bytes the read keeps.
+    const size_t head_end = full.find("\r\n\r\n") + 4;
+    const size_t cut = full.substr(head_end).size() == len ? 1200 : offset + 1200;
+    ScriptedResponder server(std::vector<std::string>{full.substr(0, head_end + cut), full});
+    TransferHarness harness(server.base_url());
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_range("gcodes", "a.gcode.3mf", offset, len, ok, err);
+    });
+    REQUIRE(out.ok);
+    CHECK(out.body == payload.substr(offset, len));
 }
 
 TEST_CASE("a ranged 206 cut short of its Content-Length fails", "[api][transfer][range][slow]") {
