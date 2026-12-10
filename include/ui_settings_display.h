@@ -60,8 +60,8 @@ class DisplaySettingsOverlay : public OverlayBase {
     lv_subject_t brightness_value_subject_{};
     char brightness_value_buf_[8]; // e.g., "100%"
 
-    /// Stable registry name ("off", "maze", ...) at each screensaver dropdown index.
-    std::vector<const char*> screensaver_choices_;
+    /// The saver at each screensaver dropdown index, and whether it is listed as too slow.
+    std::vector<helix::ui::ScreensaverChoice> screensaver_choices_;
 };
 
 inline DisplaySettingsOverlay& get_display_settings_overlay() {

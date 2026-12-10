@@ -5097,6 +5097,8 @@ translations:
   '{} lines in helixscreen.env were ignored': 'Zignorowane linie w helixscreen.env: {}'
   '{} kept crashing the panel; switched back to {}': '{} wielokrotnie wywoływał awarię panelu; przywrócono {}'
   '{} is tighter': '{} jest ciaśniejszy'
+  '{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry.': '{} działa za wolno na tej drukarce, więc ekran pozostaje czarny. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie.'
+  '{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry.': '{} działa za wolno na tej drukarce, więc zamiast niego wyświetlany jest {}. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie.'
   '{} isn''t loaded. The print will pause when it needs it.': '{} nie jest załadowany. Wydruk zatrzyma się, gdy będzie potrzebny.'
   '{} kept crashing the panel; pick a printer to connect': '{} wielokrotnie wywoływał awarię panelu; wybierz drukarkę do połączenia'
   '{} linked to Spoolman spool #{} from its tag': '{} powiązano ze szpulą Spoolman #{} z tagu'

@@ -4859,6 +4859,8 @@
   <translation tag="{} is not set up on this printer" pl="{} nie jest skonfigurowany na tej drukarce"/>
   <translation tag="{} is still printing. The print keeps running after you switch." pl="{} nadal drukuje. Wydruk trwa dalej po przełączeniu."/>
   <translation tag="{} is tighter" pl="{} jest ciaśniejszy"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc ekran pozostaje czarny. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc zamiast niego wyświetlany jest {}. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." pl="{} nie jest załadowany. Wydruk zatrzyma się, gdy będzie potrzebny."/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" pl="{} wielokrotnie wywoływał awarię panelu; wybierz drukarkę do połączenia"/>
   <translation tag="{} kept crashing the panel; switched back to {}" pl="{} wielokrotnie wywoływał awarię panelu; przywrócono {}"/>

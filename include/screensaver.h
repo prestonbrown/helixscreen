@@ -165,20 +165,25 @@ class ScreensaverManager {
      */
     bool too_heavy_here(ScreensaverType type);
 
-    /// The settings dropdown's options on this board with `configured` stored
-    /// (helix::ui::screensaver_choices).
-    std::vector<ScreensaverType> choices(ScreensaverType configured);
+    /// What the settings dropdown lists and selects on this board with `configured` stored
+    /// (helix::ui::screensaver_dropdown).
+    static helix::ui::ScreensaverDropdown settings_dropdown(ScreensaverType configured);
 
-    /// What the settings dropdown lists and selects with `configured` stored.
-    struct SettingsDropdown {
-        std::vector<ScreensaverType> choices;
-        /// The saver that runs, which the dropdown selects.
-        ScreensaverType runs = ScreensaverType::OFF;
-        /// Only on a board where every saver is too heavy: `runs` is the stored saver, listed
-        /// so that choosing Off is a change.
-        bool runs_too_heavy = false;
-    };
-    static SettingsDropdown settings_dropdown(ScreensaverType configured);
+    /**
+     * @brief Lets the gate judge `type` again on this board and app version
+     *
+     * Clears its too-heavy mark, keeping its lowest level, so its next run starts there and
+     * the gate measures it again. False when it carried no mark here.
+     */
+    bool retry_too_heavy(ScreensaverType type);
+
+    /**
+     * @brief Tells the user about a saver the gate marked too heavy, once
+     *
+     * Call when the screen wakes: a notice names the saver and what shows in its place. Each
+     * mark is announced by one call at most; a later retry_too_heavy() of it cancels the notice.
+     */
+    void announce_too_heavy();
 
     /** @brief Stop whatever screensaver or black screen is active; `how` is what usage() records */
     void stop(helix::SaverRunEnd how = helix::SaverRunEnd::OTHER);
@@ -233,6 +238,11 @@ class ScreensaverManager {
 
     /// Reads the core count, app version and board fingerprint the level store is keyed by.
     void refresh_identity();
+
+    /// Whether `type` runs, is marked too heavy, or is not built, against the identity
+    /// refresh_identity() last read. OFF, an unknown value and a saver HELIX_SCREENSAVER_LEVEL
+    /// forces run.
+    helix::ui::SaverFit fit_for_identity(ScreensaverType type) const;
 
     /// too_heavy_here() against the identity refresh_identity() last read.
     bool too_heavy_for_identity(ScreensaverType type) const;
@@ -290,6 +300,13 @@ class ScreensaverManager {
     /// Draws a Random run's saver; last_random_ is the one it drew before.
     std::minstd_rand random_;
     ScreensaverType last_random_ = ScreensaverType::OFF;
+    /// A saver the gate marked too heavy and the saver that shows in its place (the same type
+    /// for the black screen), until announce_too_heavy() tells the user.
+    struct TooHeavyNotice {
+        ScreensaverType gated = ScreensaverType::OFF;
+        ScreensaverType shown = ScreensaverType::OFF;
+    };
+    std::optional<TooHeavyNotice> too_heavy_notice_;
     bool holds_screen_ = false;
     bool holds_refresh_period_ = false;
 

@@ -4790,6 +4790,8 @@
   <translation tag="{} is not set up on this printer" ja="{} はこのプリンターで設定されていません"/>
   <translation tag="{} is still printing. The print keeps running after you switch." ja="{}は印刷中です。切り替えても印刷は続行されます。"/>
   <translation tag="{} is tighter" ja="{}の方が張っている"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、画面を暗くしています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。"/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、代わりに{}を表示しています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。"/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." ja="{}はロードされていません。必要になった時点で印刷が一時停止します。"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" ja="{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください"/>
   <translation tag="{} kept crashing the panel; switched back to {}" ja="{} で画面のクラッシュが繰り返されたため、{} に戻しました"/>
