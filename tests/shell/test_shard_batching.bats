@@ -95,7 +95,8 @@ sweep() {
 # A fake binary with six cases, each in a file of its own. Listed with an
 # --input-file it lists the names the file's lines quote (LOSE_CASE is never
 # listed); run with one it logs "<shard file> <line>" for each to RAN_LOG and
-# reports their count, one fewer from SHORT_SHARD's file.
+# reports their count, one fewer from SHORT_SHARD's file. CRASH_SHARD's file
+# dies by SIGSEGV before its totals, or after them with CRASH_AFTER_TOTALS=1.
 plan_fake() {
     FAKE_BIN="$BATS_TEST_TMPDIR/fake-plan-tests"
     export RAN_LOG="$BATS_TEST_TMPDIR/ran.log"
@@ -129,7 +130,12 @@ fi
 sed "s|^|${input##*/} |" "$input" >> "$RAN_LOG"
 k=$(wc -l < "$input" | tr -d ' ')
 case "$input" in */"${SHORT_SHARD:-x}".txt) k=$((k - 1)) ;; esac
+crash=0
+case "$input" in */"${CRASH_SHARD:-x}".txt) crash=1 ;; esac
+[ "$crash" = 1 ] && [ -z "${CRASH_AFTER_TOTALS:-}" ] && kill -SEGV $$
 echo "All tests passed (1 assertion in $k test cases)"
+[ "$crash" = 1 ] && kill -SEGV $$
+exit 0
 EOF
     chmod +x "$FAKE_BIN"
     WEIGHTS="$BATS_TEST_TMPDIR/weights.tsv"
@@ -169,7 +175,23 @@ planned_sweep() {
     plan_fake
     JOBPOOL=0 SHORT_SHARD=1 run planned_sweep 2
     [ "$status" -ne 0 ]
-    contains "the shard plan holds 6 case(s), but the shards ran 5" "$output"
+    contains "Shard 1 ran 2 of the 3 case(s) its plan holds" "$output"
+    lacks "Shard 0 ran" "$output"
+}
+
+# A shard that dies between cases prints no totals: the cases still queued in
+# it never ran, so the sweep fails even where a crash alone only warns.
+@test "a planned shard that dies before its totals fails the sweep; one that dies after them warns" {
+    plan_fake
+    JOBPOOL=0 CRASH_SHARD=1 run planned_sweep 2 SHARD_CRASH_FAILS=0
+    [ "$status" -ne 0 ]
+    contains "Shard 1 crashed after its assertions passed (signal 11)" "$output"
+    contains "Shard 1 ran 0 of the 3 case(s) its plan holds" "$output"
+    contains "One or more test shards failed" "$output"
+    JOBPOOL=0 CRASH_SHARD=1 CRASH_AFTER_TOTALS=1 run planned_sweep 2 SHARD_CRASH_FAILS=0
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "Shard 1 crashed after its assertions passed (signal 11)" "$output"
+    lacks "of the 3 case(s) its plan holds" "$output"
 }
 
 @test "a sweep with order flags, or SHARD_PLAN=0, splits by position" {

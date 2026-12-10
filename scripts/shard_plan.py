@@ -9,10 +9,12 @@ shard at twice the average and the sweep's wall time is that shard's.
 
   plan     lists the selection (`BIN SPEC... --list-tests`) and every case,
            writes OUT/<i>.txt for each shard, an --input-file run with -#
-           (`BIN -# --input-file OUT/<i>.txt`), and OUT/summary (the case
-           count, then a line saying the split). Before it returns it lists
-           each shard through the binary and fails unless the shards hold
-           every selected case exactly once and nothing else. Same binary,
+           (`BIN -# --input-file OUT/<i>.txt`), OUT/<i>.count (the cases
+           that shard lists, which the sweep checks its run against), and
+           OUT/summary (the case count, then a line saying the split).
+           Before it returns it lists each shard through the binary and
+           fails unless the shards hold every selected case exactly once
+           and nothing else. Same binary,
            weights and shard count give the same files, so a shard rerun runs
            the same cases.
   weights  reads Catch2 XML result files (`-r xml::out=FILE`) from one or more
@@ -297,6 +299,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if problems:
         print(f"shard_plan: the plan in {out} does not run the selection once: " + "; ".join(problems), file=sys.stderr)
         return 1
+    for s, names in enumerate(per_shard):
+        (out / f"{s}.count").write_text(f"{len(names)}\n", encoding="utf-8")
     est = [sum(u.cost for u in shard) for shard in shards]
     known = sum(1 for n, _ in wanted if n in weights)
     line = (f"shard plan: {len(wanted)} cases in {args.shards} shards, {known} by measured time; "

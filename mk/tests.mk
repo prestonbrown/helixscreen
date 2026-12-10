@@ -139,7 +139,7 @@ define run_tests_parallel
 	mkdir -p "$(SHARD_ARTIFACT_ROOT)"; \
 	shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/helix-shards-XXXXXX"); \
 	export shard_dir; \
-	shard_plan=""; plan_cases=""; shard_layout=$(or $(2),$(NPROCS)); \
+	shard_plan=""; shard_layout=$(or $(2),$(NPROCS)); \
 	if [ "$(SHARD_PLAN)" = 1 ] && [ -z "$(strip $(3))" ]; then \
 		if [ ! -f scripts/shard_plan.py ] || [ ! -f "$(SHARD_WEIGHTS)" ]; then \
 			echo "$(YELLOW)⚠ shards split by position: scripts/shard_plan.py or $(SHARD_WEIGHTS) is not in this tree$(RESET)"; \
@@ -147,7 +147,7 @@ define run_tests_parallel
 			python3 scripts/shard_plan.py plan --bin "$${helix_run_bin:-$(TEST_BIN)}" --weights "$(SHARD_WEIGHTS)" \
 				--shards $(or $(2),$(NPROCS)) --out "$$shard_dir/plan" -- $(1) || { \
 				echo "$(RED)$(BOLD)✗ the shard plan failed (SHARD_PLAN=0 splits by position)$(RESET)"; exit 1; }; \
-			shard_plan="$$shard_dir/plan"; plan_cases=$$(head -n 1 "$$shard_plan/summary"); shard_layout="plan:$$shard_plan"; \
+			shard_plan="$$shard_dir/plan"; shard_layout="plan:$$shard_plan"; \
 		fi; \
 	fi; \
 	export shard_plan; \
@@ -220,11 +220,17 @@ define run_tests_parallel
 			echo "$(YELLOW)⚠ Environment leak gate not run: scripts/check_env_leaks.py is not in this tree$(RESET)"; \
 		fi; \
 	fi; \
-	ran_cases=$$(cat "$$shard_dir"/*.log 2>/dev/null | grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" | \
-		grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
-	if [ -n "$$shard_plan" ] && [ -z "$$suspect" ] && [ "$$ran_cases" != "$$plan_cases" ]; then \
-		echo "$(RED)$(BOLD)✗ the shard plan holds $$plan_cases case(s), but the shards ran $$ran_cases (plan and logs: $$shard_dir)$(RESET)"; \
-		exit 1; \
+	if [ -n "$$shard_plan" ]; then \
+		for i in $$(seq 0 $$(($(or $(2),$(NPROCS))-1))); do \
+			ran=$$(grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" "$$shard_dir/$$i.log" 2>/dev/null | \
+				grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
+			planned=$$(cat "$$shard_plan/$$i.count" 2>/dev/null); \
+			if [ "$$ran" != "$$planned" ]; then \
+				echo "$(RED)$(BOLD)✗ Shard $$i ran $$ran of the $${planned:-?} case(s) its plan holds (plan and logs: $$shard_dir)$(RESET)"; \
+				failed=1; \
+				case " $$suspect " in *" $$i "*) ;; *) suspect="$$suspect $$i" ;; esac; \
+			fi; \
+		done; \
 	fi; \
 	if [ -n "$$suspect" ]; then \
 		$(call diagnose_shards,$$shard_dir,$$suspect,$(1),$$shard_layout,$(3)); \

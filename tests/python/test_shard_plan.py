@@ -224,6 +224,9 @@ def test_plan_writes_a_verified_input_file_per_shard(tmp_path, capsys):
     files = sorted((tmp_path / "plan" / f"{s}.txt").read_text().splitlines() for s in range(2))
     assert files == [['""[#test_a]'], ['""[#test_b]~"b3"']]
     assert (tmp_path / "plan" / "summary").read_text().splitlines()[0] == "5"
+    counts = {(tmp_path / "plan" / f"{s}.txt").read_text().strip(): (tmp_path / "plan" / f"{s}.count").read_text()
+              for s in range(2)}
+    assert counts == {'""[#test_a]': "3\n", '""[#test_b]~"b3"': "2\n"}
     assert "5 cases in 2 shards" in capsys.readouterr().out
 
 
