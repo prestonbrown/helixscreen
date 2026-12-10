@@ -99,7 +99,7 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_sdl_window.patch` | `lv_sdl_window.c` | Multi-display positioning, Android support (render scale from `helix_render_scale_for_density()` in `src/platform/render_scale.cpp`: 1, 1.5, 2, 3 or 4 by width and density; fractional scales use linear filtering), macOS crash fix |
 | `lvgl_draw_sdl_stride_fix.patch` | `lv_draw_sdl.c` | Four `lv_draw_sdl` fixes: real stride for `SDL_UpdateTexture`, zero the full aligned buffer, normalise polyline points, decline canvas targets in evaluate |
 | `lvgl_sdl_sw.patch` | `lv_sdl_sw.c` | Uploads only the flushed rows to the texture, times the upload, copy and present (`lv_sdl_sw_update_times`), `SDL_BLENDMODE_NONE` for the framebuffer texture (Android GLES promotes RGB888 to RGBA), `posix_memalign` draw buffers on Android, and a NULL guard in `deinit_display` for a failed init |
-| `lvgl_sdl_keyboard_select.patch` | `lv_sdl_keyboard.c` | Maps `SDLK_SELECT`, a TV remote's OK (Android `DPAD_CENTER`), to `LV_KEY_ENTER` for D-pad navigation (#1871) |
+| `lvgl_sdl_keyboard_select.patch` | `lv_sdl_keyboard.c` | Maps `SDLK_SELECT`, a TV remote's OK (Android `DPAD_CENTER`), to `LV_KEY_ENTER`, and finds its keyboard by a registry rather than its read callback, which the key navigator wraps; without it every SDL key is dropped (#1871) |
 | `lvgl_theme_breakpoints.patch` | `lv_theme_default.c` | Custom breakpoint tuning for 480-800px |
 
 ## Dropped Patches (v9.5.0)

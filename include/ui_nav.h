@@ -144,6 +144,10 @@ lv_obj_t* top_overlay();
 /// The app layout (navbar and panel slots); nullptr before it is set or after shutdown.
 lv_obj_t* app_layout();
 
+/// True when @p obj is an overlay's or a modal's backdrop, including one still fading out
+/// with its modal: a dim layer with no controls of its own.
+bool is_backdrop(lv_obj_t* obj);
+
 /// Width in pixels of the navbar when it is a visible column beside the panels; 0
 /// when it is hidden, along the bottom (portrait), or not built yet.
 int side_navbar_width();

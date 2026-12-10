@@ -6,8 +6,10 @@
 
 #include "ui_key_nav.h"
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -20,6 +22,12 @@
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
+
+#if LV_USE_SDL
+#include "lvgl/src/drivers/sdl/lv_sdl_private.h"
+
+#include <SDL.h>
+#endif
 
 using helix::ui::KeyNavigator;
 
@@ -599,3 +607,144 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     CHECK_FALSE(lv_obj_has_state(touched, LV_STATE_FOCUS_KEY));
     CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) < ring_width);
 }
+
+// The setup wizard is built beside the app layout, not pushed as an overlay; arrows must
+// land on its controls, never on the home screen it covers.
+namespace {
+
+/// An app layout of the screen's size with one control, set as the navigator's layout
+/// for the case and put back after it.
+class CoverFx : public LVGLUITestFixture {
+  public:
+    CoverFx() : saved_(NavigationManagerTestAccess::app_layout_widget(nav())) {
+        layout = lv_obj_create(test_screen());
+        lv_obj_set_size(layout, 800, 480);
+        home_button = make_button(layout, 20, 20);
+        nav().set_app_layout(layout);
+        lv_obj_update_layout(test_screen());
+        lv_group_remove_all_objs(keys.group());
+    }
+    ~CoverFx() override {
+        KeyNavigator::instance().set_root_back_handler(nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        NavigationManagerTestAccess::set_panel_stack(nav(), {});
+        nav().set_app_layout(saved_);
+    }
+    static NavigationManager& nav() {
+        return NavigationManager::instance();
+    }
+    /// A sibling of the layout stacked above it.
+    lv_obj_t* sibling(int32_t w, int32_t h) {
+        lv_obj_t* obj = lv_obj_create(test_screen());
+        lv_obj_set_size(obj, w, h);
+        return obj;
+    }
+
+    Keypad keys;
+    lv_obj_t* layout = nullptr;
+    lv_obj_t* home_button = nullptr;
+
+  private:
+    lv_obj_t* saved_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CoverFx, "a full-screen flow laid over the app layout takes the keys",
+                 "[key_nav]") {
+    lv_obj_t* hidden = sibling(800, 480);
+    make_button(hidden, 600, 400);
+    lv_obj_set_hidden(hidden, true);
+    lv_obj_t* toast = sibling(200, 60);
+    make_button(toast, 0, 0, 40, 40);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT); // neither a hidden flow nor a toast is the scope
+    CHECK(keys.focused() == home_button);
+
+    lv_obj_t* wizard = sibling(800, 480);
+    lv_obj_t* wizard_button = make_button(wizard, 600, 400);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == wizard_button);
+}
+
+TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never the app",
+                 "[key_nav]") {
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+    lv_obj_t* wizard = sibling(800, 480);
+    make_button(wizard, 600, 400);
+    uint32_t wizard_key = 0;
+    lv_obj_add_event_cb(
+        wizard,
+        [](lv_event_t* e) {
+            *static_cast<uint32_t*>(lv_event_get_user_data(e)) = lv_event_get_key(e);
+        },
+        LV_EVENT_KEY, &wizard_key);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_ESC);
+    CHECK(wizard_key == LV_KEY_ESC);
+    CHECK(root_backs == 0);
+
+    lv_obj_set_hidden(wizard, true);
+    keys.press(LV_KEY_ESC); // with the flow gone, Back at home is the app's again
+    CHECK(root_backs == 1);
+}
+
+TEST_CASE_METHOD(CoverFx, "a full-screen flow over an open overlay takes the keys", "[key_nav]") {
+    lv_obj_t* overlay = sibling(600, 480);
+    make_button(overlay, 20, 20);
+    NavigationManagerTestAccess::set_panel_stack(nav(), {layout, overlay});
+    REQUIRE(helix::nav::top_overlay() == overlay);
+
+    lv_obj_t* wizard = sibling(800, 480);
+    lv_obj_t* wizard_button = make_button(wizard, 600, 400);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == wizard_button);
+}
+
+TEST_CASE_METHOD(CoverFx, "a closing dialog's backdrop never takes the keys", "[key_nav]") {
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+    REQUIRE(backdrop != nullptr);
+    Modal::hide(dialog);
+    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    REQUIRE(ModalStack::instance().backdrop_for_backdrop(backdrop)); // still fading out
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == home_button);
+    process_lvgl(400);
+}
+
+#if LV_USE_SDL
+// A key from SDL's event loop (a TV remote on Android, arrows on a desktop) reaches the
+// navigator through LVGL's SDL keyboard, which the navigator wraps.
+TEST_CASE_METHOD(KeyNavFx, "an SDL arrow key moves focus through the wrapped SDL keyboard",
+                 "[key_nav]") {
+    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
+    REQUIRE(sdl_keys != nullptr);
+    lv_indev_set_group(sdl_keys, keys.group());
+    KeyNavigator::instance().attach(sdl_keys);
+
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.windowID = UINT32_MAX;
+    ev.key.keysym.sym = SDLK_RIGHT;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == navbar[0]);
+
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == grid[0][0]);
+
+    lv_indev_delete(sdl_keys);
+}
+#endif
