@@ -38,29 +38,6 @@ MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 // HTTP File Transfer Operations
 // ============================================================================
 
-namespace {
-
-// libhv hands back a 200 whose connection closed before the body reached its
-// Content-Length as a complete response. Reports that as a lost connection, so a
-// caller retries it rather than judging bytes that never all arrived.
-bool body_arrived_whole(const std::shared_ptr<HttpResponse>& resp, std::string_view method,
-                        const MoonrakerFileTransferAPI::ErrorCallback& on_error) {
-    const std::string declared = resp->GetHeader("Content-Length");
-    if (declared.empty()) {
-        return true;
-    }
-    const auto expected = hv::from_string<size_t>(declared);
-    if (resp->body.size() >= expected) {
-        return true;
-    }
-    report_error(on_error, MoonrakerErrorType::CONNECTION_LOST, method,
-                 "Transfer ended after " + std::to_string(resp->body.size()) + " of " +
-                     std::to_string(expected) + " bytes");
-    return false;
-}
-
-} // namespace
-
 void MoonrakerFileTransferAPI::download_file(const std::string& root, const std::string& path,
                                              StringCallback on_success, ErrorCallback on_error) {
     on_success = helix::http_epoch::guard_reply(on_success, on_error, "download_file");
@@ -92,9 +69,6 @@ void MoonrakerFileTransferAPI::download_file(const std::string& root, const std:
         auto resp = requests::get(url.c_str());
 
         if (!handle_http_response(resp, "download_file", on_error)) {
-            return;
-        }
-        if (!body_arrived_whole(resp, "download_file", on_error)) {
             return;
         }
 
@@ -389,9 +363,6 @@ void MoonrakerFileTransferAPI::download_thumbnail(const std::string& thumbnail_p
         auto resp = requests::get(url.c_str());
 
         if (!handle_http_response(resp, "download_thumbnail", on_error)) {
-            return;
-        }
-        if (!body_arrived_whole(resp, "download_thumbnail", on_error)) {
             return;
         }
 
