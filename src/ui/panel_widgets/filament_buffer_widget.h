@@ -29,6 +29,8 @@ class FilamentBufferWidget : public PanelWidget {
 
   private:
     std::unique_ptr<ui::UiBufferSlider> slider_;
+    /// `${inst}_wide`: 1 while this copy is two cells wide.
+    lv_subject_t* wide_subject_ = nullptr;
 };
 
 } // namespace helix
