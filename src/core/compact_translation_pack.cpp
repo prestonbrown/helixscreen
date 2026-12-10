@@ -59,9 +59,11 @@ struct RegisteredPack {
 
 // Registered packs and their key tables live until exit: LVGL has no remove API
 // and keeps pointers into them.
+// A key table is kept as its bytes alone and indexed again for each language
+// registered from it, so no index of every key stays resident.
 struct Registry {
     std::mutex mutex;
-    std::map<std::string, std::unique_ptr<LoadedTable>> keys_by_path;
+    std::map<std::string, std::unique_ptr<std::string>> keys_by_path;
     std::vector<std::unique_ptr<RegisteredPack>> packs;
 };
 
@@ -116,12 +118,21 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
 
     auto keys_it = reg.keys_by_path.find(keys_path);
     if (keys_it == reg.keys_by_path.end()) {
-        auto keys = load_table(keys_path, kKeysMagic);
-        if (!keys)
+        auto bytes = helix::text_io::read_file(keys_path);
+        if (!bytes) {
+            spdlog::warn("[CompactPack] Cannot read '{}'", keys_path);
             return false;
-        keys_it = reg.keys_by_path.emplace(keys_path, std::move(keys)).first;
+        }
+        keys_it =
+            reg.keys_by_path.emplace(keys_path, std::make_unique<std::string>(std::move(*bytes)))
+                .first;
     }
-    const Table& keys = keys_it->second->table;
+    const auto parsed_keys = parse_table(*keys_it->second, kKeysMagic);
+    if (!parsed_keys) {
+        spdlog::warn("[CompactPack] '{}' is not a valid {} table", keys_path, kKeysMagic);
+        return false;
+    }
+    const Table& keys = *parsed_keys;
 
     auto pack = std::make_unique<RegisteredPack>();
     pack->values = load_table(values_path, kValuesMagic);
@@ -155,6 +166,18 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
                   pack->translations.size(), keys.strings.size());
     reg.packs.push_back(std::move(pack));
     return true;
+}
+
+bool register_language(const std::string& lang, const std::string& dir) {
+    const std::string own_keys = dir + own_keys_file(lang);
+    // A zero-byte read only opens the file: whether the language has its own table.
+    const bool has_own_keys = helix::text_io::read_file(own_keys, 0).has_value();
+    return register_pack(lang, has_own_keys ? own_keys : dir + std::string(kKeysFile),
+                         dir + lang + std::string(kExtension));
+}
+
+std::string own_keys_file(const std::string& lang) {
+    return "_keys." + lang + std::string(kExtension);
 }
 
 } // namespace helix::ui::compact_pack

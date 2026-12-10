@@ -14,9 +14,10 @@
  *
  * One key table (`_keys.hxtr`) holds every English tag once; each language's
  * value table (`<lang>.hxtr`) holds only its translations, string i translating
- * key i, empty where the language has none. scripts/compact_translation_pack.py
- * writes them and documents the layout; docs/devel/TRANSLATION_SYSTEM.md
- * § "Compact packs (ESP32)".
+ * key i, empty where the language has none. A language translating under half
+ * the keys (a regional variant) has a key table of its own, `_keys.<lang>.hxtr`.
+ * scripts/compact_translation_pack.py writes them and documents the layout;
+ * docs/devel/TRANSLATION_SYSTEM.md § "Compact packs (ESP32)".
  */
 namespace helix::ui::compact_pack {
 
@@ -54,5 +55,15 @@ std::optional<Table> parse_table(std::string_view data, std::string_view magic);
  */
 bool register_pack(const std::string& lang, const std::string& keys_path,
                    const std::string& values_path);
+
+/// The file name of @p lang's own key table, `_keys.<lang>.hxtr`.
+std::string own_keys_file(const std::string& lang);
+
+/**
+ * Registers @p lang from the packs in @p dir (ending in '/'): its value table
+ * with its own key table when it has one, else with the shared `_keys.hxtr`.
+ * Same contract as register_pack().
+ */
+bool register_language(const std::string& lang, const std::string& dir);
 
 } // namespace helix::ui::compact_pack

@@ -5,7 +5,9 @@
 Every <lang>.xml pack repeats the English tags, which are about half its bytes.
 The firmware stores them once instead: one key table (`_keys.hxtr`) holding each
 tag once, and per language a value table (`<lang>.hxtr`) holding only the
-translations, string i translating key i. The loader is
+translations, string i translating key i. A language translating under half the
+keys (a regional variant such as en-GB) gets a key table of its own
+(`_keys.<lang>.hxtr`), so choosing it never loads the shared one. The loader is
 src/core/compact_translation_pack.cpp; docs/devel/TRANSLATION_SYSTEM.md
 § "Compact packs (ESP32)" describes the format.
 
@@ -33,6 +35,11 @@ HEADER = struct.Struct("<4sIII")
 EXTENSION = ".hxtr"
 # A leading underscore: no locale code can collide with the key table's name.
 KEYS_FILE = "_keys" + EXTENSION
+
+
+def own_keys_file(lang: str) -> str:
+    """The key table of a language that does not share KEYS_FILE."""
+    return f"_keys.{lang}{EXTENSION}"
 
 
 class PackError(ValueError):
@@ -130,26 +137,39 @@ def decode(keys_blob: bytes, values_blob: bytes) -> dict[str, str]:
     return {k: v for k, v in zip(keys, values) if v}
 
 
+def sparse_languages(packs: dict[str, dict[str, str]]) -> set[str]:
+    """Languages translating under half of all keys: holding the shared key
+    table for them would cost more than their own."""
+    union = set().union(*packs.values()) if packs else set()
+    return {lang for lang, pack in packs.items() if 2 * len(pack) < len(union)}
+
+
 def write_packs(xml_packs: dict[str, Path], out_dir: Path) -> int:
-    """Write the key table and one value table per language from the given
+    """Write the key tables and one value table per language from the given
     per-locale XML packs, decode them back and compare, and return the bytes
     written. Any difference raises SystemExit: a pack that does not round-trip
     would ship wrong text."""
     packs = {lang: read_xml_pack(path) for lang, path in xml_packs.items()}
-    keys_blob, values = encode(packs)
+    sparse = sparse_languages(packs)
+    groups = [(KEYS_FILE, {lang: p for lang, p in packs.items() if lang not in sparse})]
+    groups += [(own_keys_file(lang), {lang: packs[lang]}) for lang in sorted(sparse)]
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / KEYS_FILE).write_bytes(keys_blob)
-    total = len(keys_blob)
-    for lang, blob in values.items():
-        (out_dir / f"{lang}{EXTENSION}").write_bytes(blob)
-        total += len(blob)
-    for lang, pack in packs.items():
-        written_keys = (out_dir / KEYS_FILE).read_bytes()
-        written_values = (out_dir / f"{lang}{EXTENSION}").read_bytes()
-        try:
-            round_trip = decode(written_keys, written_values)
-        except PackError as e:
-            raise SystemExit(f"FAIL: compact pack for {lang} does not decode: {e}")
-        if round_trip != pack:
-            raise SystemExit(f"FAIL: compact pack for {lang} differs from {xml_packs[lang]}")
+    total = 0
+    for keys_name, group in groups:
+        if not group:
+            continue
+        keys_blob, values = encode(group)
+        (out_dir / keys_name).write_bytes(keys_blob)
+        total += len(keys_blob)
+        for lang, blob in values.items():
+            (out_dir / f"{lang}{EXTENSION}").write_bytes(blob)
+            total += len(blob)
+        for lang, pack in group.items():
+            try:
+                round_trip = decode((out_dir / keys_name).read_bytes(),
+                                    (out_dir / f"{lang}{EXTENSION}").read_bytes())
+            except PackError as e:
+                raise SystemExit(f"FAIL: compact pack for {lang} does not decode: {e}")
+            if round_trip != pack:
+                raise SystemExit(f"FAIL: compact pack for {lang} differs from {xml_packs[lang]}")
     return total

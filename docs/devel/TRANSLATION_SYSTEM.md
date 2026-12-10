@@ -462,6 +462,8 @@ each `<lang>.xml` and writes:
 - `ui_xml/translations/_keys.hxtr`: every tag once, sorted.
 - `ui_xml/translations/<lang>.hxtr`: string i translates key i; empty where the
   language has no value.
+- `ui_xml/translations/_keys.<lang>.hxtr`: the own key table of a language
+  translating under half the keys (en-GB), so choosing it never loads the shared one.
 
 Both are a 16-byte header, then exactly `count` NUL-terminated UTF-8 strings:
 
@@ -481,8 +483,8 @@ qx.hxtr     HXV1 | 7 | 8230d071 | 6ec7206d | "%s" ne se charge pas\0 Annuler\0 .
   difference fails the staging.
 - On the device `ensure_translation_loaded()` registers the pair with
   `compact_pack::register_pack()` (`src/core/compact_translation_pack.cpp`) as an
-  LVGL static pack. The file bytes are the strings, so nothing is copied, and the
-  key table is read once for every language.
+  LVGL static pack. The file bytes are the strings, so nothing is copied; the
+  key table is read once and indexed again for each language registered from it.
 - A pack that fails its hash, count or pairing registers nothing and the UI
   stays English, as with a missing XML pack.
 - A key without a value is left out of the pack, so the lookup falls back to the

@@ -22,12 +22,12 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures" / "compact_translation"
 
 
 def _fixture_xml():
-    return {"qx": FIXTURES / "qx.xml", "qy": FIXTURES / "qy.xml"}
+    return {lang: FIXTURES / f"{lang}.xml" for lang in ("qv", "qx", "qy")}
 
 
 def test_encoder_writes_the_committed_fixture(tmp_path):
     ctp.write_packs(_fixture_xml(), tmp_path)
-    for name in (ctp.KEYS_FILE, "qx.hxtr", "qy.hxtr"):
+    for name in (ctp.KEYS_FILE, ctp.own_keys_file("qv"), "qv.hxtr", "qx.hxtr", "qy.hxtr"):
         assert (tmp_path / name).read_bytes() == (FIXTURES / name).read_bytes(), name
 
 
@@ -46,7 +46,17 @@ def test_keys_are_shared_and_a_missing_value_stays_missing():
     qy = ctp.decode(keys, values["qy"])
     assert "Only in qy" not in qx and "Untranslated here" not in qx
     assert qy == {"Cancel": "Abbrechen", "Only in qy": "Nur in qy",
-                  "Untranslated here": "Hier übersetzt"}
+                  "Untranslated here": "Hier übersetzt", "buffer|Neutral": "Neutral"}
+
+
+def test_a_sparse_language_has_a_key_table_of_its_own(tmp_path):
+    """A language translating under half the keys (en-GB) must not need the
+    shared key table, which would cost more than its own strings."""
+    ctp.write_packs(_fixture_xml(), tmp_path)
+    own_keys = (tmp_path / ctp.own_keys_file("qv")).read_bytes()
+    assert ctp.decode(own_keys, (tmp_path / "qv.hxtr").read_bytes()) == {"Cancel": "Cancel (qv)"}
+    assert not (tmp_path / ctp.own_keys_file("qx")).exists()
+    assert not (tmp_path / ctp.own_keys_file("qy")).exists()
 
 
 @pytest.mark.parametrize("damage", ["truncate", "flip", "magic", "extra"])
