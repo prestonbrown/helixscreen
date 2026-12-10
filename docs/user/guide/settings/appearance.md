@@ -40,7 +40,7 @@ Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset
 | Theme | Look | Modes |
 |-------|------|-------|
 | **Ayu** | Warm gold accent with coral errors on slate | Light + dark |
-| **Bamboo** | Bambu Lab green on dark graphite, from Bambu Studio's own palette | Light + dark |
+| **Bamboo** | Lime green on near-black grays, after the Bambu Lab printer screen | Light + dark |
 | **Catppuccin** | Soft pastels on gentle lavender | Light + dark |
 | **ChatGPT** | Understated grays with green and red status colors | Light + dark |
 | **Cupertino** | Apple-style system colors on near-black | Light + dark |
