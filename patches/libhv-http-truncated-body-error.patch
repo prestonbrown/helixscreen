@@ -11,11 +11,13 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
              goto disconnect;
          }
          last_data_time = gettick_ms();
-@@ -483,6 +486,8 @@
+@@ -483,6 +486,10 @@
          if (nrecv <= 0) {
              int err = socket_errno();
              if (err == EINTR) continue;
-+            if (nrecv == 0 && cli->parser->IsEof()) err = 0;
++            // A close ends a body that has no length; a TLS peer that skips close_notify
++            // surfaces as -1 with errno 0. A receive timeout is not an end.
++            if ((nrecv == 0 || err == 0) && cli->parser->IsEof()) err = 0;
 +            else if (err == 0) err = ERR_RECV;
              cli->Close();
              return err;
