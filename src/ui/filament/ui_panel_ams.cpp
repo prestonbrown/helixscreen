@@ -611,7 +611,7 @@ void AmsPanel::sync_spoolman_active_spool() {
 }
 
 bool AmsPanel::rebuild_safe() const {
-    return !(context_menu_ && context_menu_->is_visible()) &&
+    return !helix::nav::is_open(panel_) && !(context_menu_ && context_menu_->is_visible()) &&
            !(selector_menu_ && selector_menu_->is_visible());
 }
 
@@ -654,7 +654,7 @@ void AmsPanel::hand_off_if_multi_unit(const helix::AmsSystemInfo& info) {
 void AmsPanel::on_closed() {
     // A close callback can run after a reopen has already pushed the panel again.
     // Its own callback was consumed by that run, so arm the next close again.
-    if (panel_ && (helix::nav::is_in_stack(panel_) || helix::nav::is_push_pending(panel_))) {
+    if (helix::nav::is_open(panel_)) {
         helix::nav::on_close(panel_, &AmsPanel::run_close);
         return;
     }

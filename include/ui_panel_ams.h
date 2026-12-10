@@ -98,8 +98,10 @@ class AmsPanel : public PanelBase {
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
-    /// Deactivating only pauses polling and path animations, which
-    /// on_activate() restarts; an open slot or selector menu would be lost.
+    /// Hosted in a side band, deactivating only pauses polling and path
+    /// animations, which on_activate() restarts; an open slot or selector menu
+    /// would be lost. Open as an overlay it holds the rebuild: rebuild() keeps a
+    /// tree that is showing, and the held rebuild drops it once it closes.
     [[nodiscard]] bool rebuild_safe() const override;
 
     /// Whether THIS panel currently holds a SpoolmanManager polling reference.

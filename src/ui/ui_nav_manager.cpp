@@ -2107,8 +2107,12 @@ bool is_push_pending(lv_obj_t* panel) {
     return NavigationManager::instance().is_push_pending(panel);
 }
 
+bool is_open(lv_obj_t* panel) {
+    return panel && (is_in_stack(panel) || is_push_pending(panel));
+}
+
 bool is_showing(lv_obj_t* panel) {
-    return panel && (is_in_stack(panel) || is_push_pending(panel) || !lv_obj_is_hidden(panel));
+    return is_open(panel) || (panel && !lv_obj_is_hidden(panel));
 }
 
 lv_subject_t* active_panel_subject() {
