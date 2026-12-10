@@ -576,10 +576,12 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         exclude_objects_.clear_objects();
     }
     picks_held_for_start_ = false;
-    // An open view gets no on_activate() to start this file's scan, and the
-    // previous file's scan would answer for this one until a new scan
-    // replaces it: its whole-file read takes whichever file is shown then.
-    const bool rescan_here = !same_file && is_visible();
+    // The previous file's scan would answer for this one, visible or covered.
+    if (!same_file) {
+        facts_loader_.cancel();
+    }
+    // An open view gets no on_activate(), and show() resets every per-file answer.
+    const bool reads_here = is_visible();
 
     current_filename_ = filename;
     current_path_ = current_path;
@@ -693,8 +695,8 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         lv_subject_set_int(visible_subject_, 1);
     }
 
-    if (rescan_here) {
-        kick_off_headless_tools_scan();
+    if (reads_here) {
+        start_file_reads();
     }
 
     // Publish readiness last: 1 when the cache seeded the chip state above,
@@ -948,6 +950,10 @@ void PrintSelectDetailView::on_activate() {
         backend->request_resync();
     }
 
+    start_file_reads();
+}
+
+void PrintSelectDetailView::start_file_reads() {
     // Trigger async scan for embedded G-code operations (for conflict detection)
     // The scan happens NOW after registration, so if user navigates away,
     // on_deactivate() will be called and we can check cleanup_called()
@@ -2376,11 +2382,20 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
     req.need = helix::gcode::footer_read_need(
         headless_scan_done_, !current_filament_colors_.empty(), !headless_tool_grams_.empty());
     req.palette_size = current_filament_colors_.size();
-    req.local_source = [this]() { return local_gcode_source(); };
+    // Both read the shown file, so a read for another file gets nothing: its
+    // answer would be cached under that file's name.
+    const std::string scanned_key = req.file_key;
+    req.local_source = [this, scanned_key]() {
+        return scanned_key == current_file_key() ? local_gcode_source() : std::string{};
+    };
     req.on_moonraker = current_local_path_.empty();
     // ONE shared transfer: the viewer preview joins it, and the copy stays for
     // the preview until view teardown.
-    req.download = [this](helix::SharedCallback<void(bool, const std::string&)> done) {
+    req.download = [this, scanned_key](helix::SharedCallback<void(bool, const std::string&)> done) {
+        if (scanned_key != current_file_key()) {
+            done(false, {});
+            return;
+        }
         ensure_gcode_downloaded(std::move(done));
     };
 
@@ -2407,7 +2422,12 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         mark_palette_settled();
         publish_mapping_ready();
     };
-    hooks.on_tools_scanned = [this](std::set<int> tools, bool /*read_file*/) {
+    hooks.on_tools_scanned = [this, file_path](std::set<int> tools, bool /*read_file*/) {
+        if (file_path != current_file_key()) {
+            spdlog::debug("[DetailView] Tools scan landed for a stale file ({}) — discarding",
+                          file_path);
+            return;
+        }
         apply_scan_result(std::move(tools));
     };
 
