@@ -32,7 +32,7 @@
 
 namespace helix {
 class PrinterState;
-} // namespace helix
+}
 
 namespace helix {
 struct PrintStartAnalysis;
@@ -748,9 +748,6 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
      */
     [[nodiscard]] bool phase_skipped_locked(int phase) const;
 
-    /**
-     * @brief Check for PRINT_START start marker
-     */
     static bool is_print_start_marker(const std::string& line);
 
     /**

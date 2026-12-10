@@ -41,7 +41,7 @@
 
 namespace helix {
 class PrinterState;
-} // namespace helix
+}
 
 class PrintPreparationManagerTestAccess;
 
@@ -135,11 +135,8 @@ class PrintPreparationManager {
     PrintPreparationManager(PrintPreparationManager&&) = delete;
     PrintPreparationManager& operator=(PrintPreparationManager&&) = delete;
 
-    // === Setup ===
+    // Setup
 
-    /**
-     * @brief Set API and printer state dependencies
-     */
     void set_dependencies(IMoonrakerAPI* api, PrinterState* printer_state);
 
     /**
@@ -163,8 +160,7 @@ class PrintPreparationManager {
      * cached `PrePrintOptionSet`.
      *
      * Setting nullptr clears the provider; the manager falls back unconditionally
-     * to `default_enabled` from the cached option set for every id (the legacy
-     * built-in subject-pointer path was removed in Phase 3.5).
+     * to `default_enabled` from the cached option set for every id.
      */
     using OptionStateProvider = helix::Callback<int(const std::string& id)>;
     void set_option_state_provider(OptionStateProvider provider) {
@@ -217,7 +213,7 @@ class PrintPreparationManager {
      */
     [[nodiscard]] bool enabled_options_need_material(const OptionStateProvider& saved = {}) const;
 
-    // === PRINT_START Macro Analysis ===
+    // PRINT_START Macro Analysis
 
     /**
      * @brief Analyze the printer's PRINT_START macro (async)
@@ -265,7 +261,7 @@ class PrintPreparationManager {
      */
     [[nodiscard]] PrePrintOptionSet displayed_options() const;
 
-    // === CapabilityMatrix Integration ===
+    // CapabilityMatrix Integration
 
     /**
      * @brief Builds a CapabilityMatrix from all available sources
@@ -275,7 +271,7 @@ class PrintPreparationManager {
      */
     [[nodiscard]] CapabilityMatrix build_capability_matrix() const;
 
-    // === Test Helpers ===
+    // Test Helpers
 
     /**
      * @brief Set macro analysis data (for testing)
@@ -296,7 +292,7 @@ class PrintPreparationManager {
      */
     void set_cached_scan_result(const gcode::ScanResult& scan, const std::string& filename);
 
-    // === G-code Scanning ===
+    // G-code Scanning
 
     /**
      * @brief Scan the file the detail view shows for embedded operations (async)
@@ -397,7 +393,7 @@ class PrintPreparationManager {
     /// Files whose scan results are kept at once.
     static constexpr size_t kMaxKeptScans = 4;
 
-    // === Resource Safety ===
+    // Resource Safety
 
     /**
      * @brief Set the cached file size from Moonraker metadata
@@ -439,10 +435,10 @@ class PrintPreparationManager {
      */
     [[nodiscard]] std::string get_temp_directory() const;
 
-    // === Print Execution ===
+    // Print Execution
 
     /**
-     * @brief Read pre-print options from subject states (LT2)
+     * @brief Read pre-print options from subject states
      *
      * Reads the current state of pre-print options from subjects instead
      * of directly querying widget states. This decouples the state from
@@ -707,26 +703,25 @@ class PrintPreparationManager {
 
     friend class ::PrintPreparationManagerTestAccess;
 
-    // === Dependencies ===
+    // Dependencies
     IMoonrakerAPI* api_ = nullptr;
     PrinterState* printer_state_ = nullptr;
 
-    // === Checkbox State Subjects (LT2 - from PrintSelectDetailView) ===
-    // === Pre-print estimate ===
+    // Subjects and pre-print estimate
     /// Read by the detail view through its getter, never bound by name: every
     /// manager has its own, and the XML engine's one scope could publish only one.
     SubjectManager subjects_;
     helix::Subject preprint_estimate_subject_{};
     bool estimate_subject_initialized_ = false;
 
-    // === Predictor Cache ===
+    // Predictor Cache
     // Avoids reparsing config JSON on every checkbox toggle; invalidated after print completes
     helix::PreprintPredictor cached_predictor_;
     bool predictor_cached_ = false;
     int cached_temp_bucket_ = 0;
     helix::PreprintWindow cached_window_ = helix::PreprintWindow::Unknown;
 
-    // === Scan Cache ===
+    // Scan Cache
     /// One file's scan: its operations (absent when the read failed) and its
     /// printer-stopping command answer (absent until one is given).
     struct KeptScan {
@@ -785,10 +780,10 @@ class PrintPreparationManager {
      */
     [[nodiscard]] const PrePrintOptionSet& get_cached_options() const;
 
-    // === Callbacks ===
+    // Callbacks
     MacroAnalysisCallback on_macro_analysis_complete_;
 
-    // === Option-state provider (LT3) ===
+    // Option-state provider
     // When set, drives get_option_state() — used by the print-detail panel
     // to surface dynamic per-option subjects without the manager having to
     // know about their LVGL pointers.
@@ -796,7 +791,7 @@ class PrintPreparationManager {
     OptionStateProvider start_option_override_;
     std::string forced_off_option_;
 
-    // === when_ready_to_start() waiter ===
+    // when_ready_to_start() waiter
     struct StartWaiter {
         std::string filename;
         std::string current_path;
@@ -812,7 +807,7 @@ class PrintPreparationManager {
     void on_scan_answered_for_waiter(const std::string& key);
     void notify_start_waiter();
 
-    // === PRINT_START Analysis Cache ===
+    // PRINT_START Analysis Cache
     std::optional<helix::PrintStartAnalysis> macro_analysis_;
     bool macro_analysis_in_progress_ = false;
     // The config may have changed under the analysis in flight; run again when it lands.
@@ -826,10 +821,10 @@ class PrintPreparationManager {
     int macro_analysis_retry_count_ = 0;
     static constexpr int kMaxMacroAnalysisRetries = 2; // 3 total attempts
 
-    // === Lifetime Guard for Async Callbacks ===
+    // Lifetime Guard for Async Callbacks
     helix::AsyncLifetimeGuard lifetime_;
 
-    // === Connection Observers ===
+    // Connection Observers
     // Analyze on connect; re-read the macro on a reconnect or a Klipper restart.
     ObserverGuard connection_observer_;
     ObserverGuard klippy_observer_;
@@ -853,7 +848,7 @@ class PrintPreparationManager {
     bool skip_reset_sent_ = false; ///< One reset per pending skip, until it reads clear
     void reset_pending_skips();
 
-    // === Pre-start completion wait ===
+    // Pre-start completion wait
     // When the pre-start gcode RPC times out but Klipper still reports
     // idle_timeout "Printing", the macro is still executing on the printer
     // (execute_gcode blocks until it finishes, and a long macro — e.g.
@@ -922,7 +917,7 @@ class PrintPreparationManager {
     /// Tear the wait down (observer + backstop). Idempotent.
     void finish_pre_start_wait();
 
-    // === Internal Methods ===
+    // Internal Methods
 
     /**
      * @brief Collect operations that user wants to disable

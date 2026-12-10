@@ -24,7 +24,7 @@
  * |   +-- Session events (app launch)
  * |   +-- Print outcome events (success/failure/cancel)
  * +-- Device Identity (UUID v4 + salt, stored in config dir)
- * +-- Transmission (Phase 3: batched HTTPS POST to endpoint)
+ * +-- Transmission (batched HTTPS POST to endpoint)
  * @endcode
  *
  * Thread safety:
@@ -345,9 +345,7 @@ class TelemetryManager {
     [[nodiscard]] static std::optional<bool>
     classify_moonraker_locality(const std::string& websocket_url);
 
-    // =========================================================================
     // LIFECYCLE
-    // =========================================================================
 
     /**
      * @brief Initialize the telemetry manager
@@ -382,9 +380,7 @@ class TelemetryManager {
      */
     void shutdown();
 
-    // =========================================================================
     // ENABLE / DISABLE (opt-in, default OFF)
-    // =========================================================================
 
     /**
      * @brief Set telemetry enabled state
@@ -403,9 +399,7 @@ class TelemetryManager {
      */
     bool is_enabled() const;
 
-    // =========================================================================
     // EVENT RECORDING
-    // =========================================================================
 
     /**
      * @brief Record a session start event
@@ -786,7 +780,7 @@ class TelemetryManager {
      * Drains `helix::async_lifetime::take_snapshot()` and emits an
      * `async_lifetime_skips` event with the per-tag breakdown. A hot producer
      * in this event is the early signal that an owner is repeatedly dying with
-     * pending work — the shape of bug 5KNWUEKY before it crashed. Fires on the
+     * pending work. Fires on the
      * periodic snapshot timer and once at shutdown. No-op if telemetry is
      * disabled.
      *
@@ -860,9 +854,7 @@ class TelemetryManager {
                                           const std::string& from_version,
                                           const std::string& platform);
 
-    // =========================================================================
-    // CRASH REPORTING (Phase 5)
-    // =========================================================================
+    // CRASH REPORTING
 
     /**
      * @brief Check for a crash file from a previous crash and enqueue it
@@ -914,9 +906,7 @@ class TelemetryManager {
      */
     bool enqueue_crash_event_unconditional();
 
-    // =========================================================================
     // QUEUE MANAGEMENT
-    // =========================================================================
 
     /**
      * @brief Get number of queued events (thread-safe)
@@ -945,9 +935,7 @@ class TelemetryManager {
     /// Clear All Events: the queue and the usage history file both go.
     void clear_all_data();
 
-    // =========================================================================
-    // TRANSMISSION (Phase 3)
-    // =========================================================================
+    // TRANSMISSION
 
     /**
      * @brief Start periodic auto-send timer
@@ -1004,9 +992,7 @@ class TelemetryManager {
      */
     void remove_sent_events(size_t count);
 
-    // =========================================================================
     // PRINT OUTCOME OBSERVER
-    // =========================================================================
 
     /**
      * @brief Create an observer that auto-records print outcomes
@@ -1074,9 +1060,7 @@ class TelemetryManager {
     /// running ends as aborted. Main thread.
     void notify_filament_op_cancel_requested();
 
-    // =========================================================================
     // DEVICE ID UTILITIES (public for testing)
-    // =========================================================================
 
     /**
      * @brief Generate a random UUID v4 string
@@ -1096,9 +1080,7 @@ class TelemetryManager {
      */
     static std::string hash_device_id(const std::string& uuid, const std::string& salt);
 
-    // =========================================================================
     // PERSISTENCE
-    // =========================================================================
 
     /**
      * @brief Save the event queue to disk
@@ -1118,13 +1100,9 @@ class TelemetryManager {
      */
     void load_queue();
 
-    // =========================================================================
     // LVGL SUBJECT (for settings UI binding)
-    // =========================================================================
 
-    // =========================================================================
     // CONSTANTS
-    // =========================================================================
 
     /** @brief Maximum number of events in the queue before oldest are dropped */
     static constexpr size_t kMaxQueueSize = 100;
@@ -1232,9 +1210,7 @@ class TelemetryManager {
     TelemetryManager(const TelemetryManager&) = delete;
     TelemetryManager& operator=(const TelemetryManager&) = delete;
 
-    // =========================================================================
     // INTERNAL HELPERS
-    // =========================================================================
 
     /**
      * @brief Perform the actual HTTP POST to the telemetry endpoint
@@ -1533,9 +1509,7 @@ class TelemetryManager {
      */
     void ensure_device_id();
 
-    // =========================================================================
     // PERSISTENCE PATHS
-    // =========================================================================
 
     /**
      * @brief Get filesystem path for the event queue file
@@ -1543,9 +1517,7 @@ class TelemetryManager {
      */
     std::string get_queue_path() const;
 
-    // =========================================================================
     // STATE
-    // =========================================================================
 
     /// Telemetry enabled flag (atomic for thread-safe reads from record_*)
     std::atomic<bool> enabled_{false};
@@ -1565,9 +1537,7 @@ class TelemetryManager {
     /// Timestamp of when init() was called (for uptime calculation)
     std::chrono::steady_clock::time_point init_time_{};
 
-    // =========================================================================
     // DEVICE IDENTITY
-    // =========================================================================
 
     /// Raw UUID v4, stored on disk, never transmitted
     std::string device_uuid_;
@@ -1579,9 +1549,7 @@ class TelemetryManager {
     /// one process lifetime so the server can tell a restart from a retry.
     std::string boot_id_;
 
-    // =========================================================================
     // EVENT QUEUE (mutex-protected)
-    // =========================================================================
 
     /// Protects queue_, events_dropped_since_send_, in_flight_, attempted_, device_uuid_,
     /// device_salt_, error_rate_limit_
@@ -1604,9 +1572,7 @@ class TelemetryManager {
     /// remove_sent_events(), never by a failed send.
     size_t attempted_ = 0;
 
-    // =========================================================================
     // CONFIGURATION
-    // =========================================================================
 
     /// Directory for persistence files (queue, snapshot, update flags)
     std::string config_dir_;
@@ -1622,9 +1588,7 @@ class TelemetryManager {
     /// (enqueue_crash_event_unconditional). Prevents a duplicate crash event.
     bool crash_event_queued_ = false;
 
-    // =========================================================================
-    // TRANSMISSION STATE (Phase 3)
-    // =========================================================================
+    // TRANSMISSION STATE
 
     /// Timestamp of last successful (or attempted) send. Only meaningful once
     /// send_attempted_ is set — steady_clock's epoch is boot, so a stamp can
@@ -1659,12 +1623,10 @@ class TelemetryManager {
     /// LVGL-thread-only (same as session trackers below).
     bool discovery_complete_{false};
 
-    // =========================================================================
     // SESSION TRACKERS (panel usage + connection stability)
     // All accessed from LVGL/main thread only — no mutex needed.
     // notify_*() called via LVGL observers; record_*() from the snapshot timer
     // and shutdown(). Each holds only the window since that kind's last delta.
-    // =========================================================================
 
     // Panel usage tracking
     std::unordered_map<std::string, int> panel_time_sec_;
@@ -1763,9 +1725,7 @@ class TelemetryManager {
     /// Whole days since @p run last ran, capped at kRunAgeCapDays.
     int days_since_run(helix::telemetry::TrackedRun run) const;
 
-    // =========================================================================
     // PERIODIC SNAPSHOT STATE (LVGL/main thread only)
-    // =========================================================================
 
     /// LVGL timer that fires every kSnapshotIntervalMs
     lv_timer_t* snapshot_timer_{nullptr};
@@ -1780,9 +1740,7 @@ class TelemetryManager {
     /// True when fire_periodic_snapshot() is called from shutdown path
     bool is_shutdown_snapshot_{false};
 
-    // =========================================================================
     // FRAME TIME RING BUFFER (LVGL/main thread only)
-    // =========================================================================
 
     /// Single frame sample: render duration and which panel was active
     struct FrameSample {
@@ -1806,9 +1764,7 @@ class TelemetryManager {
     /// ID of the panel active at the time of the most recent frame sample
     uint16_t current_panel_id_{0};
 
-    // =========================================================================
     // SETTINGS CHANGE DEBOUNCE STATE (LVGL/main thread only)
-    // =========================================================================
 
     /// Pending per-setting change record for aggregated reporting
     struct SettingChange {

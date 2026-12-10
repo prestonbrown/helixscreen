@@ -143,7 +143,7 @@ inline constexpr int kCardWidthTarget = 170;
  */
 namespace helix {
 int choose_card_columns(int container_width, int card_gap, double ui_scale = 1.0);
-} // namespace helix
+}
 
 /**
  * @brief Card width for a given column count, matching choose_card_columns().
@@ -159,8 +159,8 @@ inline int card_width_for_columns(int container_width, int card_gap, int columns
  * @brief Decide whether a failed directory refresh should fall back to root.
  *
  * If the current directory no longer exists on the server, retrying it refreshes
- * nothing and the panel wedges (it re-requested a phantom doubled path every few
- * seconds in debug bundle TJVQDCZ6). When Moonraker reports the directory as
+ * nothing and the panel wedges, re-requesting a phantom doubled path every few
+ * seconds. When Moonraker reports the directory as
  * missing, drop back to root instead. Only reset when NOT already at root: if
  * root itself ever errors, resetting again would loop.
  *
@@ -204,7 +204,7 @@ inline bool connection_change_should_refresh(int previous, int state) {
  * otherwise nullptr. Never publishes an empty buffer: LVGL's
  * lv_image_src_get_type classifies a buffer whose first byte is < 0x20 (e.g. an
  * empty string) as LV_IMAGE_SRC_VARIABLE, then fails to decode it — logging
- * "lv_image_set_src: failed to get image info" (and previously crashing). Both
+ * "lv_image_set_src: failed to get image info". Both
  * the subject init and set_selected_file() route through this so the
  * no-thumbnail sentinel is always nullptr (prestonbrown/helixscreen#990).
  *
@@ -254,7 +254,7 @@ class PrintSelectPanel : public PanelBase {
                            const helix::gcode::PrintStartCallInfo* start);
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**
@@ -305,7 +305,7 @@ class PrintSelectPanel : public PanelBase {
     void on_deactivating(DeactivateReason reason) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -388,7 +388,7 @@ class PrintSelectPanel : public PanelBase {
     bool refetch_after_connection_loss(size_t i, const std::string& filename,
                                        const MoonrakerError& error);
 
-    // === Sliced .3mf archives (ui_print_select_archive.cpp) ===
+    // Sliced .3mf archives (ui_print_select_archive.cpp)
 
     /**
      * @brief Reads file @p i's .3mf archive: its plates, their time and
@@ -575,9 +575,6 @@ class PrintSelectPanel : public PanelBase {
      */
     void set_return_to_home_on_close();
 
-    /**
-     * @brief Hide detail view overlay
-     */
     void hide_detail_view();
 
     /**
@@ -601,9 +598,6 @@ class PrintSelectPanel : public PanelBase {
         return print_controller_.get();
     }
 
-    /**
-     * @brief Show delete confirmation dialog
-     */
     void show_delete_confirmation();
 
     /// Explain the filament card's remap state. Reached from the card's help
@@ -724,9 +718,6 @@ class PrintSelectPanel : public PanelBase {
      */
     void delete_file();
 
-    /**
-     * @brief Hide delete confirmation dialog
-     */
     void hide_delete_confirmation();
 
   private:
@@ -743,7 +734,7 @@ class PrintSelectPanel : public PanelBase {
     void apply_remap(const std::vector<helix::ToolMapping>& updated);
 
     //
-    // === Constants ===
+    // Constants
     //
 
     // Card layout constants (used by calculate_card_dimensions).
@@ -756,7 +747,7 @@ class PrintSelectPanel : public PanelBase {
     static constexpr const char* kFolderUpIcon = "A:assets/images/folder-up.png";
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     helix::ui::WidgetRef card_view_container_;
@@ -772,7 +763,7 @@ class PrintSelectPanel : public PanelBase {
     lv_obj_t* print_status_panel_widget_ = nullptr;
 
     //
-    // === Subject Buffers ===
+    // Subject Buffers
     //
 
     SubjectManager subjects_; ///< RAII manager for automatic subject cleanup
@@ -851,7 +842,7 @@ class PrintSelectPanel : public PanelBase {
     char blocked_reason_buffer_[96];
 
     //
-    // === Panel State ===
+    // Panel State
     //
 
     std::vector<PrintFileData> file_list_;
@@ -1076,7 +1067,7 @@ class PrintSelectPanel : public PanelBase {
     static constexpr uint32_t kPluginPromptRecheckMs = 1000;
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -1300,7 +1291,7 @@ class PrintSelectPanel : public PanelBase {
     void merge_history_into_file_list();
 
     //
-    // === Static Callbacks (trampolines) ===
+    // Static Callbacks (trampolines)
     //
 
     static void on_resize_static(void* user_data);
@@ -1309,13 +1300,10 @@ class PrintSelectPanel : public PanelBase {
     static void on_file_clicked_static(lv_event_t* e);
 };
 
-// ============================================================================
 // GLOBAL INSTANCE
-// ============================================================================
 //
 // Single global instance for compatibility with main.cpp panel creation.
 // Created lazily on first use.
-// ============================================================================
 
 /**
  * @brief Get or create the global PrintSelectPanel instance

@@ -176,9 +176,6 @@ class UpdateChecker {
         Restarting = 7   ///< Static "restarting" screen before _exit(0)
     };
 
-    /**
-     * @brief Get singleton instance
-     */
     static UpdateChecker& instance();
 
     /**
