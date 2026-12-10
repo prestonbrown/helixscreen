@@ -58,7 +58,7 @@
     <!-- Divider below header -->
     <divider_horizontal/>
     <!-- The fields (in as many columns as fit) and the save-mode toggle scroll
-         together above the buttons.
+         together above the buttons. Keys start at the first field (key_nav_start).
          The card sizes to its content up to the 85% cap; past that this area
          scrolls. Pinned budget: the header carries a subtitle line on top of
          the standard chrome, and the two button rows (one always hidden) read
@@ -66,7 +66,7 @@
     <lv_obj name="param_scroll"
             width="100%" height="content" style_max_height="#dialog_content_pinned_max" flex_flow="column"
             style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0" scrollable="true"
-            scroll_dir="ver" scroll_snap_y="none">
+            scroll_dir="ver" scroll_snap_y="none" key_nav_start="true">
       <responsive_grid name="param_list"
                        min_col_width="#macro_param_col_min" fit_items="true" style_pad_all="#space_lg"
                        style_pad_column="#space_md" style_pad_row="#space_sm"/>

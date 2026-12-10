@@ -29,6 +29,10 @@
  *    platform's root handler.
  *  - Each scope remembers its last focused control, so closing an overlay or a modal
  *    hands focus back to the control that opened it.
+ *  - Entering a scope with nothing remembered, focus lands on the control marked
+ *    `key_nav_start="true"` in XML (or the first inside a marked container). Without one,
+ *    a first arrow enters from the edge it moves away from (Right at the left edge, Up at
+ *    the bottom); OK, or a layer opening, takes the first control in reading order.
  *  - A key press on a sleeping or dimmed screen only wakes it.
  *
  * @threading Main thread only
@@ -107,7 +111,10 @@ class KeyNavigator {
 
     /// Decides one key press. True means it was handled here and LVGL must not see it.
     bool on_key(lv_indev_t* indev, uint32_t key);
-    bool focus_in_scope(lv_group_t* group, lv_obj_t* root);
+    /// Lands focus in @p root: the control it last had, else the one marked
+    /// `key_nav_start`, else for an arrow @p key the control at the edge it enters from,
+    /// else the first in reading order.
+    bool focus_in_scope(lv_group_t* group, lv_obj_t* root, uint32_t key = 0);
     void focus(lv_group_t* group, lv_obj_t* root, lv_obj_t* target);
     bool step_value(lv_obj_t* obj, uint32_t key);
     /// Leaves edit mode. A slider or arc a key moved gets LV_EVENT_RELEASED, as a finger
