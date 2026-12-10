@@ -115,8 +115,10 @@ ExecStartPre=+/bin/sh -c 'u=@@HELIX_USER@@; g=@@HELIX_GROUP@@; [ "$$u" != "root"
 # User= drop). vtcon1 is the fbcon driver; vtcon0 is the dummy. Unbinding stops
 # kernel messages (dmesg, undervoltage) painting over an fbdev UI. A board with a
 # DRM card keeps fbcon bound: the DRM backend sets KD_GRAPHICS on its VT, which
-# stops the text, and Ctrl+Alt+Fn needs fbcon to draw the console (#955).
-ExecStartPre=+/bin/sh -c 'for c in /dev/dri/card*; do [ -e "$$c" ] && exit 0; done; for f in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$$f" 2>/dev/null || true; done'
+# stops the text, and Ctrl+Alt+Fn needs fbcon to draw the console (#955). A
+# HELIX_DISPLAY_BACKEND=fbdev setting unbinds it even then; the launcher's own
+# --print-env reads the setting, so the env file has one parser.
+ExecStartPre=+/bin/sh -c 'b=$$("@@INSTALL_DIR@@/bin/helix-launcher.sh" --print-env HELIX_DISPLAY_BACKEND 2>/dev/null); if [ "$$b" != fbdev ]; then for c in /dev/dri/card*; do [ -e "$$c" ] && exit 0; done; fi; for f in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$$f" 2>/dev/null || true; done'
 
 # Let the service user open its VT (#955). Pi OS leaves /dev/tty0 and /dev/ttyN
 # at crw------- root:tty, so the DRM backend, running as @@HELIX_USER@@ in group

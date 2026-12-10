@@ -26,10 +26,10 @@ Ctrl+Alt+Fn on a keyboard plugged into a DRM board hands the screen to a text co
 
 The console Ctrl+Alt+Fn switches to is drawn by fbcon, so a DRM board keeps it bound:
 
-- `config/helixscreen.service` unbinds `vtcon*` only on a board with no `/dev/dri/card*`.
+- `config/helixscreen.service` unbinds `vtcon*` on a board with no `/dev/dri/card*`, and on any board whose `HELIX_DISPLAY_BACKEND` is `fbdev` (from `helixscreen.env` or the unit's `Environment=`, read through `helix-launcher.sh --print-env`).
 - `scripts/helix-launcher.sh` (`release_fbcon_for_backend`) unbinds it only for a non-DRM backend, including the crash step-down from `drm` to `fbdev`; it needs root, so as the service user it does nothing.
 - With fbcon bound, the DRM backend sets `KD_GRAPHICS` on its VT before the first frame, which keeps kernel messages off the UI.
-- An fbdev UI on a board that has a DRM card (forced `fbdev`, or the crash step-down) runs with fbcon bound under the service unit, and relies on the fbdev backend's own `KD_GRAPHICS` and the periodic full repaint.
+- The unit cannot foresee an fbdev UI the launcher or app picks at run time on a board with a DRM card: the EGL probe answering that libdrm does not load, the app passing over a `simpledrm` card or one with no connected display (a Pi without `vc4-kms-v3d`, an SPI panel on `/dev/fb1`), or the crash step-down from `drm`. Those run with fbcon bound, since the launcher's own unbind needs root. The fbdev backend's `KD_GRAPHICS` keeps most kernel text off, and its periodic full repaint clears the rest. Set `HELIX_DISPLAY_BACKEND=fbdev` in `helixscreen.env` on such a board to have the unit unbind fbcon.
 
 ## Device check
 
