@@ -2,7 +2,9 @@
 
 #include "exact_size_image.h"
 
+#include "ams_state.h"
 #include "core/http_executor.h"
+#include "core/observer_factory.h"
 #include "helix_fs.h"
 #include "prerendered_images.h"
 
@@ -35,6 +37,52 @@ void declared_image_size(lv_obj_t* img, int32_t& w, int32_t& h) {
 ExactSizeImage::ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src)
     : log_tag_(log_tag), image_(std::move(image)), set_src_(std::move(set_src)) {}
 
+void ExactSizeImage::watch_filament() {
+    if (filament_observer_ || printer_image_filament_mask(source_).empty()) {
+        return;
+    }
+    starting_filament_watch_ = true;
+    auto token = lifetime_.token();
+    auto& ams = AmsState::instance();
+    filament_observer_ = helix::ui::observe<int>(
+        ams.get_slots_version_subject(), this,
+        [token](ExactSizeImage* self, int) {
+            if (!token.expired()) {
+                self->refresh_filament();
+            }
+        },
+        ams.get_subjects_lifetime());
+    refresh_filament();
+    starting_filament_watch_ = false;
+}
+
+void ExactSizeImage::refresh_filament() {
+    PrinterImageFilamentPalette next{};
+    const auto info = AmsState::instance().system_info();
+    if (info) {
+        for (const auto& unit : info->units) {
+            if (unit.absent)
+                continue;
+            for (const auto& slot : unit.slots) {
+                if (slot.global_index < 0 ||
+                    static_cast<size_t>(slot.global_index) >= next.size() ||
+                    slot.status == SlotStatus::UNKNOWN)
+                    continue;
+                next[slot.global_index] = {slot.color_rgb, slot.status != SlotStatus::EMPTY, true};
+            }
+        }
+    }
+    if (next == palette_) {
+        return;
+    }
+    palette_ = next;
+    forget_displayed();
+    if (!starting_filament_watch_ && !source_.empty()) {
+        const std::string source = source_;
+        apply(source);
+    }
+}
+
 void ExactSizeImage::show_exact(lv_obj_t* img, const std::string& lvgl_path) {
     // LVGL keeps the scale CONTAIN computed when the align leaves CONTAIN
     // (lv_image_set_scale refuses while CONTAIN is still set), so the scale is
@@ -50,6 +98,7 @@ void ExactSizeImage::show_exact(lv_obj_t* img, const std::string& lvgl_path) {
 
 bool ExactSizeImage::show_cached(const std::string& source) {
     source_ = source;
+    watch_filament();
     lv_obj_t* img = image_ ? image_() : nullptr;
     if (!img || source.empty())
         return false;
@@ -59,7 +108,7 @@ bool ExactSizeImage::show_cached(const std::string& source) {
     if (w <= 0 || h <= 0)
         return false;
 
-    const std::string cache_path = helix::get_cached_printer_image_path(source, w, h);
+    const std::string cache_path = helix::get_cached_printer_image_path(source, w, h, palette_);
     // Any stat failure reads as "not found": the ESP32 VFS reports missing
     // paths as ENODATA, which must not surface as an error.
     if (!helix::fs::exists(cache_path))
@@ -111,8 +160,8 @@ void ExactSizeImage::generate_if_missing(const std::string& source) {
     // MIPS board, so it runs off the UI thread.
     if (inflight_) {
         spdlog::debug("[{}] Cache generation already running, deferring {}x{}", log_tag_, w, h);
-        deferred_ = Deferred{source, helix::get_cached_printer_image_path(source, w, h),
-                             static_cast<int>(w), static_cast<int>(h)};
+        deferred_ = Deferred{source, helix::get_cached_printer_image_path(source, w, h, palette_),
+                             static_cast<int>(w), static_cast<int>(h), palette_};
         return;
     }
 
@@ -126,25 +175,27 @@ void ExactSizeImage::generate_if_missing(const std::string& source) {
         return;
     }
 
-    const std::string cache_path = helix::get_cached_printer_image_path(source, w, h);
+    const std::string cache_path = helix::get_cached_printer_image_path(source, w, h, palette_);
     spdlog::debug("[{}] Cache miss, generating {}x{} from '{}'", log_tag_, w, h, source);
     inflight_ = true;
     auto tok = lifetime_.token();
     const int gen_w = static_cast<int>(w);
     const int gen_h = static_cast<int>(h);
+    const PrinterImageFilamentPalette palette = palette_;
 
-    helix::http::HttpExecutor::fast().submit([this, tok, source, cache_path, gen_w, gen_h]() {
+    helix::http::HttpExecutor::fast().submit([this, tok, source, cache_path, gen_w, gen_h,
+                                              palette]() {
         // Worker thread: no `this` access and no lv_* call. The generation reads
         // and writes files and returns a plain bool.
         const bool generated =
-            helix::generate_cached_printer_image(source, gen_w, gen_h, cache_path);
+            helix::generate_cached_printer_image(source, gen_w, gen_h, cache_path, palette);
 
         tok.defer("ExactSizeImage::cache_generated", [this, source, cache_path, gen_w, gen_h,
-                                                      generated]() {
+                                                      generated, palette]() {
             inflight_ = false;
             // Whatever was deferred is asked for again below, from the current state.
             deferred_.reset();
-            if (source_ != source) {
+            if (source_ != source || palette_ != palette) {
                 // The owner moved to another image while the worker ran, and its
                 // own request was refused while this one ran. The entry stays on
                 // disk for whenever this source comes back.
@@ -204,6 +255,7 @@ void ExactSizeImage::forget_displayed() {
 }
 
 void ExactSizeImage::cancel() {
+    filament_observer_.reset();
     lifetime_.invalidate();
     inflight_ = false;
     // A request refused while another generation ran has no result to wait
@@ -217,7 +269,7 @@ void ExactSizeImage::cancel() {
     helix::http::HttpExecutor::fast().submit([d]() {
         // Worker thread: files only. The running generation may have written it.
         if (!helix::fs::exists(d.cache_path))
-            helix::generate_cached_printer_image(d.source, d.w, d.h, d.cache_path);
+            helix::generate_cached_printer_image(d.source, d.w, d.h, d.cache_path, d.palette);
     });
 }
 

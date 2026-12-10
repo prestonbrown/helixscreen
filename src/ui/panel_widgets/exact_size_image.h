@@ -2,6 +2,8 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
+#include "printer_image_filament.h"
 
 #include <functional>
 #include <lvgl.h>
@@ -52,6 +54,8 @@ class ExactSizeImage {
 
   private:
     void show_exact(lv_obj_t* img, const std::string& lvgl_path);
+    void watch_filament();
+    void refresh_filament();
 
     const char* log_tag_;
     ImageLookup image_;
@@ -67,6 +71,9 @@ class ExactSizeImage {
     bool applied_exact_ = false;
     /// One generation at a time: every relayout or navigation back asks again.
     bool inflight_ = false;
+    ObserverGuard filament_observer_;
+    bool starting_filament_watch_ = false;
+    PrinterImageFilamentPalette palette_{};
     /// The latest request refused while a generation ran. The running one's
     /// result asks again, or cancel() hands it to the worker.
     struct Deferred {
@@ -74,6 +81,7 @@ class ExactSizeImage {
         std::string cache_path;
         int w = 0;
         int h = 0;
+        PrinterImageFilamentPalette palette{};
     };
     std::optional<Deferred> deferred_;
     helix::AsyncLifetimeGuard lifetime_;

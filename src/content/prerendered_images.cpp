@@ -236,7 +236,7 @@ bool consume_digits(const std::string& s, size_t& pos) {
 } // namespace
 
 std::string get_cached_printer_image_path(const std::string& source_image_path, int width,
-                                          int height) {
+                                          int height, const PrinterImageFilamentPalette& palette) {
     // The name carries the source's mtime and size, so an image rewritten in place
     // under an existing filename resolves to a different entry and the one holding
     // the old pixels is never consulted again.
@@ -247,8 +247,14 @@ std::string get_cached_printer_image_path(const std::string& source_image_path, 
     // unmoved.
     std::string cache_dir = get_printer_image_cache_dir();
     std::string basename = extract_source_basename(source_image_path);
+    std::string suffix;
+    const std::string mask = printer_image_filament_mask(source_image_path);
+    const std::string colors = printer_image_filament_key(palette);
+    if (!mask.empty() && !colors.empty() && helix::fs::exists(mask)) {
+        suffix = "-filament-" + colors + "-" + printer_image_source_fingerprint(mask);
+    }
     return cache_dir + "/" + basename + "-" + std::to_string(width) + "x" + std::to_string(height) +
-           "-" + printer_image_source_fingerprint(source_image_path) + ".bin";
+           "-" + printer_image_source_fingerprint(source_image_path) + suffix + ".bin";
 }
 
 std::string printer_image_source_fingerprint(const std::string& source_image_path) {
@@ -290,7 +296,8 @@ bool printer_image_source_exists(const std::string& source_image_path) {
 }
 
 bool generate_cached_printer_image(const std::string& source_image_path, int width, int height,
-                                   const std::string& output_path) {
+                                   const std::string& output_path,
+                                   const PrinterImageFilamentPalette& palette) {
     std::string fs_path = strip_lvgl_prefix(source_image_path);
 
     // Upscaling from the prerendered tier would bake blur into the cache, which is
@@ -447,6 +454,22 @@ bool generate_cached_printer_image(const std::string& source_image_path, int wid
         size_t pixel_bytes = static_cast<size_t>(src_w) * src_h * 4;
         rgba_pixels.assign(pixels, pixels + pixel_bytes);
         stbi_image_free(pixels);
+    }
+
+    const std::string mask_path = printer_image_filament_mask(source_image_path);
+    if (!mask_path.empty() && !printer_image_filament_key(palette).empty() &&
+        helix::fs::exists(mask_path)) {
+        int mask_w = 0, mask_h = 0, channels = 0;
+        uint8_t* pixels = stbi_load(mask_path.c_str(), &mask_w, &mask_h, &channels, 4);
+        if (!pixels) {
+            return false;
+        }
+        std::vector<uint8_t> mask(pixels, pixels + static_cast<size_t>(mask_w) * mask_h * 4);
+        stbi_image_free(pixels);
+        if (!recolor_printer_image_filament(rgba_pixels, src_w, src_h, mask, mask_w, mask_h,
+                                            palette)) {
+            return false;
+        }
     }
 
     // Resize preserving aspect ratio ("contain" fit), centered on transparent canvas
