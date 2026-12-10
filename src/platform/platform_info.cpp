@@ -66,10 +66,6 @@ bool platform_screen_power_supported() {
     return !is_android_platform();
 }
 
-bool platform_printer_power_supported() {
-    return true;
-}
-
 bool platform_host_terminal_supported() {
     return HELIX_HAS_HOST_TERMINAL && !is_android_platform();
 }

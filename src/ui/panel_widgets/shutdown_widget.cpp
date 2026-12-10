@@ -106,45 +106,6 @@ ShutdownModal* find_shutdown_modal(lv_event_t* e) {
 // including the dual-host async ordering for "both shutdown" / "both reboot",
 // where the local SystemPower call is deferred until the printer-side ack.
 
-// Powers this host down. Test mode reports success without touching the dev
-// machine. Once the request is dispatched the panel holds opaque black until
-// init stops the process; see power_then_hold_black().
-PowerResult invoke_local_power(bool is_reboot) {
-    // Backstop behind plan_shutdown_dialog's PrinterOnly mode: every screen,
-    // Both and same-host local action funnels through here.
-    if (!helix::platform_screen_power_supported()) {
-        spdlog::warn("[ShutdownDialog] This platform cannot {} its own host",
-                     is_reboot ? "reboot" : "shut down");
-        return PowerResult::Failed;
-    }
-    if (auto* rc = get_runtime_config(); rc && rc->test_mode) {
-        spdlog::warn("[ShutdownDialog] TEST MODE: skipping SystemPower::{}_local() — "
-                     "would have {} the dev host",
-                     is_reboot ? "reboot" : "shutdown", is_reboot ? "rebooted" : "powered off");
-        ToastManager::instance().show(
-            ToastSeverity::INFO,
-            is_reboot ? "TEST: would reboot screen" : "TEST: would shut down screen", 4000);
-        return PowerResult::Dispatched;
-    }
-
-    auto* dm = DisplayManager::instance();
-    return power_then_hold_black(
-        [is_reboot]() {
-            return is_reboot ? helix::SystemPower::reboot_local()
-                             : helix::SystemPower::shutdown_local();
-        },
-        [dm]() {
-            if (dm) {
-                dm->hold_flush_for_power_off();
-            }
-        },
-        [dm]() {
-            if (dm && dm->backend()) {
-                dm->backend()->clear_framebuffer(0xFF000000);
-            }
-        });
-}
-
 // Moonraker error callbacks arrive on the WebSocket thread; SystemPower's
 // std::system() call and the fallback's logging belong on the main thread,
 // matching the tok.defer() hop the "both" flows already use.
@@ -320,6 +281,41 @@ void on_shutdown_split_clicked(lv_event_t* e) {
 
 } // namespace
 
+PowerResult invoke_local_power(bool is_reboot) {
+    // Backstop behind plan_shutdown_dialog's PrinterOnly mode.
+    if (!helix::platform_screen_power_supported()) {
+        spdlog::warn("[ShutdownDialog] This platform cannot {} its own host",
+                     is_reboot ? "reboot" : "shut down");
+        return PowerResult::Failed;
+    }
+    if (auto* rc = get_runtime_config(); rc && rc->test_mode) {
+        spdlog::warn("[ShutdownDialog] TEST MODE: skipping SystemPower::{}_local() — "
+                     "would have {} the dev host",
+                     is_reboot ? "reboot" : "shutdown", is_reboot ? "rebooted" : "powered off");
+        ToastManager::instance().show(
+            ToastSeverity::INFO,
+            is_reboot ? "TEST: would reboot screen" : "TEST: would shut down screen", 4000);
+        return PowerResult::Dispatched;
+    }
+
+    auto* dm = DisplayManager::instance();
+    return power_then_hold_black(
+        [is_reboot]() {
+            return is_reboot ? helix::SystemPower::reboot_local()
+                             : helix::SystemPower::shutdown_local();
+        },
+        [dm]() {
+            if (dm) {
+                dm->hold_flush_for_power_off();
+            }
+        },
+        [dm]() {
+            if (dm && dm->backend()) {
+                dm->backend()->clear_framebuffer(0xFF000000);
+            }
+        });
+}
+
 void register_shutdown_widget() {
     register_widget_factory("shutdown", [](const std::string&) {
         auto* api = PanelWidgetManager::instance().shared_resource<IMoonrakerAPI>();
@@ -482,7 +478,11 @@ PowerDecision decide_power_request(PowerIntent intent, bool require_confirmation
     } else if (dual && target == PowerTarget::Screen) {
         scope = ShutdownScope::Screen;
     }
-    const bool scope_settled = !dual || target != PowerTarget::Ask;
+    // A printer-only screen acts at once only on the Printer target: Ask asks,
+    // and This screen names a device it cannot power.
+    const bool printer_only = plan.mode == ShutdownDialogMode::PrinterOnly;
+    const bool scope_settled =
+        printer_only ? target == PowerTarget::Printer : !dual || target != PowerTarget::Ask;
     const bool run_now = intent != PowerIntent::Choose && !require_confirmation &&
                          job == PowerJobState::Idle && scope_settled;
     return {run_now, scope, job == PowerJobState::Unknown};
@@ -511,13 +511,6 @@ PowerJobState classify_power_job(bool job_state_known, bool job_active) {
 
 void show_shutdown_dialog(IMoonrakerAPI* api, ShutdownModal& modal, AsyncLifetimeGuard& lifetime,
                           lv_obj_t* parent_screen, PowerIntent intent) {
-    // Backstop behind the UI gating (home-grid widget + Advanced POWER rows),
-    // whatever entry point wires this up next.
-    if (!helix::platform_printer_power_supported()) {
-        spdlog::info("[ShutdownDialog] Platform cannot power the printer, ignoring request");
-        return;
-    }
-
     if (!api) {
         spdlog::warn("[ShutdownDialog] No API available");
         return;

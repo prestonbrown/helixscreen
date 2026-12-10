@@ -71,9 +71,6 @@ const std::vector<std::pair<std::string, Owner>>& owners() {
         for (const char* n : {"led_controllable", "led_has_devices"})
             t.emplace_back(n, led);
         t.emplace_back(
-            "platform_printer_power_supported",
-            Owner{[] { app_globals_init_subjects(); }, [] { app_globals_deinit_subjects(); }});
-        t.emplace_back(
             "home_dryer_available",
             Owner{[] { dryer_model::init_subjects(); },
                   [] { StaticSubjectRegistry::instance().deinit_one("DryerModelSubjects"); }});

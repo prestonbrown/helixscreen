@@ -61,16 +61,20 @@
                             description="Ask before the Advanced panel shuts down or reboots"
                             subject="settings_power_confirm" callback="on_power_confirm_changed"/>
         <!-- ================================================================== -->
-        <!-- SHUTDOWN / REBOOT TARGET (only when the printer is another computer) -->
+        <!-- SHUTDOWN / REBOOT TARGET (only when the printer is another computer
+             and this screen can power itself) -->
         <!-- ================================================================== -->
         <lv_obj name="container_power_target" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="moonraker_is_remote" flag="hidden" ref_value="0"/>
-          <setting_dropdown_row name="row_power_target"
-                                label="Shutdown/reboot target" icon="power"
-                                description="Which computer the Advanced power rows act on"
-                                options="Ask every time&#10;Printer&#10;This screen"
-                                options_tag="Ask every time&#10;Printer&#10;This screen"
-                                bind_selected="settings_power_target" callback="on_power_target_changed"/>
+          <lv_obj name="container_power_target_screen" width="100%" style_pad_all="0" scrollable="false">
+            <bind_flag_if_eq subject="platform_screen_power_supported" flag="hidden" ref_value="0"/>
+            <setting_dropdown_row name="row_power_target"
+                                  label="Shutdown/reboot target" icon="power"
+                                  description="Which computer the Advanced power rows act on"
+                                  options="Ask every time&#10;Printer&#10;This screen"
+                                  options_tag="Ask every time&#10;Printer&#10;This screen"
+                                  bind_selected="settings_power_target" callback="on_power_target_changed"/>
+          </lv_obj>
         </lv_obj>
         <!-- ================================================================== -->
         <!-- SPAGHETTI DETECTION (only when a detection source is capable) -->

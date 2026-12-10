@@ -93,6 +93,12 @@ ShutdownDialogPlan plan_shutdown_dialog(bool api_connected, bool live_moonraker_
                                         bool configured_host_same, bool this_host_runs_systemd,
                                         bool screen_power_supported);
 
+/// Power this host down: every screen, Both and same-host local action ends
+/// here. Failed, without trying, where platform_screen_power_supported() is
+/// false. Test mode reports Dispatched with a toast and touches nothing. Once
+/// dispatched the panel holds opaque black until init stops the process.
+PowerResult invoke_local_power(bool is_reboot);
+
 /// Run @p power; only when it dispatched, @p stop_drawing and then @p clear.
 /// LVGL repaints over a clear within a frame unless drawing has stopped, and
 /// a clear made before a slow or failing request leaves a frozen black screen.
@@ -154,7 +160,8 @@ PowerJobState classify_power_job(bool job_state_known, bool job_active);
 /// Decide a power request. Pure.
 ///
 /// A dual-host screen with a target chosen in Settings (@p target) opens its
-/// dialog on that target instead of @p plan's default. A request runs without
+/// dialog on that target instead of @p plan's default. A printer-only screen
+/// counts its scope settled only for the Printer target. A request runs without
 /// the dialog only when its entry point already names the action, the
 /// confirmation setting is off, @p job is Idle (powering down ruins
 /// it), and the scope is settled: a single-host screen has one, a dual-host

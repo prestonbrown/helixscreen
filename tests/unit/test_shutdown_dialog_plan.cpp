@@ -140,6 +140,18 @@ TEST_CASE("Shutdown dialog plan: a screen that cannot power itself offers only t
     }
 }
 
+TEST_CASE("Shutdown dialog plan: a panel that cannot power itself acts on the printer only",
+          "[shutdown][power]") {
+    // A firmware panel on WiFi: the printer is another machine, and this one
+    // has no init system to ask.
+    const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
+                                           /*live_moonraker_remote=*/true,
+                                           /*configured_host_same=*/false,
+                                           /*this_host_runs_systemd=*/false,
+                                           /*screen_power_supported=*/false);
+    CHECK(plan.mode == ShutdownDialogMode::PrinterOnly);
+}
+
 namespace {
 
 /// True when @p obj and every ancestor are unhidden.
@@ -344,13 +356,16 @@ TEST_CASE("A power request runs at once only with its scope settled and nothing 
             run(decide_power_request(PowerIntent::Reboot, kConfirm, single, T::Printer, kIdle)));
     }
 
-    SECTION("printer only: confirmation alone decides, even with Screen chosen in Settings") {
-        CHECK(run(
-            decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Ask, kIdle)));
-        CHECK(run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, printer_only, T::Screen,
+    SECTION("printer only: only the Printer target acts at once") {
+        CHECK(run(decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Printer,
                                        kIdle)));
+        // Ask asks, and This screen names a device this screen cannot power.
         CHECK_FALSE(run(
-            decide_power_request(PowerIntent::Reboot, kConfirm, printer_only, T::Screen, kIdle)));
+            decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Ask, kIdle)));
+        CHECK_FALSE(run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, printer_only,
+                                             T::Screen, kIdle)));
+        CHECK_FALSE(run(
+            decide_power_request(PowerIntent::Reboot, kConfirm, printer_only, T::Printer, kIdle)));
     }
 
     SECTION("two hosts: a chosen target with confirmation off acts on it at once") {
