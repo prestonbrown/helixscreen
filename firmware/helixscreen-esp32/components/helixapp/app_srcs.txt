@@ -541,6 +541,7 @@ src/ui/panel_widgets/full_page_host.cpp
 src/ui/panel_widgets/exclude_map_widget.cpp
 src/ui/panel_widgets/filament_buffer_widget.cpp
 src/ui/panel_widgets/filament_sensor_widget.cpp
+src/ui/panel_widgets/files_widget.cpp
 src/ui/panel_widgets/heater_temp_widget.cpp
 src/ui/panel_widgets/host_health_widget.cpp
 src/ui/panel_widgets/job_queue_widget.cpp

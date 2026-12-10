@@ -32,6 +32,7 @@ constexpr TileContentRow kPureXmlTiles[] = {
     {"notifications", "", "", "Alerts", false, true},
     {"firmware_restart", "", "", "Restart", false, false},
     {"lock", "", "", "Lock", false, false},
+    {"files", "", "", "Files", false, false},
 };
 
 } // namespace

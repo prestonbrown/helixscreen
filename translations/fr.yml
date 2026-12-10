@@ -2212,6 +2212,7 @@ translations:
   File not found on printer.: Fichier introuvable sur l'imprimante.
   'File not found: {}': 'Fichier introuvable : {}'
   Filename: Nom du fichier
+  Files: Fichiers
   Filter: "Filtre"
   Filter Fan: 'Ventilateur de filtre'
   Find the print speeds that shake the printer: 'Trouver les vitesses d''impression qui font vibrer l''imprimante'
@@ -3768,6 +3769,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Ouvrez la porte ou le capot pour laisser refroidir, vérifiez le ventilateur d''extraction, puis reprenez.'
   Open the extruder as your manual shows.: "Ouvrez l'extrudeur comme indiqué dans le manuel."
   Open the slot editor when you load a new spool: 'Ouvrir l''éditeur de slot au chargement d''une nouvelle bobine'
+  Open your print files: "Ouvrir vos fichiers d'impression"
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS conserve cette bobine dans Spoolman, qui n'accepte ici que le matériau, la couleur, la marque et le poids"
   OpenAMS manages this spool's link: "OpenAMS gère le lien de cette bobine"
   This filament system has no tip forming to tune: 'Ce système de filament n''a pas de formage de pointe à régler'

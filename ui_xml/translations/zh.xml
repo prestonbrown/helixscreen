@@ -2100,6 +2100,7 @@
   <translation tag="File not found on printer." zh="打印机上未找到文件。"/>
   <translation tag="File not found: {}" zh="未找到文件: {}"/>
   <translation tag="Filename" zh="文件名"/>
+  <translation tag="Files" zh="文件"/>
   <translation tag="Filter" zh="滤网"/>
   <translation tag="Filter Fan" zh="过滤风扇"/>
   <translation tag="Find the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
@@ -3626,6 +3627,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." zh="请打开门或顶盖降温，检查排风扇，然后恢复。"/>
   <translation tag="Open the extruder as your manual shows." zh="按手册打开挤出机。"/>
   <translation tag="Open the slot editor when you load a new spool" zh="装入新料盘时打开槽位编辑器"/>
+  <translation tag="Open your print files" zh="打开你的打印文件"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" zh="OpenAMS 在 Spoolman 中管理此料盘，此处只能更改材料、颜色、品牌和重量"/>
   <translation tag="OpenAMS manages this spool&apos;s link" zh="此料盘的关联由 OpenAMS 管理"/>
   <translation tag="Opened" zh="已打开"/>

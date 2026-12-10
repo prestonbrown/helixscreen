@@ -2145,6 +2145,7 @@
   <translation tag="File not found on printer." ru="Файл не найден на принтере."/>
   <translation tag="File not found: {}" ru="Файл не найден: {}"/>
   <translation tag="Filename" ru="Имя файла"/>
+  <translation tag="Files" ru="Файлы"/>
   <translation tag="Filter" ru="Фильтр"/>
   <translation tag="Filter Fan" ru="Вентилятор фильтра"/>
   <translation tag="Find the filament cutter&apos;s position" ru="Определить положение резака филамента"/>
@@ -3674,6 +3675,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." ru="Откройте дверцу или крышку, чтобы охладить, проверьте вытяжной вентилятор, затем продолжите."/>
   <translation tag="Open the extruder as your manual shows." ru="Откройте экструдер по руководству."/>
   <translation tag="Open the slot editor when you load a new spool" ru="Открывать редактор слота при установке новой катушки"/>
+  <translation tag="Open your print files" ru="Открыть файлы для печати"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" ru="OpenAMS хранит эту катушку в Spoolman, который здесь принимает только материал, цвет, бренд и вес"/>
   <translation tag="OpenAMS manages this spool&apos;s link" ru="Привязкой этой катушки управляет OpenAMS"/>
   <translation tag="Opened" ru="Открыта"/>

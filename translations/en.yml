@@ -2203,6 +2203,7 @@ translations:
   File not found on printer.: File not found on printer.
   'File not found: {}': 'File not found: {}'
   Filename: Filename
+  Files: Files
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
@@ -3743,6 +3744,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: Open the door or lid to let it cool, check the exhaust fan, then resume.
   Open the extruder as your manual shows.: Open the extruder as your manual shows.
   Open the slot editor when you load a new spool: Open the slot editor when you load a new spool
+  Open your print files: Open your print files
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here
   OpenAMS manages this spool's link: OpenAMS manages this spool's link
   This filament system has no tip forming to tune: This filament system has no tip forming to tune

@@ -2212,6 +2212,7 @@ translations:
   File not found on printer.: Файл не найден на принтере.
   'File not found: {}': 'Файл не найден: {}'
   Filename: Имя файла
+  Files: Файлы
   Filter: "Фильтр"
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
@@ -3768,6 +3769,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Откройте дверцу или крышку, чтобы охладить, проверьте вытяжной вентилятор, затем продолжите.'
   Open the extruder as your manual shows.: "Откройте экструдер по руководству."
   Open the slot editor when you load a new spool: 'Открывать редактор слота при установке новой катушки'
+  Open your print files: Открыть файлы для печати
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS хранит эту катушку в Spoolman, который здесь принимает только материал, цвет, бренд и вес"
   OpenAMS manages this spool's link: "Привязкой этой катушки управляет OpenAMS"
   This filament system has no tip forming to tune: 'У этой системы подачи нет настраиваемого формирования кончика'

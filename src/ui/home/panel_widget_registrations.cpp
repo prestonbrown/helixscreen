@@ -28,6 +28,7 @@ void register_printer_image_widget();
 void register_print_status_widget();
 void register_shutdown_widget();
 void register_lock_widget();
+void register_files_widget();
 void register_macros_widget();
 void register_motion_widget();
 void register_filament_ops_widget();
@@ -95,6 +96,7 @@ void init_widget_registrations() {
     register_unit_tile_widgets();
     register_shutdown_widget();
     register_lock_widget();
+    register_files_widget();
     register_clog_detection_widget();
     register_filament_buffer_widget();
     register_print_stats_widget();

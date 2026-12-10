@@ -2212,6 +2212,7 @@ translations:
   File not found on printer.: Datei auf dem Drucker nicht gefunden.
   'File not found: {}': 'Datei nicht gefunden: {}'
   Filename: Dateiname
+  Files: Dateien
   Filter: "Filter"
   Filter Fan: 'Filterlüfter'
   Find the print speeds that shake the printer: 'Finde die Druckgeschwindigkeiten, bei denen der Drucker vibriert'
@@ -3768,6 +3769,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Tür oder Deckel zum Abkühlen öffnen, den Abluftlüfter prüfen, dann fortsetzen.'
   Open the extruder as your manual shows.: "Extruder wie im Handbuch gezeigt öffnen."
   Open the slot editor when you load a new spool: 'Slot-Editor öffnen, wenn eine neue Spule eingelegt wird'
+  Open your print files: Deine Druckdateien öffnen
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS verwaltet diese Spule in Spoolman, das hier nur Material, Farbe, Marke und Gewicht annimmt"
   OpenAMS manages this spool's link: "OpenAMS verwaltet die Verknüpfung dieser Spule"
   This filament system has no tip forming to tune: 'Dieses Filamentsystem hat keine einstellbare Spitzenformung'
