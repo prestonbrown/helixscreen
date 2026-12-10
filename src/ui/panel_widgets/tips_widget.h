@@ -5,7 +5,7 @@
 
 #include "ui_widget_ref.h"
 
-#include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "json_fwd.h"
 #include "panel_widget.h"
 #include "tips_manager.h"
@@ -48,9 +48,15 @@ class TipsWidget : public PanelWidget {
     // Timer for rotating tips every 60 seconds
     lv_timer_t* tip_rotation_timer_ = nullptr;
 
-    // Timer that checks Moonraker for a featured line (featured_tip.h) while active
-    lv_timer_t* featured_poll_timer_ = nullptr;
-    helix::AsyncLifetimeGuard lifetime_;
+    // While active, this copy holds tips_model's featured-line poll and watches for new lines.
+    bool polling_held_ = false;
+    bool held_replaces_tips_ = false;
+    ObserverGuard featured_observer_;
+
+    // This copy's line and whether it is a featured one, bound as `${inst}_status_text`
+    // and `${inst}_tip_is_featured`. Owned by instance_subjects().
+    lv_subject_t* status_text_ = nullptr;
+    lv_subject_t* featured_subject_ = nullptr;
 
     // Featured lines mix in with the tips unless the tile opts into replacing them (featured_tip.h)
     bool featured_only_ = false;
@@ -65,9 +71,8 @@ class TipsWidget : public PanelWidget {
     void set_displayed_tip(const PrintingTip& tip);
     /// The tile's text font, stepped down for a featured line until all of it fits.
     void fit_title_font();
-    void poll_featured_tip();
-    void apply_featured_tip(const nlohmann::json& value);
-    void drop_featured_tip();
+    /// Shows the shared featured line if it holds this tile and is not up already.
+    void show_featured_if_held();
     void stop_timers();
     void start_tip_fade_transition(const PrintingTip& new_tip);
     void apply_pending_tip();
@@ -75,8 +80,6 @@ class TipsWidget : public PanelWidget {
     void handle_tip_rotation_timer();
 
     static void tip_rotation_timer_cb(lv_timer_t* timer);
-    static void featured_poll_timer_cb(lv_timer_t* timer);
-    void set_featured_poll_interval();
 };
 
 } // namespace helix

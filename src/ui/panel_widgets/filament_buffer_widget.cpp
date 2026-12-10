@@ -7,34 +7,15 @@
 
 #include "ams_state.h"
 #include "buffer_status_modal.h"
-#include "core/subject.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_registry.h"
-#include "subject_managed_panel.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-
-namespace {
-
-// 1 when the tile is two cells wide, which is what draws the trace and the
-// lean in words. Registered before the XML that binds it is parsed.
-helix::Subject s_wide_subject{};
-helix::WidgetSubjects s_subjects{"FilamentBufferWidgetSubjects"};
-
-void filament_buffer_widget_init_subjects() {
-    s_subjects.ensure_init([] {
-        s_wide_subject.init_int(0);
-        s_subjects.publish("filament_buffer_wide", &s_wide_subject);
-    });
-}
-
-} // namespace
 
 namespace helix {
 
@@ -42,7 +23,6 @@ void register_filament_buffer_widget() {
     register_widget_factory("filament_buffer", [](const std::string& instance_id) {
         return std::make_unique<FilamentBufferWidget>(instance_id);
     });
-    register_widget_subjects("filament_buffer", filament_buffer_widget_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "on_filament_buffer_widget_clicked", [](lv_event_t* /*e*/) {
         if (!AmsState::instance().get_backend())
@@ -52,7 +32,11 @@ void register_filament_buffer_widget() {
 }
 
 FilamentBufferWidget::FilamentBufferWidget(const std::string& instance_id)
-    : PanelWidget(instance_id) {}
+    : PanelWidget(instance_id) {
+    // 1 when this copy is two cells wide, which is what draws the trace and the
+    // lean in words. Added before the XML that binds it is parsed.
+    wide_subject_ = instance_subjects().add_int("wide", 0);
+}
 
 FilamentBufferWidget::~FilamentBufferWidget() {
     detach();
@@ -73,7 +57,7 @@ void FilamentBufferWidget::detach() {
 
 void FilamentBufferWidget::on_size_changed(int colspan, int /*rowspan*/, int /*width_px*/,
                                            int /*height_px*/) {
-    lv_subject_set_int(&s_wide_subject, colspan >= 2 * GridLayout::TRACKS_PER_CELL ? 1 : 0);
+    lv_subject_set_int(wide_subject_, colspan >= 2 * GridLayout::TRACKS_PER_CELL ? 1 : 0);
 }
 
 bool FilamentBufferWidget::fits_at(int width_px, int /*height_px*/) const {

@@ -57,7 +57,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"shutdown",         TR_NOOP("Shutdown/Reboot"),   "power",            TR_NOOP("Shut down or restart the host"),  "platform_host_power_supported", "Not available on Android",                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
     {"lock",             TR_NOOP("Lock Screen"),       "lock",             TR_NOOP("Lock the screen with your PIN"),      nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true, true, nullptr, nullptr, WidgetScope::Screen},
     {"power_device",     TR_NOOP("Power"),            "power_cycle",      TR_NOOP("Switch a power device on or off"),            "power_device_count", "Requires Moonraker power device",     kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
-    {"network",          TR_NOOP("Network"),          "wifi_strength_4",  TR_NOOP("Wi-Fi or ethernet connection status"),          nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
+    {"network",          TR_NOOP("Network"),          "wifi_strength_4",  TR_NOOP("Wi-Fi or ethernet connection status"),          nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true, true, nullptr, nullptr, WidgetScope::Screen},
     {"firmware_restart", TR_NOOP("Firmware Restart"),  "cog_refresh",      TR_NOOP("Restart Klipper without rebooting"), nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"tool_switcher",    TR_NOOP("Tool Switcher"),     "arrow_left_right", TR_NOOP("Switch the active tool or extruder"),    nullptr,              nullptr,                               kCatControls, false, 2, 2, 1, 1, 8, 4, false, true, true},
     {"led",              TR_NOOP("LED Light"),         "lightbulb_outline",TR_NOOP("Turn the printer's lights on or off"),        "led_controllable",   "No LED strips detected",              kCatControls, true,  2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
@@ -71,11 +71,11 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"temp_stack",       TR_NOOP("Temperatures"),      "thermometer",      TR_NOOP("Nozzle, bed, and chamber in one widget"),     nullptr,              nullptr,                               kCatTemp,     false, 2, 2, 2, 2, 6, 4, false, true, true},
     {"thermistor",       TR_NOOP("Temperature Sensors"), "thermometer",    TR_NOOP("Readings from extra temperature sensors"), "temp_sensor_count", "No temperature sensors detected", kCatTemp,     false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"temp_graph",       TR_NOOP("Temperature Graph"), "chart_line",       TR_NOOP("Temperatures plotted over time"), nullptr,         nullptr,                               kCatTemp,     false, 4, 4, 2, 2, kBandColspan, 8, true, true, true, false},
-    {"preheat",          TR_NOOP("Preheat"),           "heat_wave",        TR_NOOP("Warm up for a material in one tap"),            nullptr,            nullptr,                               kCatTemp,     false, 6, 2, 4, 2, 8, 2, false, true, false},
+    {"preheat",          TR_NOOP("Preheat"),           "heat_wave",        TR_NOOP("Warm up for a material in one tap"),            nullptr,            nullptr,                               kCatTemp,     false, 6, 2, 4, 2, 8, 2, true, true, false},
     {"ams",              TR_NOOP("Multi-Filament System Status"),        "filament",         TR_NOOP("Slot colors, materials, and levels"),       "ams_slot_count",     "Requires Multi-Filament System or MMU hardware",        kCatFilament, false, 2, 2, 2, 2, 8, 4, true, true, true},
     {"bypass",           TR_NOOP("Bypass"),           "source_branch",    TR_NOOP("Toggle external spool bypass"), "ams_supports_bypass", "Requires a filament system with bypass", kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
-    {"active_spool",     TR_NOOP("Active Spool"),      "inventory",  TR_NOOP("The Spoolman spool currently loaded"),     nullptr,                  nullptr,                           kCatFilament, false, 2, 2, 1, 1, 8, 4, false, true, true},
-    {"filament",         TR_NOOP("Filament Sensor"),   "filament_sensor_alert",   TR_NOOP("Whether filament is loaded"),  "filament_sensor_count", "No filament sensor detected",      kCatFilament, true, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
+    {"active_spool",     TR_NOOP("Active Spool"),      "inventory",  TR_NOOP("The Spoolman spool currently loaded"),     nullptr,                  nullptr,                           kCatFilament, false, 2, 2, 1, 1, 8, 4, true, true, true},
+    {"filament",         TR_NOOP("Filament Sensor"),   "filament_sensor_alert",   TR_NOOP("Whether filament is loaded"),  "filament_sensor_count", "No filament sensor detected",      kCatFilament, true, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"filament_ops",     TR_NOOP("Filament Operations"), "filament",       TR_NOOP("Load, unload, purge, and extrude filament"), nullptr,           nullptr,                               kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true,  true, true},
     {"humidity",         TR_NOOP("Humidity"),          "water",            TR_NOOP("Humidity inside the enclosure"),         "humidity_sensor_count", "No humidity sensor detected",       kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"width_sensor",     TR_NOOP("Width Sensor"),      "ruler",            TR_NOOP("Measured filament diameter"),     "width_sensor_count", "No width sensor detected",            kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
@@ -95,14 +95,14 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"toolhead",         TR_NOOP("Toolhead"),          "axis_arrow",       TR_NOOP("Toolhead position and homing, with a plate view and Home All"), nullptr,           nullptr,                               kCatControls, false, 4, 4, 1, 1, 8, 8, false, true, true},
 #endif
     //                                                                                                                                          hint                                cat              en  col row min_c min_r max_c max_r  multi  half_c half_r merges_card
-    {"tips",             TR_NOOP("Tips"),              "help_circle",      TR_NOOP("Rotating tips for using your printer"),             nullptr,              nullptr,                               kCatSystem,   true,  8, 4, 4, 2, kBandColspan, 4, false, true, true, false, nullptr, nullptr, WidgetScope::Screen},
+    {"tips",             TR_NOOP("Tips"),              "help_circle",      TR_NOOP("Rotating tips for using your printer"),             nullptr,              nullptr,                               kCatSystem,   true,  8, 4, 4, 2, kBandColspan, 4, true, true, true, false, nullptr, nullptr, WidgetScope::Screen},
     // Two cells wide by one tall: the FlowGuard scale is horizontal, and it
     // carries a label at each end (#1017). One cell across had the arc, its
     // value and its mode text stacked in a box narrower than the words —
     // reported as showing "nothing useful". The minimum matches the default so
     // a drag cannot put it back there; height still scales down to one cell.
     {"clog_detection",   TR_NOOP("Clog Detection"),    "gauge",            TR_NOOP("Clog and flow health while printing"),   "clog_meter_mode",    "Requires a clog detector or filament motion sensor", kCatFilament, false, 4, 2, 4, 2, 8, 4, false, true, true},
-    {"filament_buffer",  TR_NOOP("Filament Buffer"),   "arrow_up_down",    TR_NOOP("Filament buffer position against its target"), "buffer_present", "Requires a filament pressure sensor or sync feedback", kCatFilament, false, 2, 2, 2, 2, 4, 2, false, false, false},
+    {"filament_buffer",  TR_NOOP("Filament Buffer"),   "arrow_up_down",    TR_NOOP("Filament buffer position against its target"), "buffer_present", "Requires a filament pressure sensor or sync feedback", kCatFilament, false, 2, 2, 2, 2, 4, 2, true, false, false},
     // One half-row tall is a status line: a single line of the message, scrolling when it
     // is too long. Taller boxes wrap it.
     {"display_message",  TR_NOOP("Printer Message"),   "message",          TR_NOOP("The message your printer's macros show (M117)"), nullptr,  nullptr,                           kCatPrint,    false, 4, 2, 2, 1, kBandColspan, 6, false, true, true},
@@ -111,7 +111,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     // Two cells square by default: at two cells tall the tile shows a live tail
     // of the console output, and below that it is the icon tile.
 #if HELIX_HAS_CONSOLE
-    {"gcode_console",    TR_NOOP("GCode Console"),     "console",          TR_NOOP("Send G-code and read the replies"),    nullptr,              nullptr,                               kCatControls, false, 4, 4, 1, 2, kBandColspan, kBandColspan, false, true, true},
+    {"gcode_console",    TR_NOOP("GCode Console"),     "console",          TR_NOOP("Send G-code and read the replies"),    nullptr,              nullptr,                               kCatControls, false, 4, 4, 1, 2, kBandColspan, kBandColspan, true, true, true},
 #endif
 #if HELIX_HAS_CAMERA
     {"camera",           TR_NOOP("Camera"),            "webcam",           TR_NOOP("Live view from your webcam"),           nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 2, 2, 8, 6, false, true, true, false},

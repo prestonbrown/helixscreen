@@ -7,9 +7,7 @@
 
 #include "async_lifetime_guard.h"
 #include "console_filter_engine.h"
-#include "core/subject.h"
 #include "src/ui/panel_widgets/tiled_panel_widget.h"
-#include "subject_managed_panel.h"
 
 #include <deque>
 #include <string>
@@ -41,10 +39,6 @@ class GCodeConsoleWidget : public TiledPanelWidget {
     void on_deactivate() override;
 
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-
-    const char** xml_attrs() const override {
-        return const_cast<const char**>(attrs_.data());
-    }
 
     static void clicked_cb(lv_event_t* e);
 
@@ -79,11 +73,8 @@ class GCodeConsoleWidget : public TiledPanelWidget {
     helix::ui::ConsoleFilterEngine filter_;
     helix::AsyncLifetimeGuard lifetime_;
 
-    std::string view_name_{"gcode_console_tail_view"};
-    helix::Subject view_subject_{};
-    SubjectManager subjects_;
-    std::vector<std::string> attr_storage_;
-    std::vector<const char*> attrs_;
+    /// This copy's View, bound as `${inst}_tail_view`.
+    lv_subject_t* view_subject_ = nullptr;
 };
 
 void register_gcode_console_widget();

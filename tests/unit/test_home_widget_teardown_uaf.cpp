@@ -45,6 +45,7 @@
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/network_model.h"
 #include "src/ui/panel_widgets/network_widget.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"
 #include "src/ui/panel_widgets/print_stats_widget.h"
@@ -749,7 +750,7 @@ TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
     // Whether the poll timer was ever started depends on the detected network,
     // so this pins the invariant rather than the transition: nothing may still
     // be polling once the tree is gone.
-    CHECK(NetworkWidgetTestAccess::signal_poll_timer(*widget) == nullptr);
+    CHECK(network_model::poll_timer() == nullptr);
 
     // The path that would have written into the freed tile.
     widget->detach();

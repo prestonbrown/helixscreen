@@ -33,6 +33,7 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_size.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/tips_model.h"
 #include "src/ui/panel_widgets/tips_widget.h"
 
 #include <string>
@@ -71,12 +72,15 @@ class FeaturedTipFixture : public LVGLUITestFixture {
 };
 
 /// The line the tile shows, whole: the label itself may end in an ellipsis.
-std::string shown_text() {
-    return lv_subject_get_string(lv_xml_get_subject(nullptr, "status_text"));
+/// @p inst names the copy by its subject prefix.
+std::string shown_text(const std::string& inst = "tips") {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, (inst + "_status_text").c_str());
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_string(subject);
 }
 
-bool tile_shows(const std::string& text, uint32_t budget_ms) {
-    return UITest::advance_until([&] { return shown_text() == text; }, budget_ms);
+bool tile_shows(const std::string& text, uint32_t budget_ms, const std::string& inst = "tips") {
+    return UITest::advance_until([&] { return shown_text(inst) == text; }, budget_ms);
 }
 
 /// Height @p label needs for all of its text at its own font and laid-out width.
@@ -141,6 +145,32 @@ TEST_CASE_METHOD(FeaturedTipFixture,
     CHECK(lv_obj_get_style_pad_top(tip_container, LV_PART_MAIN) ==
           theme_manager_get_spacing("space_sm"));
     h.widget().on_deactivate();
+}
+
+TEST_CASE_METHOD(FeaturedTipFixture,
+                 "two tips tiles share one featured poll and each fit the line to its own box",
+                 "[widget_size][tips][featured_tip][multi_instance]") {
+    PanelWidgetHarness<TipsWidget> wide(test_screen(), "tips");
+    PanelWidgetHarness<TipsWidget> narrow(test_screen(), "tips:2");
+    wide.resize(2, 1, 446, 108);
+    narrow.resize(2, 1, w_wide() - 1, 108);
+
+    post("two-tiles", "These go to eleven.");
+    wide.widget().on_activate();
+    narrow.widget().on_activate();
+    REQUIRE(tile_shows("These go to eleven.", 2000, "tips"));
+    REQUIRE(tile_shows("These go to eleven.", 2000, "tips_2"));
+    // Each copy picks its face for its own width: a compact tile never reads in the heading face.
+    CHECK(lv_obj_get_style_text_font(wide.child("status_text_label"), LV_PART_MAIN) ==
+          theme_manager_get_font("font_heading"));
+    CHECK(lv_obj_get_style_text_font(narrow.child("status_text_label"), LV_PART_MAIN) !=
+          theme_manager_get_font("font_heading"));
+
+    // The poll runs while any copy is on screen, and stops with the last.
+    wide.widget().on_deactivate();
+    CHECK(tips_model::polling());
+    narrow.widget().on_deactivate();
+    CHECK_FALSE(tips_model::polling());
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "tips text font follows width, not colspan",

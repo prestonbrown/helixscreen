@@ -59,8 +59,11 @@ class ConsoleTailFixture : public LVGLUITestFixture {
     IMoonrakerAPI* previous_api_ = get_moonraker_api();
 };
 
-int view() {
-    return lv_subject_get_int(lv_xml_get_subject(nullptr, "gcode_console_tail_view"));
+/// The view of the copy whose subject prefix is @p inst.
+int view(const std::string& inst = "gcode_console") {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, (inst + "_tail_view").c_str());
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_int(subject);
 }
 
 std::string row_text(lv_obj_t* row) {
@@ -148,6 +151,22 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two ce
         CHECK(rows(h).empty());
         CHECK(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
     }
+}
+
+TEST_CASE_METHOD(ConsoleTailFixture, "two console tiles each show the view for their own box",
+                 "[gcode_console_tail][panel_widget][multi_instance]") {
+    PanelWidgetHarness<GCodeConsoleWidget> short_tile(test_screen(), "gcode_console");
+    PanelWidgetHarness<GCodeConsoleWidget> tall_tile(test_screen(), "gcode_console:2");
+
+    short_tile.resize(4, 2, kW, 120);
+    tall_tile.resize(4, 4, kW, 240);
+    drain();
+
+    CHECK(view("gcode_console") == 0);
+    CHECK(view("gcode_console_2") == 2);
+    CHECK(hidden(short_tile, "gcode_console_tail"));
+    CHECK_FALSE(hidden(tall_tile, "gcode_console_tail"));
+    CHECK(hidden(tall_tile, "gcode_console_icon_face"));
 }
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newest-last",

@@ -58,12 +58,10 @@ class PreheatWidget : public PanelWidget {
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* split_btn_ = nullptr;
 
-    // The tool target button's caption, bound by the component. The button's
-    // visibility binds ToolState's extruder_count. Preheat is single-instance
-    // on the home grid, so the name is fixed.
-    helix::Subject tool_target_text_{};
-    char tool_target_text_buf_[64] = {};
-    SubjectManager subjects_;
+    // This copy's tool target caption, bound as `${inst}_tool_target_text`: each
+    // copy aims at its own head. The button's visibility binds ToolState's
+    // extruder_count.
+    lv_subject_t* tool_target_text_ = nullptr;
 
     int selected_material_ = 0; // index into helix::presets slots, not a fixed material
     bool heaters_active_ = false;

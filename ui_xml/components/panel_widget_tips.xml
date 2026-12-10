@@ -2,6 +2,11 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- This copy's subject prefix: <inst>_status_text is its line, <inst>_tip_is_featured
+         1 while that line is a featured one. -->
+    <prop name="inst" type="string" default=""/>
+  </api>
   <consts>
     <px name="accent_bar_width" value="4"/>
     <px name="accent_bar_gap" value="18"/>
@@ -25,16 +30,16 @@
             style_flex_track_place="center" style_flex_main_place="center" style_flex_cross_place="center"
             clickable="true">
       <style name="styles.press_dim" selector="pressed"/>
-      <bind_style_if_eq name="tip_pad_v" subject="tip_is_featured" ref_value="0"/>
-      <bind_style_if_eq name="featured_pad_v" subject="tip_is_featured" ref_value="1"/>
+      <bind_style_if_eq name="tip_pad_v" subject="${inst}_tip_is_featured" ref_value="0"/>
+      <bind_style_if_eq name="featured_pad_v" subject="${inst}_tip_is_featured" ref_value="1"/>
       <event_cb trigger="clicked" callback="tip_text_clicked_cb"/>
       <!-- "Tip: " prefix, left off a featured line (a joke is not a tip) -->
       <text_heading text="Tip:" style_text_color="#text">
-        <bind_flag_if_eq subject="tip_is_featured" flag="hidden" ref_value="1"/>
+        <bind_flag_if_eq subject="${inst}_tip_is_featured" flag="hidden" ref_value="1"/>
       </text_heading>
       <!-- Tip text (bound to subject) -->
       <text_heading name="status_text_label"
-                    bind_text="status_text" flex_grow="1" style_max_height="100%" long_mode="dots"
+                    bind_text="${inst}_status_text" flex_grow="1" style_max_height="100%" long_mode="dots"
                     style_text_color="#text"/>
       <!-- Question mark icon -->
       <icon src="help_circle" size="lg" variant="muted"/>
