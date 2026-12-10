@@ -145,3 +145,37 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
     CHECK(checked > 200);
     CHECK(overrun == std::string{});
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture, "print status tile: Pause and Stop share the row side by side",
+                 "[print_status_widget][layout][fit]") {
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
+    std::vector<const char*> attrs = widget.component_attrs();
+    lv_obj_t* comp = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_print_status", attrs.data()));
+    REQUIRE(comp != nullptr);
+    widget.attach_tile(comp, test_screen());
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    lv_obj_set_size(comp, 460, 230);
+    widget.notify_size_changed(8, 4, 460, 230);
+    process_lvgl(5);
+    lv_obj_update_layout(comp);
+    REQUIRE(widget.verdict().show_controls);
+
+    lv_obj_t* pause = lv_obj_find_by_name(comp, "btn_primary");
+    lv_obj_t* stop = lv_obj_find_by_name(comp, "btn_stop");
+    REQUIRE(pause != nullptr);
+    REQUIRE(stop != nullptr);
+    lv_area_t p;
+    lv_area_t s;
+    lv_obj_get_coords(pause, &p);
+    lv_obj_get_coords(stop, &s);
+    // One row, Stop after Pause, each taking about half of it.
+    CHECK(p.y1 == s.y1);
+    CHECK(p.x2 < s.x1);
+    CHECK(lv_area_get_width(&p) > 460 / 3);
+    CHECK(lv_area_get_width(&s) > 460 / 3);
+
+    widget.detach_tile();
+    lv_obj_delete(comp);
+}

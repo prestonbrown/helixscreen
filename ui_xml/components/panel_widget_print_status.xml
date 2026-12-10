@@ -7,7 +7,7 @@
 
      PrintStatusWidget decides what shows (print_status_widget_layout.h) and
      publishes it per copy as ${inst}_tile_*: rung (0 Glance, 3 Cell, 4 Wide, the
-     SizeRung ints), active, show_thumb, show_detail, show_controls, labelled,
+     SizeRung ints), active, show_thumb, show_detail, show_controls, labels (captions on the buttons),
      show_up_next and show_temps. The print data the rows bind is shared. -->
 <component>
   <api>
@@ -64,12 +64,12 @@
               scrollable="false" clickable="false" event_bubble="true">
         <ui_button name="ps_files_btn"
                    height="#button_height_sm" flex_grow="1" variant="outline" icon="folder" text="Print Files"
-                   label_hidden_subject="${inst}_tile_labelled" label_hidden_if_eq="0">
+                   label_hidden_subject="${inst}_tile_labels" label_hidden_if_eq="0">
           <event_cb trigger="clicked" callback="library_files_cb"/>
         </ui_button>
         <ui_button name="ps_reprint_btn"
                    height="#button_height_sm" flex_grow="1" variant="outline" icon="restart" text="Reprint"
-                   label_hidden_subject="${inst}_tile_labelled" label_hidden_if_eq="0">
+                   label_hidden_subject="${inst}_tile_labels" label_hidden_if_eq="0">
           <bind_state_if_eq subject="print_status_idle_has_last" state="disabled" ref_value="0"/>
           <event_cb trigger="clicked" callback="library_last_cb"/>
         </ui_button>
@@ -161,10 +161,9 @@
               </lv_obj>
             </lv_obj>
           </lv_obj>
+          <!-- inst="${inst}_tile": the buttons read ${inst}_tile_column, _fill and _labels. -->
           <panel_widget_control_buttons name="ps_controls"
-                                        width="100%" height="#button_height_sm" style_pad_all="0"
-                                        labels_subject="${inst}_tile_labelled" column_subject="${inst}_tile_off"
-                                        fill_subject="${inst}_tile_off">
+                                        width="100%" height="#button_height_sm" style_pad_all="0" inst="${inst}_tile">
             <bind_flag_if_eq subject="${inst}_tile_show_controls" flag="hidden" ref_value="0"/>
           </panel_widget_control_buttons>
           <print_status_temp_row name="ps_temps">
