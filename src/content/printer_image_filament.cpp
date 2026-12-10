@@ -3,6 +3,7 @@
 #include "printer_image_filament.h"
 
 #include "core/data_root_resolver.h"
+#include "helix_fs.h"
 #include "printer_image_regions.h"
 
 #include <limits>
@@ -10,11 +11,13 @@
 namespace helix {
 
 std::string printer_image_filament_mask(const std::string& source) {
-    // Artwork owns the physical lane arrangement; UI code never dispatches on a vendor.
-    if (printer_image_region_key(source) == "flashforge-adventurer-5x") {
-        return asset_path("assets/images/printer_filament/flashforge-adventurer-5x.png");
+    // An authored mask is the capability: adding artwork needs no C++ branch.
+    const std::string key = printer_image_region_key(source);
+    if (key.empty() || key.compare(0, 7, "custom:") == 0) {
+        return {};
     }
-    return {};
+    const std::string mask = asset_path("assets/images/printer_filament/" + key + ".png");
+    return helix::fs::exists(mask) ? mask : std::string{};
 }
 
 std::string printer_image_filament_key(const PrinterImageFilamentPalette& palette) {
