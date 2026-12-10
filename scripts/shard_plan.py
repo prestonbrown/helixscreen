@@ -32,6 +32,11 @@ first, each on the least-loaded shard. A case the weights file does not name
 (new since the file was written) costs the default, so a stale file degrades
 the balance, never the coverage.
 
+The real guard is the coverage check every plan runs against the real binary:
+the tests model Catch2's matching (the empty name, the exclusions, the -# tag,
+wildcards and case folding) with fakes, so a rule they get wrong fails that
+check loudly rather than skipping a case.
+
 Weights file: `<seconds>\\t<case name>` per line, `# default <seconds>` once,
 other `#` lines are comments. Names are raw, as Catch2 lists them.
 """
