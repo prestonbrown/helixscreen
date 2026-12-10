@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_keyboard.c b/src/drivers/sdl/lv_sdl_keyboard.c
-index 7a734158c..aebaa14ae 100644
+index 7a734158c..ef34eae79 100644
 --- a/src/drivers/sdl/lv_sdl_keyboard.c
 +++ b/src/drivers/sdl/lv_sdl_keyboard.c
 @@ -31,11 +31,17 @@ typedef struct {
@@ -61,7 +61,17 @@ index 7a734158c..aebaa14ae 100644
              /*If disp is NULL for any reason use the first indev with the correct type*/
              if(disp == NULL || lv_indev_get_display(indev) == disp) break;
          }
-@@ -191,6 +212,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
+@@ -139,6 +160,9 @@ void lv_sdl_keyboard_handler(SDL_Event * event)
+                 const uint32_t ctrl_key = keycode_to_ctrl_key(event->key.keysym.sym);
+                 if(ctrl_key == '\0')
+                     return;
++                /*A held Back or Escape acts once; held arrows keep repeating*/
++                if(event->key.repeat && ctrl_key == LV_KEY_ESC)
++                    return;
+                 const size_t len = lv_strlen(dsc->buf);
+                 if(len < KEYBOARD_BUFFER_SIZE - 1) {
+                     dsc->buf[len] = ctrl_key;
+@@ -191,6 +215,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
              return LV_KEY_DOWN;
  
          case SDLK_ESCAPE:
@@ -69,7 +79,7 @@ index 7a734158c..aebaa14ae 100644
              return LV_KEY_ESC;
  
          case SDLK_BACKSPACE:
-@@ -201,6 +223,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
+@@ -201,6 +226,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
  
          case SDLK_KP_ENTER:
          case '\r':

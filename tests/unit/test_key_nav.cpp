@@ -699,6 +699,27 @@ TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never
     CHECK(root_backs == 1);
 }
 
+TEST_CASE_METHOD(KeyNavFx, "Back on a dropdown closes its open list, and otherwise goes back",
+                 "[key_nav]") {
+    lv_obj_t* dropdown = lv_dropdown_create(root);
+    lv_obj_set_pos(dropdown, 600, 420);
+    lv_dropdown_set_options(dropdown, "one\ntwo");
+    lv_group_add_obj(keys.group(), dropdown);
+    lv_group_focus_obj(dropdown);
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+    helix::ScopeExit cleanup([] { KeyNavigator::instance().set_root_back_handler(nullptr); });
+    lv_obj_update_layout(test_screen());
+
+    lv_dropdown_open(dropdown);
+    keys.press(LV_KEY_ESC);
+    CHECK_FALSE(lv_dropdown_is_open(dropdown));
+    CHECK(root_backs == 0);
+
+    keys.press(LV_KEY_ESC); // closed: Back leaves, not swallowed by the focused dropdown
+    CHECK(root_backs == 1);
+}
+
 TEST_CASE_METHOD(CoverFx, "a full-screen flow over an open overlay takes the keys", "[key_nav]") {
     lv_obj_t* overlay = sibling(600, 480);
     make_button(overlay, 20, 20);
@@ -884,6 +905,13 @@ TEST_CASE_METHOD(KeyNavFx, "Android Back through the SDL keyboard is the navigat
     ev.type = SDL_KEYDOWN;
     ev.key.windowID = UINT32_MAX;
     ev.key.keysym.sym = SDLK_AC_BACK;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(root_backs == 1);
+
+    // Android repeats a held key; a held Back still acts once.
+    ev.key.repeat = 1;
+    lv_sdl_keyboard_handler(&ev);
     lv_sdl_keyboard_handler(&ev);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(root_backs == 1);
