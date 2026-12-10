@@ -92,8 +92,6 @@ struct ClogConfigFixture : LVGLUITestFixture {
         pump();
         backend->stop();
         auto& ams = AmsState::instance();
-        ams.set_source_override(0);
-        ams.set_danger_threshold_override(0);
         ams.clear_backends();
         ams.deinit_subjects();
         set_moonraker_api(previous_api);

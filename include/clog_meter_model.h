@@ -10,6 +10,19 @@
 
 namespace helix::ui {
 
+/// The five subjects a clog meter draws from, and their death signal.
+struct ClogMeterFeed {
+    lv_subject_t* mode = nullptr;
+    lv_subject_t* value = nullptr;
+    lv_subject_t* warning = nullptr;
+    lv_subject_t* danger_pct = nullptr;
+    lv_subject_t* peak_pct = nullptr;
+    SubjectLifetime lifetime;
+};
+
+/// AmsState's clog_meter_* subjects: the unconfigured reading.
+ClogMeterFeed ams_clog_meter_feed();
+
 /**
  * @brief The clog meter's subjects, subscribed once, delivered as a snapshot.
  *
@@ -39,7 +52,8 @@ class ClogMeterModel {
     /// read: the subclass is still constructing. Call relayout (or whatever
     /// the renderer's draw entry point is) once after construction, which the
     /// renderers already did for their own first paint.
-    explicit ClogMeterModel(Callback on_change);
+    /// @p feed defaults to AmsState's subjects; a configured meter passes its own.
+    explicit ClogMeterModel(Callback on_change, ClogMeterFeed feed = ams_clog_meter_feed());
     ~ClogMeterModel();
 
     ClogMeterModel(const ClogMeterModel&) = delete;

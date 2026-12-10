@@ -70,3 +70,52 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
     lv_obj_delete(img);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "two surfaces asking for one copy share one generation",
+                 "[exact_size_image][multi_instance]") {
+    // Two printer image copies the same size ask for the same cache entry.
+    lv_obj_t* img_a = lv_image_create(test_screen());
+    lv_obj_t* img_b = lv_image_create(test_screen());
+    for (lv_obj_t* img : {img_a, img_b}) {
+        lv_obj_set_size(img, kSide, kSide);
+    }
+    lv_obj_update_layout(test_screen());
+
+    const auto set_src = [](lv_obj_t* obj, const std::string& src) {
+        lv_image_set_src(obj, src.c_str());
+    };
+    const std::string source = "A:assets/images/printers/generic-corexy.png";
+    const std::string cache_path = helix::get_cached_printer_image_path(source, kSide, kSide);
+    std::error_code ec;
+    std::filesystem::remove(cache_path, ec);
+    {
+        ExactSizeImage a("ExactSizeImageTestA", [img_a]() { return img_a; }, set_src);
+        ExactSizeImage b("ExactSizeImageTestB", [img_b]() { return img_b; }, set_src);
+
+        const size_t before = ExactSizeImage::generations_started();
+        a.generate_if_missing(source);
+        b.generate_if_missing(source);
+        CHECK(ExactSizeImage::generations_started() - before == 1);
+
+        // The one result reaches both surfaces.
+        const std::string exact = "A:" + cache_path;
+        const auto shows_exact = [&exact](lv_obj_t* img) {
+            const void* src = lv_image_get_src(img);
+            return src && lv_image_src_get_type(src) == LV_IMAGE_SRC_FILE &&
+                   exact == static_cast<const char*>(src);
+        };
+        const auto deadline = std::chrono::steady_clock::now() + kGenerationBudget;
+        while (!(shows_exact(img_a) && shows_exact(img_b)) &&
+               std::chrono::steady_clock::now() < deadline) {
+            helix::ui::UpdateQueue::instance().drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(shows_exact(img_a));
+        CHECK(shows_exact(img_b));
+        a.cancel();
+        b.cancel();
+    }
+    std::filesystem::remove(cache_path, ec);
+    lv_obj_delete(img_a);
+    lv_obj_delete(img_b);
+}

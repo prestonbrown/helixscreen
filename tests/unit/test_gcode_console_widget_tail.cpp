@@ -149,7 +149,8 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two ce
         drain();
         CHECK(view() == 0);
         CHECK(rows(h).empty());
-        CHECK(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+        CHECK_FALSE(GCodeConsoleWidgetTestAccess::listening(h.widget()));
+        CHECK(gcode_console_model::handler_name().empty());
     }
 }
 
@@ -167,6 +168,34 @@ TEST_CASE_METHOD(ConsoleTailFixture, "two console tiles each show the view for t
     CHECK(hidden(short_tile, "gcode_console_tail"));
     CHECK_FALSE(hidden(tall_tile, "gcode_console_tail"));
     CHECK(hidden(tall_tile, "gcode_console_icon_face"));
+}
+
+TEST_CASE_METHOD(ConsoleTailFixture,
+                 "two console tails share one store fetch and one live subscription",
+                 "[gcode_console_tail][panel_widget][multi_instance]") {
+    PanelWidgetHarness<GCodeConsoleWidget> first(test_screen(), "gcode_console");
+    PanelWidgetHarness<GCodeConsoleWidget> second(test_screen(), "gcode_console:2");
+    first.resize(4, 8, kW, kTallH);
+    second.resize(4, 4, kW, 240);
+    drain();
+
+    CHECK(api_.gcode_store_calls() == 1);
+    REQUIRE(GCodeConsoleWidgetTestAccess::listening(first.widget()));
+    REQUIRE(GCodeConsoleWidgetTestAccess::listening(second.widget()));
+    CHECK(rows(first).back() == "ok");
+    CHECK(rows(second).back() == "ok");
+
+    // One line delivered once reaches both tails.
+    client_.dispatch_gcode_response("// shared line");
+    drain();
+    CHECK(rows(first).back() == "// shared line");
+    CHECK(rows(second).back() == "// shared line");
+
+    // The subscription outlives one copy leaving and ends with the last.
+    second.widget().on_deactivate();
+    CHECK_FALSE(gcode_console_model::handler_name().empty());
+    first.widget().on_deactivate();
+    CHECK(gcode_console_model::handler_name().empty());
 }
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newest-last",
@@ -222,18 +251,17 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail stops listening while Home is
     PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
-    REQUIRE_FALSE(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
-    const size_t before = GCodeConsoleWidgetTestAccess::lines(h.widget()).size();
+    REQUIRE_FALSE(gcode_console_model::handler_name().empty());
 
     h.widget().on_deactivate();
-    CHECK(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+    CHECK(gcode_console_model::handler_name().empty());
     client_.dispatch_gcode_response("// while hidden");
     drain();
-    CHECK(GCodeConsoleWidgetTestAccess::lines(h.widget()).size() == before);
+    CHECK(gcode_console_model::lines().empty());
 
     h.widget().on_activate();
     drain();
-    CHECK_FALSE(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
+    CHECK_FALSE(gcode_console_model::handler_name().empty());
     client_.dispatch_gcode_response("// back on screen");
     drain();
     CHECK(rows(h).back() == "// back on screen");
@@ -251,7 +279,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps a bounded ring of lines
     }
     drain();
 
-    const auto& lines = GCodeConsoleWidgetTestAccess::lines(h.widget());
+    const auto& lines = gcode_console_model::lines();
     REQUIRE(lines.size() == GCodeConsoleWidget::MAX_LINES);
     CHECK(lines.back().message == "// line " + std::to_string(total - 1));
     CHECK(lines.front().message ==
@@ -272,7 +300,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail survives teardown with work s
         // live line are both queued, not yet run, when the widget goes away.
         h.resize(4, 4, kW, 240);
         client_.dispatch_gcode_response("// queued behind teardown");
-        handler = GCodeConsoleWidgetTestAccess::handler_name(h.widget());
+        handler = gcode_console_model::handler_name();
         REQUIRE_FALSE(handler.empty());
     }
     drain();

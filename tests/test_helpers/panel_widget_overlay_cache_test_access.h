@@ -10,11 +10,9 @@ namespace helix {
 // tests/test_helpers/ TestAccess pattern ([L088]).
 class GCodeConsoleWidgetTestAccess {
   public:
-    static const std::deque<ConsolePanel::GcodeEntry>& lines(const GCodeConsoleWidget& w) {
-        return w.lines_;
-    }
-    static const std::string& handler_name(const GCodeConsoleWidget& w) {
-        return w.handler_name_;
+    /// Whether this copy holds gcode_console_model for its tail.
+    static bool listening(const GCodeConsoleWidget& w) {
+        return w.hold_id_ != 0;
     }
 };
 

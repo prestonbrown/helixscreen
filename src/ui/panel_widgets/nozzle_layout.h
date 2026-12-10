@@ -31,7 +31,7 @@ struct NozzleRowWidths {
 };
 
 /// Which label a row draws beside its icon. The values are the widget's
-/// published `nozzle_row_label_mode` subject ints, so XML ref_values and this
+/// published `<inst>_row_label_mode` subject ints, so XML ref_values and this
 /// enum stay in lockstep by construction.
 enum class NozzleLabelMode {
     None = 0,   ///< icon only: no spelling, nor even a number, fits

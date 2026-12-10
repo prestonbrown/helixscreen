@@ -730,7 +730,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget shows a sensor-only chamber
     w.attach(widget_obj, test_screen());
     helix::ui::UpdateQueue::instance().drain();
 
-    lv_subject_t* shown = lv_xml_get_subject(nullptr, "callout_chamber_shown");
+    lv_subject_t* shown = lv_xml_get_subject(nullptr, "printer_image_callout_chamber_shown");
     REQUIRE(shown != nullptr);
     CHECK(lv_subject_get_int(shown) != 0);
 

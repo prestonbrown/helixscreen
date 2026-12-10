@@ -196,7 +196,7 @@ struct ScopedLedStrips {
 };
 
 int mode_now() {
-    return lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_callout_mode"));
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_image_callout_mode"));
 }
 
 } // namespace
@@ -213,7 +213,32 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(lv_obj_is_hidden(h.child("callout_layer")));
     CHECK(shown(h, "callout_chip_bed"));
     CHECK(text_of(h, "callout_chip_bed") == helix::ui::temperature::heater_display(400, 600).temp);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_heating")) == 1);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_image_callout_bed_heating")) ==
+          1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "callouts: two copies each lay out callouts for their own box",
+                 "[printer_image][callouts][multi_instance]") {
+    const auto regions = prepare_tagged_widget();
+    PanelWidgetHarness<PrinterImageWidget> wide(test_screen(), "printer_image");
+    PanelWidgetHarness<PrinterImageWidget> small(test_screen(), "printer_image:2");
+    wide.resize(8, 4, 480, 160);
+    small.resize(4, 4, 160, 160);
+    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 640);
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
+    settle();
+
+    const auto mode_of = [](const char* name) {
+        return static_cast<helix::CalloutMode>(
+            lv_subject_get_int(lv_xml_get_subject(nullptr, name)));
+    };
+    CHECK_FALSE(helix::callout_mode_is_compact(mode_of("printer_image_callout_mode")));
+    CHECK(helix::callout_mode_is_compact(mode_of("printer_image_2_callout_mode")));
+    // Each tree reads its own copy's text: a compact chip drops the unit letter.
+    CHECK(shown(wide, "callout_chip_bed"));
+    CHECK(shown(small, "callout_chip_bed"));
+    CHECK(text_of(small, "callout_chip_bed") == "64°");
+    CHECK(text_of(wide, "callout_chip_bed") != text_of(small, "callout_chip_bed"));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level",
@@ -224,14 +249,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamber), 1);
     lv_subject_set_int(state().temperature_state().get_chamber_temp_subject(), 500);
     settle();
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_chamber_glow_level")) == 2);
+    CHECK(lv_subject_get_int(
+              lv_xml_get_subject(nullptr, "printer_image_callout_chamber_glow_level")) == 2);
     lv_obj_t* glow = h.child("callout_chamber_glow");
     CHECK_FALSE(lv_obj_is_hidden(glow));
     CHECK(lv_image_get_src(glow) != nullptr);
 
     lv_subject_set_int(state().temperature_state().get_chamber_temp_subject(), 250);
     settle();
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_chamber_glow_level")) == 0);
+    CHECK(lv_subject_get_int(
+              lv_xml_get_subject(nullptr, "printer_image_callout_chamber_glow_level")) == 0);
     CHECK(lv_obj_is_hidden(glow));
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamber), 0);
 }
@@ -318,7 +345,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a heater off but still hot greys 
     const auto regions = prepare_tagged_widget();
     PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
     h.resize(4, 4, 160, 160);
-    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "callout_bed_shown");
+    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "printer_image_callout_bed_shown");
     lv_obj_t* label = lv_obj_find_by_name(h.child("callout_chip_bed"), "chip_text");
     REQUIRE(label);
     const lv_color_t inactive = theme_manager_get_color("text_subtle");
@@ -559,7 +586,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a detached widget stops publishin
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 250);
     settle();
-    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "callout_bed_shown");
+    lv_subject_t* bed_shown = lv_xml_get_subject(nullptr, "printer_image_callout_bed_shown");
     REQUIRE(lv_subject_get_int(bed_shown) == 0);
     h.widget().detach();
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
@@ -1265,7 +1292,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: wide widget draws a line to the b
     CHECK(lv_obj_is_hidden(h.child("callout_line_nozzle")));
     // 40°C is too cool to glow, though the bed is climbing.
     const auto level = [] {
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_glow_level"));
+        return lv_subject_get_int(
+            lv_xml_get_subject(nullptr, "printer_image_callout_bed_glow_level"));
     };
     CHECK(level() == 0);
     CHECK(lv_obj_is_hidden(h.child("callout_bed_glow")));
@@ -1589,7 +1617,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: an untagged image draws no bed gl
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 600);
     settle();
     REQUIRE(mode_now() == static_cast<int>(CalloutMode::Docked));
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "callout_bed_glow_level")) > 0);
+    REQUIRE(lv_subject_get_int(
+                lv_xml_get_subject(nullptr, "printer_image_callout_bed_glow_level")) > 0);
     CHECK(lv_obj_is_hidden(h.child("callout_bed_glow")));
 }
 
