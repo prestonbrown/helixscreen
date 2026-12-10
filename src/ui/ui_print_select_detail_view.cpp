@@ -603,6 +603,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     }
     picks_held_for_start_ = false;
     preserve_temp_gcode_for_print_ = false;
+    // An open view gets no on_activate() to start this file's scan, and the
+    // previous file's scan would answer for this one until a new scan
+    // replaces it: its whole-file read takes whichever file is shown then.
+    const bool rescan_here = !same_file && is_visible();
 
     // Cache parameters for on_activate() to use
     current_filename_ = filename;
@@ -718,6 +722,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     if (visible_subject_) {
         lv_subject_set_int(visible_subject_, 1);
+    }
+
+    if (rescan_here) {
+        kick_off_headless_tools_scan();
     }
 
     // Publish readiness last: 1 when the cache seeded the chip state above,
