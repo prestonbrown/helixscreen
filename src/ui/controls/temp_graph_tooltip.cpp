@@ -21,10 +21,10 @@
 // State definition. Kept out of ui_temp_graph.h on purpose.
 struct temp_graph_tooltip_t {
     bool has_pin = false;
-    helix::temp_graph_internal::TempGraphHit pin{};
+    helix::temp_graph::detail::TempGraphHit pin{};
 };
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 namespace {
 // Graph is ui_temp_graph_t or const ui_temp_graph_t; the meta pointer keeps its constness.
@@ -468,7 +468,7 @@ void temp_graph_tooltip_free_state(ui_temp_graph_t* graph) {
     graph->tooltip = nullptr;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
 
 void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
     if (!ui_temp_graph_is_valid(graph)) {
@@ -488,7 +488,7 @@ void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
         // happens to begin over the chart does not raise a caption.
         // DECLARATIVE_OK: the chart is a C++-created widget with no XML layer,
         // and the handler needs the raw indev coordinates.
-        lv_obj_add_event_cb(graph->chart, helix::temp_graph_internal::tooltip_press_cb,
+        lv_obj_add_event_cb(graph->chart, helix::temp_graph::detail::tooltip_press_cb,
                             LV_EVENT_CLICKED, graph);
     } else {
         // temp_graph_tooltip_destroy is NOT used here: it also severs
@@ -497,11 +497,11 @@ void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
         // disable would leave a later re-enable pinning state on tap but
         // drawing nothing. Sever press_cb (below) and free the pin state
         // only; draw_cb stays registered and simply no-ops with no pin.
-        helix::temp_graph_internal::temp_graph_tooltip_clear(graph);
+        helix::temp_graph::detail::temp_graph_tooltip_clear(graph);
         lv_obj_remove_event_cb_with_user_data(graph->chart,
-                                              helix::temp_graph_internal::tooltip_press_cb, graph);
+                                              helix::temp_graph::detail::tooltip_press_cb, graph);
         lv_obj_set_clickable(graph->chart, false);
-        helix::temp_graph_internal::temp_graph_tooltip_free_state(graph);
+        helix::temp_graph::detail::temp_graph_tooltip_free_state(graph);
     }
 }
 

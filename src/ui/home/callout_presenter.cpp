@@ -168,10 +168,10 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
             const Chip* part = part_for(parts, *it);
             std::vector<CalloutChipOut> placed = out.chips;
             if (!part || !part->active || part->expendable ||
-                !callout_detail::dock_free(in, out.image,
-                                           {{part->kind, part->w_full, std::nullopt, false,
-                                             part->w_full_unlabeled, part->h}},
-                                           placed)) {
+                !callout::detail::dock_free(in, out.image,
+                                            {{part->kind, part->w_full, std::nullopt, false,
+                                              part->w_full_unlabeled, part->h}},
+                                            placed)) {
                 ++it;
                 continue;
             }
@@ -217,7 +217,7 @@ void CalloutPresenter::place_glow(const Chip& part, const ImageRegions& r,
     const auto k = static_cast<size_t>(part.kind);
     if (k >= glow_key_.size())
         return;
-    using callout_detail::px;
+    using callout::detail::px;
     const auto to_px = [&](NormPoint p) {
         return CalloutPoint{px(p.x, image.x, image.w), px(p.y, image.y, image.h)};
     };

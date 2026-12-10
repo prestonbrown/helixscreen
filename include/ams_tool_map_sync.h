@@ -39,7 +39,7 @@
 
 namespace helix::printer {
 
-namespace tool_map_detail {
+namespace tool_map::detail {
 
 /// Seed a scratch registry with @p slot_count anonymous lanes.
 ///
@@ -69,7 +69,7 @@ inline void publish_ledger(AmsSystemInfo& info, const SlotRegistry& ledger, int 
     info.tool_to_slot_map = ledger.tool_map();
 }
 
-} // namespace tool_map_detail
+} // namespace tool_map::detail
 
 /**
  * @brief Re-derive the forward map from the per-slot mapped_tool values.
@@ -82,7 +82,7 @@ inline void sync_tool_map_from_slots(AmsSystemInfo& info) {
     const int slot_count = info.total_slots > 0 ? info.total_slots : 0;
 
     SlotRegistry ledger;
-    tool_map_detail::seed_ledger(ledger, slot_count);
+    tool_map::detail::seed_ledger(ledger, slot_count);
 
     for (int i = 0; i < slot_count; ++i) {
         const auto* slot = info.get_slot_global(i);
@@ -91,7 +91,7 @@ inline void sync_tool_map_from_slots(AmsSystemInfo& info) {
         }
     }
 
-    tool_map_detail::publish_ledger(info, ledger, slot_count);
+    tool_map::detail::publish_ledger(info, ledger, slot_count);
 }
 
 /**
@@ -116,7 +116,7 @@ inline void sync_tool_map_from_forward(AmsSystemInfo& info, bool identity_fallba
     const int slot_count = info.total_slots > 0 ? info.total_slots : 0;
 
     SlotRegistry ledger;
-    tool_map_detail::seed_ledger(ledger, slot_count);
+    tool_map::detail::seed_ledger(ledger, slot_count);
 
     // set_tool_map() applies the whole forward vector at once, clearing every
     // prior mapped_tool first, so the scratch registry ends up stating exactly
@@ -135,7 +135,7 @@ inline void sync_tool_map_from_forward(AmsSystemInfo& info, bool identity_fallba
         }
     }
 
-    tool_map_detail::publish_ledger(info, ledger, slot_count);
+    tool_map::detail::publish_ledger(info, ledger, slot_count);
 }
 
 /**
@@ -162,11 +162,11 @@ inline void assign_tool_slot(AmsSystemInfo& info, int tool_number, int global_sl
     }
 
     SlotRegistry ledger;
-    tool_map_detail::seed_ledger(ledger, slot_count);
+    tool_map::detail::seed_ledger(ledger, slot_count);
     ledger.set_tool_map(info.tool_to_slot_map);
     ledger.set_tool_mapping(global_slot, tool_number);
 
-    tool_map_detail::publish_ledger(info, ledger, slot_count);
+    tool_map::detail::publish_ledger(info, ledger, slot_count);
 }
 
 } // namespace helix::printer

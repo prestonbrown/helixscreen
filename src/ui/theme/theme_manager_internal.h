@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <string>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 /// Canonical ui_xml directory for token discovery, resolved once through the
 /// asset-root seam. On CWD-less targets (ESP-IDF VFS) this is an absolute path
@@ -181,4 +181,4 @@ struct ThemeSubjects {
 
 ThemeSubjects& subjects();
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

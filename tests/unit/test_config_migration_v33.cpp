@@ -32,7 +32,7 @@ json old_preset_fans() {
 
 json migrate(json config) {
     config["config_version"] = 32;
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     return config;
 }

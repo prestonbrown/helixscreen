@@ -33,7 +33,7 @@
 
 namespace helix::ui {
 
-namespace sim_contract_detail {
+namespace sim_contract::detail {
 
 template <typename Sim, typename Extras, typename = void>
 struct init_takes_rng : std::false_type {};
@@ -72,31 +72,31 @@ template <typename Sim>
 struct has_heap_bytes<Sim, std::void_t<decltype(std::declval<const Sim&>().heap_bytes())>>
     : std::true_type {};
 
-} // namespace sim_contract_detail
+} // namespace sim_contract::detail
 
 /// True when `Sim` initializes from the frame, (the rng,) the level and `Extra`.
 template <typename Sim, typename... Extra>
 inline constexpr bool sim_inits_with_v =
-    sim_contract_detail::init_takes_rng<Sim, std::tuple<Extra...>>::value ||
-    sim_contract_detail::init_no_rng<Sim, std::tuple<Extra...>>::value;
+    sim_contract::detail::init_takes_rng<Sim, std::tuple<Extra...>>::value ||
+    sim_contract::detail::init_no_rng<Sim, std::tuple<Extra...>>::value;
 
 /// True when `Sim` steps on the frame, (the rng,) `Extra` and the dirty list.
 template <typename Sim, typename... Extra>
 inline constexpr bool sim_steps_with_v =
-    sim_contract_detail::step_takes_rng<Sim, std::tuple<Extra...>>::value ||
-    sim_contract_detail::step_no_rng<Sim, std::tuple<Extra...>>::value;
+    sim_contract::detail::step_takes_rng<Sim, std::tuple<Extra...>>::value ||
+    sim_contract::detail::step_no_rng<Sim, std::tuple<Extra...>>::value;
 
 /// True when `Sim` reports the bytes it holds.
 template <typename Sim>
-inline constexpr bool sim_has_heap_bytes_v = sim_contract_detail::has_heap_bytes<Sim>::value;
+inline constexpr bool sim_has_heap_bytes_v = sim_contract::detail::has_heap_bytes<Sim>::value;
 
 /// `sim.init()` on `frame` at `level`, passing `rng` when the sim draws random numbers.
 template <typename Sim, typename... Extra>
 void init_sim(Sim& sim, FrameTarget& frame, std::minstd_rand& rng, size_t level, Extra&&... extra) {
-    if constexpr (sim_contract_detail::init_takes_rng<Sim, std::tuple<Extra&&...>>::value) {
+    if constexpr (sim_contract::detail::init_takes_rng<Sim, std::tuple<Extra&&...>>::value) {
         sim.init(frame, rng, level, std::forward<Extra>(extra)...);
     } else {
-        static_assert(sim_contract_detail::init_no_rng<Sim, std::tuple<Extra&&...>>::value,
+        static_assert(sim_contract::detail::init_no_rng<Sim, std::tuple<Extra&&...>>::value,
                       "the sim's init() does not take (frame, [rng,] level, extra...)");
         sim.init(frame, level, std::forward<Extra>(extra)...);
     }
@@ -106,10 +106,10 @@ void init_sim(Sim& sim, FrameTarget& frame, std::minstd_rand& rng, size_t level,
 template <typename Sim, typename... Extra>
 void step_sim(Sim& sim, uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
               std::vector<DirtyRect>& dirty, Extra&&... extra) {
-    if constexpr (sim_contract_detail::step_takes_rng<Sim, std::tuple<Extra&&...>>::value) {
+    if constexpr (sim_contract::detail::step_takes_rng<Sim, std::tuple<Extra&&...>>::value) {
         sim.step(dt_ms, frame, rng, std::forward<Extra>(extra)..., dirty);
     } else {
-        static_assert(sim_contract_detail::step_no_rng<Sim, std::tuple<Extra&&...>>::value,
+        static_assert(sim_contract::detail::step_no_rng<Sim, std::tuple<Extra&&...>>::value,
                       "the sim's step() does not take (dt, frame, [rng,] extra..., dirty)");
         sim.step(dt_ms, frame, std::forward<Extra>(extra)..., dirty);
     }

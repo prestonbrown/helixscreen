@@ -350,8 +350,8 @@ TEST_CASE("the sweep reclaims NOTHING on a host build", "[cache]") {
 
 #include "system/helix_cache_dir_internal.h"
 
-using helix::cache_internal::CacheCandidate;
-using helix::cache_internal::select_stale_paths;
+using helix::cache::detail::CacheCandidate;
+using helix::cache::detail::select_stale_paths;
 
 namespace {
 /// Every path is usable — the common case on a device.
@@ -434,7 +434,7 @@ TEST_CASE("select_stale_paths returns nothing when no rung is usable", "[cache]"
 // so any two paths drive it.
 // ---------------------------------------------------------------------------
 
-using helix::cache_internal::migrate_state_root;
+using helix::cache::detail::migrate_state_root;
 
 namespace {
 /// <root>/<sub>/marker, so a move has real content to carry.
@@ -518,7 +518,7 @@ TEST_CASE("migrate_state_root drops empty legacy scaffolding", "[cache]") {
 // migrate_state_identity() - the telemetry identity follows a state root move
 // ---------------------------------------------------------------------------
 
-using helix::cache_internal::migrate_state_identity;
+using helix::cache::detail::migrate_state_identity;
 
 namespace {
 void write_identity(const std::string& root, const std::string& uuid) {
@@ -585,7 +585,7 @@ TEST_CASE("migrate_state_identity does nothing without a legacy identity", "[cac
 
 using helix::FlashForgeModTree;
 using helix::board::Board;
-using helix::cache_internal::board_cache_candidates;
+using helix::cache::detail::board_cache_candidates;
 
 namespace {
 /// The paths of @p rungs, in order, after checking each is a labelled platform rung.
@@ -657,7 +657,7 @@ TEST_CASE("the Forge-X state root is a known state root", "[cache]") {
 }
 
 TEST_CASE("only a Forge-X tree moves its identity off the Z-Mod state root", "[cache][2092]") {
-    using helix::cache_internal::state_identity_migration;
+    using helix::cache::detail::state_identity_migration;
     using P = std::optional<std::pair<std::string, std::string>>;
     const P forgex{{"/srv/helixscreen-state", "/opt/config/mod_data/helixscreen-state"}};
 
@@ -675,7 +675,7 @@ TEST_CASE("only a Forge-X tree moves its identity off the Z-Mod state root", "[c
 
 TEST_CASE("state_root_candidates puts the board's state roots before the host fallbacks",
           "[cache][2085]") {
-    using helix::cache_internal::state_root_candidates;
+    using helix::cache::detail::state_root_candidates;
     using V = std::vector<std::string>;
 
     // The telemetry identity resolves here; the board's root is the one beside

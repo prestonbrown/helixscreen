@@ -23,7 +23,7 @@
 
 #include <spdlog/spdlog.h>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 // ============================================================================
 // LVGL Theme Infrastructure
@@ -554,4 +554,4 @@ void theme_update_colors(bool is_dark) {
     spdlog::debug("[Theme] Updated colors, dark_mode={}", is_dark);
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

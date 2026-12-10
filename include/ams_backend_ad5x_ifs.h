@@ -108,7 +108,7 @@ class Ad5xIfsTestAccess;
 /// the motion sensor reads `filament_detected=false` on a lane that is loaded but
 /// idle. Anything that needs an authoritative empty head must use the switch pair
 /// `head_switch_seen_ && !head_switch_present_` instead - that is what the #1065
-/// row 28 seated head-gate and the runout detector below both do.
+/// seated head-gate and the runout detector below both do.
 ///
 /// Ports are 1-based (1..port_count()), slots are 0-based.
 /// slot_to_port = slot + 1, port_to_slot = port - 1.
@@ -333,7 +333,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     [[nodiscard]] static std::vector<helix::RecoveryAction>
     runout_recovery_actions(const RunoutRecoveryInputs& in);
 
-    // --- AmsBackend interface ---
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::AD5X_IFS;
     }
@@ -720,7 +719,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // server.spoolman.post_spool_id for AD5X. AD5X has no per-spool identity
     // (no RFID/color sensing) so the lane->spool link can be stale after a
     // physical swap; auto-firing set_active_spool against a stale link bumped
-    // "last used" on the wrong spool (#1071, symptom A). AD5X has no native
+    // "last used" on the wrong spool (#1071). AD5X has no native
     // active-spool mechanism either, so this simply disables auto active-spool
     // tracking for this printer. All Spoolman writes become explicit-user-only.
     [[nodiscard]] bool manages_active_spool() const override {
@@ -846,8 +845,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // under the stock filament_*_sensor sections (#1065). Asserts loaded
     // on "Extruder: N" and clears on "Extruder: None" ONLY when physical presence
     // corroborates an empty head — never strands seated filament on a firmware
-    // that drops the extruder pointer post-runout (C1/#995) nor clobbers a real
-    // head switch sensor whose lane still reads present (C2). Returns true if
+    // that drops the extruder pointer post-runout (#995) nor clobbers a real
+    // head switch sensor whose lane still reads present. Returns true if
     // head_filament_ changed. Caller MUST hold mutex_.
     bool derive_head_loaded_from_summary_locked(const ZColorSilentResult& result);
     // A COMMANDED unload that reached its terminal state empties the toolhead, so
@@ -1201,7 +1200,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     void detect_local_adventurer_json_path();
     void detect_load_unload_completion(bool head_detected);
 
-    // === Unattended runout detection (#1250, reported as #1247) ===
+    // === Unattended runout detection (#1250) ===
     //
     // The hole this fills: detect_load_unload_completion() only reacts to a head
     // transition while action is LOADING or UNLOADING, and check_action_timeout()
@@ -1274,8 +1273,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// the log and the sentence on screen cannot disagree. Caller holds mutex_.
     [[nodiscard]] int backup_state_locked() const;
 
-    // === Live load/unload progress phase tracker ===
-    //
     // Between the moment WE start a load/unload (load_filament / unload_filament)
     // and the moment the operation finalizes (head transition completes, or the
     // action-timeout backstop fires), this tracker synthesizes the firmware's
@@ -1381,7 +1378,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // Caller holds mutex_.
     bool module_owns_seated_lane_locked() const;
 
-    // Belt-and-suspenders for #1065 row 28: the firmware does NOT blank
+    // Belt-and-suspenders for #1065: the firmware does NOT blank
     // FFMInfo.channel / IFS_STATUS Chan when a lane is ejected (same stickiness as
     // ffmColor/ffmType), so a stale seated pointer at the just-ejected lane would
     // keep offering Unload until the next head-gated poll. If the seated channel
@@ -1391,7 +1388,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // is loaded. Caller holds mutex_.
     bool clear_seated_if_ejected_locked(int slot_index);
 
-    // Debug trace of the seated-authority state (#1065 field confirmation): dumps
+    // Debug trace of the seated-authority state (#1065): dumps
     // ffm_channel_ / seated_chan_ / current_slot / head_filament_ / switch
     // authority / port presence so a debug bundle can confirm whether
     // FFMInfo.channel stays stale through an eject->poll and whether the head-gate
@@ -1551,7 +1548,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // switch AND the ifs_motion_sensor, and the motion sensor is device-confirmed
     // to read filament_detected=false while a lane is loaded-but-idle (header NOTE
     // above). So head_filament_==false is NOT trustworthy on its own. The
-    // FFMInfo.channel / IFS_STATUS Chan head-gate (#1065 row 28) must only reject a
+    // FFMInfo.channel / IFS_STATUS Chan head-gate (#1065) must only reject a
     // sticky seated channel when an AUTHORITATIVE empty-head reading exists — i.e.
     // the switch sensor itself says empty — never on a motion-only false-negative.
     // head_switch_seen_ latches true once the filament_switch_sensor /
@@ -1563,7 +1560,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     bool head_switch_seen_ = false;
     bool head_switch_present_ = false;
 
-    // --- Unattended runout detection (#1250 / #1247) ---
+    // --- Unattended runout detection (#1250) ---
     // Set on a genuine head-switch present->absent EDGE; nullopt otherwise. An
     // edge, not a level, on purpose: a printer that boots already paused with an
     // empty toolhead has no runout to report, and a level test would invent one.
@@ -1645,9 +1642,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // power cycle (the "stock screen glitch" its README names). Log-only
     // visibility — the plugin runs its `_UNLOCK_IFS` delayed gcode itself when
     // this is on, and HelixScreen must not send hardware motion unprompted.
-    // Recorded because "a plain reboot may itself change IFS behavior" is the
-    // confounder that muddied #1247's screen A/B test; a debug bundle should
-    // answer whether the plugin's unlock was armed (#1247).
+    // Recorded because a plain reboot may itself change IFS behavior; a debug
+    // bundle should answer whether the plugin's unlock was armed (#1247).
     std::optional<bool> ifs_unlock_after_boot_;
 
     // Set by apply_save_variables_locked() when a lessWaste `<prefix>_colors` or
@@ -1762,7 +1758,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     static constexpr int kSwapLoadingTimeoutSeconds = 180;
     std::chrono::steady_clock::time_point action_start_time_;
 
-    // Indeterminate ("Working…") detector (#1065 row 14). Distinct from the
+    // Indeterminate ("Working…") detector (#1065). Distinct from the
     // coarse ERROR budgets above: those flip a stalled op to ERROR after minutes,
     // this flips a SHORT ~8s no-progress window into a busy indicator so the
     // frozen live-temp number ("Heat 225/230") doesn't read as a hang while the

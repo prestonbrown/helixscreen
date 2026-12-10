@@ -16,7 +16,7 @@ namespace {
 
 json migrate(json hardware) {
     json config{{"config_version", 36}, {"printers", {{"p", {{"hardware", std::move(hardware)}}}}}};
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     return config["printers"]["p"]["hardware"];
 }

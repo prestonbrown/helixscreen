@@ -13,12 +13,12 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::temp_graph_internal::find_meta_by_id;
-using helix::temp_graph_internal::kTempGraphTooltipHitRadiusPx;
-using helix::temp_graph_internal::temp_graph_compute_geometry;
-using helix::temp_graph_internal::temp_graph_geometry_t;
-using helix::temp_graph_internal::temp_graph_tooltip_box_area;
-using helix::temp_graph_internal::tooltip_hit_test;
+using helix::temp_graph::detail::find_meta_by_id;
+using helix::temp_graph::detail::kTempGraphTooltipHitRadiusPx;
+using helix::temp_graph::detail::temp_graph_compute_geometry;
+using helix::temp_graph::detail::temp_graph_geometry_t;
+using helix::temp_graph::detail::temp_graph_tooltip_box_area;
+using helix::temp_graph::detail::tooltip_hit_test;
 
 // Mirrors TempGraphTestFixture in test_temp_graph.cpp (headless display + a
 // parent screen). Kept local rather than shared because that fixture is defined
@@ -232,7 +232,7 @@ TEST_CASE_METHOD(TooltipTestFixture, "empty leading slots are never candidates",
     ui_temp_graph_destroy(g);
 }
 
-using helix::temp_graph_internal::target_deci_at;
+using helix::temp_graph::detail::target_deci_at;
 
 TEST_CASE_METHOD(TooltipTestFixture, "target lookup handles a partially filled buffer",
                  "[ui][tooltip][target]") {
@@ -296,9 +296,9 @@ TEST_CASE_METHOD(TooltipTestFixture, "heater off reports no target", "[ui][toolt
     ui_temp_graph_destroy(g);
 }
 
-using helix::temp_graph_internal::temp_graph_tooltip_on_sample_pushed;
-using helix::temp_graph_internal::temp_graph_tooltip_pin;
-using helix::temp_graph_internal::temp_graph_tooltip_pinned;
+using helix::temp_graph::detail::temp_graph_tooltip_on_sample_pushed;
+using helix::temp_graph::detail::temp_graph_tooltip_pin;
+using helix::temp_graph::detail::temp_graph_tooltip_pinned;
 
 TEST_CASE_METHOD(TooltipTestFixture, "tooltip is off by default", "[ui][tooltip][lifecycle]") {
     ui_temp_graph_t* g = make_graph();
@@ -436,7 +436,7 @@ TEST_CASE_METHOD(TooltipTestFixture, "re-enabling after a disable still draws a 
     const uint32_t count = lv_obj_get_event_count(g->chart);
     for (uint32_t i = 0; i < count; i++) {
         lv_event_dsc_t* dsc = lv_obj_get_event_dsc(g->chart, i);
-        if (lv_event_dsc_get_cb(dsc) == helix::temp_graph_internal::temp_graph_tooltip_draw_cb) {
+        if (lv_event_dsc_get_cb(dsc) == helix::temp_graph::detail::temp_graph_tooltip_draw_cb) {
             draw_cb_count++;
         }
     }
@@ -552,7 +552,7 @@ TEST_CASE_METHOD(TooltipTestFixture, "destroy severs the press callback before c
 }
 
 TEST_CASE("caption sits above the point when there is room", "[ui][tooltip][layout]") {
-    helix::temp_graph_internal::temp_graph_geometry_t geo{};
+    helix::temp_graph::detail::temp_graph_geometry_t geo{};
     geo.cx1 = 100;
     geo.cy1 = 50;
     geo.cw = 400;
@@ -564,7 +564,7 @@ TEST_CASE("caption sits above the point when there is room", "[ui][tooltip][layo
 }
 
 TEST_CASE("caption flips below a point near the top", "[ui][tooltip][layout]") {
-    helix::temp_graph_internal::temp_graph_geometry_t geo{};
+    helix::temp_graph::detail::temp_graph_geometry_t geo{};
     geo.cx1 = 100;
     geo.cy1 = 50;
     geo.cw = 400;
@@ -575,7 +575,7 @@ TEST_CASE("caption flips below a point near the top", "[ui][tooltip][layout]") {
 }
 
 TEST_CASE("caption clamps inside the plot horizontally", "[ui][tooltip][layout]") {
-    helix::temp_graph_internal::temp_graph_geometry_t geo{};
+    helix::temp_graph::detail::temp_graph_geometry_t geo{};
     geo.cx1 = 100;
     geo.cy1 = 50;
     geo.cw = 400;
@@ -592,7 +592,7 @@ TEST_CASE("caption clamps inside the plot horizontally", "[ui][tooltip][layout]"
 // must hold at once — the original clamp-order bug satisfied the left edge
 // while blowing past the right, so a one-sided assertion would have missed it.
 TEST_CASE("caption shrinks to fit when wider than the plot", "[ui][tooltip][layout]") {
-    helix::temp_graph_internal::temp_graph_geometry_t geo{};
+    helix::temp_graph::detail::temp_graph_geometry_t geo{};
     geo.cx1 = 100;
     geo.cy1 = 50;
     geo.cw = 400;
@@ -605,7 +605,7 @@ TEST_CASE("caption shrinks to fit when wider than the plot", "[ui][tooltip][layo
 
 // Same defect, vertical axis.
 TEST_CASE("caption shrinks to fit when taller than the plot", "[ui][tooltip][layout]") {
-    helix::temp_graph_internal::temp_graph_geometry_t geo{};
+    helix::temp_graph::detail::temp_graph_geometry_t geo{};
     geo.cx1 = 100;
     geo.cy1 = 50;
     geo.cw = 400;
@@ -629,7 +629,7 @@ TEST_CASE_METHOD(TooltipTestFixture, "the time axis follows a wall-clock step",
     const int64_t now_ms = 1791178240000LL;
     ui_temp_graph_update_series_with_time(g, id, 120.0f, now_ms);
 
-    const auto axis = helix::temp_graph_internal::temp_graph_time_axis(g);
+    const auto axis = helix::temp_graph::detail::temp_graph_time_axis(g);
     CHECK(axis.latest_ms == now_ms);
     CHECK(axis.total_ms ==
           static_cast<int64_t>(g->point_count) * UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000);

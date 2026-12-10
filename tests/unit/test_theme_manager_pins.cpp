@@ -257,7 +257,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme subjects exist once the theme is init
 // other modules hold for the life of the fixture.
 TEST_CASE_METHOD(LVGLTestFixture, "ThemeSubjects::deinit drops every observer",
                  "[theme_pins][theme]") {
-    helix::theme_detail::ThemeSubjects subs;
+    helix::theme::detail::ThemeSubjects subs;
     subs.changed.init_int(7);
     subs.breakpoint.init_int(2);
     subs.breakpoint_v.init_int(3);
@@ -305,17 +305,17 @@ TEST_CASE("size suffix ladder agrees across its users", "[theme_pins][theme]") {
                         {"_xxlarge", 6, 1001}};
     for (const Row& r : rows) {
         INFO(r.suffix);
-        CHECK(helix::theme_detail::tier_for_suffix(r.suffix) == r.tier);
+        CHECK(helix::theme::detail::tier_for_suffix(r.suffix) == r.tier);
         CHECK(std::string(theme_manager_get_breakpoint_suffix(r.resolution)) == r.suffix);
-        CHECK(helix::theme_detail::has_dynamic_suffix(std::string("space_md") + r.suffix));
-        CHECK_FALSE(helix::theme_detail::has_dynamic_suffix(r.suffix));
+        CHECK(helix::theme::detail::has_dynamic_suffix(std::string("space_md") + r.suffix));
+        CHECK_FALSE(helix::theme::detail::has_dynamic_suffix(r.suffix));
     }
-    CHECK(helix::theme_detail::has_dynamic_suffix("screen_bg_light"));
-    CHECK(helix::theme_detail::has_dynamic_suffix("screen_bg_dark"));
-    CHECK_FALSE(helix::theme_detail::has_dynamic_suffix("space_md"));
-    CHECK_FALSE(helix::theme_detail::has_dynamic_suffix("space_md_larger"));
-    CHECK(helix::theme_detail::tier_for_suffix("_light") == -1);
-    CHECK(helix::theme_detail::tier_for_suffix("") == -1);
+    CHECK(helix::theme::detail::has_dynamic_suffix("screen_bg_light"));
+    CHECK(helix::theme::detail::has_dynamic_suffix("screen_bg_dark"));
+    CHECK_FALSE(helix::theme::detail::has_dynamic_suffix("space_md"));
+    CHECK_FALSE(helix::theme::detail::has_dynamic_suffix("space_md_larger"));
+    CHECK(helix::theme::detail::tier_for_suffix("_light") == -1);
+    CHECK(helix::theme::detail::tier_for_suffix("") == -1);
 }
 
 namespace {

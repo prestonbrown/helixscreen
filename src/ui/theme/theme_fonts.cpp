@@ -27,10 +27,10 @@
 #endif
 
 using namespace helix;
-using helix::theme_detail::runtime;
+using helix::theme::detail::runtime;
 
-std::string helix::theme_detail::scaled_linked_face(lv_xml_component_scope_t* scope,
-                                                    const char* face) {
+std::string helix::theme::detail::scaled_linked_face(lv_xml_component_scope_t* scope,
+                                                     const char* face) {
     const double ui_scale = helix::DisplayMetrics::active_scale();
     if (!face || ui_scale <= 1.0) {
         return face ? face : "";
@@ -68,19 +68,19 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
     // Auto-discover all string tokens from all XML files (including optional _micro, _tiny,
     // _xlarge, and _xxlarge)
     auto micro_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_micro");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_micro");
     auto tiny_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_tiny");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_tiny");
     auto small_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_small");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_small");
     auto medium_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_medium");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_medium");
     auto large_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_large");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_large");
     auto xlarge_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_xlarge");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_xlarge");
     auto xxlarge_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_xxlarge");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_xxlarge");
 
     int registered = 0;
     for (const auto& [base_name, small_val] : small_tokens) {
@@ -170,7 +170,7 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             // pointer into the token maps.
             std::string scaled_font_storage;
             if (is_font_constant) {
-                scaled_font_storage = helix::theme_detail::scaled_linked_face(scope, value);
+                scaled_font_storage = helix::theme::detail::scaled_linked_face(scope, value);
                 value = scaled_font_storage.c_str();
             }
 
@@ -180,7 +180,7 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             // platform's compiled tier range (build bug), stay silent when it's
             // above the max tier (expected pruning).
             if (is_font_constant && lv_xml_get_font_silent(scope, value) == nullptr) {
-                int tier = helix::theme_detail::tier_for_suffix(selected_suffix);
+                int tier = helix::theme::detail::tier_for_suffix(selected_suffix);
                 if (tier >= 0 && tier <= HELIX_MAX_FONT_TIER) {
                     spdlog::warn("[Theme] Font '{}' expected for tier '{}' but not linked "
                                  "(build bug?) — falling back to _large",
@@ -238,7 +238,7 @@ bool theme_manager_font_token_is_base(const char* token) {
         return false;
     const char* name = token + 5;
     const size_t len = strlen(name);
-    for (const char* suffix : helix::theme_detail::kSizeSuffixes) {
+    for (const char* suffix : helix::theme::detail::kSizeSuffixes) {
         const size_t slen = strlen(suffix);
         if (len > slen && strcmp(name + len - slen, suffix) == 0)
             return false;

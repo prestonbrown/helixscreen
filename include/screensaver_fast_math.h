@@ -26,7 +26,7 @@ inline constexpr int kFastExpN = 512;
 /// e^-s reads as 0 past this.
 inline constexpr double kFastExpMax = 9.0;
 
-namespace fast_math_detail {
+namespace fast_math::detail {
 
 constexpr double sin_series(double x) {
     // x in [-pi, pi]: the Taylor series converges to float precision in a dozen terms.
@@ -49,7 +49,7 @@ constexpr double exp_series(double x) {
     return sum;
 }
 
-} // namespace fast_math_detail
+} // namespace fast_math::detail
 
 struct FastSinTable {
     float v[kFastSinN + 1];
@@ -63,7 +63,7 @@ constexpr FastSinTable make_fast_sin_table() {
         if (a > pi) {
             a -= 2.0 * pi;
         }
-        t.v[i] = static_cast<float>(fast_math_detail::sin_series(a));
+        t.v[i] = static_cast<float>(fast_math::detail::sin_series(a));
     }
     return t;
 }
@@ -76,7 +76,7 @@ constexpr FastExpTable make_fast_exp_table() {
     FastExpTable t{};
     for (int i = 0; i <= kFastExpN; i++) {
         t.v[i] = static_cast<float>(
-            1.0 / fast_math_detail::exp_series(kFastExpMax * static_cast<double>(i) / kFastExpN));
+            1.0 / fast_math::detail::exp_series(kFastExpMax * static_cast<double>(i) / kFastExpN));
     }
     return t;
 }

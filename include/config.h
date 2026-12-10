@@ -28,7 +28,7 @@
 
 namespace helix {
 
-namespace config_detail {
+namespace config::detail {
 
 /// JSON type that Config::get<T>(ptr, default) needs the stored value to hold.
 /// Used only to name the expectation in the warning logged when a persisted
@@ -76,12 +76,12 @@ template <typename T> bool converts_to(const nlohmann::json& node) {
         }
         return true;
     } else {
-        static_assert(always_false_v<T>, "Config::get<T>: add T to config_detail::converts_to");
+        static_assert(always_false_v<T>, "Config::get<T>: add T to config::detail::converts_to");
         return false;
     }
 }
 
-} // namespace config_detail
+} // namespace config::detail
 
 /**
  * @brief Configuration for a user-customizable macro button
@@ -338,8 +338,8 @@ class Config {
         if (node == nullptr || node->is_null()) {
             return default_value;
         }
-        if (!config_detail::converts_to<T>(*node)) {
-            log_type_mismatch(json_ptr, node->type_name(), config_detail::expected_json_type<T>());
+        if (!config::detail::converts_to<T>(*node)) {
+            log_type_mismatch(json_ptr, node->type_name(), config::detail::expected_json_type<T>());
             return default_value;
         }
         return node->template get<T>();

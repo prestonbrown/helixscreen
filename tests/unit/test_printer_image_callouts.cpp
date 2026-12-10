@@ -1374,7 +1374,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CAPTURE(w, fit.w, lv_obj_get_width(img));
         CHECK(lv_obj_get_width(img) < fit.w);
         CHECK(lv_obj_get_width(img) >=
-              fit.w - fit.w * callout_detail::kMaxImageShrinkPctBothSides / 100);
+              fit.w - fit.w * callout::detail::kMaxImageShrinkPctBothSides / 100);
         CHECK(lv_obj_get_x(img) ==
               (lv_obj_get_content_width(container) - lv_obj_get_width(img)) / 2);
     }

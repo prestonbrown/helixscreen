@@ -23,7 +23,7 @@
 #include <vector>
 
 using namespace helix;
-using helix::theme_detail::runtime;
+using helix::theme::detail::runtime;
 
 // Color-swap map for container theming (replaces name-based heuristics)
 struct ColorSwapEntry {
@@ -136,7 +136,7 @@ static void set_palette_color(lv_obj_t* obj, lv_style_prop_t prop, lv_color_t co
     lv_obj_set_local_style_prop(obj, prop, value, selector);
 }
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 void set_swap_maps(const helix::ModePalette* old_palette, const helix::ModePalette& new_palette) {
     bg_swap_map.clear();
@@ -158,7 +158,7 @@ void set_swap_maps(const helix::ModePalette* old_palette, const helix::ModePalet
     swap_map_add(border_swap_map, p(old_mp.border.c_str()), p(new_mp.border.c_str()), "border");
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
 /**
  * Walk widget tree and force style refresh on each widget

@@ -61,7 +61,7 @@ static void android_set_window_bg_color(lv_color_t color) {
 
 using namespace helix;
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 ThemeRuntime& runtime() {
     static ThemeRuntime rt;
@@ -84,22 +84,22 @@ void ThemeSubjects::deinit() {
     }
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
-using helix::theme_detail::build_palette_from_mode;
-using helix::theme_detail::get_current_mode_palette;
-using helix::theme_detail::register_color_pairs;
-using helix::theme_detail::register_object_colors;
-using helix::theme_detail::register_semantic_colors;
-using helix::theme_detail::register_static_constants;
-using helix::theme_detail::register_theme_properties;
-using helix::theme_detail::resync_palette_manager;
-using helix::theme_detail::runtime;
-using helix::theme_detail::subjects;
-using helix::theme_detail::theme_init_lvgl;
-using helix::theme_detail::theme_palette_t;
-using helix::theme_detail::theme_update_colors;
-using helix::theme_detail::ThemeSubjects;
+using helix::theme::detail::build_palette_from_mode;
+using helix::theme::detail::get_current_mode_palette;
+using helix::theme::detail::register_color_pairs;
+using helix::theme::detail::register_object_colors;
+using helix::theme::detail::register_semantic_colors;
+using helix::theme::detail::register_static_constants;
+using helix::theme::detail::register_theme_properties;
+using helix::theme::detail::resync_palette_manager;
+using helix::theme::detail::runtime;
+using helix::theme::detail::subjects;
+using helix::theme::detail::theme_init_lvgl;
+using helix::theme::detail::theme_palette_t;
+using helix::theme::detail::theme_update_colors;
+using helix::theme::detail::ThemeSubjects;
 
 /**
  * @brief Load active theme from config
@@ -189,7 +189,7 @@ static const lv_font_t* resolve_base_font(lv_display_t* display) {
     }
 
     const std::string base_face =
-        font_body_name ? helix::theme_detail::scaled_linked_face(nullptr, font_body_name) : "";
+        font_body_name ? helix::theme::detail::scaled_linked_face(nullptr, font_body_name) : "";
     const lv_font_t* base_font =
         font_body_name ? lv_xml_get_font(nullptr, base_face.c_str()) : nullptr;
     if (!base_font) {
@@ -402,7 +402,7 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
 void theme_manager_refresh_base_font(lv_display_t* display) { // NAMESPACE_OK: theme_manager C API
     if (!runtime().current_theme)
         return;
-    helix::theme_detail::theme_set_base_font(display, resolve_base_font(display));
+    helix::theme::detail::theme_set_base_font(display, resolve_base_font(display));
 }
 
 // NAMESPACE_OK: joins the global theme_manager_init/deinit family
@@ -468,7 +468,7 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
     spdlog::debug("[Theme] Colors: screen={}, card={}, text={}", mode_palette.screen_bg,
                   mode_palette.card_bg, mode_palette.text);
 
-    theme_detail::set_swap_maps(have_old ? &old_mp : nullptr, mode_palette);
+    theme::detail::set_swap_maps(have_old ? &old_mp : nullptr, mode_palette);
 
     theme_update_colors(effective_dark);
 

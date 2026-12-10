@@ -141,7 +141,7 @@ void register_plugin_consts(const PluginConsts& c, lv_display_t* display) {
     const double scale = DisplayMetrics::active_scale();
     for (const auto& p : c.plain)
         put(p.name,
-            p.type == "px" ? theme_detail::scale_px_token(p.name, p.value, scale) : p.value);
+            p.type == "px" ? theme::detail::scale_px_token(p.name, p.value, scale) : p.value);
 }
 
 } // namespace helix::plugin

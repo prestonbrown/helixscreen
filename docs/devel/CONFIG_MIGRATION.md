@@ -240,7 +240,7 @@ Each step has its own file, `tests/unit/test_config_migration_v<N>.cpp`, tagged
 ### Pattern: run the ladder on a document in memory
 
 A step's test builds a document stamped with the version before the step, calls
-`helix::config_detail::run_versioned_migrations(config, "")`, and asserts on the result and
+`helix::config::detail::run_versioned_migrations(config, "")`, and asserts on the result and
 on `config_version == kCurrentConfigVersion`. `tests/unit/test_config_migration_v36.cpp` is
 the shape. The ladder runs every later step too, so a fixture another step would touch has to
 be one that step leaves alone.

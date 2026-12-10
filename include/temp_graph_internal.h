@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 /// Geometry of the chart's content rect (inside padding) plus the deci-degree
 /// Y range. Computed from the chart object directly (no draw context), so it is
@@ -82,4 +82,4 @@ std::vector<std::pair<int, int>> coalesce_target_runs(const int16_t* buf, int fr
 const ui_temp_series_meta_t* find_meta_by_id(const ui_temp_graph_t* graph, SeriesId id);
 ui_temp_series_meta_t* find_meta_by_id(ui_temp_graph_t* graph, SeriesId id);
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail

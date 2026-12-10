@@ -260,10 +260,10 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
         SeriesId id = controller->series_id_for(name);
         REQUIRE(id != SeriesId::None);
         return lv_chart_get_series_y_array(
-            chart, helix::temp_graph_internal::find_meta_by_id(graph, id)->chart_series)[0];
+            chart, helix::temp_graph::detail::find_meta_by_id(graph, id)->chart_series)[0];
     };
     auto target_of = [&](const char* name) {
-        return helix::temp_graph_internal::find_meta_by_id(graph, controller->series_id_for(name))
+        return helix::temp_graph::detail::find_meta_by_id(graph, controller->series_id_for(name))
             ->target_temp;
     };
 
@@ -609,7 +609,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     // Nozzle is the first series: read its newest sample and ring position.
     auto* g = controller->graph();
     auto* nozzle =
-        helix::temp_graph_internal::find_meta_by_id(g, controller->series_id_for("extruder"))
+        helix::temp_graph::detail::find_meta_by_id(g, controller->series_id_for("extruder"))
             ->chart_series;
     auto newest = [&] {
         const uint32_t pc = lv_chart_get_point_count(g->chart);
@@ -717,8 +717,8 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 namespace {
 
 bool controller_series_visible(TempGraphController& controller, const std::string& name) {
-    const auto* meta = helix::temp_graph_internal::find_meta_by_id(controller.graph(),
-                                                                   controller.series_id_for(name));
+    const auto* meta = helix::temp_graph::detail::find_meta_by_id(controller.graph(),
+                                                                  controller.series_id_for(name));
     REQUIRE(meta != nullptr);
     return meta->visible;
 }
@@ -742,9 +742,8 @@ TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series keeps recording it
     REQUIRE_FALSE(controller_series_visible(*controller, "extruder"));
 
     auto* g = controller->graph();
-    auto* ser =
-        helix::temp_graph_internal::find_meta_by_id(g, controller->series_id_for("extruder"))
-            ->chart_series;
+    auto* ser = helix::temp_graph::detail::find_meta_by_id(g, controller->series_id_for("extruder"))
+                    ->chart_series;
     const auto newest = [&] {
         const uint32_t pc = lv_chart_get_point_count(g->chart);
         const uint32_t sp = lv_chart_get_x_start_point(g->chart, ser);

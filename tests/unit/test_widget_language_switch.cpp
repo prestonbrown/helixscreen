@@ -438,7 +438,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "the temp graph legend re-translates its
     TempGraphController* controller = TempGraphWidgetTestAccess::controller(h.widget());
     REQUIRE(controller != nullptr);
     auto name_of = [controller](const char* klipper) {
-        const auto* meta = helix::temp_graph_internal::find_meta_by_id(
+        const auto* meta = helix::temp_graph::detail::find_meta_by_id(
             controller->graph(), controller->series_id_for(klipper));
         return meta ? std::string(meta->name) : std::string("(no series)");
     };

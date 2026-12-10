@@ -45,7 +45,7 @@ using namespace helix;
 
 namespace tio = helix::text_io;
 
-using namespace helix::config_detail;
+using namespace helix::config::detail;
 
 using app_constants::update::config_backup_fallback;
 using app_constants::update::config_backup_primary;
@@ -67,7 +67,7 @@ bool is_default_cooldown_gcode(const std::string& gcode) {
 
 } // namespace helix
 
-namespace helix::config_detail {
+namespace helix::config::detail {
 
 /// The unescaped reference tokens of @p ptr, or nullopt where
 /// json::json_pointer's constructor would throw: a non-empty pointer without a
@@ -150,7 +150,7 @@ json* node_for_write(json& root, const std::string& ptr, const char** why) {
     return &root[json::json_pointer(ptr)];
 }
 
-} // namespace helix::config_detail
+} // namespace helix::config::detail
 
 namespace {
 
@@ -347,7 +347,7 @@ bool has_value_at(const json& data, const json::json_pointer& ptr) {
 
 } // namespace
 
-namespace helix::config_detail {
+namespace helix::config::detail {
 
 /// Migrate config keys from old paths to new paths
 ///
@@ -412,7 +412,7 @@ bool migrate_config_keys(json& data,
     return any_migrated;
 }
 
-} // namespace helix::config_detail
+} // namespace helix::config::detail
 
 namespace {
 
@@ -441,7 +441,7 @@ bool run_display_migrations_for_test(nlohmann::json& data) {
 }
 } // namespace helix::config_testing
 
-namespace helix::config_detail {
+namespace helix::config::detail {
 
 /// Resolve which entry of /printers the config's /active_printer_id refers to,
 /// applying the "empty or dangling → first printer object" fallback.
@@ -477,7 +477,7 @@ std::string find_active_printer_key(const json& config, const std::string& prefe
     return "";
 }
 
-} // namespace helix::config_detail
+} // namespace helix::config::detail
 
 namespace {
 
@@ -1032,7 +1032,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
                     data = std::move(fresh);
                     config_modified = true;
                 } else {
-                    helix::config_detail::run_versioned_migrations(data, path);
+                    helix::config::detail::run_versioned_migrations(data, path);
                 }
                 // safe_int, not data["config_version"] — operator[] on the non-const
                 // `data` VIVIFIES a null if a migration failed to stamp the version,

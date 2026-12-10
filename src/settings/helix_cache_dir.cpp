@@ -48,10 +48,10 @@ static bool cache_candidate_viable(const std::string& path) {
     return helix::paths::can_create_dir(path);
 }
 
-using helix::cache_internal::CacheCandidate;
-using helix::cache_internal::is_deliberate;
+using helix::cache::detail::CacheCandidate;
+using helix::cache::detail::is_deliberate;
 
-namespace helix::cache_internal {
+namespace helix::cache::detail {
 
 std::vector<std::string> board_state_roots(board::Board board, FlashForgeModTree tree) {
     switch (board) {
@@ -113,7 +113,7 @@ std::vector<std::string> state_root_candidates(board::Board board, FlashForgeMod
     return out;
 }
 
-} // namespace helix::cache_internal
+} // namespace helix::cache::detail
 
 /// The mod tree only decides the FlashForge MIPS boards' state root, so no
 /// other board asks for it.
@@ -143,7 +143,7 @@ static std::vector<CacheCandidate> cache_path_candidates(const std::string& subd
     // 3. The board's own rung
     const helix::board::Board board = helix::board::current();
     for (CacheCandidate& c :
-         helix::cache_internal::board_cache_candidates(board, mod_tree_for(board), subdir))
+         helix::cache::detail::board_cache_candidates(board, mod_tree_for(board), subdir))
         out.push_back(std::move(c));
 #if defined(HELIX_PLATFORM_ANDROID) || defined(__ANDROID__)
     // Use SDL's Android internal storage path (app-private, no permissions needed)
@@ -268,7 +268,7 @@ int reclaim_cache_paths(const std::vector<std::string>& paths, const char* subdi
     return removed;
 }
 
-namespace helix::cache_internal {
+namespace helix::cache::detail {
 
 std::vector<std::string> select_stale_paths(const std::vector<CacheCandidate>& candidates,
                                             const std::function<bool(const std::string&)>& viable) {
@@ -382,12 +382,12 @@ bool migrate_state_identity(const std::string& legacy_root, const std::string& c
     return !fs::exists(from, ec) && fs::exists(to, ec);
 }
 
-} // namespace helix::cache_internal
+} // namespace helix::cache::detail
 
 int sweep_stale_helix_cache_dirs() {
     int removed = 0;
     for (const char* subdir : kHelixCacheSubdirs) {
-        const std::vector<std::string> stale = helix::cache_internal::select_stale_paths(
+        const std::vector<std::string> stale = helix::cache::detail::select_stale_paths(
             cache_path_candidates(subdir), cache_candidate_viable);
         removed += reclaim_cache_paths(stale, subdir);
     }
@@ -402,7 +402,7 @@ std::string app_get_state_root() {
     return {};
 #else
     const helix::board::Board board = helix::board::current();
-    for (const std::string& root : helix::cache_internal::state_root_candidates(
+    for (const std::string& root : helix::cache::detail::state_root_candidates(
              board, mod_tree_for(board), helix::app_constants::update::state_dir(),
              helix::app_constants::update::backup_fallback_dir())) {
         if (helix::paths::can_create_dir(root) && helix::paths::ensure_dir(root) &&
@@ -417,8 +417,8 @@ namespace helix {
 
 void migrate_legacy_state_roots() {
     const board::Board board = board::current();
-    if (const auto moved = cache_internal::state_identity_migration(board, mod_tree_for(board))) {
-        cache_internal::migrate_state_identity(moved->first, moved->second);
+    if (const auto moved = cache::detail::state_identity_migration(board, mod_tree_for(board))) {
+        cache::detail::migrate_state_identity(moved->first, moved->second);
         return;
     }
     if (board != board::Board::Ad5m)
@@ -434,7 +434,7 @@ void migrate_legacy_state_roots() {
     constexpr const char* kCurrentRoot = "/data/.helixscreen";
     constexpr std::string_view kLegacyPrefix = "/data/helixscreen/";
 
-    helix::cache_internal::migrate_state_root(kLegacyRoot, kCurrentRoot);
+    helix::cache::detail::migrate_state_root(kLegacyRoot, kCurrentRoot);
 
     for (const char* var : {"HELIX_CACHE_DIR", "HELIX_LOG_FILE"}) {
         const char* value = std::getenv(var);

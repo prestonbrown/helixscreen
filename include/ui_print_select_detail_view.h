@@ -71,9 +71,6 @@ namespace helix::ui {
  * @endcode
  */
 
-/**
- * @brief Callback when delete is confirmed
- */
 using DeleteConfirmedCallback = helix::SharedCallback<void()>;
 
 /**
@@ -94,7 +91,7 @@ class PrintSelectDetailView : public OverlayBase {
     PrintSelectDetailView(PrintSelectDetailView&&) = delete;
     PrintSelectDetailView& operator=(PrintSelectDetailView&&) = delete;
 
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
 
     /**
      * @brief Initialize subjects for pre-print option switches
@@ -118,10 +115,6 @@ class PrintSelectDetailView : public OverlayBase {
      */
     lv_obj_t* create(lv_obj_t* parent_screen) override;
 
-    /**
-     * @brief Get human-readable overlay name
-     * @return "Print File Details"
-     */
     const char* get_name() const override {
         return "Print File Details";
     }
@@ -148,7 +141,7 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void cleanup() override;
 
-    // === Setup ===
+    // Setup
 
     /**
      * @brief Set dependencies for print preparation
@@ -166,9 +159,6 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void set_analysis_dependencies(IMoonrakerAPI* api, PrinterState* printer_state);
 
-    /**
-     * @brief Set callback for delete confirmation
-     */
     void set_on_delete_confirmed(DeleteConfirmedCallback callback) {
         on_delete_confirmed_ = std::move(callback);
     }
@@ -310,7 +300,7 @@ class PrintSelectDetailView : public OverlayBase {
     /// Write the details row's material text now (no-op without a subject).
     void publish_material_text();
 
-    // === Visibility ===
+    // Visibility
 
     /**
      * @brief Show the detail view overlay
@@ -336,11 +326,6 @@ class PrintSelectDetailView : public OverlayBase {
               time_t modified_timestamp = 0, uint64_t gcode_end_byte = 0,
               const std::string& local_path = {});
 
-    /**
-     * @brief Hide the detail view overlay
-     *
-     * Uses nav system to properly hide with backdrop management.
-     */
     void hide();
 
     /// Replaces the shown file's slicer palette: a .3mf's plates each use
@@ -413,7 +398,7 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void run_when_preflight_ready(helix::SharedCallback<void()> cb);
 
-    // === Pre-start object picks ===
+    // Pre-start object picks
 
     /// Re-read the file's objects: the scan's list, extended by the full parse
     /// once the viewer has it. Publishes whether the skip button shows.
@@ -476,33 +461,18 @@ class PrintSelectDetailView : public OverlayBase {
 
     // Note: is_visible() inherited from OverlayBase
 
-    // === Delete Confirmation ===
+    // Delete Confirmation
 
-    /**
-     * @brief Show delete confirmation dialog
-     *
-     * @param filename Filename to display in confirmation message
-     */
     void show_delete_confirmation(const std::string& filename);
 
-    /**
-     * @brief Hide delete confirmation dialog
-     */
     void hide_delete_confirmation();
 
-    // === Widget Access ===
+    // Widget Access
 
-    /**
-     * @brief Get the detail view widget
-     * @note Returns overlay_root_ from OverlayBase
-     */
     [[nodiscard]] lv_obj_t* get_widget() const {
         return overlay_root_;
     }
 
-    /**
-     * @brief Get the print preparation manager
-     */
     [[nodiscard]] PrintPreparationManager* get_prep_manager() const {
         return prep_manager_.get();
     }
@@ -529,16 +499,10 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void seed_option_states(helix::queue::QueuedJobOptions saved);
 
-    /**
-     * @brief Get current filament mappings from the mapping card
-     */
     [[nodiscard]] std::vector<helix::ToolMapping> get_filament_mappings() const {
         return filament_mapping_card_.get_mappings();
     }
 
-    /**
-     * @brief Get per-tool gcode info from the mapping card
-     */
     [[nodiscard]] std::vector<helix::GcodeToolInfo> get_filament_tool_info() const {
         return filament_mapping_card_.get_tool_info();
     }
@@ -654,9 +618,6 @@ class PrintSelectDetailView : public OverlayBase {
         return current_filament_materials_;
     }
 
-    /**
-     * @brief Get available AMS slots from the mapping card
-     */
     [[nodiscard]] const std::vector<helix::AvailableSlot>& get_available_slots() const {
         return filament_mapping_card_.get_available_slots();
     }
@@ -711,7 +672,7 @@ class PrintSelectDetailView : public OverlayBase {
     /// of its operations scan and of its ToolsUsedCache entry.
     [[nodiscard]] std::string current_file_key() const;
 
-    // === Resize Handling ===
+    // Resize Handling
 
     /**
      * @brief Handle resize event - update responsive padding
@@ -802,7 +763,7 @@ class PrintSelectDetailView : public OverlayBase {
     /// reclaim_deleted_tree() runs.
     bool tree_deleted_ = false;
 
-    // === Dependencies ===
+    // Dependencies
     IMoonrakerAPI* api_ = nullptr;
     PrinterState* printer_state_ = nullptr;
     PrinterState* observed_printer_ = nullptr; ///< see observe_printer()
@@ -812,7 +773,7 @@ class PrintSelectDetailView : public OverlayBase {
     /// The card's used-tools filter, then the details row that follows it.
     void set_card_used_tools(std::optional<std::set<int>> used);
 
-    // === Widget References ===
+    // Widget References
     // Note: overlay_root_ inherited from OverlayBase holds the main widget
     lv_obj_t* parent_screen_ = nullptr;
     helix::ui::WidgetRef confirmation_dialog_widget_;
@@ -883,7 +844,6 @@ class PrintSelectDetailView : public OverlayBase {
     /// The file's objects with the pending picks as its excluded set. Private
     /// to this view: init_subjects(false) keeps it off the XML registry.
     helix::PrinterExcludedObjectsState exclude_objects_;
-    /// Exclude mode over this view's preview.
     helix::ui::ExcludeModeController exclude_mode_;
     ObserverGuard exclude_picks_observer_;
     ObserverGuard exclude_capability_observer_;
@@ -894,7 +854,6 @@ class PrintSelectDetailView : public OverlayBase {
     helix::Subject detail_exclude_pick_count_{};
     helix::Subject detail_exclude_pick_count_text_{};
     char detail_exclude_pick_count_text_buf_[8]{};
-    /// Push the pick count and the viewer's faded set from the picks.
     void publish_exclude_picks();
     helix::gcode::PreviewCacheLease temp_gcode_lease_; // Retained downloaded gcode file path
     bool gcode_loaded_ = false; // Whether gcode file has been loaded into viewer
@@ -905,7 +864,7 @@ class PrintSelectDetailView : public OverlayBase {
     // preflight_result_ is fresh, then cleared. Reset on show().
     helix::SharedCallback<void()> on_loaded_cb_;
 
-    // --- Shared gcode download (ONE file + ONE download per open) ---
+    // Shared gcode download (ONE file + ONE download per open)
     // The headless tools scan and the viewer preview share a single canonical
     // file (canonical_gcode_path()) and a single in-flight transfer; the fetcher
     // fans the result out to every caller waiting on it (main thread).
@@ -913,15 +872,15 @@ class PrintSelectDetailView : public OverlayBase {
 
     // Absolute path of Moonraker's `gcodes` root, but ONLY when Moonraker runs
     // on this machine — "" whenever the file must come over HTTP. Resolved once
-    // per view (server.files.roots), because on the printer itself the file we
-    // were copying was already on local disk: a 13 MB G-code took 26 s to stream
-    // flash -> loopback -> flash before anything could be parsed out of it.
+    // per view (server.files.roots): on the printer itself the file is already
+    // on local disk, and streaming a 13 MB G-code flash -> loopback -> flash
+    // takes 26 s before anything can be parsed out of it.
     std::string local_gcodes_root_;
     // Set once the resolve has been ATTEMPTED, so a printer with no
     // server.files.roots (older forks) is asked once, not on every open.
     bool local_gcodes_root_resolved_ = false;
 
-    // --- Headless tools_used scan (works on ALL platforms incl. 2D-only) ---
+    // Headless tools_used scan (works on ALL platforms incl. 2D-only)
     // The visual gcode viewer does NOT parse on 2D-only platforms (Snapmaker U1,
     // AD5M, small screens), so tools_used and the pre-flight "ready" signal must
     // come from a separate, memory-safe streaming scan. Kicked off in
@@ -1069,7 +1028,7 @@ class PrintSelectDetailView : public OverlayBase {
     // populated rows by the next on_activate() and consumed there.
     std::optional<helix::queue::QueuedJobOptions> pending_option_seed_;
 
-    // === Cached show() parameters (used by on_activate) ===
+    // Cached show() parameters (used by on_activate)
     std::string current_filename_;
     std::string current_path_;
     std::string current_local_path_; ///< USB file's path on this host; empty for Moonraker files
@@ -1092,7 +1051,7 @@ class PrintSelectDetailView : public OverlayBase {
     // Cached metadata from the async fetch (nullopt until fetch completes or when file changes)
     std::optional<FileMetadata> cached_file_metadata_;
 
-    // === Callbacks ===
+    // Callbacks
     DeleteConfirmedCallback on_delete_confirmed_;
 
     // Fired when the user taps the filament card. Set by PrintSelectPanel to
@@ -1106,7 +1065,7 @@ class PrintSelectDetailView : public OverlayBase {
     helix::SharedCallback<void()> on_print_readiness_changed_cb_;
     void notify_print_readiness_changed() const;
 
-    // === Internal Methods ===
+    // Internal Methods
 
     /**
      * @brief Load gcode file for 3D/2D preview
@@ -1187,7 +1146,7 @@ class PrintSelectDetailView : public OverlayBase {
      */
     /// @p layer_index_sidecar: the plugin's layer index for the file, or empty.
     void begin_viewer_load(const std::string& path, std::string layer_index_sidecar = {});
-    /// Clear every viewer callback that carries `this`.
+    /// Clear every viewer callback that carries `this`, so none outlives the view.
     void disarm_viewer_callbacks();
 
     /**
@@ -1318,14 +1277,8 @@ class PrintSelectDetailView : public OverlayBase {
     /// and lets the card's flex_grow govern.
     void fit_portrait_preview();
 
-    /**
-     * @brief Static callback for delete confirmation
-     */
     static void on_confirm_delete_static(lv_event_t* e);
 
-    /**
-     * @brief Static callback for cancel delete
-     */
     static void on_cancel_delete_static(lv_event_t* e);
 
     /**

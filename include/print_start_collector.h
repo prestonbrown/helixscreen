@@ -185,16 +185,10 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     /// being replaced, and a handler left on the client would keep it collecting.
     void detach();
 
-    /**
-     * @brief Check if collector is currently active
-     */
     [[nodiscard]] bool is_active() const {
         return active_.load();
     }
 
-    /**
-     * @brief Reset all per-run state; start() runs the same reset
-     */
     void reset();
 
     /**
@@ -279,9 +273,6 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
         }
     }
 
-    /**
-     * @brief Whether current_layer==0 has been observed since this print started
-     */
     [[nodiscard]] bool has_seen_layer_zero() const {
         return layer_zero_seen_.load(std::memory_order_relaxed);
     }
@@ -628,9 +619,7 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     void update_phase(helix::PrintStartPhase phase, const char* message,
                       bool counts_mesh_probes = true);
 
-    /**
-     * @brief Update phase with explicit progress value (sequential mode)
-     */
+    /// Sequential mode: sets an explicit progress value.
     void update_phase(helix::PrintStartPhase phase, const std::string& message, int progress);
 
     /**
@@ -722,19 +711,12 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     /// kMeshProbeGapReset. Caller must hold state_mutex_.
     bool mesh_probing_locked() const;
 
-    /**
-     * @brief Calculate overall progress based on detected phases
-     */
     int calculate_progress() const;
 
-    /**
-     * @brief Calculate progress (must be called with state_mutex_ held)
-     */
+    /// Caller holds state_mutex_.
     int calculate_progress_locked() const;
 
-    /**
-     * @brief Get completed phases (must be called with state_mutex_ held)
-     */
+    /// Caller holds state_mutex_.
     [[nodiscard]] std::set<int> get_completed_phase_ints_locked() const;
 
     /**
@@ -748,14 +730,8 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
      */
     [[nodiscard]] bool phase_skipped_locked(int phase) const;
 
-    /**
-     * @brief Check for PRINT_START start marker
-     */
     static bool is_print_start_marker(const std::string& line);
 
-    /**
-     * @brief Check for print start completion (layer 1, etc.)
-     */
     static bool is_completion_marker(const std::string& line);
 
     /** @brief Check if a G-code response is a RESPOND-based print start completion */
@@ -1203,9 +1179,6 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     lv_timer_t* eta_timer_ = nullptr;
     static constexpr uint32_t kEtaUpdateIntervalMs = 5000;
 
-    /**
-     * @brief Update ETA display from timer callback (main thread)
-     */
     void update_eta_display();
 
     /**
@@ -1216,17 +1189,13 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
      */
     void query_mesh_probe_count();
 
-    /**
-     * @brief Feed current temperature readings to ThermalRateModel during heating phases
-     */
+    /// Feeds current temperatures to ThermalRateModel during heating phases.
     void feed_thermal_sample();
 
     /// Every per-run field back to its start-of-run value. Caller holds state_mutex_.
     void reset_run_locked();
 
-    /**
-     * @brief Load prediction entries from helix::Config on start()
-     */
+    /// Loads prediction entries from helix::Config on start().
     void load_prediction_history();
 
     /**

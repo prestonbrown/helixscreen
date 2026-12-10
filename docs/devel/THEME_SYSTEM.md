@@ -236,10 +236,10 @@ The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 2
 
 | Thing | Where |
 |-------|-------|
-| Every `<px>` token, responsive and static alike | `helix::theme_detail::scale_px_token()` (`src/ui/theme/theme_responsive.cpp`), shared by both registration paths |
+| Every `<px>` token, responsive and static alike | `helix::theme::detail::scale_px_token()` (`src/ui/theme/theme_responsive.cpp`), shared by both registration paths |
 | A component's own `<px>` consts (globals.xml's included) | the helix-xml `lv_xml_set_px_const_transform()` hook, installed by `helix::install_xml_px_scale()`: a component's consts shadow the theme's scaled copies, so they scale as they register |
 | Grid cell track edge | `GridLayout::get_dimensions()` |
-| Font tokens, whatever they are named (`font_body`, `cal_font_title`, `keypad_title_font`) | remapped to the nearest **larger** linked face by `DisplayMetrics::scaled_font_name()`, through `theme_detail::scaled_linked_face()`; a token is a font when its value is a face name (`DisplayMetrics::is_font_face_name()`). The theme's base font goes the same way |
+| Font tokens, whatever they are named (`font_body`, `cal_font_title`, `keypad_title_font`) | remapped to the nearest **larger** linked face by `DisplayMetrics::scaled_font_name()`, through `theme::detail::scaled_linked_face()`; a token is a font when its value is a face name (`DisplayMetrics::is_font_face_name()`). The theme's base font goes the same way |
 | Font registration | `AssetManager::register_fonts_for_tier()` registers every tier under a scale above 1.0, since a scaled face can sit in any tier above its own |
 
 Static (non-suffixed) tokens scale too. They are fixed-size boxes - icon badges, chips, swatches, column widths - holding scaled text, so exempting them just makes glyphs overflow their containers. The one exemption is any token whose name ends `_opacity` or `_opa`: those are declared `<px>` but hold an 0-255 alpha, and multiplying one sails past opaque.
@@ -808,7 +808,7 @@ A theme JSON carries only the 16 palette colors (`ModePalette::color_names()` in
 | `src/ui/theme/theme_color_math.cpp` | Hex parsing, brightness, saturation, WCAG contrast helpers |
 | `include/glass_shading.h`, `include/glass_painter.h`, `include/glass_gate.h` | Glass appearance: the derived stops, the draw-task painter and families, the gate and live switching |
 | `src/ui/overlay_geometry.cpp` | Nav width ladder, overlay widths and heights, `ui_set_overlay_geometry()` |
-| `src/ui/theme/theme_manager_internal.h` | `helix::theme_detail`: what these files share. Not public API |
+| `src/ui/theme/theme_manager_internal.h` | `helix::theme::detail`: what these files share. Not public API |
 | `src/content/theme_loader.cpp`, `include/theme_loader.h` | Parses theme JSON into `ThemeData` / `ModePalette` |
 | `src/content/active_theme.cpp`, `include/active_theme.h` | The applied `ThemeData`: the theme manager writes it, display settings and telemetry read it |
 | `ui_xml/globals.xml` | Spacing, font, and icon token definitions |

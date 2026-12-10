@@ -496,7 +496,7 @@ which returns a `CalloutMode`, the image rect, and each chip's rect and leader l
   CENTER, then `LV_SCALE_NONE`, then the source, because LVGL keeps the scale CONTAIN
   computed until the align changes and refuses a scale while CONTAIN is still set.
 - **Pinned chips slide apart.** After the pinned chips are placed on their points (and
-  after the toolhead merge and docking), `callout_detail::slide_apart()`
+  after the toolhead merge and docking), `callout::detail::slide_apart()`
   (`include/callout_layout.h#slide_apart`) groups pinned chips whose x-ranges
   intersect into columns and spreads each column vertically with the same `spread_1d()`
   the side bands use, between the top edge and the docked row. A chip moves only within
@@ -509,7 +509,7 @@ which returns a `CalloutMode`, the image rect, and each chip's rect and leader l
   chip's height, then straight into the chip: level into a side-band chip, vertical into a
   chip above or below the image. When 45 degrees would leave less than `min_line` of
   straight run, the diagonal steepens to keep that stub, and it never runs back past the
-  point. `callout_detail::leader_elbow()`
+  point. `callout::detail::leader_elbow()`
   (`include/callout_layout.h#leader_elbow`) is the rule;
   `stack()` records the elbow in `CalloutChipOut::line_xm` / `line_ym`.
 - **Leader lines keep their points alive.** `<leader_line>` (`include/ui_leader_line.h`)

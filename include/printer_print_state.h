@@ -30,7 +30,6 @@
 
 struct MoonrakerError; // NAMESPACE_OK: MoonrakerError itself is global (moonraker_error.h)
 
-// Forward declaration - enums are defined in printer_state.h
 namespace helix {
 enum class PrintJobState;
 }
@@ -71,9 +70,7 @@ class PrinterPrintState {
      */
     void init_subjects(bool register_xml = true);
 
-    /**
-     * @brief Deinitialize subjects (called by SubjectManager automatically)
-     */
+    /// Called by SubjectManager automatically.
     void deinit_subjects();
 
     /// Forget the printer this state described: the plain members that
@@ -140,9 +137,7 @@ class PrinterPrintState {
      */
     void reset_for_new_print();
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /// Print progress as 0-100 percent, straight from Moonraker.
     /// Drives time estimates, which key off progress being 0 before a print.
@@ -165,7 +160,6 @@ class PrinterPrintState {
         return &print_progress_text_;
     }
 
-    // ========================================================================
     // Scheduled-pause markers (prestonbrown/helixscreen#1509)
     //
     // The pauses found in the active print's gcode, when a path already
@@ -174,7 +168,6 @@ class PrinterPrintState {
     // whose file was never fetched, a file over the 2D-streaming gate, or a
     // print begun during the setup wizard all simply have no list — never a
     // wrong one.
-    // ========================================================================
 
     /// Publish a scan result. It stays hidden unless the print's identity
     /// (get_effective_print_filename()) still equals @p source_filename, so a
@@ -220,13 +213,11 @@ class PrinterPrintState {
         return &pause_markers_version_;
     }
 
-    // ========================================================================
     // Layer pause (prestonbrown/helixscreen#1703)
     //
     // A pause the user schedules into the running print through the printer's
     // own macros. helix::layer_pause owns the macros, their state and the
     // rules; this holds the per-print state and publishes it to the UI.
-    // ========================================================================
 
     /// The status object the schedule reads back from (layer_pause::
     /// state_object()); empty when the printer publishes none. Called on every
@@ -980,13 +971,8 @@ class PrinterPrintState {
         return lv_subject_get_int(const_cast<lv_subject_t*>(&plr_interrupted_flag_)) != 0;
     }
 
-    // ========================================================================
     // Setters
-    // ========================================================================
 
-    /**
-     * @brief Set print outcome for UI badge display
-     */
     void set_print_outcome(PrintOutcome outcome);
 
     /**
@@ -1014,15 +1000,9 @@ class PrinterPrintState {
     void set_print_psram_thumbnail(std::shared_ptr<helix::ui::EspPsramThumbnail> thumb);
 #endif
 
-    /**
-     * @brief Set display-ready print filename for UI binding
-     * @param name Clean display name
-     */
     void set_print_display_filename(const std::string& name);
 
-    /**
-     * @brief Set total layer count from file metadata
-     */
+    /// Total layer count from file metadata.
     void set_print_layer_total(int total);
 
     /**
@@ -1161,9 +1141,6 @@ class PrinterPrintState {
      */
     void set_print_start_time_left(const char* text);
 
-    /**
-     * @brief Clear predicted pre-print time remaining
-     */
     void clear_print_start_time_left();
 
     /**
@@ -1205,9 +1182,7 @@ class PrinterPrintState {
         excluded_work_share_ = share;
     }
 
-    // ========================================================================
     // State queries
-    // ========================================================================
 
     /**
      * @brief Get current print job state as enum
@@ -1238,22 +1213,11 @@ class PrinterPrintState {
      */
     [[nodiscard]] PrintState get_print_lifecycle() const;
 
-    /**
-     * @brief Check if a new print can be started
-     * @return true if printer is in a state that allows starting a new print
-     */
     [[nodiscard]] bool can_start_new_print() const;
 
-    /**
-     * @brief Check if a print workflow is currently in progress
-     * @return true during print preparation
-     */
+    /// True while the UI print-start workflow runs (preparation), not while printing.
     [[nodiscard]] bool is_print_in_progress() const;
 
-    /**
-     * @brief Check if currently in print start phase
-     * @return true if phase is not IDLE
-     */
     [[nodiscard]] bool is_in_print_start() const;
 
     /// Recompute and publish print_lifecycle from job state + pre-print phase.
@@ -1373,7 +1337,6 @@ class PrinterPrintState {
     /// virtual_sdcard): real data for this print, and proof the printer
     /// reports layers at all.
     void note_reported_layer(int layer, const char* source);
-    /// The total-layer twin of note_reported_layer().
     void note_reported_layer_total(int total, const char* source);
 
     /// Hold the current display progress until the next print starts. Called on
