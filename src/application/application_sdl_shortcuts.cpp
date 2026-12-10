@@ -150,15 +150,12 @@ void Application::handle_keyboard_shortcuts() {
         }
 #endif
 
-        // Android Back takes the same route as Escape on a keypad: edit mode, an open
-        // dropdown, the keyboard, a modal, an overlay, then the home panel. At home on
-        // Android TV it hands Back to Android, where HelixActivity sends the app to the
-        // background for the launcher; a phone or tablet stays put.
-        shortcuts.register_key(SDL_SCANCODE_AC_BACK, []() {
-            if (!helix::ui::KeyNavigator::instance().back()) {
-                spdlog::trace("[Application] Android back button - at root, ignoring");
-            }
-        });
+        // Android Back arrives as Escape from the SDL keyboard, an event rather than a
+        // polled key state, so a quick tap is never lost between frames. It takes the
+        // key navigator's route: edit mode, an open dropdown, the keyboard, a modal, an
+        // overlay, then the home panel. At home on Android TV it hands Back to Android,
+        // where HelixActivity sends the app to the background for the launcher; a phone or
+        // tablet stays put.
 #ifdef __ANDROID__
         if (SDL_IsAndroidTV()) {
             helix::ui::KeyNavigator::instance().set_root_back_handler([]() {

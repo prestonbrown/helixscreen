@@ -868,4 +868,27 @@ TEST_CASE_METHOD(KeyNavFx, "an SDL arrow key moves focus through the wrapped SDL
 
     lv_indev_delete(sdl_keys);
 }
+
+// Android's Back (a TV remote's, a phone's button or gesture) is an SDL key event, so even
+// a press and release inside one frame reaches the navigator as Escape.
+TEST_CASE_METHOD(KeyNavFx, "Android Back through the SDL keyboard is the navigator's Back",
+                 "[key_nav]") {
+    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
+    REQUIRE(sdl_keys != nullptr);
+    lv_indev_set_group(sdl_keys, keys.group());
+    KeyNavigator::instance().attach(sdl_keys);
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.windowID = UINT32_MAX;
+    ev.key.keysym.sym = SDLK_AC_BACK;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(root_backs == 1);
+
+    KeyNavigator::instance().set_root_back_handler(nullptr);
+    lv_indev_delete(sdl_keys);
+}
 #endif
