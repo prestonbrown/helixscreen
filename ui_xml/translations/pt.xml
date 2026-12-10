@@ -6829,6 +6829,8 @@
   <translation tag="{} is tighter" pt="{} está mais apertada"/>
   <translation tag="{} is too cold to extrude" pt="{} está frio demais para extrudar"/>
   <translation tag="{} is too large to search for [{}]" pt="{} é grande demais para procurar [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." pt="{} é lento demais nesta impressora, então a tela fica preta. Toque em Testar Protetor de Tela nas configurações de Tela para tentar de novo."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." pt="{} é lento demais nesta impressora, então {} aparece no lugar. Toque em Testar Protetor de Tela nas configurações de Tela para tentar de novo."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." pt="{} não está carregado. A impressão vai pausar quando precisar dele."/>
   <translation tag="{} kept changing while saving" pt="{} continuou mudando durante o salvamento"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" pt="{} travou a tela repetidamente; escolha uma impressora para conectar"/>
