@@ -16,6 +16,7 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | pl   | Polish     |
 | pt   | Portuguese |
 | ru   | Russian    |
+| tr   | Turkish    |
 | zh   | Chinese    |
 
 ## Architecture
@@ -450,6 +451,44 @@ returns the text after the bar wherever no translation exists, English included.
 The key is still identity in `en.yml`, the extractor reads `tr_context()` literals,
 and Weblate shows the context in the source string; a translator writes only the
 word. XML has no context form, so a two-sense word in XML text keeps the plain tag.
+
+### Compact packs (ESP32)
+
+The ESP32 firmware's `storage` partition cannot hold the XML packs: every one
+repeats the English tags, about half its bytes. `scripts/esp32_stage_assets.py`
+stages them through `scripts/compact_translation_pack.py` instead, which reads
+each `<lang>.xml` and writes:
+
+- `ui_xml/translations/_keys.hxtr`: every tag once, sorted.
+- `ui_xml/translations/<lang>.hxtr`: string i translates key i; empty where the
+  language has no value.
+- `ui_xml/translations/_keys.<lang>.hxtr`: the own key table of a language
+  translating under half the keys (en-GB), so choosing it never loads the shared one.
+
+Both are a 16-byte header, then exactly `count` NUL-terminated UTF-8 strings:
+
+| Bytes | Field |
+|-------|-------|
+| 0-3 | magic, `HXK1` (keys) or `HXV1` (values) |
+| 4-7 | `count`, u32 little-endian |
+| 8-11 | FNV-1a of the key table's body: pairs a value table with its key table |
+| 12-15 | FNV-1a of this file's body |
+
+```
+_keys.hxtr  HXK1 | 7 | 8230d071 | 8230d071 | "%s" failed to load\0 Cancel\0 ...
+qx.hxtr     HXV1 | 7 | 8230d071 | 6ec7206d | "%s" ne se charge pas\0 Annuler\0 ...
+```
+
+- The stager decodes every pack it writes and compares it with the XML; any
+  difference fails the staging.
+- On the device `ensure_translation_loaded()` registers the pair with
+  `compact_pack::register_pack()` (`src/core/compact_translation_pack.cpp`) as an
+  LVGL static pack. The file bytes are the strings, so nothing is copied; the
+  key table is read once and indexed again for each language registered from it.
+- A pack that fails its hash, count or pairing registers nothing and the UI
+  stays English, as with a missing XML pack.
+- A key without a value is left out of the pack, so the lookup falls back to the
+  key, exactly as with the XML pack. Desktop, Android and Linux keep the XML packs.
 
 ## XML Usage
 
