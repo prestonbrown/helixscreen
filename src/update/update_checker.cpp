@@ -1355,17 +1355,17 @@ static constexpr uint64_t kDownloadSpaceDefaultBytes =
 /// The device's host name and the login it runs under, for scrubbing text bound
 /// for telemetry. From the environment, not getpwuid(): a static glibc build
 /// cannot load NSS.
-static std::vector<std::string> device_identifiers() {
+static std::vector<std::string> device_identifiers(const ChildEnvironment& env) {
     std::vector<std::string> ids;
     char host[256] = {};
     if (gethostname(host, sizeof(host) - 1) == 0 && host[0])
         ids.emplace_back(host);
     for (const char* var : {"USER", "LOGNAME", "SUDO_USER"}) {
-        const char* v = std::getenv(var);
+        const char* v = env.get(var);
         if (v && *v && std::string(v) != "root")
             ids.emplace_back(v);
     }
-    if (const char* home = std::getenv("HOME"); home && *home) {
+    if (const char* home = env.get("HOME"); home && *home) {
         std::string h(home);
         const std::string leaf = h.substr(h.find_last_of('/') + 1);
         if (!leaf.empty() && leaf != "root")
@@ -1580,15 +1580,7 @@ std::string UpdateChecker::compute_update_staging_dir(const std::string& tarball
     return base + "/" + kStagingName;
 }
 
-std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t threshold_bytes) {
-    if (threshold_bytes == 0) {
-        threshold_bytes = kDownloadSpaceDefaultBytes;
-    } else if (threshold_bytes < kDownloadSpaceFloorBytes) {
-        threshold_bytes = kDownloadSpaceFloorBytes;
-    }
-    // Candidate directories, checked exhaustively — we pick the one with
-    // the MOST free space so we don't fill up a tiny tmpfs or crowd out
-    // gcode storage on an embedded device.
+std::vector<std::string> UpdateChecker::download_dir_candidates(const ChildEnvironment& env) {
     std::vector<std::string> candidates;
 
     // Install root partition: on most embedded devices it sits on the largest
@@ -1609,13 +1601,13 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t th
 
     // Environment variables next
     for (const char* env_name : {"TMPDIR", "TMP", "TEMP"}) {
-        const char* val = std::getenv(env_name);
+        const char* val = env.get(env_name);
         if (val != nullptr && val[0] != '\0') {
             candidates.emplace_back(val);
         }
     }
 
-    const char* home = std::getenv("HOME");
+    const char* home = env.get("HOME");
     if (home != nullptr && home[0] != '\0') {
         candidates.emplace_back(home);
     }
@@ -1632,6 +1624,20 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t th
     // Home variants (embedded devices with root user)
     candidates.emplace_back("/root");
     candidates.emplace_back("/home/root");
+    return candidates;
+}
+
+std::string UpdateChecker::get_download_path(const ChildEnvironment& env, DownloadPathDiag* diag,
+                                             uint64_t threshold_bytes) {
+    if (threshold_bytes == 0) {
+        threshold_bytes = kDownloadSpaceDefaultBytes;
+    } else if (threshold_bytes < kDownloadSpaceFloorBytes) {
+        threshold_bytes = kDownloadSpaceFloorBytes;
+    }
+    // Candidate directories, checked exhaustively — we pick the one with
+    // the MOST free space so we don't fill up a tiny tmpfs or crowd out
+    // gcode storage on an embedded device.
+    const std::vector<std::string> candidates = download_dir_candidates(env);
 
     // Evaluate all candidates — pick the one with the most free space.
     // Track best across all writable dirs (even those below threshold) so we
@@ -2124,8 +2130,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     }
 
     DownloadPathDiag diag;
-    auto download_path =
-        get_download_path(&diag, required_download_space_bytes(worker.download_bytes));
+    auto download_path = get_download_path(worker.plan.environment, &diag,
+                                           required_download_space_bytes(worker.download_bytes));
     if (download_path.empty()) {
         // Build an actionable subtitle that names the dir we tried and the
         // shortfall, so users can see *where* to free up space rather than
@@ -2530,6 +2536,10 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     plan.install_root_override = install_root_override_;
     plan.install_log_override = install_log_override_;
     plan.environment = ChildEnvironment::snapshot();
+    plan.rollback_dir = helix::update::rollback_dir();
+    plan.rollback_supported = helix::update::auto_rollback_supported();
+    plan.supervised = plan.environment.get("INVOCATION_ID") != nullptr ||
+                      plan.environment.get("HELIX_SUPERVISED") != nullptr;
     plan.timeout = install_timeout_;
     plan.poll_interval = install_poll_interval_;
     plan.complete_hold_ms = complete_hold_ms_;
@@ -2625,7 +2635,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
     {
         if (!install_root.empty()) {
             std::string config_src_dir = install_root + "/config";
-            if (const char* env_dir = std::getenv("HELIX_CONFIG_DIR");
+            if (const char* env_dir = env.get("HELIX_CONFIG_DIR");
                 env_dir != nullptr && env_dir[0] != '\0') {
                 config_src_dir = env_dir;
             }
@@ -2778,17 +2788,16 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
 
     // A manual install during an automatic install's trial ends that trial: the
     // guard would otherwise restore the trial's predecessor over this install.
-    if (origin == InstallOrigin::User && helix::update::rollback_guard_armed()) {
+    const std::string& rollback_guard_dir = plan.rollback_dir;
+    if (origin == InstallOrigin::User && helix::update::rollback_guard_armed(rollback_guard_dir)) {
         flog_info("[UpdateChecker] Manual install: ending the automatic update's rollback trial");
-        helix::update::disarm_rollback_guard();
+        helix::update::disarm_rollback_guard(rollback_guard_dir);
     }
 
     // An automatic install keeps the previous version beside the new one for the
     // launcher's rollback guard; install.sh refuses an update that cannot.
-    const std::string rollback_guard_dir = helix::update::rollback_dir();
     const bool keep_previous = helix::update::keep_previous_for_install(
-        origin == InstallOrigin::Automatic, helix::update::auto_rollback_supported(),
-        !rollback_guard_dir.empty());
+        origin == InstallOrigin::Automatic, plan.rollback_supported, !rollback_guard_dir.empty());
     // A print started from a slicer while the download ran owns the machine now.
     if (origin == InstallOrigin::Automatic && machine_busy(plan.machine_busy_hook)) {
         flog_info("[UpdateChecker] Automatic install of {} skipped: a job holds the machine",
@@ -3012,7 +3021,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         std::string reason = timed_out ? "install_timeout" : "install_failed";
         TelemetryManager::UpdateFailureDetail telemetry_detail;
         telemetry_detail.install_detail =
-            install_failure_telemetry_detail(install_lines, device_identifiers());
+            install_failure_telemetry_detail(install_lines, device_identifiers(env));
         TelemetryManager::instance().record_update_failure(
             reason, version, helix::platform::current_key(), -1, -1, ret, telemetry_detail);
         return;
@@ -3024,7 +3033,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                      ret, version);
         TelemetryManager::UpdateFailureDetail telemetry_detail;
         telemetry_detail.install_detail =
-            install_failure_telemetry_detail(install_lines, device_identifiers());
+            install_failure_telemetry_detail(install_lines, device_identifiers(env));
         TelemetryManager::instance().record_update_failure(
             timed_out ? "install_timeout_after_swap" : "install_failed_after_swap", version,
             helix::platform::current_key(), -1, -1, ret, telemetry_detail);
@@ -3136,9 +3145,11 @@ void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const Ins
     // The latch is reached through the shared state, not the checker: at
     // process exit the checker may be gone while this worker still runs.
     const auto state = plan.state;
-    helix::ui::queue_update("UpdateChecker::restart_after_install", [state, install_root]() {
-        perform_update_restart(*state, install_root);
-    });
+    const bool supervised = plan.supervised;
+    helix::ui::queue_update("UpdateChecker::restart_after_install",
+                            [state, install_root, supervised]() {
+                                perform_update_restart(*state, install_root, supervised);
+                            });
 
     // Backstop: nothing may leave a half-installed process running just because
     // the main loop is gone (headless run, shutdown already underway). If the
@@ -3149,10 +3160,11 @@ void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const Ins
     while (!state->restart_initiated.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    perform_update_restart(*state, install_root);
+    perform_update_restart(*state, install_root, supervised);
 }
 
-void UpdateChecker::perform_update_restart(InstallState& state, const std::string& install_root) {
+void UpdateChecker::perform_update_restart(InstallState& state, const std::string& install_root,
+                                           bool supervised) {
     if (state.restart_initiated.exchange(true)) {
         return;
     }
@@ -3165,7 +3177,6 @@ void UpdateChecker::perform_update_restart(InstallState& state, const std::strin
     // _exit(0) is used in all cases to avoid racing with destructors on other
     // threads — the binary on disk has been replaced and normal shutdown may
     // touch stale resources.
-    bool supervised = getenv("INVOCATION_ID") || getenv("HELIX_SUPERVISED");
 
     if (!supervised) {
         // No watchdog/systemd — fork+exec the new binary before exiting,

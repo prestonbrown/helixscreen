@@ -354,8 +354,14 @@ class UpdateChecker {
     /// @param diag Optional diagnostic out-param (for error reporting)
     /// @param threshold_bytes Required free bytes; 0 → the threshold for an
     ///        unknown download size (required_download_space_bytes(0)).
-    static std::string get_download_path(DownloadPathDiag* diag = nullptr,
+    /// @param env The environment the download was planned with (TMPDIR, TMP,
+    ///        TEMP and HOME name candidates): never read from the live process.
+    static std::string get_download_path(const helix::ChildEnvironment& env,
+                                         DownloadPathDiag* diag = nullptr,
                                          uint64_t threshold_bytes = 0);
+    /// Every directory get_download_path() weighs, in order. Public and static
+    /// so it can be unit-tested directly.
+    static std::vector<std::string> download_dir_candidates(const helix::ChildEnvironment& env);
 
     /// Free space an in-app download needs before it starts: the archive, plus
     /// what install.sh then needs beside it to extract (three times the archive
@@ -1116,6 +1122,12 @@ class UpdateChecker {
         /// The app's environment as the main thread planned the install with it:
         /// every child the install runs starts from this, not from a later change.
         helix::ChildEnvironment environment;
+        /// The launcher's rollback guard directory and whether this device rolls
+        /// back an automatic update, decided when the install was planned.
+        std::string rollback_dir;
+        bool rollback_supported = false;
+        /// Restarted by a supervisor (systemd or the watchdog) rather than itself.
+        bool supervised = false;
         std::chrono::milliseconds timeout{0};
         /// How often the wait for install.sh checks whether it has exited.
         std::chrono::milliseconds poll_interval{200};
@@ -1293,7 +1305,8 @@ class UpdateChecker {
      * Once-only: the marshalled LVGL-thread call and the worker's backstop both
      * reach it, and only the first may fork/exec.
      */
-    static void perform_update_restart(InstallState& state, const std::string& install_root);
+    static void perform_update_restart(InstallState& state, const std::string& install_root,
+                                       bool supervised);
 
     /// Bounded wait for the download worker, then join or detach.
     /// @see the implementation for why detaching is the only option available.
