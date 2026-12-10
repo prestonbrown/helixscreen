@@ -12,27 +12,27 @@ translations:
   '"%s" failed to load': Nie udało się wczytać „%s”
   '"After" is compensation as your printer applies it, with its factory settings.': „Po” to kompensacja, jaką stosuje drukarka z ustawieniami fabrycznymi.
   '%d additional fan': '%d dodatkowy wentylator'
-  '%d additional fans': '%d dodatkowego wentylatora'
+  '%d additional fans': ''
   '%d feeder': '%d podajnik'
-  '%d feeders': '%d podajnika'
+  '%d feeders': ''
   '%d gate': '%d gate'
-  '%d gates': '%d gate''a'
+  '%d gates': ''
   '%d lane': '%d tor'
-  '%d lanes': '%d toru'
+  '%d lanes': ''
   '%d min': '%d min'
   '%d min left': Pozostało %d min
   '%d mm/s': '%d mm/s'
-  '%d more sensors': Jeszcze %d czujnika
+  '%d more sensors': ''
   '%d objects': '%d obiekty'
   '%d of %d printing': Drukuje %d z %d
   '%d skipped': Pominięto %d
   '%d profiles': '%d profile'
   '%d slot': '%d slot'
-  '%d slots': '%d slotu'
+  '%d slots': ''
   '%d tool': '%d narzędzie'
   '%d toolhead': '%d głowica'
-  '%d toolheads': '%d głowicy'
-  '%d tools': '%d narzędzia'
+  '%d toolheads': ''
+  '%d tools': ''
   '%d units': '%d jednostki'
   '%d:%02d left': Pozostało %d:%02d
   '%dd %dh': '%dd %dh'
@@ -42,7 +42,7 @@ translations:
   '%dm': '%dm'
   '%dm %02ds': '%dm %02ds'
   '%ds': '%ds'
-  '%lu days ago': '%lu dnia temu'
+  '%lu days ago': ''
   '%lu hours ago': '%lu godz. temu'
   '%lu min ago': '%lu min temu'
   '%s Dryer': 'Suszarka %s'
@@ -55,8 +55,8 @@ translations:
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s używa %s, w którym jest filament, ale bez ustawionego materiału — drukarka nie wystartuje, dopóki go nie ustawisz.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s używa %s, w którym jest filament, ale bez ustawionego materiału. Potrzebuje go kalibracja uruchamiana przez ten wydruk.'
   '%s: %.0fg of %.0fg needed': '%s: %.0fg z potrzebnych %.0fg'
-  '%u layers': '%u warstwy'
-  '%zu events queued': '%zu zdarzenia w kolejce'
+  '%u layers': ''
+  '%zu events queued': ''
   '%zu plugins failed to load': Nie udało się wczytać %zu wtyczek
   ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
   : 'Przeglądarka chce zapisać te linie G-code jako makra LED. Drukarka uruchamia je, gdy jej oświetlenie jest przełączane lub zmienia się jej stan:'
@@ -98,7 +98,7 @@ translations:
   + New: + Nowy
   +1 tool: +1 narzędzie
   +{} more: +{} więcej
-  +{} tools: +{} narzędzia
+  +{} tools: ''
   ', also {}': ', także {}'
   '- Check [resonance_tester] in printer.cfg': '- Sprawdź [resonance_tester] w printer.cfg'
   '- Ensure ADXL345 is connected': '- Upewnij się, że ADXL345 jest podłączony'
@@ -555,7 +555,7 @@ translations:
   At target: Osiągnięto cel
   At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "Przy {} wieża potrzebuje {}, ponad limit {} wynoszący {}. Drukuje z {}."
   At {} the walls need {}, over the {} limit of {}. They print at {}.: "Przy {} ściany potrzebują {}, ponad limit {} wynoszący {}. Drukują się z {}."
-  At {}, about {} minutes.: Przy {} około {} minuty.
+  At {}, about {} minutes.: ''
   Authentication failed: Uwierzytelnianie nieudane
   Auto: Auto
   Auto Bed Mesh: Automatyczna siatka stołu
@@ -614,7 +614,7 @@ translations:
   Back: Wstecz
   Back to start height: Wróć do wysokości startowej
   Back up one step: Cofnij o jeden krok
-  'Backtrace: {} frames': 'Ślad stosu: {} ramki'
+  'Backtrace: {} frames': ''
   Backup Feeder: Podajnik zapasowy
   Backup Gate: Gate zapasowy
   Backup Lane: Tor zapasowy
@@ -1231,7 +1231,7 @@ translations:
   Complete!: Gotowe!
   Completed: Zakończony
   Completed in %d probe: Zakończono po %d pomiarze
-  Completed in %d probes: Ukończono w %d pomiaru
+  Completed in %d probes: ''
   Completed just now: Zakończono przed chwilą
   Completed prints will appear here: Tu pojawią się zakończone wydruki
   Completed {}d ago: Zakończono {}d temu
@@ -2304,7 +2304,7 @@ translations:
   Forming the tip: 'Formowanie końcówki'
   Forming tip...: Formowanie końcówki...
   Forward Multiplier: Mnożnik do przodu
-  Found %zu printers: Znaleziono %zu drukarki
+  Found %zu printers: ''
   Found 1 printer: Znaleziono 1 drukarkę
   Found {} at {}.: Znaleziono {} pod {}.
   Frame: Rama
@@ -4089,8 +4089,8 @@ translations:
   Preheat Macro: Makro podgrzewania
   Preheat PLA: Podgrzej PLA
   Preheat canceled: Podgrzewanie anulowane
-  'Preheat: all {} tools + bed set': 'Podgrzewanie: ustawiono wszystkie {} narzędzia + stół'
-  'Preheat: all {} tools set': 'Podgrzewanie: ustawiono wszystkie {} narzędzia'
+  'Preheat: all {} tools + bed set': ''
+  'Preheat: all {} tools set': ''
   'Preheat: {} + bed set': 'Podgrzewanie: {} + stół ustawione'
   'Preheat: {} set': 'Podgrzewanie: {} ustawione'
   Preheating and homing...: Podgrzewanie i bazowanie...
@@ -4198,7 +4198,7 @@ translations:
   Print the test tower?: Wydrukować wieżę testową?
   Print timed out waiting for completion: Przekroczono czas oczekiwania na zakończenie druku
   Printed %d time: Drukowano %d raz
-  Printed %d times: Wydrukowano %d raza
+  Printed %d times: ''
   Printer: Drukarka
   Printer Error: Błąd drukarki
   Printer Events: Zdarzenia drukarki
@@ -4291,7 +4291,7 @@ translations:
   Probing the bed: Pomiar stołu
   Probing the bed point by point: Pomiar stołu punkt po punkcie
   Probing was asked for before homing.: Zażądano pomiaru przed bazowaniem.
-  Probing... ({} points): Pomiar... ({} punktu)
+  Probing... ({} points): ''
   Problem found: Znaleziono problem
   Proceed: Kontynuuj
   Processing...: Przetwarzanie...
@@ -5185,9 +5185,9 @@ translations:
   Spoolman unavailable — filament weights may be stale: Spoolman niedostępny — wagi filamentu mogą być nieaktualne
   Spoolman was not configured.: Spoolman nie był skonfigurowany.
   'Spoolman: %zu Spool': 'Spoolman: %zu szpula'
-  'Spoolman: %zu Spools': 'Spoolman: %zu szpuli'
+  'Spoolman: %zu Spools': ''
   'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu szpula'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu szpuli'
+  'Spoolman: %zu/%zu Spools': ''
   SpoolmanDB search failed: Wyszukiwanie w SpoolmanDB nieudane
   Spools: Szpule
   Spools Used on This Printer: Szpule używane na tej drukarce
@@ -6904,7 +6904,7 @@ translations:
   'exact: same material and color. material: same material. next: any ready slot, even a different material': 'exact: ten sam materiał i kolor. material: ten sam materiał. next: dowolny gotowy slot, nawet z innym materiałem'
   extruder: ekstruder
   extruder(s): ekstruder(y)
-  extruders: ekstrudera
+  extruders: ''
   fans: wentylatory
   fast: szybko
   faulted: usterka
@@ -7110,7 +7110,7 @@ translations:
   '{} command timed out': Przekroczono czas polecenia {}
   '{} complete': '{} zakończone'
   '{} configured item not found': 'Nie znaleziono skonfigurowanych elementów: {}'
-  '{} configured items not found': Nie znaleziono {} skonfigurowanego elementu
+  '{} configured items not found': ''
   '{} could not load': Nie udało się załadować {}
   '{} could not load its filament': '{} nie załadował filamentu'
   '{} could not preload its filament': '{} nie załadował wstępnie filamentu'
@@ -7119,7 +7119,7 @@ translations:
   "{} couldn't load: filament is still in the hub.": '{} nie mógł załadować: w hubie wciąż jest filament.'
   "{} couldn't load: {}'s filament is still in the hub.": '{} nie mógł załadować: filament z {} wciąż jest w hubie.'
   '{} critical': 'Krytyczne: {}'
-  '{} critical hardware issues': '{} krytycznego problemu sprzętowego'
+  '{} critical hardware issues': ''
   '{} d': '{} d'
   '{} days': '{} dni'
   '{} detected': 'Wykryto: {}'
@@ -7199,13 +7199,13 @@ translations:
   '{} missing': 'Brak: {}'
   '{} mm above last time': '{} mm wyżej niż ostatnio'
   '{} mm below last time': '{} mm niżej niż ostatnio'
-  '{} more taps to {} beta features': Jeszcze {} dotknięcia, aby {} funkcje beta
+  '{} more taps to {} beta features': ''
   '{} needs the HelixPrint plugin. Printing original file.': '{} wymaga wtyczki HelixPrint. Drukowanie oryginalnego pliku.'
   '{} new': 'Nowe: {}'
   '{} new hardware available': 'Nowy sprzęt dostępny: {}'
   '{} new item found': 'Znaleziono {} nowy element'
-  '{} new items': '{} nowych elementów'
-  '{} new items found': 'Znaleziono {} nowych elementów'
+  '{} new items': ''
+  '{} new items found': ''
   '{} new plugins available. Enable them in Settings > Plugins.': 'Nowe wtyczki dostępne: {}. Włącz je w Ustawienia > Wtyczki.'
   '{} nozzle': "Dysza {}"
   '{} nozzle sensor fault': Usterka czujnika dyszy {}
@@ -7216,8 +7216,8 @@ translations:
   '{} packages to update': 'Pakiety do aktualizacji: {}'
   '{} plucks agree, {} heard': '{} szarpnięć się zgadza, usłyszano {}'
   '{} preset': Ustawienie {}
-  '{} presets': '{} ustawienia'
-  '{} prints': '{} wydruku'
+  '{} presets': ''
+  '{} prints': ''
   '{} queued': 'W kolejce: {}'
   '{} ran out': '{} się skończył'
   '{} ran out of filament': W {} skończył się filament
@@ -7229,7 +7229,7 @@ translations:
   '{} serial': Numer seryjny {}
   '{} set to {}': '{} ustawiono na {}'
   '{} set to {} {}': '{} ustawiono na {} {}'
-  '{} slots': '{} slotu'
+  '{} slots': ''
   '{} spool cleared': Wyczyszczono szpulę {}
   '{} started': Rozpoczęto {}
   '{} stays in the unit until you remove it.': '{} zostaje w jednostce, dopóki go nie wyjmiesz.'
