@@ -4,7 +4,6 @@
 #include "gcode_console_widget.h"
 
 #include "ui_event_safety.h"
-#include "ui_obj_flags.h"
 #include "ui_panel_console.h"
 #include "ui_utils.h"
 
@@ -46,26 +45,14 @@ void register_gcode_console_widget() {
 
 GCodeConsoleWidget::GCodeConsoleWidget(const std::string& instance_id)
     : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Console", false}) {
-    // Registered here, not in attach(): the manager parses this tile's XML
-    // before attach() runs, and the parser drops a binding whose subject is
-    // missing at parse time.
-    UI_MANAGED_SUBJECT_INT(view_subject_, static_cast<int>(View::Icon), view_name_.c_str(),
-                           subjects_);
-
-    for (const char** attr = sizing_.subject_attrs(); *attr; ++attr) {
-        attr_storage_.emplace_back(*attr);
-    }
-    attr_storage_.emplace_back("tail_view_subject");
-    attr_storage_.push_back(view_name_);
-    for (const auto& s : attr_storage_) {
-        attrs_.push_back(s.c_str());
-    }
-    attrs_.push_back(nullptr);
+    // Added here, not in attach(): the manager parses this tile's XML before
+    // attach() runs, and the parser drops a binding whose subject is missing at
+    // parse time.
+    view_subject_ = instance_subjects().add_int("tail_view", static_cast<int>(View::Icon));
 }
 
 GCodeConsoleWidget::~GCodeConsoleWidget() {
     detach();
-    subjects_.deinit_all();
 }
 
 void GCodeConsoleWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
@@ -277,7 +264,7 @@ void GCodeConsoleWidget::publish_view() {
     if (tail_active_) {
         view = lines_.empty() ? View::TailEmpty : View::Tail;
     }
-    lv_subject_set_int(&view_subject_, static_cast<int>(view));
+    lv_subject_set_int(view_subject_, static_cast<int>(view));
 }
 
 void GCodeConsoleWidget::handle_click() {
@@ -286,13 +273,7 @@ void GCodeConsoleWidget::handle_click() {
 
 void GCodeConsoleWidget::clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[GCodeConsoleWidget] clicked_cb");
-    // Both faces share this callback, so the owner comes from the tile root
-    // rather than from whichever child was tapped.
-    lv_obj_t* obj = lv_event_get_current_target_obj(e);
-    while (obj && !helix::ui::obj_has_flags(obj, kPanelWidgetTileFlag)) {
-        obj = lv_obj_get_parent(obj);
-    }
-    auto* self = obj ? static_cast<GCodeConsoleWidget*>(lv_obj_get_user_data(obj)) : nullptr;
+    auto* self = panel_widget_from_event<GCodeConsoleWidget>(e);
     if (self) {
         self->record_interaction();
         self->handle_click();
