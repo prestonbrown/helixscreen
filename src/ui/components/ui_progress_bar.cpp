@@ -3,8 +3,6 @@
 
 #include "ui_progress_bar.h"
 
-#include "ui_obj_flags.h"
-
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_utils.h"
