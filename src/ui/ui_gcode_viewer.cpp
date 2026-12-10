@@ -716,6 +716,8 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
     // just mean the watchdog has nothing useful to do this tick.
     if (st->viewer_state != GcodeViewerState::Loaded)
         return;
+    helix::telemetry_context::gcode_viewer_mode.store(st->is_using_2d_mode() ? 1 : 2,
+                                                      std::memory_order_relaxed);
     if (st->rendering_paused_)
         return;
     if (st->print_progress_layer_ < 0)
@@ -746,6 +748,7 @@ static void gcode_viewer_watchdog_cb(lv_timer_t* timer) {
 
     if (decision.kick) {
         st->watchdog_kicks_++;
+        helix::telemetry_context::gcode_watchdog_kicks.fetch_add(1, std::memory_order_relaxed);
 
         // Rate-limit the warn so we don't fill the bundle on a wedged renderer.
         // First kick logs immediately; subsequent kicks log at most every 30s.
@@ -1013,6 +1016,7 @@ void helix::ui::gcode_viewer_clear(lv_obj_t* obj) {
     st->applied_3d.tool_colors.clear();
     st->viewer_state = GcodeViewerState::Empty;
     helix::telemetry_context::gcode_renderer_loaded.store(false, std::memory_order_relaxed);
+    helix::telemetry_context::gcode_viewer_mode.store(0, std::memory_order_relaxed);
 
     // Release all GPU and CPU geometry resources
 #ifdef ENABLE_3D_RENDERER

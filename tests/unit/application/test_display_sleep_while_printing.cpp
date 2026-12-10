@@ -31,6 +31,7 @@
 #include "lvgl_test_fixture.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
+#include "system/telemetry_manager.h"
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
 
@@ -277,11 +278,17 @@ TEST_CASE_METHOD(SleepWhilePrintingFixture,
     lv_tick_inc(1000);
     mgr.check_display_sleep();
     CHECK(mgr.is_display_sleeping());
+    // The memory snapshot reads what the tick saw.
+    namespace tc = helix::telemetry_context;
+    CHECK(tc::awake_holds_lapsed.load());
+    CHECK(tc::awake_hold_held.load() == awake_hold);
+    CHECK(tc::job_holding_machine.load() == !awake_hold);
 
     // Back online with the job or view still holding: the screen wakes and stays up.
     set_connection(helix::ConnectionState::CONNECTED);
     mgr.check_display_sleep();
     CHECK_FALSE(mgr.is_display_sleeping());
+    CHECK_FALSE(tc::awake_holds_lapsed.load());
     lv_tick_inc(5000);
     mgr.check_display_sleep();
     CHECK_FALSE(mgr.is_display_sleeping());

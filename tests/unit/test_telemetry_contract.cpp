@@ -14,6 +14,7 @@
  * goldens instead of comparing; review the diff before committing it.
  */
 
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_moonraker_api.h"
@@ -270,6 +271,19 @@ const std::vector<Pinned>& pinned_values() {
         {"memory_snapshot", "display_sleep_sec", 0, true},
         {"memory_snapshot", "fd_count", 0, true},
         {"memory_snapshot", "thread_count", 0, true},
+        // Screen and LVGL state other tests leave behind.
+        {"memory_snapshot", "top_overlay", "<state>", false},
+        {"memory_snapshot", "top_modal", "<state>", false},
+        {"memory_snapshot", "lv_timer_count", 0, false},
+        {"memory_snapshot", "lv_anim_count", 0, false},
+        {"memory_snapshot", "frames_rendered", 0, false},
+        {"memory_snapshot", "screensaver_active", false, false},
+        {"memory_snapshot", "awake_hold", false, false},
+        {"memory_snapshot", "job_holds_machine", false, false},
+        {"memory_snapshot", "awake_holds_lapsed", false, false},
+        {"memory_snapshot", "gcode_renderer_loaded", false, false},
+        {"memory_snapshot", "gcode_viewer_mode", 0, false},
+        {"memory_snapshot", "gcode_watchdog_kicks", 0, false},
         {"memory_warning", "print_state", 0, false},
         {"memory_warning", "active_panel", 0, false},
         {"memory_warning", "gcode_renderer_loaded", false, false},
@@ -480,6 +494,82 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::STARTUP));
     state.set_klippy_state_sync(helix::KlippyState::READY);
     CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::READY));
+}
+
+namespace {
+struct UiSnapshotFixture : LVGLTestFixture, TelemetryTestFixture {};
+
+/// The newest memory_snapshot in the queue.
+json last_memory_snapshot(TelemetryManager& tm) {
+    json snapshot = json::value_t::discarded;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+        }
+    }
+    REQUIRE_FALSE(snapshot.is_discarded());
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE_METHOD(UiSnapshotFixture,
+                 "memory snapshot: what holds the screen up and what the UI runs",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    // Mixed values, so a field reading the wrong source differs.
+    tc::screensaver_active.store(true);
+    tc::awake_hold_held.store(false);
+    tc::job_holding_machine.store(true);
+    tc::awake_holds_lapsed.store(false);
+    tc::gcode_renderer_loaded.store(true);
+    tc::gcode_viewer_mode.store(1);
+
+    // The previous snapshot is the baseline the counted fields start from.
+    tm.record_memory_snapshot("hourly");
+    tm.record_frame_time(20000);
+    tm.record_frame_time(20000);
+    tm.record_frame_time(100); // an idle pass that drew nothing
+    tm.record_frame_time(20000);
+    tc::gcode_watchdog_kicks.fetch_add(4);
+
+    const json before = last_memory_snapshot(tm);
+    const int timers_before = before["lv_timer_count"].get<int>();
+    lv_timer_t* a = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
+    lv_timer_t* b = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
+    tm.record_memory_snapshot("hourly");
+    const json snapshot = last_memory_snapshot(tm);
+    lv_timer_delete(a);
+    lv_timer_delete(b);
+
+    tc::screensaver_active.store(false);
+    tc::awake_hold_held.store(false);
+    tc::job_holding_machine.store(false);
+    tc::awake_holds_lapsed.store(false);
+    tc::gcode_renderer_loaded.store(false);
+    tc::gcode_viewer_mode.store(0);
+
+    CHECK(snapshot["frames_rendered"] == 3);
+    CHECK(snapshot["gcode_watchdog_kicks"] == 4);
+    CHECK(snapshot["lv_timer_count"] == timers_before + 2);
+    CHECK(snapshot["lv_anim_count"].is_number_integer());
+    // No overlay or modal is open in this test.
+    CHECK(snapshot["top_overlay"] == "");
+    CHECK(snapshot["top_modal"] == "");
+    CHECK(snapshot["screensaver_active"] == true);
+    CHECK(snapshot["awake_hold"] == false);
+    CHECK(snapshot["job_holds_machine"] == true);
+    CHECK(snapshot["awake_holds_lapsed"] == false);
+    CHECK(snapshot["gcode_renderer_loaded"] == true);
+    CHECK(snapshot["gcode_viewer_mode"] == 1);
+
+    // Nothing rendered or kicked since: the counted fields start again from zero.
+    tm.record_memory_snapshot("hourly");
+    const json next = last_memory_snapshot(tm);
+    CHECK(next["frames_rendered"] == 0);
+    CHECK(next["gcode_watchdog_kicks"] == 0);
 }
 
 TEST_CASE("TimedState restarts its clock only when the value changes", "[telemetry][2215]") {

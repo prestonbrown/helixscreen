@@ -4,6 +4,8 @@
 #include "system/telemetry_manager.h"
 
 #include "ui_filename_utils.h"
+#include "ui_modal.h"
+#include "ui_nav_manager.h"
 #include "ui_temperature_utils.h"
 #include "ui_update_queue.h"
 
@@ -232,6 +234,12 @@ std::atomic<int> print_state_int{-1};
 std::atomic<int> active_panel_int{-1};
 std::atomic<bool> gcode_renderer_loaded{false};
 std::atomic<int> klippy_state_int{-1};
+std::atomic<bool> screensaver_active{false};
+std::atomic<bool> awake_hold_held{false};
+std::atomic<bool> job_holding_machine{false};
+std::atomic<bool> awake_holds_lapsed{false};
+std::atomic<int> gcode_viewer_mode{0};
+std::atomic<uint32_t> gcode_watchdog_kicks{0};
 TimedState conn_state{-1};
 TimedState display_sleep{0};
 } // namespace telemetry_context
@@ -516,6 +524,9 @@ void TelemetryManager::record_memory_snapshot(const std::string& trigger) {
 
     spdlog::debug("[TelemetryManager] Recording memory snapshot (trigger={})", trigger);
     auto event = build_memory_snapshot_event(trigger);
+    rendered_frames_at_memory_snapshot_ = rendered_frames_total_;
+    watchdog_kicks_at_memory_snapshot_ =
+        helix::telemetry_context::gcode_watchdog_kicks.load(std::memory_order_relaxed);
     enqueue_event(std::move(event));
 }
 
@@ -1919,8 +1930,41 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
     if (const auto threads = helix::read_thread_count()) {
         event["thread_count"] = *threads;
     }
+    add_ui_activity(event);
 
     return event;
+}
+
+void TelemetryManager::add_ui_activity(json& event) const {
+    namespace tc = helix::telemetry_context;
+    // Ids are XML component names, never user text.
+    const auto overlays = NavigationManager::instance().overlay_stack_names();
+    event["top_overlay"] = overlays.empty() ? std::string() : overlays.back();
+    event["top_modal"] = ModalStack::instance().top_component_name();
+
+    int timers = 0;
+    int anims = 0;
+    if (lv_is_initialized()) {
+        for (lv_timer_t* t = lv_timer_get_next(nullptr); t != nullptr; t = lv_timer_get_next(t)) {
+            ++timers;
+        }
+        anims = static_cast<int>(lv_anim_count_running());
+    }
+    event["lv_timer_count"] = timers;
+    event["lv_anim_count"] = anims;
+    event["frames_rendered"] =
+        static_cast<int64_t>(rendered_frames_total_ - rendered_frames_at_memory_snapshot_);
+
+    event["screensaver_active"] = tc::screensaver_active.load(std::memory_order_relaxed);
+    event["awake_hold"] = tc::awake_hold_held.load(std::memory_order_relaxed);
+    event["job_holds_machine"] = tc::job_holding_machine.load(std::memory_order_relaxed);
+    event["awake_holds_lapsed"] = tc::awake_holds_lapsed.load(std::memory_order_relaxed);
+
+    event["gcode_renderer_loaded"] = tc::gcode_renderer_loaded.load(std::memory_order_relaxed);
+    event["gcode_viewer_mode"] = tc::gcode_viewer_mode.load(std::memory_order_relaxed);
+    event["gcode_watchdog_kicks"] =
+        static_cast<int64_t>(tc::gcode_watchdog_kicks.load(std::memory_order_relaxed) -
+                             watchdog_kicks_at_memory_snapshot_);
 }
 
 nlohmann::json
@@ -2609,6 +2653,7 @@ void TelemetryManager::record_frame_time(uint32_t frame_time_us) {
     // giving 2.6x safety margin above 500µs threshold.
     if (frame_time_us < kIdleFrameThresholdUs)
         return;
+    ++rendered_frames_total_;
 
     // Always record even when telemetry is disabled to keep the buffer warm —
     // if telemetry is re-enabled mid-session the first snapshot has real data.

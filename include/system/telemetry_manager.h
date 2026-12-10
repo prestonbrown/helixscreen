@@ -97,6 +97,17 @@ extern std::atomic<int> active_panel_int;
 extern std::atomic<bool> gcode_renderer_loaded;
 /// KlippyState enum value (cast to int). -1 = no state reported yet.
 extern std::atomic<int> klippy_state_int;
+/// What the display idle tick last saw keeping the screen up (#2215). Written by
+/// DisplaySleepController on each tick.
+extern std::atomic<bool> screensaver_active;
+extern std::atomic<bool> awake_hold_held;     ///< helix::display_awake_hold() is held
+extern std::atomic<bool> job_holding_machine; ///< job_holds_machine() of the print lifecycle
+/// A long Moonraker outage lapsed the awake holds (helix::DisconnectedHoldLapse).
+extern std::atomic<bool> awake_holds_lapsed;
+/// The G-code viewer that last loaded or ticked with a file: 0 none loaded, 1 2D, 2 3D.
+extern std::atomic<int> gcode_viewer_mode;
+/// Stalled-render invalidates by every G-code viewer's watchdog since process start.
+extern std::atomic<uint32_t> gcode_watchdog_kicks;
 
 /// A state code plus the steady-clock time it last changed, so a snapshot can say how
 /// long the process has been in it. Written by any thread, read by the telemetry thread.
@@ -1073,6 +1084,10 @@ class TelemetryManager {
      */
     nlohmann::json build_memory_snapshot_event(const std::string& trigger) const;
 
+    /// LVGL and screen state for the memory snapshot. Main thread: it reads LVGL's timer and
+    /// animation lists and the overlay and modal stacks.
+    void add_ui_activity(nlohmann::json& event) const;
+
     /**
      * @brief Build a memory warning event JSON object
      * @param warning Memory warning event data from MemoryMonitor
@@ -1417,6 +1432,13 @@ class TelemetryManager {
     /// Qualifying frames recorded since the last snapshot; exceeds kFrameRingSize once the
     /// ring wraps, so the retained sample count is min(this, kFrameRingSize)
     size_t frame_ring_count_{0};
+
+    /// Main-loop passes that did render work (past kIdleFrameThresholdUs) since process start.
+    uint64_t rendered_frames_total_{0};
+    /// rendered_frames_total_ and telemetry_context::gcode_watchdog_kicks at the previous
+    /// memory snapshot, so each snapshot sends the change since the one before.
+    uint64_t rendered_frames_at_memory_snapshot_{0};
+    uint32_t watchdog_kicks_at_memory_snapshot_{0};
 
     /// Ordered list of panel names for panel_id → name lookup
     std::vector<std::string> panel_names_;

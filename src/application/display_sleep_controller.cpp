@@ -311,6 +311,10 @@ void DisplaySleepController::tick() {
     tick_decide_and_act();
     helix::telemetry_context::display_sleep.publish(
         helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism));
+#if HELIX_ENABLE_SCREENSAVER
+    helix::telemetry_context::screensaver_active.store(m_screensaver_active,
+                                                       std::memory_order_relaxed);
+#endif
 }
 
 void DisplaySleepController::tick_decide_and_act() {
@@ -343,6 +347,12 @@ void DisplaySleepController::tick_decide_and_act() {
         lv_subject_get_int(
             get_printer_state().network_state().get_moonraker_connection_state_subject()) == 1;
     const bool holds_apply = m_disconnected_hold_lapse.holds_apply(connected, lv_tick_get());
+    {
+        namespace tc = helix::telemetry_context;
+        tc::job_holding_machine.store(job_holds_machine(lifecycle), std::memory_order_relaxed);
+        tc::awake_hold_held.store(helix::display_awake_hold().is_held(), std::memory_order_relaxed);
+        tc::awake_holds_lapsed.store(!holds_apply, std::memory_order_relaxed);
+    }
     if (holds_apply != m_holds_applied) {
         m_holds_applied = holds_apply;
         if (holds_apply) {
