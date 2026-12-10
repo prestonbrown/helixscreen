@@ -125,6 +125,8 @@
                   <lv_label text="#icon_pause" style_text_font="mdi_icons_16" event_bubble="true"/>
                   <text_small text="Paused" event_bubble="true"/>
                 </ui_button>
+                <!-- Tapping the card opens the full Print Status screen. -->
+                <icon name="ps_more_chevron" src="chevron_right" size="sm" clickable="false" event_bubble="true"/>
               </lv_obj>
               <!-- The progress line: also all a Glance shows. It waits for the printer
                    to report the job running, and gives way to the pre-print block. -->
