@@ -52,6 +52,7 @@ LVGL_PATCHED_FILES := \
 	src/drivers/opengles/lv_opengles_texture_private.h \
 	src/drivers/opengles/assets/lv_opengles_shader.c \
 	src/drivers/evdev/lv_evdev.c \
+	src/drivers/libinput/lv_libinput.c \
 	src/drivers/evdev/lv_evdev.h \
 	src/draw/lv_draw_arc.c \
 	src/widgets/arc/lv_arc.c \
@@ -579,6 +580,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_observer_null_guards.patch "LVGL observer subject NULL guards patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_slider_scroll_chain.patch "LVGL slider scroll chain patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_dropdown_list_label_options.patch "LVGL dropdown list label follows the options (#2260)"
+	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_libinput_rescan_null_context.patch "LVGL libinput rescan NULL context guard" "Without it a rescan that cannot create a libinput context (no file descriptors or memory left) hands NULL to libinput_path_add_device(), which faults (#2284)."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl-strdup-null-guard.patch "LVGL strdup NULL guard patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_blend_null_guard.patch "LVGL blend NULL guard patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_blend_buf_bounds_clip.patch "LVGL blend buffer bounds clip patch"
