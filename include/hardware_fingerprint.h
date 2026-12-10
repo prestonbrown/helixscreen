@@ -6,11 +6,11 @@
 /// @file hardware_fingerprint.h
 /// @brief Hardware-shape fingerprint for reconnect change detection.
 
-#include "printer_discovery.h"
-
 #include <cstddef>
 
 namespace helix {
+
+class PrinterDiscovery;
 
 /// Compute a deterministic hash of the *hardware shape* of a PrinterDiscovery.
 ///

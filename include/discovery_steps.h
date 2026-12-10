@@ -8,11 +8,12 @@
 #include "json_fwd.h"
 #include "lvgl/lvgl.h"
 #include "print_lifecycle_state.h"
-#include "printer_discovery.h"
 
 #include <cstddef>
 
 namespace helix {
+
+class PrinterDiscovery;
 
 class HardwareSetupPrompter;
 

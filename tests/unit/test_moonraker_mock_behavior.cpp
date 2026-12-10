@@ -69,6 +69,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
+#include "printer_discovery.h"
 #include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>

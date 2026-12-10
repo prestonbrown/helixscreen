@@ -26,6 +26,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "printer_discovery.h"
 #include "snapmaker_screws_tilt.h"
 
 #include <algorithm>

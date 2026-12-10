@@ -3,6 +3,8 @@
 
 #include "hardware_fingerprint.h"
 
+#include "printer_discovery.h"
+
 #include <algorithm>
 #include <functional>
 #include <string>

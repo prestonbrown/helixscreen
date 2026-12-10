@@ -13,6 +13,7 @@
 
 #include "../../include/moonraker_client_mock.h"
 #include "../helix_test_fixture.h"
+#include "printer_discovery.h"
 
 #include <atomic>
 #include <chrono>

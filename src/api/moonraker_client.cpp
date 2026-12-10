@@ -30,6 +30,7 @@
 #include "moonraker_auth.h"
 #include "moonraker_auth_http.h"
 #include "moonraker_status_notification.h"
+#include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/telemetry_manager.h"
@@ -108,6 +109,10 @@ MoonrakerClient::MoonrakerClient(EventLoopPtr loop)
     upgrade_request_ = std::make_shared<HttpRequest>();
     setHttpRequest(upgrade_request_);
     helix::moonraker_auth::install_http_request_hook();
+}
+
+PrinterDiscovery MoonrakerClient::hardware() const {
+    return discovery_.hardware();
 }
 
 void MoonrakerClient::start_health_timer() {

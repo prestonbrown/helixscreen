@@ -29,6 +29,7 @@
 #include "moonraker_client_mock_internal.h"
 #include "moonraker_client_mock_multiace.h"
 #include "print_cost.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "shaper_response.h"
@@ -113,6 +114,10 @@ constexpr const char* kM112ShutdownMessage =
 } // namespace
 
 // Delegating constructor - uses default speedup of 1.0
+helix::PrinterDiscovery MoonrakerClientMock::Impl::hardware() const {
+    return hub_.hardware();
+}
+
 std::vector<WebcamInfo> MoonrakerClientMock::Impl::parse_mock_webcams(const char* spec) {
     std::vector<WebcamInfo> cams;
     if (!spec || !*spec)

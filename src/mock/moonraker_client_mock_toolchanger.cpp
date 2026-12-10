@@ -7,6 +7,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "printer_discovery.h"
 
 #include <spdlog/spdlog.h>
 

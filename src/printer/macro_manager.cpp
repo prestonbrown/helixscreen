@@ -8,6 +8,7 @@
 #include "helix_regex.h"
 #include "json_utils.h"
 #include "preprint_skip_wrappers.h"
+#include "printer_discovery.h"
 #include "signal_macro_names.h"
 #include "sliced_signal_names.h"
 #include "timelapse_local_installer.h"

@@ -17,6 +17,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
 
 #include <cstdlib>
 #include <optional>

@@ -20,6 +20,7 @@
 #include "klippy_state.h"
 #include "moonraker_client_mock.h"
 #include "power_device_state.h"
+#include "printer_discovery.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "test_helpers/mock_client_subclass.h"

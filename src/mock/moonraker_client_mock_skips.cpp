@@ -8,6 +8,7 @@
 #include "klipper_config_parser.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 
 #include <spdlog/spdlog.h>
 

@@ -13,6 +13,7 @@
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "printer_discovery.h"
 #include "timelapse_host_mock.h"
 #include "tool_state.h"
 
