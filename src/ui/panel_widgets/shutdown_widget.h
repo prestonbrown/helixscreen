@@ -87,9 +87,9 @@ struct ShutdownDialogPlan {
 /// powering down a printer on another machine has to be chosen on purpose.
 ///
 /// A screen that cannot power its own host (@p screen_power_supported false,
-/// from platform_screen_power_supported(): Android) gets PrinterOnly whatever
-/// the host verdict says, so it never offers Screen or Both and never reaches
-/// SystemPower.
+/// from platform_screen_power_supported(): Android and the ESP32 panel) gets
+/// PrinterOnly whatever the host verdict says, so it never offers Screen or
+/// Both and never reaches SystemPower.
 ShutdownDialogPlan plan_shutdown_dialog(bool api_connected, bool live_moonraker_remote,
                                         bool configured_host_same, bool this_host_runs_systemd,
                                         bool screen_power_supported);
