@@ -566,6 +566,29 @@ inline bool stack(const CalloutLayoutInput& in, const CalloutRect& img, bool hor
 inline constexpr int kMaxImageShrinkPctOneSide = 30;
 inline constexpr int kMaxImageShrinkPctBothSides = 20;
 
+/// How much of the picture's width, at its right edge, a single right-hand
+/// column of chips may cover: the chips have solid backgrounds, and the picture
+/// gains the width back. No chip may cover its own point (column_overlap_ok).
+inline constexpr int kMaxColumnOverlapPct = 20;
+
+/// The right-hand column chip's left edge, where its leader ends.
+inline int right_column_x(const CalloutLayoutInput& in, const CalloutChipIn& c) {
+    return in.area_w + in.edge_pad - in.gap - c.w;
+}
+
+/// The widest picture, standing at x 0, that a right-hand column of `chips`
+/// (needing `col`) may overlap: kMaxColumnOverlapPct of it at most, and every
+/// chip's left edge at least min_line right of its own point.
+inline int column_overlap_max_w(const CalloutLayoutInput& in,
+                                const std::vector<CalloutChipIn>& chips, int col) {
+    const int beside = in.area_w - std::max(0, col - in.edge_pad);
+    int w = beside * 100 / (100 - kMaxColumnOverlapPct);
+    for (const auto& c : chips)
+        if (c.anchor && c.anchor->x > 0.0f)
+            w = std::min(w, int(float(right_column_x(in, c) - in.min_line) / c.anchor->x));
+    return w;
+}
+
 /// The side band's axis (true: bands left and right) and the room one column of
 /// budget chips needs across it, for the image at `img`. `axis` fixes the axis;
 /// nullopt takes the one with more room beside the image.
@@ -843,7 +866,10 @@ inline bool try_line_modes_at(const CalloutLayoutInput& in, const CalloutRect& c
     scratch.clear();
     if (horiz) {
         const BandSides sides = band_sides(budget, true);
-        if (free_extent + in.edge_pad >= col &&
+        // The column may stand over the picture's right edge, within
+        // column_overlap_max_w().
+        if ((free_extent + in.edge_pad >= col ||
+             moved.w <= column_overlap_max_w(in, budget, col)) &&
             place_band(in, moved, true, sides, budget, scratch)) {
             out.image = moved;
             out.chips.clear();
@@ -938,6 +964,22 @@ inline bool try_line_modes(const CalloutLayoutInput& in, CalloutLayout& out,
             shrunk.x = (in.area_w - shrunk.w) / 2;
             shrunk.y = (in.area_h - shrunk.h) / 2;
             consider(shrunk, horiz);
+            // One right-hand column may stand over the picture's edge, which
+            // gives the picture back up to kMaxColumnOverlapPct of its width.
+            // The shrink limit still holds for the room beside it, so a tile
+            // keeps the mode it gets without the overlap.
+            if (horiz && columns == 1) {
+                std::vector<CalloutChipIn> all = lined.budget;
+                all.insert(all.end(), loose_budget.begin(), loose_budget.end());
+                const int over_w = column_overlap_max_w(in, all, col);
+                if (over_w > extent) {
+                    CalloutRect big =
+                        fit_image(std::min(over_w, in.area_w), in.area_h, in.image_w, in.image_h);
+                    big.x = (in.area_w - big.w) / 2;
+                    big.y = (in.area_h - big.h) / 2;
+                    consider(big, horiz);
+                }
+            }
         }
     }
     if (!best)
