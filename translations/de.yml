@@ -566,6 +566,7 @@ translations:
   Auto refill failed: Automatisches Nachfüllen fehlgeschlagen
   Auto refill found no other slot with the same vendor, color and type.: Automatisches Nachfüllen hat keinen anderen Slot mit demselben Hersteller, derselben Farbe und demselben Typ gefunden.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Automatisches Nachfüllen benötigt Hersteller, Farbe und Typ für den leeren Slot, und diese sind nicht gesetzt.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Automatisch dreht den Bildschirm mit dem Gerät. Querformat oder Hochformat hält ihn fest.'
   Auto-Detect: Auto-Erkennung
   Auto-Heat on Load: Automatisches Heizen beim Laden
   Auto-Replenish: Automatisch nachfüllen
@@ -2892,6 +2893,7 @@ translations:
   Label printed: Etikett gedruckt
   Labels: Etiketten
   Labels Per Sheet: Etiketten pro Blatt
+  Landscape: 'Querformat'
   Lane: Spur
   Lane Settings: Spur-Einstellungen
   Lane name contains invalid characters: 'Der Spurname enthält ungültige Zeichen'
@@ -3967,6 +3969,7 @@ translations:
   Poor Accuracy: Schlechte Genauigkeit
   Poor match: "Schlechte Passung"
   Port: Port
+  Portrait: 'Hochformat'
   Position: Position
   Position unknown: "Position unbekannt"
   Post-Sensor Clear: 'Nachlauf nach Sensor'
@@ -4782,6 +4785,7 @@ translations:
   Screen & Power: 'Bildschirm & Energie'
   Screen Blank: Bildschirm aus
   Screen Dim: Bildschirm dimmen
+  Screen Orientation: 'Bildschirmausrichtung'
   Screen Rotation: Bildschirmdrehung
   Screen Sharing: 'Bildschirmfreigabe'
   Screen dims to lower brightness after period of inactivity: Bildschirm dimmt nach Inaktivitätszeitraum auf niedrigere Helligkeit

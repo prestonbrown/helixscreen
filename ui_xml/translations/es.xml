@@ -530,6 +530,7 @@
   <translation tag="Auto refill failed" es="Falló el rellenado automático"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." es="El rellenado automático no encontró otra ranura con el mismo fabricante, color y tipo."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." es="El rellenado automático necesita el fabricante, el color y el tipo de la ranura vacía, y no están configurados."/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." es="Automático gira la pantalla con el dispositivo. Horizontal o Vertical la mantiene fija."/>
   <translation tag="Auto-Detect" es="Auto-Detectar"/>
   <translation tag="Auto-Heat on Load" es="Calentar Automáticamente al Cargar"/>
   <translation tag="Auto-Replenish" es="Rellenado automático"/>
@@ -2764,6 +2765,7 @@
   <translation tag="Label printed" es="Etiqueta impresa"/>
   <translation tag="Labels" es="Etiquetas"/>
   <translation tag="Labels Per Sheet" es="Etiquetas por hoja"/>
+  <translation tag="Landscape" es="Horizontal"/>
   <translation tag="Lane" es="Carril"/>
   <translation tag="Lane Settings" es="Ajustes del carril"/>
   <translation tag="Lane name contains invalid characters" es="El nombre del carril contiene caracteres no válidos"/>
@@ -3820,6 +3822,7 @@
   <translation tag="Poor Accuracy" es="Precisión Baja"/>
   <translation tag="Poor match" es="Mala coincidencia"/>
   <translation tag="Port" es="Puerto"/>
+  <translation tag="Portrait" es="Vertical"/>
   <translation tag="Position" es="Posición"/>
   <translation tag="Position unknown" es="Posición desconocida"/>
   <translation tag="Post-Sensor Clear" es="Avance tras el sensor"/>
@@ -4626,6 +4629,7 @@
   <translation tag="Screen &amp; Power" es="Pantalla y energía"/>
   <translation tag="Screen Blank" es="Pantalla en blanco"/>
   <translation tag="Screen Dim" es="Atenuación de Pantalla"/>
+  <translation tag="Screen Orientation" es="Orientación de pantalla"/>
   <translation tag="Screen Rotation" es="Rotación de pantalla"/>
   <translation tag="Screen Sharing" es="Compartir pantalla"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" es="La pantalla atenúa el brillo después de un período de inactividad"/>

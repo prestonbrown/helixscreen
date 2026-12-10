@@ -569,6 +569,7 @@
   <translation tag="Auto refill failed" ru="Ошибка автопополнения"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." ru="Автопополнение не нашло другого слота с тем же производителем, цветом и типом."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." ru="Для автопополнения у пустого слота должны быть заданы производитель, цвет и тип, а они не заданы."/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." ru="Авто поворачивает экран вместе с устройством. Альбомная или Портретная фиксирует его."/>
   <translation tag="Auto-Detect" ru="Автоопределение"/>
   <translation tag="Auto-Heat on Load" ru="Автонагрев при загрузке"/>
   <translation tag="Auto-Replenish" ru="Автопополнение"/>
@@ -2812,6 +2813,7 @@
   <translation tag="Label printed" ru="Этикетка напечатана"/>
   <translation tag="Labels" ru="Этикетки"/>
   <translation tag="Labels Per Sheet" ru="Этикеток на листе"/>
+  <translation tag="Landscape" ru="Альбомная"/>
   <translation tag="Lane" ru="Канал"/>
   <translation tag="Lane Settings" ru="Настройки канала"/>
   <translation tag="Lane name contains invalid characters" ru="Имя канала содержит недопустимые символы"/>
@@ -3868,6 +3870,7 @@
   <translation tag="Poor Accuracy" ru="Низкая точность"/>
   <translation tag="Poor match" ru="Плохое совпадение"/>
   <translation tag="Port" ru="Порт"/>
+  <translation tag="Portrait" ru="Портретная"/>
   <translation tag="Position" ru="Позиция"/>
   <translation tag="Position unknown" ru="Положение неизвестно"/>
   <translation tag="Post-Sensor Clear" ru="Догон после датчика"/>
@@ -4686,6 +4689,7 @@
   <translation tag="Screen &amp; Power" ru="Экран и питание"/>
   <translation tag="Screen Blank" ru="Гашение экрана"/>
   <translation tag="Screen Dim" ru="Затемнение экрана"/>
+  <translation tag="Screen Orientation" ru="Ориентация экрана"/>
   <translation tag="Screen Rotation" ru="Поворот экрана"/>
   <translation tag="Screen Sharing" ru="Общий доступ к экрану"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" ru="Экран затемняется после периода простоя"/>

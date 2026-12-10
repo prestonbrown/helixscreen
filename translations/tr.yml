@@ -567,6 +567,7 @@ translations:
   "Auto refill failed": "Otomatik makara takviyesi başarısız"
   "Auto refill found no other slot with the same vendor, color and type.": "Otomatik takviye için aynı üretici, renk ve türde başka yuva bulunamadı."
   "Auto refill needs the vendor, color and type set for the empty slot, and they are not.": "Otomatik takviye için boş yuvanın üretici, renk ve malzeme türü tanımlanmış olmalı."
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Otomatik, ekranı cihazla birlikte döndürür. Yatay veya Dikey sabit tutar.'
   "Auto-Detect": "Otomatik Algıla"
   "Auto-Heat on Load": "Yüklemede Otomatik Isıt"
   "Auto-Replenish": "Otomatik Filament Takviyesi"
@@ -2854,6 +2855,7 @@ translations:
   "Label printed": "Etiket yazdırıldı"
   "Labels": "Etiketler"
   "Labels Per Sheet": "Sayfa Başına Etiket"
+  Landscape: 'Yatay'
   "Lane": "Kanal"
   "Lane Settings": "Kanal Ayarları"
   "Lane name contains invalid characters": "Kanal adında geçersiz karakterler var"
@@ -3910,6 +3912,7 @@ translations:
   "Poor Accuracy": "Düşük Doğruluk"
   "Poor match": "Zayıf eşleşme"
   "Port": "Bağlantı noktası"
+  Portrait: 'Dikey'
   "Position": "Konum"
   "Position unknown": "Konum bilinmiyor"
   "Post-Sensor Clear": "Sensör Sonrası Temizleme"
@@ -4719,6 +4722,7 @@ translations:
   "Screen & Power": "Ekran ve Güç"
   "Screen Blank": "Ekran Karartma"
   "Screen Dim": "Ekranı karart"
+  Screen Orientation: 'Ekran yönü'
   "Screen Rotation": "Ekran Döndürme"
   "Screen Sharing": "Ekran Paylaşımı"
   "Screen dims to lower brightness after period of inactivity": "Ekran kullanılmadığında bir süre sonra parlaklığı azaltılır"

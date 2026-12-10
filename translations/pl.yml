@@ -569,6 +569,7 @@ translations:
   Auto refill failed: Automatyczne doładowanie nieudane
   Auto refill found no other slot with the same vendor, color and type.: Automatyczne doładowanie nie znalazło innego slotu z tym samym producentem, kolorem i typem.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Automatyczne doładowanie wymaga ustawienia producenta, koloru i typu dla pustego slotu, a nie są ustawione.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Auto obraca ekran razem z urządzeniem. Poziomo lub Pionowo blokuje go.'
   Auto-Detect: Wykryj automatycznie
   Auto-Heat on Load: Automatyczne grzanie przy ładowaniu
   Auto-Replenish: Auto-Replenish
@@ -2910,6 +2911,7 @@ translations:
   Label printed: Wydrukowano etykietę
   Labels: Etykiety
   Labels Per Sheet: Etykiet na arkuszu
+  Landscape: 'Poziomo'
   Lane: Tor
   Lane Settings: Ustawienia toru
   Lane name contains invalid characters: Nazwa toru zawiera niedozwolone znaki
@@ -4049,6 +4051,7 @@ translations:
   Poor Accuracy: Słaba dokładność
   Poor match: Słabe dopasowanie
   Port: Port
+  Portrait: 'Pionowo'
   Position: Pozycja
   Position unknown: Nieznana pozycja
   Post-Sensor Clear: Dystans po zwolnieniu czujnika
@@ -4869,6 +4872,7 @@ translations:
   Screen & Power: Ekran i zasilanie
   Screen Blank: Wygaszanie ekranu
   Screen Dim: Przyciemnianie ekranu
+  Screen Orientation: 'Orientacja ekranu'
   Screen Rotation: Obrót ekranu
   Screen Sharing: Udostępnianie ekranu
   Screen dims to lower brightness after period of inactivity: Ekran przyciemnia się po okresie bezczynności

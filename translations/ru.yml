@@ -566,6 +566,7 @@ translations:
   Auto refill failed: Ошибка автопополнения
   Auto refill found no other slot with the same vendor, color and type.: Автопополнение не нашло другого слота с тем же производителем, цветом и типом.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Для автопополнения у пустого слота должны быть заданы производитель, цвет и тип, а они не заданы.
+  Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Авто поворачивает экран вместе с устройством. Альбомная или Портретная фиксирует его.'
   Auto-Detect: Автоопределение
   Auto-Heat on Load: Автонагрев при загрузке
   Auto-Replenish: Автопополнение
@@ -2892,6 +2893,7 @@ translations:
   Label printed: Этикетка напечатана
   Labels: Этикетки
   Labels Per Sheet: Этикеток на листе
+  Landscape: 'Альбомная'
   Lane: Канал
   Lane Settings: Настройки канала
   Lane name contains invalid characters: 'Имя канала содержит недопустимые символы'
@@ -3967,6 +3969,7 @@ translations:
   Poor Accuracy: Низкая точность
   Poor match: "Плохое совпадение"
   Port: Порт
+  Portrait: 'Портретная'
   Position: Позиция
   Position unknown: "Положение неизвестно"
   Post-Sensor Clear: 'Догон после датчика'
@@ -4782,6 +4785,7 @@ translations:
   Screen & Power: 'Экран и питание'
   Screen Blank: Гашение экрана
   Screen Dim: Затемнение экрана
+  Screen Orientation: 'Ориентация экрана'
   Screen Rotation: Поворот экрана
   Screen Sharing: 'Общий доступ к экрану'
   Screen dims to lower brightness after period of inactivity: Экран затемняется после периода простоя

@@ -260,6 +260,49 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // ============================================================================
+// Screen Orientation: Android's live rotation policy (#1261)
+// ============================================================================
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ScreenOrientation: the row shows only on Android and follows the setting",
+                 "[display_settings][runtime-rotation][ui]") {
+    auto& dsm = DisplaySettingsManager::instance();
+    lv_subject_t* is_android = lv_xml_get_subject(nullptr, "settings_is_android");
+    REQUIRE(is_android != nullptr);
+    const int was_android = lv_subject_get_int(is_android);
+
+    helix::settings::get_display_settings_overlay().register_callbacks();
+    lv_subject_set_int(is_android, 1);
+    lv_obj_t* overlay = static_cast<lv_obj_t*>(
+        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
+    REQUIRE(overlay != nullptr);
+    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_screen_orientation");
+    REQUIRE(row != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(row));
+
+    lv_obj_t* dropdown = lv_obj_find_by_name(row, "dropdown");
+    REQUIRE(dropdown != nullptr);
+    dsm.set_screen_orientation(0);
+    CHECK(lv_dropdown_get_selected(dropdown) == 0);
+
+    // Choosing Portrait in the dropdown stores it.
+    lv_dropdown_set_selected(dropdown, 2);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(dsm.get_screen_orientation() == 2);
+
+    // A stored choice shows in the dropdown.
+    dsm.set_screen_orientation(1);
+    CHECK(lv_dropdown_get_selected(dropdown) == 1);
+
+    lv_subject_set_int(is_android, 0);
+    CHECK(lv_obj_is_hidden(row));
+
+    dsm.set_screen_orientation(0);
+    lv_subject_set_int(is_android, was_android);
+    lv_obj_delete(overlay);
+}
+
+// ============================================================================
 // The dim-timeout row: Screen Dim, Screensaver after, or neither
 // ============================================================================
 

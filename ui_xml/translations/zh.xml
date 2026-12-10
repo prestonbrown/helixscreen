@@ -530,6 +530,7 @@
   <translation tag="Auto refill failed" zh="自动续料失败"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." zh="自动续料未找到供应商、颜色和类型相同的其他槽位。"/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." zh="自动续料需要为空槽位设置供应商、颜色和类型，但尚未设置。"/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." zh="自动：屏幕随设备旋转。横屏或竖屏：固定方向。"/>
   <translation tag="Auto-Detect" zh="自动检测"/>
   <translation tag="Auto-Heat on Load" zh="加载时自动加热"/>
   <translation tag="Auto-Replenish" zh="自动补充"/>
@@ -2764,6 +2765,7 @@
   <translation tag="Label printed" zh="标签已打印"/>
   <translation tag="Labels" zh="标签"/>
   <translation tag="Labels Per Sheet" zh="每页标签数"/>
+  <translation tag="Landscape" zh="横屏"/>
   <translation tag="Lane" zh="耗材通道"/>
   <translation tag="Lane Settings" zh="耗材通道设置"/>
   <translation tag="Lane name contains invalid characters" zh="耗材通道名称包含无效字符"/>
@@ -3820,6 +3822,7 @@
   <translation tag="Poor Accuracy" zh="精度较差"/>
   <translation tag="Poor match" zh="匹配较差"/>
   <translation tag="Port" zh="端口"/>
+  <translation tag="Portrait" zh="竖屏"/>
   <translation tag="Position" zh="位置"/>
   <translation tag="Position unknown" zh="位置未知"/>
   <translation tag="Post-Sensor Clear" zh="传感器触发后额外移动"/>
@@ -4626,6 +4629,7 @@
   <translation tag="Screen &amp; Power" zh="屏幕与电源"/>
   <translation tag="Screen Blank" zh="屏幕熄灭"/>
   <translation tag="Screen Dim" zh="屏幕变暗"/>
+  <translation tag="Screen Orientation" zh="屏幕方向"/>
   <translation tag="Screen Rotation" zh="屏幕旋转"/>
   <translation tag="Screen Sharing" zh="屏幕共享"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" zh="一段时间不活动后屏幕会降低亮度"/>

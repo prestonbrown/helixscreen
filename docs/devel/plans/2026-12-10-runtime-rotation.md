@@ -188,7 +188,7 @@ window drags, wrong first step for #1261.
    chrome px tokens actually differ across 800x480 <-> 480x800 and 1280x800 <-> 800x1280.
 4. *Android.* (done: `HelixActivity.setOrientationBis` override + `setOrientationPolicy` JNI, setting `/display/screen_orientation`, manifest `fullUser`) `setOrientationBis` override + JNI policy call; setting `/display/screen_orientation`
    (`auto|landscape|portrait`, default `auto`) read before window creation.
-5. *Setting UI.* A dropdown row in `settings_display_overlay.xml` beside Screen Rotation,
+5. *Setting UI.* (done: Display > Screen Orientation, Android only) A dropdown row in `settings_display_overlay.xml` beside Screen Rotation,
    shown only where orientation is a runtime choice (Android); embedded keeps Screen Rotation.
    All locales.
 6. *targetSdk 37* (with the Play declaration; deadline 2027-08-25). Install `platforms;android-37`

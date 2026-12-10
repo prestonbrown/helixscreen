@@ -530,6 +530,7 @@
   <translation tag="Auto refill failed" tr="Otomatik makara takviyesi başarısız"/>
   <translation tag="Auto refill found no other slot with the same vendor, color and type." tr="Otomatik takviye için aynı üretici, renk ve türde başka yuva bulunamadı."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." tr="Otomatik takviye için boş yuvanın üretici, renk ve malzeme türü tanımlanmış olmalı."/>
+  <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." tr="Otomatik, ekranı cihazla birlikte döndürür. Yatay veya Dikey sabit tutar."/>
   <translation tag="Auto-Detect" tr="Otomatik Algıla"/>
   <translation tag="Auto-Heat on Load" tr="Yüklemede Otomatik Isıt"/>
   <translation tag="Auto-Replenish" tr="Otomatik Filament Takviyesi"/>
@@ -2764,6 +2765,7 @@
   <translation tag="Label printed" tr="Etiket yazdırıldı"/>
   <translation tag="Labels" tr="Etiketler"/>
   <translation tag="Labels Per Sheet" tr="Sayfa Başına Etiket"/>
+  <translation tag="Landscape" tr="Yatay"/>
   <translation tag="Lane" tr="Kanal"/>
   <translation tag="Lane Settings" tr="Kanal Ayarları"/>
   <translation tag="Lane name contains invalid characters" tr="Kanal adında geçersiz karakterler var"/>
@@ -3820,6 +3822,7 @@
   <translation tag="Poor Accuracy" tr="Düşük Doğruluk"/>
   <translation tag="Poor match" tr="Zayıf eşleşme"/>
   <translation tag="Port" tr="Bağlantı noktası"/>
+  <translation tag="Portrait" tr="Dikey"/>
   <translation tag="Position" tr="Konum"/>
   <translation tag="Position unknown" tr="Konum bilinmiyor"/>
   <translation tag="Post-Sensor Clear" tr="Sensör Sonrası Temizleme"/>
@@ -4626,6 +4629,7 @@
   <translation tag="Screen &amp; Power" tr="Ekran ve Güç"/>
   <translation tag="Screen Blank" tr="Ekran Karartma"/>
   <translation tag="Screen Dim" tr="Ekranı karart"/>
+  <translation tag="Screen Orientation" tr="Ekran yönü"/>
   <translation tag="Screen Rotation" tr="Ekran Döndürme"/>
   <translation tag="Screen Sharing" tr="Ekran Paylaşımı"/>
   <translation tag="Screen dims to lower brightness after period of inactivity" tr="Ekran kullanılmadığında bir süre sonra parlaklığı azaltılır"/>
