@@ -62,6 +62,7 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 
 | Patch | File(s) | Purpose | Upstream |
 |-------|---------|---------|----------|
+| `lvgl_libinput_rescan_null_context.patch` | `lv_libinput.c` | `_rescan_devices()` returns false when `libinput_path_create_context()` fails (out of descriptors or memory), so the device search finds nothing this time instead of passing NULL to `libinput_path_add_device()` (#2284) | Project-specific: upstream `_rescan_devices` has no check either |
 | `lvgl_dropdown_list_label_options.patch` | `lv_dropdown.c` | Every options mutator (`set_options`, `set_options_static`, `add_option`, `clear_options`) re-points the list's label, which shows the options as static text, at the current buffer. The list lives from creation and is only hidden, so otherwise `set_selected()` lays out a label whose text was freed (#2260) | Backport of upstream 99b1296ab (#10898), not in v9.5.0 or v9.6.0 |
 | `lvgl_slider_scroll_chain.patch` | `lv_slider.c` | Block perpendicular scroll chain during drag (touchscreen UX) | PR #9828 closed — still needed at v9.5.0 |
 | `lvgl_arc_draw_guard.patch` | `lv_draw_arc.c`, `lv_arc.c` | Guard negative inner radius and zero-radius arc invalidation | PR #9830 |
@@ -103,6 +104,7 @@ LVGL 9.5 removed the entire XML system from core. These patches are now in `lib/
 | Patch | Purpose |
 |-------|---------|
 | `libhv-chunk-size.patch` | `Http1Parser.cpp`'s `on_chunk_header` keeps the peer's chunk size as a `uint64_t` and clamps it before the body reserve, and hands `http_cb` the size saturated to `size_t`; in an `int`, a size of 2^31 or more went negative and the reserve threw `std::length_error` out of http_parser's C callback. A message with an `http_cb` reserves no body at either the chunk header or a Content-Length, since its body goes to the callback |
+| `libhv-connect-timeout-poll.patch` | `hsocket.c`'s `ConnectFDTimeout` waits for the connect with `poll()` instead of `select()`. The service allows 65536 descriptors, and a socket numbered past `FD_SETSIZE` made `select()` write its result bitmap over the connecting thread's stack (#2283) |
 | `libhv-dns-resolver-fallback.patch` | Direct UDP DNS resolution fallback for statically-linked builds where `getaddrinfo()` fails |
 | `libhv-hlog-thread-safe-localtime.patch` | `_POSIX_C_SOURCE` define before the headers so `localtime_r()` is declared under `-std=c99` — the implicit-int return becomes a garbage pointer and the first `tm` dereference segfaults |
 | `libhv-hthreadpool-wait-lock.patch` | Take `task_mutex` in `hthreadpool` `wait()`/`commit()` — the unlocked `tasks` read raced a worker's pop (ThreadSanitizer via `ThumbnailProcessor`) — and reserve the worker slot in `createThread()` under `thread_mutex` before spawning, so concurrent commits cannot both pass the cap check and run live workers past `max_thread_num` (#1585) |

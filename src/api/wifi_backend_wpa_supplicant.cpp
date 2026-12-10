@@ -232,6 +232,7 @@ bool is_hidden_scan_ssid(const std::string& ssid) {
 // Linux Implementation: Full wpa_supplicant integration
 // ============================================================================
 
+#include "wifi_wpa_ctrl_io.h"
 #include "wpa_ctrl.h"
 
 #include <algorithm>
@@ -256,7 +257,7 @@ namespace fs = std::filesystem;
 /// wpa_ctrl_open() binds a UNIX datagram reply socket in /tmp by default.
 /// Under PrivateTmp=true the real /tmp is a private mount — wpa_supplicant
 /// (running outside the namespace) cannot sendto() the reply address, so
-/// wpa_ctrl_attach() blocks until timeout.
+/// wpa_ctrl_fd_attach() blocks until timeout.
 ///
 /// We prefer /run/helixscreen (created by RuntimeDirectory=helixscreen in the
 /// service unit).  Falls back to /tmp for manual/non-systemd launches.
@@ -789,7 +790,7 @@ void WifiBackendWpaSupplicant::stop() {
     // The promise is held in a shared_ptr captured BY VALUE into the lambda. This
     // closes a use-after-free race (bundle WWZE4K9T, v0.99.96/pi32) where stop()'s
     // 2s wait_for times out — typically because the event loop is still inside a
-    // prior init_wpa() blocked on wpa_ctrl_attach() for 5+ seconds — and the local
+    // prior init_wpa() blocked on the ATTACH request for 5+ seconds — and the local
     // promise is destroyed before the queued cleanup lambda runs. The lambda would
     // then call set_value() on freed memory and crash in
     // std::__future_base::_State_baseV2::_M_do_set with PC=0. The shared_ptr keeps
@@ -1151,8 +1152,8 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    // Check for shutdown before the potentially blocking wpa_ctrl_attach().
-    // This is the critical check: wpa_ctrl_attach() can block for 5+ seconds
+    // Check for shutdown before the potentially blocking ATTACH request.
+    // This is the critical check: the ATTACH request can block for 5+ seconds
     // when wpa_supplicant is unresponsive, and the destructor may be waiting.
     if (shutdown_requested_.load()) {
         spdlog::debug("[WifiBackend] Shutdown requested before attach, aborting");
@@ -1163,7 +1164,7 @@ void WifiBackendWpaSupplicant::init_wpa() {
     }
 
     // Attach to wpa_supplicant event stream
-    if (wpa_ctrl_attach(mon_conn) != 0) {
+    if (helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn), true) != 0) {
         LOG_ERROR_INTERNAL("Failed to attach to wpa_supplicant events");
         dispatch_event("INIT_FAILED", "Failed to attach to wpa_supplicant events");
         wpa_ctrl_close(mon_conn);
@@ -1275,7 +1276,8 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
         char resp[4096];
         size_t len = sizeof(resp) - 1;
         const std::string cmd = "STATUS";
-        int result = wpa_ctrl_request(probe_conn, cmd.c_str(), cmd.length(), resp, &len, nullptr);
+        int result = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(probe_conn), cmd.c_str(),
+                                                      cmd.length(), resp, &len);
         wpa_ctrl_close(probe_conn);
 
         if (result != 0 || len >= sizeof(resp))
@@ -1380,8 +1382,9 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
     // Close monitor connection (detach from events)
     if (mon_conn) {
         spdlog::trace("[WifiBackend] Detaching from wpa_supplicant events");
-        wpa_ctrl_detach(mon_conn); // Detach from event stream
-        wpa_ctrl_close(mon_conn);  // Close monitor connection
+        helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn),
+                                        false); // Detach from event stream
+        wpa_ctrl_close(mon_conn);               // Close monitor connection
         mon_conn = nullptr;
     }
 
@@ -1539,8 +1542,10 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
 
     // Anything already queued on this connection was sent before this request,
     // so it cannot be its reply: a late answer to an earlier request, or a
-    // stray datagram. Left in place, wpa_ctrl_request() would return it.
-    for (int dropped = 0; dropped < kMaxStaleReplies && wpa_ctrl_pending(conn) > 0; ++dropped) {
+    // stray datagram. Left in place, wpa_ctrl_fd_request() would return it.
+    for (int dropped = 0;
+         dropped < kMaxStaleReplies && helix::wifi::wpa_ctrl_fd_pending(wpa_ctrl_get_fd(conn)) > 0;
+         ++dropped) {
         size_t stale_len = sizeof(resp) - 1;
         if (wpa_ctrl_recv(conn, resp, &stale_len) != 0)
             break;
@@ -1548,7 +1553,8 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
                       stale_len, safe_cmd);
     }
 
-    int result = wpa_ctrl_request(conn, cmd.c_str(), cmd.length(), resp, &len, nullptr);
+    int result = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(), cmd.length(),
+                                                  resp, &len);
     const auto outcome = helix::wifi::detail::classify_ctrl_request(result);
     if (outcome != helix::wifi::detail::CtrlRequestOutcome::Reply) {
         LOG_ERROR_INTERNAL("Command failed: {} (error code: {})", safe_cmd, result);
