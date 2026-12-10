@@ -588,7 +588,7 @@ TEST_CASE("thumbnail download stores PNG bytes whatever the server's format",
 // still could not be decoded. A body the connection cut short is a network failure,
 // so the next fetch downloads it again.
 TEST_CASE("a thumbnail cut short is retried, a whole undecodable one is refused",
-          "[api][transfer][thumbnail][unsupported]") {
+          "[api][transfer][thumbnail][unsupported][slow]") {
     const std::string png = read_fixture("assets/images/benchy_thumbnail_white.png");
     REQUIRE(png.size() > 100);
     std::string raw;
@@ -626,14 +626,42 @@ TEST_CASE("a thumbnail cut short is retried, a whole undecodable one is refused"
     cache.invalidate(id);
 }
 
-TEST_CASE("a whole-file download cut short of its Content-Length fails",
-          "[api][transfer][download]") {
-    const std::string raw =
-        "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + std::string(10, 'a');
+TEST_CASE("a whole-file download cut off before its body ends fails",
+          "[api][transfer][download][slow]") {
+    std::string raw;
+    SECTION("short of its Content-Length") {
+        raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + std::string(10, 'a');
+    }
+    SECTION("before its last chunk") {
+        raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\naaaaaaaaaa\r\n";
+    }
     ScriptedResponder server(raw, false, /*every_connection=*/true);
     TransferHarness harness(server.base_url());
     const auto out = await(
         [&](auto ok, auto err) { harness.api->download_file("gcodes", "cut.gcode", ok, err); });
+    CHECK_FALSE(out.ok);
+}
+
+TEST_CASE("a whole-file download with no length ends where the server hangs up",
+          "[api][transfer][download]") {
+    const std::string body = "G28\nG1 X10\n";
+    ScriptedResponder server("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + body, false);
+    TransferHarness harness(server.base_url());
+    const auto out =
+        await([&](auto ok, auto err) { harness.api->download_file("gcodes", "a.gcode", ok, err); });
+    REQUIRE(out.ok);
+    CHECK(out.body == body);
+}
+
+TEST_CASE("a ranged 206 cut short of its Content-Length fails", "[api][transfer][range][slow]") {
+    const std::string raw = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-99/1000\r\n"
+                            "Content-Length: 100\r\n\r\n" +
+                            std::string(10, 'a');
+    ScriptedResponder server(raw, false, /*every_connection=*/true);
+    TransferHarness harness(server.base_url());
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_partial("gcodes", "a.gcode", 100, ok, err);
+    });
     CHECK_FALSE(out.ok);
 }
 
