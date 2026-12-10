@@ -553,6 +553,7 @@ src/ui/panel_widgets/light_target_picker.cpp
 src/ui/panel_widgets/lock_widget.cpp
 src/ui/panel_widgets/macros_widget.cpp
 src/ui/panel_widgets/motion_widget.cpp
+src/ui/panel_widgets/network_model.cpp
 src/ui/panel_widgets/network_widget.cpp
 src/ui/panel_widgets/nozzle_temps_widget.cpp
 src/ui/panel_widgets/preheat_widget.cpp

@@ -15,6 +15,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_manager.h"
 #include "runtime_config.h"
+#include "src/ui/panel_widgets/network_model.h"
 #include "src/ui/panel_widgets/network_widget.h"
 #include "wifi_backend_mock.h"
 #include "wifi_manager.h"
@@ -129,7 +130,7 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
     attach();
     REQUIRE(wait_until([&]() { return icon() == 4; }));
-    lv_timer_t* poll = NetworkWidgetTestAccess::signal_poll_timer(*widget);
+    lv_timer_t* poll = helix::network_model::poll_timer();
     REQUIRE(poll != nullptr);
 
     wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 40);
@@ -176,7 +177,7 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     wifi->release_held_status();
     await_earlier_answers();
     REQUIRE(icon() == 4); // the answer was applied
-    CHECK(NetworkWidgetTestAccess::signal_poll_timer(*widget) == nullptr);
+    CHECK(helix::network_model::poll_timer() == nullptr);
 }
 
 TEST_CASE_METHOD(NetworkWidgetStatusFixture,
@@ -244,4 +245,23 @@ TEST_CASE_METHOD(EthernetUpFixture,
     REQUIRE(wait_until([&]() { return icon() == kIconEthernet; }));
     await_earlier_answers();
     CHECK(icon() == kIconEthernet);
+}
+
+TEST_CASE_METHOD(NetworkWidgetStatusFixture,
+                 "network tile: two copies share one connection watch and one signal poll",
+                 "[network_widget][multi_instance]") {
+    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
+    attach();
+    NetworkWidget second("network:2", wifi_manager);
+    second.attach(tile(), test_screen());
+    REQUIRE(wait_until([&]() { return icon() == 4; }));
+    lv_timer_t* poll = helix::network_model::poll_timer();
+    REQUIRE(poll != nullptr);
+
+    // The poll runs while either copy is on screen, and stops with the last.
+    widget->on_deactivate();
+    CHECK(helix::network_model::poll_timer() == poll);
+    second.on_deactivate();
+    CHECK(helix::network_model::poll_timer() == nullptr);
+    second.detach();
 }
