@@ -59,11 +59,13 @@ std::string final_ok_response() {
            std::to_string(body.size()) + "\r\n\r\n" + body;
 }
 
-/// One scripted connection: whether it speaks TLS, and the chunks written back once the
-/// whole request has arrived.
+/// One scripted connection: whether it speaks TLS, the chunks written back once the
+/// whole request has arrived, and whether the server then hangs up rather than waiting
+/// for the client to.
 struct ScriptedConnection {
     bool tls = false;
     std::vector<std::string> chunks;
+    bool hang_up = false;
 };
 
 /// HTTP server on 127.0.0.1 that accepts one connection per script, in order, reads each
@@ -201,7 +203,7 @@ class ScriptedServer {
             write_all(script.chunks[i]);
         }
         // Keep the connection open until the client hangs up, as a printer would.
-        while (read_some(buf, sizeof(buf)) > 0) {
+        while (!script.hang_up && read_some(buf, sizeof(buf)) > 0) {
         }
         SSL_free(ssl);
         ::close(fd);
@@ -257,6 +259,30 @@ TEST_CASE("IPP POST returns nullptr when only an interim response arrives",
     auto resp = ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 1);
 
     REQUIRE(resp == nullptr);
+}
+
+TEST_CASE("IPP POST after an interim response fails on a final one cut off by a hang-up",
+          "[label][ipp][ipp_http]") {
+    const auto body = ipp_ok_body();
+    const std::string cut = "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: " +
+                            std::to_string(body.size() + 100) + "\r\n\r\n" + body;
+    ScriptedServer server({ScriptedConnection{false, {kContinue, cut}, true}}, nullptr, 20);
+
+    auto resp = ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 5);
+
+    REQUIRE(resp == nullptr);
+}
+
+TEST_CASE("IPP POST after an interim response reads a final body that ends at the hang-up",
+          "[label][ipp][ipp_http]") {
+    const std::string whole =
+        "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nConnection: close\r\n\r\n" +
+        ipp_ok_body();
+    ScriptedServer server({ScriptedConnection{false, {kContinue, whole}, true}}, nullptr, 20);
+
+    auto resp = ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 5);
+
+    require_ipp_ok(resp);
 }
 
 TEST_CASE("IPP POST gives up at its deadline while interim responses keep coming",
