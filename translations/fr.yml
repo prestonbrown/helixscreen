@@ -393,6 +393,7 @@ translations:
   Archive Spool?: Archiver la bobine ?
   Are you sure you want to cancel this print? All progress will be lost.: Êtes-vous
     sûr de vouloir annuler cette impression ? Toute la progression sera perdue.
+  Are you sure? This will power off or restart the printer.: 'Êtes-vous sûr ? Cela va éteindre ou redémarrer l''imprimante.'
   Are you sure? This will power off or restart this device.: Êtes-vous sûr ? Cela
     va éteindre ou redémarrer cet appareil.
   Arrows + Home: 'Flèches + Origine'
@@ -2796,7 +2797,6 @@ translations:
   Not added: Non ajouté
   Not available here. Update from a terminal.: Indisponible ici. Mettez à jour depuis un terminal.
   Not available now: Indisponible pour le moment
-  Not available on Android: Non disponible sur Android
   Not calibrated: Non calibré
   Not configured: Non configuré
   Not connected: Non connecté

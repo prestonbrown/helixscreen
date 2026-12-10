@@ -374,6 +374,7 @@
   <translation tag="Archive" pl="Archiwizuj"/>
   <translation tag="Archive Spool?" pl="Zarchiwizować szpulę?"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." pl="Na pewno anulować ten druk? Cały postęp zostanie utracony."/>
+  <translation tag="Are you sure? This will power off or restart the printer." pl="Na pewno? To wyłączy lub zrestartuje drukarkę."/>
   <translation tag="Are you sure? This will power off or restart this device." pl="Na pewno? To wyłączy lub zrestartuje to urządzenie."/>
   <translation tag="Arrows" pl="Strzałki"/>
   <translation tag="Arrows + Home" pl="Strzałki + bazowanie"/>
@@ -2579,7 +2580,6 @@
   <translation tag="Not added" pl="Nie dodano"/>
   <translation tag="Not available here. Update from a terminal." pl="Niedostępne tutaj. Zaktualizuj z terminala."/>
   <translation tag="Not available now" pl="Teraz niedostępne"/>
-  <translation tag="Not available on Android" pl="Niedostępne na Androidzie"/>
   <translation tag="Not calibrated" pl="Nieskalibrowany"/>
   <translation tag="Not configured" pl="Nieskonfigurowany"/>
   <translation tag="Not connected" pl="Niepołączono"/>

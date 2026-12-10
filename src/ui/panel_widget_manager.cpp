@@ -1958,9 +1958,6 @@ SubjectLifetime gate_subject_lifetime(const char* name) {
     if (std::strcmp(name, "led_controllable") == 0 || std::strcmp(name, "led_has_devices") == 0) {
         return led::LedController::instance().get_subjects_lifetime();
     }
-    if (std::strcmp(name, "platform_host_power_supported") == 0) {
-        return get_app_globals_subjects_lifetime();
-    }
     if (std::strcmp(name, "power_device_count") == 0 ||
         std::strcmp(name, "printer_has_chamber") == 0 ||
         std::strcmp(name, "printer_has_spoolman") == 0 ||

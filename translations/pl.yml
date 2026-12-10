@@ -393,6 +393,7 @@ translations:
   Archive: Archiwizuj
   Archive Spool?: Zarchiwizować szpulę?
   Are you sure you want to cancel this print? All progress will be lost.: Na pewno anulować ten druk? Cały postęp zostanie utracony.
+  Are you sure? This will power off or restart the printer.: Na pewno? To wyłączy lub zrestartuje drukarkę.
   Are you sure? This will power off or restart this device.: Na pewno? To wyłączy lub zrestartuje to urządzenie.
   Arrows + Home: Strzałki + bazowanie
   Arrows: Strzałki
@@ -2720,7 +2721,6 @@ translations:
   Not added: Nie dodano
   Not available here. Update from a terminal.: Niedostępne tutaj. Zaktualizuj z terminala.
   Not available now: Teraz niedostępne
-  Not available on Android: Niedostępne na Androidzie
   Not calibrated: Nieskalibrowany
   Not configured: Nieskonfigurowany
   Not connected: Niepołączono

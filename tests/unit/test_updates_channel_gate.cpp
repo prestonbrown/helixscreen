@@ -55,10 +55,10 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
     UpdatesChannelGateFixture() {
         // The test binary links a STUB app_globals_init_subjects()
         // (tests/ui_test_utils.cpp) that registers only the notification / edit-mode
-        // / wizard / host-power subjects — show_beta_features is absent, so half
+        // / wizard subjects — show_beta_features is absent, so half
         // this tree's condition would resolve to nothing and the container would
-        // never hide. Supply it the way the stub supplies platform_host_power_supported:
-        // register if absent, function-local static so it outlives the fixture.
+        // never hide. Register it if absent, as a function-local static so it
+        // outlives the fixture.
         static lv_subject_t beta_subject;
         if (!lv_xml_get_subject(nullptr, "show_beta_features")) {
             lv_subject_init_int(&beta_subject, 1);

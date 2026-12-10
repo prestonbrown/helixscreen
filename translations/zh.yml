@@ -356,6 +356,7 @@ translations:
   Archive: 归档
   Archive Spool?: 归档料盘？
   Are you sure you want to cancel this print? All progress will be lost.: 确定要取消此打印吗？所有进度将丢失。
+  Are you sure? This will power off or restart the printer.: 确定吗？这将关闭或重启打印机。
   Are you sure? This will power off or restart this device.: 确定吗？这将关闭或重启此设备。
   Arrows + Home: '方向键 + 归位'
   Arrows: '方向键'
@@ -2628,7 +2629,6 @@ translations:
   Not added: 未添加
   Not available here. Update from a terminal.: 此处不可用。请通过终端更新。
   Not available now: 当前不可用
-  Not available on Android: Android 上不可用
   Not calibrated: 未校准
   Not configured: 未配置
   Not connected: 未连接

@@ -381,6 +381,7 @@ translations:
   Are you sure you want to cancel this print? All progress will be lost.: Sind Sie
     sicher, dass Sie diesen Druck abbrechen möchten? Der gesamte Fortschritt geht
     verloren.
+  Are you sure? This will power off or restart the printer.: Sind Sie sicher? Dies schaltet den Drucker aus oder startet ihn neu.
   Are you sure? This will power off or restart this device.: Sind Sie sicher? Dies
     schaltet dieses Gerät aus oder startet es neu.
   Arrows + Home: 'Pfeile + Home'
@@ -2777,7 +2778,6 @@ translations:
   Not added: Nicht hinzugefügt
   Not available here. Update from a terminal.: Hier nicht verfügbar. Update über ein Terminal.
   Not available now: Derzeit nicht verfügbar
-  Not available on Android: Auf Android nicht verfügbar
   Not calibrated: Nicht kalibriert
   Not configured: Nicht konfiguriert
   Not connected: Nicht verbunden

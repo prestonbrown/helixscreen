@@ -9,12 +9,12 @@ namespace helix {
 /// Returns true when running on Android (compile-time on real builds, overridable for tests)
 bool is_android_platform();
 
-/// True when this platform offers the host power controls (shutdown/reboot
-/// dialog, screen power actions). Android is an app on someone's tablet: there
-/// is no init system to reboot and the host-power RPCs are not wanted there.
-/// The single source of this rule — the platform_host_power_supported subject
-/// is seeded from it and the shutdown widget/dialog gate on that.
-bool platform_host_power_supported();
+/// True when this screen can shut down or reboot the host it runs on (logind,
+/// systemctl or busybox through SystemPower). False on Android, where an app
+/// cannot power off its phone, tablet or TV, and on the ESP32 panel. The
+/// shutdown dialog then offers only the printer, whose Moonraker RPCs work from
+/// any client. The single source of this rule.
+bool platform_screen_power_supported();
 
 /// True when the printer's firmware supervises HelixScreen (prestonbrown/helixscreen#2154):
 /// it owns the installed package and the host's Moonraker and Klipper configuration,

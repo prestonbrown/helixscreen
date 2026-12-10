@@ -63,6 +63,7 @@ enum class ShutdownDialogMode {
     SingleViaMoonraker,  ///< Same host, Moonraker up: machine.shutdown takes the device down.
     SingleViaLocalPower, ///< Same host, Moonraker down or unable to: SystemPower on this host.
     Dual,                ///< Different hosts: Both / Printer / Screen split buttons.
+    PrinterOnly, ///< This screen cannot power its own host: Shutdown / Reboot via Moonraker.
 };
 
 struct ShutdownDialogPlan {
@@ -84,8 +85,20 @@ struct ShutdownDialogPlan {
 ///
 /// A remote screen opens on Screen: the user is standing at the screen, and
 /// powering down a printer on another machine has to be chosen on purpose.
+///
+/// A screen that cannot power its own host (@p screen_power_supported false,
+/// from platform_screen_power_supported(): Android and the ESP32 panel) gets
+/// PrinterOnly whatever the host verdict says, so it never offers Screen or
+/// Both and never reaches SystemPower.
 ShutdownDialogPlan plan_shutdown_dialog(bool api_connected, bool live_moonraker_remote,
-                                        bool configured_host_same, bool this_host_runs_systemd);
+                                        bool configured_host_same, bool this_host_runs_systemd,
+                                        bool screen_power_supported);
+
+/// Power this host down: every screen, Both and same-host local action ends
+/// here. Failed, without trying, where platform_screen_power_supported() is
+/// false. Test mode reports Dispatched with a toast and touches nothing. Once
+/// dispatched the panel holds opaque black until init stops the process.
+PowerResult invoke_local_power(bool is_reboot);
 
 /// Run @p power; only when it dispatched, @p stop_drawing and then @p clear.
 /// LVGL repaints over a clear within a frame unless drawing has stopped, and
