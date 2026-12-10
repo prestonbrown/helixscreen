@@ -173,8 +173,8 @@ class PrintStatusWidget : public PanelWidget {
      */
     void dispatch_load();
 
-    lv_obj_t* widget_obj_ = nullptr;
-    lv_obj_t* parent_screen_ = nullptr;
+    helix::ui::WidgetRef widget_obj_;
+    helix::ui::WidgetRef parent_screen_;
     PrinterState& printer_state_;
 
     // Per-copy subjects, published as <prefix>_tile_<name>; instance_subjects() owns them.
