@@ -997,8 +997,11 @@ void PrintStatusWidget::check_and_show_idle_runout_modal() {
     // above a gate that returns anyway burns it on a call that could never have
     // shown anything, and the deliberate unload it was armed for pops the modal
     // unsuppressed.
+    // Spending it acknowledges the empty sensors, so every other Print Status
+    // copy and a later return home see them as already handled.
     if (AmsState::instance().consume_post_unload_runout_grace()) {
         spdlog::info("[PrintStatusWidget] Skipping runout modal — filament left after an unload");
+        fsm.acknowledge_idle_runout();
         return;
     }
 

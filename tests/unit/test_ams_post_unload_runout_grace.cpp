@@ -430,6 +430,21 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture, "Idle runout check takes the grace when
     CHECK_FALSE(ams.consume_post_unload_runout_grace());
 }
 
+TEST_CASE_METHOD(IdleRunoutGraceFixture,
+                 "An unload's grace covers every Print Status copy on the home screen",
+                 "[runout][grace][print_status_widget]") {
+    AmsStateTestAccess::arm_post_unload_runout_grace(AmsState::instance());
+    set_print_state(PrintJobState::STANDBY);
+
+    PrintStatusWidget first("print_status");
+    PrintStatusWidget second("print_status_2");
+    PrintStatusWidgetTestAccess::check_idle_runout(first);
+    PrintStatusWidgetTestAccess::check_idle_runout(second);
+
+    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(first));
+    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(second));
+}
+
 TEST_CASE_METHOD(IdleRunoutGraceFixture, "A runout during an active print does not burn the grace",
                  "[runout][grace][print_status_widget]") {
     auto& ams = AmsState::instance();
