@@ -151,6 +151,12 @@ size_t check_card_containment(const std::string& panel_id, const nlohmann::json&
         if (!def || !def->merges_into_card || !lv_obj_find_by_name(container, ids[i].c_str())) {
             continue;
         }
+        const bool strip = std::any_of(widgets.begin(), widgets.end(), [&](const auto& w) {
+            return w["id"] == ids[i] && w["rowspan"] == 1;
+        });
+        if (strip) {
+            continue;
+        }
         INFO("widget " << ids[i] << " asked for the shared card");
         CHECK(backed[i]);
     }
@@ -536,4 +542,46 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: re-seating every tile keeps their 
     CHECK(lock_widget->last_colspan == 2 * kTpc);
 
     mgr.clear_panel_config(panel_id);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Card merge: a widget one track tall sits bare, and its neighbour's card stops "
+                 "at it",
+                 "[manager][card_merge]") {
+    helix::init_widget_registrations();
+    lv_xml_register_component_from_data(
+        "test_card_merge_stub",
+        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    REQUIRE(kTpc > 1);
+    const auto* def = helix::find_widget_def("shutdown");
+    REQUIRE(def != nullptr);
+    REQUIRE(def->supports_half_row);
+    REQUIRE(def->merges_into_card);
+
+    ScopedWidgetFactory a("shutdown", stub_factory());
+    ScopedWidgetFactory b("lock", stub_factory());
+
+    // A one-track strip across the top, a whole-cell widget right under it.
+    nlohmann::json widgets = {{{"id", "shutdown"},
+                               {"enabled", true},
+                               {"col", 0},
+                               {"row", 0},
+                               {"colspan", kTpc},
+                               {"rowspan", 1}},
+                              {{"id", "lock"},
+                               {"enabled", true},
+                               {"col", 0},
+                               {"row", 1},
+                               {"colspan", kTpc},
+                               {"rowspan", kTpc}}};
+    const size_t cards = check_card_containment("test_card_merge_strip", widgets,
+                                                {"shutdown", "lock"}, test_screen());
+    // One card, for lock alone: check_card_containment() fails any card that
+    // reaches the strip without covering it, and requires lock to be backed.
+    CHECK(cards == 1);
+
+    // The strip on its own draws no card at all.
+    nlohmann::json strip_only = nlohmann::json::array({widgets[0]});
+    CHECK(check_card_containment("test_card_merge_strip_only", strip_only, {"shutdown"},
+                                 test_screen()) == 0);
 }

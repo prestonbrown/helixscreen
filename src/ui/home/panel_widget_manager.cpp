@@ -181,8 +181,11 @@ std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& fo
     // Footprints of the merging widgets, so no card piece ends inside one.
     std::vector<const CardFootprint*> merged_footprints;
     for (const auto& f : footprints) {
-        auto& covered = f.merges ? merged_tracks : occupied_by_own_card;
-        if (f.merges) {
+        // A row one track tall reads as a status strip: its widgets sit on the
+        // screen background, and a card beside it stops at its edge.
+        const bool merges = f.merges && f.rowspan > 1;
+        auto& covered = merges ? merged_tracks : occupied_by_own_card;
+        if (merges) {
             merged_footprints.push_back(&f);
         }
         for (int r = f.row; r < f.row + f.rowspan; r++) {

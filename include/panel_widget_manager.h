@@ -67,7 +67,8 @@ struct CardRect {
     }
 };
 
-/// The card backgrounds behind @p footprints. Merging widgets that touch form
+/// The card backgrounds behind @p footprints. A widget one track tall gets no
+/// card and blocks one like a non-merging widget. Merging widgets that touch form
 /// one component (4-way adjacency over tracks); each component's bounding box,
 /// minus the tracks a non-merging widget sits in, is split into maximal
 /// rectangles, none of which ends partway through a merging widget. Pure, so
