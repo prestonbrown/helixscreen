@@ -182,6 +182,7 @@ void MoonrakerAPIMock::suppress_disconnect_modal(uint32_t duration_ms) {
 void MoonrakerAPIMock::get_gcode_store(
     int /*count*/, std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
     helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/) {
+    ++gcode_store_calls_;
     if (on_success) {
         double now = static_cast<double>(std::time(nullptr));
         std::vector<GcodeStoreEntry> entries = {
