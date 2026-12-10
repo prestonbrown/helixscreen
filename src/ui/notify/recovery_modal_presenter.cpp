@@ -224,6 +224,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     if (modal_ && modal_->is_visible() && e.detail == shown_detail_ &&
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
+        helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
         return;
     }
 
@@ -267,7 +268,6 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
     shown_fault_ = e;
-    helix::runout_ownership::note_fault_dialog_shown();
 
     // The fault waits on the user; a sleeping screen or a screensaver would hide it.
     helix::request_display_wake();
@@ -282,8 +282,10 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         spdlog::warn("[RecoveryModal] show_fault failed; falling back to alert");
         shown_detail_.clear();
         ui_notification_printer_fault(modal_title_for(e), e.detail.c_str());
+        helix::runout_ownership::note_fault_alert(e, modal_title_for(e));
         return;
     }
+    helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
 
     // The firmware's own dialog for this fault would sit behind ours: one the
     // fault names itself, or a filament system's with a subset of its buttons.

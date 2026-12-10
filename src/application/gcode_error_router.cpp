@@ -546,6 +546,7 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
     case PresentAs::MODAL:
         // CRITICAL without a recovery action -- see helix::ui::modal_title_for().
         ui_notification_printer_fault(helix::ui::modal_title_for(e), e.detail.c_str());
+        helix::runout_ownership::note_fault_alert(e, helix::ui::modal_title_for(e));
         break;
     case PresentAs::MODAL_WITH_RECOVER:
         present_recovery_modal(e);
@@ -717,7 +718,7 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         case PresentAs::MODAL:
             // CRITICAL without a recovery action -- see helix::ui::modal_title_for().
             ui_notification_printer_fault(helix::ui::modal_title_for(*ev), ev->detail.c_str());
-            helix::runout_ownership::note_fault_dialog_shown();
+            helix::runout_ownership::note_fault_alert(*ev, helix::ui::modal_title_for(*ev));
             break;
         case PresentAs::MODAL_WITH_RECOVER:
             present_recovery_modal(*ev);
@@ -876,6 +877,7 @@ void GcodeErrorRouter::on_connected() {
                     // duplicating.
                     ui_notification_printer_fault(helix::ui::modal_title_for(*ev),
                                                   ev->detail.c_str());
+                    helix::runout_ownership::note_fault_alert(*ev, helix::ui::modal_title_for(*ev));
                     return;
                 }
             }),
