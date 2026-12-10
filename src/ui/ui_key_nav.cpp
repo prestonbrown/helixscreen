@@ -253,6 +253,10 @@ void KeyNavigator::reset() {
         }
     }
     wrapped_.clear();
+    // Every live pointer stops reporting to this navigator, whichever ones were watched.
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        lv_indev_remove_event_cb_with_user_data(i, &KeyNavigator::pointer_pressed_cb, nullptr);
+    }
     memory_.clear();
     last_scope_.reset();
     wake_hook_ = nullptr;
@@ -273,13 +277,16 @@ void KeyNavigator::watch_pointer(lv_indev_t* indev) {
 }
 
 void KeyNavigator::pointer_pressed_cb(lv_event_t* /*e*/) {
-    KeyNavigator& nav = instance();
-    nav.key_input_last_ = false;
-    lv_group_t* g = nav.group();
+    instance().pointer_input();
+}
+
+void KeyNavigator::pointer_input() {
+    key_input_last_ = false;
+    lv_group_t* g = group();
     if (g == nullptr) {
         return;
     }
-    nav.end_edit(g);
+    end_edit(g);
     if (lv_obj_t* focused = lv_group_get_focused(g)) {
         lv_obj_remove_state(focused, LV_STATE_FOCUS_KEY);
     }

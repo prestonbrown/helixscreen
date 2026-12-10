@@ -64,6 +64,10 @@ class KeyNavigator {
     [[nodiscard]] static lv_obj_t* pick(lv_obj_t* from, const std::vector<lv_obj_t*>& candidates,
                                         uint32_t key);
 
+    /// A touch or click happened: the ring hides and edit mode ends. Watched pointers call
+    /// it on their press; the sleep wrapper calls it for a wake touch LVGL never sees.
+    void pointer_input();
+
     /// True while a key was the last input (focus-visible).
     [[nodiscard]] bool key_input_last() const {
         return key_input_last_;

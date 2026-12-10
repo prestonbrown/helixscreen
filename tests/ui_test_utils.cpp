@@ -212,6 +212,10 @@ void cleanup() {
     }
 }
 
+lv_indev_t* pointer_indev() {
+    return virtual_indev;
+}
+
 bool click(lv_obj_t* widget) {
     if (!widget || !virtual_indev) {
         spdlog::error("[UITest] Invalid widget or input device not initialized");
