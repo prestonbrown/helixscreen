@@ -21,6 +21,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "frame_contain_fit.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
@@ -292,6 +293,30 @@ TEST_CASE("the tile redraws a changed frame no sooner than the throttle allows",
     CHECK_FALSE(should_bump_tile(1000, 500, true, 2000));
     CHECK(should_bump_tile(2600, 500, true, 2000));
     CHECK_FALSE(should_bump_tile(9000, 0, false, 2000));
+}
+
+TEST_CASE("a crop is contain-fit centered at one scale, the image spilling past the dest",
+          "[print_render]") {
+    using helix::gcode::contain_fit_crop;
+    // A 100x100 model in the middle of a 200x100 frame, into a 100x100 dest:
+    // full size, the frame shifted left by the crop's offset.
+    const auto same = contain_fit_crop({50, 0, 149, 99}, 200, 100, {0, 0, 99, 99});
+    REQUIRE(same.valid);
+    CHECK(same.scale == LV_SCALE_NONE);
+    CHECK((same.coords.x1 == -50 && same.coords.y1 == 0));
+    CHECK((same.coords.x2 == 149 && same.coords.y2 == 99));
+
+    // Into a 50x25 dest at (10, 20): height binds (quarter scale), and the
+    // 25-pixel model centers on the 50-pixel width.
+    const auto small = contain_fit_crop({50, 0, 149, 99}, 200, 100, {10, 20, 59, 44});
+    REQUIRE(small.valid);
+    CHECK(small.scale == LV_SCALE_NONE / 4);
+    CHECK(small.coords.x1 == 10 + 12 - 12);
+    CHECK(small.coords.y1 == 20);
+    CHECK((small.coords.x2 == small.coords.x1 + 199 && small.coords.y2 == 20 + 99));
+
+    CHECK_FALSE(contain_fit_crop({0, 0, -1, 9}, 10, 10, {0, 0, 9, 9}).valid);
+    CHECK_FALSE(contain_fit_crop({0, 0, 9, 9}, 10, 10, {0, 0, -1, 9}).valid);
 }
 
 // ---- Viewer: a paused viewer still advances ----
