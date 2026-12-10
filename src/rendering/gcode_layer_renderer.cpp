@@ -6,6 +6,7 @@
 #include "gcode_layer_renderer.h"
 
 #include "config.h"
+#include "frame_contain_fit.h"
 #include "gcode_ghost_sampling.h"
 #include "gcode_parser.h"
 #include "gcode_selection_style.h"
@@ -1435,27 +1436,14 @@ bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& d
     if (!layer || (!solid_ready && !ghost_ready)) {
         return false;
     }
-    const int32_t dest_w = lv_area_get_width(&dest);
-    const int32_t dest_h = lv_area_get_height(&dest);
-    const lv_area_t crop = model_frame_area();
-    const int32_t crop_w = lv_area_get_width(&crop);
-    const int32_t crop_h = lv_area_get_height(&crop);
     const int32_t src_w = solid_ready ? cached_width_ : ghost_cached_width_;
     const int32_t src_h = solid_ready ? cached_height_ : ghost_cached_height_;
-    if (dest_w <= 0 || dest_h <= 0 || crop_w <= 0 || crop_h <= 0) {
+    const ContainPlacement place = contain_fit_crop(model_frame_area(), src_w, src_h, dest);
+    if (!place.valid) {
         return false;
     }
-
-    // Contain fit of the crop: the whole model shows, centered, at one scale on
-    // both axes. The image is placed so the crop's corner lands on that spot,
-    // and the dest clips the frame around it.
-    const int32_t scale = std::max<int32_t>(
-        1, std::min(dest_w * LV_SCALE_NONE / crop_w, dest_h * LV_SCALE_NONE / crop_h));
-    const int32_t shown_w = crop_w * scale / LV_SCALE_NONE;
-    const int32_t shown_h = crop_h * scale / LV_SCALE_NONE;
-    const int32_t x = dest.x1 + (dest_w - shown_w) / 2 - crop.x1 * scale / LV_SCALE_NONE;
-    const int32_t y = dest.y1 + (dest_h - shown_h) / 2 - crop.y1 * scale / LV_SCALE_NONE;
-    const lv_area_t coords = {x, y, x + src_w - 1, y + src_h - 1};
+    const int32_t scale = place.scale;
+    const lv_area_t& coords = place.coords;
 
     lv_area_t clip;
     if (!lv_area_intersect(&clip, &layer->_clip_area, &dest)) {

@@ -121,6 +121,7 @@ class GCodeViewerState {
         // Enhanced shading tiering lives in decide_ssao_enabled() (pure, unit
         // tested); this only applies the result and logs why.
         const bool constrained = helix::get_system_memory_info().is_constrained_device();
+        constrained_device_ = constrained;
         const char* ssao_env = std::getenv("HELIX_SSAO");
         const auto ssao = helix::gcode_viewer::decide_ssao_enabled(constrained, ssao_env);
         ssao_enabled_at_init_ = ssao.enabled;
@@ -349,6 +350,13 @@ class GCodeViewerState {
     /// — see watchdog_timer_ below.
     uint32_t print_progress_last_change_ms_{0};
 
+#ifdef ENABLE_3D_RENDERER
+    /// The last frame request of a hidden 3D viewer: its tick and the layer
+    /// it asked for (helix::ui::should_post_hidden_3d()).
+    uint32_t hidden_3d_post_ms_{0};
+    int hidden_3d_post_layer_{helix::ui::kNoHidden3dPost};
+#endif
+
     // ========================================================================
     // Renderer-stall watchdog
     //
@@ -411,6 +419,9 @@ class GCodeViewerState {
     /// #966 / #1084 / #1085). Read once at construction from
     /// /display/gpu_3d_blocked; when set, is_using_2d_mode() always returns 2D.
     bool gpu_3d_blocked_{false};
+
+    /// MemoryInfo::is_constrained_device() at construction.
+    bool constrained_device_{false};
 
     /// Disable streaming mode (detail panel uses full-load + budget instead)
     bool streaming_disabled_{false};
@@ -528,9 +539,18 @@ void gcode_viewer_occluder_delete_cb(lv_event_t* e);
 /// Register the touch handlers (press, drag, release, two-finger gesture) on a viewer.
 void install_input_handlers(lv_obj_t* obj);
 
+/// Give the camera and the 3D renderer a @p width x @p height viewport.
+void apply_3d_viewport(gcode_viewer_state_t* st, int width, int height);
+
 #ifdef ENABLE_3D_RENDERER
 /// Build 3D geometry for the file already loaded, on the viewer's build thread.
 void start_on_demand_3d_build(gcode_viewer_state_t* st, lv_obj_t* obj);
+
+/// When the GLES renderer has failed, render this file in 2D from now on:
+/// set the sticky per-file fallback, seed the 2D renderer at @p width x
+/// @p height and queue a redraw. Safe inside a draw callback.
+/// @return true when the renderer has failed (the viewer is now 2D).
+bool apply_gles_failure_fallback(gcode_viewer_state_t* st, lv_obj_t* obj, int width, int height);
 #endif
 
 } // namespace helix::gcode_viewer

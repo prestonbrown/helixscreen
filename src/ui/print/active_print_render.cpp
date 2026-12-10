@@ -54,6 +54,7 @@ void ActivePrintRender::deinit_subjects() {
     source_ = nullptr;
     last_bump_ms_ = 0;
     last_frame_version_ = 0;
+    last_frame_2d_ = true;
 }
 
 void ActivePrintRender::set_source(lv_obj_t* viewer) {
@@ -71,9 +72,9 @@ void ActivePrintRender::refresh() {
     lv_obj_t* viewer = source_.get();
     const bool job = job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     const bool ready =
-        decide_render_ready(viewer != nullptr, viewer && gcode_viewer_is_using_2d_mode(viewer),
+        decide_render_ready(viewer != nullptr, viewer && gcode_viewer_shares_frames(viewer),
                             viewer && gcode_viewer_has_content(viewer),
-                            viewer && gcode_viewer_2d_has_first_output(viewer), job);
+                            viewer && gcode_viewer_has_first_frame(viewer), job);
 
     if ((lv_subject_get_int(ready_.get()) != 0) != ready) {
         spdlog::debug("[ActivePrintRender] render {}", ready ? "ready" : "not ready");
@@ -83,11 +84,16 @@ void ActivePrintRender::refresh() {
         return;
     }
 
-    const uint32_t frame = gcode_viewer_2d_frame_version(viewer);
+    // Each renderer counts its own frames, so the version names a picture
+    // only together with the renderer it came from.
+    const bool is_2d = gcode_viewer_is_using_2d_mode(viewer);
+    const uint32_t frame = gcode_viewer_frame_version(viewer);
+    const bool changed = frame != last_frame_version_ || is_2d != last_frame_2d_;
     const uint32_t now = lv_tick_get();
-    if (should_bump_tile(now, last_bump_ms_, frame != last_frame_version_, kTileBumpMinMs)) {
+    if (should_bump_tile(now, last_bump_ms_, changed, kTileBumpMinMs)) {
         last_bump_ms_ = now;
         last_frame_version_ = frame;
+        last_frame_2d_ = is_2d;
         lv_subject_set_int(version_.get(), lv_subject_get_int(version_.get()) + 1);
     }
 }
@@ -111,7 +117,7 @@ bool ActivePrintRender::draw(lv_layer_t* layer, const lv_area_t& dest) const {
     if (!viewer || !layer) {
         return false;
     }
-    return gcode_viewer_draw_2d_frame(viewer, layer, dest);
+    return gcode_viewer_draw_frame(viewer, layer, dest);
 }
 
 } // namespace helix::ui

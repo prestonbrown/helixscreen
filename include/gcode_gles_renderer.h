@@ -182,6 +182,25 @@ class GCodeGLESRenderer {
     void render(lv_layer_t* layer, const std::shared_ptr<const ParsedGCodeFile>& gcode,
                 const GCodeCamera& camera, const lv_area_t* widget_coords);
 
+    /// render() without the blit: bring GL up on the first call, then post
+    /// {camera, size, gcode} to the worker. For a viewer nobody is drawing,
+    /// whose frames another surface shows through draw_frame_scaled(). LVGL
+    /// thread only. Does nothing once render_failed().
+    void request_frame(const std::shared_ptr<const ParsedGCodeFile>& gcode,
+                       const GCodeCamera& camera, int width, int height);
+
+    /// Draw the shown frame cropped to @p model_box (projected through the
+    /// transform the frame was drawn with) and contain-fit into @p dest, which
+    /// also clips the draw. The whole frame when the box projects to nothing.
+    /// Reads the draw buffer at the call and never resizes it. LVGL thread.
+    /// @return false when there is no frame of the current geometry.
+    bool draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest, const AABB& model_box) const;
+
+    /// Counts frames installed in the draw buffer: equal values mean the same picture.
+    uint32_t frame_version() const {
+        return frame_version_;
+    }
+
     /// Called on the worker thread after it publishes a frame, and after a
     /// fatal GL error, so the owner can schedule a redraw. Must not touch LVGL.
     void set_frame_ready_callback(std::function<void()> cb);
@@ -613,6 +632,8 @@ class GCodeGLESRenderer {
     RenderFrame taken_frame_;
     /// scene_gen_ of the frame in draw_buf_.
     uint64_t shown_gen_ = 0;
+    /// Bumped by install_frame(); read through frame_version().
+    uint32_t frame_version_ = 0;
 
     // ====== Viewport ======
 

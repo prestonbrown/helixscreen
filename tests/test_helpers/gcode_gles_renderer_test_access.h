@@ -4,6 +4,8 @@
 
 #include "gcode_gles_renderer.h"
 
+#include <utility>
+
 namespace helix {
 namespace gcode {
 
@@ -37,6 +39,22 @@ class GCodeGLESRendererTestAccess {
                            int height) {
         start_frame(renderer, camera);
         renderer.latch_shown_image(renderer.frame_mvp_, width, height);
+    }
+
+    /// Hand the renderer a frame as if the worker had finished it, the way
+    /// the frame-ready hop does.
+    static void install(GCodeGLESRenderer& renderer, const RenderFrame& frame) {
+        renderer.install_frame(frame);
+    }
+
+    /// The scene generation a frame drawn now would carry.
+    static uint64_t scene_generation(const GCodeGLESRenderer& renderer) {
+        return renderer.scene_gen_.load();
+    }
+
+    /// The viewport the next frame's FBO is sized from, width then height.
+    static std::pair<int, int> viewport(const GCodeGLESRenderer& renderer) {
+        return {renderer.viewport_width_, renderer.viewport_height_};
     }
 
     /// A frame begun (setup_frame ran) but not finished: refinement in progress.

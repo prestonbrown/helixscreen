@@ -451,6 +451,9 @@ static uint64_t reset_viewer_data_for_load(gcode_viewer_state_t* st) {
     if (st->renderer_) {
         st->renderer_->release_geometry();
     }
+    // The new file's first hidden frame request goes at once.
+    st->hidden_3d_post_ms_ = 0;
+    st->hidden_3d_post_layer_ = helix::ui::kNoHidden3dPost;
 #endif
     st->pause_scan.reset();
     remove_loading_ui(st);

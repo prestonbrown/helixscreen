@@ -130,12 +130,13 @@ class PrintPreviewController {
     /// Delete a queued debounced load.
     void cancel_pending_load();
 
-    /// Whether the G-code loads, and its 2D render keeps up, while the panel
-    /// is hidden: a 2D viewer while a job holds the machine and a
-    /// print_render_view exists to show it.
+    /// Whether the G-code loads, and its render keeps up, while the panel is
+    /// hidden: a viewer whose frames can be shared (gcode_viewer_shares_frames),
+    /// while a job holds the machine and a print_render_view exists to show
+    /// it. A 3D viewer on a constrained device never does (frames_shareable).
     bool load_while_hidden() const;
 
-    /// Keep the shared 2D render current: a tick that advances the hidden
+    /// Keep the shared render current: a tick that advances the hidden
     /// viewer's render and republishes it to ActivePrintRender. Runs while
     /// background_pump_wanted(); stops itself otherwise.
     void ensure_background_pump();
@@ -143,8 +144,9 @@ class PrintPreviewController {
     /// Stop that tick. Safe from a destructor and from inside lv_timer_handler.
     void cancel_background_pump();
 
-    /// One tick: sync a paused viewer to the print's layer, advance its 2D
-    /// render, and republish it. The panel forwards layers only while shown.
+    /// One tick: sync a paused viewer to the print's layer, advance its
+    /// render (gcode_viewer_pump_offscreen_progress), and republish it. The panel forwards layers
+    /// only while shown.
     void pump_background_render();
 
     /// The tick is armed.
@@ -172,7 +174,7 @@ class PrintPreviewController {
 
   private:
     bool is_load_for_effective_print(const std::string& print_filename) const;
-    /// The viewer has 2D content and a job holds the machine.
+    /// load_while_hidden() and the viewer holds a loaded file.
     bool background_pump_wanted() const;
     bool try_adopt_handoff(const std::string& filename);
     void schedule_deferred_load();
@@ -204,7 +206,7 @@ class PrintPreviewController {
     /// is still homing and heating keeps the download out of that memory spike.
     lv_timer_t* gcode_load_timer_ = nullptr;
 
-    /// Repeating tick of the shared 2D render (kBackgroundPumpMs).
+    /// Repeating tick of the shared render (kBackgroundPumpMs).
     lv_timer_t* background_pump_timer_ = nullptr;
     /// ActivePrintRender's view count: a tile appearing restarts the hidden render.
     ObserverGuard views_observer_;

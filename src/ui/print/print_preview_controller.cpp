@@ -26,7 +26,7 @@ namespace helix::ui {
 
 namespace {
 
-/// Tick of the shared 2D render while its viewer is hidden.
+/// Tick of the shared render while its viewer is hidden.
 constexpr uint32_t kBackgroundPumpMs = 1000;
 
 // The shared thumbnail path subject never carries the empty string: a file with
@@ -692,7 +692,7 @@ void PrintPreviewController::ensure_current() {
         // timer so DetailView's GL teardown and heap trim return its VBOs/mesh
         // to the OS before PrintStatus builds its own 3D mesh; load_for_viewing()
         // still adopts the parked ParsedGCodeFile when the timer fires.
-        // A hidden panel loads too when its 2D render feeds the home tile.
+        // A hidden panel loads too when its render feeds the home tile.
         const bool load_now = host_.is_active() || load_while_hidden();
         if (load_now && gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
             try_adopt_handoff(desired)) {
@@ -712,8 +712,8 @@ void PrintPreviewController::ensure_current() {
 
 bool PrintPreviewController::load_while_hidden() const {
     return gcode_viewer_ && ActivePrintRender::instance().view_count() > 0 &&
-           helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
-           job_holds_machine(lifecycle_.state());
+           job_holds_machine(lifecycle_.state()) &&
+           helix::ui::gcode_viewer_shares_frames(gcode_viewer_);
 }
 
 bool PrintPreviewController::background_pump_wanted() const {
@@ -721,6 +721,9 @@ bool PrintPreviewController::background_pump_wanted() const {
 }
 
 void PrintPreviewController::ensure_background_pump() {
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
     if (!background_pump_wanted()) {
         cancel_background_pump();
         ActivePrintRender::instance().refresh();
@@ -729,7 +732,7 @@ void PrintPreviewController::ensure_background_pump() {
     if (background_pump_timer_) {
         return;
     }
-    spdlog::debug("[{}] Shared 2D render tick started", log_tag_);
+    spdlog::debug("[{}] Shared render tick started", log_tag_);
     background_pump_timer_ = lv_timer_create(
         [](lv_timer_t* timer) {
             static_cast<PrintPreviewController*>(lv_timer_get_user_data(timer))
@@ -742,11 +745,16 @@ void PrintPreviewController::cancel_background_pump() {
     if (background_pump_timer_) {
         helix::ui::lv_timer_cancel_safe(background_pump_timer_);
         background_pump_timer_ = nullptr;
-        spdlog::debug("[{}] Shared 2D render tick stopped", log_tag_);
+        spdlog::debug("[{}] Shared render tick stopped", log_tag_);
     }
 }
 
 void PrintPreviewController::pump_background_render() {
+    // A 3D renderer that failed since the last tick no longer shares frames;
+    // in 2D the viewer does, so the fallback goes first.
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
     if (!background_pump_wanted()) {
         cancel_background_pump();
         ActivePrintRender::instance().refresh();
@@ -761,7 +769,7 @@ void PrintPreviewController::pump_background_render() {
             helix::ui::gcode_viewer_set_print_progress(
                 gcode_viewer_, lifecycle_.map_current_layer_to_viewer(max_layer));
         }
-        helix::ui::gcode_viewer_pump_offscreen_progress_2d(gcode_viewer_);
+        helix::ui::gcode_viewer_pump_offscreen_progress(gcode_viewer_);
     }
     ActivePrintRender::instance().refresh();
 }
