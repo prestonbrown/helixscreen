@@ -20,6 +20,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/press_wash_probe.h"
 #include "../test_helpers/process_async_timers.h"
+#include "../test_helpers/scoped_single_instance_def.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
@@ -990,16 +991,17 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: search results keep placed widgets dimmed with their badge",
                  "[widget_catalog][1016][search]") {
-    // Find a placed, single-instance, ungated widget: its search row must be
-    // visible but not tappable, and carry the "Placed" marker.
+    // A placed, ungated widget made single-instance for the case: its search
+    // row must be visible but not tappable, and carry the "Placed" marker.
     const PanelWidgetDef* target = nullptr;
     for (const auto& def : get_all_widget_defs()) {
-        if (!def.multi_instance && !def_is_gated_here(def) && widget_config_->is_placed(def.id)) {
+        if (!def_is_gated_here(def) && widget_config_->is_placed(def.id)) {
             target = &def;
             break;
         }
     }
     REQUIRE(target != nullptr); // proves the placed branch is reachable at all
+    ScopedSingleInstanceDef single(target->id);
     INFO("placed widget: " << target->id);
 
     open_catalog();
