@@ -66,19 +66,22 @@ status widget modes" session is rebuilding it multi-instance on this pattern.
    attr; `find_widget_def` strips `:N` for every id; the catalog always mints and stops
    dimming placed widgets; `"ams"` compares by type; web setup export drops the flag. Every
    factory forwards the instance id, every `id()` override and fixed component-name override
-   is deleted. A registry-driven test builds two copies of EVERY widget with a factory and
-   asserts their subject names and XML attrs do not collide, so a future widget that
-   reintroduces a fixed name fails without anyone listing it. Widgets already safe flip here.
+   is deleted. A registry-driven test builds two copies of every multi-instance widget and
+   fails when a subject a widget's own code publishes is bound by both or re-registered by
+   the second, so a widget flipped too early fails without anyone listing it. Widgets
+   already safe flip here.
 2. **Small subject moves.** gcode_console, preheat, active_spool, filament, filament_buffer,
-   display_message, maintenance, tips (featured poll to one shared poller), network (one
-   poller).
-3. **Sized widgets.** A `SizedPanelWidget` base (sibling of `TiledPanelWidget`) holds the
-   shape the 11 `LiveTileOwner` widgets each re-implement: the subject table published per
-   copy, change-guarded setters, indexed families, `relayout_for_granted_size()` with the
-   decided state, and `fits_at` through a virtual `decide()`. Each widget keeps only its
-   measure, pure layout function and text composer. DATA subjects move to models where one
-   is missing (job_queue state/action, print_stats totals and bars, bed_mesh calibrating,
-   z_offset step, speed_flow status, host_health status). `LiveTileOwner` is deleted.
+   tips (featured poll to one shared poller), network (one poller).
+3. **The `LiveTileOwner` widgets.** Each one's module-level subjects move to
+   `instance_subjects()` under the suffix past its type id, so the first copy keeps today's
+   names (`host_health` + `rung` is `host_health_rung`) and the XML swaps
+   `host_health_rung` for `${inst}_rung` behind an `inst` prop that defaults to the type id.
+   The owner stack, the `is_owner` gates and the module subject hook go. host_health is the
+   exemplar. A shared `SizedPanelWidget` base was planned here and dropped: once the subjects
+   are per copy, what is left in each widget (its measure, its verdict type, its fit rule) is
+   its own, and a base would only forward three calls. Repeated work gets one owner where a
+   copy would redo it: job_queue's fetch, print_stats' history totals, bed_mesh's calibrate
+   guard. display_message and maintenance join this batch. `LiveTileOwner` is deleted.
 4. **The rest.** tool_switcher (label pools per copy; picker owner from the event),
    nozzle_temps (layout subjects and row pools per copy), clog_detection (source and threshold
    per meter, not `AmsState` globals), printer_image (callout subjects per copy; a

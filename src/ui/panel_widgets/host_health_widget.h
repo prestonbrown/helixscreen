@@ -17,7 +17,8 @@ class PrinterState;
 
 /// Home widget for host and MCU health. Measures what each rung would draw, decides the
 /// rung with decide_host_health_layout(), and publishes the verdict, the worst status
-/// with its cause and the readings as subjects that panel_widget_host_health.xml binds.
+/// with its cause and the readings as this copy's subjects, which
+/// panel_widget_host_health.xml binds as `${inst}_<name>`.
 /// Sparklines and per-MCU rows read the performance state directly. A tap opens the
 /// Performance overlay.
 class HostHealthWidget : public PanelWidget {
@@ -45,6 +46,28 @@ class HostHealthWidget : public PanelWidget {
 
     PrinterState& printer_state_;
     lv_obj_t* widget_obj_ = nullptr;
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* rung;
+        lv_subject_t* show_mcu_row;
+        lv_subject_t* mcu_rows;
+        lv_subject_t* status;
+        lv_subject_t* cause;
+        lv_subject_t* cpu_status;
+        lv_subject_t* temp_status;
+        lv_subject_t* throttle_status;
+        lv_subject_t* disk_status;
+        lv_subject_t* busiest_load;
+        lv_subject_t* glance_text;
+        lv_subject_t* cpu_text;
+        lv_subject_t* temp_text;
+        lv_subject_t* mem_text;
+        lv_subject_t* detail_text;
+        lv_subject_t* busiest_name;
+        lv_subject_t* busiest_text;
+    };
+    Subjects subj_;
 
     HostHealthVerdict verdict_;
     /// The state the verdict was decided for; a change re-decides, because the

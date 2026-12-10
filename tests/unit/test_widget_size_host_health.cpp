@@ -602,28 +602,19 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: fits_at refuses what Glance ca
     }
 }
 
-TEST_CASE_METHOD(HostHealthFixture,
-                 "host_health: a transient instance does not publish over the live tile",
-                 "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
+TEST_CASE_METHOD(HostHealthFixture, "host_health: two copies each draw the rung of their own box",
+                 "[widget_size][host_health][multi_instance]") {
+    PanelWidgetHarness<HostHealthWidget> big(test_screen(), "host_health", state());
+    PanelWidgetHarness<HostHealthWidget> small(test_screen(), "host_health:2", state());
+    big.resize(1, 1, 234, 232);
+    small.resize(1, 1, 55, 54);
 
-    HostHealthWidget transient("host_health", state());
-    transient.notify_size_changed(1, 1, 55, 54);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
-}
-
-TEST_CASE_METHOD(HostHealthFixture, "host_health: a transient instance leaving hands the tile back",
-                 "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> live(test_screen(), "host_health", state());
-    live.resize(1, 1, 234, 232);
-    {
-        PanelWidgetHarness<HostHealthWidget> transient(test_screen(), "host_health", state());
-        transient.resize(1, 1, 55, 54);
-        REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
-    }
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("host_health_rung") == static_cast<int>(SizeRung::Full));
+    CHECK(subject_int("host_health_2_rung") == static_cast<int>(SizeRung::Glance));
+    CHECK(shown(part(big, "host_health_full")));
+    CHECK_FALSE(shown(part(big, "host_health_glance")));
+    CHECK(shown(part(small, "host_health_glance")));
+    CHECK_FALSE(shown(part(small, "host_health_full")));
 }
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: a tap opens the Performance overlay",
