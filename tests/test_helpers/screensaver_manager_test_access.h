@@ -64,6 +64,11 @@ class ScreensaverManagerTestAccess {
     static std::string current_board(const ScreensaverManager& mgr) {
         return helix::ui::board_fingerprint(mgr.board_facts(helix::PlatformCapabilities::detect()));
     }
+
+    /// Drops a too-heavy notice an earlier test left unannounced.
+    static void clear_too_heavy_notice(ScreensaverManager& mgr) {
+        mgr.too_heavy_notice_.reset();
+    }
 };
 
 /// Drives `mgr`'s gate from `clock` for the life of the object, then puts the process clock

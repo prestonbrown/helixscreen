@@ -120,6 +120,11 @@ void DisplaySettingsOverlay::register_callbacks() {
                               "screensaver");
                  return;
              }
+             // Testing a saver listed as too slow tries it again, rather than its fallback.
+             if (ScreensaverManager::instance().retry_too_heavy(
+                     static_cast<ScreensaverType>(type))) {
+                 get_display_settings_overlay().init_screensaver_dropdown();
+             }
              dm->preview_screensaver(type);
          }},
 #else
@@ -272,36 +277,31 @@ void DisplaySettingsOverlay::init_screensaver_dropdown() {
     }
 
     const ScreensaverType configured = ScreensaverManager::configured_type();
-    const ScreensaverManager::SettingsDropdown listed =
-        ScreensaverManager::settings_dropdown(configured);
-    const std::vector<ScreensaverType>& choices = listed.choices;
-    const ScreensaverType runs = listed.runs;
-    const bool runs_too_heavy = listed.runs_too_heavy;
-    screensaver_choices_.clear();
+    const helix::ui::ScreensaverDropdown listed = ScreensaverManager::settings_dropdown(configured);
+    screensaver_choices_ = listed.choices;
     std::string options;
     // The closed field shows the plain label: the marked one runs under the arrow at 800x480.
     std::string closed_text;
-    for (ScreensaverType type : choices) {
+    for (size_t i = 0; i < listed.choices.size(); i++) {
+        const helix::ui::ScreensaverChoice& choice = listed.choices[i];
         if (!options.empty()) {
             options += "\n";
         }
-        const char* label = lv_tr(helix::ui::screensaver_label_key(type));
+        const char* label = lv_tr(helix::ui::screensaver_label_key(choice.type));
         options += label;
-        if (type == runs && runs_too_heavy) {
+        if (choice.too_slow) {
             options += std::string(" (") + lv_tr("too slow") + ")";
-            closed_text = label;
+            if (i == listed.selected) {
+                closed_text = label;
+            }
         }
-        screensaver_choices_.push_back(helix::ui::screensaver_name(type));
     }
     lv_dropdown_set_options(dropdown, options.c_str());
     lv_dropdown_set_text(dropdown, closed_text.empty() ? nullptr : closed_text.c_str());
+    lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(listed.selected));
 
-    const size_t index = helix::ui::screensaver_choice_index(choices, runs);
-    lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(index));
-
-    spdlog::debug("[{}] Screensaver dropdown: {} of {} savers offered, stored type {} runs as {}",
-                  get_name(), screensaver_choices_.size() - 1, helix::ui::kScreensaverCount,
-                  static_cast<int>(configured), static_cast<int>(runs));
+    spdlog::debug("[{}] Screensaver dropdown: {} options, stored type {} selected at {}",
+                  get_name(), listed.choices.size(), static_cast<int>(configured), listed.selected);
 #endif
 }
 
@@ -314,13 +314,12 @@ void DisplaySettingsOverlay::handle_screensaver_changed(int index) {
                      index, screensaver_choices_.size());
         return;
     }
-    const char* name = screensaver_choices_[static_cast<size_t>(index)];
-    const std::optional<ScreensaverType> type = helix::ui::screensaver_from_name(name);
-    if (!type) {
-        return;
+    const helix::ui::ScreensaverChoice choice = screensaver_choices_[static_cast<size_t>(index)];
+    // Choosing a saver listed as too slow is asking to try it again.
+    if (choice.too_slow) {
+        ScreensaverManager::instance().retry_too_heavy(choice.type);
     }
-    DisplaySettingsManager::instance().set_screensaver_type(static_cast<int>(*type));
-    // A choice can change what the list offers: Off drops a too-slow stored saver.
+    DisplaySettingsManager::instance().set_screensaver_type(static_cast<int>(choice.type));
     init_screensaver_dropdown();
     // Turning a saver on can seed the dim timeout, and that can raise sleep to match.
     init_dim_dropdown();

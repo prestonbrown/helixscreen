@@ -4981,6 +4981,8 @@ translations:
   '{} lines in helixscreen.env were ignored': 'helixscreen.env の{}行が無視されました'
   '{} kept crashing the panel; switched back to {}': '{} で画面のクラッシュが繰り返されたため、{} に戻しました'
   '{} is tighter': "{}の方が張っている"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{}はこのプリンターでは遅すぎるため、画面を暗くしています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{}はこのプリンターでは遅すぎるため、代わりに{}を表示しています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。'
   "{} isn't loaded. The print will pause when it needs it.": '{}はロードされていません。必要になった時点で印刷が一時停止します。'
   '{} kept crashing the panel; pick a printer to connect': '{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください'
   '{} linked to Spoolman spool #{} from its tag': '{} をタグから Spoolman スプール #{} にリンクしました'

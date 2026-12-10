@@ -2,6 +2,7 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
+#include "ui_error_reporting.h"
 #include "ui_screensaver.h"
 
 #include "config.h"
@@ -24,6 +25,7 @@
 #include "screensaver_maze.h"
 #include "screensaver_pipes.h"
 #include "screensaver_starfield.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -194,44 +196,91 @@ bool ScreensaverManager::too_heavy_here(ScreensaverType type) {
     return too_heavy_for_identity(type);
 }
 
-std::vector<ScreensaverType> ScreensaverManager::choices(ScreensaverType configured) {
-    refresh_identity();
-    return helix::ui::screensaver_choices(
-        [this](ScreensaverType t) { return too_heavy_for_identity(t); }, configured);
-}
-
-ScreensaverManager::SettingsDropdown
-ScreensaverManager::settings_dropdown(ScreensaverType configured) {
+helix::ui::ScreensaverDropdown ScreensaverManager::settings_dropdown(ScreensaverType configured) {
     ScreensaverManager& mgr = instance();
     mgr.refresh_identity();
-    SettingsDropdown out;
-    const auto too_heavy = [&mgr](ScreensaverType t) { return mgr.too_heavy_for_identity(t); };
-    out.choices = helix::ui::screensaver_choices(too_heavy, configured);
-    out.runs = helix::ui::runnable_screensaver(configured, too_heavy);
-    out.runs_too_heavy = too_heavy(out.runs);
-    return out;
+    return helix::ui::screensaver_dropdown(
+        [&mgr](ScreensaverType t) { return mgr.fit_for_identity(t); }, configured);
 }
 
-bool ScreensaverManager::too_heavy_for_identity(ScreensaverType type) const {
-    if (type == ScreensaverType::OFF) {
+bool ScreensaverManager::retry_too_heavy(ScreensaverType type) {
+    if (type == ScreensaverType::RANDOM) {
+        bool any = false;
+        for (const helix::ui::ScreensaverInfo& row : helix::ui::kScreensavers) {
+            any = retry_too_heavy(row.type) || any;
+        }
+        return any;
+    }
+    const helix::ui::ScreensaverInfo* info = helix::ui::find_screensaver(type);
+    if (info == nullptr) {
         return false;
+    }
+    refresh_identity();
+    helix::Config* config = helix::Config::get_instance();
+    std::optional<SaverLevelEntry> stored = helix::ui::load_level_entry(*config, info->name);
+    if (!stored || !stored->too_heavy || stored->version != version_ || stored->board != board_) {
+        return false;
+    }
+    stored->too_heavy = false;
+    helix::ui::save_level_entry(*config, info->name, *stored);
+    if (too_heavy_notice_ && too_heavy_notice_->gated == type) {
+        too_heavy_notice_.reset();
+    }
+    spdlog::info("[ScreensaverManager] {} cleared of its too-heavy mark; the gate measures it "
+                 "again from level {}",
+                 info->name, stored->level);
+    return true;
+}
+
+void ScreensaverManager::announce_too_heavy() {
+    if (!too_heavy_notice_) {
+        return;
+    }
+    const TooHeavyNotice notice = *too_heavy_notice_;
+    too_heavy_notice_.reset();
+    const std::string gated = lv_tr(helix::ui::screensaver_label_key(notice.gated));
+    if (notice.shown == ScreensaverType::OFF) {
+        helix::ui::notify_tr(
+            ToastSeverity::WARNING,
+            TR_NOOP("{} is too slow on this printer, so the screen goes black "
+                    "instead. Press Test Screensaver in Display settings to retry."),
+            gated);
+    } else {
+        helix::ui::notify_tr(ToastSeverity::WARNING,
+                             TR_NOOP("{} is too slow on this printer, so {} shows instead. Press "
+                                     "Test Screensaver in Display settings to retry."),
+                             gated,
+                             std::string(lv_tr(helix::ui::screensaver_label_key(notice.shown))));
+    }
+}
+
+helix::ui::SaverFit ScreensaverManager::fit_for_identity(ScreensaverType type) const {
+    using helix::ui::SaverFit;
+    if (type == ScreensaverType::OFF) {
+        return SaverFit::RUNS;
     }
     const helix::ui::ScreensaverInfo* info = helix::ui::find_screensaver(type);
     if (!info) {
         // Not a saver at all: launch() refuses it rather than running a fallback.
-        return false;
+        return SaverFit::RUNS;
     }
     const helix::ui::SaverBase* saver = find(type);
     if (!saver) {
-        return true;
+        return SaverFit::NOT_BUILT;
     }
     const helix::ui::SaverEnvOverrides env = helix::ui::saver_env_overrides();
     if (env.level && *env.level < saver->level_count()) {
-        return false;
+        return SaverFit::RUNS;
     }
     const std::optional<SaverLevelEntry> stored =
         helix::ui::load_level_entry(*helix::Config::get_instance(), info->name);
-    return helix::ui::start_entry(stored, version_, board_, saver->level_count()).too_heavy;
+    return helix::ui::start_entry(stored, version_, board_, saver->level_count()).too_heavy
+               ? SaverFit::TOO_SLOW
+               : SaverFit::RUNS;
+}
+
+bool ScreensaverManager::too_heavy_for_identity(ScreensaverType type) const {
+    return fit_for_identity(type) != helix::ui::SaverFit::RUNS;
 }
 
 void ScreensaverManager::refresh_identity() {
@@ -445,7 +494,16 @@ void ScreensaverManager::on_idle_check_tick() {
         if (printing) {
             run_black_screen(type);
         } else {
-            launch(runnable_type_for_identity(type));
+            const ScreensaverType fallback = runnable_type_for_identity(type);
+            // The fallback itself can be marked before the screen wakes: the notice keeps
+            // naming the first saver, and only what shows in its place moves on.
+            const ScreensaverType shown = fallback == type ? ScreensaverType::OFF : fallback;
+            if (too_heavy_notice_) {
+                too_heavy_notice_->shown = shown;
+            } else {
+                too_heavy_notice_ = TooHeavyNotice{type, shown};
+            }
+            launch(fallback);
         }
         return;
     }
