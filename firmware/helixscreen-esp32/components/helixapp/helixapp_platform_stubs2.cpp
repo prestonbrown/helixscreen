@@ -694,6 +694,12 @@ std::atomic<bool> gcode_renderer_loaded{false};
 std::atomic<int> klippy_state_int{-1};
 TimedState conn_state{-1};
 TimedState display_sleep{0};
+std::atomic<bool> screensaver_active{false};
+std::atomic<bool> awake_hold_held{false};
+std::atomic<bool> job_holding_machine{false};
+std::atomic<bool> awake_holds_lapsed{false};
+std::atomic<int> gcode_viewer_render_mode{0};
+std::atomic<uint32_t> gcode_watchdog_kicks{0};
 } // namespace telemetry_context
 } // namespace helix
 

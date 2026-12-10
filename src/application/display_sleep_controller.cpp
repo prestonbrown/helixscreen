@@ -13,6 +13,7 @@
 #include "display_settings_manager.h"
 #include "lock_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "screen_hide_hold.h"
 #include "system/telemetry_manager.h"
@@ -310,6 +311,10 @@ void DisplaySleepController::tick() {
     tick_decide_and_act();
     helix::telemetry_context::display_sleep.publish(
         helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism));
+#if HELIX_ENABLE_SCREENSAVER
+    helix::telemetry_context::screensaver_active.store(m_screensaver_active,
+                                                       std::memory_order_relaxed);
+#endif
 }
 
 void DisplaySleepController::tick_decide_and_act() {
@@ -335,17 +340,42 @@ void DisplaySleepController::tick_decide_and_act() {
     }
 #endif
 
+    const auto lifecycle = get_printer_state().print_state().get_print_lifecycle();
+    // A job or a waiting view holds the screen up only while the screen can still see the
+    // job: Moonraker up and Klipper ready, which is what nav_buttons_enabled means. After a
+    // long outage of either, the last-known print may have ended long ago.
+    const bool job_visible =
+        lv_subject_get_int(get_printer_state().network_state().get_nav_buttons_enabled_subject()) ==
+        1;
+    const bool holds_apply = m_disconnected_hold_lapse.holds_apply(job_visible, lv_tick_get());
+    {
+        namespace tc = helix::telemetry_context;
+        tc::job_holding_machine.store(job_holds_machine(lifecycle), std::memory_order_relaxed);
+        tc::awake_hold_held.store(helix::display_awake_hold().is_held(), std::memory_order_relaxed);
+        tc::awake_holds_lapsed.store(!holds_apply, std::memory_order_relaxed);
+    }
+    if (holds_apply != m_holds_applied) {
+        m_holds_applied = holds_apply;
+        if (holds_apply) {
+            spdlog::info("[DisplaySleep] Moonraker and Klipper are back; awake holds apply again");
+        } else {
+            spdlog::info("[DisplaySleep] Moonraker or Klipper down for {}s; awake holds lapse "
+                         "(job held: {}, awake hold: {})",
+                         helix::kDisconnectedHoldLapseMs / 1000, job_holds_machine(lifecycle),
+                         helix::display_awake_hold().is_held());
+        }
+    }
+
     // If sleep-while-printing is disabled, inhibit *entering* sleep/dim during
     // active prints. We still need to honor wake-from-sleep touches: the
     // display may have entered sleep BEFORE the print started, and bailing out
     // here would strand the user on a blank screen for the duration of the
     // print (debug bundle RYAQGL6C: 8 touch events, 18-minute wake delay).
     bool inhibit_sleep_entry = false;
-    if (!DisplaySettingsManager::instance().get_sleep_while_printing()) {
+    if (holds_apply && !DisplaySettingsManager::instance().get_sleep_while_printing()) {
         // Lifecycle: a user who turned off sleep-while-printing wants the
         // screen up through the pre-print homing too, which is when they are
         // most likely to be watching.
-        const auto lifecycle = get_printer_state().print_state().get_print_lifecycle();
         if (job_holds_machine(lifecycle)) {
             // Reset LVGL activity timer so we don't immediately sleep when print ends
             lv_display_trigger_activity(nullptr);
@@ -353,7 +383,7 @@ void DisplaySleepController::tick_decide_and_act() {
         }
     }
     // A view waiting on the user mid-operation holds the screen up regardless.
-    if (helix::display_awake_hold().is_held()) {
+    if (holds_apply && helix::display_awake_hold().is_held()) {
         lv_display_trigger_activity(nullptr);
         inhibit_sleep_entry = true;
     }

@@ -24,12 +24,15 @@
 
 #include "../../test_helpers/update_queue_test_access.h"
 #include "app_globals.h"
+#include "connection_state.h"
 #include "display_awake_hold.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "klippy_state.h"
 #include "lvgl_test_fixture.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
+#include "system/telemetry_manager.h"
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
 
@@ -229,3 +232,107 @@ TEST_CASE("DisplayAwakeToken holds at most once and releases what it took",
     a.reset();
     CHECK_FALSE(helix::display_awake_hold().is_held());
 }
+
+// ============================================================================
+// A job the screen can no longer see stops holding it awake (#2215)
+// ============================================================================
+
+TEST_CASE_METHOD(
+    SleepWhilePrintingFixture,
+    "an awake hold lapses after a 10 minute outage and returns when the job is visible",
+    "[application][display][sleep][disconnected-hold-lapse]") {
+    // Either hold: a print with sleep-while-printing off, or a view's awake hold.
+    const bool awake_hold = GENERATE(false, true);
+    // Either outage: the websocket drops, or Moonraker stays up with Klipper in error.
+    const bool klippy_error = GENERATE(false, true);
+    CAPTURE(awake_hold, klippy_error);
+    helix::DisplayAwakeToken token;
+    if (awake_hold) {
+        DisplaySettingsManager::instance().set_sleep_while_printing(true);
+        drive_lifecycle("standby");
+        token.acquire();
+    } else {
+        drive_lifecycle("printing");
+    }
+    auto set_connection = [&](helix::ConnectionState state) {
+        printer_state.set_printer_connection_state(static_cast<int>(state), "");
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    };
+    auto job_visible = [&] {
+        set_connection(helix::ConnectionState::CONNECTED);
+        printer_state.set_klippy_state_sync(helix::KlippyState::READY);
+    };
+    auto outage = [&] {
+        if (klippy_error) {
+            printer_state.set_klippy_state_sync(helix::KlippyState::ERROR);
+        } else {
+            set_connection(helix::ConnectionState::RECONNECTING);
+        }
+    };
+    job_visible();
+
+    DisplayManager mgr;
+    mgr.set_dim_timeout(0);
+    mgr.check_display_sleep();
+
+    // Visible, the hold keeps the screen up past the lapse time.
+    lv_tick_inc(helix::kDisconnectedHoldLapseMs + 5000);
+    mgr.check_display_sleep();
+    REQUIRE_FALSE(mgr.is_display_sleeping());
+
+    outage();
+    mgr.check_display_sleep(); // the outage clock starts here
+
+    lv_tick_inc(helix::kDisconnectedHoldLapseMs - 1000);
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+    CHECK(lv_display_get_inactive_time(nullptr) < 500);
+
+    // 10:00: the hold lapses and the one-second sleep timer, running since the last held
+    // tick, puts the screen to sleep.
+    lv_tick_inc(1000);
+    mgr.check_display_sleep();
+    CHECK(mgr.is_display_sleeping());
+    // The memory snapshot reads what the tick saw.
+    namespace tc = helix::telemetry_context;
+    CHECK(tc::awake_holds_lapsed.load());
+    CHECK(tc::awake_hold_held.load() == awake_hold);
+    CHECK(tc::job_holding_machine.load() == !awake_hold);
+
+    // Visible again with the job or view still holding: the screen wakes and stays up.
+    job_visible();
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+    CHECK_FALSE(tc::awake_holds_lapsed.load());
+    lv_tick_inc(5000);
+    mgr.check_display_sleep();
+    CHECK_FALSE(mgr.is_display_sleeping());
+
+    token.reset();
+    mgr.wake_display();
+}
+
+#if HELIX_ENABLE_SCREENSAVER
+TEST_CASE_METHOD(SleepWhilePrintingFixture, "the idle tick reports a running screensaver",
+                 "[application][display][sleep][2215]") {
+    namespace tc = helix::telemetry_context;
+    DisplaySettingsManager::instance().set_sleep_while_printing(true);
+    drive_lifecycle("standby");
+    DisplayManager mgr;
+    mgr.check_display_sleep();
+    CHECK_FALSE(tc::screensaver_active.load());
+
+    // Idle past a one-second dim stage with no sleep stage: the screensaver starts.
+    DisplaySettingsManager::instance().set_display_sleep_sec(0);
+    mgr.set_dim_timeout(1);
+    lv_display_trigger_activity(nullptr);
+    process_lvgl(1500);
+    mgr.check_display_sleep();
+    REQUIRE(mgr.is_display_dimmed());
+    CHECK(tc::screensaver_active.load());
+
+    mgr.wake_display();
+    mgr.check_display_sleep();
+    CHECK_FALSE(tc::screensaver_active.load());
+}
+#endif
