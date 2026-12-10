@@ -507,10 +507,9 @@ inline const char* ams_action_to_string(AmsAction action) {
  * Lowercases and drops every non-alphanumeric character, so "Tool swap",
  * "ToolSwap", "TOOL_SWAP" and "tool-swap" all collapse to "toolswap".
  *
- * Firmware state vocabularies get reworded without notice — AFC renamed its
- * TOOL_SWAP value from "Tool swap" to "ToolSwap" in v1.2.0. Comparing
- * normalized tokens makes that entire class of rename a non-event instead of a
- * silent fall-through to IDLE.
+ * Firmware state vocabularies get reworded without notice (AFC spells its
+ * TOOL_SWAP state "Tool swap" or "ToolSwap" by version). Comparing normalized
+ * tokens makes a rename a non-event instead of a silent fall-through to IDLE.
  */
 inline std::string ams_normalize_state_token(std::string_view s) {
     std::string out;
@@ -568,8 +567,8 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
         {"exitingext", AmsAction::UNLOADING},
         {"ejecting", AmsAction::UNLOADING},
         {"selecting", AmsAction::SELECTING},
-        // AFC toolchanger states (v1.2.0 #768). "Tool swap" was the pre-1.2.0
-        // spelling; both normalize to "toolswap".
+        // AFC toolchanger states (#768). Older AFC spells it "Tool swap"; both
+        // normalize to "toolswap".
         {"toolswap", AmsAction::SELECTING},
         {"tooldock", AmsAction::SELECTING},
         {"toolpickup", AmsAction::SELECTING},
@@ -634,9 +633,7 @@ inline AmsAction ams_action_from_string(std::string_view action_str,
     return AmsAction::IDLE;
 }
 
-// ============================================================================
 // Tip Handling Method
-// ============================================================================
 
 /**
  * @brief How the AMS handles filament tip during unload
@@ -669,9 +666,7 @@ inline const char* tip_method_to_string(TipMethod method) {
     return "Unknown";
 }
 
-// ============================================================================
 // Filament Path Visualization Types
-// ============================================================================
 
 /**
  * @brief Path topology - affects visual rendering of the filament path
@@ -1424,9 +1419,9 @@ struct SlotInfo {
     /**
      * @brief Fill-bar level for the slot UI, or nullopt to leave the bar as-is.
      *
-     * EMPTY lanes render empty (0.0) — even when a Spoolman link and material
-     * were deliberately RETAINED across an eject (#1071), so a ghost lane
-     * never shows a phantom fill (#1071 BUG-1). UNKNOWN carries no presence
+     * EMPTY lanes render empty (0.0) even when a Spoolman link and material
+     * are deliberately retained across an eject (#1071), so a ghost lane
+     * never shows a phantom fill. UNKNOWN carries no presence
      * signal (a backend that publishes none, or the startup skeleton before
      * the first status parse lands), so it falls through to the same logic as
      * a present lane: the real remaining/total ratio when both weights are
@@ -1633,9 +1628,7 @@ inline std::string ams_unit_identity(const AmsUnit& unit) {
     return unit.name.empty() ? "#" + std::to_string(unit.first_slot_global_index) : unit.name;
 }
 
-// ============================================================================
 // Spoolman Integration Mode (Happy Hare v4)
-// ============================================================================
 
 /**
  * @brief Spoolman integration mode for Happy Hare v4
@@ -2069,7 +2062,7 @@ struct AmsSystemInfo {
         return ams_action_holds_system(action);
     }
 
-    // === Multi-unit helpers ===
+    // Multi-unit helpers
 
     /**
      * @brief Check if this is a multi-unit setup (2+ physical units)
@@ -2260,9 +2253,7 @@ struct PrintColorInfo {
     bool all_satisfied = false; ///< All requirements have mapped slots
 };
 
-// ============================================================================
 // Endless Spool Types
-// ============================================================================
 
 namespace printer {
 
