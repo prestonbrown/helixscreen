@@ -1279,6 +1279,22 @@ bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t*) {
     return false;
 }
 
+bool helix::ui::gcode_viewer_pump_offscreen_progress_2d(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_draw_2d_frame(lv_obj_t*, lv_layer_t*, const lv_area_t&) {
+    return false;
+}
+
+uint32_t helix::ui::gcode_viewer_2d_frame_version(lv_obj_t*) {
+    return 0;
+}
+
+bool helix::ui::gcode_viewer_2d_has_first_output(lv_obj_t*) {
+    return false;
+}
+
 float helix::ui::gcode_viewer_get_load_progress(lv_obj_t*) {
     return 0.0f;
 }

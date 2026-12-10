@@ -655,6 +655,43 @@ bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t* obj) {
     return st->layer_renderer_2d_->pump_offscreen_build(w, h);
 }
 
+bool helix::ui::gcode_viewer_pump_offscreen_progress_2d(lv_obj_t* obj) {
+    helix::ui::gcode_viewer_pump_offscreen_2d(obj);
+    gcode_viewer_state_t* st = get_state(obj);
+    if (!st || !st->is_using_2d_mode() || !st->layer_renderer_2d_) {
+        return false;
+    }
+    auto& renderer = *st->layer_renderer_2d_;
+    // The layer the draw path would show: print progress, or every layer
+    // when no progress is set.
+    const int layer = st->print_progress_layer_ >= 0 ? st->print_progress_layer_
+                                                     : std::max(0, renderer.get_layer_count() - 1);
+    renderer.set_current_layer(layer);
+    gcode_viewer_refresh_content_offset(st, obj, lv_obj_get_width(obj), lv_obj_get_height(obj));
+    renderer.advance_cache();
+    return renderer.has_first_output();
+}
+
+bool helix::ui::gcode_viewer_draw_2d_frame(lv_obj_t* obj, lv_layer_t* layer,
+                                           const lv_area_t& dest) {
+    gcode_viewer_state_t* st = get_state(obj);
+    if (!st || !st->is_using_2d_mode() || !st->layer_renderer_2d_) {
+        return false;
+    }
+    return st->layer_renderer_2d_->draw_frame_scaled(layer, dest);
+}
+
+uint32_t helix::ui::gcode_viewer_2d_frame_version(lv_obj_t* obj) {
+    gcode_viewer_state_t* st = get_state(obj);
+    return st && st->layer_renderer_2d_ ? st->layer_renderer_2d_->frame_version() : 0;
+}
+
+bool helix::ui::gcode_viewer_2d_has_first_output(lv_obj_t* obj) {
+    gcode_viewer_state_t* st = get_state(obj);
+    return st && st->is_using_2d_mode() && st->layer_renderer_2d_ &&
+           st->layer_renderer_2d_->has_first_output();
+}
+
 // ==============================================
 // Statistics
 // ==============================================
