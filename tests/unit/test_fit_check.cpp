@@ -12,6 +12,7 @@
  * cannot give different findings for one file.
  */
 
+#include "ui_nav_manager.h"
 #include "ui_print_select_detail_view.h"
 #include "ui_print_start_controller.h"
 
@@ -994,7 +995,28 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
     CHECK(severity() == 2);
 }
 
-TEST_CASE_METHOD(FitDetailHeldScanFixture, "an open view switched to another file reads its tools",
+TEST_CASE_METHOD(FitDetailHeldScanFixture,
+                 "the read of the file shown before never answers for a covered view",
+                 "[plugin_fitcheck][print_select][three_mf]") {
+    // Something on top, as a nested overlay covers the detail view.
+    lv_obj_t* cover = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().register_overlay_instance(cover, nullptr);
+    NavigationManager::instance().push_overlay(cover);
+    drain();
+    REQUIRE_FALSE(detail->is_visible());
+
+    PlantedGcode swap("Swap.gcode.3mf", "", swap_plate_archive());
+    select_archive_until_its_tools_land(swap);
+    release_first_read();
+    REQUIRE(wait_until([this]() { return settled(); }));
+
+    CHECK(detail->get_tools_used() == std::set<int>{0, 1});
+    helix::nav::go_back();
+    drain();
+}
+
+TEST_CASE_METHOD(FitDetailHeldScanFixture,
+                 "an open view switched to another file reads it and readies Print",
                  "[plugin_fitcheck][print_select]") {
     release_first_read();
     PlantedGcode two("two_tools.gcode", "", "T0\nG1 X1 E1\nT1\nG1 X2 E1\n");
@@ -1004,6 +1026,28 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture, "an open view switched to another fil
     REQUIRE(wait_until([this]() {
         drain();
         return detail->get_tools_used() == std::set<int>{0, 1};
+    }));
+    // Its fit record and its stop check answer for it, not for the file before.
+    CHECK(wait_until([this]() {
+        drain();
+        return detail->is_print_start_ready();
+    }));
+}
+
+TEST_CASE_METHOD(FitDetailHeldScanFixture, "an open view shown its own .3mf again readies Print",
+                 "[plugin_fitcheck][print_select][three_mf]") {
+    release_first_read();
+    PlantedGcode swap("Swap.gcode.3mf", "", swap_plate_archive());
+    select_archive_until_its_tools_land(swap);
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->is_print_start_ready();
+    }));
+
+    REQUIRE(panel_->select_file_by_name(swap.name()));
+    CHECK(wait_until([this]() {
+        drain();
+        return detail->is_print_start_ready();
     }));
 }
 
