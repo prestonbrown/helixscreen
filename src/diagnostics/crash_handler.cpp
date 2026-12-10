@@ -9,6 +9,7 @@
 #include "helix_version.h"
 #include "system/crash_record.h"
 #include "system/crash_version_lines.h"
+#include "vt_terminal.h"
 
 #include <spdlog/spdlog.h>
 
@@ -735,6 +736,9 @@ static void write_unwound_backtrace(int fd) {
 
 /// The signal handler itself -- async-signal-safe ONLY
 static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
+    // A console left in KD_GRAPHICS stays blank after the process dies.
+    helix::restore_text_console_after_crash();
+
     // If write_exception_record already laid down a crash file (e.g. the
     // C++ terminate_handler ran before falling through to abort()), don't
     // trample it — the EXCEPTION record is strictly more informative than

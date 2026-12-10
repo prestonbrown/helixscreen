@@ -15,6 +15,14 @@ int foreground_vt();
 /// The device node of VT @p vt: /dev/tty<vt>.
 std::string vt_device_path(int vt);
 
+/// Names the open VT fd the display has put in KD_GRAPHICS, or -1 once it is
+/// back in KD_TEXT, for restore_text_console_after_crash().
+void publish_graphics_console_fd(int fd) noexcept;
+
+/// Puts the published VT back in KD_TEXT, so a crash does not leave its console
+/// blank. Async-signal-safe: one ioctl on a stored fd, errno kept.
+void restore_text_console_after_crash() noexcept;
+
 /**
  * @brief The foreground VT, opened for the VT_PROCESS switch protocol
  *

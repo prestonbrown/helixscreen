@@ -7,8 +7,11 @@
  */
 
 #include "../../include/vt_switch_controller.h"
+#include "../../include/vt_terminal.h"
 
+#include <cerrno>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -195,4 +198,20 @@ TEST_CASE("VtSwitch: shutdown while Released touches only the terminal", "[vt_sw
 
     vt.shutdown(false);
     REQUIRE(ops.calls == Calls{"auto_mode"});
+}
+
+TEST_CASE("VtSwitch: the crash-time console restore keeps the interrupted errno", "[vt_switch]") {
+    // A pipe is not a tty, so the ioctl fails and sets errno, as it can for real.
+    int fds[2];
+    REQUIRE(pipe(fds) == 0);
+    publish_graphics_console_fd(fds[1]);
+
+    errno = EINTR;
+    restore_text_console_after_crash();
+    const int after = errno;
+
+    publish_graphics_console_fd(-1);
+    close(fds[0]);
+    close(fds[1]);
+    REQUIRE(after == EINTR);
 }

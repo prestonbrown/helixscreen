@@ -1613,6 +1613,7 @@ void DisplayBackendDRM::suppress_console() {
             if (ioctl(tty_fd_, KDSETMODE, KD_GRAPHICS) == 0) {
                 spdlog::info("[DRM Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
                              path);
+                helix::publish_graphics_console_fd(tty_fd_);
                 return;
             }
             spdlog::debug("[DRM Backend] KDSETMODE failed on {}: {}", path, strerror(errno));
@@ -1626,6 +1627,7 @@ void DisplayBackendDRM::suppress_console() {
 
 void DisplayBackendDRM::restore_console() {
     if (tty_fd_ >= 0) {
+        helix::publish_graphics_console_fd(-1);
         if (ioctl(tty_fd_, KDSETMODE, KD_TEXT) != 0) {
             spdlog::warn("[DRM Backend] KDSETMODE KD_TEXT failed: {}", strerror(errno));
         }

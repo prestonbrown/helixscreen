@@ -13,6 +13,7 @@
 #include <csignal>
 #include <cstring>
 #include <fcntl.h>
+#include <linux/kd.h>
 #include <linux/vt.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -25,7 +26,9 @@ namespace {
 std::atomic<bool> s_release_pending{false};
 std::atomic<bool> s_acquire_pending{false};
 std::atomic<VtTerminal::WakeFn> s_wake{nullptr};
+std::atomic<int> s_graphics_console_fd{-1};
 static_assert(std::atomic<bool>::is_always_lock_free);
+static_assert(std::atomic<int>::is_always_lock_free);
 static_assert(std::atomic<VtTerminal::WakeFn>::is_always_lock_free);
 
 #ifdef __linux__
@@ -66,6 +69,22 @@ VtTerminal::~VtTerminal() {
     if (fd_ >= 0) {
         close(fd_);
     }
+#endif
+}
+
+void publish_graphics_console_fd(int fd) noexcept {
+    s_graphics_console_fd.store(fd);
+}
+
+void restore_text_console_after_crash() noexcept {
+#ifdef __linux__
+    const int fd = s_graphics_console_fd.load();
+    if (fd < 0) {
+        return;
+    }
+    const int saved_errno = errno;
+    (void)ioctl(fd, KDSETMODE, KD_TEXT);
+    errno = saved_errno;
 #endif
 }
 
