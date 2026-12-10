@@ -64,17 +64,23 @@ class DisconnectedHoldLapse {
     bool holds_apply(bool job_visible, uint32_t now_ms) {
         if (job_visible) {
             m_disconnected = false;
+            m_lapsed = false;
             return true;
         }
         if (!m_disconnected) {
             m_disconnected = true;
             m_since_ms = now_ms;
         }
-        return now_ms - m_since_ms < kDisconnectedHoldLapseMs;
+        // Latched: an outage longer than the clock's wrap must not read as a fresh one.
+        if (now_ms - m_since_ms >= kDisconnectedHoldLapseMs) {
+            m_lapsed = true;
+        }
+        return !m_lapsed;
     }
 
   private:
     bool m_disconnected = false;
+    bool m_lapsed = false;
     uint32_t m_since_ms = 0;
 };
 
