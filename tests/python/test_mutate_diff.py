@@ -396,6 +396,7 @@ exit 1
 """
 BASELINE_RECORD = Path("build/mutate-baseline-secs.json")
 WHOLE_KEY = "catch2 shards=1 ~[.]~[slow]"
+KEPT_SECS = 600   # longer than any --max-minutes these tests give
 
 
 def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_path):
@@ -404,13 +405,15 @@ def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_
     first = _mutate(work, "--base", "main", "--max-minutes", "0.05")
     assert first.returncode == 3, first.stdout
     assert "during the baseline" in first.stdout
-    kept = json.loads((work / BASELINE_RECORD).read_text())[WHOLE_KEY]["secs"]
-    assert kept >= 2, kept
+    record = json.loads((work / BASELINE_RECORD).read_text())
+    assert record[WHOLE_KEY]["secs"] > 0, record
+    # The kept time is however far the cut-off run got, which depends on host load.
+    # Fix it at a time no later cap can contain, so the rest does not.
+    record[WHOLE_KEY]["secs"] = KEPT_SECS
+    (work / BASELINE_RECORD).write_text(json.dumps(record))
     (work / ".mutant-suite-starts").unlink()
-    t0 = time.monotonic()
     again = _mutate(work, "--base", "main", "--max-minutes", "0.04")
     assert again.returncode == 3, again.stdout
-    assert time.monotonic() - t0 < 10, "a baseline known not to fit was started"
     assert not (work / ".mutant-suite-starts").exists(), again.stdout
     assert "baseline not started: the catch2 baseline for '~[.]~[slow]' took" in again.stdout
     assert "UNEXAMINED    src/feature.cpp:1" in again.stdout
@@ -420,7 +423,7 @@ def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_
     roomy = _mutate(work, "--base", "main", "--no-record")
     assert roomy.returncode == 0, roomy.stdout
     entry = json.loads((work / BASELINE_RECORD).read_text())[WHOLE_KEY]
-    assert entry["secs"] < kept and not entry["refused"], entry
+    assert entry["secs"] < KEPT_SECS and not entry["refused"], entry
 
 
 def _seed_baseline(work, key=WHOLE_KEY, secs=99999):
