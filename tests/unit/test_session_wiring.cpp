@@ -19,6 +19,7 @@
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "discovery_wiring.h"
 #include "filament_sensor_manager.h"
 #include "first_run_tour.h"
 #include "http_request_epoch.h"

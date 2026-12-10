@@ -7,6 +7,7 @@
 #include "audio_settings_manager.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "helix_fs.h"
 #include "i_moonraker_client.h"
 #include "led/led_auto_state.h"

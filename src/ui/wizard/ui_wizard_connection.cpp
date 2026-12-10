@@ -18,6 +18,7 @@
 #include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "filament_sensor_manager.h"
 #include "hardware_inventory.h"
 #include "i18n_plural.h"

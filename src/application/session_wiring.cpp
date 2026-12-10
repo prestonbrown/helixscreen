@@ -8,6 +8,8 @@
 #include "ui_notification_manager.h"
 #include "ui_printer_status_icon.h"
 #include "ui_toast_manager.h"
+
+#include "discovery_wiring.h"
 #if HELIX_HAS_IMAGE_ICONS
 #include "ui_user_icons.h"
 #endif
