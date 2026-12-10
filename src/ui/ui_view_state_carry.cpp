@@ -46,6 +46,11 @@ bool is_textarea(const lv_obj_t* obj) {
     return lv_obj_check_type(obj, &lv_textarea_class);
 }
 
+/// Ends an event's dispatch before the field's own handlers and its parents see it.
+void swallow_event(lv_event_t* e) {
+    lv_event_stop_processing(e);
+}
+
 } // namespace
 
 ViewStateCarry ViewStateCarry::capture(lv_obj_t* root) {
@@ -82,8 +87,16 @@ void ViewStateCarry::restore(lv_obj_t* root) const {
         lv_obj_t* field = find(index, t.name);
         if (field != nullptr && is_textarea(field) &&
             std::strcmp(lv_textarea_get_text(field), t.text.c_str()) != 0) {
+            // The text was already acted on (a search ran on it): putting it back
+            // is no new edit, so its VALUE_CHANGED reaches no handler.
+            // DECLARATIVE_OK: a one-shot preprocess filter around a restore
+            lv_obj_add_event_cb(
+                field, swallow_event,
+                static_cast<lv_event_code_t>(LV_EVENT_VALUE_CHANGED | LV_EVENT_PREPROCESS),
+                nullptr);
             // DECLARATIVE_OK: puts back text the user typed into the field this tree replaced
             lv_textarea_set_text(field, t.text.c_str());
+            lv_obj_remove_event_cb(field, swallow_event);
         }
     }
     if (!scrolls_.empty()) {
