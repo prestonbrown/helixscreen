@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <sys/types.h>
@@ -34,6 +35,15 @@ struct ChildOptions {
     bool new_session = false;
 };
 
+/// Held by every runtime change to the process environment and by every
+/// ChildEnvironment::snapshot(). musl replaces and frees environ's array on a
+/// setenv(), so a copy made while another thread changes it can read freed memory.
+std::mutex& environment_mutex();
+
+/// setenv(@p name, @p value), or unsetenv(@p name) when @p value is nullptr,
+/// under environment_mutex(). Every runtime environment change goes through it.
+void set_process_env(const char* name, const char* value);
+
 /// The PATH a child gets when the app runs with none.
 inline constexpr const char* kDefaultChildPath =
     "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -50,9 +60,7 @@ class ChildEnvironment {
     /// No variables at all.
     ChildEnvironment() = default;
 
-    /// The app's environment as it is now. Main thread only: the main thread
-    /// rewrites environ (setenv("TZ") on a timezone change), and musl frees the
-    /// array it replaces, so a read from another thread can see freed memory.
+    /// The app's environment as it is now, copied under environment_mutex().
     static ChildEnvironment snapshot();
 
     /// @p name is @p value in the child.

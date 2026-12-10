@@ -1113,9 +1113,8 @@ class UpdateChecker {
         std::string version;
         std::string install_root_override; // tests only
         std::string install_log_override;  // tests only
-        /// The app's environment, snapshotted on the main thread: every child the
-        /// install runs starts from it. Read off the main thread, environ can be
-        /// one the main thread's setenv() (TZ) has already freed.
+        /// The app's environment as the main thread planned the install with it:
+        /// every child the install runs starts from this, not from a later change.
         helix::ChildEnvironment environment;
         std::chrono::milliseconds timeout{0};
         /// How often the wait for install.sh checks whether it has exited.

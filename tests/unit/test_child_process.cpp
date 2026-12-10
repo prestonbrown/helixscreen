@@ -3,6 +3,7 @@
 #include "system/child_process.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <fcntl.h>
@@ -441,4 +442,37 @@ TEST_CASE("ChildEnvironment finds a program only on the child's own PATH", "[chi
 
     REQUIRE(::chdir(cwd.c_str()) == 0);
     fs::remove_all(dir);
+}
+
+TEST_CASE("ChildEnvironment snapshots stay whole while another thread changes the environment",
+          "[child_process][threading]") {
+    // The timezone path rewrites TZ at runtime, and each new variable can make libc
+    // move environ to a new array and free the old one. A snapshot on another thread
+    // must never copy from the freed one.
+    helix::ScopedEnv tz("TZ");
+    helix::ScopedEnv kept("HELIX_ENV_RACE_KEPT", "1");
+    constexpr int kChanges = 400;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < kChanges; ++i) {
+            helix::set_process_env("TZ", (i % 2) != 0 ? "UTC0" : nullptr);
+            const std::string grow = "HELIX_ENV_RACE_GROW_" + std::to_string(i);
+            helix::set_process_env(grow.c_str(), "x");
+        }
+        done.store(true);
+    });
+    int snapshots = 0;
+    int whole = 0;
+    while (!done.load()) {
+        const auto env = helix::ChildEnvironment::snapshot();
+        const char* value = env.get("HELIX_ENV_RACE_KEPT");
+        whole += (value != nullptr && std::string(value) == "1") ? 1 : 0;
+        ++snapshots;
+    }
+    writer.join();
+    for (int i = 0; i < kChanges; ++i) {
+        helix::set_process_env(("HELIX_ENV_RACE_GROW_" + std::to_string(i)).c_str(), nullptr);
+    }
+    REQUIRE(snapshots > 0);
+    CHECK(whole == snapshots);
 }

@@ -564,7 +564,6 @@ void UpdateChecker::cleanup_stale_old_install(const std::string& install_root) {
     spdlog::info("[UpdateChecker] Found stale backup from previous update: {}", old_dir);
 
     const std::string rm_bin = resolve_tool("rm");
-    // Called on the main thread (init()), where reading environ is safe.
     const ChildEnvironment env = ChildEnvironment::snapshot();
     int ret = UpdateChecker::safe_exec({rm_bin, "-rf", old_dir}, env);
     if (ret == 0) {

@@ -186,10 +186,6 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK);
 
     // Built before the fork: the child of a threaded process may not allocate.
-    // Read on the caller's thread, which may be a worker (a plugin install, a
-    // timelapse or Moonraker service command): there a timezone change on the
-    // main thread can replace environ mid-read. A caller that can snapshot on
-    // the main thread should pass that snapshot down instead.
     auto env = ChildEnvironment::snapshot();
     env.unset("HELIX_JOB_STATE");
     std::vector<const char*> argv = {"sh"};

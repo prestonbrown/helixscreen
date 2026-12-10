@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
+#include <cstdlib>
 #include <fcntl.h>
 #include <pthread.h>
 #include <sys/resource.h>
@@ -34,9 +35,24 @@ bool entry_names(const std::string& var, std::string_view name) {
 
 } // namespace
 
+std::mutex& environment_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+void set_process_env(const char* name, const char* value) {
+    std::lock_guard<std::mutex> lock(environment_mutex());
+    if (value != nullptr) {
+        ::setenv(name, value, 1);
+    } else {
+        ::unsetenv(name);
+    }
+}
+
 ChildEnvironment ChildEnvironment::snapshot() {
     ChildEnvironment env;
 #if !defined(ESP_PLATFORM)
+    std::lock_guard<std::mutex> lock(environment_mutex());
     for (char** e = environ; e != nullptr && *e != nullptr; ++e) {
         env.vars_.emplace_back(*e);
     }
