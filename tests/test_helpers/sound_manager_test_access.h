@@ -28,6 +28,16 @@ class SoundManagerTestAccess {
         sm.finalize_backend_setup();
     }
 
+    /// Back to a fresh process's state: no backend, no sequencer, not
+    /// initialized. shutdown() alone skips a manager never initialized, and
+    /// install_backend() leaves it so, which would keep the backend installed
+    /// for every later case.
+    static void reset(SoundManager& sm) {
+        sm.shutdown();
+        sm.tear_down_active_backend();
+        sm.initialized_ = false;
+    }
+
     /// The active backend, to assert which one won a gate decision.
     static std::shared_ptr<SoundBackend> backend(SoundManager& sm) {
         return sm.backend_;
