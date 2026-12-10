@@ -291,26 +291,66 @@ runnable_screensaver(ScreensaverType configured, TooHeavy&& too_heavy,
     return configured;
 }
 
-/// What the settings dropdown offers with `configured` stored, in order: OFF, every registered
-/// saver `too_heavy(type)` does not reject, then RANDOM. When every saver is too heavy the
-/// configured one stays listed, and RANDOM only when it is the one stored, so the dropdown
-/// shows what is stored and choosing Off is a change.
-template <typename TooHeavy>
-std::vector<ScreensaverType> screensaver_choices(TooHeavy&& too_heavy, ScreensaverType configured) {
-    const ScreensaverType runs = runnable_screensaver(configured, too_heavy);
-    std::vector<ScreensaverType> choices{ScreensaverType::OFF};
+/// Whether this board can run a saver, as the dropdown and the fallbacks read it.
+enum class SaverFit : uint8_t {
+    RUNS,      ///< runnable here
+    TOO_SLOW,  ///< marked too heavy by the CPU gate; choosing it again clears the mark
+    NOT_BUILT, ///< this build has no instance of it
+};
+
+/// One option of the settings dropdown.
+struct ScreensaverChoice {
+    ScreensaverType type = ScreensaverType::OFF;
+    /// Listed, but the gate marked it too heavy here, so another saver runs in its place.
+    bool too_slow = false;
+
+    bool operator==(const ScreensaverChoice& o) const {
+        return type == o.type && too_slow == o.too_slow;
+    }
+};
+
+/// What the settings dropdown lists, and the option it selects.
+struct ScreensaverDropdown {
+    std::vector<ScreensaverChoice> choices;
+    size_t selected = 0;
+};
+
+/**
+ * @brief The settings dropdown with `configured` stored
+ *
+ * In order: OFF, every registered saver this build has (one the gate marked too heavy is
+ * marked too_slow), then RANDOM while any saver runs here or RANDOM is the stored choice. The
+ * stored choice is selected, so the dropdown shows what is stored even while a fallback runs;
+ * a stored saver this build lacks selects the saver that runs instead.
+ */
+template <typename Fit>
+ScreensaverDropdown screensaver_dropdown(Fit&& fit, ScreensaverType configured) {
+    const auto not_runnable = [&fit](ScreensaverType t) { return fit(t) != SaverFit::RUNS; };
+    ScreensaverDropdown out;
+    out.choices.push_back({ScreensaverType::OFF, false});
     bool any_runnable = false;
     for (const ScreensaverInfo& row : kScreensavers) {
-        const bool runnable = !too_heavy(row.type);
-        any_runnable = any_runnable || runnable;
-        if (row.type == runs || runnable) {
-            choices.push_back(row.type);
+        const SaverFit f = fit(row.type);
+        any_runnable = any_runnable || f == SaverFit::RUNS;
+        if (f != SaverFit::NOT_BUILT) {
+            out.choices.push_back({row.type, f == SaverFit::TOO_SLOW});
         }
     }
     if (any_runnable || configured == ScreensaverType::RANDOM) {
-        choices.push_back(ScreensaverType::RANDOM);
+        out.choices.push_back({ScreensaverType::RANDOM, false});
     }
-    return choices;
+    const auto index_of = [&out](ScreensaverType type) -> std::optional<size_t> {
+        for (size_t i = 0; i < out.choices.size(); i++) {
+            if (out.choices[i].type == type) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    };
+    out.selected =
+        index_of(configured)
+            .value_or(index_of(runnable_screensaver(configured, not_runnable)).value_or(0));
+    return out;
 }
 
 /**
@@ -334,18 +374,6 @@ ScreensaverType random_screensaver(TooHeavy&& too_heavy, uint32_t roll, Screensa
                    : kDefaultScreensaverType;
     }
     return candidates[roll % candidates.size()];
-}
-
-/// Dropdown index of `runs` in `choices`, or 0 (Off) when it is missing, which choices built
-/// for the same stored saver never are.
-inline size_t screensaver_choice_index(const std::vector<ScreensaverType>& choices,
-                                       ScreensaverType runs) {
-    for (size_t i = 0; i < choices.size(); i++) {
-        if (choices[i] == runs) {
-            return i;
-        }
-    }
-    return 0;
 }
 
 } // namespace helix::ui

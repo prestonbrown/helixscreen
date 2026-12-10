@@ -70,6 +70,11 @@ class ScreensaverManagerTestAccess {
         return helix::ui::board_fingerprint(mgr.board_facts(mgr.caps_()));
     }
 
+    /// Drops a too-heavy notice an earlier test left unannounced.
+    static void clear_too_heavy_notice(ScreensaverManager& mgr) {
+        mgr.too_heavy_notice_.reset();
+    }
+
     /// Replaces the board the manager reads its cores from; an empty function restores the
     /// detected one.
     static void set_caps(ScreensaverManager& mgr,

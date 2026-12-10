@@ -271,13 +271,24 @@ rewritten, so a config moved to a faster board runs the saver it names.
 
 The settings dropdown (`row_screensaver` in `ui_xml/display_screensaver_row.xml`) binds
 `settings_screensaver_options` and `settings_screensaver_index`, which
-`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, the savers
-`ScreensaverManager::settings_dropdown()` keeps, then Random, translated, so the index is not the
-type, and `apply_screensaver_pick()` maps a picked index back to its type. A too-heavy stored
-choice is hidden and the dropdown selects the saver that runs in its place. On a board where every
-saver is too heavy, the stored one stays listed and selected, marked "(too slow)" in the list, so
-choosing Off is a real change; the closed field shows its plain label, the one part set in C++. A
-pick and a language change publish the list again; Web Setup offers the same row.
+`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, every saver
+this build has, then Random, translated, so the index is not the type, and
+`apply_screensaver_pick()` maps a picked index back to its type. `ScreensaverManager::settings_dropdown()`
+(`screensaver_dropdown` in the registry) classifies each saver once (`SaverFit`: runs, too slow,
+not built), and the dropdown always selects the stored choice. A saver marked too heavy stays
+listed as "(too slow)"; when it is the stored one, the closed field shows its plain label, the
+one part set in C++, while its fallback runs. A pick and a language change publish the list
+again; Web Setup offers the same row.
+
+A marked saver gets a second chance on request. Choosing it from the dropdown, or pressing Test
+while it is the stored choice, calls `ScreensaverManager::retry_too_heavy()`, which clears the
+mark and keeps its bottom level, so the gate measures it again from there. A re-pick of the row
+already selected sends no event, which is why Test is the retry for the stored saver; with Random
+stored, Test clears every saver's mark, since Random draws from all of them. When the gate marks
+a saver while idle, `DisplaySleepController::wake()` calls
+`ScreensaverManager::announce_too_heavy()`, which raises one warning naming the saver and what
+shows in its place now. A fallback marked before the wake leaves the notice naming the first
+saver; a retry before the wake cancels it.
 
 Random (`ScreensaverType::RANDOM`, stored as `"random"`) is a choice, not a saver: it has no
 `kScreensavers` row, and its value sits outside the row range so savers added later never

@@ -7075,6 +7075,8 @@ translations:
   '{} is tighter': "{} está más tensa"
   '{} is too cold to extrude': '{} está demasiado frío para extruir'
   '{} is too large to search for [{}]': "{} es demasiado grande para buscar [{}]"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} es demasiado lento para esta impresora, así que la pantalla se queda en negro. Pulsa Probar Salvapantallas en los ajustes de Pantalla para reintentar.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} es demasiado lento para esta impresora, así que se muestra {} en su lugar. Pulsa Probar Salvapantallas en los ajustes de Pantalla para reintentar.'
   "{} isn't loaded. The print will pause when it needs it.": '{} no está cargado. La impresión se pausará cuando lo necesite.'
   '{} kept changing while saving': "{} siguió cambiando mientras se guardaba"
   '{} kept crashing the panel; pick a printer to connect': '{} bloqueó la pantalla repetidamente; elige una impresora para conectar'
