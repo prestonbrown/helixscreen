@@ -45,10 +45,6 @@ class ControlButtonsWidget : public PanelWidget {
 
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
 
-    const char** xml_attrs() const override {
-        return const_cast<const char**>(attrs_.data());
-    }
-
     /// Widest a labelled button draws: icon, gap, the widest label it can
     /// show and its inset. 0 before the tree exists.
     [[nodiscard]] int button_need_px() const;
@@ -57,18 +53,11 @@ class ControlButtonsWidget : public PanelWidget {
     lv_obj_t* widget_obj_ = nullptr;
     ObserverGuard language_observer_;
 
-    // Registered in the constructor: the manager parses this tile's XML
-    // before attach() runs, and the parser drops a binding whose subject is
-    // missing at parse time.
-    std::string labels_name_{"control_buttons_labels"};
-    std::string column_name_{"control_buttons_column"};
-    std::string fill_name_{"control_buttons_fill"};
-    helix::Subject labels_subject_{};
-    helix::Subject column_subject_{};
-    helix::Subject fill_subject_{};
-    SubjectManager subjects_;
-    std::vector<std::string> attr_storage_;
-    std::vector<const char*> attrs_;
+    // This copy's layout verdict, owned by instance_subjects() and created in the
+    // constructor: the manager parses this tile's XML before attach() runs.
+    lv_subject_t* labels_subject_ = nullptr;
+    lv_subject_t* column_subject_ = nullptr;
+    lv_subject_t* fill_subject_ = nullptr;
 };
 
 } // namespace helix

@@ -11,7 +11,7 @@ Counts, recounted 2026-10-13 (method included so you can re-run it):
 | XML components | 49 | `ls ui_xml/components/panel_widget_*.xml \| wc -l` |
 | Factory-less (pure XML) defs | 1 | `ams`; `register_tile_widgets()` gives every other def without a class a sizing-only `TileWidget` |
 | Hardware-gated defs | 17 (17 distinct gate subjects) | defs with a non-null `hardware_gate_subject` in the table below |
-| Multi-instance defs (`base_id:N`) | 7 | `power_device`, `led`, `fan_stack`, `fan`, `thermistor`, `temp_graph`, `favorite_macro` (`multi_instance = true`) |
+| Single-instance defs | 1 | `camera` (`multi_instance = false`): its copies would fight over one stream. Every other def can be placed again as `base_id:N`, and plugin tiles are single-instance |
 
 One class can serve several defs: `HeaterTempWidget` is instantiated three ways with different configs (`temperature`, `bed_temperature`, `chamber_temperature`, `src/ui/panel_widgets/heater_temp_widget.cpp#register_heater_temp_widget`). Two implementations live outside `panel_widgets/` ([`src/ui/widgets/power_device_widget.cpp`](../../../src/ui/widgets/power_device_widget.cpp), [`src/ui/widgets/favorite_macro_widget.cpp`](../../../src/ui/widgets/favorite_macro_widget.cpp)), and plugin tiles come from `src/plugin/`: the registry does not care where the factory lives.
 

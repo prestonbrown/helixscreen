@@ -476,9 +476,8 @@ As a last-resort safety net, `LedController` also force-clears the counter (`for
 configurable-widget pattern `FanWidget` set: `set_config()` reads the widget's own `led`
 key from its `panel_widgets.home` entry, `on_edit_configure()` opens a device picker from
 the edit-mode gear, and `save_widget_config()` persists the choice. Several `LedWidget`
-instances can sit on the home screen at once, each independently configured - the widget
-registry's `multi_instance` flag, the same mechanism `fan` and `favorite_macro` use for
-their extra copies.
+instances can sit on the home screen at once, each independently configured, as copies
+of any home widget can.
 
 - **The picker** ("This button controls", `LightTargetPicker`,
   `src/ui/panel_widgets/light_target_picker.h`) lists every switchable device

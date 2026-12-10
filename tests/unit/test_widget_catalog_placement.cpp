@@ -39,6 +39,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/grid_edit_mode_test_access.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "../test_helpers/scoped_single_instance_def.h"
 #include "../ui_test_utils.h"
 #include "config.h"
 #include "grid_edit_mode.h"
@@ -57,11 +58,10 @@ using namespace helix;
 
 namespace {
 
-// Widget IDs used below, all single-instance and un-gated (no
-// hardware_gate_subject in panel_widget_registry.cpp) — a gated row is dimmed
-// and unclickable for an unrelated reason, which would mask what these tests
-// assert. ("lock" took this role after "shutdown" grew the
-// platform_host_power_supported gate.)
+// Widget IDs used below, all un-gated (no hardware_gate_subject in
+// panel_widget_registry.cpp): a gated row is dimmed and unclickable for an
+// unrelated reason, which would mask what these tests assert. The fixture makes
+// the first three single-instance for its scope.
 constexpr const char* kPlacedId = "z_offset";      // enabled, has a cell
 constexpr const char* kLimboId = "macros";         // enabled, no cell
 constexpr const char* kDisabledId = "speed_flow";  // not enabled
@@ -173,7 +173,9 @@ nlohmann::json make_layout() {
 /// Opens the real catalog overlay over the layout above and exposes its rows.
 class CatalogRowFixture : public LVGLUITestFixture {
   public:
-    CatalogRowFixture() : config_("test_widget_catalog_placement", *Config::get_instance()) {
+    CatalogRowFixture()
+        : placed_single_(kPlacedId), limbo_single_(kLimboId), disabled_single_(kDisabledId),
+          config_("test_widget_catalog_placement", *Config::get_instance()) {
         auto* cfg = Config::get_instance();
         cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/test_widget_catalog_placement",
                                  make_layout());
@@ -275,6 +277,10 @@ class CatalogRowFixture : public LVGLUITestFixture {
         return row;
     }
 
+    // The single-instance examples; declared before config_ so they hold while it loads.
+    ScopedSingleInstanceDef placed_single_;
+    ScopedSingleInstanceDef limbo_single_;
+    ScopedSingleInstanceDef disabled_single_;
     PanelWidgetConfig config_;
     lv_obj_t* scroll_ = nullptr;
     std::string selected_;

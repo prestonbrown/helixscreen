@@ -247,6 +247,11 @@ class PanelWidgetConfig {
     /// Scans ALL pages for base_id:N patterns and returns base_id:(max_N+1).
     std::string mint_instance_id(const std::string& base_id);
 
+    /// The id the catalog places for @p base_id: the bare id while that copy is on
+    /// no grid, so a removed first copy comes back with its settings, else a newly
+    /// minted base_id:N.
+    std::string next_placeable_id(const std::string& base_id);
+
     /// Remove an entry entirely from ANY page (first match).
     void delete_entry(const std::string& id);
 

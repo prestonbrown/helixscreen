@@ -719,6 +719,10 @@ std::string PanelWidgetConfig::mint_instance_id(const std::string& base_id) {
     return base_id + ":" + std::to_string(max_n + 1);
 }
 
+std::string PanelWidgetConfig::next_placeable_id(const std::string& base_id) {
+    return is_placed(base_id) ? mint_instance_id(base_id) : base_id;
+}
+
 void PanelWidgetConfig::delete_entry(const std::string& id) {
     // Search all pages, remove first match
     for (auto& page : pages_) {

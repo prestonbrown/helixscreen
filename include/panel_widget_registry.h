@@ -78,7 +78,8 @@ struct PanelWidgetDef {
     int min_rowspan = 0;         // Minimum rows (0 = use rowspan)
     int max_colspan = 0;         // Maximum columns (0 = use colspan, i.e. not scalable)
     int max_rowspan = 0;         // Maximum rows (0 = use rowspan, i.e. not scalable)
-    bool multi_instance = false; // Allows dynamic instance creation with base_id:N IDs
+    bool multi_instance = true;  // Copies may be placed, as base_id:N; false where copies would
+                                 // fight over one resource (a camera stream)
     /// Whether this widget resolves to half a cell on the column / row axis.
     ///
     /// An axis gets half-cell resolution when half a cell of extra room shows

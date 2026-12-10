@@ -141,4 +141,4 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `firmware_restart` | Firmware Restart | No | |
 | `lock` | Lock Screen | No | |
 
-A widget whose hardware is missing stays hidden even when it is enabled. `power_device`, `fan`, `fan_stack`, `thermistor`, `favorite_macro`, `temp_graph` and `led` can appear more than once, and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.
+A widget whose hardware is missing stays hidden even when it is enabled. Every widget except `camera` can appear more than once, and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.

@@ -3,15 +3,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <api>
-    <!-- Per-instance subject names, supplied by the widget at creation. They
-         must exist before this component is parsed: a binding whose subject is
-         missing at parse time is dropped permanently and silently. -->
-    <!-- 1 = buttons show their labels, 0 = icons only -->
-    <prop name="labels_subject" type="string" default=""/>
-    <!-- 1 = buttons stacked vertically, 0 = side by side -->
-    <prop name="column_subject" type="string" default=""/>
-    <!-- 1 = buttons fill the tile's height, 0 = capped at a large button -->
-    <prop name="fill_subject" type="string" default=""/>
+    <!-- The instance subject prefix (PanelWidget::instance_subjects()): ${inst}_column is
+         1 for a column, ${inst}_fill 1 when the buttons fill the tile, ${inst}_labels 1 when
+         the labels fit. -->
+    <prop name="inst" type="string" default="control_buttons"/>
   </api>
   <styles>
     <!-- One cell tall: no taller than a large button. Taller tiles fill. -->
@@ -28,28 +23,28 @@
   <view extends="lv_obj"
         width="100%" height="100%" style_pad_all="#space_sm" style_pad_gap="#space_sm" style_bg_opa="0%"
         scrollable="false">
-    <bind_style_if_eq name="styles.tile_row" subject="$column_subject" ref_value="0"/>
-    <bind_style_if_eq name="styles.tile_column" subject="$column_subject" ref_value="1"/>
+    <bind_style_if_eq name="styles.tile_row" subject="${inst}_column" ref_value="0"/>
+    <bind_style_if_eq name="styles.tile_column" subject="${inst}_column" ref_value="1"/>
     <!-- Primary control: Pause/Resume — icon, label, and enabled state all driven
          by the PrintControlButtons singleton's global subjects. -->
     <ui_button name="btn_primary"
                height="100%" flex_grow="1" bind_icon="print_control_primary_icon"
-               bind_text="print_control_primary_label" label_hidden_subject="$labels_subject" label_hidden_if_eq="0">
-      <bind_style_if_eq name="cb_btn_capped" subject="$fill_subject" ref_value="0"/>
-      <bind_style_if_eq name="cb_btn_column" subject="$column_subject" ref_value="1"/>
-      <bind_style_if_eq name="cb_btn_labelled" subject="$labels_subject" ref_value="1"/>
-      <bind_style_if_eq name="cb_btn_icon_only" subject="$labels_subject" ref_value="0"/>
+               bind_text="print_control_primary_label" label_hidden_subject="${inst}_labels" label_hidden_if_eq="0">
+      <bind_style_if_eq name="cb_btn_capped" subject="${inst}_fill" ref_value="0"/>
+      <bind_style_if_eq name="cb_btn_column" subject="${inst}_column" ref_value="1"/>
+      <bind_style_if_eq name="cb_btn_labelled" subject="${inst}_labels" ref_value="1"/>
+      <bind_style_if_eq name="cb_btn_icon_only" subject="${inst}_labels" ref_value="0"/>
       <event_cb trigger="clicked" callback="on_print_control_primary"/>
       <bind_state_if_eq subject="print_control_primary_enabled" state="disabled" ref_value="0"/>
     </ui_button>
     <!-- Stop control -->
     <ui_button name="btn_stop"
                height="100%" flex_grow="1" variant="danger" icon="stop" text="Stop"
-               label_hidden_subject="$labels_subject" label_hidden_if_eq="0">
-      <bind_style_if_eq name="cb_btn_capped" subject="$fill_subject" ref_value="0"/>
-      <bind_style_if_eq name="cb_btn_column" subject="$column_subject" ref_value="1"/>
-      <bind_style_if_eq name="cb_btn_labelled" subject="$labels_subject" ref_value="1"/>
-      <bind_style_if_eq name="cb_btn_icon_only" subject="$labels_subject" ref_value="0"/>
+               label_hidden_subject="${inst}_labels" label_hidden_if_eq="0">
+      <bind_style_if_eq name="cb_btn_capped" subject="${inst}_fill" ref_value="0"/>
+      <bind_style_if_eq name="cb_btn_column" subject="${inst}_column" ref_value="1"/>
+      <bind_style_if_eq name="cb_btn_labelled" subject="${inst}_labels" ref_value="1"/>
+      <bind_style_if_eq name="cb_btn_icon_only" subject="${inst}_labels" ref_value="0"/>
       <event_cb trigger="clicked" callback="on_print_control_stop"/>
       <bind_state_if_eq subject="print_control_stop_enabled" state="disabled" ref_value="0"/>
     </ui_button>
