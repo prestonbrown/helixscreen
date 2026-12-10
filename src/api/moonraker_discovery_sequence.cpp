@@ -1165,13 +1165,14 @@ void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
         [this, seq, probe_local_cameras](const MoonrakerError& err) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
-            spdlog::debug("[Moonraker Client] machine.system_info query failed, "
-                          "continuing: {}",
-                          err.message);
+            spdlog::info("[Moonraker Client] machine.system_info query failed, continuing "
+                         "without OS/CPU fields: {}",
+                         err.message);
             query_printer_info(seq);
             detect_webcam(json::object(), probe_local_cameras);
         },
-        kSystemInfoTimeoutMs);
+        kSystemInfoTimeoutMs,
+        true); // silent: a slow or absent reply only costs the OS/CPU fields
 }
 
 void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& printer_response) {
