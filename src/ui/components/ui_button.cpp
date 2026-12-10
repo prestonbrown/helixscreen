@@ -387,6 +387,7 @@ std::optional<lv_color_t> authored_text_color(const lv_obj_t* btn) {
 
 // The accent variant style is checked against the button's own fill, so a fill an
 // author bound on top of it (bind_style) falls back to the contrast pick.
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
 std::optional<lv_color_t> ui_button_themed_text_color(lv_obj_t* btn) {
     std::optional<lv_color_t> found;
     for_each_default_style(btn, [&](const lv_style_t* style) {
@@ -1612,6 +1613,7 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
 
 } // namespace
 
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
 lv_style_t* ui_button_variant_style(const char* variant, bool solid) {
     return ThemeManager::instance().get_style(
         button_variant_role(variant ? variant : "primary", solid));

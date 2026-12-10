@@ -31,12 +31,6 @@ void configure_button_transparent(lv_style_t* s, const ThemePalette& p);
 void configure_button_outline(lv_style_t* s, const ThemePalette& p);
 void configure_button_success(lv_style_t* s, const ThemePalette& p);
 void configure_button_warning(lv_style_t* s, const ThemePalette& p);
-void configure_button_primary_solid(lv_style_t* s, const ThemePalette& p);
-void configure_button_secondary_solid(lv_style_t* s, const ThemePalette& p);
-void configure_button_tertiary_solid(lv_style_t* s, const ThemePalette& p);
-void configure_button_danger_solid(lv_style_t* s, const ThemePalette& p);
-void configure_button_success_solid(lv_style_t* s, const ThemePalette& p);
-void configure_button_warning_solid(lv_style_t* s, const ThemePalette& p);
 void configure_button_disabled(lv_style_t* s, const ThemePalette& p);
 void configure_button_pressed(lv_style_t* s, const ThemePalette& p);
 void configure_severity_info(lv_style_t* s, const ThemePalette& p);
@@ -165,17 +159,17 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::ButtonSuccess)].configure = configure_button_success;
     styles_[static_cast<size_t>(StyleRole::ButtonWarning)].configure = configure_button_warning;
     styles_[static_cast<size_t>(StyleRole::ButtonPrimarySolid)].configure =
-        configure_button_primary_solid;
+        helix::configure_button_solid<&ThemePalette::primary>;
     styles_[static_cast<size_t>(StyleRole::ButtonSecondarySolid)].configure =
-        configure_button_secondary_solid;
+        helix::configure_button_solid<&ThemePalette::secondary>;
     styles_[static_cast<size_t>(StyleRole::ButtonTertiarySolid)].configure =
-        configure_button_tertiary_solid;
+        helix::configure_button_solid<&ThemePalette::tertiary>;
     styles_[static_cast<size_t>(StyleRole::ButtonDangerSolid)].configure =
-        configure_button_danger_solid;
+        helix::configure_button_solid<&ThemePalette::danger>;
     styles_[static_cast<size_t>(StyleRole::ButtonSuccessSolid)].configure =
-        configure_button_success_solid;
+        helix::configure_button_solid<&ThemePalette::success>;
     styles_[static_cast<size_t>(StyleRole::ButtonWarningSolid)].configure =
-        configure_button_warning_solid;
+        helix::configure_button_solid<&ThemePalette::warning>;
     styles_[static_cast<size_t>(StyleRole::ButtonDisabled)].configure = configure_button_disabled;
     styles_[static_cast<size_t>(StyleRole::ButtonPressed)].configure = configure_button_pressed;
 

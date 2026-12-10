@@ -959,6 +959,19 @@ struct ButtonLook {
 /// variant's colour (danger, primary, ...); a @p neutral variant (secondary) is
 /// drawn without it in every style but solid.
 ButtonLook button_look(const ThemePalette& palette, lv_color_t accent, bool neutral);
+
+/// A shared variant style: button_look() for @p accent, written into @p style.
+void apply_button_look(lv_style_t* style, const ThemePalette& palette, lv_color_t accent,
+                       bool neutral = false);
+
+/// The solid twin of an accent variant's style (ui_button solid="true"): filled
+/// with the palette's @p Accent colour whatever the theme's button_style.
+template <lv_color_t ThemePalette::*Accent>
+void configure_button_solid(lv_style_t* style, const ThemePalette& palette) {
+    ThemePalette solid = palette;
+    solid.button_style = ButtonStyle::Solid;
+    apply_button_look(style, solid, palette.*Accent);
+}
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA
