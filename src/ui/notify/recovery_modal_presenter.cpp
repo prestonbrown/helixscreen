@@ -31,6 +31,7 @@
 #include "moonraker_types.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
+#include "runout_surface_ownership.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"
 #include "toolhead_homing.h"
@@ -266,6 +267,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
     shown_fault_ = e;
+    helix::runout_ownership::note_fault_dialog_shown();
 
     // The fault waits on the user; a sleeping screen or a screensaver would hide it.
     helix::request_display_wake();
