@@ -917,8 +917,9 @@ TEST_CASE("wpa a mistyped password never replaces the saved one", "[network][wpa
         const auto cmds = commands_since(*fx.fake, before);
         CHECK(command_position(cmds, "REMOVE_NETWORK 0") < command_position(cmds, "SAVE_CONFIG"));
         CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 2"));
-        // The fake's config names no file, so HelixScreen's store holds the key.
-        CHECK(stored_psk() == "new-password");
+        // The fake's config names no file, so HelixScreen's store holds the key. It is
+        // written after SAVE_CONFIG returns, so the read waits for it.
+        CHECK(helix_test::wait_until([&] { return stored_psk() == "new-password"; }, 5000));
     }
     backend.stop();
 }
