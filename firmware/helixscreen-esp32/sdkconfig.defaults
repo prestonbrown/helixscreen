@@ -166,6 +166,9 @@ CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n
+# GCM with a non-AES cipher (ARIA, Camellia...) is a TLS cipher-suite option, and
+# nothing here speaks TLS; WiFi's GCMP is AES. ~2.5 KB per the option's help.
+CONFIG_MBEDTLS_GCM_SUPPORT_NON_AES_CIPHER=n
 
 # Event + timer task stacks, raised from the IDF defaults (2304 / 3584).
 # The system event task runs wifi_event_handler, whose handlers reach

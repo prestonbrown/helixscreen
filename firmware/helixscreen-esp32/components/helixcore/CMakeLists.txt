@@ -61,7 +61,7 @@ list(APPEND HELIX_SIMD_SRCS ${CMAKE_CURRENT_LIST_DIR}/simd/esp_lvgl_port_lv_blen
 
 idf_component_register(
     SRCS ${LVGL_SRCS} ${HELIX_XML_SRCS} ${HELIX_FONT_SRCS} ${HELIX_SIMD_SRCS}
-         anomaly_stub.c helix_lvgl_abi_check.c
+         anomaly_stub.c helix_lvgl_abi_check.c lodepng_rom.c
     INCLUDE_DIRS
         ${CMAKE_CURRENT_LIST_DIR}      # adapted lv_conf.h (RGB565)
         ${CMAKE_CURRENT_LIST_DIR}/simd # esp_lvgl_port_lv_blend.h (ASM_CUSTOM)
@@ -86,6 +86,13 @@ set(LVGL_MOVED_CORE_SRCS ${REPO_ROOT}/lib/lvgl/src/image/lv_image_decoder.c
 set_source_files_properties(${LVGL_DRAW_SRCS} ${LVGL_CORE_SRCS} ${LVGL_MOVED_CORE_SRCS} ${HELIX_XML_SRCS}
     PROPERTIES COMPILE_OPTIONS "-O2")
 
+# lodepng without its 8 KB CRC tables and its ~6 KB of error strings:
+# lodepng_rom.c computes the CRC in ROM and returns one fixed error text. Only
+# lodepng.c drops its error_text definition; lv_lodepng.c still sees the
+# declaration and logs the numeric code beside it.
+set_source_files_properties(${REPO_ROOT}/lib/lvgl/src/libs/lodepng/lodepng.c
+    PROPERTIES COMPILE_DEFINITIONS "LODEPNG_NO_COMPILE_ERROR_TEXT")
+
 # LV_KCONFIG_IGNORE: helix-xml ships lv_conf_internal.h without the sibling
 # lv_conf_kconfig.h; we configure via lv_conf.h, not ESP-IDF Kconfig.
 # LV_LVGL_H_INCLUDE_SIMPLE: the font .c sources under assets/fonts/ guard
@@ -103,6 +110,7 @@ target_compile_definitions(${COMPONENT_LIB} PUBLIC
     "LV_CONF_PATH=\"${CMAKE_CURRENT_LIST_DIR}/lv_conf.h\""
     LV_CONF_INCLUDE_SIMPLE LV_KCONFIG_IGNORE
     LV_LVGL_H_INCLUDE_SIMPLE)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LODEPNG_NO_COMPILE_CRC)
 # LVGL 9.5 sources trip -Wformat and old-style warnings on Xtensa GCC; the
 # audit measures compile/link viability, not warning hygiene.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-format -Wno-unused-variable)
