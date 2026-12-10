@@ -13,6 +13,16 @@
 using namespace helix;
 
 namespace {
+// The point's leader can be drawn: it ends at the chip's inner edge, at least
+// min_line right of the point, so the point is never under its own chip.
+void check_leaders_clear_their_chips(const CalloutLayoutInput& in, const CalloutLayout& l) {
+    for (const auto& c : l.chips) {
+        INFO("chip " << int(c.kind));
+        REQUIRE(c.has_line);
+        CHECK(c.line_x1 == c.rect.x);
+        CHECK(c.line_x0 + in.min_line <= c.rect.x);
+    }
+}
 
 // 800x480 2x2 widget: 160x160 container, K1C aspect (1601x1204).
 CalloutLayoutInput base() {
@@ -277,14 +287,13 @@ TEST_CASE("a small image shrink unlocks one side instead of pinned",
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::OneSide);
     CHECK(l.image.x == 0);
-    CHECK(l.image.w == 186 - 14);
-    CHECK(l.image.h == 140 * (186 - 14) / 186); // aspect kept
+    // The column may stand over the picture's edge, so the picture keeps at
+    // least the room beside it.
+    CHECK(l.image.w >= 186 - 14);
     CHECK(l.image.y == (in.area_h - l.image.h) / 2);
-    for (const auto& c : l.chips) {
-        CHECK(c.has_line);
-        CHECK(c.rect.x >= l.image.x + l.image.w);
+    check_leaders_clear_their_chips(in, l);
+    for (const auto& c : l.chips)
         CHECK(c.rect.x + c.rect.w <= in.area_w);
-    }
     // Fit is decided by the budget: a chip going away does not grow the image back.
     in.active = {{CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}}};
     const auto one = compute_callout_layout(in);
@@ -303,7 +312,7 @@ TEST_CASE("the shrink makes room for a pointless chip wider than every lined one
     in.area_w = 186 + col - 14; // the column fits once the image gives up 14px
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::OneSide);
-    CHECK(l.image.w == 186 - 14);
+    CHECK(l.image.w >= 186 - 14);
 }
 
 TEST_CASE("one side may take more of the image than both sides",
@@ -314,7 +323,7 @@ TEST_CASE("one side may take more of the image than both sides",
     REQUIRE(65 * 100 / 186 > helix::callout::detail::kMaxImageShrinkPctBothSides);
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::OneSide);
-    CHECK(l.image.w == 186 - 65);
+    CHECK(l.image.w >= 186 - 65);
 }
 
 namespace {
@@ -1541,10 +1550,10 @@ TEST_CASE("a tile too narrow for a column of full chips gets a column of compact
                                         [&](const CalloutChipIn& a) { return a.kind == c.kind; });
         CHECK(c.rect.w == src.w_compact);
         CHECK(c.rect.h == in.compact_chip_h);
-        CHECK(c.has_line);
-        // A side column: every chip right of the picture, none above or below it.
-        CHECK(c.rect.x >= l.image.x + l.image.w);
+        // A side column: every chip at the area's right edge, none above or below it.
+        CHECK(c.rect.x + c.rect.w == in.area_w - in.gap);
     }
+    check_leaders_clear_their_chips(in, l);
     check_apart_and_inside(l, in);
 }
 
@@ -1561,7 +1570,8 @@ TEST_CASE("compact chips one pixel too wide for a column stand at the edges of t
     {
         const auto l = compute_callout_layout(in);
         CHECK(l.mode == CalloutMode::Staggered);
-        CHECK(l.image.w == min_extent);
+        CHECK(l.image.w >= min_extent);
+        CHECK(l.image.w < fit.w);
     }
     // Past it the chips stand at or over the full-size picture.
     set_compact_w(in, widest + 1);
@@ -1588,7 +1598,9 @@ TEST_CASE("a tile wide enough for a column of full chips keeps them full",
 
 namespace {
 // How good a layout is, worst first: chips over or under the picture, chips at
-// its edges, a compact column, full chips with leaders beside it.
+// its edges, a compact column, full chips with leaders beside it. A column has
+// every chip in one right-hand column with a leader; the Voron's chamber point
+// sends an edge chip to the left.
 int mode_rank(const CalloutLayout& l) {
     switch (l.mode) {
     case CalloutMode::ImageOnly:
@@ -1598,7 +1610,7 @@ int mode_rank(const CalloutLayout& l) {
         return 1;
     case CalloutMode::Staggered: {
         const bool column = std::all_of(l.chips.begin(), l.chips.end(), [&](const auto& c) {
-            return c.has_line && !overlaps(c.rect, l.image);
+            return c.has_line && c.rect.x + c.rect.w == l.chips[0].rect.x + l.chips[0].rect.w;
         });
         return column ? 3 : 2;
     }
@@ -1666,15 +1678,52 @@ TEST_CASE("a side column stands in the padding beside the area, and the picture 
     const int col = 130 + in.gap + in.min_line;
     const auto bare = compute_callout_layout(in);
     REQUIRE(bare.mode == CalloutMode::OneSide);
-    CHECK(bare.image.w == in.area_w - col);
+    CHECK(bare.image.w >= in.area_w - col);
 
     in.edge_pad = 17;
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::OneSide);
-    CHECK(l.image.w == in.area_w - (col - in.edge_pad));
+    CHECK(l.image.w > bare.image.w);
     for (const auto& c : l.chips) {
         INFO("chip " << int(c.kind));
         CHECK(c.rect.x + c.rect.w == in.area_w + in.edge_pad - in.gap);
-        CHECK(c.rect.x >= l.image.x + l.image.w + in.min_line);
     }
+}
+
+TEST_CASE("a right-hand column stands over the picture's edge, no more than the cap",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    in.area_w = 316;
+    in.min_line = 7;
+    in.edge_pad = 17;
+    const int col = 130 + in.gap + in.min_line;
+    const auto l = compute_callout_layout(in);
+    REQUIRE(l.mode == CalloutMode::OneSide);
+    // Wider than the room beside the column: 191 px at 6x8, here about 25% more.
+    CHECK(l.image.w > in.area_w - (col - in.edge_pad));
+    CHECK(l.image.w >= 235);
+    for (const auto& c : l.chips) {
+        INFO("chip " << int(c.kind));
+        const int covered = l.image.x + l.image.w - c.rect.x;
+        CHECK(covered * 100 <= l.image.w * helix::callout::detail::kMaxColumnOverlapPct);
+    }
+    check_leaders_clear_their_chips(in, l);
+}
+
+TEST_CASE("a chip in the column never stands over its own point",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    in.area_w = 316;
+    in.min_line = 7;
+    in.edge_pad = 17;
+    // A wide chip's point near the picture's right edge: the full cap would
+    // put the chip over it.
+    for (auto* v : {&in.budget, &in.active})
+        for (auto& c : *v)
+            if (c.kind == CalloutKind::Bed)
+                c.anchor = NormPoint{0.85f, 0.67f};
+    const auto l = compute_callout_layout(in);
+    REQUIRE(l.mode == CalloutMode::OneSide);
+    CHECK(l.image.w > in.area_w - (130 + in.gap + in.min_line - in.edge_pad));
+    check_leaders_clear_their_chips(in, l);
 }
