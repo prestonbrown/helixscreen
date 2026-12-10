@@ -208,4 +208,22 @@ inline TileVerdict decide_tile_layout(int avail_w, int avail_h, int gap_px,
     return v;
 }
 
+/**
+ * @brief Give up the label for an icon that needs more height than the label leaves it
+ *
+ * For a tile whose "icon" is content with a least height of its own (the spool
+ * view, @p icon_min_h; 0 for none): a column verdict that draws the label
+ * keeps the icon in its rung's box, @p icon_h tall. When that box is too short
+ * for the content and the tile's whole box (@p avail_h) is not, the label goes
+ * and the content takes the height. Where the content fits neither way the
+ * label stays, since dropping it would gain nothing.
+ */
+inline TileVerdict yield_label_to_icon(TileVerdict v, int icon_h, int icon_min_h, int avail_h) {
+    if (icon_min_h > 0 && v.label == TileLabelRung::Label && v.direction == TileDirection::Column &&
+        icon_h < icon_min_h && avail_h >= icon_min_h) {
+        v.label = TileLabelRung::None;
+    }
+    return v;
+}
+
 } // namespace helix

@@ -1844,6 +1844,9 @@
         "fill": {
           "type": "string"
         },
+        "min_height_subject": {
+          "type": "string"
+        },
         "bars_align": {
           "type": "string"
         }
