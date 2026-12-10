@@ -48,9 +48,11 @@ enum class DeactivateReason {
     /// The application is tearing down. Nothing will reactivate this view, and
     /// an operation started here has no UI left to report into.
     Shutdown,
-    /// XML hot-reload is re-creating this view's widget tree. Every widget
-    /// pointer the view holds is about to dangle; the view object itself
-    /// survives and create()/setup() runs again immediately. Dev-only path.
+    /// The view's widget tree is being re-created: an XML hot-reload, or a
+    /// layout change such as a rotation. Every widget pointer the view holds is
+    /// about to dangle; the view object itself survives and create()/setup()
+    /// runs again immediately. An open view is rebuilt this way only when it
+    /// says rebuild_safe().
     Rebuild,
     /// The screen went idle - the screensaver is up, the display slept, or the
     /// app moved to the background. The view stays on the stack and gets
@@ -125,14 +127,20 @@ class IPanelLifecycle {
     }
 
     /**
-     * @brief Whether rebuilding this view now would throw away work in progress
+     * @brief Whether a layout rebuild may tear this view down while it is open
      *
-     * A rebuild deactivates the view, and some views cancel what they are
-     * running when deactivated: a measurement, a calibration, a result the user
-     * has not acted on yet. NavigationManager holds a layout rebuild until no
-     * view says so. Default false.
+     * A layout rebuild deactivates an open view with DeactivateReason::Rebuild,
+     * re-creates its tree and activates it again. Many views treat any
+     * deactivation as the user leaving: they cancel a calibration, send an
+     * abort, end a shell session or drop edits. NavigationManager holds a layout
+     * rebuild while any open view (the active main panel or an overlay on the
+     * stack) does not return true here.
+     *
+     * Return true only after checking that on_deactivate(Rebuild) sends no
+     * printer command, cancels nothing and loses no state the new tree cannot
+     * rebuild. It may depend on the view's state (false while a menu is open).
      */
-    [[nodiscard]] virtual bool rebuild_blocked() const {
+    [[nodiscard]] virtual bool rebuild_safe() const {
         return false;
     }
 

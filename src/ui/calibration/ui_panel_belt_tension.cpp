@@ -1690,10 +1690,6 @@ void BeltTensionPanel::back_to_start() {
     set_view_state(ViewState::START);
 }
 
-bool BeltTensionPanel::rebuild_blocked() const {
-    return static_cast<ViewState>(lv_subject_get_int(&s_belt_tension_state)) != ViewState::START;
-}
-
 bool BeltTensionPanel::measuring() const {
     const auto state = static_cast<ViewState>(lv_subject_get_int(&s_belt_tension_state));
     return state == ViewState::RUNNING ||

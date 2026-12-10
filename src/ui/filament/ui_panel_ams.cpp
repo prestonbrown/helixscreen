@@ -610,6 +610,11 @@ void AmsPanel::sync_spoolman_active_spool() {
     }
 }
 
+bool AmsPanel::rebuild_safe() const {
+    return !(context_menu_ && context_menu_->is_visible()) &&
+           !(selector_menu_ && selector_menu_->is_visible());
+}
+
 void AmsPanel::on_deactivating(DeactivateReason) {
     if (holds_poll_ref_) {
         SpoolmanManager::instance().stop_spoolman_polling();

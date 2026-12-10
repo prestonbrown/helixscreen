@@ -98,6 +98,9 @@ class AmsPanel : public PanelBase {
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating only pauses polling and path animations, which
+    /// on_activate() restarts; an open slot or selector menu would be lost.
+    [[nodiscard]] bool rebuild_safe() const override;
 
     /// Whether THIS panel currently holds a SpoolmanManager polling reference.
     ///

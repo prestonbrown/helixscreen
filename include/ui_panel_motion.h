@@ -212,6 +212,11 @@ class MotionPanel : public OverlayBase {
     // === Lifecycle hooks ===
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating stops a hold-repeat and forgets the move ack; a sent move
+    /// still runs. Nothing is sent or cancelled on the printer.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return true;
+    }
     void on_ui_destroyed() override;
 
     // === Public API ===

@@ -73,6 +73,11 @@ class HomePanel : public PanelBase {
     void repopulate() override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating sends nothing and widgets are rebuilt from config; only an
+    /// open layout-edit session would end.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return !grid_edit_mode_.is_active();
+    }
     const char* get_name() const override {
         return "Home Panel";
     }

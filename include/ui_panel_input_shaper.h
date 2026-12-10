@@ -136,11 +136,6 @@ class InputShaperPanel : public OverlayBase {
         return true;
     }
 
-    /// Deactivating cancels a running measurement; a result is rebuilt by create().
-    [[nodiscard]] bool rebuild_blocked() const override {
-        return state_ == State::MEASURING;
-    }
-
     const char* get_name() const override {
         return "Input Shaper";
     }

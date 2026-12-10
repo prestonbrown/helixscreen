@@ -285,6 +285,11 @@ class PrintSelectPanel : public PanelBase {
      */
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating closes an open detail view, drops an unconfirmed queued
+    /// start and leaves Print Last mode; archive reads it stops are asked for again.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return !detail_view_open_ && !pending_queued_start_ && !return_to_home_on_close_;
+    }
 
     // Public API
 

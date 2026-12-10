@@ -134,7 +134,7 @@ longer a reason to wait; modal, keyboard, animation, suspension and a view's own
 Then run the hot-reload path (`rebuild_views(true, false)` plus a chrome rebuild) bottom-up,
 re-stacking `panel_stack_`. Add a small generic state carry: before teardown walk each open
 root for named scrollable objects (scroll_y), named textareas with text, keynav focus name;
-after create, re-find by name and restore. A virtual `bool IPanelLifecycle::rebuild_blocked()`
+after create, re-find by name and restore. A virtual `bool IPanelLifecycle::rebuild_safe()` (opt-in, default false)
 lets a measuring overlay say "not now".
 Cost: moderate (gate change, state carry ~150 lines, chrome rebuild, audit 41 overlays).
 Risk: lifetime/async ordering in overlays never rebuilt while open by users (hot reload proves
@@ -181,7 +181,7 @@ window drags, wrong first step for #1261.
    re-stacks (the hot-reload loop). Add `ViewStateCarry` (scroll, textarea text, focus by name).
    Audit the 44 pointer-holding views for out-of-band population; move it into `repopulate()`.
    Measuring overlays (belt tension, resonance, calibration run, bed mesh probe) implement
-   `rebuild_blocked()`.
+   `rebuild_safe()`.
 3. *Chrome.* (done: measured `nav_width` and the portrait bar height `button_height_lg` as the only chrome tokens that moved; helix-xml re-resolves style lengths in place) Rebuild `navigation_bar` and the E-stop in place on a flip (re-register, recreate
    under `app_layout`, `replace` nav button pointers in `ui_nav_navbar.cpp`), or move
    `nav_width` / `button_height_lg` onto a subject-driven style. Pick after measuring which
@@ -219,7 +219,7 @@ window drags, wrong first step for #1261.
 - T2 flip with a modal open waits, then rebuilds after the modal closes (extend
   `test_resize_rebuild.cpp`). Break: drop the modal condition.
 - T3 flip with keyboard visible waits; text survives. Break: drop the keyboard condition.
-- T4 a view returning `rebuild_blocked()` is not rebuilt until it clears. Break: ignore it.
+- T4 an open view that is not `rebuild_safe()` (or has no lifecycle) holds the rebuild; a safe one rebuilds. Break: ignore it.
 - T5 scroll position of a named scrollable survives a flip (within 1 px). Break: skip restore.
 - T6 tier-only resize (desktop drag) with an overlay open still waits (no regression). Break:
   apply the relaxed gate to every change.

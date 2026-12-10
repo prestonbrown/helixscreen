@@ -329,10 +329,11 @@ class NavigationManager {
      * Marks every built main panel stale; set_active() rebuilds a stale panel
      * before it shows it. The visible panel and the closed overlays are rebuilt
      * once nothing is in use: no overlay open or closing, no modal, no keyboard,
-     * not suspended, no view whose rebuild_blocked() is true. Until then a timer
+     * not suspended, and every open view rebuild_safe(). Until then a timer
      * retries, so an open dialog, a running measurement or a half-typed field is
-     * never torn down. After a Rotation an open overlay no longer waits: the
-     * open stack is rebuilt in place, in order, each view keeping its scroll,
+     * never torn down. After a Rotation an open overlay no longer waits when
+     * every open view says it is rebuild_safe(): the open stack is rebuilt in
+     * place, in order, each view keeping its scroll,
      * field text and key focus by widget name (helix::ui::ViewStateCarry). Call
      * after the tokens are refreshed and the components re-registered.
      *

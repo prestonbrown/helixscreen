@@ -94,6 +94,10 @@ class SettingsPanel : public PanelBase {
      * one-liner into that row's settings_status_* subject.
      */
     void on_activate() override;
+    /// A list of rows: deactivating it sends and cancels nothing.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return true;
+    }
     void refresh_status_lines();
 
     const char* get_name() const override {

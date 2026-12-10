@@ -1275,16 +1275,19 @@ bool NavigationManager::layout_rebuild_is_safe() const {
             }
         }
     }
-    // Only an open view has work at stake. A closed one keeps the state its
-    // last run ended in (a result), which must not hold the rebuild forever.
+    // Every open view must say a rebuild is safe: deactivating one that does
+    // not may cancel a calibration or send an abort. A stack entry with no
+    // lifecycle (the numeric keypad) cannot say so and holds the rebuild too.
+    // A closed view keeps the state its last run ended in (a result), which
+    // must not hold the rebuild forever, so only open views are asked.
     for (size_t i = 1; i < panel_stack_.size(); ++i) {
         const IPanelLifecycle* open = lifecycle_of(panel_stack_[i]);
-        if (open && open->rebuild_blocked()) {
+        if (!open || !open->rebuild_safe()) {
             return false;
         }
     }
     const auto* panel = panels_.instance(static_cast<int>(active_panel_));
-    return !(panel && panel->rebuild_blocked());
+    return !panel || panel->rebuild_safe();
 }
 
 void NavigationManager::try_layout_rebuild() {
