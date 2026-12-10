@@ -527,6 +527,7 @@ src/ui/filament/clog_meter_model.cpp
 src/ui/filament/humidity_drop_geometry.cpp
 src/ui/home/panel_widget_registrations.cpp
 src/ui/panel_widgets/active_spool_widget.cpp
+src/ui/panel_widgets/bed_mesh_tile_model.cpp
 src/ui/panel_widgets/bed_mesh_tile_widget.cpp
 src/ui/panel_widgets/bypass_widget.cpp
 src/ui/panel_widgets/camera_widget.cpp
