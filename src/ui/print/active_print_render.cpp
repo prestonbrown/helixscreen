@@ -4,29 +4,19 @@
 #include "active_print_render.h"
 
 #include "ui_gcode_viewer.h"
-#include "ui_gradient_canvas.h"
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
-#include "lv_draw_buf_guard.h"
-#include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 
 namespace helix::ui {
-
-namespace {
-/// Largest backdrop buffer side; a larger view scales it up, which a smooth
-/// gradient shows no sign of.
-constexpr int32_t kBackdropMaxDim = 512;
-} // namespace
 
 ActivePrintRender& ActivePrintRender::instance() {
     static ActivePrintRender instance;
@@ -59,7 +49,6 @@ void ActivePrintRender::deinit_subjects() {
         return;
     }
     lifecycle_observer_.reset();
-    release_backdrop();
     subjects_.deinit_all();
     subjects_initialized_ = false;
     source_ = nullptr;
@@ -91,7 +80,6 @@ void ActivePrintRender::refresh() {
         lv_subject_set_int(ready_.get(), ready ? 1 : 0);
     }
     if (!ready) {
-        release_backdrop();
         return;
     }
 
@@ -118,61 +106,12 @@ void ActivePrintRender::remove_view() {
     }
 }
 
-bool ActivePrintRender::draw(lv_layer_t* layer, const lv_area_t& view, const lv_area_t& frame) {
-    if (!layer || !ready_.is_live() || lv_subject_get_int(ready_.get()) == 0) {
+bool ActivePrintRender::draw(lv_layer_t* layer, const lv_area_t& dest) const {
+    lv_obj_t* viewer = source_.get();
+    if (!viewer || !layer) {
         return false;
     }
-    draw_backdrop(layer, view);
-    lv_obj_t* viewer = source_.get();
-    return viewer && gcode_viewer_draw_2d_frame(viewer, layer, frame);
-}
-
-void ActivePrintRender::draw_backdrop(lv_layer_t* layer, const lv_area_t& area) {
-    const int32_t area_w = lv_area_get_width(&area);
-    const int32_t area_h = lv_area_get_height(&area);
-    if (area_w <= 0 || area_h <= 0) {
-        return;
-    }
-    const int32_t w = std::min(area_w, kBackdropMaxDim);
-    const int32_t h = std::min(area_h, kBackdropMaxDim);
-    const bool dark = theme_manager_is_dark_mode();
-    const GradientEnds ends = gradient_canvas_theme_ends(dark);
-    if (!backdrop_ || static_cast<int32_t>(backdrop_->header.w) != w ||
-        static_cast<int32_t>(backdrop_->header.h) != h ||
-        !lv_color_eq(ends.start, backdrop_start_) || !lv_color_eq(ends.end, backdrop_end_)) {
-        release_backdrop();
-        backdrop_ = ui_gradient_canvas_create_buf(w, h, dark, 0);
-        if (!backdrop_) {
-            return;
-        }
-        backdrop_start_ = ends.start;
-        backdrop_end_ = ends.end;
-    }
-
-    // Cover: a buffer capped below the view's size scales up to fill it.
-    const int32_t scale = std::max(area_w * LV_SCALE_NONE / w, area_h * LV_SCALE_NONE / h);
-    lv_area_t clip;
-    if (!lv_area_intersect(&clip, &layer->_clip_area, &area)) {
-        return;
-    }
-    const lv_area_t saved_clip = layer->_clip_area;
-    layer->_clip_area = clip;
-    lv_draw_image_dsc_t dsc;
-    lv_draw_image_dsc_init(&dsc);
-    dsc.src = backdrop_;
-    dsc.scale_x = scale;
-    dsc.scale_y = scale;
-    dsc.pivot.x = 0;
-    dsc.pivot.y = 0;
-    const lv_area_t coords = {area.x1, area.y1, area.x1 + w - 1, area.y1 + h - 1};
-    lv_draw_image(layer, &dsc, &coords);
-    layer->_clip_area = saved_clip;
-}
-
-void ActivePrintRender::release_backdrop() {
-    if (backdrop_) {
-        helix::safe_draw_buf_destroy(backdrop_, "print_render_bg");
-    }
+    return gcode_viewer_draw_2d_frame(viewer, layer, dest);
 }
 
 } // namespace helix::ui
