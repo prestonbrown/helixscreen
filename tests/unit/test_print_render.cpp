@@ -17,6 +17,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/print_status_preview_fixture.h"
+#include "../test_helpers/subject_initializer_test_access.h"
 #include "active_print_render.h"
 #include "app_globals.h"
 #include "config.h"
@@ -866,6 +867,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a job ending takes the tile's render down",
         helix::ui::UpdateQueue::instance().drain_until_empty();
         CHECK(render_ready() == 0);
     }
+
+    render.set_source(nullptr);
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(viewer);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the app's subject init brings up the render the tile binds",
+                 "[print_render][init_order]") {
+    auto& render = ActivePrintRender::instance();
+    render.deinit_subjects();
+    REQUIRE(lv_xml_get_subject(nullptr, "print_render_ready") == nullptr);
+
+    SubjectInitializer si;
+    SubjectInitializerTestAccess::init_core_and_state(si);
+
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    render.set_source(viewer);
+    REQUIRE(pump_viewer(viewer));
+    render.refresh();
+    CHECK(render_ready() == 1);
 
     render.set_source(nullptr);
     helix::ui::gcode_viewer_clear(viewer);
