@@ -15,6 +15,7 @@
 #include "panel_widget_registry.h"
 #include "print_history_manager.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_processor.h"
@@ -48,7 +49,7 @@ class PrintStatusIdleThumbFixture : public LVGLTestFixture {
         // touch those subjects before constructing a widget therefore need this
         // explicitly, the same reason ensure_formatter_for_test() calls it.
         // Idempotent (guarded by the *_initialized_ flags inside).
-        PrintStatusWidget::init_static_subjects();
+        helix::print_status_model_init_subjects();
     }
 
     /// Create minimal mock widget tree matching the XML names
