@@ -401,31 +401,6 @@ std::string find_tool_path(const std::string& name) {
     return "";
 }
 
-/// The PATH a child gets when the app runs with none.
-constexpr const char* kChildDefaultPath =
-    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-
-/// The first executable `name` in the colon-separated @p path, or empty when
-/// none is there. An empty entry is skipped: it would name the working directory.
-std::string find_on_path(const std::string& name, const char* path) {
-    std::string_view dirs = path != nullptr ? path : "";
-    while (!dirs.empty()) {
-        const auto colon = dirs.find(':');
-        const std::string_view dir = dirs.substr(0, colon);
-        if (!dir.empty()) {
-            const std::string candidate = std::string(dir) + "/" + name;
-            if (access(candidate.c_str(), X_OK) == 0) {
-                return candidate;
-            }
-        }
-        if (colon == std::string_view::npos) {
-            break;
-        }
-        dirs.remove_prefix(colon + 1);
-    }
-    return {};
-}
-
 /**
  * @brief Resolve a system tool to an absolute path, falling back to bare name.
  *
@@ -479,13 +454,9 @@ int UpdateChecker::safe_exec(const std::vector<std::string>& args, const ChildEn
     // allocate or call setenv(). Tools like tar and gunzip spawn subprocesses
     // (gzip, sh) that need PATH, and systemd services may clear it entirely.
     ChildEnvironment env = base_env;
-    if (const char* path = env.get("PATH"); path == nullptr || path[0] == '\0') {
-        env.set("PATH", kChildDefaultPath);
-    }
-    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox),
-    // never against the working directory.
-    const std::string program =
-        args[0].find('/') == std::string::npos ? find_on_path(args[0], env.get("PATH")) : args[0];
+    env.ensure_path();
+    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox).
+    const std::string program = env.find_program(args[0]);
     if (program.empty()) {
         spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
         return 127;

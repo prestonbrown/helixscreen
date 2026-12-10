@@ -6,6 +6,7 @@
 #include <chrono>
 #include <csignal>
 #include <fcntl.h>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -414,4 +415,30 @@ TEST_CASE("spawn_child: new_session starts the child in a session of its own", "
         INFO("new_session " << new_session);
         CHECK((session == pid) == new_session);
     }
+}
+
+TEST_CASE("ChildEnvironment finds a program only on the child's own PATH", "[child_process]") {
+    namespace fs = std::filesystem;
+    const fs::path dir =
+        fs::temp_directory_path() / ("helix-find-program-" + std::to_string(getpid()));
+    fs::create_directories(dir / "bin");
+    const fs::path tool = dir / "bin" / "helix-find-program-tool";
+    { std::ofstream(tool) << "#!/bin/sh\n"; }
+    fs::permissions(tool, fs::perms::owner_all);
+    const fs::path cwd = fs::current_path();
+    REQUIRE(::chdir((dir / "bin").c_str()) == 0);
+
+    helix::ChildEnvironment env;
+    // No PATH: the default one, never the working directory.
+    env.ensure_path();
+    CHECK(std::string(env.get("PATH")) == helix::kDefaultChildPath);
+    CHECK(env.find_program("helix-find-program-tool").empty());
+    env.set("PATH", "/nonexistent:" + (dir / "bin").string());
+    CHECK(env.find_program("helix-find-program-tool") == tool.string());
+    // A set PATH is left alone.
+    env.ensure_path();
+    CHECK(std::string(env.get("PATH")) == "/nonexistent:" + (dir / "bin").string());
+
+    REQUIRE(::chdir(cwd.c_str()) == 0);
+    fs::remove_all(dir);
 }

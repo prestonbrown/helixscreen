@@ -34,6 +34,10 @@ struct ChildOptions {
     bool new_session = false;
 };
 
+/// The PATH a child gets when the app runs with none.
+inline constexpr const char* kDefaultChildPath =
+    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
 /**
  * @brief The app's environment with some variables set or removed, for a child
  *
@@ -57,6 +61,15 @@ class ChildEnvironment {
     void unset(std::string_view name);
     /// The child's value of @p name, or nullptr when it has none.
     [[nodiscard]] const char* get(std::string_view name) const;
+
+    /// Give the child kDefaultChildPath when its PATH is unset or empty: systemd
+    /// services can start with none, and the tools a child runs (tar starting
+    /// gzip, say) look their own helpers up on it.
+    void ensure_path();
+    /// @p name looked up on the child's PATH, or empty when no directory on it
+    /// holds an executable of that name; never the working directory, which
+    /// execvp reads into an empty PATH entry. A name with a '/' comes back as it is.
+    [[nodiscard]] std::string find_program(std::string_view name) const;
 
     /// The envp to hand spawn_child(); valid until the next set() or unset().
     [[nodiscard]] char* const* envp();

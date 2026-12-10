@@ -75,6 +75,37 @@ const char* ChildEnvironment::get(std::string_view name) const {
     return nullptr;
 }
 
+void ChildEnvironment::ensure_path() {
+    if (const char* path = get("PATH"); path == nullptr || path[0] == '\0') {
+        set("PATH", kDefaultChildPath);
+    }
+}
+
+std::string ChildEnvironment::find_program(std::string_view name) const {
+    if (name.find('/') != std::string_view::npos) {
+        return std::string(name);
+    }
+    const char* path = get("PATH");
+    std::string_view dirs = path != nullptr ? path : "";
+    while (!dirs.empty()) {
+        const auto colon = dirs.find(':');
+        const std::string_view dir = dirs.substr(0, colon);
+        if (!dir.empty()) {
+            std::string candidate;
+            candidate.reserve(dir.size() + 1 + name.size());
+            candidate.append(dir).append("/").append(name);
+            if (access(candidate.c_str(), X_OK) == 0) {
+                return candidate;
+            }
+        }
+        if (colon == std::string_view::npos) {
+            break;
+        }
+        dirs.remove_prefix(colon + 1);
+    }
+    return {};
+}
+
 char* const* ChildEnvironment::envp() {
     envp_.clear();
     for (auto& var : vars_) {
