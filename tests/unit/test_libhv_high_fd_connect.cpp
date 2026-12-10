@@ -4,6 +4,7 @@
 // socket numbered past FD_SETSIZE. Every sync HTTP request connects through
 // ConnectTimeout(), which must wait on such a socket without writing outside its stack.
 
+// TEST_MIRROR_OK: the code under test is libhv as patched by patches/, linked into the app
 #include "hv/hsocket.h"
 
 #include <arpa/inet.h>
