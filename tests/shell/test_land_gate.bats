@@ -138,7 +138,7 @@ row() { # <status> <step>: the table row for step has that status
     run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "unit-sweep" "$CALLS")" -eq 1 ]
-    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
     : >"$CALLS"
     CI_SHARDS=12 run "$GATE"
     grep -qx "make unit-sweep NPROCS=12 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
@@ -147,10 +147,10 @@ row() { # <status> <step>: the table row for step has that status
 @test "a CI-layout shard gets CI's step budget, not the sweep's 300s, and CI_SHARD_TIMEOUT changes it" {
     [ "$(sed -n '/name: Run unit tests/,/run:/s/.*timeout-minutes: *//p' "$REPO_ROOT/.github/workflows/build.yml")" = 10 ]
     TEST_HOST=1 run "$GATE"
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     : >"$CALLS"
     CI_SHARD_TIMEOUT=900 run "$GATE"
-    grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=900 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "make unit-sweep NPROCS=16 SHARD_TIMEOUT=900 SHARD_CRASH_FAILS=1" "$CALLS"
     refute_grep "make unit-sweep SHARD_TIMEOUT" "$CALLS"
 }
 
@@ -181,7 +181,7 @@ row() { # <status> <step>: the table row for step has that status
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "^host-run " "$CALLS")" -eq 1 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "^make test-slow" "$CALLS"
     refute_grep "^host-run exec" "$CALLS"
     row PASS ci-shards
@@ -424,7 +424,7 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(grep -c "^host-run gate-unit" "$CALLS")" -eq 1 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "make unit-sweep" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
@@ -462,7 +462,7 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     chmod +x "$BATS_TEST_TMPDIR/mkfrag/scripts/land-gate.sh"
     run run_fragment '^CI_SHARDS [?]=' land-gate land-gate
     [ "$status" -eq 0 ]
-    contains "stub gate CI_SHARDS=8 TEST_HOST=" "$output"
+    contains "stub gate CI_SHARDS=16 TEST_HOST=" "$output"
     run run_fragment '^CI_SHARDS [?]=' land-gate land-gate CI_SHARDS=12 TEST_HOST=1
     contains "stub gate CI_SHARDS=12 TEST_HOST=1" "$output"
 }
@@ -480,7 +480,7 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     contains "HELIX_HEADLESS=1 SDL_VIDEODRIVER=dummy" "$output"
 }
 
-# A fake helix-tests for the CI-parity case, in python: it lists twelve cases,
+# A fake helix-tests for the CI-parity case, in python: it lists 32 cases,
 # three of them named in the real weights file, each in a file of its own (so
 # the plan names every case on its own line), and logs the spec it was asked to
 # list to $FAKE_LOG. Listed with an --input-file it lists the names the file
@@ -489,7 +489,7 @@ parity_fake() { # <path>
     local names="$BATS_TEST_TMPDIR/fake-names"
     awk -F'\t' 'NR > 3 && $2 !~ /[&<>"\\]/ { print $2; if (++n == 3) exit }' \
         "$REPO_ROOT/tests/shard_weights.tsv" >"$names"
-    for i in $(seq 1 9); do echo "cheap case $i" >>"$names"; done
+    for i in $(seq 1 29); do echo "cheap case $i" >>"$names"; done
     export FAKE_NAMES="$names"
     cat >"$1" <<'PY'
 #!/usr/bin/env python3
@@ -536,7 +536,9 @@ ci_unit_step() { # <leg>
     ln -s "$REPO_ROOT/scripts" "$ci/scripts"
     cp "$REPO_ROOT/tests/shard_weights.tsv" "$ci/tests/"
     FAKE_LOG="$BATS_TEST_TMPDIR/ci-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/ci-runs"
-    for leg in 0 1; do
+    legs=$(sed -n 's/^ *leg: \[\(.*\)\]$/\1/p' "$REPO_ROOT/.github/workflows/build.yml" | tr -d ,)
+    [ -n "$legs" ]
+    for leg in $legs; do
         ci_unit_step "$leg" >"$BATS_TEST_TMPDIR/ci-step-$leg.sh"
         run bash -e -c "cd '$ci' && . '$BATS_TEST_TMPDIR/ci-step-$leg.sh'"
         [ "$status" -eq 0 ] || fail "CI leg $leg: $output"
@@ -546,6 +548,8 @@ ci_unit_step() { # <leg>
     unset MAKE
     shards=$(scratch_make -s --eval 'parity-ci-shards: ; @echo $(CI_SHARDS)' parity-ci-shards)
     [ -n "$shards" ]
+    # land-gate.sh run by hand takes the same count.
+    grep -qxF "CI_SHARDS=\${CI_SHARDS:-$shards}" "$REPO_ROOT/scripts/land-gate.sh"
     mkdir -p "$BATS_TEST_TMPDIR/gate-runs"
     FAKE_LOG="$BATS_TEST_TMPDIR/gate-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/gate-runs"
     run scratch_make -o test-build unit-sweep TEST_BIN="$fake" NPROCS="$shards" \
@@ -1061,7 +1065,7 @@ teardown() {
     mock_command_script uname 'echo Darwin'
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=16 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
 }
 
 @test "bats starts beside the app build; only the half that drives the binary waits for it" {

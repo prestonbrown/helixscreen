@@ -27,7 +27,7 @@ Four lanes start together. `unit` runs on zeus, the other three on thelio.
 
 | Lane | Host | Steps, in order |
 |---|---|---|
-| unit | zeus (`helix-tsan` container) | sync, test-binary build, `ci-shards` (8 shards, CI's layout), `slow` (16 shards) |
+| unit | zeus (`helix-tsan` container) | sync, test-binary build, `ci-shards` (16 shards, CI's layout), `slow` (16 shards) |
 | app | thelio | `app-build`, then `ui`, `plugin`, `no-mocks`, `quality` one after another |
 | bats | thelio | waits for the `app-build` row, then `bats` |
 | fresh | thelio | `python`, four artefact checks, `esp32` |

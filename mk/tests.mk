@@ -611,7 +611,7 @@ unit-sweep: test-build
 # land-gate writes the slow row.
 GATE_UNIT_DIR = $(BUILD_DIR)/gate-unit
 GATE_UNIT_SLOW_MARK := === land-gate slow tier ===
-GATE_CI_NPROCS ?= 8
+GATE_CI_NPROCS ?= $(CI_SHARDS)
 GATE_CI_SHARD_TIMEOUT ?= 600
 GATE_CI_SELECT ?=
 GATE_SLOW_SELECT ?=
@@ -651,14 +651,14 @@ full-test-run:
 
 # land-gate: the pre-landing gate - what CI will judge the branch on, run before
 # it reaches main. The C++ suite once, in CI's shard layout only (CI_SHARDS,
-# build.yml's 8 shards across its two test legs: which tests share a process
+# build.yml's 16 shards across its four test legs: which tests share a process
 # decides what a use-after-free corrupts), bats, CI's tests/ui slice
 # and the moonraker plugin tests, and the generated-artefact freshness checks.
 # The C++ lane goes to the test host as full-test-run's does (TEST_HOST); the
 # rest run here in parallel. Prints a PASS/FAIL table; scripts/land-gate.sh.
 # STAGES=ui,bats reruns only those steps on the commit the last run judged and
 # merges their verdicts into its table.
-CI_SHARDS ?= 8
+CI_SHARDS ?= 16
 
 land-gate:
 	$(Q)TEST_HOST="$(TEST_HOST)" CI_SHARDS="$(CI_SHARDS)" MAKE="$(MAKE)" scripts/land-gate.sh $(if $(STAGES),--rerun "$(STAGES)")
@@ -1813,7 +1813,7 @@ help-test:
 	echo "  $${G}test$${X}                 - Build tests (does not run)"; \
 	echo "  $${G}unit-sweep$${X}           - C++ unit tests, sharded in PARALLEL"; \
 	echo "  $${G}full-test-run$${X}        - unit-sweep + bats shell suite (the completion gate)"; \
-	echo "  $${G}land-gate$${X}            - C++ in CI's 8-shard layout + bats + tests/ui + freshness (before landing)"; \
+	echo "  $${G}land-gate$${X}            - C++ in CI's 16-shard layout + bats + tests/ui + freshness (before landing)"; \
 	echo "  $${G}test-run$${X}             - Signpost only: refuses, names the target that fits"; \
 	echo "  $${G}test-serial$${X}          - Run tests sequentially (for debugging)"; \
 	echo "  $${G}test-smoke$${X}           - Quick smoke test (~30s) for rapid iteration"; \

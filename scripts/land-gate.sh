@@ -11,8 +11,8 @@
 #                     flags stamp's text when it changed, and the ccache counters'
 #                     delta (machine-wide, so other builds count too). Its first
 #                     line is printed with the step's verdict
-#   ci-shards         make unit-sweep as CI_SHARDS shards (default 8: build.yml's
-#                     layout, split across its two test legs), the gate's one
+#   ci-shards         make unit-sweep as CI_SHARDS shards (default 16: build.yml's
+#                     layout, split across its four test legs), the gate's one
 #                     C++ run. Which tests share a process decides what a
 #                     use-after-free corrupts, so the layout is CI's. The
 #                     local sweep's 96 shards are a grouping CI never runs,
@@ -158,7 +158,7 @@ HELIX_CLAIM=${HELIX_CLAIM:-$(dirname "$SELF")/helix-claim}
 NO_MOCKS_CHECK=${NO_MOCKS_CHECK:-$(dirname "$SELF")/check_no_mocks.py}
 GATE_SELECT=${GATE_SELECT:-$(dirname "$SELF")/gate_select.py}
 LAND_GATE_BASE_REF=${LAND_GATE_BASE_REF:-origin/main}
-CI_SHARDS=${CI_SHARDS:-8}
+CI_SHARDS=${CI_SHARDS:-16}
 CI_SHARD_TIMEOUT=${CI_SHARD_TIMEOUT:-600}
 LAND_GATE_LOGDIR=${LAND_GATE_LOGDIR:-build/land-gate}
 LAND_GATE_STEP_TIMEOUT=${LAND_GATE_STEP_TIMEOUT:-3600}
