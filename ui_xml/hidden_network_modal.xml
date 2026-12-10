@@ -21,13 +21,8 @@
     <px name="hidden_connecting_height_xxlarge" value="320"/>
   </consts>
   <subjects>
-    <subject name="hidden_ssid" type="string" value=""/>
     <subject name="hidden_security" type="int" value="1"/>
     <!-- 0=None, 1=WPA/WPA2, 2=WPA3 -->
-    <subject name="hidden_password" type="string" value=""/>
-    <subject name="hidden_error" type="string" value=""/>
-    <subject name="hidden_show_password" type="int" value="0"/>
-    <!-- 0=hide input, 1=show for None -->
   </subjects>
   <!-- The frame's body scrolls inside #dialog_content_max, so the form (three
        labelled 48px inputs + error line, ~272px at MICRO) never pushes the
