@@ -82,6 +82,10 @@ extern "C" float helix_render_scale_for_density(int native_w, float ddpi) {
     return kCandidates[sizeof(kCandidates) / sizeof(kCandidates[0]) - 1];
 }
 
+float helix::android_layout_scale(int native_w, int native_h, float ddpi) {
+    return helix_render_scale_for_density(native_w > native_h ? native_w : native_h, ddpi);
+}
+
 int32_t helix::render_native_to_logical(int32_t native, int32_t native_len, int32_t logical_len) {
     return static_cast<int32_t>(floor_div((2 * static_cast<int64_t>(native) + 1) * logical_len,
                                           2 * static_cast<int64_t>(native_len)));

@@ -39,6 +39,13 @@ TEST_CASE("Android layout scale picks the scale for each panel class", "[render_
     }
 }
 
+TEST_CASE("Android layout scale does not change when the device turns", "[render_scale]") {
+    // A 4K surface at 320 dpi reads 3 on its long side; judged on the short side,
+    // turned upright, it would read 2.
+    CHECK(helix::android_layout_scale(3840, 2160, 320.0f) == 3.0f);
+    CHECK(helix::android_layout_scale(2160, 3840, 320.0f) == 3.0f);
+}
+
 TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {
     CHECK(helix_render_logical_size(1920, 1.5f) == 1280);
     CHECK(helix_render_logical_size(1200, 1.5f) == 800);

@@ -35,6 +35,16 @@ extern "C" {
 /// A width that no candidate brings under 1920 gets the largest candidate.
 float helix_render_scale_for_density(int native_w, float ddpi);
 
+#ifdef __cplusplus
+}
+namespace helix {
+/// Android's layout scale for a native surface `native_w` x `native_h`: judged on
+/// the long side, so turning the device does not change how large the UI reads.
+float android_layout_scale(int native_w, int native_h, float ddpi);
+} // namespace helix
+extern "C" {
+#endif
+
 /// One axis of the logical canvas: `native / scale`, rounded to the nearest pixel.
 int helix_render_logical_size(int native, float scale);
 
