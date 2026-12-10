@@ -20,6 +20,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+import shard_plan  # noqa: E402
 from shard_plan import Unit, assign, build_units, check_coverage, file_line, groups, main, name_line  # noqa: E402
 
 
@@ -200,10 +201,12 @@ FAKE_BIN = textwrap.dedent(
     """\
     #!/usr/bin/env python3
     # Six cases, two files. Lists a -# --input-file by its name and tag lines.
-    import os, re, sys
+    import os, re, sys, time
     CASES = [("a1", "test_a"), ("a2", "test_a"), ("a3", "test_a"),
              ("b1", "test_b"), ("b2", "test_b"), ("b3", "test_b")]
     args = sys.argv[1:]
+    if os.environ.get("HANG_ON") in ("all", "-#" if "-#" in args else "x"):
+        time.sleep(30)
     sel = CASES
     if "--input-file" in args:
         sel = []
@@ -249,6 +252,14 @@ def test_plan_refuses_shards_that_do_not_list_every_case(tmp_path, monkeypatch, 
     assert main(_fake(tmp_path)) == 1
     assert "1 case(s) in no shard, e.g. 'a2'" in capsys.readouterr().err
     assert not (tmp_path / "plan" / "summary").exists()
+
+
+@pytest.mark.parametrize("where", ["all", "-#"])
+def test_a_listing_that_hangs_fails_the_plan_in_time(tmp_path, monkeypatch, capsys, where):
+    monkeypatch.setattr(shard_plan, "LIST_TIMEOUT", 0.5)
+    monkeypatch.setenv("HANG_ON", where)
+    assert main(_fake(tmp_path)) == 1
+    assert "no answer in 0.5s" in capsys.readouterr().err
 
 
 def test_plan_refuses_a_weights_file_without_a_default(tmp_path):

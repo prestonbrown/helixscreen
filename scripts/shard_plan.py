@@ -54,6 +54,9 @@ from catch2_shard_tests import spec_line  # noqa: E402
 
 DEFAULT_KEY = "# default"
 SPLIT_SHARE = 8  # a file over 1/SPLIT_SHARE of a shard's share is split
+# A listing takes seconds; one that outlives this is a binary hung at startup,
+# which the sweep would otherwise wait on past every shard timeout.
+LIST_TIMEOUT = 180
 TAG_UNSAFE = set('[]\\,"*~ ')
 
 
@@ -251,7 +254,11 @@ def listing(xml_text: str) -> list[tuple[str, str]]:
 
 
 def list_cases(binary: str, args: list[str]) -> list[tuple[str, str]]:
-    r = subprocess.run([binary, *args, "--list-tests", "--reporter", "xml"], capture_output=True, text=True)
+    cmd = [binary, *args, "--list-tests", "--reporter", "xml"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=LIST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{' '.join(cmd)}: no answer in {LIST_TIMEOUT}s: the binary hangs before it runs a case") from None
     if r.returncode not in (0, 2):  # 2: the spec matched no case
         raise RuntimeError(f"{binary} {' '.join(args)} --list-tests: exit {r.returncode}: {r.stderr.strip()[:200]}")
     return listing(r.stdout) if r.stdout.strip() else []
