@@ -12,6 +12,7 @@
 #include "helix_thread.h"
 #include "lv_draw_buf_guard.h"
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h" // not in the lvgl.h umbrella
+#include "lvgl/src/misc/lv_area_private.h"               // lv_area_intersect
 #include "memory_monitor.h"
 #include "memory_utils.h"
 #include "render_theme.h"
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <new>
@@ -1376,6 +1378,39 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
     }
 }
 
+lv_area_t GCodeLayerRenderer::model_frame_area() const {
+    const int32_t src_w = cache_buf_ ? cached_width_ : ghost_cached_width_;
+    const int32_t src_h = cache_buf_ ? cached_height_ : ghost_cached_height_;
+    const lv_area_t whole = {0, 0, std::max<int32_t>(0, src_w - 1),
+                             std::max<int32_t>(0, src_h - 1)};
+    if (!bounds_valid_ || src_w <= 0 || src_h <= 0) {
+        return whole;
+    }
+    if (model_area_valid_ && model_area_version_ == frame_version_) {
+        return model_area_;
+    }
+    // The corners of the box auto_fit() framed, through the projection the
+    // cache was drawn with.
+    const AABB box{glm::vec3(bounds_min_x_, bounds_min_y_, bounds_min_z_),
+                   glm::vec3(bounds_max_x_, bounds_max_y_, bounds_max_z_)};
+    const TransformParams transform = capture_transform_params();
+    lv_area_t area = {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
+    for (const glm::vec3& corner : box.corners()) {
+        const glm::ivec2 p = world_to_screen_raw(transform, corner.x, corner.y, corner.z);
+        area.x1 = std::min(area.x1, p.x);
+        area.y1 = std::min(area.y1, p.y);
+        area.x2 = std::max(area.x2, p.x);
+        area.y2 = std::max(area.y2, p.y);
+    }
+    if (!lv_area_intersect(&area, &area, &whole)) {
+        area = whole;
+    }
+    model_area_ = area;
+    model_area_version_ = frame_version_;
+    model_area_valid_ = true;
+    return area;
+}
+
 bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest) const {
     const bool solid_ready = cache_buf_ && cached_up_to_layer_ >= 0;
     const bool ghost_ready = ghost_buf_ && ghost_mode_enabled_.load(std::memory_order_relaxed) &&
@@ -1386,21 +1421,32 @@ bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& d
     }
     const int32_t dest_w = lv_area_get_width(&dest);
     const int32_t dest_h = lv_area_get_height(&dest);
+    const lv_area_t crop = model_frame_area();
+    const int32_t crop_w = lv_area_get_width(&crop);
+    const int32_t crop_h = lv_area_get_height(&crop);
     const int32_t src_w = solid_ready ? cached_width_ : ghost_cached_width_;
     const int32_t src_h = solid_ready ? cached_height_ : ghost_cached_height_;
-    if (dest_w <= 0 || dest_h <= 0 || src_w <= 0 || src_h <= 0) {
+    if (dest_w <= 0 || dest_h <= 0 || crop_w <= 0 || crop_h <= 0) {
         return false;
     }
 
-    // Contain fit: the whole frame shows, centered, at one scale on both axes.
+    // Contain fit of the crop: the whole model shows, centered, at one scale on
+    // both axes. The image is placed so the crop's corner lands on that spot,
+    // and the dest clips the frame around it.
     const int32_t scale = std::max<int32_t>(
-        1, std::min(dest_w * LV_SCALE_NONE / src_w, dest_h * LV_SCALE_NONE / src_h));
-    const int32_t shown_w = src_w * scale / LV_SCALE_NONE;
-    const int32_t shown_h = src_h * scale / LV_SCALE_NONE;
-    const int32_t x = dest.x1 + (dest_w - shown_w) / 2;
-    const int32_t y = dest.y1 + (dest_h - shown_h) / 2;
+        1, std::min(dest_w * LV_SCALE_NONE / crop_w, dest_h * LV_SCALE_NONE / crop_h));
+    const int32_t shown_w = crop_w * scale / LV_SCALE_NONE;
+    const int32_t shown_h = crop_h * scale / LV_SCALE_NONE;
+    const int32_t x = dest.x1 + (dest_w - shown_w) / 2 - crop.x1 * scale / LV_SCALE_NONE;
+    const int32_t y = dest.y1 + (dest_h - shown_h) / 2 - crop.y1 * scale / LV_SCALE_NONE;
     const lv_area_t coords = {x, y, x + src_w - 1, y + src_h - 1};
 
+    lv_area_t clip;
+    if (!lv_area_intersect(&clip, &layer->_clip_area, &dest)) {
+        return true;
+    }
+    const lv_area_t saved_clip = layer->_clip_area;
+    layer->_clip_area = clip;
     auto blit = [&](const lv_draw_buf_t* buf, lv_opa_t opa) {
         lv_draw_image_dsc_t dsc;
         lv_draw_image_dsc_init(&dsc);
@@ -1418,6 +1464,7 @@ bool GCodeLayerRenderer::draw_frame_scaled(lv_layer_t* layer, const lv_area_t& d
     if (solid_ready) {
         blit(cache_buf_, LV_OPA_COVER);
     }
+    layer->_clip_area = saved_clip;
     return true;
 }
 

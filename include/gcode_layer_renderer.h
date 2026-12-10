@@ -183,15 +183,23 @@ class GCodeLayerRenderer {
     bool advance_cache();
 
     /**
-     * @brief Draw the ghost and the solid cache scaled into @p dest (contain fit).
+     * @brief Draw the ghost and the solid cache, cropped to the whole model and
+     *        contain-fit into @p dest, which also clips the draw.
      *
-     * Reads the buffers as they are at the call; it never resizes, allocates or
-     * advances them, so the caller's frame and the owner's canvas size are left
-     * alone. The ghost is skipped when its size differs from the solid cache's.
+     * The crop is model_frame_area(): every layer, not just the printed ones,
+     * so it holds still as the print grows. Reads the buffers as they are at
+     * the call; it never resizes, allocates or advances them, so the caller's
+     * frame and the owner's canvas size are left alone. The ghost is skipped
+     * when its size differs from the solid cache's.
      *
      * @return false when there is nothing drawable yet.
      */
     bool draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest) const;
+
+    /// The whole model's projected box in cache pixels, clipped to the cache;
+    /// the whole cache when no fit has run. Follows the framing the cache was
+    /// drawn with, recomputed only when frame_version() moves.
+    lv_area_t model_frame_area() const;
 
     /// Counts changes to the cache and ghost pixels: equal values mean the
     /// buffers hold the same picture.
@@ -780,6 +788,10 @@ class GCodeLayerRenderer {
     lv_draw_buf_t* cache_buf_ = nullptr;
     /// Bumped by note_pixels_changed(); read through frame_version().
     uint32_t frame_version_ = 0;
+    /// model_frame_area() for model_area_version_; recomputed when the frame moves.
+    mutable lv_area_t model_area_{};
+    mutable uint32_t model_area_version_ = 0;
+    mutable bool model_area_valid_ = false;
     /// Record that cache or ghost pixels changed.
     void note_pixels_changed() {
         ++frame_version_;

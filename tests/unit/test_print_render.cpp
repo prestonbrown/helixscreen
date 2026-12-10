@@ -29,7 +29,10 @@
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -90,6 +93,8 @@ bool advance_until_settled(GCodeLayerRenderer& r) {
 struct CanvasDraw {
     bool drew = false;    ///< what the draw call returned
     bool painted = false; ///< any pixel of the canvas is no longer transparent
+    /// The box around every painted pixel; meaningful only when painted.
+    int min_x = INT32_MAX, min_y = INT32_MAX, max_x = -1, max_y = -1;
 };
 
 /// Run @p draw into a transparent @p w x @p h canvas layer.
@@ -106,11 +111,14 @@ template <typename Draw> CanvasDraw draw_on_canvas(int w, int h, Draw&& draw) {
     out.drew = draw(&layer, dest);
     lv_canvas_finish_layer(canvas, &layer);
     const auto* px = static_cast<const uint8_t*>(buf->data);
-    for (int y = 0; y < h && !out.painted; ++y) {
+    for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             if (px[static_cast<size_t>(y) * buf->header.stride + static_cast<size_t>(x) * 4 + 3]) {
                 out.painted = true;
-                break;
+                out.min_x = std::min(out.min_x, x);
+                out.min_y = std::min(out.min_y, y);
+                out.max_x = std::max(out.max_x, x);
+                out.max_y = std::max(out.max_y, y);
             }
         }
     }
@@ -207,6 +215,43 @@ TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 2D frame leaves the owne
     // The overlay's next advance keeps its own size.
     renderer.advance_cache();
     CHECK(renderer.memory_report().bytes_for("solid_cache") == 200u * 100u * 4u);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 2D frame zooms to the whole model",
+                 "[print_render][gcode_layer_renderer]") {
+    GCodeLayerRenderer renderer;
+    auto tower = make_tower();
+    renderer.set_gcode(tower.get());
+    renderer.set_ghost_mode(false);
+    // A wide frame around a narrow tower: the model is a sub-rectangle of the cache.
+    renderer.set_canvas_size(200, 100);
+    renderer.set_current_layer(3);
+    REQUIRE(advance_until_settled(renderer));
+    const lv_area_t at_3 = renderer.model_frame_area();
+    CHECK(lv_area_get_width(&at_3) < 200);
+
+    // The crop is the whole model's, so it holds still as the print grows.
+    renderer.set_current_layer(7);
+    REQUIRE(advance_until_settled(renderer));
+    const lv_area_t at_7 = renderer.model_frame_area();
+    CHECK(at_7.x1 == at_3.x1);
+    CHECK(at_7.y1 == at_3.y1);
+    CHECK(at_7.x2 == at_3.x2);
+    CHECK(at_7.y2 == at_3.y2);
+
+    // Every layer printed, the tower's box is drawn edge to edge: the model
+    // spans the dest on its tighter axis and sits centered on the other.
+    renderer.set_current_layer(kTowerLayers - 1);
+    REQUIRE(advance_until_settled(renderer));
+    const CanvasDraw full = draw_on_canvas(100, 100, [&](lv_layer_t* layer, const lv_area_t& a) {
+        return renderer.draw_frame_scaled(layer, a);
+    });
+    REQUIRE(full.painted);
+    const bool spans_w = full.min_x <= 2 && full.max_x >= 97;
+    const bool spans_h = full.min_y <= 2 && full.max_y >= 97;
+    CHECK((spans_w || spans_h));
+    CHECK(std::abs((full.min_x + full.max_x) - 99) <= 3);
+    CHECK(std::abs((full.min_y + full.max_y) - 99) <= 3);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a 2D frame with nothing built draws nothing",
