@@ -119,11 +119,10 @@ jobs:
 
     # The whole-tree sweep: qc_doc_anchors checks only the docs a change touches
     # or whose cited files it touches, so this catches a break the diff did not
-    # point at. Same devel/** tolerance as the quality checks above.
+    # point at. It runs even when the quality checks above fail.
     - name: Check doc citation anchors (whole tree)
       if: always()
       timeout-minutes: 5
-      continue-on-error: ${{ startsWith(github.ref, 'refs/heads/devel/') || startsWith(github.base_ref, 'devel/') }}
       run: python3 scripts/doc_anchors.py --check --strict
 
     # outcome vs conclusion is the whole trick: both are 'failure' on a hard

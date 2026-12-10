@@ -1304,3 +1304,51 @@ def test_an_edited_file_is_rescanned_not_served_from_the_cache(tmp_path, monkeyp
     assert check([doc]) == []
     src.write_text("int two() { return 1; }\nint pad;\n")
     assert len(check([doc])) == 1
+
+
+def test_a_touched_submodule_path_selects_docs_citing_files_inside_it(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `lib/sub/src/x.cpp#f`.\n")
+    assert docs_citing(["lib/sub"], [cites]) == [cites]
+    assert docs_citing(["lib/subtle"], [cites]) == []
+
+
+def test_docs_citing_follows_a_path_relative_to_the_docs_parent_directory(tmp_path):
+    inner = tmp_path / "docs" / "x"
+    inner.mkdir(parents=True)
+    cites = _doc(inner, "a.md", "See `widget.cpp#open`.\n")
+    assert docs_citing([str(tmp_path / "docs" / "widget.cpp")], [cites]) == [cites]
+
+
+def test_all_doc_targets_is_every_tracked_doc_but_submodules_and_plans(tmp_path, monkeypatch):
+    import subprocess
+    from doc_anchors import all_doc_targets
+    monkeypatch.chdir(tmp_path)
+    paths = ["README.md", "assets/ams/README.md", "lib/sub/README.md",
+             "docs/devel/plans/P.md", "docs/devel/printer-research/R.md",
+             "docs/devel/GUIDE.md", "src/a.cpp"]
+    for p in paths:
+        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / p).write_text("x\n")
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(["git", "add", "-A"], check=True)
+    assert all_doc_targets() == ["README.md", "assets/ams/README.md", "docs/devel/GUIDE.md"]
+
+
+@pytest.mark.parametrize("same_mtime", [False, True])
+def test_a_same_size_rewrite_is_rescanned(tmp_path, monkeypatch, same_mtime):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    src = tmp_path / "src" / "a.cpp"
+    src.write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one`.\n")
+    before = os.stat(src).st_mtime_ns
+    assert check([doc]) == []
+    # New content, new mtime, same size: only the mtime can tell. With the
+    # mtime restored and the size changed, only the size can.
+    if same_mtime:
+        src.write_text("int two() { return 1; }\nint pad;\n")
+        os.utime(src, ns=(before, before))
+    else:
+        src.write_text("int two() { return 1; }\n")
+        os.utime(src, ns=(before + 10_000_000, before + 10_000_000))
+    assert len(check([doc])) == 1

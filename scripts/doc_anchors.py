@@ -35,6 +35,7 @@
 import argparse
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 
@@ -541,6 +542,15 @@ def _defs_json(lines, region):
     return out
 
 
+def _candidate_paths(path, repo_root, relative_to):
+    """Where a citation's path may name a file, in the order `_locate` tries."""
+    candidates = [os.path.join(str(repo_root), path)]
+    if relative_to is not None:
+        candidates.append(os.path.join(str(relative_to), path))
+        candidates.append(os.path.join(os.path.dirname(str(relative_to)), path))
+    return candidates
+
+
 def _locate(path, repo_root, relative_to):
     """The on-disk file a citation's path names, or None.
 
@@ -554,11 +564,7 @@ def _locate(path, repo_root, relative_to):
     would make resolution depend on an accident of that path for no
     reader-visible benefit.
     """
-    candidates = [os.path.join(str(repo_root), path)]
-    if relative_to is not None:
-        candidates.append(os.path.join(str(relative_to), path))
-        candidates.append(os.path.join(os.path.dirname(str(relative_to)), path))
-    for cand in candidates:
+    for cand in _candidate_paths(path, repo_root, relative_to):
         if os.path.isfile(cand):
             return cand
     return None
@@ -891,13 +897,19 @@ def _pin_line(line, repo_root, doc_dir, dest_dir):
 
 def _cites_any(doc, text, touched):
     """True when citation `text` in `doc` carries a `#scope` into a path in
-    `touched` (normalized), under any base `_locate` would try."""
+    `touched` (normalized), under any base `_locate` would try. A touched
+    path also covers everything beneath it, so a submodule's gitlink path
+    selects the docs citing files inside the submodule."""
     if "#" not in text:
         return False
     path = text.split("#", 1)[0]
-    doc_dir = os.path.dirname(str(doc))
-    return any(os.path.normpath(os.path.join(b, path)) in touched
-               for b in ("", doc_dir, os.path.dirname(doc_dir)))
+    for cand in _candidate_paths(path, ".", os.path.dirname(str(doc))):
+        cand = os.path.normpath(cand)
+        while cand not in ("", ".", "/"):
+            if cand in touched:
+                return True
+            cand = os.path.dirname(cand)
+    return False
 
 
 def docs_citing(files, docs, repo_root="."):
@@ -920,6 +932,29 @@ def docs_citing(files, docs, repo_root="."):
                for _, _, text in iter_citations([doc])):
             hits.append(str(doc))
     return hits
+
+
+def all_doc_targets():
+    """Every tracked markdown doc a citation could live in.
+
+    A doc outside the agent-facing set `_default_doc_targets` names (the
+    README of an asset directory, say) still makes claims about the code.
+    Submodule docs and the in-flight plan and research directories, which
+    describe a tree that moves on, are left out. Outside a git checkout this
+    is the default set.
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_doc_refs as refs
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--", "*.md"],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return _default_doc_targets()
+    exempt = tuple(os.path.join("docs", "devel", d) + os.sep
+                   for d in refs.DEVEL_EXEMPT_SUBDIRS)
+    return sorted(p for p in out.decode().split("\0")
+                  if p and not p.startswith("lib" + os.sep)
+                  and not p.startswith(exempt) and not os.path.islink(p))
 
 
 def _default_doc_targets():
@@ -965,7 +1000,7 @@ def main(argv=None):
         print(f"{citation.path}:{line}")
         return 0
     if args.citing:
-        for doc in docs_citing(args.citing, _default_doc_targets()):
+        for doc in docs_citing(args.citing, all_doc_targets()):
             print(doc)
         return 0
     if args.check is not None:
@@ -974,7 +1009,7 @@ def main(argv=None):
         # unreadable doc, a bug check() itself does not yet know about - may
         # ever turn into a nonzero exit or an uncaught traceback in place of
         # a finding. The except below is the backstop for the last case.
-        paths = args.check or _default_doc_targets()
+        paths = args.check or all_doc_targets()
         try:
             findings = check(paths, only_files=args.only_files)
         except Exception as exc:

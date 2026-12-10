@@ -69,10 +69,11 @@ echo ""
 . scripts/qc/copyright.sh
 
 # Every staged path, including deletions - a removed .cpp can invalidate a doc
-# that cites it, so the doc gate has to see D as well as ACMR.
+# that cites it, so the doc gate has to see D as well as ACMR. --no-renames
+# lists a renamed file under both its old and new path.
 QC_STAGED_ALL=""
 if [ "$STAGED_ONLY" = true ]; then
-  QC_STAGED_ALL="$(git diff --cached --name-only --diff-filter=ACMRD 2>/dev/null || true)"
+  QC_STAGED_ALL="$(git diff --cached --name-only --no-renames --diff-filter=ACMRD 2>/dev/null || true)"
 fi
 
 # Resolved here rather than inside a check: the checks run as separate
@@ -251,8 +252,8 @@ QC_ALL="qc_phase1 qc_xml_tools qc_xml_attr qc_dup_names qc_xml_schema qc_xml_lin
 # commit's wall clock. It is the full sweep's: a push to main, release/* or a
 # tag, land-gate and CI run every gate over the whole tree.
 # HELIX_QC_ALL_AT_COMMIT=1 runs them at commit too.
-QC_PER_FILE="qc_phase1 qc_phase2 qc_xml_schema qc_xml_attr qc_dup_names qc_xml_rules qc_theme_artifacts qc_mem_safety qc_null_safety qc_l081 qc_net_pii qc_head_labels qc_constant_naming qc_comment_archaeology qc_lvgl_subject_api qc_spdlog_only qc_shellcheck qc_bats_inert qc_test_tmp_paths qc_design_ratchets"
-QC_WHOLE_TREE="qc_xml_tools qc_xml_linter qc_toolhead_census qc_double_binds qc_design_pixels qc_esp32_app_srcs qc_esp32_stub_coverage qc_esp32_xml_bindings qc_icon_font qc_mdi_codepoints qc_filament_ops_neutral qc_hold_ends_press qc_decl_ui qc_orphan_callbacks qc_layering qc_design_tokens qc_test_mirrors qc_growth_ratchets qc_test_tautology qc_test_widget_registry qc_xml_create_registered qc_doc_refs qc_doc_anchors qc_doc_images qc_lvgl_event_codes qc_translation_fmt qc_base_locale qc_translation_files qc_translation_packs_fresh qc_translation_coverage qc_plugin_i18n_shadow qc_cjk_fonts qc_installer_reachability qc_patch_drift qc_link_parity qc_feature_gates qc_workflow_submodules qc_ams_xml_mirror qc_code_lint qc_test_lint qc_ui_lint"
+QC_PER_FILE="qc_phase1 qc_phase2 qc_xml_schema qc_xml_attr qc_dup_names qc_xml_rules qc_theme_artifacts qc_mem_safety qc_null_safety qc_l081 qc_net_pii qc_head_labels qc_constant_naming qc_comment_archaeology qc_lvgl_subject_api qc_spdlog_only qc_shellcheck qc_bats_inert qc_test_tmp_paths qc_design_ratchets qc_doc_anchors"
+QC_WHOLE_TREE="qc_xml_tools qc_xml_linter qc_toolhead_census qc_double_binds qc_design_pixels qc_esp32_app_srcs qc_esp32_stub_coverage qc_esp32_xml_bindings qc_icon_font qc_mdi_codepoints qc_filament_ops_neutral qc_hold_ends_press qc_decl_ui qc_orphan_callbacks qc_layering qc_design_tokens qc_test_mirrors qc_growth_ratchets qc_test_tautology qc_test_widget_registry qc_xml_create_registered qc_doc_refs qc_doc_images qc_lvgl_event_codes qc_translation_fmt qc_base_locale qc_translation_files qc_translation_packs_fresh qc_translation_coverage qc_plugin_i18n_shadow qc_cjk_fonts qc_installer_reachability qc_patch_drift qc_link_parity qc_feature_gates qc_workflow_submodules qc_ams_xml_mirror qc_code_lint qc_test_lint qc_ui_lint"
 
 # Gates whose answer depends only on the files their QC_TRIGGER matches, judged
 # file by file or from those files alone. make land-gate names its change in
