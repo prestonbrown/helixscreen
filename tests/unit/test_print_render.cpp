@@ -222,6 +222,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a 2D frame with nothing built draws nothing",
     CHECK_FALSE(before.drew);
     CHECK_FALSE(before.painted);
 
+    // One warm-up step allocates the cache but draws no layer into it yet.
+    renderer.advance_cache();
+    REQUIRE(renderer.get_cached_up_to_layer() < 0);
+    const CanvasDraw warming = draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
+        return renderer.draw_frame_scaled(layer, a);
+    });
+    CHECK_FALSE(warming.drew);
+
     REQUIRE(advance_until_settled(renderer));
     const CanvasDraw after = draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
         return renderer.draw_frame_scaled(layer, a);
