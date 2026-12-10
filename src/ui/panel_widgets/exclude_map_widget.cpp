@@ -15,7 +15,6 @@
 #include "bed_dimensions.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
-#include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "observe_language.h"
 #include "panel_widget_registry.h"
@@ -24,13 +23,11 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -41,57 +38,6 @@
 using helix::ui::measure_text_px;
 
 namespace {
-
-// The verdict and texts the widget publishes, read by panel_widget_exclude_map.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_rung_subject{};
-HELIX_PSRAM_BSS helix::Subject s_placeholder_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_map_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_skip_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_name_subject{};
-HELIX_PSRAM_BSS helix::Subject s_has_current_subject{};
-HELIX_PSRAM_BSS helix::Subject s_count_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_objects_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_skipped_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_printing_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_current_name_subject{};
-HELIX_PSRAM_BSS helix::Subject s_placeholder_text_subject{};
-HELIX_PSRAM_BSS char s_count_text_buf[16];
-HELIX_PSRAM_BSS char s_objects_text_buf[32];
-HELIX_PSRAM_BSS char s_skipped_text_buf[32];
-HELIX_PSRAM_BSS char s_printing_text_buf[48];
-HELIX_PSRAM_BSS char s_current_name_buf[96];
-HELIX_PSRAM_BSS char s_placeholder_text_buf[32];
-helix::WidgetSubjects s_subjects{"ExcludeMapWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes and acts: a transient instance
-// (a fits_at probe, a rebuild's outgoing widget) must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::ExcludeMapWidget> s_tile;
-
-void exclude_map_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Wide),
-                               "exclude_map_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_placeholder_subject, 1, "exclude_map_placeholder", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_map_subject, 0, "exclude_map_show_map", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_skip_subject, 0, "exclude_map_show_skip", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_name_subject, 0, "exclude_map_show_name", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_has_current_subject, 0, "exclude_map_has_current", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_count_text_subject, s_count_text_buf, "",
-                                  "exclude_map_count_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_objects_text_subject, s_objects_text_buf, "",
-                                  "exclude_map_objects_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_skipped_text_subject, s_skipped_text_buf, "",
-                                  "exclude_map_skipped_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_printing_text_subject, s_printing_text_buf, "",
-                                  "exclude_map_printing_text", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_current_name_subject, s_current_name_buf, "",
-                                  "exclude_map_current_name", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_placeholder_text_subject, s_placeholder_text_buf, "",
-                                  "exclude_map_placeholder_text", s_subjects);
-    });
-}
 
 // The texts, composed once for the labels and the measurement alike.
 std::string count_text(const helix::ExcludeCounts& c) {
@@ -203,7 +149,23 @@ struct ExcludeMapWidget::Live {
 };
 
 ExcludeMapWidget::ExcludeMapWidget(const std::string& instance_id, PrinterState& printer_state)
-    : PanelWidget(instance_id), printer_state_(printer_state) {}
+    : PanelWidget(instance_id), printer_state_(printer_state) {
+    // The map view publishes under its own prefix (ExcludeObjectMapView::view_subjects_),
+    // and none of its suffixes is one of these.
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Wide));
+    subj_.placeholder = own.add_int("placeholder", 1);
+    subj_.show_map = own.add_int("show_map", 0);
+    subj_.show_skip = own.add_int("show_skip", 0);
+    subj_.show_name = own.add_int("show_name", 0);
+    subj_.has_current = own.add_int("has_current", 0);
+    subj_.count_text = own.add_string("count_text", 16, "");
+    subj_.objects_text = own.add_string("objects_text", 32, "");
+    subj_.skipped_text = own.add_string("skipped_text", 32, "");
+    subj_.printing_text = own.add_string("printing_text", 48, "");
+    subj_.current_name = own.add_string("current_name", 96, "");
+    subj_.placeholder_text = own.add_string("placeholder_text", 32, "");
+}
 
 ExcludeMapWidget::~ExcludeMapWidget() {
     detach();
@@ -243,7 +205,6 @@ ExcludeMapVerdict ExcludeMapWidget::decide(int width_px, int height_px, ExcludeM
 void ExcludeMapWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     const auto token = lifetime_.token();
@@ -284,8 +245,6 @@ void ExcludeMapWidget::detach() {
         map_view_.reset();
     }
     active_ = false;
-    if (ExcludeMapWidget* displaced = s_tile.release(this))
-        displaced->relayout_for_granted_size();
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 }
@@ -325,8 +284,6 @@ void ExcludeMapWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int wid
     verdict_ = decide(width_px, height_px, live.state, digits);
     decided_state_ = live.state;
     decided_digits_ = digits;
-    if (!s_tile.is_owner(this))
-        return;
 
     publish(live);
     sync_map();
@@ -358,15 +315,15 @@ std::string ExcludeMapWidget::current_display_name(const std::string& current) c
 }
 
 void ExcludeMapWidget::publish(const Live& live) {
-    helix::ui::set_int_if_changed(&s_placeholder_subject, verdict_.placeholder ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_show_map_subject, verdict_.show_map ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_show_skip_subject, verdict_.show_skip_button ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_show_name_subject, verdict_.show_name ? 1 : 0);
-    helix::ui::set_int_if_changed(&s_has_current_subject, live.current.empty() ? 0 : 1);
-    helix::ui::set_int_if_changed(&s_rung_subject, static_cast<int>(verdict_.rung));
+    helix::ui::set_int_if_changed(subj_.placeholder, verdict_.placeholder ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_map, verdict_.show_map ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_skip, verdict_.show_skip_button ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.show_name, verdict_.show_name ? 1 : 0);
+    helix::ui::set_int_if_changed(subj_.has_current, live.current.empty() ? 0 : 1);
+    helix::ui::set_int_if_changed(subj_.rung, static_cast<int>(verdict_.rung));
 
     if (verdict_.placeholder) {
-        helix::ui::copy_string_if_changed(&s_placeholder_text_subject,
+        helix::ui::copy_string_if_changed(subj_.placeholder_text,
                                           std::string(placeholder_text(live.state)).c_str());
         return;
     }
@@ -374,34 +331,34 @@ void ExcludeMapWidget::publish(const Live& live) {
     switch (verdict_.rung) {
     case SizeRung::Glance:
     case SizeRung::Column:
-        helix::ui::copy_string_if_changed(&s_count_text_subject,
+        helix::ui::copy_string_if_changed(subj_.count_text,
                                           std::string(count_text(live.counts)).c_str());
         break;
     case SizeRung::Strip:
-        helix::ui::copy_string_if_changed(&s_objects_text_subject,
+        helix::ui::copy_string_if_changed(subj_.objects_text,
                                           std::string(objects_text(live.counts.total)).c_str());
-        helix::ui::copy_string_if_changed(&s_skipped_text_subject,
+        helix::ui::copy_string_if_changed(subj_.skipped_text,
                                           std::string(skipped_text(live.counts.skipped)).c_str());
         break;
     case SizeRung::Cell:
-        helix::ui::copy_string_if_changed(&s_printing_text_subject,
+        helix::ui::copy_string_if_changed(subj_.printing_text,
                                           std::string(printing_text(live.counts)).c_str());
         break;
     case SizeRung::Wide:
     case SizeRung::Full:
     case SizeRung::Large:
-        helix::ui::copy_string_if_changed(&s_printing_text_subject,
+        helix::ui::copy_string_if_changed(subj_.printing_text,
                                           std::string(printing_text(live.counts)).c_str());
-        helix::ui::copy_string_if_changed(&s_skipped_text_subject,
+        helix::ui::copy_string_if_changed(subj_.skipped_text,
                                           std::string(skipped_text(live.counts.skipped)).c_str());
-        helix::ui::copy_string_if_changed(&s_current_name_subject,
+        helix::ui::copy_string_if_changed(subj_.current_name,
                                           current_display_name(live.current).c_str());
         break;
     }
 }
 
 void ExcludeMapWidget::sync_map() {
-    const bool wanted = s_tile.is_owner(this) && active_ && verdict_.show_map && widget_obj_;
+    const bool wanted = active_ && verdict_.show_map && widget_obj_;
     if (!wanted) {
         if (map_view_) {
             map_view_->destroy();
@@ -425,8 +382,6 @@ void ExcludeMapWidget::sync_map() {
 }
 
 void ExcludeMapWidget::on_objects_changed() {
-    if (!s_tile.is_owner(this))
-        return;
     const Live live = read_live();
     const int digits = static_cast<int>(std::to_string(live.counts.total).size());
     // The content being measured changed: a placeholder swaps for the map, and a count
@@ -458,9 +413,9 @@ void ExcludeMapWidget::skip_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[ExcludeMapWidget] skip_cb");
     // The button opens the map itself; the tile's own tap must not open it a second time.
     lv_event_stop_bubbling(e);
-    if (auto* owner = s_tile.owner()) {
-        owner->record_interaction();
-        owner->open_full_map();
+    if (auto* self = panel_widget_from_event<ExcludeMapWidget>(e)) {
+        self->record_interaction();
+        self->open_full_map();
     }
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -469,7 +424,6 @@ void register_exclude_map_widget() {
     register_widget_factory("exclude_map", [](const std::string& instance_id) {
         return std::make_unique<ExcludeMapWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("exclude_map", exclude_map_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "exclude_map_clicked_cb", ExcludeMapWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "exclude_map_skip_cb", ExcludeMapWidget::skip_cb);

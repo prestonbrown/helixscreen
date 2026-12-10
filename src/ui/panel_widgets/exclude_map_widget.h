@@ -18,7 +18,8 @@ class PrinterState;
 
 /// Home widget for the objects of a multi-object print. Measures what each rung would
 /// draw, decides the rung with decide_exclude_map_layout(), and publishes the verdict and
-/// the counts as subjects that panel_widget_exclude_map.xml binds. From the Column rung up
+/// the counts as this copy's subjects, which panel_widget_exclude_map.xml binds as
+/// `${inst}_<name>`. From the Column rung up
 /// it holds the mini mode of the exclude-object map (outlines only). The tile is
 /// read-only: a tap, or the Full rung's button, opens the full map in print status, where
 /// the confirmation and the undo window guard an exclusion.
@@ -57,6 +58,23 @@ class ExcludeMapWidget : public PanelWidget {
     PrinterState& printer_state_;
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* rung;
+        lv_subject_t* placeholder;
+        lv_subject_t* show_map;
+        lv_subject_t* show_skip;
+        lv_subject_t* show_name;
+        lv_subject_t* has_current;
+        lv_subject_t* count_text;
+        lv_subject_t* objects_text;
+        lv_subject_t* skipped_text;
+        lv_subject_t* printing_text;
+        lv_subject_t* current_name;
+        lv_subject_t* placeholder_text;
+    };
+    Subjects subj_;
 
     ExcludeMapVerdict verdict_;
     /// The state and object-count width the verdict was decided for; a change re-decides,
