@@ -774,8 +774,7 @@ class PrintSelectDetailView : public OverlayBase {
     void set_card_used_tools(std::optional<std::set<int>> used);
 
     // Widget References
-    // Note: overlay_root_ inherited from OverlayBase holds the main widget
-    lv_obj_t* parent_screen_ = nullptr;
+    // overlay_root_ and parent_screen_ are OverlayBase's.
     helix::ui::WidgetRef confirmation_dialog_widget_;
     lv_obj_t* gcode_viewer_ = nullptr;
 

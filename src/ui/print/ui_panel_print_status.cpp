@@ -1030,10 +1030,9 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     // create() replaces it. Logged once nothing below can fail.
     const bool replaces_previous_tree = delete_hook_root_ != nullptr;
 
-    // A rebuild reaches create() with the hook still on the previous root:
-    // OverlayBase::rebuild() condemns that tree only AFTER create() has pointed
-    // the panel at the successor, and safe_delete_subtree() defers the actual
-    // deletion. Left installed, that late event would fire into a panel whose
+    // create() can be reached with the hook still on a previous root whose
+    // deletion safe_delete_subtree() has deferred. Left installed, that late
+    // event would fire into a panel whose
     // uninstall paths only know delete_hook_root_ — which by then names the
     // successor — so nothing could ever take it off, and a shutdown before the
     // async tick would reach a freed `this`. Take it off first, the way

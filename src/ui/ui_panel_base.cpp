@@ -143,6 +143,10 @@ bool PanelBase::rebuild() {
     // This is also why there is no restore-the-old-widget fallback below: once
     // its styles are gone the old tree is unusable, so a failed create leaves
     // the panel empty rather than crashing later.
+    //
+    // A finger held on the old tree would otherwise release onto a widget that
+    // is gone, or drag a scroll owned by it.
+    helix::ui::reset_input_within(old_widget);
     helix::ui::safe_delete_subtree(old_widget);
 
     auto* new_widget = helix::ui::create_xml_hidden(parent, component);
