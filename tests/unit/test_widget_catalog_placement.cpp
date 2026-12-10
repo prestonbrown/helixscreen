@@ -62,7 +62,7 @@ namespace {
 // and unclickable for an unrelated reason, which would mask what these tests
 // assert. ("lock" took this role after "shutdown" grew the
 // platform_host_power_supported gate.)
-constexpr const char* kPlacedId = "printer_image"; // enabled, has a cell
+constexpr const char* kPlacedId = "z_offset";      // enabled, has a cell
 constexpr const char* kLimboId = "macros";         // enabled, no cell
 constexpr const char* kDisabledId = "speed_flow";  // not enabled
 constexpr const char* kMultiId = "favorite_macro"; // multi_instance base

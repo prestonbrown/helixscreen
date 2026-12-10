@@ -2,6 +2,10 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- This copy's subject prefix: its callouts are ${inst}_callout_*. -->
+    <prop name="inst" type="string" default="printer_image"/>
+  </api>
   <styles>
     <!-- Dimmed image when printer is not connected (state 0 or 1) -->
     <style name="image_dimmed" image_opa="128"/>
@@ -30,7 +34,7 @@
 
       <!-- Live callouts: one chip per active heater/fan/light, positioned by
            C++ (compute_callout_layout in callout_layout.h). Hidden entirely
-           in ImageOnly mode (printer_callout_mode == 0); each chip further
+           in ImageOnly mode (callout_mode == 0); each chip further
            hides on its own shown subject (0 hidden, 1 active, 2 residual:
            shown, text greyed), or when the toolhead-merged chip
            replaces the nozzle/fan pair. Leader lines draw only in the
@@ -41,90 +45,90 @@
       <lv_obj name="callout_layer"
               width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
               clickable="false" ignore_layout="true">
-        <bind_flag_if_eq subject="printer_callout_mode" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_callout_mode" flag="hidden" ref_value="0"/>
 
         <!-- Under the chips, so lines and glow draw beneath them. The plate's and
              the chamber's heat: the level, from the temperature, sets the strength.
              Docked (2) means untagged, so there is nothing to draw them on. -->
         <heat_glow name="callout_bed_glow"
-                   level_subject="callout_bed_glow_level"
-                   hidden_when="callout_bed_glow_level eq 0 or printer_callout_mode eq 0 or printer_callout_mode eq 2"/>
+                   level_subject="${inst}_callout_bed_glow_level"
+                   hidden_when="${inst}_callout_bed_glow_level eq 0 or ${inst}_callout_mode eq 0 or ${inst}_callout_mode eq 2"/>
         <heat_glow name="callout_chamber_glow"
-                   color="#danger" level_subject="callout_chamber_glow_level"
-                   hidden_when="callout_chamber_glow_level eq 0 or printer_callout_mode eq 0 or printer_callout_mode eq 2"/>
+                   color="#danger" level_subject="${inst}_callout_chamber_glow_level"
+                   hidden_when="${inst}_callout_chamber_glow_level eq 0 or ${inst}_callout_mode eq 0 or ${inst}_callout_mode eq 2"/>
         <leader_line name="callout_line_nozzle" style_line_width="1" style_line_color="#text_muted">
           <style name="styles.leader_dotted"/>
-          <bind_flag_if cond="printer_callout_mode lt 3 or callout_nozzle_shown eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_callout_mode lt 3 or ${inst}_callout_nozzle_shown eq 0" flag="hidden"/>
         </leader_line>
         <leader_line name="callout_line_bed" style_line_width="1" style_line_color="#text_muted">
           <style name="styles.leader_dotted"/>
-          <bind_flag_if cond="printer_callout_mode lt 3 or callout_bed_shown eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_callout_mode lt 3 or ${inst}_callout_bed_shown eq 0" flag="hidden"/>
         </leader_line>
         <leader_line name="callout_line_chamber" style_line_width="1" style_line_color="#text_muted">
           <style name="styles.leader_dotted"/>
-          <bind_flag_if cond="printer_callout_mode lt 3 or callout_chamber_shown eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_callout_mode lt 3 or ${inst}_callout_chamber_shown eq 0" flag="hidden"/>
         </leader_line>
         <leader_line name="callout_line_fan" style_line_width="1" style_line_color="#text_muted">
           <style name="styles.leader_dotted"/>
-          <bind_flag_if cond="printer_callout_mode lt 3 or callout_fan_shown eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_callout_mode lt 3 or ${inst}_callout_fan_shown eq 0" flag="hidden"/>
         </leader_line>
         <leader_line name="callout_line_light" style_line_width="1" style_line_color="#text_muted">
           <style name="styles.leader_dotted"/>
-          <bind_flag_if cond="printer_callout_mode lt 3 or callout_light_shown eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_callout_mode lt 3 or ${inst}_callout_light_shown eq 0" flag="hidden"/>
         </leader_line>
 
         <activity_chip name="callout_chip_nozzle"
-                       text_subject="callout_nozzle_text" shown_subject="callout_nozzle_shown"
-                       compact_subject="printer_callout_mode">
-          <bind_flag_if cond="callout_nozzle_shown eq 0 or callout_toolhead_merged eq 1" flag="hidden"/>
+                       text_subject="${inst}_callout_nozzle_text" shown_subject="${inst}_callout_nozzle_shown"
+                       compact_subject="${inst}_callout_mode">
+          <bind_flag_if cond="${inst}_callout_nozzle_shown eq 0 or ${inst}_callout_toolhead_merged eq 1" flag="hidden"/>
           <event_cb trigger="clicked" callback="printer_callout_nozzle_cb"/>
           <nozzle_icon size="xs">
-            <bind_flag_if cond="printer_callout_mode eq 1 or printer_callout_mode eq 5" flag="hidden"/>
+            <bind_flag_if cond="${inst}_callout_mode eq 1 or ${inst}_callout_mode eq 5" flag="hidden"/>
           </nozzle_icon>
         </activity_chip>
         <activity_chip name="callout_chip_bed"
-                       text_subject="callout_bed_text" shown_subject="callout_bed_shown"
-                       compact_subject="printer_callout_mode">
-          <bind_flag_if_eq subject="callout_bed_shown" flag="hidden" ref_value="0"/>
+                       text_subject="${inst}_callout_bed_text" shown_subject="${inst}_callout_bed_shown"
+                       compact_subject="${inst}_callout_mode">
+          <bind_flag_if_eq subject="${inst}_callout_bed_shown" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="printer_callout_bed_cb"/>
           <heater_icon src="radiator" glyph_name="bed_icon_glyph" size="xs">
-            <bind_flag_if cond="printer_callout_mode eq 1 or printer_callout_mode eq 5" flag="hidden"/>
+            <bind_flag_if cond="${inst}_callout_mode eq 1 or ${inst}_callout_mode eq 5" flag="hidden"/>
           </heater_icon>
         </activity_chip>
         <activity_chip name="callout_chip_chamber"
-                       text_subject="callout_chamber_text" shown_subject="callout_chamber_shown"
-                       compact_subject="printer_callout_mode">
-          <bind_flag_if_eq subject="callout_chamber_shown" flag="hidden" ref_value="0"/>
+                       text_subject="${inst}_callout_chamber_text" shown_subject="${inst}_callout_chamber_shown"
+                       compact_subject="${inst}_callout_mode">
+          <bind_flag_if_eq subject="${inst}_callout_chamber_shown" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="printer_callout_chamber_cb"/>
           <heater_icon src="fridge_industrial" glyph_name="chamber_icon_glyph" size="xs">
-            <bind_flag_if cond="printer_callout_mode eq 1 or printer_callout_mode eq 5" flag="hidden"/>
+            <bind_flag_if cond="${inst}_callout_mode eq 1 or ${inst}_callout_mode eq 5" flag="hidden"/>
           </heater_icon>
         </activity_chip>
         <activity_chip name="callout_chip_fan"
-                       text_subject="callout_fan_text" shown_subject="callout_fan_shown"
-                       compact_subject="printer_callout_mode">
-          <bind_flag_if cond="callout_fan_shown eq 0 or callout_toolhead_merged eq 1" flag="hidden"/>
+                       text_subject="${inst}_callout_fan_text" shown_subject="${inst}_callout_fan_shown"
+                       compact_subject="${inst}_callout_mode">
+          <bind_flag_if cond="${inst}_callout_fan_shown eq 0 or ${inst}_callout_toolhead_merged eq 1" flag="hidden"/>
           <event_cb trigger="clicked" callback="printer_callout_fan_cb"/>
           <icon name="callout_fan_icon" src="fan" size="xs">
-            <bind_flag_if cond="printer_callout_mode eq 1 or printer_callout_mode eq 5" flag="hidden"/>
+            <bind_flag_if cond="${inst}_callout_mode eq 1 or ${inst}_callout_mode eq 5" flag="hidden"/>
           </icon>
         </activity_chip>
         <lv_obj name="callout_chip_light" width="content" height="content" scrollable="false" clickable="true">
           <style name="styles.activity_chip"/>
-          <bind_flag_if_eq subject="callout_light_shown" flag="hidden" ref_value="0"/>
+          <bind_flag_if_eq subject="${inst}_callout_light_shown" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="printer_callout_light_cb"/>
           <event_cb trigger="long_pressed" callback="printer_callout_light_hold_cb"/>
           <icon name="callout_light_lit" src="lightbulb_on" size="xs" variant="warning">
-            <bind_flag_if_eq subject="callout_light_on" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="${inst}_callout_light_on" flag="hidden" ref_value="0"/>
           </icon>
           <icon name="callout_light_dark" src="lightbulb_outline" size="xs" variant="muted">
-            <bind_flag_if_eq subject="callout_light_on" flag="hidden" ref_value="1"/>
+            <bind_flag_if_eq subject="${inst}_callout_light_on" flag="hidden" ref_value="1"/>
           </icon>
         </lv_obj>
         <activity_chip name="callout_chip_toolhead"
-                       text_subject="callout_toolhead_text" shown_subject="callout_toolhead_merged"
-                       compact_subject="printer_callout_mode">
-          <bind_flag_if_eq subject="callout_toolhead_merged" flag="hidden" ref_value="0"/>
+                       text_subject="${inst}_callout_toolhead_text" shown_subject="${inst}_callout_toolhead_merged"
+                       compact_subject="${inst}_callout_mode">
+          <bind_flag_if_eq subject="${inst}_callout_toolhead_merged" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="printer_callout_nozzle_cb"/>
           <!-- Merged only while pinned, where chips are text alone. -->
         </activity_chip>

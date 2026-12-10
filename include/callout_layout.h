@@ -35,7 +35,7 @@ enum class CalloutKind {
 };
 inline constexpr size_t kCalloutKindCount = 10;
 
-/// The `printer_callout_mode` subject ints; XML ref_values read these.
+/// The `<printer_image copy>_callout_mode` subject ints; XML ref_values read these.
 /// Staggered: compact chips against the left and right area edges, beside the
 /// full-size picture and over its edge where the margin is narrower than a chip.
 /// RowBelow: full-size chips in one row under the area, in a strip of their

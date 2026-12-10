@@ -3,6 +3,7 @@
 
 #include "async_lifetime_guard.h"
 
+#include <cstddef>
 #include <functional>
 #include <lvgl.h>
 #include <optional>
@@ -15,9 +16,10 @@ namespace helix::ui {
 /// the print status printer tile). Cache entries are keyed (source, w, h) by
 /// prerendered_images and pruned there.
 ///
-/// Main thread only. A cache miss generates the copy on HttpExecutor::fast();
-/// the result returns to the main thread through this object's lifetime
-/// guard, so a destroyed owner or a cancel() drops it.
+/// Main thread only. A cache miss generates the copy on HttpExecutor::fast(),
+/// once per cache path however many instances ask for it; the result returns
+/// to each asker on the main thread through its lifetime guard, so a destroyed
+/// owner or a cancel() drops it.
 class ExactSizeImage {
   public:
     /// The image widget as the owner's tree has it now; nullptr when it has none.
@@ -50,8 +52,13 @@ class ExactSizeImage {
     /// a request refused while it ran is generated too, with no result.
     void cancel();
 
+    /// How many generations this process has started.
+    static size_t generations_started();
+
   private:
     void show_exact(lv_obj_t* img, const std::string& lvgl_path);
+    void on_generated(const std::string& source, const std::string& cache_path, int gen_w,
+                      int gen_h, bool generated);
 
     const char* log_tag_;
     ImageLookup image_;

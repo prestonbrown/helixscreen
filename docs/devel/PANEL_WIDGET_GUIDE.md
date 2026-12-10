@@ -472,7 +472,7 @@ which returns a `CalloutMode`, the image rect, and each chip's rect and leader l
   `compact_callout_chip_h(..., lines)`, because every stack, band slot, dock and pinned
   spot is sized from it; its width is its widest line.
 - **Pinned chips are compact.** A pinned chip sits on the picture, so it drops its icon
-  and unit letter and sets its text in `font_xs` (`printer_callout_mode` bindings in the
+  and unit letter and sets its text in `font_xs` (`${inst}_callout_mode` bindings in the
   XML). The text and the chip's width and height come from
   `src/ui/panel_widgets/callout_chip.h`, which the image tagger's review uses too, so its
   preview is the home chip. The budget pass still measures full chips to pick the mode; a
