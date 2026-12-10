@@ -24,6 +24,7 @@
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/stored_zip.h"
 #include "app_globals.h"
+#include "core/http_executor.h"
 #include "file_analysis.h"
 #include "fit_check.h"
 #include "gcode_footer_summary.h"
@@ -43,6 +44,8 @@
 
 #include <algorithm>
 #include <fstream>
+#include <future>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -953,11 +956,41 @@ TEST_CASE("the hold is a plugin-only switch that acts, homed in Safety & Alerts"
 
 namespace {
 
+/// Holds the slow HTTP lane's one worker until release(): a file read queued
+/// behind it finishes only when the test says.
+class SlowLaneHold {
+  public:
+    SlowLaneHold() {
+        http::HttpExecutor::slow().submit([gate = gate_]() { gate.wait(); });
+    }
+    ~SlowLaneHold() {
+        release();
+    }
+    SlowLaneHold(const SlowLaneHold&) = delete;
+    SlowLaneHold& operator=(const SlowLaneHold&) = delete;
+
+    void release() {
+        if (!released_) {
+            released_ = true;
+            open_.set_value();
+        }
+    }
+
+  private:
+    std::promise<void> open_;
+    std::shared_future<void> gate_ = open_.get_future().share();
+    bool released_ = false;
+};
+
 /// A real panel over the mock API, the printer's config read, with a file
 /// whose start G-code heats past this printer's nozzle limit.
 class FitDetailFixture : private PrintSelectGlobalStateReset, public PrintSelectPanelFixture {
   public:
-    FitDetailFixture()
+    FitDetailFixture() : FitDetailFixture(/*hold_first_read=*/false) {}
+
+    /// @p hold_first_read: the first file's read of its own tools waits on
+    /// the slow lane until release_first_read().
+    explicit FitDetailFixture(bool hold_first_read)
         : PrintSelectPanelFixture(PrintSelectFilelistHandler::Unregistered,
                                   PrintSelectVisit::Immediate, PrintSelectApi::Mock) {
         set_moonraker_api(api_.get());
@@ -965,6 +998,9 @@ class FitDetailFixture : private PrintSelectGlobalStateReset, public PrintSelect
         hw.parse_objects(json{"extruder"});
         hw.parse_fit_limits(kSettings);
         get_printer_state().set_hardware(hw);
+        if (hold_first_read) {
+            first_read_.emplace();
+        }
         panel_->refresh_files(/*force=*/true);
         drain();
         REQUIRE(panel_->select_file_by_name(file_.name()));
@@ -974,6 +1010,7 @@ class FitDetailFixture : private PrintSelectGlobalStateReset, public PrintSelect
     }
 
     ~FitDetailFixture() override {
+        release_first_read();
         get_printer_state().set_hardware(PrinterDiscovery{});
         set_moonraker_api(nullptr);
         drain();
@@ -997,9 +1034,69 @@ class FitDetailFixture : private PrintSelectGlobalStateReset, public PrintSelect
         return !lv_obj_is_hidden(find(name));
     }
 
+    /// An Orca plate on filaments 1 and 2 through a manual filament change.
+    static std::string swap_plate_archive() {
+        const std::string info = R"(<config><plate><metadata key="index" value="1"/>
+<filament id="1" type="PLA" color="#FF0000" used_m="1" used_g="3"/>
+<filament id="2" type="PLA" color="#00FF00" used_m="1" used_g="3"/>
+</plate></config>)";
+        return test::stored_zip({{"Metadata/plate_1.gcode", "G1 X1 E1\nM600\nG1 X2 E1\n"},
+                                 {"Metadata/slice_info.config", info}});
+    }
+
+    /// Select @p archive, a .3mf the printer has no metadata for, until its
+    /// plate summary names its tools. The summary is read after the printer
+    /// answers; holding that answer opens the detail view first, the order a
+    /// loaded machine reaches when the archive read is slow.
+    void select_archive_until_its_tools_land(const PlantedGcode& archive) {
+        const int metadata_reads = mock_client_.call_count("server.files.metadata");
+        mock_client_.defer_next("server.files.metadata");
+        panel_->refresh_files(/*force=*/true);
+        drain();
+        REQUIRE(mock_client_.call_count("server.files.metadata") == metadata_reads + 1);
+        REQUIRE(panel_->select_file_by_name(archive.name()));
+        drain();
+        mock_client_.fire_deferred("server.files.metadata");
+        REQUIRE(wait_until([this]() {
+            drain();
+            return detail->get_tools_used() == std::set<int>{0, 1};
+        }));
+    }
+
+    void release_first_read() {
+        if (first_read_) {
+            first_read_->release();
+        }
+    }
+
     PlantedGcode file_{"fit_hot.gcode", "",
                        "; printer_model = Voron 0.2\nM104 S320\nM140 S60\nG28\n"};
     ui::PrintSelectDetailView* detail = nullptr;
+
+  private:
+    std::optional<SlowLaneHold> first_read_;
+};
+
+/// FitDetailFixture whose first file's read of its own tools waits on the
+/// slow lane, over an empty tools cache so that read runs at all.
+class FitDetailHeldScanFixture : private test::ScopedCacheDir, public FitDetailFixture {
+  public:
+    FitDetailHeldScanFixture() : FitDetailFixture(/*hold_first_read=*/true) {}
+
+    /// Every read the view started, and its answer, has run: both HTTP lanes
+    /// idle across a drain.
+    bool settled() {
+        const auto idle = []() {
+            return http::HttpExecutor::slow().inflight() == 0 &&
+                   http::HttpExecutor::fast().inflight() == 0;
+        };
+        drain();
+        if (!idle()) {
+            return false;
+        }
+        drain();
+        return idle();
+    }
 };
 
 } // namespace
@@ -1027,30 +1124,9 @@ TEST_CASE_METHOD(FitDetailFixture, "the detail view shows a blocking finding and
 TEST_CASE_METHOD(FitDetailFixture,
                  "a one-extruder printer asks before a .3mf plate printing two filaments",
                  "[plugin_fitcheck][print_select][three_mf]") {
-    // An Orca plate on filaments 1 and 2 through manual filament changes, on a
-    // printer with no metadata for it: the archive names both filaments.
-    const std::string info = R"(<config><plate><metadata key="index" value="1"/>
-<filament id="1" type="PLA" color="#FF0000" used_m="1" used_g="3"/>
-<filament id="2" type="PLA" color="#00FF00" used_m="1" used_g="3"/>
-</plate></config>)";
-    PlantedGcode swap("Swap.gcode.3mf", "",
-                      test::stored_zip({{"Metadata/plate_1.gcode", "G1 X1 E1\nM600\nG1 X2 E1\n"},
-                                        {"Metadata/slice_info.config", info}}));
-    // The plate summary is read after the printer answers that it has no
-    // metadata for the file. Holding that answer opens the detail view first,
-    // the order a loaded machine reaches when the archive read is slow.
-    const int metadata_reads = mock_client_.call_count("server.files.metadata");
-    mock_client_.defer_next("server.files.metadata");
-    panel_->refresh_files(/*force=*/true);
-    drain();
-    REQUIRE(mock_client_.call_count("server.files.metadata") == metadata_reads + 1);
-    REQUIRE(panel_->select_file_by_name(swap.name()));
-    drain();
-    mock_client_.fire_deferred("server.files.metadata");
-    REQUIRE(wait_until([this]() {
-        drain();
-        return detail->get_tools_used() == std::set<int>{0, 1};
-    }));
+    // On a printer with no metadata for it: the archive names both filaments.
+    PlantedGcode swap("Swap.gcode.3mf", "", swap_plate_archive());
+    select_archive_until_its_tools_land(swap);
 
     CHECK(severity() == 2);
     auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
@@ -1059,6 +1135,33 @@ TEST_CASE_METHOD(FitDetailFixture,
     const PrintStartContext ctx = PrintStartControllerTestAccess::gather(*controller);
     REQUIRE(ctx.fit_machine.has_value());
     CHECK(gate_fit_check(ctx).verdict == CheckResult::Verdict::Warn);
+}
+
+TEST_CASE_METHOD(FitDetailHeldScanFixture,
+                 "the read of the file shown before never answers for a .3mf plate",
+                 "[plugin_fitcheck][print_select][three_mf]") {
+    PlantedGcode swap("Swap.gcode.3mf", "", swap_plate_archive());
+    select_archive_until_its_tools_land(swap);
+
+    // The first file's read finishes only now, after the plate named its tools.
+    release_first_read();
+    REQUIRE(wait_until([this]() { return settled(); }));
+
+    CHECK(detail->get_tools_used() == std::set<int>{0, 1});
+    CHECK(severity() == 2);
+}
+
+TEST_CASE_METHOD(FitDetailHeldScanFixture, "an open view switched to another file reads its tools",
+                 "[plugin_fitcheck][print_select]") {
+    release_first_read();
+    PlantedGcode two("two_tools.gcode", "", "T0\nG1 X1 E1\nT1\nG1 X2 E1\n");
+    panel_->refresh_files(/*force=*/true);
+    drain();
+    REQUIRE(panel_->select_file_by_name(two.name()));
+    REQUIRE(wait_until([this]() {
+        drain();
+        return detail->get_tools_used() == std::set<int>{0, 1};
+    }));
 }
 
 TEST_CASE_METHOD(FitDetailFixture, "without the printer's config the detail view shows nothing",
