@@ -41,7 +41,7 @@
 
 namespace helix {
 class PrinterState;
-}
+} // namespace helix
 
 class PrintPreparationManagerTestAccess;
 
@@ -354,6 +354,7 @@ class PrintPreparationManager {
     /// turned off that a file may embed, or a START_PRINT rewrite).
     [[nodiscard]] bool print_waits_on_scan(const std::string& key) const;
 
+    /// Whether a scan result is kept for the file with scan_key() @p key.
     [[nodiscard]] bool has_scan_result_for(const std::string& key) const;
 
     /// The scan result kept for scan_key() @p key; null when none is (no scan,

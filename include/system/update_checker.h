@@ -886,6 +886,7 @@ class UpdateChecker {
     UpdateChecker(const UpdateChecker&) = delete;
     UpdateChecker& operator=(const UpdateChecker&) = delete;
 
+    /// Runs on the check worker thread; never touches LVGL.
     void do_check();
 
     // Channel-specific fetch methods
@@ -1301,6 +1302,7 @@ class UpdateChecker {
     /// Persists @p version as installed by the scheduler, so the restart that follows does not
     /// install it again while the running build still differs from it. Main thread.
     void remember_auto_installed(const std::string& version);
+    /// Test seam: replaces start_download() for auto_update_tick().
     std::function<void()> auto_install_hook_;
     /// Replaces machine_busy()'s main-thread question in tests.
     std::function<bool()> machine_busy_hook_;

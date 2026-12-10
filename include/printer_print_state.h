@@ -70,6 +70,7 @@ class PrinterPrintState {
      */
     void init_subjects(bool register_xml = true);
 
+    /// Called by SubjectManager automatically.
     void deinit_subjects();
 
     /// Forget the printer this state described: the plain members that
@@ -1001,6 +1002,7 @@ class PrinterPrintState {
 
     void set_print_display_filename(const std::string& name);
 
+    /// Total layer count from file metadata.
     void set_print_layer_total(int total);
 
     /**
@@ -1213,6 +1215,7 @@ class PrinterPrintState {
 
     [[nodiscard]] bool can_start_new_print() const;
 
+    /// True while the UI print-start workflow runs (preparation), not while printing.
     [[nodiscard]] bool is_print_in_progress() const;
 
     [[nodiscard]] bool is_in_print_start() const;

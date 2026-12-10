@@ -32,7 +32,7 @@
 
 namespace helix {
 class PrinterState;
-}
+} // namespace helix
 
 namespace helix {
 struct PrintStartAnalysis;
@@ -619,6 +619,7 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     void update_phase(helix::PrintStartPhase phase, const char* message,
                       bool counts_mesh_probes = true);
 
+    /// Sequential mode: sets an explicit progress value.
     void update_phase(helix::PrintStartPhase phase, const std::string& message, int progress);
 
     /**
@@ -1188,11 +1189,13 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
      */
     void query_mesh_probe_count();
 
+    /// Feeds current temperatures to ThermalRateModel during heating phases.
     void feed_thermal_sample();
 
     /// Every per-run field back to its start-of-run value. Caller holds state_mutex_.
     void reset_run_locked();
 
+    /// Loads prediction entries from helix::Config on start().
     void load_prediction_history();
 
     /**
