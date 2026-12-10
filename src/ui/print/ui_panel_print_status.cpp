@@ -1696,7 +1696,11 @@ void PrintStatusPanel::show_gcode_viewer(bool show) {
         preview_.reapply_thumbnail_if_blank();
     }
 
-    apply_gcode_viewer_pause();
+    // An inactive panel's viewer was paused by on_deactivating() and stays so:
+    // a load landing while hidden must not start drawing an unseen viewer.
+    if (is_active_) {
+        apply_gcode_viewer_pause();
+    }
 
     spdlog::trace("[{}] G-code viewer mode: {} ({})", get_name(), mode,
                   mode == 0 ? "thumbnail" : (mode == 1 ? "3D" : "2D"));
