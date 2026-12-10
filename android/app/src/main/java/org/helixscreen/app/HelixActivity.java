@@ -398,6 +398,17 @@ public class HelixActivity extends SDLActivity {
         });
     }
 
+    /**
+     * Back at the home panel, which native code hands over through SDL_AndroidBackButton()
+     * on Android TV. The system default finishes the activity below Android 12, closing the
+     * app and its printer connection; a TV app goes to the background instead, as the
+     * launcher's Home does, and resumes where it was.
+     */
+    @Override
+    public void superOnBackPressed() {
+        moveTaskToBack(true);
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
