@@ -1273,8 +1273,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// the log and the sentence on screen cannot disagree. Caller holds mutex_.
     [[nodiscard]] int backup_state_locked() const;
 
-    // === Live load/unload progress phase tracker ===
-    //
     // Between the moment WE start a load/unload (load_filament / unload_filament)
     // and the moment the operation finalizes (head transition completes, or the
     // action-timeout backstop fires), this tracker synthesizes the firmware's

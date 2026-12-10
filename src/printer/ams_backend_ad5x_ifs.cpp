@@ -2878,8 +2878,6 @@ AmsError AmsBackendAd5xIfs::do_cancel() {
         std::lock_guard<std::mutex> lock(mutex_);
         system_info_.action = AmsAction::IDLE;
         clear_runout_locked("cancel()");
-        // Tear down any in-flight phase tracking + clear the step index so the
-        // tracker resets to "no active step" on an explicit cancel.
         if (phase_tracker_.active) {
             end_phase_tracking_locked();
             set_operation_detail_locked("");
@@ -3160,8 +3158,6 @@ std::string AmsBackendAd5xIfs::clear_toolhead_gcode(bool module_live, int nozzle
     return "_REMOVE_PRUTOK_IFS PRUTOK=0 TEMP=" + std::to_string(temp_c);
 }
 
-// --- Plugin visibility (lessWaste / bambufy auto switchover) ---
-
 AmsBackendAd5xIfs::IfsPlugin AmsBackendAd5xIfs::get_plugin() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!has_ifs_vars_) {
@@ -3258,7 +3254,6 @@ lv_subject_t* AmsBackendAd5xIfs::get_operation_step_index_subject(StepOperationT
 }
 
 std::optional<std::vector<std::string>> AmsBackendAd5xIfs::get_supported_materials() const {
-    // Stock AD5X firmware whitelist — see kStockWhitelist in the header.
     std::vector<std::string> result(kStockWhitelist.begin(), kStockWhitelist.end());
 
     // Append user-defined types from bambufy_custom_types (save_variables) and
@@ -4036,7 +4031,6 @@ void AmsBackendAd5xIfs::detect_local_adventurer_json_path() {
         if (!hfs::exists(candidate)) {
             continue;
         }
-        // Must be a regular file (or a symlink resolving to one) and writable.
         if (!hfs::is_regular_file(candidate)) {
             continue;
         }
@@ -4493,8 +4487,6 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
                 const bool slot_valid = valid_slot(slot0);
                 const bool has_params = parsed_type.has_value() || parsed_hex.has_value();
 
-                // Decide under the lock whether there's real work: applying
-                // freshly-parsed TYPE=/HEX= parameters to colors_/materials_.
                 bool mutated = false;
                 if (slot_valid) {
                     std::lock_guard<std::mutex> lock(mutex_);
@@ -4550,8 +4542,6 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
                     }
 
                     if (mutated) {
-                        // Re-run the lane resolve + slot-state derivation so
-                        // the UI-visible SlotInfo picks up the new values.
                         update_slot_from_state(slot0);
                     }
                 }
@@ -6302,8 +6292,6 @@ void AmsBackendAd5xIfs::on_head_transition_locked(bool detected) {
                      ")",
                      backend_log_tag(), phase_tracker_.is_unload ? "" : " — LOAD swap clock reset");
     } else {
-        // Head sensor tripped: filament reached the nozzle (load) — advance to
-        // the purge phase.
         phase_tracker_.seen_head_rise = true;
         spdlog::info("{} Phase: head sensor rose (filament at nozzle)", backend_log_tag());
     }
@@ -6429,8 +6417,6 @@ void AmsBackendAd5xIfs::detect_load_unload_completion(bool head_detected) {
         schedule_zcolor_query("unload_complete_head");
     }
 }
-
-// === Unattended runout detection (#1250) ===
 
 void AmsBackendAd5xIfs::note_head_switch_reading_locked(bool detected) {
     // Reads the PREVIOUS latch values; handle_status calls this before it

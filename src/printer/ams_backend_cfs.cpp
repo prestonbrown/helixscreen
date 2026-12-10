@@ -188,10 +188,6 @@ std::optional<AmsAlert> CfsErrorDecoder::decode(const std::string& key_code, int
     return alert;
 }
 
-// =============================================================================
-// AmsBackendCfs — Main CFS backend class
-// =============================================================================
-
 nlohmann::json AmsBackendCfs::required_status_objects(const helix::PrinterDiscovery& hw) {
     if (hw.mmu_type() == AmsType::CFS) {
         return helix::json_util::null_object({"box", "motor_control"});
@@ -466,8 +462,6 @@ int AmsBackendCfs::firmware_slot_locked(int bay) const {
     }
     return macro_variant_ != CfsMacroVariant::Fork || system_info_.slot_exists(bay) ? bay : -1;
 }
-
-// --- Flat schema (community Kalico box.py reimplementations) ---------------
 
 // The flat schema's colour, as a SlotInfo value.
 //
@@ -4951,10 +4945,6 @@ AmsError AmsBackendCfs::repark_chute() {
     }
     return execute_gcode("BOX_CUSTOM_COMMAND CMD=Y_SAFE");
 }
-
-// ============================================================================
-// Override layering (shared FilamentSlotOverrideStore)
-// ============================================================================
 
 std::map<int, int>
 AmsBackendCfs::collect_insert_probes_locked(const std::vector<cfs::BayVender>& bays) {
