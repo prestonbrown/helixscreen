@@ -118,6 +118,13 @@ ExecStartPre=+/bin/sh -c 'u=@@HELIX_USER@@; g=@@HELIX_GROUP@@; [ "$$u" != "root"
 # stops the text, and Ctrl+Alt+Fn needs fbcon to draw the console (#955).
 ExecStartPre=+/bin/sh -c 'for c in /dev/dri/card*; do [ -e "$$c" ] && exit 0; done; for f in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$$f" 2>/dev/null || true; done'
 
+# Let the service user open its VT (#955). Pi OS leaves /dev/tty0 and /dev/ttyN
+# at crw------- root:tty, so the DRM backend, running as @@HELIX_USER@@ in group
+# tty, cannot set KD_GRAPHICS or take part in Ctrl+Alt+Fn. Adds group write and
+# nothing else: other stays without access. The VT is the one fgconsole names,
+# tty1 when it cannot tell. Each change is logged; a failure never stops startup.
+ExecStartPre=+/bin/sh -c 'n=$$(fgconsole 2>/dev/null) || n=1; case "$$n" in ""|*[!0-9]*) n=1;; esac; for t in /dev/tty0 /dev/tty$$n; do [ -e "$$t" ] || continue; if chgrp tty "$$t" 2>/dev/null && chmod g+w "$$t" 2>/dev/null; then echo "helixscreen: $$t is group-writable by tty for VT switching"; else echo "helixscreen: could not make $$t group-writable by tty; Ctrl+Alt+Fn stays off"; fi; done; exit 0'
+
 # Use launcher script for splash + main app
 ExecStart=@@INSTALL_DIR@@/bin/helix-launcher.sh
 
