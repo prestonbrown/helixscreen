@@ -202,5 +202,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(shown_time(h) == h.child("clock_time"));
     CHECK(lines_drawn(shown_time(h)) == 1);
 
+    // A track narrowed by a roomy theme gap still shows the time in a readable
+    // font, above the smallest.
+    for (int w = 46; w <= 56; w += 2) {
+        INFO("track width " << w);
+        h.resize(1, 1, w, w);
+        REQUIRE(clock_size_mode(h.widget()) == 0);
+        CHECK(lv_obj_get_style_text_font(shown_time(h), LV_PART_MAIN) !=
+              theme_manager_get_font("font_xs"));
+    }
+
     display.set_time_format(saved_format);
 }
