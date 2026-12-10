@@ -49,7 +49,7 @@
         <text_heading name="modal_title_save" text="Default Parameters">
           <bind_flag_if_eq subject="macro_param_modal_save_mode" flag="hidden" ref_value="0"/>
         </text_heading>
-        <text_muted name="modal_subtitle" text=""/>
+        <text_muted name="modal_subtitle" bind_text="macro_param_modal_subtitle"/>
       </lv_obj>
       <ui_button name="btn_close" width="40" height="40" icon="close" variant="ghost" focusable="false">
         <event_cb trigger="clicked" callback="macro_param_modal_cancel_cb"/>

@@ -68,6 +68,10 @@ bool go_back();
 /// it causes counts as the user's (NavigationManager::mark_user_back()).
 void register_user_back_callback();
 
+/// Registers on_nav_clicked, the navbar buttons' XML callback: each button's
+/// user_data is its PanelId, and the switch is queued like any panel request.
+void register_navbar_callback();
+
 /// Pop a specific overlay, decided in queue order. See NavigationManager::close_overlay().
 void close_overlay(lv_obj_t* overlay);
 

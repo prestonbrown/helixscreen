@@ -520,6 +520,7 @@ void AmsDeviceSectionDetailOverlay::show_slider_value(lv_obj_t* row,
     if (lv_obj_t* field = helix::ui::find_required(row, "value_field", get_name())) {
         // required-names: setting_value_field
         if (lv_obj_t* value = helix::ui::find_required(field, "value", get_name())) {
+            // DECLARATIVE_OK: a slider row generated per device action, its value tracks the drag
             lv_label_set_text(value, text.c_str());
         }
     }

@@ -699,6 +699,7 @@ void TouchCalibrationOverlay::restore_reparented_widgets() {
     if (crosshair_ && crosshair_orig_parent_) {
         lv_obj_set_parent(crosshair_, crosshair_orig_parent_);
         lv_obj_set_floating(crosshair_, false);
+        // DECLARATIVE_OK: the crosshair is reparented and placed from measured geometry
         lv_obj_set_hidden(crosshair_, true);
     }
 }

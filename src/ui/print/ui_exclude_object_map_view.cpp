@@ -246,6 +246,8 @@ void ExcludeObjectMapView::publish_view_subjects() {
     view_subjects_.publish(&dims_text_, "dims_subject", "dims");
     has_objects_.init_int(1);
     view_subjects_.publish(&has_objects_, "has_objects_subject", "has_objects");
+    close_shown_.init_int(close_visible_ ? 1 : 0);
+    view_subjects_.publish(&close_shown_, "close_shown_subject", "close_shown");
 }
 
 // Destroy

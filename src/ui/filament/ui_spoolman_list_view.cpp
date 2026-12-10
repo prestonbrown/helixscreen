@@ -193,12 +193,14 @@ void SpoolmanListView::configure_row(RowWidgets& rw, const SpoolInfo& spool, int
 
     // Low stock warning
     if (rw.low_stock_icon) {
+        // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
         lv_obj_set_hidden(rw.low_stock_icon, !spool.is_low());
     }
 
     // Active spool: show checkmark + highlight row with checked state
     bool is_active = (spool.id == active_spool_id);
     if (rw.active_indicator) {
+        // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
         lv_obj_set_hidden(rw.active_indicator, !is_active);
     }
     lv_obj_set_state(rw.root, LV_STATE_CHECKED, is_active);
@@ -354,6 +356,7 @@ void SpoolmanListView::update_active_indicators(const std::vector<SpoolInfo>& sp
         lv_obj_set_state(rw.root, LV_STATE_CHECKED, is_active);
 
         if (rw.active_indicator) {
+            // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
             lv_obj_set_hidden(rw.active_indicator, !is_active);
         }
     }

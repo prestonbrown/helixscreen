@@ -150,6 +150,8 @@ class SpaghettiDetectionModal : public Modal {
     static helix::Subject tune_available_subject_;
     static char message_buf_[256];
     static helix::Subject message_subject_;
+    /// 1 once a camera frame is set on the preview; the image stays hidden until then.
+    static helix::Subject preview_shown_subject_;
     static SubjectManager subjects_;
     static bool subjects_initialized_;
 

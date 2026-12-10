@@ -169,6 +169,29 @@ void seed_objects(helix::PrinterExcludedObjectsState& st) {
 }
 } // namespace
 
+TEST_CASE_METHOD(XMLTestFixture, "The map's close button shows unless its owner hides it",
+                 "[exclude_map]") {
+    REQUIRE(register_component("components/exclude_object_map"));
+    REQUIRE(register_component("components/exclude_object_rect"));
+    seed_objects(state().excluded_objects_state());
+    const auto bed = helix::bed_dimensions_from_volume(0.0f, 235.0f, 0.0f, 235.0f);
+
+    for (const bool visible : {true, false}) {
+        CAPTURE(visible);
+        ExcludeObjectMapView view;
+        view.set_close_visible(visible);
+        view.create(test_screen(), &state().excluded_objects_state(), bed, {},
+                    ExcludeTapMode::ExcludeOnly, nullptr);
+        REQUIRE(view.is_active());
+        process_lvgl(30);
+        lv_obj_t* close = lv_obj_find_by_name(view.root(), "close_btn");
+        REQUIRE(close != nullptr);
+        CHECK(lv_obj_is_hidden(close) == !visible);
+        view.destroy();
+        process_lvgl(30);
+    }
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "ExcludeObjectMapView create/destroy roundtrip is crash-free",
                  "[exclude_map][lifecycle]") {
     REQUIRE(register_component("components/exclude_object_map"));

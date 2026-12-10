@@ -123,6 +123,10 @@ class NavigationManager {
      */
     void wire_events(lv_obj_t* navbar);
 
+    /// Registers on_nav_clicked, the navbar buttons' XML callback. Each button's
+    /// user_data is its PanelId; the switch is queued like any panel request.
+    static void register_navbar_callback();
+
     /// The panel button under @p point, or nullptr. How a tap on the
     /// backdrop over the navbar reaches the live navbar under an overlay.
     [[nodiscard]] static lv_obj_t* navbar_target_at(lv_obj_t* navbar, const lv_point_t& point);

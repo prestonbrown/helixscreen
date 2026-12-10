@@ -135,6 +135,7 @@ void TourOverlay::place_highlight(const lv_area_t& target_rect) {
     lv_obj_set_pos(highlight_, target_rect.x1 - pad, target_rect.y1 - pad);
     lv_obj_set_size(highlight_, (target_rect.x2 - target_rect.x1) + 2 * pad,
                     (target_rect.y2 - target_rect.y1) + 2 * pad);
+    // DECLARATIVE_OK: C++-built overlay, placed from measured rects
     lv_obj_set_hidden(highlight_, false);
 }
 
@@ -288,7 +289,7 @@ void TourOverlay::show_step(size_t index) {
     if (has_target) {
         place_highlight(target_rect);
     } else {
-        lv_obj_set_hidden(highlight_, true);
+        lv_obj_set_hidden(highlight_, true); // DECLARATIVE_OK: C++-built overlay
     }
 
     lv_obj_set_hidden(tooltip_, false); // DECLARATIVE_OK: C++-built overlay

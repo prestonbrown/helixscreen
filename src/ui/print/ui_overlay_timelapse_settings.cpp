@@ -73,7 +73,6 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
     mode_dropdown_ = helix::ui::find_required(mode_row, "dropdown", get_name());
     framerate_dropdown_ = helix::ui::find_required(framerate_row, "dropdown", get_name());
     autorender_switch_ = helix::ui::find_required(autorender_row, "toggle", get_name());
-    mode_info_text_ = helix::ui::find_required(overlay_root_, "mode_info_text", get_name());
     update_mode_info(0);
 
     return overlay_root_;
@@ -82,6 +81,8 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
 void TimelapseSettingsOverlay::init_subjects() {
     // The macro card's subjects exist before create() binds the component to them.
     helix::ui::timelapse_macro_card().init_subjects();
+    init_subjects_guarded(
+        [this]() { UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_); });
 }
 
 void TimelapseSettingsOverlay::register_callbacks() {
@@ -255,18 +256,7 @@ void TimelapseSettingsOverlay::save_settings() {
 }
 
 void TimelapseSettingsOverlay::update_mode_info(int mode_index) {
-    if (!mode_info_text_) {
-        return;
-    }
-
-    const char* info_text = (mode_index == 1)
-                                ? lv_tr("Hyperlapse takes a frame on a timer. No slicer setup, "
-                                        "but the head shows up wherever it is.")
-                                : lv_tr("Layer takes a frame at each layer change. Your "
-                                        "slicer's layer change G-code must run:\n"
-                                        "TIMELAPSE_TAKE_FRAME");
-
-    lv_label_set_text(mode_info_text_, info_text);
+    lv_subject_set_int(&mode_index_, mode_index == 1 ? 1 : 0);
 }
 
 void open_timelapse_settings() {

@@ -398,6 +398,7 @@ void register_xml_components() {
                              [](lv_event_t*) { get_global_home_panel().exit_grid_edit_mode(); });
     lv_xml_register_event_cb(nullptr, "on_edit_add_widget_clicked",
                              [](lv_event_t*) { get_global_home_panel().open_widget_catalog(); });
+    helix::nav::register_navbar_callback();
     lv_xml_register_event_cb(nullptr, "on_nav_printer_badge_clicked",
                              [](lv_event_t*) { helix::nav::toggle_printer_menu(); });
     lv_xml_register_event_cb(nullptr, "on_edit_delete_page_clicked", [](lv_event_t*) {

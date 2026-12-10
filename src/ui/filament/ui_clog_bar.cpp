@@ -117,8 +117,8 @@ void UiClogBar::relayout() {
     place(peak_, g.peak_x, s.peak_pct > 0 ? kClogBarTickW : 0);
 
     if (fill_) {
-        // DECLARATIVE_OK: the indicator colour is a function of the live
-        // reading; resolve_clog_tint() is the same rule the arc paints with.
+        // The indicator color follows the live reading through resolve_clog_tint(), the rule the
+        // arc paints with. DECLARATIVE_OK: a computed color has no subject to bind
         lv_obj_set_style_bg_color(fill_, resolve_clog_tint(s.mode, s.value, s.warning), 0);
     }
 }

@@ -350,7 +350,9 @@
                   style_pad_gap="#space_sm" scrollable="false">
             <bind_flag_if_eq subject="cal_show_pid_fan" flag="hidden" ref_value="0"/>
             <text_body width="30%" text="Part fan"/>
-            <lv_slider name="fan_speed_slider" flex_grow="1" min_value="0" max_value="100" value="0"/>
+            <lv_slider name="fan_speed_slider" flex_grow="1" min_value="0" max_value="100" value="0">
+              <event_cb trigger="value_changed" callback="on_pid_fan_slider_changed"/>
+            </lv_slider>
             <text_body name="fan_speed_label"
                        width="15%" text="0%" style_text_align="right" bind_text="cal_fan_speed_text"/>
           </lv_obj>

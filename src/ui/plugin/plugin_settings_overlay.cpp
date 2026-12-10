@@ -76,6 +76,7 @@ void sync_value_label(const PluginSettingsOverlay::RowBinding& b) {
     // required-names: setting_slider_row
     lv_obj_t* label = helix::ui::find_required(b.row, "value_label", "PluginSettings");
     if (slider && label)
+        // DECLARATIVE_OK: a slider row generated per plugin-declared setting
         lv_label_set_text(label, row_value_text(b.decl, lv_slider_get_value(slider)).c_str());
 }
 

@@ -97,6 +97,10 @@ class TimelapseSettingsOverlay : public OverlayBase {
 
     helix::IMoonrakerAPI* api_;
 
+    SubjectManager subjects_; // declared ahead: tears down after the subject it owns
+    /// 0 = Layer, 1 = Hyperlapse: picks which mode description shows.
+    helix::Subject mode_index_{};
+
     // Current settings (loaded from API)
     TimelapseSettings current_settings_;
     bool settings_loaded_ = false;
@@ -104,14 +108,12 @@ class TimelapseSettingsOverlay : public OverlayBase {
     // Widget references
     lv_obj_t* enable_switch_ = nullptr;
     lv_obj_t* mode_dropdown_ = nullptr;
-    lv_obj_t* mode_info_text_ = nullptr;
     lv_obj_t* framerate_dropdown_ = nullptr;
     lv_obj_t* autorender_switch_ = nullptr;
 
     void on_ui_destroyed() override {
         enable_switch_ = nullptr;
         mode_dropdown_ = nullptr;
-        mode_info_text_ = nullptr;
         framerate_dropdown_ = nullptr;
         autorender_switch_ = nullptr;
     }

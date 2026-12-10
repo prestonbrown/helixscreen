@@ -151,6 +151,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "two PIN pads show their own dots and error 
     }
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad shows the heading it was opened with",
+                 "[modal][pin_entry]") {
+    ui::PinEntryModal::show_pin_entry("Confirm New PIN",
+                                      [](const std::string&) { return std::string(); });
+    CHECK(label_text(lv_screen_active(), "pin_heading") == "Confirm New PIN");
+    ui::PinEntryModal::dismiss();
+    process_lvgl(50);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad's dots and error line follow its keys",
                  "[modal][pin_entry]") {
     std::string entered;

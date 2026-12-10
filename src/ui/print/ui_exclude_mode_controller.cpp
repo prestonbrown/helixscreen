@@ -44,15 +44,11 @@ void ExcludeModeController::show(const ExcludeModeTargets& targets,
         }
         map_view_ = std::make_unique<ExcludeObjectMapView>();
         map_view_->set_close_callback([this]() { hide(); });
+        // The list's X closes the whole mode; one dismiss control is enough.
+        map_view_->set_close_visible(false);
         // The map copies what it draws; the viewer may free its parse while the map is open.
         map_view_->create(targets.card, state_, targets.bed, forward, mode,
                           viewer_ ? helix::ui::gcode_viewer_get_parsed_file(viewer_) : nullptr);
-        // The list's X closes the whole mode; one dismiss control is enough.
-        if (auto* map_root = map_view_->root()) {
-            if (lv_obj_t* map_close = lv_obj_find_by_name(map_root, "close_btn")) {
-                lv_obj_set_hidden(map_close, true);
-            }
-        }
     }
 
     // Side by side covers the right-hand column by ratio; stacked sizes the
