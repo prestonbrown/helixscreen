@@ -103,6 +103,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "Languages share one key table",
     CHECK(std::string(lv_tr("Cancel")) == "Annuler");
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "A language reads its own key table when it has one",
+                 "[compact_pack][translation][i18n]") {
+    ScopedEnglish restore;
+    const std::string dir = fixture("");
+
+    // qv translates too few keys to share _keys.hxtr; its value table pairs only
+    // with _keys.qv.hxtr.
+    REQUIRE(cp::register_language("qv", dir));
+    lv_translation_set_language("qv");
+    CHECK(std::string(lv_tr("Cancel")) == "Cancel (qv)");
+
+    REQUIRE(cp::register_language("qy", dir));
+    lv_translation_set_language("qy");
+    CHECK(std::string(lv_tr("Cancel")) == "Abbrechen");
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "A damaged compact pack registers nothing and reads English",
                  "[compact_pack][translation][i18n]") {
     ScopedEnglish restore;

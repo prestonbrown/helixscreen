@@ -51,8 +51,7 @@ void ensure_translation_loaded(const std::string& lang) {
     // tags once for every language instead of inside each language's XML.
     const std::string dir = helix::asset_path("ui_xml/translations/");
     const std::string path = dir + lang + std::string(compact_pack::kExtension);
-    const bool loaded =
-        compact_pack::register_pack(lang, dir + std::string(compact_pack::kKeysFile), path);
+    const bool loaded = compact_pack::register_language(lang, dir);
 #else
     const std::string path = "A:" + helix::asset_path("ui_xml/translations/" + lang + ".xml");
     const bool loaded = lv_xml_register_translation_from_file(path.c_str()) == LV_RESULT_OK;
