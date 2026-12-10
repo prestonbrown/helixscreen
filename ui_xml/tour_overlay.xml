@@ -14,6 +14,7 @@
   <view name="tour_overlay"
         extends="lv_obj" width="$width" height="$height" x="0" y="0" style_bg_opa="0" style_border_width="0"
         style_pad_all="0" style_radius="0" scrollable="false" click_focusable="false">
+    <event_cb trigger="key" callback="on_tour_key"/>
     <lv_obj name="tour_dim"
             width="$width" height="$height" x="0" y="0" style_bg_color="0x000000" style_bg_opa="140"
             style_border_width="0" style_pad_all="0" style_radius="0" clickable="true" scrollable="false"/>
