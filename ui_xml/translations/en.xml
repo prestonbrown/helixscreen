@@ -6829,8 +6829,8 @@
   <translation tag="{} is tighter" en="{} is tighter"/>
   <translation tag="{} is too cold to extrude" en="{} is too cold to extrude"/>
   <translation tag="{} is too large to search for [{}]" en="{} is too large to search for [{}]"/>
-  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." en="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry."/>
-  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." en="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry."/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." en="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." en="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." en="{} isn&apos;t loaded. The print will pause when it needs it."/>
   <translation tag="{} kept changing while saving" en="{} kept changing while saving"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" en="{} kept crashing the panel; pick a printer to connect"/>

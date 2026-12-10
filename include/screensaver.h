@@ -194,7 +194,8 @@ class ScreensaverManager {
      * @brief Lets the gate judge `type` again on this board and app version
      *
      * Clears its too-heavy mark, keeping its lowest level, so its next run starts there and
-     * the gate measures it again. False when it carried no mark here.
+     * the gate measures it again. RANDOM clears every saver's mark, since a Random run draws
+     * from all of them. False when nothing carried a mark here.
      */
     bool retry_too_heavy(ScreensaverType type);
 
@@ -331,8 +332,9 @@ class ScreensaverManager {
     /// Draws a Random run's saver; last_random_ is the one it drew before.
     std::minstd_rand random_;
     ScreensaverType last_random_ = ScreensaverType::OFF;
-    /// A saver the gate marked too heavy and the saver that shows in its place (the same type
-    /// for the black screen), until announce_too_heavy() tells the user.
+    /// The first saver the gate marked too heavy since the screen last woke, and the saver
+    /// that shows in its place now (OFF for the black screen), until announce_too_heavy()
+    /// tells the user.
     struct TooHeavyNotice {
         ScreensaverType gated = ScreensaverType::OFF;
         ScreensaverType shown = ScreensaverType::OFF;

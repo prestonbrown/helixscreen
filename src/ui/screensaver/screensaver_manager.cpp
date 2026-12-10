@@ -259,6 +259,13 @@ helix::ui::ScreensaverDropdown ScreensaverManager::settings_dropdown(Screensaver
 }
 
 bool ScreensaverManager::retry_too_heavy(ScreensaverType type) {
+    if (type == ScreensaverType::RANDOM) {
+        bool any = false;
+        for (const helix::ui::ScreensaverInfo& row : helix::ui::kScreensavers) {
+            any = retry_too_heavy(row.type) || any;
+        }
+        return any;
+    }
     const helix::ui::ScreensaverInfo* info = helix::ui::find_screensaver(type);
     if (info == nullptr) {
         return false;
@@ -287,15 +294,15 @@ void ScreensaverManager::announce_too_heavy() {
     const TooHeavyNotice notice = *too_heavy_notice_;
     too_heavy_notice_.reset();
     const std::string gated = lv_tr(helix::ui::screensaver_label_key(notice.gated));
-    if (notice.shown == notice.gated) {
+    if (notice.shown == ScreensaverType::OFF) {
         helix::notify_tr(ToastSeverity::WARNING,
                          TR_NOOP("{} is too slow on this printer, so the screen goes black "
-                                 "instead. Press Test in Display settings to retry."),
+                                 "instead. Press Test Screensaver in Display settings to retry."),
                          gated);
     } else {
         helix::notify_tr(ToastSeverity::WARNING,
                          TR_NOOP("{} is too slow on this printer, so {} shows instead. Press "
-                                 "Test in Display settings to retry."),
+                                 "Test Screensaver in Display settings to retry."),
                          gated, std::string(lv_tr(helix::ui::screensaver_label_key(notice.shown))));
     }
 }
@@ -572,7 +579,14 @@ void ScreensaverManager::on_idle_check_tick() {
             }
         } else {
             const ScreensaverType fallback = runnable_type_for_identity(type);
-            too_heavy_notice_ = TooHeavyNotice{type, fallback};
+            // The fallback itself can be marked before the screen wakes: the notice keeps
+            // naming the first saver, and only what shows in its place moves on.
+            const ScreensaverType shown = fallback == type ? ScreensaverType::OFF : fallback;
+            if (too_heavy_notice_) {
+                too_heavy_notice_->shown = shown;
+            } else {
+                too_heavy_notice_ = TooHeavyNotice{type, shown};
+            }
             launch(fallback);
         }
         return;

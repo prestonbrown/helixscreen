@@ -361,6 +361,52 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
+                 "a fallback marked too heavy before the wake keeps the notice on the first saver",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    WarningCapture capture;
+    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "10", 1);
+    store_all_too_heavy_except(gate, ScreensaverType::MAZE_3D);
+    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
+    gate.store(helix::ui::find_screensaver(helix::ui::kDefaultScreensaverType)->name,
+               {0, false, helix_version_full(), board});
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::MAZE_3D);
+    helix::ui::SaverBase* maze = gate.running();
+    REQUIRE(maze != nullptr);
+    run_past_bottom(gate, *maze);
+
+    helix::ui::SaverBase* fallback = gate.running();
+    REQUIRE(fallback != nullptr);
+    REQUIRE(fallback->type() == helix::ui::kDefaultScreensaverType);
+    run_past_bottom(gate, *fallback);
+    REQUIRE(ScreensaverManagerTestAccess::showing_black_screen(gate.mgr));
+
+    gate.mgr.stop(helix::SaverRunEnd::TOUCH);
+    gate.mgr.announce_too_heavy();
+    REQUIRE(capture.warnings.size() == 1);
+    CHECK(capture.warnings[0].find("3D Maze") != std::string::npos);
+    // The fallback that was marked after it shows nothing now, so it goes unnamed.
+    CHECK(capture.warnings[0].find(
+              helix::ui::find_screensaver(helix::ui::kDefaultScreensaverType)->label_key) ==
+          std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a retry with Random stored clears every saver's too-heavy mark",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
+    gate.store("maze", {3, true, helix_version_full(), board});
+    gate.store("pipes", {2, true, helix_version_full(), board});
+
+    CHECK(gate.mgr.retry_too_heavy(ScreensaverType::RANDOM));
+    CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::MAZE_3D));
+    CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::PIPES_3D));
+    CHECK(gate.stored("pipes")->level == 2);
+    CHECK_FALSE(gate.mgr.retry_too_heavy(ScreensaverType::RANDOM));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
                  "a too-heavy mark cleared for a retry runs the saver again from its lowest level",
                  "[screensaver][screensaver_gate]") {
     GateHarness gate;

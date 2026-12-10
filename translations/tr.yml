@@ -6963,8 +6963,8 @@ translations:
   "{} is tighter": "{} daha gergin"
   "{} is too cold to extrude": "{} ekstrüzyon için çok soğuk"
   "{} is too large to search for [{}]": "{} [{}] araması için çok büyük"
-  '{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden ekran siyah kalıyor. Yeniden denemek için Ekran ayarlarında Test''e basın.'
-  '{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden yerine {} gösteriliyor. Yeniden denemek için Ekran ayarlarında Test''e basın.'
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden ekran siyah kalıyor. Yeniden denemek için Ekran ayarlarında „Ekran koruyucuyu test et”e basın.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden yerine {} gösteriliyor. Yeniden denemek için Ekran ayarlarında „Ekran koruyucuyu test et”e basın.'
   "{} isn't loaded. The print will pause when it needs it.": "{} yüklü değil. Gerektiğinde baskı duraklatılacak."
   "{} kept changing while saving": "{} kaydedilirken sürekli değişti"
   "{} kept crashing the panel; pick a printer to connect": "{} panelin sürekli çökmesine neden oldu; bağlanılacak yazıcıyı seçin"

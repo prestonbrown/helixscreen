@@ -7036,8 +7036,8 @@ translations:
   '{} is tighter': '{} is tighter'
   '{} is too cold to extrude': '{} is too cold to extrude'
   '{} is too large to search for [{}]': '{} is too large to search for [{}]'
-  '{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry.': '{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry.'
-  '{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry.': '{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry.'
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.'
   "{} isn't loaded. The print will pause when it needs it.": "{} isn't loaded. The print will pause when it needs it."
   '{} kept changing while saving': '{} kept changing while saving'
   '{} kept crashing the panel; pick a printer to connect': '{} kept crashing the panel; pick a printer to connect'

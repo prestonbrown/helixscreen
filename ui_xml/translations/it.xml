@@ -6829,8 +6829,8 @@
   <translation tag="{} is tighter" it="{} è più tesa"/>
   <translation tag="{} is too cold to extrude" it="{} è troppo fredda per estrudere"/>
   <translation tag="{} is too large to search for [{}]" it="{} è troppo grande per cercarvi [{}]"/>
-  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." it="{} è troppo lento per questa stampante, quindi lo schermo resta nero. Premi Test nelle impostazioni Schermo per riprovare."/>
-  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." it="{} è troppo lento per questa stampante, quindi viene mostrato {}. Premi Test nelle impostazioni Schermo per riprovare."/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." it="{} è troppo lento per questa stampante, quindi lo schermo resta nero. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." it="{} è troppo lento per questa stampante, quindi viene mostrato {}. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." it="{} non è caricato. La stampa andrà in pausa quando ne avrà bisogno."/>
   <translation tag="{} kept changing while saving" it="{} ha continuato a cambiare durante il salvataggio"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" it="{} ha bloccato ripetutamente lo schermo; scegli una stampante a cui connetterti"/>
