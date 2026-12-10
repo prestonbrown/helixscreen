@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../test_helpers/sample_checks.h"
 #include "callout_layout.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -313,12 +317,30 @@ TEST_CASE("one side may take more of the image than both sides",
     CHECK(l.image.w == 186 - 65);
 }
 
+namespace {
+// wide() in an area 193 wide with 110px chips: one column (122px) leaves the
+// picture less than the shrink limit allows. The compact chips stand 60px tall,
+// too tall to stack in a column or to fit a band above or below.
+CalloutLayoutInput wide_past_limit() {
+    auto in = wide();
+    in.area_w = 193;
+    for (auto* v : {&in.budget, &in.active})
+        for (auto& c : *v) {
+            if (c.kind != CalloutKind::Fan)
+                c.w = 110;
+            c.w_compact = 40;
+            c.h_compact = 60;
+        }
+    const int ref = helix::callout::detail::column_ref_extent(in, true);
+    const int min_extent = ref - ref * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
+    REQUIRE(in.area_w - (110 + in.gap + in.min_line) < min_extent);
+    return in;
+}
+} // namespace
+
 TEST_CASE("a column needing more than the shrink limit staggers at full size",
           "[printer_image][callout_layout]") {
-    auto in = wide();
-    // One pixel more than the image may give up.
-    in.area_w = 186 + (70 + in.gap + in.min_line) -
-                (186 * helix::callout::detail::kMaxImageShrinkPctOneSide / 100 + 1);
+    const auto in = wide_past_limit();
     const auto l = compute_callout_layout(in);
     CHECK(l.mode == CalloutMode::Staggered);
     CHECK(l.image.w == 186);
@@ -326,20 +348,18 @@ TEST_CASE("a column needing more than the shrink limit staggers at full size",
 
 TEST_CASE("staggered chips stand compact at the area edges beside the full-size picture",
           "[printer_image][callout_layout]") {
-    auto in = wide();
-    // Past the shrink limit for one 70px column: no line mode fits, nothing shrinks.
-    in.area_w = 186 + (70 + in.gap + in.min_line) -
-                (186 * helix::callout::detail::kMaxImageShrinkPctOneSide / 100 + 1);
+    // Past the shrink limit for one column: no line mode fits, nothing shrinks.
+    auto in = wide_past_limit();
     // The chamber's chip reaches past its point (x 60: the 186px picture at x 3).
     for (auto* v : {&in.budget, &in.active})
         for (auto& c : *v)
-            c.w_compact = c.kind == CalloutKind::Chamber ? 80 : 40;
+            c.w_compact = c.kind == CalloutKind::Chamber ? 85 : 40;
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::Staggered);
     CHECK(l.image.w == fit_image(in.area_w, in.area_h, in.image_w, in.image_h).w);
     REQUIRE(l.chips.size() == in.active.size());
     for (const auto& c : l.chips) {
-        CHECK(c.rect.w == (c.kind == CalloutKind::Chamber ? 80 : 40));
+        CHECK(c.rect.w == (c.kind == CalloutKind::Chamber ? 85 : 40));
         CHECK((c.rect.x == in.gap || c.rect.x + c.rect.w == in.area_w - in.gap));
         // A leader runs only from a point the chip's inner edge clears.
         if (c.has_line)
@@ -355,14 +375,16 @@ TEST_CASE("staggered chips stand compact at the area edges beside the full-size 
     REQUIRE(bed);
     CHECK(bed->has_line);
 
-    // A left chip and a right chip level with each other: 80px leave a gap, 100px
-    // meet over the picture and it pins.
+    // A left chip and a right chip level with each other: 85px leave a gap, 100px
+    // meet over the picture and it pins. At 60px tall they fit no column.
     {
         auto pair = in;
-        pair.budget = {{CalloutKind::Bed, 70, NormPoint{0.3f, 0.5f}},
-                       {CalloutKind::Nozzle, 70, NormPoint{0.7f, 0.5f}}};
-        for (auto& c : pair.budget)
-            c.w_compact = 80;
+        pair.budget = {{CalloutKind::Bed, 85, NormPoint{0.3f, 0.5f}},
+                       {CalloutKind::Nozzle, 85, NormPoint{0.7f, 0.5f}}};
+        for (auto& c : pair.budget) {
+            c.w_compact = 85;
+            c.h = c.h_compact = 60;
+        }
         pair.active = pair.budget;
         CHECK(compute_callout_layout(pair).mode == CalloutMode::Staggered);
         for (auto* v : {&pair.budget, &pair.active})
@@ -397,8 +419,11 @@ TEST_CASE("a small image shrink unlocks both sides when one side cannot stack",
 TEST_CASE("column that cannot stack its chips falls through to pinned",
           "[printer_image][callout_layout]") {
     auto in = wide();
-    for (auto& c : in.budget)
+    for (auto& c : in.budget) {
         c.anchor->x = 0.3f; // every point left of centre: one side must hold all four
+        if (c.kind != CalloutKind::Fan)
+            c.w = 120; // too wide for a row above or below the picture
+    }
     in.active = in.budget;
     in.area_w = 400;
     in.area_h = 4 * in.chip_h + 3 * in.gap + 2 * in.gap - 1; // one pixel short for four stacked
@@ -773,13 +798,13 @@ TEST_CASE("missing anchor docks only that chip", "[printer_image][callout_layout
 
 TEST_CASE("expendable chips drop before the image goes pinned", "[printer_image][callout_layout]") {
     auto in = wide();
-    in.area_w = 286; // room for one 70px column beside the image, not a 150px one
+    in.area_w = 286; // room for one 70px column beside the image, not a 210px one
     // Two wide expendable fans widen the budget's column past what the band
     // holds even with the image shrunk.
     in.budget = {{CalloutKind::Nozzle, 70, NormPoint{0.51f, 0.28f}},
                  {CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}}};
-    in.budget.push_back({CalloutKind::HotendFan, 150, NormPoint{0.6f, 0.30f}, true});
-    in.budget.push_back({CalloutKind::AuxFan, 150, NormPoint{0.6f, 0.34f}, true});
+    in.budget.push_back({CalloutKind::HotendFan, 210, NormPoint{0.6f, 0.30f}, true});
+    in.budget.push_back({CalloutKind::AuxFan, 210, NormPoint{0.6f, 0.34f}, true});
     in.active = in.budget;
     // Same input without the expendable chips must line; with them it cannot.
     auto lean = in;
@@ -1103,13 +1128,13 @@ TEST_CASE("no two leaders cross", "[printer_image][callout_layout]") {
 
 TEST_CASE("hotend fan drops first when chips do not fit", "[printer_image][callout_layout]") {
     auto in = wide();
-    in.area_w = 286; // one 70px column beside the image; a 150px chip overflows it
+    in.area_w = 286; // one 70px column beside the image; a 170px chip overflows it
     // Dropping the hotend fan alone brings the widest chip down to 70px.
     in.budget = {{CalloutKind::Nozzle, 70, NormPoint{0.51f, 0.28f}},
                  {CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}},
                  {CalloutKind::Light, 50, NormPoint{0.8f, 0.2f}, true},
                  {CalloutKind::AuxFan, 50, std::nullopt, true},
-                 {CalloutKind::HotendFan, 150, NormPoint{0.51f, 0.28f}, true}};
+                 {CalloutKind::HotendFan, 170, NormPoint{0.51f, 0.28f}, true}};
     in.active = in.budget;
     const auto l = compute_callout_layout(in);
     CHECK(l.mode != CalloutMode::Pinned);
@@ -1142,14 +1167,13 @@ TEST_CASE("a lined tile keeps its labels and drops an idle chip instead",
           "[printer_image][callout_layout]") {
     auto in = wide();
     // Room for one 110px column beside the image, at most. The labeled part
-    // fan fits it; a labeled idle aux fan (170px) does not even with the image
-    // shrunk, though both would
-    // unlabeled (45px).
+    // fan fits it; a labeled idle aux fan (230px) does not even with the image
+    // shrunk, though both would unlabeled (45px).
     in.area_w = 186 + 110 + in.gap + in.min_line;
     in.budget = {{CalloutKind::Nozzle, 70, NormPoint{0.51f, 0.28f}},
                  {CalloutKind::Bed, 70, NormPoint{0.46f, 0.57f}},
                  {CalloutKind::Fan, 110, NormPoint{0.49f, 0.21f}, false, 45},
-                 {CalloutKind::AuxFan, 170, NormPoint{0.7f, 0.40f}, true, 45}};
+                 {CalloutKind::AuxFan, 230, NormPoint{0.7f, 0.40f}, true, 45}};
     in.active = in.budget;
     const auto l = compute_callout_layout(in);
     CHECK(l.mode == CalloutMode::OneSide);
@@ -1480,17 +1504,27 @@ void set_compact_w(CalloutLayoutInput& in, int w) {
 }
 } // namespace
 
-TEST_CASE("a picture too tall for a column of full chips gets a column of compact chips",
+namespace {
+// The picture a column may leave, at most kMaxImageShrinkPctOneSide below
+// column_ref_extent().
+int one_column_min_extent(const CalloutLayoutInput& in) {
+    const int ref = helix::callout::detail::column_ref_extent(in, true);
+    return ref - ref * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
+}
+} // namespace
+
+TEST_CASE("a tile too narrow for a column of full chips gets a column of compact chips",
           "[printer_image][callout_layout]") {
-    const auto in = voron_6x8();
+    auto in = voron_6x8();
+    in.area_w = 219; // a 4x6 tile
+    in.area_h = 313;
+    REQUIRE(in.area_w - (130 + in.gap + in.min_line) < one_column_min_extent(in));
     const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
-    const int max_shrink = fit.w * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
-    REQUIRE(fit.w - (in.area_w - (130 + in.gap + in.min_line)) > max_shrink);
 
     const auto l = compute_callout_layout(in);
     REQUIRE(l.mode == CalloutMode::Staggered);
     CHECK(l.image.w < fit.w);
-    CHECK(l.image.w >= fit.w - max_shrink);
+    CHECK(l.image.w >= one_column_min_extent(helix::callout::detail::compacted(in)));
     REQUIRE(l.chips.size() == in.active.size());
     for (const auto& c : l.chips) {
         INFO("chip " << int(c.kind));
@@ -1508,8 +1542,10 @@ TEST_CASE("a picture too tall for a column of full chips gets a column of compac
 TEST_CASE("compact chips one pixel too wide for a column stand at the edges of the full picture",
           "[printer_image][callout_layout]") {
     auto in = voron_6x8();
+    in.area_w = 219;
+    in.area_h = 313;
     const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
-    const int min_extent = fit.w - fit.w * helix::callout::detail::kMaxImageShrinkPctOneSide / 100;
+    const int min_extent = one_column_min_extent(helix::callout::detail::compacted(in));
     // The widest compact chip whose column leaves the picture its shrink limit.
     const int widest = in.area_w - min_extent - in.gap - in.min_line;
     set_compact_w(in, widest);
@@ -1518,9 +1554,10 @@ TEST_CASE("compact chips one pixel too wide for a column stand at the edges of t
         CHECK(l.mode == CalloutMode::Staggered);
         CHECK(l.image.w == min_extent);
     }
+    // Past it the chips stand at or over the full-size picture.
     set_compact_w(in, widest + 1);
     const auto l = compute_callout_layout(in);
-    CHECK(l.mode == CalloutMode::Staggered);
+    CHECK((l.mode == CalloutMode::Staggered || l.mode == CalloutMode::Pinned));
     CHECK(l.image.w == fit.w);
 }
 
@@ -1538,4 +1575,78 @@ TEST_CASE("a tile wide enough for a column of full chips keeps them full",
         CHECK(c.rect.w == src.w);
         CHECK(c.rect.h == in.chip_h);
     }
+}
+
+namespace {
+// How good a layout is, worst first: chips over or under the picture, chips at
+// its edges, a compact column, full chips with leaders beside it.
+int mode_rank(const CalloutLayout& l) {
+    switch (l.mode) {
+    case CalloutMode::ImageOnly:
+    case CalloutMode::Docked:
+        return 0;
+    case CalloutMode::Pinned:
+        return 1;
+    case CalloutMode::Staggered: {
+        const bool column = std::all_of(l.chips.begin(), l.chips.end(), [&](const auto& c) {
+            return c.has_line && !overlaps(c.rect, l.image);
+        });
+        return column ? 3 : 2;
+    }
+    case CalloutMode::BothSides:
+    case CalloutMode::OneSide:
+    case CalloutMode::RowBelow:
+        return 4;
+    }
+    return 0;
+}
+
+// Grows the Voron tile one pixel at a time along one axis: the layout never
+// falls to a worse mode, and in the same mode the picture never shrinks.
+// fit_image() floors the side it derives from the other, so one picture
+// reached by its width and by its height differs by up to kRound pixels.
+constexpr int kRound = 2;
+void check_growth_never_worsens(bool grow_height, int fixed, int from, int to) {
+    helix::test::SampleChecks samples;
+    std::optional<CalloutLayout> prev;
+    for (int n = from; n <= to; ++n) {
+        auto in = voron_6x8();
+        (grow_height ? in.area_h : in.area_w) = n;
+        (grow_height ? in.area_w : in.area_h) = fixed;
+        const auto l = compute_callout_layout(in);
+        if (prev) {
+            const std::string at = (grow_height ? "h " : "w ") + std::to_string(n);
+            const bool same = mode_rank(l) == mode_rank(*prev);
+            SAMPLE_REQUIRE(samples, mode_rank(l) >= mode_rank(*prev), at);
+            SAMPLE_REQUIRE(samples, (!same || l.image.w + kRound >= prev->image.w), at);
+            SAMPLE_REQUIRE(samples, (!same || l.image.h + kRound >= prev->image.h), at);
+        }
+        prev = l;
+    }
+    samples.done(3 * size_t(to - from));
+}
+} // namespace
+
+TEST_CASE("a taller tile never lays its callouts out worse than a shorter one",
+          "[printer_image][callout_layout]") {
+    for (const int w : {219, 318, 400})
+        check_growth_never_worsens(true, w, 120, 700);
+}
+
+TEST_CASE("a wider tile never lays its callouts out worse than a narrower one",
+          "[printer_image][callout_layout]") {
+    for (const int h : {195, 351, 410, 600})
+        check_growth_never_worsens(false, h, 120, 800);
+}
+
+TEST_CASE("a 6x8 tile gets the same full-chip column as a 6x7 one",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    const auto tall = compute_callout_layout(in);
+    in.area_h = 351;
+    const auto shorter = compute_callout_layout(in);
+    REQUIRE(shorter.mode == CalloutMode::OneSide);
+    CHECK(tall.mode == CalloutMode::OneSide);
+    CHECK(tall.image.w == shorter.image.w);
+    CHECK(std::abs(tall.image.h - shorter.image.h) <= kRound);
 }

@@ -551,10 +551,14 @@ inline bool stack(const CalloutLayoutInput& in, const CalloutRect& img, bool hor
     return true;
 }
 
-/// How far below its contain-fit size the image may shrink to make room for
-/// leader-line columns; past this, the picture loses more than the lines give.
-/// One column buys more: without it a wide picture falls to Pinned, its chips
-/// laid over the photo, which reads worse than a smaller picture with lines.
+/// How far the image may shrink to make room for leader-line columns; past
+/// this, the picture loses more than the lines give. One column buys more:
+/// without it a wide picture falls to Pinned, its chips laid over the photo,
+/// which reads worse than a smaller picture with lines. The share is of the
+/// picture in the shortest tile that holds the column (column_ref_extent), not
+/// of the picture this tile would show: that one grows with the tile's other
+/// axis, and a limit on it would refuse a taller tile the column a shorter one
+/// gets.
 inline constexpr int kMaxImageShrinkPctOneSide = 40;
 inline constexpr int kMaxImageShrinkPctBothSides = 20;
 
@@ -842,9 +846,26 @@ inline bool try_line_modes_at(const CalloutLayoutInput& in, const CalloutRect& c
     return false;
 }
 
+/// The picture's extent across the bands in the shortest tile that holds one
+/// column of the budget's chips: as tall as the chips stacked (side bands), and
+/// tall enough to draw chips at all (three chip heights), or as wide as they are
+/// laid in a row (bands above and below). The shrink limits are shares of it.
+/// It depends on the tile only along the axis the columns stand across, so a
+/// tile grown either way never loses its columns.
+inline int column_ref_extent(const CalloutLayoutInput& in, bool horiz) {
+    int along = in.gap * int(in.budget.size() + 1);
+    for (const auto& c : in.budget)
+        along += horiz ? chip_h_of(in, c) : c.w;
+    if (horiz)
+        along = std::max(along, 3 * in.chip_h);
+    const CalloutRect ref = horiz ? fit_image(in.area_w, along, in.image_w, in.image_h)
+                                  : fit_image(along, in.area_h, in.image_w, in.image_h);
+    return horiz ? ref.w : ref.h;
+}
+
 /// Line modes at the contain-fit size, else with the image shrunk just enough
-/// for one side (up to `one_side_shrink_pct`), then for both (up to
-/// kMaxImageShrinkPctBothSides). Fit is tested
+/// for one side (up to `one_side_shrink_pct`) or both (up to
+/// kMaxImageShrinkPctBothSides), measured by column_ref_extent(). Fit is tested
 /// against the BUDGET and only the ACTIVE chips are placed, so the image never
 /// moves as chips come and go. Chips with no tagged point have no line; they dock
 /// in the space the line modes leave, and must fit there too.
@@ -864,31 +885,47 @@ inline bool try_line_modes(const CalloutLayoutInput& in, CalloutLayout& out,
     if (lined.budget.empty())
         return false;
 
+    // Every layout that fits, on either axis, at the contain-fit size or shrunk
+    // for one column or two; the largest picture wins, the first on a tie. Each
+    // one fits a larger tile too, with a picture no smaller, so the winner's
+    // picture never shrinks as the tile grows.
     const CalloutRect fitted = out.image;
-    if (try_line_modes_at(lined, fitted, loose_budget, loose_active, out))
-        return true;
-    // Sized from the same widths try_line_modes_at() accepts against: the
-    // loose chips ride in the side band too.
-    const auto [horiz, col] = line_column(in, fitted);
-    const int area = horiz ? in.area_w : in.area_h;
-    const int full = horiz ? fitted.w : fitted.h;
-    for (const int columns : {1, 2}) {
-        const int max_shrink_pct = columns == 1 ? one_side_shrink_pct : kMaxImageShrinkPctBothSides;
-        const int min_extent = full - full * max_shrink_pct / 100;
-        const int extent = area - columns * col;
-        if (extent < min_extent || extent >= full)
-            continue;
-        CalloutRect shrunk;
-        shrunk.w = horiz ? extent : int(int64_t(fitted.w) * extent / full);
-        shrunk.h = horiz ? int(int64_t(fitted.h) * extent / full) : extent;
-        shrunk.x = (in.area_w - shrunk.w) / 2;
-        shrunk.y = (in.area_h - shrunk.h) / 2;
-        // The shrink made room on this axis; the shrunk picture may leave more
-        // on the other, where the columns were never sized.
-        if (try_line_modes_at(lined, shrunk, loose_budget, loose_active, out, horiz))
-            return true;
+    const bool preferred = line_column(in, fitted).first;
+    std::optional<CalloutLayout> best;
+    const auto consider = [&](const CalloutRect& img, bool horiz) {
+        if (best && int64_t(img.w) * img.h <= int64_t(best->image.w) * best->image.h)
+            return;
+        CalloutLayout tried = out;
+        if (try_line_modes_at(lined, img, loose_budget, loose_active, tried, horiz))
+            best = std::move(tried);
+    };
+    for (const bool horiz : {preferred, !preferred}) {
+        consider(fitted, horiz);
+        // Sized from the same widths try_line_modes_at() accepts against: the
+        // loose chips ride in the side band too.
+        const int col = line_column(in, fitted, horiz).second;
+        const int area = horiz ? in.area_w : in.area_h;
+        const int full = horiz ? fitted.w : fitted.h;
+        const int ref = column_ref_extent(in, horiz);
+        for (const int columns : {1, 2}) {
+            const int max_shrink_pct =
+                columns == 1 ? one_side_shrink_pct : kMaxImageShrinkPctBothSides;
+            const int extent = area - columns * col;
+            if (extent < ref - ref * max_shrink_pct / 100 || extent >= full)
+                continue;
+            // Fitted afresh, not scaled from `fitted`: its rounding follows the
+            // other axis, and the picture must never shrink as that axis grows.
+            CalloutRect shrunk = fit_image(horiz ? extent : in.area_w, horiz ? in.area_h : extent,
+                                           in.image_w, in.image_h);
+            shrunk.x = (in.area_w - shrunk.w) / 2;
+            shrunk.y = (in.area_h - shrunk.h) / 2;
+            consider(shrunk, horiz);
+        }
     }
-    return false;
+    if (!best)
+        return false;
+    out = std::move(*best);
+    return true;
 }
 
 /// Below this area width staggered chips stand over the picture, not beside it,
@@ -912,7 +949,7 @@ inline CalloutLayoutInput compacted(const CalloutLayoutInput& in) {
 
 /// Compact chips in leader-line columns, laid out as the line modes lay out full
 /// chips: the picture gives up width for a column, within the same shrink
-/// limits, so a picture too tall for a column of full chips still gets one
+/// limits, so a tile too narrow for a column of full chips still gets one
 /// before any chip stands over it. Drawn as Staggered, the compact mode.
 inline bool try_compact_columns(const CalloutLayoutInput& in, CalloutLayout& out) {
     if (!try_line_modes(compacted(in), out, kMaxImageShrinkPctOneSide))
@@ -1113,9 +1150,7 @@ inline bool try_row_below(const CalloutLayoutInput& in, CalloutLayout& out) {
     if (in.tagged) {
         // A chip with a line keeps its label: two unlabeled fan chips read the
         // same. Expendable chips go instead, before the image gives up its
-        // lines, the most expendable first, one more at a time. Only then may
-        // the image shrink further for a single column: a smaller picture with
-        // lines reads better than chips laid over it.
+        // lines, the most expendable first, one more at a time.
         const auto has_label = [](const CalloutChipIn& c) { return c.w_unlabeled > 0; };
         const bool can_unlabel = std::any_of(in.budget.begin(), in.budget.end(), has_label) ||
                                  std::any_of(in.active.begin(), in.active.end(), has_label);
@@ -1126,7 +1161,11 @@ inline bool try_row_below(const CalloutLayoutInput& in, CalloutLayout& out) {
                 by_rank.push_back(c.kind);
         sort_small(by_rank.begin(), by_rank.end(),
                    [](CalloutKind a, CalloutKind b) { return dock_rank(a) < dock_rank(b); });
+        // With nothing to shed, the first pass only finds a smaller picture than
+        // the second may: skipped, a grown tile never trades down to it.
         for (const int one_side_pct : {kMaxImageShrinkPctBothSides, kMaxImageShrinkPctOneSide}) {
+            if (by_rank.empty() && one_side_pct != kMaxImageShrinkPctOneSide)
+                continue;
             if (try_line_modes(in, out, one_side_pct))
                 return out;
             for (size_t n = 1; n <= by_rank.size(); ++n) {
