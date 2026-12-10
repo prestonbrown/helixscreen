@@ -34,6 +34,7 @@ void draw_cb(lv_event_t* e) {
 
 void delete_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
+    ActivePrintRender::instance().remove_view();
     delete static_cast<PrintRenderViewData*>(lv_obj_get_user_data(obj));
     lv_obj_set_user_data(obj, nullptr);
 }
@@ -52,6 +53,7 @@ void* xml_create(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_add_event_cb(obj, delete_cb, LV_EVENT_DELETE, nullptr);
 
     auto& render = ActivePrintRender::instance();
+    render.add_view();
     if (render.subjects_initialized()) {
         // The frame is read at draw time, so a new frame only needs a redraw.
         data->version_observer = observe<int>(

@@ -83,6 +83,18 @@ class ActivePrintRender {
     /// @return false when there is nothing to draw (the caller shows nothing).
     bool draw(lv_layer_t* layer, const lv_area_t& dest) const;
 
+    /// A print_render_view was created or deleted. Nothing renders while
+    /// hidden unless a view exists to show it.
+    void add_view();
+    void remove_view();
+    int view_count() const {
+        return view_count_;
+    }
+    /// Moves with view_count(); for observers that start or stop the work.
+    lv_subject_t* views_subject() {
+        return views_.get();
+    }
+
     lv_subject_t* ready_subject() {
         return ready_.get();
     }
@@ -104,6 +116,9 @@ class ActivePrintRender {
     SubjectManager subjects_;
     helix::Subject ready_{};
     helix::Subject version_{};
+    helix::Subject views_{};
+    /// Live print_render_view instances; counted with or without subjects.
+    int view_count_ = 0;
     bool subjects_initialized_ = false;
 
     ObserverGuard lifecycle_observer_;

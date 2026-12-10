@@ -14,6 +14,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 namespace helix::ui {
 
 ActivePrintRender& ActivePrintRender::instance() {
@@ -28,6 +30,8 @@ void ActivePrintRender::init_subjects() {
     UI_MANAGED_SUBJECT_INT(ready_, 0, "print_render_ready", subjects_);
     version_.init_int(0);
     subjects_.register_subject(version_.get());
+    views_.init_int(view_count_);
+    subjects_.register_subject(views_.get());
     subjects_initialized_ = true;
     StaticSubjectRegistry::instance().register_deinit(
         "ActivePrintRender", []() { ActivePrintRender::instance().deinit_subjects(); });
@@ -85,6 +89,20 @@ void ActivePrintRender::refresh() {
         last_bump_ms_ = now;
         last_frame_version_ = frame;
         lv_subject_set_int(version_.get(), lv_subject_get_int(version_.get()) + 1);
+    }
+}
+
+void ActivePrintRender::add_view() {
+    ++view_count_;
+    if (subjects_initialized_ && views_.is_live()) {
+        lv_subject_set_int(views_.get(), view_count_);
+    }
+}
+
+void ActivePrintRender::remove_view() {
+    view_count_ = std::max(0, view_count_ - 1);
+    if (subjects_initialized_ && views_.is_live()) {
+        lv_subject_set_int(views_.get(), view_count_);
     }
 }
 

@@ -383,7 +383,25 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
     std::ofstream(temp_path, std::ios::binary | std::ios::trunc) << "G1 X10 Y0 E1\n";
     REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
 
+    // A print_render_view on some tile is what the hidden render is for.
+    struct ViewHold {
+        ViewHold() {
+            helix::ui::ActivePrintRender::instance().add_view();
+        }
+        ~ViewHold() {
+            helix::ui::ActivePrintRender::instance().remove_view();
+        }
+    };
+
+    SECTION("printing with no tile to show it: nothing loads") {
+        lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
+        REQUIRE(helix::ui::ActivePrintRender::instance().view_count() == 0);
+        controller.ensure_current();
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK_FALSE(controller.background_pump_running());
+    }
     SECTION("printing: the parked file is adopted and the render tick runs") {
+        ViewHold view;
         lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
         REQUIRE(lifecycle.state() == PrintState::Printing);
         controller.ensure_current();
@@ -411,6 +429,7 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
         CHECK(cached_after_ticks(8) == 7);
     }
     SECTION("finished: nothing loads until the panel is shown") {
+        ViewHold view;
         lifecycle.on_job_state_changed(helix::PrintJobState::COMPLETE,
                                        helix::PrintOutcome::COMPLETE);
         REQUIRE(lifecycle.state() == PrintState::Complete);
@@ -434,6 +453,8 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status tile shows the live render in place of the thumbnail",
                  "[print_render][print_status][panel_widget]") {
+    auto& render = helix::ui::ActivePrintRender::instance();
+    const int views_before = render.view_count();
     PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     auto* comp =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_print_status", nullptr));
@@ -447,6 +468,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(widget.verdict().rung == SizeRung::Cell);
     REQUIRE(widget.verdict().show_thumb);
+    // The printing card's two render slots are what a hidden render is for.
+    CHECK(render.view_count() == views_before + 2);
 
     const auto hidden = [comp](const char* name) {
         lv_obj_t* obj = lv_obj_find_by_name(comp, name);
@@ -478,4 +501,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     lv_subject_set_int(ready, 0);
     widget.detach();
+    lv_obj_delete(comp);
+    CHECK(render.view_count() == views_before);
 }

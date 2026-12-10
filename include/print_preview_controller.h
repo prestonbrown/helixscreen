@@ -19,6 +19,7 @@
 #include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "gcode_preview_fetcher.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
@@ -125,8 +126,8 @@ class PrintPreviewController {
     void cancel_pending_load();
 
     /// Whether the G-code loads, and its 2D render keeps up, while the panel
-    /// is hidden: a 2D viewer while a job holds the machine. The home tile
-    /// shows that render.
+    /// is hidden: a 2D viewer while a job holds the machine and a
+    /// print_render_view exists to show it.
     bool load_while_hidden() const;
 
     /// Keep the shared 2D render current: a tick that advances the hidden
@@ -200,6 +201,8 @@ class PrintPreviewController {
 
     /// Repeating tick of the shared 2D render (kBackgroundPumpMs).
     lv_timer_t* background_pump_timer_ = nullptr;
+    /// ActivePrintRender's view count: a tile appearing restarts the hidden render.
+    ObserverGuard views_observer_;
 
 #if defined(HELIX_PLATFORM_ESP32)
     /// PSRAM-resident thumbnail shown in print_thumbnail_. There is no cache

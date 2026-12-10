@@ -7,6 +7,7 @@
 #include "ui_utils.h"
 
 #include "active_print_render.h"
+#include "core/observer_factory.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
@@ -61,10 +62,20 @@ void PrintPreviewController::attach_widgets(lv_obj_t* thumbnail, lv_obj_t* viewe
     print_thumbnail_ = thumbnail;
     gcode_viewer_ = viewer;
     checklist_thumbnail_ = checklist_thumbnail;
-    ActivePrintRender::instance().set_source(viewer);
+    auto& render = ActivePrintRender::instance();
+    render.set_source(viewer);
+    // A tile appearing or going away starts or stops the hidden render.
+    views_observer_.reset();
+    if (viewer && render.subjects_initialized()) {
+        views_observer_ = observe<int>(
+            render.views_subject(), this,
+            [](PrintPreviewController* self, int) { self->ensure_current(); },
+            render.subjects_lifetime());
+    }
 }
 
 void PrintPreviewController::detach_widgets() {
+    views_observer_.reset();
     cancel_background_pump();
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_set_load_callback(gcode_viewer_, nullptr, nullptr);
@@ -685,7 +696,8 @@ void PrintPreviewController::ensure_current() {
 }
 
 bool PrintPreviewController::load_while_hidden() const {
-    return gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
+    return gcode_viewer_ && ActivePrintRender::instance().view_count() > 0 &&
+           helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
            job_holds_machine(lifecycle_.state());
 }
 
