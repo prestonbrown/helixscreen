@@ -398,6 +398,9 @@ void SideBand::on_host_deactivate(DeactivateReason) {}
 bool SideBand::uses_full_width() const {
     return false;
 }
+bool SideBand::rebuild_safe() const {
+    return true;
+}
 void SideBand::refresh() {}
 bool SideBand::take_open_request(SideBandContent) {
     return false;
