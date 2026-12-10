@@ -123,6 +123,11 @@ class InstanceSubjects {
         return prefix_;
     }
 
+    /// Death signal for the subjects this object owns: pass it when observing them.
+    [[nodiscard]] SubjectLifetime lifetime() const {
+        return subjects_.get_subjects_lifetime();
+    }
+
   private:
     struct OwnedString {
         Subject subject;

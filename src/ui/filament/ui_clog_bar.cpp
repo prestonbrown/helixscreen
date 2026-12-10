@@ -13,7 +13,7 @@
 
 namespace helix::ui {
 
-UiClogBar::UiClogBar(lv_obj_t* parent) {
+UiClogBar::UiClogBar(lv_obj_t* parent, ClogMeterFeed feed) {
     if (!parent) {
         spdlog::error("[ClogBar] NULL parent");
         return;
@@ -41,7 +41,7 @@ UiClogBar::UiClogBar(lv_obj_t* parent) {
     // track's realised pixel width.
     lv_obj_add_event_cb(track_, on_track_size_changed, LV_EVENT_SIZE_CHANGED, this);
 
-    model_.emplace([this](const ClogMeterSample&) { relayout(); });
+    model_.emplace([this](const ClogMeterSample&) { relayout(); }, std::move(feed));
     relayout();
     spdlog::debug("[ClogBar] Initialized");
 }

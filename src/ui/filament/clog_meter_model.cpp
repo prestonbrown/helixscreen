@@ -8,10 +8,15 @@
 
 namespace helix::ui {
 
-ClogMeterModel::ClogMeterModel(Callback on_change) : on_change_(std::move(on_change)) {
+ClogMeterFeed ams_clog_meter_feed() {
     auto& ams = AmsState::instance();
     const auto subjects = ams.clog_meter_subjects();
+    return {subjects.mode,       subjects.value,    subjects.warning,
+            subjects.danger_pct, subjects.peak_pct, ams.get_subjects_lifetime()};
+}
 
+ClogMeterModel::ClogMeterModel(Callback on_change, ClogMeterFeed feed)
+    : on_change_(std::move(on_change)) {
     // Immediate observers: the callbacks below only move geometry and set
     // styles in the renderers, never observer lifecycle (#82).
     //
@@ -20,7 +25,7 @@ ClogMeterModel::ClogMeterModel(Callback on_change) : on_change_(std::move(on_cha
     // sample_ is fully populated by the time this returns — but on_change_ is
     // not called for those, because the renderer that owns this model is still
     // being constructed.
-    auto lifetime = ams.get_subjects_lifetime();
+    auto lifetime = feed.lifetime;
     auto field = [this, lifetime](int ClogMeterSample::*member, lv_subject_t* subject) {
         return observe<int>(
             subject, this,
@@ -31,11 +36,11 @@ ClogMeterModel::ClogMeterModel(Callback on_change) : on_change_(std::move(on_cha
             lifetime, Dispatch::Immediate);
     };
 
-    mode_obs_ = field(&ClogMeterSample::mode, subjects.mode);
-    value_obs_ = field(&ClogMeterSample::value, subjects.value);
-    warning_obs_ = field(&ClogMeterSample::warning, subjects.warning);
-    danger_obs_ = field(&ClogMeterSample::danger_pct, subjects.danger_pct);
-    peak_obs_ = field(&ClogMeterSample::peak_pct, subjects.peak_pct);
+    mode_obs_ = field(&ClogMeterSample::mode, feed.mode);
+    value_obs_ = field(&ClogMeterSample::value, feed.value);
+    warning_obs_ = field(&ClogMeterSample::warning, feed.warning);
+    danger_obs_ = field(&ClogMeterSample::danger_pct, feed.danger_pct);
+    peak_obs_ = field(&ClogMeterSample::peak_pct, feed.peak_pct);
 
     ready_ = true;
 }

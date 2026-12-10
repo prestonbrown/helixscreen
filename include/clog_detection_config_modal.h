@@ -8,6 +8,7 @@
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -41,7 +42,12 @@ class AmsBackend;
  */
 class ClogDetectionConfigModal : public Modal {
   public:
-    ClogDetectionConfigModal(const std::string& widget_id, const std::string& panel_id);
+    /// Told the saved source and danger threshold, so the widget that opened
+    /// the modal redraws under them.
+    using SavedCallback = std::function<void(int source, int danger_threshold)>;
+
+    ClogDetectionConfigModal(const std::string& widget_id, const std::string& panel_id,
+                             SavedCallback on_saved = {});
     ~ClogDetectionConfigModal() override;
 
     /**
@@ -96,6 +102,7 @@ class ClogDetectionConfigModal : public Modal {
     static void on_det_length_changed(lv_event_t* e);
 
     std::string widget_id_;
+    SavedCallback on_saved_;
     std::string panel_id_;
     int source_ = 0;             // 0=auto, 1=encoder, 2=flowguard, 3=afc
     int detection_mode_ = 2;     // 0=off, 1=manual, 2=auto

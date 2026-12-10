@@ -28,7 +28,9 @@ namespace helix::ui {
  */
 class UiClogBar {
   public:
-    explicit UiClogBar(lv_obj_t* parent);
+    /// @p feed is the subjects the bar draws from: AmsState's unless the
+    /// owner publishes its own configured reading.
+    explicit UiClogBar(lv_obj_t* parent, ClogMeterFeed feed = ams_clog_meter_feed());
     ~UiClogBar();
 
     UiClogBar(const UiClogBar&) = delete;

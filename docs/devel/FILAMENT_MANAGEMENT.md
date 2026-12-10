@@ -2139,8 +2139,10 @@ Per-slot error indicators and per-unit error badges, driven by `SlotInfo.error` 
 Three backend sources (encoder, Flowguard, AFC buffer) feed one set of `clog_meter_*`
 subjects, derived in `AmsState::sync_clog_meter_from_info()`
 (`src/printer/ams_state_clog.cpp`). Source precedence is **flowguard > encoder > AFC
-buffer** (then the legacy `clog_detection` flag), overridable per widget via
-`set_source_override()` (0 auto, 1 encoder, 2 flowguard, 3 AFC). A buffer's
+buffer** (then the legacy `clog_detection` flag). Those subjects carry the unconfigured
+reading; each Clog Detection widget copy publishes its own reading under its configured
+source (0 auto, 1 encoder, 2 flowguard, 3 AFC) and danger threshold through
+`AmsState::publish_clog_meter()`, from the inputs of the last sync. A buffer's
 position is not clog detection and never reaches these subjects; see
 [Filament buffer reading](#filament-buffer-reading).
 
