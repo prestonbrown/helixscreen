@@ -107,7 +107,9 @@ TEST_CASE("print status tile: the buttons lose their captions where both do not 
 
 TEST_CASE("print status tile: temperatures need the big tile, printing, and the room",
           "[print_status_widget][layout]") {
+    // A Cell, so the row has the card's width.
     auto in = printing(400, 300);
+    in.needs.wide = rung_box(1000, 70);
     in.big_tile = false;
     CHECK_FALSE(decide_print_status_widget_layout(in).show_temps);
 
@@ -133,6 +135,7 @@ TEST_CASE("print status tile: temperatures need the big tile, printing, and the 
 TEST_CASE("print status tile: without a queued job the temperatures still get their turn",
           "[print_status_widget][layout]") {
     auto in = printing(400, 70 + 20 + 45 + 25);
+    in.needs.wide = rung_box(1000, 70);
     in.big_tile = true;
     in.has_up_next = false;
     const auto v = decide_print_status_widget_layout(in);
@@ -165,6 +168,38 @@ TEST_CASE("print status tile: a Wide tile fits the detail line to its text colum
     in.needs.wide = rung_box(400, 70);
     REQUIRE(decide_print_status_widget_layout(in).rung == SizeRung::Cell);
     CHECK(decide_print_status_widget_layout(in).show_detail);
+}
+
+TEST_CASE("print status tile: a Wide tile fits its printing rows to the text column",
+          "[print_status_widget][layout]") {
+    // 300 wide, a 180 column beside the picture: the buttons and up-next fit it,
+    // the captions (220) and the temperatures (300) do not.
+    auto in = printing(300, 300);
+    in.big_tile = true;
+    REQUIRE(decide_print_status_widget_layout(in).rung == SizeRung::Wide);
+    auto v = decide_print_status_widget_layout(in);
+    CHECK(v.show_controls);
+    CHECK_FALSE(v.controls_labelled);
+    CHECK(v.show_up_next);
+    CHECK_FALSE(v.show_temps);
+
+    in.wide_column_w = 220;
+    CHECK(decide_print_status_widget_layout(in).controls_labelled);
+
+    // A column narrower than the icon buttons ends the rows under the lines.
+    in.detail = {90, 20};
+    in.wide_column_w = 99;
+    v = decide_print_status_widget_layout(in);
+    CHECK(v.show_detail);
+    CHECK_FALSE(v.show_controls);
+    CHECK_FALSE(v.show_up_next);
+
+    // Idle keeps its rows at the card's width.
+    auto idle_in = idle(300, 300);
+    idle_in.detail = {90, 20};
+    idle_in.wide_column_w = 99;
+    REQUIRE(decide_print_status_widget_layout(idle_in).rung == SizeRung::Wide);
+    CHECK(decide_print_status_widget_layout(idle_in).show_up_next);
 }
 
 TEST_CASE("print status tile: idle shows the detail line where it fits",

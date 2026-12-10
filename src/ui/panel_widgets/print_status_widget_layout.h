@@ -14,7 +14,9 @@
 //   Wide    the picture beside that column.
 // Under the rung's block come optional rows, each shown only where the height left
 // holds it, in priority order. A row that does not fit ends the list, so a lower row
-// never shows while a higher one is missing.
+// never shows while a higher one is missing. Printing, the rows sit in the text
+// column, so a Wide tile fits them to wide_column_w and its picture runs the
+// card's height.
 
 #include "src/ui/panel_widgets/size_rung.h"
 
@@ -39,7 +41,7 @@ struct PrintStatusWidgetLayoutInput {
     int wide_column_w = 0;
     /// Pause and Stop while printing, icon-only. Idle, the buttons are in the rungs.
     PrintTileRow controls;
-    int controls_labelled_w = 0; ///< the button row with both captions
+    int controls_labelled_w = 0; ///< the button row with every caption
     PrintTileRow up_next;
     bool has_up_next = false; ///< a queued job is waiting
     PrintTileRow temps;
@@ -91,8 +93,10 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
         v.used_h += row.h;
         return true;
     };
-    const auto take = [&](const PrintTileRow& row) { return take_in(row, in.content_w); };
     const int column_w = v.rung == SizeRung::Wide ? in.wide_column_w : in.content_w;
+    // Printing, every row is in the text column; idle, only the detail line is.
+    const int rows_w = in.active ? column_w : in.content_w;
+    const auto take = [&](const PrintTileRow& row) { return take_in(row, rows_w); };
 
     // The idle buttons are inside every rung; printing, they are the first row
     // under the progress.
@@ -107,7 +111,7 @@ decide_print_status_widget_layout(const PrintStatusWidgetLayoutInput& in) {
         v.show_detail = open && take_in(in.detail, column_w);
         open = v.show_detail;
     }
-    v.controls_labelled = v.show_controls && in.content_w >= in.controls_labelled_w;
+    v.controls_labelled = v.show_controls && rows_w >= in.controls_labelled_w;
 
     v.show_up_next = open && in.has_up_next && take(in.up_next);
     open = open && (v.show_up_next || !in.has_up_next);

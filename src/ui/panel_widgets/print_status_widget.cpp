@@ -120,15 +120,13 @@ PrintStatusTileParts measure_print_status_tile_parts() {
     const int name_row_w = name_w + xs + icon_sm;
     p.active.cell =
         rung_box(std::max(progress_w, name_row_w), name_row_h + xxs + heading_h + xxs + bar);
-    // Wide: the column takes 65% beside a 35% picture.
-    p.active.wide = rung_box((p.active.cell.w + sm) * 100 / 65, p.active.cell.h);
+
     // Preparing: the phase bar and its status line take the progress line's and the
     // bar's place. The phase message and time left share a line and wrap to a second
     // where the width runs out, so both lines are counted.
     const int preparing_h = bar + xs + small_h + xs + small_h;
     p.preparing.glance = rung_box(progress_w, preparing_h);
     p.preparing.cell = rung_box(std::max(progress_w, name_row_w), name_row_h + xxs + preparing_h);
-    p.preparing.wide = rung_box(p.active.wide.w, p.preparing.cell.h);
     // The finish time alone; the layer count after it truncates.
     p.active_detail = {measure_text_px(fmt::format(lv_tr("Done {}"), "88:88 PM") + " +8", small),
                        small_h + xxs};
@@ -141,6 +139,12 @@ PrintStatusTileParts measure_print_status_tile_parts() {
         std::max({measure_text_px(lv_tr("Resume"), body), measure_text_px(lv_tr("Pause"), body),
                   measure_text_px(lv_tr("Stop"), body), measure_text_px(lv_tr("Skip"), body)});
     p.control_labelled_button_w = icon_sm + xxs + caption_w + 2 * xxs;
+    // Wide: the column takes 65% beside a 35% picture, and holds the three buttons
+    // icon-only under its lines. Narrower than that, the tile stacks as a Cell.
+    const int controls_icon_w = 3 * p.control_button_w + 2 * p.control_gap;
+    p.active.wide =
+        rung_box((std::max(p.active.cell.w, controls_icon_w) + sm) * 100 / 65, p.active.cell.h);
+    p.preparing.wide = rung_box(p.active.wide.w, p.preparing.cell.h);
 
     // Idle: the buttons are the Glance; a Cell puts the name over them.
     const int icon_buttons_w = 2 * btn + xs;
