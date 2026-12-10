@@ -207,3 +207,25 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
     lv_obj_delete(rebuilt);
     helix::ui::gcode_viewer_discard_handoff();
 }
+
+TEST_CASE_METHOD(PrintStatusPreviewFixture,
+                 "Print status: a rebuild leaves another file's parked handoff in place",
+                 "[print_status][preview_fetch][runtime-rotation][slow]") {
+    report_print(kPrintA);
+    start_fetch(kPrintA);
+    land(kPrintA);
+    REQUIRE(helix::ui::gcode_viewer_has_content(viewer_));
+
+    // The detail view parked another file while its start awaits confirmation.
+    const std::string other = "other_print.gcode";
+    const std::string other_path = (cache_.dir / "other_print.gcode").string();
+    { std::ofstream(other_path) << "G1 X1\n"; }
+    REQUIRE(helix::ui::gcode_viewer_park_file_handoff(other, other_path));
+    REQUIRE(helix::ui::gcode_viewer_has_handoff_for(other));
+
+    PrintStatusPanelTestAccess::tear_down_preview_for_rebuild(*panel_);
+
+    CHECK(helix::ui::gcode_viewer_has_handoff_for(other));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for(kPrintA));
+    helix::ui::gcode_viewer_discard_handoff();
+}
