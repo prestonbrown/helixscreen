@@ -135,21 +135,13 @@ void draw_ring_over_children(lv_event_t* e) {
     lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
 }
 
-/// The topmost visible sibling stacked above @p base that covers all of @p layout (the
-/// setup wizard is built on the screen beside the app layout rather than pushed as an
-/// overlay), else nullptr. @p base is the layout or the overlay on top of it. A sibling
-/// smaller than the layout, such as a toast, never takes the keys, and neither does a
-/// backdrop or screen chrome, which hold no controls of their own.
-lv_obj_t* cover_above(lv_obj_t* layout, lv_obj_t* base) {
-    lv_obj_t* parent = lv_obj_get_parent(layout);
-    if (parent == nullptr) {
-        return nullptr;
-    }
-    lv_area_t under;
-    lv_obj_get_coords(layout, &under);
+/// The topmost visible child of @p parent, above @p stop, that covers all of @p area and
+/// holds a control, else nullptr. A child smaller than the area (a toast), a backdrop, screen
+/// chrome, or a layer with nothing to press (confetti, a busy scrim) never takes the keys.
+lv_obj_t* cover_in(lv_obj_t* parent, const lv_area_t& area, const lv_obj_t* stop) {
     for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(parent)) - 1; i >= 0; --i) {
         lv_obj_t* child = lv_obj_get_child(parent, i);
-        if (child == base || child == layout) {
+        if (child == stop) {
             break;
         }
         if (lv_obj_is_hidden(child) || nav::is_backdrop(child) ||
@@ -158,22 +150,40 @@ lv_obj_t* cover_above(lv_obj_t* layout, lv_obj_t* base) {
         }
         lv_area_t over;
         lv_obj_get_coords(child, &over);
-        if (over.x1 <= under.x1 && over.y1 <= under.y1 && over.x2 >= under.x2 &&
-            over.y2 >= under.y2) {
+        if (over.x1 <= area.x1 && over.y1 <= area.y1 && over.x2 >= area.x2 && over.y2 >= area.y2 &&
+            !KeyNavigator::candidates(child).empty()) {
             return child;
         }
     }
     return nullptr;
 }
 
-/// The full-screen flow laid over the app and its overlays, or nullptr.
+/// A full-screen layer on LVGL's top layer (the first-run tour, the lock screen). It draws
+/// over everything on the screen, dialogs included.
+lv_obj_t* top_layer_cover() {
+    lv_obj_t* top = lv_layer_top();
+    lv_obj_t* screen = lv_screen_active();
+    if (top == nullptr || screen == nullptr) {
+        return nullptr;
+    }
+    lv_area_t area;
+    lv_obj_get_coords(screen, &area);
+    return cover_in(top, area, nullptr);
+}
+
+/// A full-screen flow built on the screen beside the app layout (the setup wizard), above
+/// the layout and any overlay on it, else nullptr.
 lv_obj_t* app_cover() {
     lv_obj_t* layout = nav::app_layout();
-    if (layout == nullptr) {
+    lv_obj_t* parent = layout != nullptr ? lv_obj_get_parent(layout) : nullptr;
+    if (parent == nullptr) {
         return nullptr;
     }
     lv_obj_t* overlay = nav::top_overlay();
-    return cover_above(layout, overlay != nullptr ? overlay : layout);
+    lv_area_t area;
+    lv_obj_get_coords(layout, &area);
+    lv_obj_t* cover = cover_in(parent, area, overlay != nullptr ? overlay : layout);
+    return cover != layout ? cover : nullptr;
 }
 
 bool center_inside(const lv_obj_t* obj, const lv_obj_t* other) {
@@ -362,6 +372,9 @@ lv_obj_t* KeyNavigator::scope_root() const {
     KeyboardManager& kb = KeyboardManager::instance();
     if (kb.is_visible() && kb.get_instance() != nullptr) {
         return kb.get_instance();
+    }
+    if (lv_obj_t* cover = top_layer_cover()) {
+        return cover;
     }
     if (lv_obj_t* dialog = ModalStack::instance().top_dialog()) {
         return dialog;
@@ -580,6 +593,13 @@ bool KeyNavigator::back() {
         scope_changed();
         return true;
     }
+    // A full-screen layer over the app owns Back: its own Escape handling decides, and the
+    // dialogs, panels and overlays under it never see it.
+    if (lv_obj_t* cover = top_layer_cover()) {
+        uint32_t esc = LV_KEY_ESC;
+        lv_obj_send_event(cover, LV_EVENT_KEY, &esc);
+        return true;
+    }
     ModalStack& modals = ModalStack::instance();
     if (lv_obj_t* dialog = modals.top_dialog()) {
         // The dialog's own Escape path, so a modal's on_escape() decides what Back means.
@@ -589,8 +609,6 @@ bool KeyNavigator::back() {
             return true;
         }
     }
-    // A full-screen flow over the app owns Back: its own Escape handling decides, and the
-    // panels and overlays it hides never see it.
     if (lv_obj_t* cover = app_cover()) {
         uint32_t esc = LV_KEY_ESC;
         lv_obj_send_event(cover, LV_EVENT_KEY, &esc);

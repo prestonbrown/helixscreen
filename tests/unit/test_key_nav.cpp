@@ -15,6 +15,7 @@
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "scope_exit.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -706,6 +707,42 @@ TEST_CASE_METHOD(CoverFx, "a full-screen flow over an open overlay takes the key
 
     keys.press(LV_KEY_RIGHT);
     CHECK(keys.focused() == wizard_button);
+}
+
+TEST_CASE_METHOD(CoverFx, "a full-screen layer on the top layer takes the keys and Back",
+                 "[key_nav]") {
+    auto top_child = [](int32_t w, int32_t h) {
+        lv_obj_t* obj = lv_obj_create(lv_layer_top());
+        lv_obj_set_size(obj, w, h);
+        return obj;
+    };
+    lv_obj_t* confetti = top_child(800, 480); // full-screen, nothing to press
+    lv_obj_t* tour = top_child(800, 480);
+    helix::ScopeExit cleanup([&] {
+        lv_obj_delete(tour);
+        lv_obj_delete(confetti);
+    });
+    lv_obj_t* tour_button = make_button(tour, 600, 400);
+    lv_obj_set_hidden(tour, true);
+    lv_obj_update_layout(lv_layer_top());
+
+    keys.press(LV_KEY_RIGHT); // a top layer with no control leaves the keys with the app
+    CHECK(keys.focused() == home_button);
+
+    lv_obj_set_hidden(tour, false);
+    uint32_t tour_key = 0;
+    lv_obj_add_event_cb(
+        tour,
+        [](lv_event_t* e) {
+            *static_cast<uint32_t*>(lv_event_get_user_data(e)) = lv_event_get_key(e);
+        },
+        LV_EVENT_KEY, &tour_key);
+    lv_obj_update_layout(lv_layer_top());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == tour_button);
+    keys.press(LV_KEY_ESC);
+    CHECK(tour_key == LV_KEY_ESC);
 }
 
 TEST_CASE_METHOD(CoverFx, "a closing dialog's backdrop never takes the keys", "[key_nav]") {
