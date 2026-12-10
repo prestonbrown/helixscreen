@@ -526,6 +526,49 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the tile shows a 3D viewer's frame only whi
     lv_obj_delete(viewer);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "the tile redraws when its viewer flips between 2D and 3D",
+                 "[print_render][gles]") {
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    auto& render = ActivePrintRender::instance();
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    REQUIRE(pump_viewer(viewer));
+    const uint32_t version_2d = helix::ui::gcode_viewer_frame_version(viewer);
+    REQUIRE(version_2d > 0);
+
+    // The 3D renderer holds exactly as many frames, so only the mode tells
+    // the two pictures apart.
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
+    helix::test_access::gcode_viewer_wait_for_build(viewer);
+    helix::ui::UpdateQueue::instance().drain();
+    GCodeGLESRenderer* r3d = helix::test_access::gcode_viewer_3d_renderer(viewer);
+    REQUIRE(r3d != nullptr);
+    for (uint32_t i = r3d->frame_version(); i < version_2d; ++i) {
+        GCodeGLESRendererTestAccess::install(*r3d, block_frame(*r3d));
+    }
+    REQUIRE(r3d->frame_version() == version_2d);
+
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Layer2D);
+    render.set_source(viewer);
+    lv_tick_inc(ActivePrintRender::kTileBumpMinMs + 1);
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+    const int before = lv_subject_get_int(render.version_subject());
+
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
+    REQUIRE(helix::ui::gcode_viewer_frame_version(viewer) == version_2d);
+    lv_tick_inc(ActivePrintRender::kTileBumpMinMs + 1);
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+    CHECK(lv_subject_get_int(render.version_subject()) == before + 1);
+
+    render.set_source(nullptr);
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(viewer);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a paused 3D viewer pumped with no GL goes on in 2D",
                  "[print_render][gles][gcode_viewer]") {
     lv_obj_t* viewer = make_3d_viewer(test_screen());
