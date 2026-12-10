@@ -2315,6 +2315,8 @@ class InProcessInstall {
         UpdateCheckerTestAccess::set_install_log(checker_, tmp + "/install.log");
         UpdateCheckerTestAccess::set_restart_action(checker_, [] {});
         UpdateCheckerTestAccess::set_status_hold_ms(checker_, 0, 0);
+        // install.sh exits in milliseconds; the production 200 ms poll would be most of the case.
+        UpdateCheckerTestAccess::set_install_poll_interval(checker_, std::chrono::milliseconds(5));
     }
     ~InProcessInstall() {
         helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback_;
@@ -2387,6 +2389,27 @@ std::string automatic_install_records(int exit_code) {
 
 } // namespace
 
+TEST_CASE("An in-process install puts the checker's install settings back",
+          "[update_checker][installer][do_install]") {
+    auto& checker = UpdateChecker::instance();
+    const auto before = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    auto tmp = make_temp_dir("helix_install_restore");
+    REQUIRE(!tmp.empty());
+    {
+        InProcessInstall install(tmp);
+        UpdateCheckerTestAccess::set_install_timeout(checker,
+                                                     before.timeout + std::chrono::seconds(1));
+        const auto during = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+        REQUIRE(during.poll_interval != before.poll_interval);
+        REQUIRE(during.timeout != before.timeout);
+    }
+    const auto after = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    CHECK(after.poll_interval == before.poll_interval);
+    CHECK(after.timeout == before.timeout);
+    CHECK(after.install_log_override == before.install_log_override);
+    remove_dir(tmp);
+}
+
 TEST_CASE("do_install never runs the installer in test mode",
           "[update_checker][installer][do_install][test_mode]") {
     auto tmp = make_temp_dir("helix_install_testmode");
@@ -2409,8 +2432,9 @@ TEST_CASE("do_install never runs the installer in test mode",
     remove_dir(tmp);
 }
 
+// [slow]: it waits out a 150 ms install timeout, the margin install.sh needs to start its child.
 TEST_CASE("A timed-out install.sh is stopped together with everything it started",
-          "[update_checker][installer][do_install]") {
+          "[update_checker][installer][do_install][slow]") {
     auto tmp = make_temp_dir("helix_install_timeout");
     REQUIRE(!tmp.empty());
     // An installer stuck in a pipeline, with a child of its own still running.
@@ -2420,7 +2444,9 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
 
     {
         InProcessInstall install(tmp);
-        UpdateCheckerTestAccess::set_install_timeout(install.checker(), 2);
+        // Long enough for install.sh to start its child on a loaded runner.
+        UpdateCheckerTestAccess::set_install_timeout(install.checker(),
+                                                     std::chrono::milliseconds(150));
         install.run(tarball);
     }
 
@@ -2500,12 +2526,13 @@ TEST_CASE("do_install holds the self-restart sentinel while install.sh runs",
     const std::string sentinel = tmp + "/.helixscreen/self_restart_sentinel";
 
     // A failing installer that records what it saw: the sentinel exists, and
-    // names it, while it runs.
+    // names it, while it runs. The app names the pid once the fork returns, so
+    // the installer waits (5 s at most) for the sentinel to say something.
     const std::string seen = tmp + "/seen";
-    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nsleep 1\n{ cat '" + sentinel +
-                                                           "' 2>/dev/null || echo missing; "
-                                                           "echo \"self=$$\"; } > '" +
-                                                           seen + "'\nexit 1\n");
+    const std::string tarball = installer_tarball(
+        tmp, "#!/bin/sh\ni=0\nwhile [ ! -s '" + sentinel +
+                 "' ] && [ $i -lt 500 ]; do sleep 0.01; i=$((i+1)); done\n{ cat '" + sentinel +
+                 "' 2>/dev/null || echo missing; echo \"self=$$\"; } > '" + seen + "'\nexit 1\n");
 
     {
         InProcessInstall install(tmp);
@@ -4082,10 +4109,11 @@ TEST_CASE("A download worker starts with the install settings of the checker and
                                                    "https://invalid.test/plan.zip");
     // A setting of the checker's own, so the plan is seen to carry it and not
     // a constant. Back to the default when this ends, however it ends.
-    UpdateCheckerTestAccess::set_install_timeout(checker, 7);
+    UpdateCheckerTestAccess::set_install_timeout(checker, std::chrono::seconds(7));
     struct RestoreTimeout {
         ~RestoreTimeout() {
-            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(), 600);
+            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(),
+                                                         std::chrono::seconds(600));
         }
     } restore_timeout;
 
@@ -4102,7 +4130,7 @@ TEST_CASE("A download worker starts with the install settings of the checker and
     CHECK(worker->download_bytes == 1024);
     // And the install plan it will run.
     CHECK(worker->plan.version == "9.9.9");
-    CHECK(worker->plan.timeout_seconds == 7);
+    CHECK(worker->plan.timeout == std::chrono::seconds(7));
 }
 
 TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",

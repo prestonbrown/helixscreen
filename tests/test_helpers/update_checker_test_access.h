@@ -5,6 +5,7 @@
 #include "helix_thread.h"
 #include "system/update_checker.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -125,8 +126,13 @@ class UpdateCheckerTestAccess {
     }
 
     /// Shorten (or restore) how long do_install() waits for install.sh.
-    static void set_install_timeout(UpdateChecker& c, int seconds) {
-        c.install_timeout_seconds_ = seconds;
+    static void set_install_timeout(UpdateChecker& c, std::chrono::milliseconds timeout) {
+        c.install_timeout_ = timeout;
+    }
+
+    /// How often do_install() checks whether install.sh has exited.
+    static void set_install_poll_interval(UpdateChecker& c, std::chrono::milliseconds interval) {
+        c.install_poll_interval_ = interval;
     }
 
     /// Run the install step as the automatic scheduler would.
@@ -270,8 +276,8 @@ class UpdateCheckerTestAccess {
     class ScopedInstallSettings {
       public:
         explicit ScopedInstallSettings(UpdateChecker& c)
-            : c_(c), install_log_(c.install_log_override_),
-              timeout_seconds_(c.install_timeout_seconds_), complete_hold_ms_(c.complete_hold_ms_),
+            : c_(c), install_log_(c.install_log_override_), timeout_(c.install_timeout_),
+              poll_interval_(c.install_poll_interval_), complete_hold_ms_(c.complete_hold_ms_),
               restart_hold_ms_(c.restart_hold_ms_),
               restart_marshal_timeout_ms_(c.restart_marshal_timeout_ms_),
               stop_after_arm_(c.stop_after_arm_for_test_), install_root_(c.install_root_override_),
@@ -284,7 +290,8 @@ class UpdateCheckerTestAccess {
         }
         ~ScopedInstallSettings() {
             c_.install_log_override_ = install_log_;
-            c_.install_timeout_seconds_ = timeout_seconds_;
+            c_.install_timeout_ = timeout_;
+            c_.install_poll_interval_ = poll_interval_;
             c_.complete_hold_ms_ = complete_hold_ms_;
             c_.restart_hold_ms_ = restart_hold_ms_;
             c_.restart_marshal_timeout_ms_ = restart_marshal_timeout_ms_;
@@ -303,7 +310,8 @@ class UpdateCheckerTestAccess {
       private:
         UpdateChecker& c_;
         std::string install_log_;
-        int timeout_seconds_;
+        std::chrono::milliseconds timeout_;
+        std::chrono::milliseconds poll_interval_;
         uint32_t complete_hold_ms_;
         uint32_t restart_hold_ms_;
         uint32_t restart_marshal_timeout_ms_;

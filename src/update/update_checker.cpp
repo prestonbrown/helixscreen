@@ -2555,7 +2555,8 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     plan.version = version;
     plan.install_root_override = install_root_override_;
     plan.install_log_override = install_log_override_;
-    plan.timeout_seconds = install_timeout_seconds_;
+    plan.timeout = install_timeout_;
+    plan.poll_interval = install_poll_interval_;
     plan.complete_hold_ms = complete_hold_ms_;
     plan.restart_hold_ms = restart_hold_ms_;
     plan.restart_marshal_timeout_ms = restart_marshal_timeout_ms_;
@@ -2898,8 +2899,8 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
             if (log_fd >= 0)
                 close(log_fd);
 
-            const int timeout_seconds = plan.timeout_seconds;
-            constexpr auto kPollInterval = std::chrono::milliseconds(200);
+            const int timeout_seconds = static_cast<int>(
+                std::chrono::duration_cast<std::chrono::seconds>(plan.timeout).count());
             constexpr auto kTermGrace = std::chrono::milliseconds(500);
 
             static constexpr const char* install_message_keys[] = {
@@ -2916,8 +2917,8 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                                             .count());
             };
             int last_reported = 0;
-            const ChildWaitResult wait = terminate_and_reap(
-                pid, start + std::chrono::seconds(timeout_seconds), kTermGrace, kPollInterval, [&] {
+            const ChildWaitResult wait =
+                terminate_and_reap(pid, start + plan.timeout, kTermGrace, plan.poll_interval, [&] {
                     const int elapsed = elapsed_seconds();
                     if (elapsed >= last_reported + 10 && elapsed < timeout_seconds) {
                         last_reported = elapsed - elapsed % 10;

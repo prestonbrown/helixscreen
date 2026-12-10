@@ -1092,7 +1092,9 @@ class UpdateChecker {
         std::string version;
         std::string install_root_override; // tests only
         std::string install_log_override;  // tests only
-        int timeout_seconds = 0;
+        std::chrono::milliseconds timeout{0};
+        /// How often the wait for install.sh checks whether it has exited.
+        std::chrono::milliseconds poll_interval{200};
         uint32_t complete_hold_ms = 0;
         uint32_t restart_hold_ms = 0;
         uint32_t restart_marshal_timeout_ms = 5000;
@@ -1165,7 +1167,9 @@ class UpdateChecker {
     /// Where do_install() logs install.sh's output instead of the system log; tests only.
     std::string install_log_override_;
     /// How long do_install() waits for install.sh before killing it.
-    int install_timeout_seconds_ = 600;
+    std::chrono::milliseconds install_timeout_{std::chrono::seconds(600)};
+    /// How often that wait checks whether install.sh has exited.
+    std::chrono::milliseconds install_poll_interval_{200};
     /// How long each terminal frame is held so the LVGL thread can paint it.
     /// update_download_modal.xml documents 2s on Complete, then 1s on
     /// Restarting. Members rather than constants so tests need not wait 3s.
