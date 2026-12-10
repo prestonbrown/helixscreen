@@ -2,15 +2,18 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <prop name="inst" type="string" default="print_stats"/>
+  </api>
   <!--
-    Print stats home tile. PrintStatsWidget publishes print_stats_rung (SizeRung),
-    print_stats_content (0 loading, 1 no history, 2 activity), print_stats_support
+    Print stats home tile. PrintStatsWidget publishes ${inst}_rung (SizeRung),
+    ${inst}_content (0 loading, 1 no history, 2 activity), ${inst}_support
     (0 none, 1 prints only, 2 full), the show/side-by-side flags, the hero and support
     texts, and seven day bars with their weekday initials; everything below binds off
     them. A tap opens the history dashboard.
 
     Rungs: 1 strip (this week's hours and its label on one line, in the largest fonts
-    print_stats_strip_text says hold it whole), 3 cell (the hours over
+    ${inst}_strip_text says hold it whole), 3 cell (the hours over
     "this week", and the lifetime print count where it fits), 4 wide (the hours beside the
     seven bars, over the lifetime line), 5 full (the hours over the bars, a weekday initial
     under each bar, then the lifetime line).
@@ -40,49 +43,49 @@
     <style name="styles.press_wash" selector="pressed"/>
 
     <pass_through name="ps_main" width="100%" height="content" style_pad_row="#space_xxs" style_pad_column="#space_xs">
-      <bind_style_if_eq name="ps_main_row" subject="print_stats_side_by_side" ref_value="1"/>
-      <bind_style_if_eq name="ps_main_column" subject="print_stats_side_by_side" ref_value="0"/>
+      <bind_style_if_eq name="ps_main_row" subject="${inst}_side_by_side" ref_value="1"/>
+      <bind_style_if_eq name="ps_main_column" subject="${inst}_side_by_side" ref_value="0"/>
       <!-- With the bars showing, the chart takes the height the lines leave. -->
-      <bind_style_if_eq name="styles.tile_fill" subject="print_stats_show_bars" ref_value="1"/>
+      <bind_style_if_eq name="styles.tile_fill" subject="${inst}_show_bars" ref_value="1"/>
 
       <pass_through name="ps_hero_block" height="content" style_pad_row="0" style_pad_column="#space_xs">
-        <bind_style_if_eq name="ps_hero_inline" subject="print_stats_rung" ref_value="1"/>
-        <bind_style_if_not_eq name="ps_hero_stacked" subject="print_stats_rung" ref_value="1"/>
-        <text_heading name="ps_hero" bind_text="print_stats_hero" clickable="false" event_bubble="true">
-          <bind_flag_if_eq subject="print_stats_content" flag="hidden" ref_value="1"/>
+        <bind_style_if_eq name="ps_hero_inline" subject="${inst}_rung" ref_value="1"/>
+        <bind_style_if_not_eq name="ps_hero_stacked" subject="${inst}_rung" ref_value="1"/>
+        <text_heading name="ps_hero" bind_text="${inst}_hero" clickable="false" event_bubble="true">
+          <bind_flag_if_eq subject="${inst}_content" flag="hidden" ref_value="1"/>
           <bind_style_if name="ps_font_body"
-                         cond="print_stats_strip_text eq 1 or print_stats_strip_text eq 2 or print_stats_strip_text eq 5 or print_stats_strip_text eq 6"/>
-          <bind_style_if name="ps_font_small" cond="print_stats_strip_text eq 3 or print_stats_strip_text eq 7"/>
+                         cond="${inst}_strip_text eq 1 or ${inst}_strip_text eq 2 or ${inst}_strip_text eq 5 or ${inst}_strip_text eq 6"/>
+          <bind_style_if name="ps_font_small" cond="${inst}_strip_text eq 3 or ${inst}_strip_text eq 7"/>
         </text_heading>
         <text_small name="ps_hero_label"
-                    bind_text="print_stats_hero_label" long_mode="dots" style_text_color="#text_muted" clickable="false"
+                    bind_text="${inst}_hero_label" long_mode="dots" style_text_color="#text_muted" clickable="false"
                     event_bubble="true">
-          <bind_style_if_eq name="styles.tile_fill" subject="print_stats_rung" ref_value="1"/>
+          <bind_style_if_eq name="styles.tile_fill" subject="${inst}_rung" ref_value="1"/>
           <bind_style_if name="ps_font_xs"
-                         cond="print_stats_strip_text eq 2 or print_stats_strip_text eq 3 or print_stats_strip_text eq 6 or print_stats_strip_text eq 7"/>
+                         cond="${inst}_strip_text eq 2 or ${inst}_strip_text eq 3 or ${inst}_strip_text eq 6 or ${inst}_strip_text eq 7"/>
         </text_small>
       </pass_through>
 
       <!-- Seven bars on a baseline, today on the right, initials under them at Full. -->
       <pass_through name="ps_chart" width="100%" height="100%" flex_grow="1" flex_flow="column" style_pad_row="0">
-        <bind_flag_if_not_eq subject="print_stats_show_bars" flag="hidden" ref_value="1"/>
+        <bind_flag_if_not_eq subject="${inst}_show_bars" flag="hidden" ref_value="1"/>
         <pass_through name="ps_bars"
                       width="100%" flex_grow="1" flex_flow="row" style_flex_main_place="start"
                       style_flex_cross_place="end" style_pad_column="#space_xs">
           <repeat count="7">
             <lv_bar name="ps_bar_${i}"
                     height="100%" flex_grow="1" style_min_width="#space_xs" orientation="vertical" min_value="0"
-                    max_value="100" bind_value="print_stats_day_${i}" style_bg_opa="0"
-                    style_bg_color-indicator="#primary" style_bg_opa-indicator="255" style_radius="0"
-                    style_radius-indicator="#border_radius" clickable="false" event_bubble="true"/>
+                    max_value="100" bind_value="${inst}_day_${i}" style_bg_opa="0" style_bg_color-indicator="#primary"
+                    style_bg_opa-indicator="255" style_radius="0" style_radius-indicator="#border_radius"
+                    clickable="false" event_bubble="true"/>
           </repeat>
         </pass_through>
         <divider_horizontal name="ps_baseline" color="#text_muted" opacity="102"/>
         <pass_through name="ps_day_labels" width="100%" height="content" flex_flow="row" style_pad_column="#space_xs">
-          <bind_flag_if_not_eq subject="print_stats_show_day_labels" flag="hidden" ref_value="1"/>
+          <bind_flag_if_not_eq subject="${inst}_show_day_labels" flag="hidden" ref_value="1"/>
           <repeat count="7">
             <text_tiny name="ps_day_label_${i}"
-                       flex_grow="1" style_min_width="#space_xs" bind_text="print_stats_day_label_${i}"
+                       flex_grow="1" style_min_width="#space_xs" bind_text="${inst}_day_label_${i}"
                        style_text_align="center" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
           </repeat>
         </pass_through>
@@ -90,9 +93,9 @@
     </pass_through>
 
     <text_small name="ps_support"
-                width="100%" bind_text="print_stats_support_text" long_mode="dots" style_text_color="#text_muted"
+                width="100%" bind_text="${inst}_support_text" long_mode="dots" style_text_color="#text_muted"
                 clickable="false" event_bubble="true">
-      <bind_flag_if_eq subject="print_stats_support" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="${inst}_support" flag="hidden" ref_value="0"/>
     </text_small>
   </view>
 </component>
