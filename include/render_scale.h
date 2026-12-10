@@ -24,8 +24,8 @@ extern "C" {
 
 /// Android's layout scale, how many native pixels one authored pixel spans, for a
 /// native surface `native_w` pixels wide on a panel reporting `ddpi`
-/// (SDL_GetDisplayDPI; 0 or negative means unknown). helix::android_render_scale()
-/// splits it between the render scale and the UI scale.
+/// (SDL_GetDisplayDPI; 0 or negative means unknown). The SDL driver draws at the
+/// native size, so the UI scale draws this at native sharpness.
 ///
 /// The scale is the smallest of 1, 1.5, 2, 3, 4 that is at least the density's
 /// minimum and keeps the logical width under 1920:
@@ -37,11 +37,6 @@ float helix_render_scale_for_density(int native_w, float ddpi);
 
 /// One axis of the logical canvas: `native / scale`, rounded to the nearest pixel.
 int helix_render_logical_size(int native, float scale);
-
-/// Android's render scale for the SDL driver: helix::android_render_scale() with
-/// the setting helix::set_android_render_scale_setting() stored, automatic until
-/// it is called.
-float helix_android_render_scale(int native_w, int native_h, float ddpi);
 
 /// An inclusive rectangle, LVGL's lv_area_t layout.
 typedef struct {
@@ -105,29 +100,6 @@ inline int touch_panel_extent(bool scaled, int display_extent, int requested_ext
 /// Percent values the render-scale setting accepts besides 0 (automatic).
 inline constexpr int kRenderScalePercentMin = 100;
 inline constexpr int kRenderScalePercentMax = 400;
-
-/// The UI scale's ceiling (DisplayMetrics::kMaxScale, which asserts they match):
-/// the most of Android's layout scale the UI scale can draw at native sharpness.
-inline constexpr float kAndroidUiScaleMax = 2.0f;
-
-/// Android's render scale: how much the SDL driver upscales what LVGL draws.
-/// helix_render_scale_for_density() is the layout scale, how large the UI reads;
-/// the part the render scale does not cover is drawn by the UI scale instead, at
-/// native sharpness (android_ui_scale_factor()).
-///
-/// `setting_percent` is /display/render_scale: from kRenderScalePercentMin to
-/// kRenderScalePercentMax it wins, anything else is automatic. Automatic renders
-/// at the native size while the UI scale covers the layout scale (up to
-/// kAndroidUiScaleMax) and the canvas stays within 1920x1080 pixels, and otherwise
-/// takes the smallest of 1.5, 2, 3, 4 that fits both, never above the layout scale.
-float android_render_scale(int native_w, int native_h, float ddpi, int setting_percent);
-
-/// Stores /display/render_scale for the SDL driver, before the display is created.
-void set_android_render_scale_setting(int setting_percent);
-
-/// The UI scale factor Android's layout scale leaves over once `render_scale` is
-/// applied: layout scale / render scale, never below 1.
-float android_ui_scale_factor(int native_w, float ddpi, float render_scale);
 
 /// The Linux render scale. `env_value` is HELIX_RENDER_SCALE (null when unset), a
 /// percent or a factor ("150" or "1.5"); a value that parses to a scale from 1 to 4

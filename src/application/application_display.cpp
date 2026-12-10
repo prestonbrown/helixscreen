@@ -79,15 +79,13 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     if (SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0 && ddpi > 0) {
         native_dpi = static_cast<double>(ddpi);
     }
-    // The SDL driver draws at a fraction of the native resolution and upscales,
-    // so the DPI is reported per native pixel while the UI lays out in logical
-    // ones. The density's layout scale beyond that fraction is the UI scale's.
+    // The SDL driver draws at the native resolution, and the density's layout
+    // scale (how large the UI reads) is the UI scale's to draw.
     if (auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display))) {
         SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
     }
-    if (native_w > 0 && logical_w > 0) {
-        layout_factor = helix::android_ui_scale_factor(native_w, ddpi > 0 ? ddpi : 0.0f,
-                                                       static_cast<float>(native_w) / logical_w);
+    if (native_w > 0) {
+        layout_factor = helix_render_scale_for_density(native_w, ddpi > 0 ? ddpi : 0.0f);
     }
     spdlog::info("[Application] Android display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
                  "{}x{} logical, {}x{} native, layout factor {:.2f}",

@@ -4,16 +4,12 @@
 #include "display_metrics.h"
 
 #include "core/text_io.h"
-#include "render_scale.h"
 
 #include <algorithm>
 #include <cmath>
 #include <iterator>
 
 namespace helix {
-
-static_assert(static_cast<double>(kAndroidUiScaleMax) == DisplayMetrics::kMaxScale,
-              "Android draws natively only as much of its layout scale as the UI scale reaches");
 
 namespace {
 

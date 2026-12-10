@@ -230,7 +230,7 @@ scale = 1.0                            for dpi <= 225
 scale = dpi / 225                      above, capped at 2.0
 ```
 
-The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 206, K1C/K2+ 218, AD5M 221 true DPI), so all of them resolve to exactly 1.0 and are bit-identical to an unscaled build. A denser panel draws every authored length at the physical size a 225 DPI printer panel draws it: a 405 DPI panel drawn at its native resolution resolves to 1.8. On Android the density picks a layout scale (`helix_render_scale_for_density()`: 2 for phones and TVs above 260 DPI), and the SDL driver draws as much of it as it can at native resolution (`helix_android_render_scale()`): natively while the rest fits the UI scale's ceiling of 2 and the canvas stays within 1920x1080 pixels, otherwise at 1.5, 2, 3 or 4 with an upscale. The UI scale covers what the upscale does not: the curve judges the DPI per layout pixel and multiplies the result by the layout scale over the render scale (`decide_scale`'s `layout_factor`). A 320 DPI 1080p TV draws natively at UI scale 2.0, the size a 2x upscale gave it, with sharp text. A 480 DPI 3200x1440 phone draws at 1.5 and UI scale 1.42 (1.067 x 4/3). `/display/render_scale` (a percent) overrides the automatic render scale, on Android as on Linux.
+The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 206, K1C/K2+ 218, AD5M 221 true DPI), so all of them resolve to exactly 1.0 and are bit-identical to an unscaled build. A denser panel draws every authored length at the physical size a 225 DPI printer panel draws it: a 405 DPI panel drawn at its native resolution resolves to 1.8. On Android the density picks a layout scale (`helix_render_scale_for_density()`: 2 for phones and TVs above 260 DPI), and the SDL driver always draws at the native resolution, so the UI scale supplies it: the curve judges the DPI per layout pixel and multiplies the result by the layout scale (`decide_scale`'s `layout_factor`), capped at 2. A 320 DPI 1080p TV draws natively at UI scale 2.0, the size a 2x pixel-doubling upscale would give it, with sharp text.
 
 **What the scale multiplies**
 
@@ -259,7 +259,7 @@ So DPI is resolved from trusted sources only, most trusted first:
 | Source | Notes |
 |--------|-------|
 | `--dpi <n>` / stored override | Always wins; ignored if outside the 60-700 plausibility band |
-| Platform measurement | Android only (`SDL_GetDisplayDPI`), converted to the DPI of the logical surface the SDL driver draws and upscales (`DisplayMetrics::logical_dpi`), still plausibility-checked |
+| Platform measurement | Android only (`SDL_GetDisplayDPI`), converted to the DPI of the surface LVGL draws (`DisplayMetrics::logical_dpi`; native on Android, so unchanged), still plausibility-checked |
 | Known-panel table | Integrated panels keyed on platform: `ad5m`, `cc1`, `k1`, `k2`. Platforms driving a user-chosen display (`pi`, `pi32`, `x86`) deliberately have no entry |
 | Fallback | The 160 DPI authoring reference, i.e. scale 1.0 |
 

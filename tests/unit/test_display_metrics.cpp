@@ -614,7 +614,7 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(linux_panel.lvgl_dpi == 160);
 }
 
-TEST_CASE("a layout factor keeps the UI the size the upscale gave it",
+TEST_CASE("a layout factor keeps the UI the size a pixel-doubling upscale gave it",
           "[display_metrics][decide_scale]") {
     constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
 
@@ -628,18 +628,15 @@ TEST_CASE("a layout factor keeps the UI the size the upscale gave it",
     CHECK(native.ui_scale == Catch::Approx(2.0));
     CHECK(native.lvgl_dpi == 320);
 
-    // Drawn at 1.5 with the remaining 4/3 as UI scale: same size again.
-    const auto partial = DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1280, 720,
-                                                      Board::Generic, kAuto, 4.0 / 3.0);
-    CHECK(partial.ui_scale == Catch::Approx(4.0 / 3.0));
+    // An hdpi tablet's layout scale of 1.5 becomes UI scale 1.5.
+    const auto tablet =
+        DisplayMetrics::decide_scale(0, 240.0, 1920, 1200, 1920, 1200, Board::Generic, kAuto, 1.5);
+    CHECK(tablet.ui_scale == Catch::Approx(1.5));
 
-    // A dense phone whose upscaled layout already sat above the deadband keeps
-    // that growth, up to the ceiling.
-    const auto phone = DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 2133, 960, Board::Generic,
-                                                    kAuto, 4.0 / 3.0);
-    CHECK(phone.ui_scale ==
-          Catch::Approx(DisplayMetrics::ui_scale_for_dpi(240.0) * 4.0 / 3.0).epsilon(0.001));
-    CHECK(phone.ui_scale > 4.0 / 3.0);
+    // Phones: the DPI left per layout pixel can only add growth, up to the ceiling.
+    const auto phone =
+        DisplayMetrics::decide_scale(0, 420.0, 2400, 1080, 2400, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(phone.ui_scale == Catch::Approx(2.0));
     const auto dense =
         DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 3200, 1440, Board::Generic, kAuto, 2.0);
     CHECK(dense.ui_scale == Catch::Approx(DisplayMetrics::kMaxScale));

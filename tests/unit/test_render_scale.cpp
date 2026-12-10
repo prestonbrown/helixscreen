@@ -11,7 +11,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("Android render scale picks the scale for each panel class", "[render_scale]") {
+TEST_CASE("Android layout scale picks the scale for each panel class", "[render_scale]") {
     struct Row {
         const char* name;
         int native_w;
@@ -37,55 +37,6 @@ TEST_CASE("Android render scale picks the scale for each panel class", "[render_
         INFO(r.name);
         CHECK(helix_render_scale_for_density(r.native_w, r.ddpi) == r.scale);
     }
-}
-
-TEST_CASE("Android draws at native resolution while the UI scale and a 1080p canvas cover it",
-          "[render_scale]") {
-    struct Row {
-        const char* name;
-        int native_w;
-        int native_h;
-        float ddpi;
-        float scale;
-    };
-    const Row rows[] = {
-        // The layout scale is 2, all of it within the UI scale, and 1080p fits the budget.
-        {"1080p TV at 320 dpi", 1920, 1080, 320.0f, 1.0f},
-        {"720p 320 dpi panel", 1280, 720, 320.0f, 1.0f},
-        // Native would be 2.6 and 4.6 megapixels: 1.5 is the first that fits.
-        {"2400x1080 phone", 2400, 1080, 420.0f, 1.5f},
-        {"3200x1440 phone", 3200, 1440, 480.0f, 1.5f},
-        // 1920x1200 is over the budget and 1.5 is already its layout scale.
-        {"Fire HD 10 (hdpi)", 1920, 1200, 240.0f, 1.5f},
-        {"Echo Show 5", 960, 480, 195.0f, 1.0f},
-        // A layout scale of 3 leaves the UI scale at most 2, so 1.5 is the floor,
-        // even where native fits the budget; past that the budget decides.
-        {"unknown dpi, 4000x1800", 4000, 1800, 0.0f, 2.0f},
-        {"unknown dpi, 4000x400", 4000, 400, 0.0f, 1.5f},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        CHECK(helix::android_render_scale(r.native_w, r.native_h, r.ddpi, 0) == r.scale);
-    }
-}
-
-TEST_CASE("Android's render scale setting wins inside its range", "[render_scale]") {
-    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 200) == 2.0f);
-    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 150) == 1.5f);
-    CHECK(helix::android_render_scale(2400, 1080, 420.0f, 100) == 1.0f);
-    // Outside 100..400 the setting is automatic.
-    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 50) == 1.0f);
-    CHECK(helix::android_render_scale(2400, 1080, 420.0f, 500) == 1.5f);
-}
-
-TEST_CASE("Android's UI scale factor is what the render scale leaves of the layout scale",
-          "[render_scale]") {
-    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 1.0f) == 2.0f);
-    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 1.5f) == Catch::Approx(4.0f / 3.0f));
-    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 2.0f) == 1.0f);
-    // A render scale past the layout scale enlarges the UI; the factor never shrinks it.
-    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 4.0f) == 1.0f);
-    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 0.0f) == 1.0f);
 }
 
 TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {
