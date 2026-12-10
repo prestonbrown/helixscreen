@@ -449,7 +449,7 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   one in five a double blink. Both lids close in 150 ms on a crease 40% of the way from the middle to the bottom.
 - **Expressions.** Every 3 to 8 s the lids and brows ease into a squint, surprise, anger, worry,
   sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
-- **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
+- **Swaps.** The first blink group 20 to 40 s after the last swap (`kEyesSwapMinMs`,
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
   for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
   paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's

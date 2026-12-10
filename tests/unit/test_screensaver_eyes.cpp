@@ -82,17 +82,29 @@ TEST_CASE("the eyes never show one style twice in a row, and swap only while the
     size_t swaps = 0;
     size_t repeats = 0;
     size_t open_swaps = 0;
+    // A common style holds 20 to 40 s, then waits for the next blink group (at most 6 s).
+    uint64_t shortest_hold_ms = UINT64_MAX;
+    uint64_t longest_hold_ms = 0;
     for (uint32_t seed = 1; seed <= 8; seed++) {
         Behavior b(seed, kW, kH);
         size_t style = b.sim().style();
         uint32_t seen = 0;
+        uint64_t now_ms = 0;
+        uint64_t shown_at_ms = 0;
         // 50 ms frames: shorter than the shut left after the swap at its middle, so the frame
         // that shows a new style lands inside the shut.
-        for (int i = 0; i < 1300; i++) {
+        for (int i = 0; i < 5200; i++) {
             b.advance(50);
+            now_ms += 50;
             if (b.sim().swaps() == seen) {
                 continue;
             }
+            // The first style's hold starts mid-rhythm, and a rare style leaves early by design.
+            if (seen > 0 && !kEyesStyles[style].rare) {
+                shortest_hold_ms = std::min(shortest_hold_ms, now_ms - shown_at_ms);
+                longest_hold_ms = std::max(longest_hold_ms, now_ms - shown_at_ms);
+            }
+            shown_at_ms = now_ms;
             seen = b.sim().swaps();
             swaps++;
             repeats += b.sim().style() == style ? 1 : 0;
@@ -100,8 +112,10 @@ TEST_CASE("the eyes never show one style twice in a row, and swap only while the
             style = b.sim().style();
         }
     }
-    // Eight 65 s runs swap every 5 to 15 s.
+    // Eight 260 s runs, each swapping every 20 to 46 s.
     CHECK(swaps >= 32);
+    CHECK(shortest_hold_ms >= 20000);
+    CHECK(longest_hold_ms <= 46500);
     CHECK(repeats == 0);
     CHECK(open_swaps == 0);
 }
@@ -185,7 +199,7 @@ TEST_CASE("the eyes keep out of the clock's corner, which moves at each swap",
             Behavior b(seed, w, h);
             auto corner = b.sim().clock_corner();
             uint32_t seen = b.sim().swaps();
-            for (int i = 0; i < 500; i++) {
+            for (int i = 0; i < 2500; i++) {
                 b.advance(66);
                 const helix::ui::DirtyRect clock = b.sim().clock_box();
                 off_screen +=
@@ -351,7 +365,7 @@ TEST_CASE("a done print biases the swaps toward happy styles, a paused or failed
         Behavior b(seed, kW, kH);
         b.run.sim.set_mood(EyesMood::HAPPY);
         uint32_t seen = b.sim().swaps();
-        for (int i = 0; i < 2000; i++) {
+        for (int i = 0; i < 8000; i++) {
             b.advance(50);
             if (b.sim().swaps() != seen) {
                 seen = b.sim().swaps();

@@ -83,8 +83,8 @@ inline constexpr int kEyesDoubleBlinkOneIn = 5;
 inline constexpr uint32_t kEyesDoubleBlinkGapMs = 110;
 
 /// The style swaps on the first blink this long after the last swap.
-inline constexpr uint32_t kEyesSwapMinMs = 5000;
-inline constexpr uint32_t kEyesSwapMaxMs = 9000;
+inline constexpr uint32_t kEyesSwapMinMs = 20000;
+inline constexpr uint32_t kEyesSwapMaxMs = 40000;
 
 /// Share of the frame's width and height the widest and tallest drawn pair may take.
 inline constexpr float kEyesWidthShare = 0.66f;
