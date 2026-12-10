@@ -1,0 +1,65 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_nav_manager.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "core/update_queue.h"
+#include "display_settings_manager.h"
+#include "lvgl/lvgl.h"
+#include "src/ui/panel_widgets/files_widget.h"
+
+#include "../catch_amalgamated.hpp"
+
+using namespace helix;
+
+namespace {
+
+class FilesTileFixture : public LVGLUITestFixture {
+  public:
+    FilesTileFixture() {
+        animations_were_enabled_ = DisplaySettingsManager::instance().get_animations_enabled();
+        DisplaySettingsManager::instance().set_animations_enabled(false);
+        auto& nav = NavigationManager::instance();
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        for (auto id : {PanelId::Home, PanelId::PrintSelect})
+            panels[static_cast<int>(id)] = lv_obj_create(test_screen());
+        nav.set_panels(panels);
+        nav.set_active(PanelId::Home);
+        drain();
+        register_files_widget();
+    }
+
+    ~FilesTileFixture() override {
+        auto& nav = NavigationManager::instance();
+        nav.set_active(PanelId::Home);
+        drain();
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        nav.set_panels(panels);
+        drain();
+        DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
+    }
+
+    static void drain() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    bool animations_were_enabled_ = true;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FilesTileFixture, "Files tile opens the print files panel",
+                 "[panel_widget][files_tile]") {
+    auto* tile =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_files", nullptr));
+    REQUIRE(tile != nullptr);
+    lv_obj_t* button = lv_obj_find_by_name(tile, "files_button_home");
+    REQUIRE(button != nullptr);
+    REQUIRE(NavigationManager::instance().get_active() == PanelId::Home);
+
+    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+    drain();
+
+    CHECK(NavigationManager::instance().get_active() == PanelId::PrintSelect);
+}

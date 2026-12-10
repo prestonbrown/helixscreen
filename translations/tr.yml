@@ -2190,6 +2190,7 @@ translations:
   "File not found on printer.": "Dosya yazıcıda bulunamadı."
   "File not found: {}": "Dosya bulunamadı: {}"
   "Filename": "Dosya adı"
+  Files: Dosyalar
   "Filter": "Filtre"
   "Filter Fan": "Filtre Fanı"
   "Find the print speeds that shake the printer": "Yazıcıda titreşim oluşturan baskı hızlarını belirle"
@@ -3714,6 +3715,7 @@ translations:
   "Open the door or lid to let it cool, check the exhaust fan, then resume.": "Soğutmak için kapağı açın, egzoz fanını kontrol edin ve ardından baskıya devam edin."
   "Open the extruder as your manual shows.": "Ekstrüderi kullanım kılavuzunda gösterildiği şekilde açın."
   "Open the slot editor when you load a new spool": "Yeni makara yüklerken yuva düzenleyicisini aç"
+  Open your print files: Baskı dosyalarınızı açın
   "OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here": "OpenAMS bu makarayı Spoolman içinde tutar; burada yalnızca malzeme, renk, marka ve ağırlık alınır"
   "OpenAMS manages this spool's link": "Bu makaranın bağlantısını OpenAMS yönetir"
   "This filament system has no tip forming to tune": "Bu filament sisteminde ayarlanabilir uç şekillendirme yok"

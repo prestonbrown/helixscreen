@@ -2100,6 +2100,7 @@
   <translation tag="File not found on printer." pt="Arquivo não encontrado na impressora."/>
   <translation tag="File not found: {}" pt="Arquivo não encontrado: {}"/>
   <translation tag="Filename" pt="Nome do Arquivo"/>
+  <translation tag="Files" pt="Arquivos"/>
   <translation tag="Filter" pt="Filtro"/>
   <translation tag="Filter Fan" pt="Ventilador do filtro"/>
   <translation tag="Find the filament cutter&apos;s position" pt="Localiza a posição do cortador de filamento"/>
@@ -3626,6 +3627,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." pt="Abra a porta ou a tampa para esfriar, verifique o exaustor e retome."/>
   <translation tag="Open the extruder as your manual shows." pt="Abra o extrusor como mostra o manual."/>
   <translation tag="Open the slot editor when you load a new spool" pt="Abrir o editor de slot ao carregar um novo carretel"/>
+  <translation tag="Open your print files" pt="Abrir seus arquivos de impressão"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" pt="O OpenAMS guarda este carretel no Spoolman, que aqui aceita apenas material, cor, marca e peso"/>
   <translation tag="OpenAMS manages this spool&apos;s link" pt="O OpenAMS gerencia o vínculo deste carretel"/>
   <translation tag="Opened" pt="Aberta"/>

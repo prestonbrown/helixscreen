@@ -2100,6 +2100,7 @@
   <translation tag="File not found on printer." tr="Dosya yazıcıda bulunamadı."/>
   <translation tag="File not found: {}" tr="Dosya bulunamadı: {}"/>
   <translation tag="Filename" tr="Dosya adı"/>
+  <translation tag="Files" tr="Dosyalar"/>
   <translation tag="Filter" tr="Filtre"/>
   <translation tag="Filter Fan" tr="Filtre Fanı"/>
   <translation tag="Find the filament cutter&apos;s position" tr="Filament kesicinin konumunu bul"/>
@@ -3626,6 +3627,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." tr="Soğutmak için kapağı açın, egzoz fanını kontrol edin ve ardından baskıya devam edin."/>
   <translation tag="Open the extruder as your manual shows." tr="Ekstrüderi kullanım kılavuzunda gösterildiği şekilde açın."/>
   <translation tag="Open the slot editor when you load a new spool" tr="Yeni makara yüklerken yuva düzenleyicisini aç"/>
+  <translation tag="Open your print files" tr="Baskı dosyalarınızı açın"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" tr="OpenAMS bu makarayı Spoolman içinde tutar; burada yalnızca malzeme, renk, marka ve ağırlık alınır"/>
   <translation tag="OpenAMS manages this spool&apos;s link" tr="Bu makaranın bağlantısını OpenAMS yönetir"/>
   <translation tag="Opened" tr="Açıldı"/>

@@ -2212,6 +2212,7 @@ translations:
   File not found on printer.: 打印机上未找到文件。
   'File not found: {}': '未找到文件: {}'
   Filename: 文件名
+  Files: 文件
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
@@ -3768,6 +3769,7 @@ translations:
   Open the door or lid to let it cool, check the exhaust fan, then resume.: '请打开门或顶盖降温，检查排风扇，然后恢复。'
   Open the extruder as your manual shows.: "按手册打开挤出机。"
   Open the slot editor when you load a new spool: '装入新料盘时打开槽位编辑器'
+  Open your print files: 打开你的打印文件
   OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here: "OpenAMS 在 Spoolman 中管理此料盘，此处只能更改材料、颜色、品牌和重量"
   OpenAMS manages this spool's link: "此料盘的关联由 OpenAMS 管理"
   This filament system has no tip forming to tune: '此耗材系统没有可调整的尖端成型'

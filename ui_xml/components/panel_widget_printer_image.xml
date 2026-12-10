@@ -14,8 +14,8 @@
         width="100%" height="100%" style_pad_all="0" style_pad_gap="0" style_bg_opa="0%" flex_flow="column"
         scrollable="false">
     <!-- Printer image container. The padding keeps the picture off the tile's
-         edge; the image, the callout layer and the callout layout all work in
-         its content box. -->
+         edge, and grows with the tile (PrinterImageWidget::on_size_changed); the
+         image, the callout layer and the callout layout all work in its content box. -->
     <lv_obj name="printer_container"
             width="100%" flex_grow="1" style_bg_color="#screen_bg" style_pad_all="#space_sm" scrollable="false"
             align="center" clickable="true">

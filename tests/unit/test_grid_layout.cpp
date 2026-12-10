@@ -482,6 +482,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"favorite_macro", {true, true}},    // badge scales with the box
         {"shutdown", {true, true}},          // fixed 1x1: placement only
         {"lock", {true, true}},              // fixed 1x1: placement only
+        {"files", {true, true}},             // fixed 1x1: placement only
         {"firmware_restart", {true, true}},
         {"led_controls", {true, true}},
         {"clock", {true, true}}, // digits and date reflow on both axes
