@@ -170,7 +170,7 @@ lv_area_t motion_area(lv_obj_t* bar, const helix::ProgressLook& look) {
 void motion_tick(void* var, int32_t /*value*/) {
     auto* bar = static_cast<lv_obj_t*>(var);
     const helix::ProgressLook look = current_look();
-    if (look.motion == helix::ProgressMotion::None || !part_way(bar) || !lv_obj_is_visible(bar)) {
+    if (look.motion == helix::ProgressMotion::Still || !part_way(bar) || !lv_obj_is_visible(bar)) {
         lv_anim_delete(bar, motion_tick);
         lv_obj_invalidate(bar);
         return;
@@ -258,7 +258,7 @@ void on_core_draw_main_end(lv_event_t* e) {
     }
     const helix::ProgressLook look = current_look();
     const bool moving = lv_event_get_user_data(e) == &kSheenOn &&
-                        look.motion != helix::ProgressMotion::None && part_way(bar);
+                        look.motion != helix::ProgressMotion::Still && part_way(bar);
     const uint32_t now = lv_tick_get();
     if (look.cap) {
         const bool pulsing = moving && look.motion == helix::ProgressMotion::Pulse;

@@ -613,6 +613,8 @@ src/content/theme_loader.cpp
 src/content/active_theme.cpp
 src/ui/theme/theme_manager_new.cpp
 src/ui/theme/theme_palette_publisher.cpp
+src/ui/theme/theme_button_look.cpp
+src/ui/theme/theme_progress_look.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
 src/ui/filament/tool_picker.cpp

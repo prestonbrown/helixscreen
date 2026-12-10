@@ -979,7 +979,7 @@ void configure_button_solid(lv_style_t* style, const ThemePalette& palette) {
 
 /// What moves on a progress_bar with sheen="true" while it is part-way done.
 enum class ProgressMotion {
-    None,  ///< nothing: the bar is still
+    Still, ///< nothing moves
     Sheen, ///< a soft light band glides along the fill
     Pulse, ///< the leading-edge cap breathes
 };
@@ -1010,7 +1010,7 @@ struct ProgressLook {
     int glow_width = 0;
     /// A bright round cap on the fill's leading edge, in this colour.
     std::optional<lv_color_t> cap;
-    ProgressMotion motion = ProgressMotion::None;
+    ProgressMotion motion = ProgressMotion::Still;
 };
 
 /// The look of a progress bar under @p palette's progress_style.

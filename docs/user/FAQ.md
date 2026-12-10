@@ -257,7 +257,7 @@ Yes. Besides the Advanced screen's **Shutdown** and **Reboot** rows, you can put
 
 ### Can I customize the colors or layout?
 
-Yes. HelixScreen has a theme editor with 18 presets:
+Yes. HelixScreen has a theme editor with 19 presets:
 
 1. Go to **Settings > Appearance**.
 2. Tap **Theme Colors** to open the theme editor.

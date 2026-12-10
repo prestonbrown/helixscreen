@@ -6,7 +6,7 @@ Features:
 - Exclude objects mid-print: tap the failing part on an overhead map
 - Over 100 printer models auto-detected with a first-run wizard
 - Calibration suite: input shaper, PID tuning, Z-offset, firmware retraction
-- 18 themes with light/dark mode
+- 19 themes with light/dark mode
 - 9 languages
 
 Requirements: a 3D printer running Klipper + Moonraker on the same local network.
