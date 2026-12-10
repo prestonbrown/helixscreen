@@ -8,20 +8,41 @@ shows at rest is whole.
     dotted ("Exte...")
   - no lane stands cut off at the viewport's right edge showing a sliver of its
     label
+
+The home page is this test's own: one Filament tile, three tracks tall, so its
+spool view draws a scrolling strip under the caption whatever the default
+layout gives the tile.
 """
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import pytest
 
-from helix.app import HelixApp
+from helix.app import HelixApp, _TEST_SEED_SETTINGS
 
 _BINARY = Path(os.environ.get(
     "HELIX_UI_BINARY",
     str(Path(__file__).resolve().parents[2] / "build" / "bin" / "helix-screen")))
+
+# Tracks across that give the tile a strip about 230px wide at each size: the
+# portrait grid's tracks are narrower.
+_TILE_COLSPAN = {"800x480": 4, "480x800": 6}
+
+
+def _home_layout(colspan: int) -> dict:
+    return {
+        "grid": "12x8",
+        "main_page_index": 0,
+        "next_page_id": 1,
+        "pages": [{"id": "main", "widgets": [
+            {"id": "ams", "enabled": True, "col": 0, "row": 0,
+             "colspan": colspan, "rowspan": 3},
+        ]}],
+    }
 
 
 def _geom(app: HelixApp, target: str) -> dict:
@@ -34,10 +55,24 @@ def _geom(app: HelixApp, target: str) -> dict:
 def test_scrolling_strip_shows_whole_labels(size, tmp_path):
     if not _BINARY.exists():
         pytest.skip(f"{_BINARY} not built")
-    saved = {k: os.environ.get(k) for k in ("HELIX_SCREEN_SIZE", "HELIX_MOCK_AMS_STATE")}
-    os.environ["HELIX_SCREEN_SIZE"] = size
-    # The strip draws the bypass only while it is in use or holds a spool.
-    os.environ["HELIX_MOCK_AMS_STATE"] = "bypass"
+    config_dir = tmp_path / "helix-config"
+    config_dir.mkdir()
+    seed = dict(_TEST_SEED_SETTINGS)
+    seed["printers"] = {"default": {
+        "type": "generic",
+        "panel_widgets": {"home": _home_layout(_TILE_COLSPAN[size])},
+    }}
+    (config_dir / "settings-test.json").write_text(json.dumps(seed, indent=2))
+
+    overrides = {
+        "HELIX_SCREEN_SIZE": size,
+        # The strip draws the bypass only while it is in use or holds a spool.
+        "HELIX_MOCK_AMS_STATE": "bypass",
+        # A config dir of the test's own: HelixApp then boots the layout above.
+        "HELIX_CONFIG_DIR": str(config_dir),
+    }
+    saved = {k: os.environ.get(k) for k in overrides}
+    os.environ.update(overrides)
     try:
         with HelixApp(binary=_BINARY, socket_path=tmp_path / "control.sock",
                       log_path=tmp_path / "app.log") as app:
@@ -47,6 +82,9 @@ def test_scrolling_strip_shows_whole_labels(size, tmp_path):
             app.navigate("home")
             app.wait_idle()
             scroller = _geom(app, "ams_spools_container")
+            assert not scroller["hidden"], f"{size}: the tile draws no spool view"
+            assert scroller["scroll"]["right"] > 0, (
+                f"{size}: every lane fits the strip, so nothing here scrolls")
             lane = _geom(app, "spool_material_0")
             external = _geom(app, "bypass_material")
             assert external["h"] == lane["h"], (
