@@ -134,6 +134,34 @@ void draw_ring_over_children(lv_event_t* e) {
     lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
 }
 
+/// The topmost visible sibling stacked above @p layout that covers all of it (the setup
+/// wizard is built beside the app layout rather than pushed as an overlay), else @p layout.
+/// A sibling smaller than the layout, such as a toast, never takes the keys.
+lv_obj_t* cover_over(lv_obj_t* layout) {
+    lv_obj_t* parent = lv_obj_get_parent(layout);
+    if (parent == nullptr) {
+        return layout;
+    }
+    lv_area_t under;
+    lv_obj_get_coords(layout, &under);
+    for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(parent)) - 1; i >= 0; --i) {
+        lv_obj_t* child = lv_obj_get_child(parent, i);
+        if (child == layout) {
+            break;
+        }
+        if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)) {
+            continue;
+        }
+        lv_area_t over;
+        lv_obj_get_coords(child, &over);
+        if (over.x1 <= under.x1 && over.y1 <= under.y1 && over.x2 >= under.x2 &&
+            over.y2 >= under.y2) {
+            return child;
+        }
+    }
+    return layout;
+}
+
 bool center_inside(const lv_obj_t* obj, const lv_obj_t* other) {
     lv_area_t a;
     lv_area_t b;
@@ -328,7 +356,7 @@ lv_obj_t* KeyNavigator::scope_root() const {
         return overlay;
     }
     if (lv_obj_t* layout = nav::app_layout()) {
-        return layout;
+        return cover_over(layout);
     }
     return lv_screen_active();
 }

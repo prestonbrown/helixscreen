@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_keyboard.c b/src/drivers/sdl/lv_sdl_keyboard.c
-index 7a734158c..84a253e04 100644
+index 7a734158c..17dbb4be1 100644
 --- a/src/drivers/sdl/lv_sdl_keyboard.c
 +++ b/src/drivers/sdl/lv_sdl_keyboard.c
 @@ -31,11 +31,17 @@ typedef struct {
@@ -20,20 +20,18 @@ index 7a734158c..84a253e04 100644
  /**********************
   *   GLOBAL FUNCTIONS
   **********************/
-@@ -58,6 +64,12 @@ lv_indev_t * lv_sdl_keyboard_create(void)
+@@ -58,6 +64,10 @@ lv_indev_t * lv_sdl_keyboard_create(void)
      lv_indev_set_driver_data(indev, dsc);
      lv_indev_set_mode(indev, LV_INDEV_MODE_EVENT);
      lv_indev_add_event_cb(indev, release_indev_cb, LV_EVENT_DELETE, indev);
-+    for(size_t i = 0; i < SDL_KEYBOARD_MAX; i++) {
-+        if(sdl_keyboards[i] == NULL) {
-+            sdl_keyboards[i] = indev;
-+            break;
-+        }
-+    }
++    size_t slot = 0;
++    while(slot < SDL_KEYBOARD_MAX && sdl_keyboards[slot] != NULL) slot++;
++    if(slot < SDL_KEYBOARD_MAX) sdl_keyboards[slot] = indev;
++    else LV_LOG_WARN("more than %d SDL keyboards: this one receives no keys", SDL_KEYBOARD_MAX);
  
      return indev;
  }
-@@ -92,9 +104,20 @@ static void sdl_keyboard_read(lv_indev_t * indev, lv_indev_data_t * data)
+@@ -92,9 +102,20 @@ static void sdl_keyboard_read(lv_indev_t * indev, lv_indev_data_t * data)
      }
  }
  
@@ -54,7 +52,7 @@ index 7a734158c..84a253e04 100644
      lv_sdl_keyboard_t * dev = lv_indev_get_driver_data(indev);
      if(dev) {
          lv_indev_set_driver_data(indev, NULL);
-@@ -124,7 +147,7 @@ void lv_sdl_keyboard_handler(SDL_Event * event)
+@@ -124,7 +145,7 @@ void lv_sdl_keyboard_handler(SDL_Event * event)
      /*Find a suitable indev*/
      lv_indev_t * indev = lv_indev_get_next(NULL);
      while(indev) {
@@ -63,7 +61,7 @@ index 7a734158c..84a253e04 100644
              /*If disp is NULL for any reason use the first indev with the correct type*/
              if(disp == NULL || lv_indev_get_display(indev) == disp) break;
          }
-@@ -201,6 +224,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
+@@ -201,6 +222,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
  
          case SDLK_KP_ENTER:
          case '\r':

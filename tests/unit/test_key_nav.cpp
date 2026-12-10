@@ -6,6 +6,7 @@
 
 #include "ui_key_nav.h"
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -604,6 +605,38 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     REQUIRE(keys.focused() == touched);
     CHECK_FALSE(lv_obj_has_state(touched, LV_STATE_FOCUS_KEY));
     CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) < ring_width);
+}
+
+// The setup wizard is built beside the app layout, not pushed as an overlay; arrows must
+// land on its controls, never on the home screen it covers.
+TEST_CASE_METHOD(LVGLTestFixture, "a full-screen flow laid over the app layout takes the keys",
+                 "[key_nav]") {
+    Keypad keys;
+    lv_obj_t* screen = test_screen();
+    lv_obj_t* layout = lv_obj_create(screen);
+    lv_obj_set_size(layout, 800, 480);
+    lv_obj_t* home_button = make_button(layout, 20, 20);
+    NavigationManager::instance().set_app_layout(layout);
+
+    lv_obj_t* toast = lv_obj_create(screen);
+    lv_obj_set_size(toast, 200, 60);
+    lv_obj_t* toast_button = make_button(toast, 0, 0, 40, 40);
+    lv_obj_update_layout(screen);
+    lv_group_remove_all_objs(keys.group());
+
+    keys.press(LV_KEY_RIGHT); // a toast covers too little to be the scope
+    CHECK(keys.focused() == home_button);
+    CHECK(keys.focused() != toast_button);
+
+    lv_obj_t* wizard = lv_obj_create(screen);
+    lv_obj_set_size(wizard, 800, 480);
+    lv_obj_t* wizard_button = make_button(wizard, 600, 400);
+    lv_obj_update_layout(screen);
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == wizard_button);
+
+    NavigationManager::instance().set_app_layout(nullptr);
 }
 
 #if LV_USE_SDL
