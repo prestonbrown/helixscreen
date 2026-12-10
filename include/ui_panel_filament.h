@@ -416,6 +416,11 @@ class FilamentPanel : public PanelBase {
     // The closed dropdown's own text is owned by sync_tool_dropdown_text().
     helix::Subject target_tool_action_subject_{};
     helix::ui::ToolArrivalWait tool_arrival_;
+    /// A tool change this panel asked for has not been accepted, refused or
+    /// failed yet; tool_arrival_ covers the wait after acceptance.
+    bool pickup_requested_ = false;
+    /// A step waits on that requested pickup and runs once the tool arrives.
+    bool pickup_step_pending_ = false;
 
     // Clean beside Load/Unload/Purge: 1 while the CleanNozzle macro slot
     // resolves to something this printer runs, re-read whenever StandardMacros
@@ -463,12 +468,20 @@ class FilamentPanel : public PanelBase {
     [[nodiscard]] bool target_is_mounted() const;
     /// Whether the target is a different head from the one on the carriage.
     [[nodiscard]] bool target_needs_pickup() const;
+    /// Whether @p plan must wait for the target to be mounted: it names no
+    /// tool and the target is not on the carriage.
+    [[nodiscard]] bool op_needs_pickup(const helix::ui::FilamentOpPlan& plan) const;
     /// Withdraw a step waiting on a pickup, with a toast, when one is armed.
     void drop_pending_pickup(const char* why);
+    /// Withdraw the step waiting on a pickup, sent or not; false when none waits.
+    bool withdraw_pickup_step();
+    /// The requested pickup was declined or failed: nothing waits on it.
+    void forget_pickup_request();
     /// The preset's nozzle (target tool), bed and chamber targets.
     void send_preset_targets();
     /// Pick the target up, then run @p then once ToolState reports it mounted.
-    /// A declined, failed or timed-out change runs nothing.
+    /// A declined, failed or timed-out change runs nothing, and a call while an
+    /// earlier pickup is still on its way is ignored.
     void with_target_mounted(std::function<void()> then);
     /// Publish what the Pick up / Park button offers for the current target.
     void update_target_tool_action();

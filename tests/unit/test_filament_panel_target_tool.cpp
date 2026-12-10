@@ -577,3 +577,63 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(fs.backend->load_calls == 1);
     CHECK(fs.backend->change_tool_calls == 0);
 }
+
+namespace {
+
+int count_sent(const TargetToolHarness& h, const std::string& needle) {
+    const auto& hist = h.client.gcode_script_history();
+    return static_cast<int>(std::count_if(hist.begin(), hist.end(), [&](const std::string& l) {
+        return l.find(needle) != std::string::npos;
+    }));
+}
+
+} // namespace
+
+// A tap while a pickup is on its way withdraws the step waiting on it, even
+// before the change is accepted; it never asks for the tool again.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Filament panel: a second tap while the tool is on its way changes tool once",
+                 "[filament][target_tool]") {
+    TargetToolHarness h(*this);
+    ConfirmSetting confirm(false);
+    FilamentSystem fs(h);
+    h.state.update_from_status({{"extruder2", {{"temperature", 220.0}}}});
+    settle(h);
+    StandardMacros::instance().set_macro(StandardMacroSlot::LoadFilament, "MY_LOAD");
+    h.choose(2);
+    h.client.clear_gcode_script_history();
+
+    SECTION("Load tapped again before the change is accepted") {
+        TA::handle_load_button(*h.panel);
+        TA::handle_load_button(*h.panel);
+        settle(h);
+        h.mount(2);
+        settle(h, 200);
+        CHECK(count_sent(h, "T2") == 1);
+        CHECK_FALSE(h.sent("MY_LOAD"));
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+    }
+    SECTION("Pick up tapped twice") {
+        TA::handle_target_tool_action(*h.panel);
+        TA::handle_target_tool_action(*h.panel);
+        settle(h);
+        CHECK(count_sent(h, "T2") == 1);
+    }
+}
+
+// No macro and a backend that does not feed: the raw fallback extrudes from
+// whichever head is mounted, so it waits for the chosen one too.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Filament panel: the raw load fallback on a filament system picks the target up",
+                 "[filament][target_tool]") {
+    TargetToolHarness h(*this);
+    ConfirmSetting confirm(false);
+    FilamentSystem fs(h);
+    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::LoadFilament).is_empty());
+    h.choose(2);
+    h.client.clear_gcode_script_history();
+    TA::handle_load_button(*h.panel);
+    settle(h);
+    CHECK(h.sent_line("T2"));
+    CHECK(fs.backend->load_calls == 0);
+}
