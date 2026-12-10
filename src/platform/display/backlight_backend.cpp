@@ -41,7 +41,7 @@ class FdGuard {
 
 // Sonic Pad `brightness` CLI command builder (portable — testable on any host)
 
-namespace helix::backlight_internal {
+namespace helix::backlight::detail {
 
 // The compile-time floor belongs to the sysfs panel on community K2 firmware,
 // which renders anything under ~20% as off. The Allwinner /dev/disp panel on
@@ -132,7 +132,7 @@ SysfsWrite write_sysfs_int(const std::string& path, int value, int& err) {
     return SysfsWrite::Ok;
 }
 
-} // namespace helix::backlight_internal
+} // namespace helix::backlight::detail
 
 // BacklightBackendNone - No hardware control (or simulated for test mode)
 
@@ -207,25 +207,25 @@ class BacklightBackendSysfs : public BacklightBackend {
         if (max_brightness_ <= 1) {
             target = (percent > 0) ? max_brightness_ : 0;
         } else {
-            target = helix::backlight_internal::raw_from_percent(
+            target = helix::backlight::detail::raw_from_percent(
                 percent, max_brightness_,
-                helix::backlight_internal::backlight_floor_percent(
-                    helix::backlight_internal::build_floor_percent(false,
-                                                                   HELIX_BACKLIGHT_FLOOR_PERCENT)));
+                helix::backlight::detail::backlight_floor_percent(
+                    helix::backlight::detail::build_floor_percent(false,
+                                                                  HELIX_BACKLIGHT_FLOOR_PERCENT)));
         }
 
         std::string brightness_path = device_path_ + "/brightness";
         int err = 0;
-        switch (helix::backlight_internal::write_sysfs_int(brightness_path, target, err)) {
-        case helix::backlight_internal::SysfsWrite::OpenFailed:
+        switch (helix::backlight::detail::write_sysfs_int(brightness_path, target, err)) {
+        case helix::backlight::detail::SysfsWrite::OpenFailed:
             spdlog::warn("[Backlight-Sysfs] Cannot write to {}: {}", brightness_path,
                          strerror(err));
             return false;
-        case helix::backlight_internal::SysfsWrite::WriteFailed:
+        case helix::backlight::detail::SysfsWrite::WriteFailed:
             spdlog::warn("[Backlight-Sysfs] Driver rejected brightness write to {}: {}",
                          brightness_path, strerror(err));
             return false;
-        case helix::backlight_internal::SysfsWrite::Ok:
+        case helix::backlight::detail::SysfsWrite::Ok:
             break;
         }
 
@@ -339,17 +339,17 @@ class BacklightBackendSysfs : public BacklightBackend {
         int err = 0;
         // bl_power: 0 = FB_BLANK_UNBLANK (on); any other value blanks, and 1
         // (FB_BLANK_NORMAL, not FB_BLANK_POWERDOWN) is what gets written
-        switch (helix::backlight_internal::write_sysfs_int(bl_power_path, off ? 1 : 0, err)) {
-        case helix::backlight_internal::SysfsWrite::OpenFailed:
+        switch (helix::backlight::detail::write_sysfs_int(bl_power_path, off ? 1 : 0, err)) {
+        case helix::backlight::detail::SysfsWrite::OpenFailed:
             // Not all backlight drivers expose bl_power, and the udev rule may
             // not have been installed — non-fatal either way.
             spdlog::debug("[Backlight-Sysfs] Cannot write to {}: {}", bl_power_path, strerror(err));
             break;
-        case helix::backlight_internal::SysfsWrite::WriteFailed:
+        case helix::backlight::detail::SysfsWrite::WriteFailed:
             spdlog::debug("[Backlight-Sysfs] Driver rejected bl_power write to {}: {}",
                           bl_power_path, strerror(err));
             break;
-        case helix::backlight_internal::SysfsWrite::Ok:
+        case helix::backlight::detail::SysfsWrite::Ok:
             spdlog::debug("[Backlight-Sysfs] bl_power {} for {}", off ? "OFF" : "ON", device_name_);
             break;
         }
@@ -463,11 +463,11 @@ class BacklightBackendAllwinner : public BacklightBackend {
         }
 
         // Convert percentage to 0-255 range, honoring the panel floor (#1709)
-        int brightness = helix::backlight_internal::raw_from_percent(
+        int brightness = helix::backlight::detail::raw_from_percent(
             percent, kMaxBrightness,
-            helix::backlight_internal::backlight_floor_percent(
-                helix::backlight_internal::build_floor_percent(true,
-                                                               HELIX_BACKLIGHT_FLOOR_PERCENT)));
+            helix::backlight::detail::backlight_floor_percent(
+                helix::backlight::detail::build_floor_percent(true,
+                                                              HELIX_BACKLIGHT_FLOOR_PERCENT)));
 
         // ioctl args: [screen_id, arg1, 0, 0]
         unsigned long args[4] = {0, 0, 0, 0};
@@ -617,9 +617,9 @@ class BacklightBackendBrightnessCli : public BacklightBackend {
 
     bool set_brightness(int percent) override {
         percent = std::clamp(percent, 0, 100);
-        std::string cmd = helix::backlight_internal::brightness_cli_command(
-            percent, helix::backlight_internal::backlight_floor_percent(
-                         helix::backlight_internal::build_floor_percent(
+        std::string cmd = helix::backlight::detail::brightness_cli_command(
+            percent, helix::backlight::detail::backlight_floor_percent(
+                         helix::backlight::detail::build_floor_percent(
                              false, HELIX_BACKLIGHT_FLOOR_PERCENT)));
         int rc = std::system(cmd.c_str());
         if (rc != 0) {
