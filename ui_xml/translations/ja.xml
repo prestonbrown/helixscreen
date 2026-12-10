@@ -341,6 +341,7 @@
   <translation tag="Archive" ja="アーカイブ"/>
   <translation tag="Archive Spool?" ja="スプールをアーカイブしますか？"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." ja="この印刷をキャンセルしますか？すべての進行状況が失われます。"/>
+  <translation tag="Are you sure? This will power off or restart the printer." ja="よろしいですか？プリンターの電源がオフまたは再起動されます。"/>
   <translation tag="Are you sure? This will power off or restart this device." ja="よろしいですか？このデバイスの電源がオフまたは再起動されます。"/>
   <translation tag="Arrows" ja="方向キー"/>
   <translation tag="Arrows + Home" ja="方向キー + ホーム"/>
@@ -2537,7 +2538,7 @@
   <translation tag="Not added" ja="未追加"/>
   <translation tag="Not available here. Update from a terminal." ja="ここでは利用できません。ターミナルから更新してください。"/>
   <translation tag="Not available now" ja="現在は利用できません"/>
-  <translation tag="Not available on Android" ja="Androidでは利用できません"/>
+  <translation tag="Not available on this platform" ja="このプラットフォームでは利用できません"/>
   <translation tag="Not calibrated" ja="キャリブレーション未実施"/>
   <translation tag="Not configured" ja="未設定"/>
   <translation tag="Not connected" ja="未接続"/>

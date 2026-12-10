@@ -79,7 +79,7 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 |-----------|-----------|--------------|
 | `printer_image` | `PrinterImageWidget` | - |
 | `print_status` | `PrintStatusWidget` | - |
-| `shutdown` | `ShutdownWidget` | `platform_host_power_supported` |
+| `shutdown` | `ShutdownWidget` | `platform_printer_power_supported` |
 | `lock` | `TileWidget` (sizing only) | - |
 | `power_device` | `PowerDeviceWidget` (`src/ui/widgets/`) | `power_device_count` |
 | `network` | `NetworkWidget` | - |

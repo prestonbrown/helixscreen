@@ -10,6 +10,9 @@
  * user is standing at the screen, and taking a printer down from another
  * machine is the choice that has to be made on purpose.
  *
+ * A screen that cannot power its own host (Android) offers only the printer:
+ * Shutdown and Reboot go to the printer's Moonraker, never Screen or Both.
+ *
  * A screen whose service user has no polkit grant for logind power-off and
  * reboot gets a toast that says so, since restarting the service installs it.
  */
@@ -19,6 +22,7 @@
 #include "../../src/ui/panel_widgets/shutdown_widget.h"
 #include "../test_fixtures.h"
 #include "async_lifetime_guard.h"
+#include "static_subject_registry.h"
 #include "system_power.h"
 
 #include <string>
@@ -33,7 +37,8 @@ TEST_CASE("Shutdown dialog plan: remote screen defaults to Screen", "[shutdown][
         const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
                                                /*live_moonraker_remote=*/true,
                                                /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true);
+                                               /*this_host_runs_systemd=*/true,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::Dual);
         CHECK(plan.dual_default == ShutdownScope::Screen);
     }
@@ -42,7 +47,8 @@ TEST_CASE("Shutdown dialog plan: remote screen defaults to Screen", "[shutdown][
         const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
                                                /*live_moonraker_remote=*/true,
                                                /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/true);
+                                               /*this_host_runs_systemd=*/true,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::Dual);
         CHECK(plan.dual_default == ShutdownScope::Screen);
     }
@@ -51,7 +57,8 @@ TEST_CASE("Shutdown dialog plan: remote screen defaults to Screen", "[shutdown][
         const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
                                                /*live_moonraker_remote=*/false,
                                                /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true);
+                                               /*this_host_runs_systemd=*/true,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::Dual);
         CHECK(plan.dual_default == ShutdownScope::Screen);
     }
@@ -63,7 +70,8 @@ TEST_CASE("Shutdown dialog plan: a remote printer splits whatever this host runs
         const auto plan = plan_shutdown_dialog(connected,
                                                /*live_moonraker_remote=*/true,
                                                /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/false);
+                                               /*this_host_runs_systemd=*/false,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::Dual);
         CHECK(plan.dual_default == ShutdownScope::Screen);
     }
@@ -74,7 +82,8 @@ TEST_CASE("Shutdown dialog plan: same host stays single-scope", "[shutdown][powe
         const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
                                                /*live_moonraker_remote=*/false,
                                                /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true);
+                                               /*this_host_runs_systemd=*/true,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::SingleViaMoonraker);
     }
 
@@ -82,7 +91,8 @@ TEST_CASE("Shutdown dialog plan: same host stays single-scope", "[shutdown][powe
         const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
                                                /*live_moonraker_remote=*/false,
                                                /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/false);
+                                               /*this_host_runs_systemd=*/false,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
     }
 
@@ -90,7 +100,8 @@ TEST_CASE("Shutdown dialog plan: same host stays single-scope", "[shutdown][powe
         const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
                                                /*live_moonraker_remote=*/false,
                                                /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/false);
+                                               /*this_host_runs_systemd=*/false,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
     }
 
@@ -98,8 +109,82 @@ TEST_CASE("Shutdown dialog plan: same host stays single-scope", "[shutdown][powe
         const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
                                                /*live_moonraker_remote=*/true,
                                                /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/true);
+                                               /*this_host_runs_systemd=*/true,
+                                               /*screen_power_supported=*/true);
         CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
+    }
+}
+
+TEST_CASE("Shutdown dialog plan: a screen that cannot power itself offers only the printer",
+          "[shutdown][power][android]") {
+    // Whatever the host verdict says, including a same-host verdict that would
+    // otherwise send the request to SystemPower on this device.
+    for (const bool connected : {true, false}) {
+        for (const bool live_remote : {true, false}) {
+            for (const bool configured_same : {true, false}) {
+                for (const bool systemd : {true, false}) {
+                    CAPTURE(connected, live_remote, configured_same, systemd);
+                    const auto plan =
+                        plan_shutdown_dialog(connected, live_remote, configured_same, systemd,
+                                             /*screen_power_supported=*/false);
+                    CHECK(plan.mode == ShutdownDialogMode::PrinterOnly);
+                }
+            }
+        }
+    }
+}
+
+namespace {
+
+/// True when @p obj and every ancestor are unhidden.
+bool shown(lv_obj_t* obj) {
+    for (; obj; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "Printer-only shutdown modal names the printer and has no scopes",
+                 "[shutdown][power][android]") {
+    REQUIRE(register_component("shutdown_modal"));
+    ui_split_button_init();
+    // ShutdownModal registers its subjects into the component scope once per
+    // process; this fixture's scope is new, so drop the stale registration.
+    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
+
+    ShutdownModal modal;
+    int shutdowns = 0;
+    int reboots = 0;
+    modal.set_printer_only_callbacks([&]() { ++shutdowns; }, [&]() { ++reboots; });
+    REQUIRE(modal.show(test_screen()));
+    process_lvgl(10);
+
+    lv_obj_t* dlg = modal.dialog();
+    CHECK(shown(lv_obj_find_by_name(dlg, "confirm_printer")));
+    CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "confirm_this_device")));
+    CHECK(shown(lv_obj_find_by_name(dlg, "single_buttons")));
+    CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "dual_buttons")));
+
+    modal.fire_printer_reboot();
+    CHECK(reboots == 1);
+    CHECK(shutdowns == 0);
+    modal.hide();
+    process_lvgl(10);
+
+    SECTION("a same-host dialog afterwards names this device again") {
+        auto noop = []() {};
+        modal.set_single_callbacks(noop, noop);
+        REQUIRE(modal.show(test_screen()));
+        process_lvgl(10);
+        dlg = modal.dialog();
+        CHECK(shown(lv_obj_find_by_name(dlg, "confirm_this_device")));
+        CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "confirm_printer")));
+        modal.hide();
+        process_lvgl(10);
     }
 }
 

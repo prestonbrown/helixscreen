@@ -75,7 +75,7 @@ Every widget you can put on the Home Panel, in the five groups the Widget Catalo
 | **Digital Clock** | Current time and date. Respects your 12/24-hour preference from display settings. Content adapts to size: time only when the date does not fit, time + date once it does (about 1.5x1), time + date + system uptime at 2x2+. Resizes in half-cell steps, see [Snapping and half cells](home-edit-mode.md#snapping-and-half-cells). | 2x1 | 1x1 | 3x3 | Yes | None |
 | **Maintenance** | Service hour meters for the HEPA filter, the nozzle and the linear rails. Hours count up while the printer is printing (pauses do not count) and are kept per printer. The ring shows the part closest to its service interval, turning amber at three quarters of the interval and red once it is reached, when a notice also pops up once. Wider sizes list every part with its hours left; at 2x2 each part gets a bar, and the total print time shows where it fits. Tap to open the Maintenance screen: reset a part after servicing it (it asks first), and set each part's interval, where **Off** hides that part. If you used the Maintenance Meters example plugin, its hours carry over the first time. | 1x1 | 0.5x0.5 | 4x2 | Yes | None |
 | **Tips** | Rotating helpful tips about 3D printing and HelixScreen features. Tap any tip to see the full article. Tips rotate automatically. | 4x2 | 2x1 | Full width x2 | Yes | None |
-| **Shutdown/Reboot** | Shutdown or reboot your printer's host system. Shows a confirmation dialog before acting. When the screen runs on a different machine than the printer, the dialog lets you pick Screen, Printer or Both, and starts on Screen. | 1x1 | 0.5x0.5 | Full grid | Yes | Not available on Android |
+| **Shutdown/Reboot** | Shutdown or reboot your printer's host system. Shows a confirmation dialog before acting. When the screen runs on a different machine than the printer, the dialog lets you pick Screen, Printer or Both, and starts on Screen. On Android it acts on the printer only. | 1x1 | 0.5x0.5 | Full grid | Yes | None |
 | **Firmware Restart** | Restart the Klipper firmware. Useful when Klipper enters SHUTDOWN state. This widget automatically appears during firmware errors even if disabled. | 1x1 | 0.5x0.5 | Full grid | Yes | None |
 | **Lock Screen** | Locks the screen immediately. With no PIN set the lock icon is grayed out and tapping it opens Settings > System > Security so you can set one. | 1x1 | 0.5x0.5 | Full grid | Yes | None |
 
@@ -107,7 +107,6 @@ Some widgets depend on hardware Klipper has to report. If it is missing:
 | Bed Mesh | Bed mesh support in Klipper |
 | Exclude Objects | Klipper's exclude_object support, and a slicer that labels objects |
 | Job Queue | Moonraker's job queue enabled ("Job queue not enabled in Moonraker" otherwise) |
-| Shutdown/Reboot | Not available on Android |
 | Toolhead | Not available on the BigTreeTech K-Touch |
 
 ## Display Modes: Stack vs. Carousel

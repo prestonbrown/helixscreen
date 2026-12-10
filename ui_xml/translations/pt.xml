@@ -341,6 +341,7 @@
   <translation tag="Archive" pt="Arquivar"/>
   <translation tag="Archive Spool?" pt="Arquivar Carretel?"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." pt="Tem certeza de que deseja cancelar esta impressão? Todo o progresso será perdido."/>
+  <translation tag="Are you sure? This will power off or restart the printer." pt="Tem certeza? Isso desligará ou reiniciará a impressora."/>
   <translation tag="Are you sure? This will power off or restart this device." pt="Tem certeza? Isso desligará ou reiniciará este dispositivo."/>
   <translation tag="Arrows" pt="Setas"/>
   <translation tag="Arrows + Home" pt="Setas + Início"/>
@@ -2537,7 +2538,7 @@
   <translation tag="Not added" pt="Não adicionado"/>
   <translation tag="Not available here. Update from a terminal." pt="Não disponível aqui. Atualize a partir de um terminal."/>
   <translation tag="Not available now" pt="Indisponível no momento"/>
-  <translation tag="Not available on Android" pt="Não disponível no Android"/>
+  <translation tag="Not available on this platform" pt="Não disponível nesta plataforma"/>
   <translation tag="Not calibrated" pt="Não calibrado"/>
   <translation tag="Not configured" pt="Não configurado"/>
   <translation tag="Not connected" pt="Não conectado"/>

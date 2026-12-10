@@ -94,12 +94,14 @@ namespace helix {
 bool is_android_platform() {
     return false;
 }
-bool platform_host_power_supported() {
-    // Mirrors src/system/platform_info.cpp (excluded from this cut): host power
-    // is available everywhere except Android. show_shutdown_dialog()'s backstop
-    // (e49f8968e) is the first kept TU to reach this — ESP32 drives the printer
-    // host's machine.shutdown/reboot over WiFi, so the answer is true here.
+// Mirror src/system/platform_info.cpp, which this cut excludes. The panel
+// drives the printer's machine.shutdown/reboot over WiFi; it never powers itself
+// through SystemPower.
+bool platform_screen_power_supported() {
     return !is_android_platform();
+}
+bool platform_printer_power_supported() {
+    return true;
 }
 } // namespace helix
 
