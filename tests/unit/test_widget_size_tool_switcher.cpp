@@ -221,7 +221,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     auto shown = [](PanelWidgetHarnessBase& h, const char* name) {
         lv_obj_t* obj = h.child(name);
         REQUIRE(obj != nullptr);
-        return !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        return !lv_obj_is_hidden(obj);
     };
     CHECK(shown(rail, "tool_switcher_rail_view"));
     CHECK_FALSE(shown(rail, "tool_switcher_face_view"));
