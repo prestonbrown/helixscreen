@@ -12,20 +12,15 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
-#include "active_material_provider.h"
+#include "active_spool_model.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "color_utils.h"
 #include "core/observer_factory.h"
-#include "core/subject.h"
-#include "filament_display_name.h"
 #include "i_moonraker_api.h"
-#include "lane_translation.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
-#include "spool_remaining_format.h"
-#include "spoolman_manager.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -50,18 +45,11 @@ ActiveSpoolWidget::ActiveSpoolWidget(const std::string& instance_id, IMoonrakerA
                                                         /*label_always_drawn=*/true,
                                                         TileSizing::IconBox::Square}),
       api_(api) {
-    // Registered before the manager parses the component, which drops a
-    // binding whose subject is missing at parse time.
-    UI_MANAGED_SUBJECT_INT(wide_subject_, 0, "active_spool_wide", subjects_);
-    UI_MANAGED_SUBJECT_INT(loaded_subject_, 0, "active_spool_loaded", subjects_);
-    material_subject_.init_string(material_buf_, nullptr, sizeof(material_buf_), "");
-    subjects_.publish("active_spool_material", &material_subject_);
-    brand_subject_.init_string(brand_buf_, nullptr, sizeof(brand_buf_), "");
-    subjects_.publish("active_spool_brand", &brand_subject_);
-    UI_MANAGED_SUBJECT_INT(has_brand_subject_, 0, "active_spool_has_brand", subjects_);
-    weight_subject_.init_string(weight_buf_, nullptr, sizeof(weight_buf_), "");
-    subjects_.publish("active_spool_weight", &weight_subject_);
-    UI_MANAGED_SUBJECT_INT(has_weight_subject_, 0, "active_spool_has_weight", subjects_);
+    // Both before the manager parses the component, which drops a binding
+    // whose subject is missing at parse time.
+    active_spool_model::init_subjects();
+    // 1 while this copy's box shows the wide row.
+    wide_subject_ = instance_subjects().add_int("wide", 0);
 }
 
 ActiveSpoolWidget::~ActiveSpoolWidget() {
@@ -109,7 +97,7 @@ void ActiveSpoolWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         },
         AmsState::instance().get_subjects_lifetime());
 
-    lv_subject_set_int(&wide_subject_, is_wide_ ? 1 : 0);
+    lv_subject_set_int(wide_subject_, is_wide_ ? 1 : 0);
     resize_spool_canvases();
 
     update_spool_display();
@@ -138,7 +126,7 @@ void ActiveSpoolWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int wi
     const bool wide = is_wide_at(width_px, height_px);
     const bool mode_changed = wide != is_wide_;
     is_wide_ = wide;
-    lv_subject_set_int(&wide_subject_, wide ? 1 : 0);
+    lv_subject_set_int(wide_subject_, wide ? 1 : 0);
 
     if (!widget_obj_)
         return;
@@ -175,87 +163,32 @@ void ActiveSpoolWidget::resize_spool_canvases() {
 }
 
 void ActiveSpoolWidget::update_spool_display() {
-    // Use ActiveMaterialProvider which checks AMS backend first, then external spool
-    auto active = helix::get_active_material();
-    bool has_spool = active.has_value();
-
-    float remaining_weight = 0;
-    float total_weight = 0;
-    std::optional<SlotInfo> source_slot;
-
-    if (has_spool) {
-        auto& ams = AmsState::instance();
-        AmsBackend* backend = ams.get_backend();
-        if (backend && backend->is_filament_loaded()) {
-            int current = backend->get_current_slot();
-            if (current >= 0) {
-                source_slot = backend->get_slot_info(current);
-            }
-        } else {
-            source_slot = ams.get_external_spool_info();
-        }
-        if (source_slot) {
-            remaining_weight = source_slot->remaining_weight_g;
-            total_weight = source_slot->total_weight_g;
-        }
-    }
+    const active_spool_model::Spool spool = active_spool_model::refresh();
+    const bool has_spool = spool.active.has_value();
 
     lv_color_t spool_color = lv_color_hex(0x808080); // Gray for no-spool
     float fill_level = 0.0f;
-
     if (has_spool) {
-        spool_color = lv_color_hex(active->color_rgb);
+        spool_color = lv_color_hex(spool.active->color_rgb);
+        const float total_weight = spool.source ? spool.source->total_weight_g : 0.0f;
         if (total_weight > 0) {
-            fill_level = remaining_weight / total_weight;
-            fill_level = LV_CLAMP(0.0f, fill_level, 1.0f);
+            fill_level = LV_CLAMP(0.0f, spool.source->remaining_weight_g / total_weight, 1.0f);
         } else {
             fill_level = 1.0f; // No weight data -- show full
         }
     }
 
     lv_obj_t* active_spool = is_wide_ ? spool_wide_ : spool_compact_;
-
     if (active_spool) {
-        if (has_spool && source_slot)
+        if (has_spool && spool.source)
             helix::ui::spool_canvas_set_filament(
-                active_spool, active->color_rgb, source_slot->multi_color_hexes,
-                helix::ui::swatch_finish_of(*source_slot), source_slot->translucent);
+                active_spool, spool.active->color_rgb, spool.source->multi_color_hexes,
+                helix::ui::swatch_finish_of(*spool.source), spool.source->translucent);
         else
             ui_spool_canvas_set_color(active_spool, spool_color);
         ui_spool_canvas_set_fill_level(active_spool, fill_level);
         lv_obj_set_style_opa(active_spool, has_spool ? LV_OPA_COVER : LV_OPA_40, 0);
     }
-
-    // The wide row's text. With no spool the component shows its own
-    // "No Spool" line in place of the material, which re-translates itself.
-    lv_subject_set_string(&material_subject_, has_spool ? active->material_name.c_str() : "");
-
-    std::string brand_color_str;
-    if (has_spool && source_slot) {
-        // Same precedence as the AMS "currently loaded" card. Spoolman keeps
-        // vendor and filament name out of SlotInfo on purpose (see
-        // filament_display_name.h), so a Spoolman-linked lane on a backend
-        // that reports no brand of its own -- AFC -- can only be named
-        // through the identity cache.
-        const auto identity = SpoolmanManager::find_identity(source_slot->spoolman_id);
-        const auto parts =
-            resolve_filament_label_parts(*source_slot, identity ? &*identity : nullptr,
-                                         helix::ams::slot_color_name(source_slot->color_rgb));
-        // The material has its own row above this one, so it is joined out.
-        brand_color_str = compose_filament_label(parts.brand, parts.name, "");
-    }
-    lv_subject_set_string(&brand_subject_, brand_color_str.c_str());
-    lv_subject_set_int(&has_brand_subject_, brand_color_str.empty() ? 0 : 1);
-
-    std::string weight_str;
-    if (has_spool && total_weight > 0) {
-        weight_str = helix::format_spool_remaining(static_cast<float>(remaining_weight),
-                                                   static_cast<float>(total_weight));
-    }
-    lv_subject_set_string(&weight_subject_, weight_str.c_str());
-    lv_subject_set_int(&has_weight_subject_, weight_str.empty() ? 0 : 1);
-
-    lv_subject_set_int(&loaded_subject_, has_spool ? 1 : 0);
 }
 
 void ActiveSpoolWidget::handle_clicked() {

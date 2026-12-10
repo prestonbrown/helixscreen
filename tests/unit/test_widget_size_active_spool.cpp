@@ -125,6 +125,32 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     AmsState::instance().clear_external_spool_info();
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "two active_spool copies each take the layout of their own box",
+                 "[widget_size][active_spool][panel_widget][multi_instance]") {
+    SlotInfo ext;
+    ext.color_rgb = kTestSpoolColor;
+    ext.material = "PLA";
+    ext.total_weight_g = 1000.0f;
+    ext.remaining_weight_g = 500.0f;
+    helix::AmsStateTestAccess::seed_external_spool(ext);
+
+    PanelWidgetHarness<ActiveSpoolWidget> compact(test_screen(), "active_spool", api());
+    PanelWidgetHarness<ActiveSpoolWidget> wide(test_screen(), "active_spool:2", api());
+    compact.resize(1, 1, w_normal() - 1, h_tall());
+    wide.resize(1, 1, w_normal(), h_tall());
+
+    CHECK(lv_obj_is_hidden(compact.child("spoolman_wide_layout")));
+    CHECK_FALSE(lv_obj_is_hidden(compact.child("spool_compact")));
+    CHECK_FALSE(lv_obj_is_hidden(wide.child("spoolman_wide_layout")));
+    CHECK(lv_obj_is_hidden(wide.child("spool_compact")));
+    // The spool itself is the same in both.
+    CHECK(color_is(ui_spool_canvas_get_color(compact.child("spool_compact")), kTestSpoolColor));
+    CHECK(color_is(ui_spool_canvas_get_color(wide.child("spool_wide")), kTestSpoolColor));
+    CHECK(std::string(lv_label_get_text(wide.child("spoolman_material"))) == "PLA");
+
+    AmsState::instance().clear_external_spool_info();
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "active_spool draws a translucent spool translucent",
                  "[active_spool][panel_widget][translucent]") {
     SlotInfo ext;
