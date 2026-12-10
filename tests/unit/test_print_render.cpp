@@ -344,6 +344,26 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
         controller.ensure_current();
         CHECK(helix::ui::gcode_viewer_has_content(viewer));
         CHECK(controller.background_pump_running());
+
+        // Nothing forwards layers to a hidden panel's viewer: the tick follows
+        // the print on its own.
+        helix::ui::gcode_viewer_set_paused(viewer, true);
+        const int max_layer = helix::ui::gcode_viewer_get_layer_count(viewer) - 1;
+        REQUIRE(max_layer == 9);
+        const auto cached_after_ticks = [&](int printed_layer) {
+            lifecycle.on_layer_changed(printed_layer, 10, true);
+            const int want = printed_layer * max_layer / 10;
+            int cached = -1;
+            for (int i = 0; i < 2000 && cached != want; ++i) {
+                controller.pump_background_render();
+                const auto* r = helix::test_access::gcode_viewer_2d_renderer(viewer);
+                cached = r && !r->needs_more_frames() ? r->get_cached_up_to_layer() : -1;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return cached;
+        };
+        CHECK(cached_after_ticks(3) == 2);
+        CHECK(cached_after_ticks(8) == 7);
     }
     SECTION("finished: nothing loads until the panel is shown") {
         lifecycle.on_job_state_changed(helix::PrintJobState::COMPLETE,

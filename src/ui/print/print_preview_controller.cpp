@@ -706,7 +706,7 @@ void PrintPreviewController::ensure_background_pump() {
     background_pump_timer_ = lv_timer_create(
         [](lv_timer_t* timer) {
             static_cast<PrintPreviewController*>(lv_timer_get_user_data(timer))
-                ->on_background_pump_tick();
+                ->pump_background_render();
         },
         kBackgroundPumpMs, this);
 }
@@ -719,14 +719,21 @@ void PrintPreviewController::cancel_background_pump() {
     }
 }
 
-void PrintPreviewController::on_background_pump_tick() {
+void PrintPreviewController::pump_background_render() {
     if (!background_pump_wanted()) {
         cancel_background_pump();
         ActivePrintRender::instance().refresh();
         return;
     }
-    // A shown viewer advances from its own draw; a paused one only from here.
+    // A shown viewer advances from its own draw; a paused one only from here,
+    // following the print's layer itself because the panel forwards layers only
+    // while shown. The first tick builds the renderer that knows the layer count.
     if (helix::ui::gcode_viewer_is_paused(gcode_viewer_)) {
+        const int max_layer = helix::ui::gcode_viewer_get_max_layer(gcode_viewer_);
+        if (max_layer > 0) {
+            helix::ui::gcode_viewer_set_print_progress(
+                gcode_viewer_, lifecycle_.map_current_layer_to_viewer(max_layer));
+        }
         helix::ui::gcode_viewer_pump_offscreen_progress_2d(gcode_viewer_);
     }
     ActivePrintRender::instance().refresh();

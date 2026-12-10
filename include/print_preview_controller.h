@@ -137,6 +137,10 @@ class PrintPreviewController {
     /// Stop that tick. Safe from a destructor and from inside lv_timer_handler.
     void cancel_background_pump();
 
+    /// One tick: sync a paused viewer to the print's layer, advance its 2D
+    /// render, and republish it. The panel forwards layers only while shown.
+    void pump_background_render();
+
     /// The tick is armed.
     bool background_pump_running() const {
         return background_pump_timer_ != nullptr;
@@ -164,7 +168,6 @@ class PrintPreviewController {
     bool is_load_for_effective_print(const std::string& print_filename) const;
     /// The viewer has 2D content and a job holds the machine.
     bool background_pump_wanted() const;
-    void on_background_pump_tick();
     bool try_adopt_handoff(const std::string& filename);
     void schedule_deferred_load();
     static void on_viewer_loaded(lv_obj_t* viewer, void* user_data, bool success);
