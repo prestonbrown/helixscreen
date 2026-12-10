@@ -490,6 +490,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin print copies are never del
     CHECK(outcome->refused);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin old logs are never deleted",
+                 "[plugin_storage]") {
+    test::FakeMoonrakerClient client;
+    StorageReportService service(&client);
+    const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
+    service.fetch(ReportSource::FileApi, true, [](ReportSource, std::optional<StorageReport>) {});
+    answer_roots(client, "/home/pi/timelapse");
+    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
+    pump();
+    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
+    pump();
+    take_call(client, "server.files.get_directory")
+        .success_cb(listing(json::array({{{"filename", "klippy.log.2024-01-01"}, {"size", 9}}})));
+    pump();
+
+    std::optional<CleanupOutcome> outcome;
+    service.cleanup(ReportSource::FileApi, consumer_at("logs"),
+                    [&](const CleanupOutcome& o) { outcome = o; });
+    pump();
+    CHECK(client.rpc_calls.empty());
+    REQUIRE(outcome.has_value());
+    CHECK(outcome->refused);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "The plugin path asks the plugin and cleans through it",
                  "[plugin_storage]") {
     test::FakeMoonrakerClient client;
