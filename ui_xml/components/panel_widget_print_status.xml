@@ -91,6 +91,27 @@
         <lv_obj name="ps_active"
                 width="100%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                 style_flex_main_place="center" scrollable="false" clickable="false" event_bubble="true">
+          <!-- The name across the top of the card, the chevron in its corner. -->
+          <lv_obj name="ps_name_row"
+                  width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+                  style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+            <bind_flag_if_eq subject="${inst}_tile_rung" flag="hidden" ref_value="0"/>
+            <text_body name="ps_active_name"
+                       flex_grow="1" bind_text="print_display_filename" long_mode="dots" clickable="false"
+                       event_bubble="true"/>
+            <!-- Scaled-down sibling of the status panel's paused badge. -->
+            <ui_button name="ps_paused_badge"
+                       width="content" height="content" variant="primary" layout="row" style_min_height="0"
+                       clickable="false" focusable="false" style_radius="#space_md" style_pad_left="#space_sm"
+                       style_pad_right="#space_sm" style_pad_top="#space_xxs" style_pad_bottom="#space_xxs"
+                       style_pad_gap="#space_xs">
+              <bind_flag_if_not_eq subject="print_state_enum" flag="hidden" ref_value="2"/>
+              <lv_label text="#icon_pause" style_text_font="mdi_icons_16" event_bubble="true"/>
+              <text_small text="Paused" event_bubble="true"/>
+            </ui_button>
+            <!-- Tapping the card opens the full Print Status screen. -->
+            <icon name="ps_more_chevron" src="chevron_right" size="sm" clickable="false" event_bubble="true"/>
+          </lv_obj>
           <lv_image name="ps_active_thumb_top"
                     width="100%" flex_grow="1" inner_align="contain" clickable="false" event_bubble="true">
             <bind_flag_if cond="${inst}_tile_show_thumb eq 0 or ${inst}_tile_rung ne 3 or print_has_thumbnail eq 0"
@@ -108,26 +129,6 @@
             <lv_obj name="ps_active_text"
                     height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
                     scrollable="false" clickable="false" event_bubble="true">
-              <lv_obj name="ps_name_row"
-                      width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
-                      style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
-                <bind_flag_if_eq subject="${inst}_tile_rung" flag="hidden" ref_value="0"/>
-                <text_body name="ps_active_name"
-                           flex_grow="1" bind_text="print_display_filename" long_mode="dots" clickable="false"
-                           event_bubble="true"/>
-                <!-- Scaled-down sibling of the status panel's paused badge. -->
-                <ui_button name="ps_paused_badge"
-                           width="content" height="content" variant="primary" layout="row" style_min_height="0"
-                           clickable="false" focusable="false" style_radius="#space_md" style_pad_left="#space_sm"
-                           style_pad_right="#space_sm" style_pad_top="#space_xxs" style_pad_bottom="#space_xxs"
-                           style_pad_gap="#space_xs">
-                  <bind_flag_if_not_eq subject="print_state_enum" flag="hidden" ref_value="2"/>
-                  <lv_label text="#icon_pause" style_text_font="mdi_icons_16" event_bubble="true"/>
-                  <text_small text="Paused" event_bubble="true"/>
-                </ui_button>
-                <!-- Tapping the card opens the full Print Status screen. -->
-                <icon name="ps_more_chevron" src="chevron_right" size="sm" clickable="false" event_bubble="true"/>
-              </lv_obj>
               <!-- The progress line: also all a Glance shows. It waits for the printer
                    to report the job running, and gives way to the pre-print block. -->
               <lv_obj name="ps_progress_row"
