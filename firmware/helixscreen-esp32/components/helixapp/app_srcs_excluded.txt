@@ -87,6 +87,7 @@ src/api/wifi_backend_mock.cpp  # not in the v1 Core+AMS cut
 src/api/wifi_backend_netd.cpp  # not in the v1 Core+AMS cut
 src/api/wifi_backend_networkmanager.cpp  # not in the v1 Core+AMS cut
 src/api/wifi_backend_wpa_supplicant.cpp  # not in the v1 Core+AMS cut
+src/api/wifi_wpa_ctrl_io.cpp  # not in the v1 Core+AMS cut
 src/api/wifi_regdomain.cpp  # not in the v1 Core+AMS cut
 src/api/wifi_saved_config.cpp  # not in the v1 Core+AMS cut
 src/app_globals.cpp  # not in the v1 Core+AMS cut
