@@ -21,6 +21,12 @@
 
 #include "../catch_amalgamated.hpp"
 
+#if LV_USE_SDL
+#include "lvgl/src/drivers/sdl/lv_sdl_private.h"
+
+#include <SDL.h>
+#endif
+
 using helix::ui::KeyNavigator;
 
 namespace {
@@ -599,3 +605,29 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     CHECK_FALSE(lv_obj_has_state(touched, LV_STATE_FOCUS_KEY));
     CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) < ring_width);
 }
+
+#if LV_USE_SDL
+// A key from SDL's event loop (a TV remote on Android, arrows on a desktop) reaches the
+// navigator through LVGL's SDL keyboard, which the navigator wraps.
+TEST_CASE_METHOD(KeyNavFx, "an SDL arrow key moves focus through the wrapped SDL keyboard",
+                 "[key_nav]") {
+    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
+    REQUIRE(sdl_keys != nullptr);
+    lv_indev_set_group(sdl_keys, keys.group());
+    KeyNavigator::instance().attach(sdl_keys);
+
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.windowID = UINT32_MAX;
+    ev.key.keysym.sym = SDLK_RIGHT;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == navbar[0]);
+
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == grid[0][0]);
+
+    lv_indev_delete(sdl_keys);
+}
+#endif

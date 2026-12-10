@@ -1,8 +1,69 @@
 diff --git a/src/drivers/sdl/lv_sdl_keyboard.c b/src/drivers/sdl/lv_sdl_keyboard.c
-index 7a734158c..b8d660b80 100644
+index 7a734158c..84a253e04 100644
 --- a/src/drivers/sdl/lv_sdl_keyboard.c
 +++ b/src/drivers/sdl/lv_sdl_keyboard.c
-@@ -201,6 +201,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
+@@ -31,11 +31,17 @@ typedef struct {
+ static void sdl_keyboard_read(lv_indev_t * indev, lv_indev_data_t * data);
+ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key);
+ static void release_indev_cb(lv_event_t * e);
++static bool is_sdl_keyboard(const lv_indev_t * indev);
+ 
+ /**********************
+  *  STATIC VARIABLES
+  **********************/
+ 
++/*The keyboards this driver created. The event handler finds its indev here, never by its
++ *read callback, which an application may wrap to filter keys.*/
++#define SDL_KEYBOARD_MAX 4
++static lv_indev_t * sdl_keyboards[SDL_KEYBOARD_MAX];
++
+ /**********************
+  *   GLOBAL FUNCTIONS
+  **********************/
+@@ -58,6 +64,12 @@ lv_indev_t * lv_sdl_keyboard_create(void)
+     lv_indev_set_driver_data(indev, dsc);
+     lv_indev_set_mode(indev, LV_INDEV_MODE_EVENT);
+     lv_indev_add_event_cb(indev, release_indev_cb, LV_EVENT_DELETE, indev);
++    for(size_t i = 0; i < SDL_KEYBOARD_MAX; i++) {
++        if(sdl_keyboards[i] == NULL) {
++            sdl_keyboards[i] = indev;
++            break;
++        }
++    }
+ 
+     return indev;
+ }
+@@ -92,9 +104,20 @@ static void sdl_keyboard_read(lv_indev_t * indev, lv_indev_data_t * data)
+     }
+ }
+ 
++static bool is_sdl_keyboard(const lv_indev_t * indev)
++{
++    for(size_t i = 0; i < SDL_KEYBOARD_MAX; i++) {
++        if(sdl_keyboards[i] == indev) return true;
++    }
++    return false;
++}
++
+ static void release_indev_cb(lv_event_t * e)
+ {
+     lv_indev_t * indev = (lv_indev_t *) lv_event_get_user_data(e);
++    for(size_t i = 0; i < SDL_KEYBOARD_MAX; i++) {
++        if(sdl_keyboards[i] == indev) sdl_keyboards[i] = NULL;
++    }
+     lv_sdl_keyboard_t * dev = lv_indev_get_driver_data(indev);
+     if(dev) {
+         lv_indev_set_driver_data(indev, NULL);
+@@ -124,7 +147,7 @@ void lv_sdl_keyboard_handler(SDL_Event * event)
+     /*Find a suitable indev*/
+     lv_indev_t * indev = lv_indev_get_next(NULL);
+     while(indev) {
+-        if(lv_indev_get_read_cb(indev) == sdl_keyboard_read) {
++        if(is_sdl_keyboard(indev)) {
+             /*If disp is NULL for any reason use the first indev with the correct type*/
+             if(disp == NULL || lv_indev_get_display(indev) == disp) break;
+         }
+@@ -201,6 +224,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
  
          case SDLK_KP_ENTER:
          case '\r':
