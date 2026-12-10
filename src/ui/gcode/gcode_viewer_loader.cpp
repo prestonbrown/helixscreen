@@ -504,7 +504,7 @@ static void finish_streaming_load_on_ui(lv_obj_t* obj, gcode_viewer_state_t* st)
 
     st->viewer_state = GcodeViewerState::Loaded;
     st->first_render = false;
-    helix::telemetry_context::gcode_renderer_loaded.store(true, std::memory_order_relaxed);
+    publish_viewer_telemetry();
 
     lv_obj_invalidate(obj);
 

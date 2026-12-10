@@ -23,6 +23,7 @@
 #include "../test_helpers/widget_in_tree.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
+#include "system/telemetry_manager.h"
 
 // LVGLUITestFixture registers ALL XML components, so print_cancel_confirm_modal
 // (a self-contained dialog with no subject bindings) builds its real widget
@@ -1197,4 +1198,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "stacked confirmations keep their own captio
     };
     CHECK(icon_of(lower) == helix::ui::icon::lookup_codepoint("alert"));
     CHECK(icon_of(upper) == helix::ui::icon::lookup_codepoint("alert_octagon"));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "The top modal's name reaches the telemetry snapshot",
+                 "[modal][telemetry][2215]") {
+    lv_obj_t* dialog = Modal::show(kTestComponent);
+    REQUIRE(dialog != nullptr);
+    CHECK(helix::telemetry_context::top_modal() == kTestComponent);
+
+    Modal::hide(dialog);
+    CHECK(helix::telemetry_context::top_modal().empty());
+    process_lvgl(50);
+    CHECK(ModalStack::instance().stack_empty());
 }

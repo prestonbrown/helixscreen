@@ -14,6 +14,7 @@
  * goldens instead of comparing; review the diff before committing it.
  */
 
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_moonraker_api.h"
@@ -31,10 +32,12 @@
 #include "printer_state.h"
 #include "test_helpers/mock_client_subclass.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -270,6 +273,19 @@ const std::vector<Pinned>& pinned_values() {
         {"memory_snapshot", "display_sleep_sec", 0, true},
         {"memory_snapshot", "fd_count", 0, true},
         {"memory_snapshot", "thread_count", 0, true},
+        // Screen and LVGL state other tests leave behind.
+        {"memory_snapshot", "top_overlay", "<state>", false},
+        {"memory_snapshot", "top_modal", "<state>", false},
+        {"memory_snapshot", "lv_timer_count", 0, false},
+        {"memory_snapshot", "lv_anim_count", 0, false},
+        {"memory_snapshot", "frames_rendered", 0, false},
+        {"memory_snapshot", "screensaver_active", false, false},
+        {"memory_snapshot", "awake_hold", false, false},
+        {"memory_snapshot", "job_holds_machine", false, false},
+        {"memory_snapshot", "awake_holds_lapsed", false, false},
+        {"memory_snapshot", "gcode_renderer_loaded", false, false},
+        {"memory_snapshot", "gcode_viewer_render_mode", 0, false},
+        {"memory_snapshot", "gcode_watchdog_kicks", 0, false},
         {"memory_warning", "print_state", 0, false},
         {"memory_warning", "active_panel", 0, false},
         {"error_encountered", "active_panel", 0, false},
@@ -486,6 +502,115 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::STARTUP));
     state.set_klippy_state_sync(helix::KlippyState::READY);
     CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::READY));
+}
+
+namespace {
+/// Restores the screen context every UI-activity test writes, however the test ends.
+struct UiSnapshotFixture : LVGLTestFixture, TelemetryTestFixture {
+    ~UiSnapshotFixture() {
+        namespace tc = helix::telemetry_context;
+        tc::screensaver_active.store(false);
+        tc::awake_hold_held.store(false);
+        tc::job_holding_machine.store(false);
+        tc::awake_holds_lapsed.store(false);
+        tc::gcode_renderer_loaded.store(false);
+        tc::gcode_viewer_render_mode.store(0);
+        tc::set_top_overlay("");
+        tc::set_top_modal("");
+    }
+};
+
+struct TimerDeleter {
+    void operator()(lv_timer_t* timer) const {
+        lv_timer_delete(timer);
+    }
+};
+using TimerPtr = std::unique_ptr<lv_timer_t, TimerDeleter>;
+
+/// The newest memory_snapshot in the queue.
+json last_memory_snapshot(TelemetryManager& tm) {
+    json snapshot = json::value_t::discarded;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+        }
+    }
+    REQUIRE_FALSE(snapshot.is_discarded());
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE_METHOD(UiSnapshotFixture, "memory snapshot: each screen-hold flag reads its own source",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    struct Flag {
+        std::atomic<bool>* source;
+        const char* field;
+    };
+    const Flag flags[] = {
+        {&tc::screensaver_active, "screensaver_active"},
+        {&tc::awake_hold_held, "awake_hold"},
+        {&tc::job_holding_machine, "job_holds_machine"},
+        {&tc::awake_holds_lapsed, "awake_holds_lapsed"},
+        {&tc::gcode_renderer_loaded, "gcode_renderer_loaded"},
+    };
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    // One flag set at a time: a field reading another flag's source shows the wrong one.
+    for (const Flag& set : flags) {
+        for (const Flag& f : flags) {
+            f.source->store(&f == &set);
+        }
+        tm.record_memory_snapshot("hourly");
+        const json snapshot = last_memory_snapshot(tm);
+        for (const Flag& f : flags) {
+            INFO("set " << set.field << ", reading " << f.field);
+            CHECK(snapshot[f.field] == (&f == &set));
+        }
+    }
+}
+
+TEST_CASE_METHOD(UiSnapshotFixture,
+                 "memory snapshot: what the UI runs, and counts since the previous snapshot",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tc::gcode_viewer_render_mode.store(2);
+    tc::set_top_overlay("print_status_panel");
+    tc::set_top_modal("print_cancel_modal");
+
+    // The previous snapshot is the baseline the counted fields start from.
+    tm.record_memory_snapshot("hourly");
+    const int timers_before = last_memory_snapshot(tm)["lv_timer_count"].get<int>();
+    tm.record_frame_time(20000);
+    tm.record_frame_time(20000);
+    tm.record_frame_time(100); // an idle pass that drew nothing
+    tm.record_frame_time(20000);
+    tc::gcode_watchdog_kicks.fetch_add(4);
+
+    json snapshot;
+    {
+        TimerPtr a(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        TimerPtr b(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        tm.record_memory_snapshot("hourly");
+        snapshot = last_memory_snapshot(tm);
+    }
+
+    CHECK(snapshot["frames_rendered"] == 3);
+    CHECK(snapshot["gcode_watchdog_kicks"] == 4);
+    CHECK(snapshot["lv_timer_count"] == timers_before + 2);
+    CHECK(snapshot["lv_anim_count"].is_number_integer());
+    CHECK(snapshot["top_overlay"] == "print_status_panel");
+    CHECK(snapshot["top_modal"] == "print_cancel_modal");
+    CHECK(snapshot["gcode_viewer_render_mode"] == 2);
+
+    // Nothing rendered or kicked since: the counted fields start again from zero.
+    tm.record_memory_snapshot("hourly");
+    const json next = last_memory_snapshot(tm);
+    CHECK(next["frames_rendered"] == 0);
+    CHECK(next["gcode_watchdog_kicks"] == 0);
 }
 
 TEST_CASE("TimedState restarts its clock only when the value changes", "[telemetry][2215]") {

@@ -787,6 +787,8 @@ struct GcodeViewerWatchdogTrack {
 /// reaches through a 2D render stalling on a live print.
 GcodeViewerWatchdogTrack gcode_viewer_watchdog_track(lv_obj_t* viewer);
 void gcode_viewer_set_watchdog_track(lv_obj_t* viewer, const GcodeViewerWatchdogTrack& track);
+/// Run one tick of the viewer's stall watchdog now, as its timer would.
+void gcode_viewer_run_watchdog_tick(lv_obj_t* viewer);
 
 /// Install @p file as a finished load drawn by the 2D renderer, past the first
 /// frame, so the next refresh runs the real draw pass. Returns that renderer.
