@@ -17,7 +17,7 @@ void register_print_status_widget();
 } // namespace helix
 
 TEST_CASE_METHOD(HelixTestFixture, "PrintStatusWidget config defaults", "[print_status][config]") {
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     nlohmann::json empty = nlohmann::json::object();
     w.set_config(empty);
     REQUIRE(w.layout_style_for_test() == "library");
@@ -26,7 +26,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrintStatusWidget config defaults", "[print_
 
 TEST_CASE_METHOD(HelixTestFixture, "PrintStatusWidget config sets detailed",
                  "[print_status][config]") {
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     nlohmann::json cfg = {{"layout_style", "detailed"}, {"nozzle_tool_override", "extruder1"}};
     w.set_config(cfg);
     REQUIRE(w.layout_style_for_test() == "detailed");
@@ -41,7 +41,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrintStatusWidget config sets detailed",
 TEST_CASE_METHOD(HelixTestFixture, "PrintStatusWidget config skips unknown and wrong-typed values",
                  "[print_status][config]") {
     using Flags = std::array<bool, 5>; // title, files, reprint, recent, queue
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     w.set_config({{"layout_style", "bogus"}, {"show_title", false}, {"show_print_files", 0}});
     CHECK(w.layout_style_for_test() == "library");
     CHECK(w.show_options_for_test() == Flags{false, true, true, true, true});
@@ -58,7 +58,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrintStatusWidget picker: Show Sections follow
     register_print_status_widget();
     REQUIRE(register_component("print_status_configure_picker"));
 
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     w.set_config({{"layout_style", "detailed"}});
     lv_obj_t* tile = lv_obj_create(test_screen());
     w.attach(tile, test_screen());
@@ -98,7 +98,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     helix::ui::ContextMenu::register_shared_callbacks();
     register_print_status_widget();
     REQUIRE(register_component("print_status_configure_picker"));
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     w.set_config({{"layout_style", "library"}, {"show_print_files", false}});
     lv_obj_t* tile = lv_obj_create(test_screen());
     w.attach(tile, test_screen());

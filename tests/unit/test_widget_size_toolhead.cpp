@@ -27,7 +27,7 @@
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: medium-tier budgets land on their rung",
                  "[widget_size][toolhead]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     const auto& boxes = test::kMediumLadder;
     for (const auto& b : boxes) {
         INFO(b.w << "x" << b.h);
@@ -39,7 +39,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: medium-tier budgets land on their r
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: large-tier half cells land on their rung",
                  "[widget_size][toolhead]") {
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     const Box boxes[] = {
         {51, 53, SizeRung::Glance},
         {108, 53, SizeRung::Strip},
@@ -55,7 +55,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: large-tier half cells land on their
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: each rung shows exactly its parts",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(shown(part(h, "toolhead_letters")));
@@ -95,7 +95,7 @@ TEST_CASE_METHOD(ToolheadFixture,
                  "[widget_size][toolhead]") {
     set_homed("xyz");
     set_position(10000, 10000, 1234);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
 
     for (const auto& b : {kGlance, kStrip}) {
         INFO(b.w << "x" << b.h);
@@ -117,7 +117,7 @@ TEST_CASE_METHOD(ToolheadFixture,
                  "toolhead: an unhomed axis reads a dash, a homed one its position",
                  "[widget_size][toolhead]") {
     set_position(12750, -1000, 2000);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 114, 113);
     settle();
     CHECK(subject_text("toolhead_x_text") == "--");
@@ -144,7 +144,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: the live position leads only while 
     set_homed("xyz");
     set_position(10000, 10000, 1000);
     set_live_position(10500, 10500, 1500);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 114, 113);
     settle();
     CHECK(subject_text("toolhead_x_text") == "100.0");
@@ -163,7 +163,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: position updates are coalesced to t
                  "[widget_size][toolhead]") {
     set_homed("xyz");
     set_position(10000, 10000, 1000);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 114, 113);
     settle();
     REQUIRE(subject_text("toolhead_x_text") == "100.0");
@@ -182,7 +182,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: position updates are coalesced to t
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: a rung that shows no positions does no work per tick",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 55, 54);
     settle();
     const std::string before = subject_text("toolhead_x_text");
@@ -194,7 +194,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: a rung that shows no positions does
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: homed letters go green, unhomed red",
                  "[widget_size][toolhead]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 55, 54);
     const lv_color_t ok = theme_manager_get_color("success");
     const lv_color_t bad = theme_manager_get_color("danger");
@@ -212,7 +212,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: homed letters go green, unhomed red
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: content sits vertically centred at the small rungs",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     struct Case {
         Box box;
         const char* section;
@@ -237,7 +237,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: content sits vertically centred at 
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All shows at Full, idle, unhomed, and sends G28",
                  "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(shown(part(h, "toolhead_footer_home")));
     CHECK(shown(part(h, "toolhead_home_all")));
@@ -249,7 +249,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All shows at Full, idle, unhom
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All is gone once homed and while printing",
                  "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(part(h, "toolhead_home_all")));
 
@@ -268,7 +268,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All is gone once homed and whi
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: below Full there is no Home All to tap",
                  "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK_FALSE(shown(part(h, "toolhead_footer_home")));
     h.widget().home_all();
@@ -280,7 +280,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: printing at Full shows the tool and
     set_homed("xyz");
     set_print_active(true);
     set_velocity(120);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     settle();
     CHECK(shown(part(h, "toolhead_footer_status")));
@@ -305,7 +305,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: a tool changer names its active too
     drain();
     set_homed("xyz");
     set_print_active(true);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     settle();
     CHECK_FALSE(subject_text("toolhead_tool_text").empty());
@@ -320,7 +320,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: a lane rig names the head, not the 
     drain();
     set_homed("xyz");
     set_print_active(true);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     settle();
     CHECK(subject_text("toolhead_tool_text") == "Tool 3");
@@ -334,7 +334,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: the crosshair follows the position 
     state().update_from_status(
         {{"toolhead", {{"axis_minimum", {0, 0, 0, 0}}, {"axis_maximum", {250, 250, 200, 0}}}}});
     drain();
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kWide.w, kWide.h);
     settle();
 
@@ -364,7 +364,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: the crosshair follows the position 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: a bed that moves in Z hangs the bar from the top",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kWide.w, kWide.h);
     settle();
     REQUIRE(h.widget().plate_geometry().has_value());
@@ -384,7 +384,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All does not open Motion, a ti
         p = lv_obj_create(lv_screen_active());
     NavigationManager::instance().set_panels(panels.data());
 
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     tap(part(h, "toolhead_home_all"));
@@ -399,21 +399,21 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All does not open Motion, a ti
 TEST_CASE_METHOD(ToolheadFixture,
                  "toolhead: a transient instance does not publish over the live tile",
                  "[widget_size][toolhead]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
 
-    ToolheadWidget transient(state());
+    ToolheadWidget transient("toolhead", state());
     transient.notify_size_changed(1, 1, 55, 54);
     CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
 }
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: a transient instance leaving hands the tile back",
                  "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> live(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> live(test_screen(), "toolhead", state());
     live.resize(1, 1, kFull.w, kFull.h);
     {
-        PanelWidgetHarness<ToolheadWidget> transient(test_screen(), state());
+        PanelWidgetHarness<ToolheadWidget> transient(test_screen(), "toolhead", state());
         transient.resize(1, 1, 55, 54);
         REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
         // The displaced tile does not act while the transient owns the subjects.
@@ -428,7 +428,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: a transient instance leaving hands 
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: fits_at refuses what Glance cannot draw",
                  "[widget_size][toolhead]") {
-    ToolheadWidget widget(state());
+    ToolheadWidget widget("toolhead", state());
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
     CHECK(widget.fits_at(114, 54));
@@ -466,7 +466,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: the default 2x2 span lands on its r
     for (const auto& t : tiers) {
         INFO(static_cast<int>(t.bp) << " " << t.w << "x" << t.h);
         helix::test::ScopedBreakpoint bp(t.bp);
-        PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
         h.resize(1, 1, t.w, t.h);
         CHECK(rung_subject() == static_cast<int>(t.rung));
     }
@@ -486,7 +486,7 @@ TEST_CASE_METHOD(ToolheadFixture,
     REQUIRE_FALSE(ToolState::instance().has_multiple_extruders());
     set_homed("xyz");
     set_print_active(true);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     settle();
     CHECK_FALSE(subject_text("toolhead_tool_text").empty());
@@ -503,7 +503,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: AMS slots on one extruder name no t
     REQUIRE(ToolState::instance().is_multi_tool());
     set_homed("xyz");
     set_print_active(true);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kFull.w, kFull.h);
     settle();
     CHECK(subject_text("toolhead_tool_text").empty());
@@ -516,7 +516,7 @@ TEST_CASE_METHOD(ToolheadFixture,
                  "[widget_size][toolhead]") {
     set_homed("xyz");
     set_position(10000, 5000, 1000);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 114, 113);
     settle();
 
@@ -541,7 +541,7 @@ TEST_CASE_METHOD(ToolheadFixture,
                  "[widget_size][toolhead]") {
     set_homed("xyz");
     set_position(10000, 5000, 1000);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kWide.w, kWide.h);
     settle();
     REQUIRE(h.widget().drawn_plate_input()->x_mm == Catch::Approx(100.0f));
@@ -560,7 +560,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: only a delta draws a round plate",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
     {
-        PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
         h.resize(1, 1, kWide.w, kWide.h);
         settle();
         REQUIRE(h.widget().drawn_plate_input().has_value());
@@ -568,7 +568,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: only a delta draws a round plate",
     }
 
     helix::writable_hardware(mock_api).set_kinematics("delta");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, kWide.w, kWide.h);
     settle();
     REQUIRE(h.widget().drawn_plate_input().has_value());
@@ -581,7 +581,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: any velocity at all counts as movin
     set_homed("xyz");
     set_position(10000, 10000, 1000);
     set_live_position(10500, 10500, 1500);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     h.resize(1, 1, 114, 113);
     settle();
     REQUIRE(subject_text("toolhead_x_text") == "100.0");
@@ -597,7 +597,7 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: any velocity at all counts as movin
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: a homed tap drops a target and moves nothing",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     REQUIRE(h.widget().plate_interactive());
     CHECK(lv_obj_is_clickable(part(h, "toolhead_plate")));
@@ -619,7 +619,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: a homed tap drops a target and m
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: Move here lifts, then travels, then clears",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     tap_plate(h, plate_centre(h));
     REQUIRE(subject_int("toolhead_ghost_active") == 1);
@@ -642,7 +642,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: Move here lifts, then travels, t
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: dismiss clears the target and sends nothing",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     tap_plate(h, plate_centre(h));
     REQUIRE(subject_int("toolhead_ghost_active") == 1);
@@ -658,7 +658,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: dismiss clears the target and se
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: an unconfirmed target clears after its timeout",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     tap_plate(h, plate_centre(h));
     REQUIRE(subject_int("toolhead_ghost_active") == 1);
@@ -673,7 +673,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: an unconfirmed target clears aft
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: unhomed or printing, a tap opens Motion",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     const lv_point_t centre = plate_centre(h);
 
@@ -698,7 +698,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: unhomed or printing, a tap opens
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: a tap on the Z bar opens Motion and sends nothing",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     REQUIRE(h.widget().plate_interactive());
     const auto g = h.widget().plate_geometry();
@@ -717,7 +717,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: a tap on the Z bar opens Motion 
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: a drag moves the head live and drops no target",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     const lv_point_t from = plate_centre(h);
     const lv_point_t to{from.x + 30, from.y};
@@ -744,7 +744,7 @@ TEST_CASE_METHOD(PlateFixture,
     HoldingAPI held_api{mock, state()};
     set_moonraker_api(&held_api);
     auto& moves = held_api.holding_.held;
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     const lv_point_t from = plate_centre(h);
 
@@ -768,7 +768,7 @@ TEST_CASE_METHOD(PlateFixture,
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: Cleared shows while a part may be on the bed",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     CHECK_FALSE(shown(part(h, "toolhead_bed_cleared")));
 
@@ -799,7 +799,7 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: Cleared shows while a part may b
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: a detached tile's target timer never fires",
                  "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build(h);
     tap_plate(h, plate_centre(h));
     REQUIRE(subject_int("toolhead_ghost_active") == 1);

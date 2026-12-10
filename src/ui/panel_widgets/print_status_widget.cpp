@@ -93,8 +93,9 @@ void open_temp_graph_for(lv_event_t* e, TempGraphOverlay::Mode mode);
 
 namespace helix {
 void register_print_status_widget() {
-    register_widget_factory(
-        "print_status", [](const std::string&) { return std::make_unique<PrintStatusWidget>(); });
+    register_widget_factory("print_status", [](const std::string& instance_id) {
+        return std::make_unique<PrintStatusWidget>(instance_id);
+    });
 
     // Register XML event callbacks at startup (before any XML is parsed)
     register_xml_callbacks({
@@ -210,7 +211,8 @@ bool PrintStatusWidget::static_subjects_initialized() {
     return s_static_subjects.initialized();
 }
 
-PrintStatusWidget::PrintStatusWidget() : printer_state_(get_printer_state()) {
+PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
+    : PanelWidget(instance_id), printer_state_(get_printer_state()) {
     init_static_subjects();
 
     // Eager DetailedFormatter creation — its subjects (print_status_layer_text,

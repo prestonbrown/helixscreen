@@ -18,15 +18,12 @@ class IMoonrakerAPI;
 
 class ActiveSpoolWidget : public TiledPanelWidget {
   public:
-    explicit ActiveSpoolWidget(IMoonrakerAPI* api);
+    ActiveSpoolWidget(const std::string& instance_id, IMoonrakerAPI* api);
     ~ActiveSpoolWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-    const char* id() const override {
-        return "active_spool";
-    }
     /// The wide row lays itself out in any box it is given; the compact form
     /// is a sized tile and refuses what TileSizing cannot draw.
     bool fits_at(int width_px, int height_px) const override {

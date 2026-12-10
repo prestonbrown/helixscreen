@@ -1094,28 +1094,28 @@ void HomePanel::apply_printer_config() {
 }
 
 void HomePanel::refresh_printer_image() {
-    // Search all pages for the PrinterImageWidget.
+    // Every copy of the printer image, on every page.
     //
-    // id() is the widget's factory-registration key, and the registry is a
-    // one-to-one map: an id names exactly one concrete PanelWidget subclass.
-    // Matching on it and then static_cast'ing is therefore equivalent to the
-    // dynamic_cast this replaces, and works under -fno-rtti (firmware).
+    // type_id() is the widget's factory-registration key, and the registry is a
+    // one-to-one map: a type id names exactly one concrete PanelWidget subclass.
+    // Matching on it and then static_cast'ing is therefore equivalent to a
+    // dynamic_cast, and works under -fno-rtti (firmware).
     for (auto& page : pages_) {
         for (auto& w : page.widgets) {
-            if (w && std::strcmp(w->id(), helix::PrinterImageWidget::kWidgetId) == 0) {
+            if (w && w->type_id() == helix::PrinterImageWidget::kWidgetId) {
                 static_cast<helix::PrinterImageWidget*>(w.get())->refresh_printer_image();
-                return;
             }
         }
     }
 }
 
 void HomePanel::trigger_idle_runout_check() {
-    // Search all pages for the PrintStatusWidget (see refresh_printer_image()
-    // for why the id() match stands in for a dynamic_cast).
+    // The first PrintStatusWidget on any page: the check raises one prompt
+    // however many copies are placed (see refresh_printer_image() for why the
+    // type_id() match stands in for a dynamic_cast).
     for (auto& page : pages_) {
         for (auto& w : page.widgets) {
-            if (w && std::strcmp(w->id(), helix::PrintStatusWidget::kWidgetId) == 0) {
+            if (w && w->type_id() == helix::PrintStatusWidget::kWidgetId) {
                 static_cast<helix::PrintStatusWidget*>(w.get())->trigger_idle_runout_check();
                 return;
             }

@@ -32,16 +32,13 @@ class GCodeConsoleWidget : public TiledPanelWidget {
     /// fills from what is already here.
     static constexpr size_t MAX_LINES = 50;
 
-    GCodeConsoleWidget();
+    explicit GCodeConsoleWidget(const std::string& instance_id);
     ~GCodeConsoleWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_activate() override;
     void on_deactivate() override;
-    const char* id() const override {
-        return "gcode_console";
-    }
 
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
 

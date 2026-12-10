@@ -74,7 +74,7 @@ struct NetworkWidgetStatusFixture : LVGLUITestFixture {
     }
 
     void attach() {
-        widget = std::make_unique<NetworkWidget>(wifi_manager);
+        widget = std::make_unique<NetworkWidget>("network", wifi_manager);
         widget->attach(tile(), test_screen());
     }
 
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     // The global manager's reference count says which manager a tile holds.
     const auto global = helix::get_wifi_manager();
     const long held = global.use_count();
-    NetworkWidget default_tile;
+    NetworkWidget default_tile("network");
     default_tile.attach(tile(), test_screen());
     CHECK(global.use_count() == held + 1);
     default_tile.detach();

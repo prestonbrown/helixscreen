@@ -103,7 +103,7 @@ bool shown(PanelWidgetHarness<MaintenanceWidget>& h, const char* name) {
 
 TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: medium-tier boxes land on their rung",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     for (const Box& b : {kStrip, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -113,7 +113,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: medium-tier boxes la
 
 TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: each rung shows its own parts",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
 
     h.resize(1, 1, kStrip.w, kStrip.h);
     CHECK(shown(h, "mt_strip"));
@@ -142,7 +142,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: each rung shows its 
 TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: the ring is a square inside the tile, centred under its text",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     for (const Box& b : {kCell, kWide}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -167,7 +167,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: a meter turned off leaves its rows, not the rung",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     h.resize(1, 1, kWide.w, kWide.h);
     for (int i = 2; i < maintenance::kMeterCount; ++i)
         maintenance_model::set_interval_choice(i, 0);
@@ -180,7 +180,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: ranked rows show the most due, and the rung does not move",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     h.resize(1, 1, kFull.w, kFull.h);
     const int rung = subject_int("maintenance_rung");
     const int nozzle = static_cast<int>(maintenance::MeterId::Nozzle);
@@ -195,7 +195,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: a short box hides the ranked rows it cannot hold",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     bool found = false;
     for (int height = 240; height > 0 && !found; height -= 2) {
         h.resize(1, 1, kWide.w, height);
@@ -212,7 +212,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 TEST_CASE_METHOD(MaintenanceTileFixture,
                  "maintenance tile: a box draws the same parts whatever it was before",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     for (int w : {test::kTileCellW, test::kTileWideW}) {
         INFO(w);
         CHECK(h.unsettled_boxes(box_sweep(w, w, 40, 240)) == std::vector<std::string>{});
@@ -221,7 +221,7 @@ TEST_CASE_METHOD(MaintenanceTileFixture,
 
 TEST_CASE_METHOD(MaintenanceTileFixture, "maintenance tile: fits_at refuses a box no rung holds",
                  "[widget_size][maintenance]") {
-    PanelWidgetHarness<MaintenanceWidget> h(test_screen());
+    PanelWidgetHarness<MaintenanceWidget> h(test_screen(), "maintenance");
     CHECK(h.widget().fits_at(kStrip.w, kStrip.h));
     CHECK(h.widget().fits_at(kCell.w, kCell.h));
     CHECK_FALSE(h.widget().fits_at(20, 20));

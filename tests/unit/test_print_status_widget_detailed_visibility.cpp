@@ -94,7 +94,7 @@ class PrintStatusDetailedVisibilityFixture : public LVGLTestFixture {
 TEST_CASE_METHOD(PrintStatusDetailedVisibilityFixture,
                  "Switching layout_style at runtime flips view (library->detailed) while PRINTING",
                  "[print_status][detailed_visibility]") {
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     w.set_config(nlohmann::json{{"layout_style", "library"}});
     w.on_size_changed(2, 2, 400, 400);
     lv_obj_t* container = create_mock_tree(test_screen());

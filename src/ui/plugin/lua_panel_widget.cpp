@@ -11,10 +11,10 @@
 
 namespace helix::plugin {
 
-LuaPanelWidget::LuaPanelWidget(std::string plugin_id, std::string widget_id, std::string component,
-                               LifetimeToken runtime)
-    : plugin_id_(std::move(plugin_id)), widget_id_(std::move(widget_id)),
-      component_(std::move(component)), runtime_(std::move(runtime)) {}
+LuaPanelWidget::LuaPanelWidget(const std::string& instance_id, std::string plugin_id,
+                               std::string component, LifetimeToken runtime)
+    : PanelWidget(instance_id), plugin_id_(std::move(plugin_id)), component_(std::move(component)),
+      runtime_(std::move(runtime)) {}
 
 void LuaPanelWidget::run(WidgetHook hook, const LuaRuntime::PushFn& args) {
     if (runtime_.expired())
@@ -22,7 +22,7 @@ void LuaPanelWidget::run(WidgetHook hook, const LuaRuntime::PushFn& args) {
     PluginHost* host = PluginHost::live();
     LuaRuntime* rt = host ? host->runtime(plugin_id_) : nullptr;
     if (rt)
-        dispatch_widget_hook(*rt, widget_id_, hook, args);
+        dispatch_widget_hook(*rt, type_id(), hook, args);
 }
 
 void LuaPanelWidget::attach(lv_obj_t*, lv_obj_t*) {
@@ -67,7 +67,7 @@ bool LuaPanelWidget::on_edit_configure() {
     if (!root() || runtime_.expired())
         return false;
     tile_menu_.show_for(lv_obj_get_screen(root()), root(), plugin_menu::MenuKind::Tile,
-                        plugin_menu::tile_context(widget_id_), plugin_id_);
+                        plugin_menu::tile_context(type_id()), plugin_id_);
     return false;
 }
 

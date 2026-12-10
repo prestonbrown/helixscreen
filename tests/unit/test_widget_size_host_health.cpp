@@ -125,7 +125,7 @@ bool shown(lv_obj_t* obj) {
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: medium-tier budgets land on their rung",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     const auto& boxes = test::kMediumLadder;
     for (const auto& b : boxes) {
         for (const bool printing : {false, true}) {
@@ -140,7 +140,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: medium-tier budgets land on th
 TEST_CASE_METHOD(HostHealthFixture, "host_health: half-cell boxes at large land on a rung",
                  "[widget_size][host_health]") {
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 51, 53);
     CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
     h.resize(1, 1, 108, 53);
@@ -153,7 +153,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: half-cell boxes at large land 
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: each rung shows exactly its block",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     const struct {
         int w, h;
         const char* block;
@@ -173,7 +173,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: each rung shows exactly its bl
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: texts follow the rung and the readings",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(subject_text("host_health_glance_text") == "42%");
@@ -197,7 +197,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: texts follow the rung and the 
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: only the current rung's texts are recomposed",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
     const std::string cpu_before = subject_text("host_health_cpu_text");
     const std::string detail_before = subject_text("host_health_detail_text");
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: only the current rung's texts 
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: status and cause follow the performance subjects",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
     CHECK(subject_int("host_health_status") == 0);
     CHECK(subject_int("host_health_cause") == 0);
@@ -282,7 +282,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: status and cause follow the pe
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: an MCU load rise or a retransmit rise is judged",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
 
     PerfSample s = HostHealthFixture::sample();
@@ -314,7 +314,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: an MCU load rise or a retransm
 TEST_CASE_METHOD(HostHealthFixture,
                  "host_health: a re-decide between samples does not consume a retransmit rise",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
 
     PerfSample s = HostHealthFixture::sample();
@@ -360,10 +360,10 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the disk is wanted only while 
     PerformanceState::instance().set_source(std::move(source));
     REQUIRE_FALSE(probe->wanted_);
     {
-        PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+        PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
         CHECK(probe->wanted_);
         {
-            PanelWidgetHarness<HostHealthWidget> second(test_screen(), state());
+            PanelWidgetHarness<HostHealthWidget> second(test_screen(), "host_health", state());
             CHECK(probe->wanted_);
         }
         CHECK(probe->wanted_); // the first tile still shows it
@@ -373,7 +373,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the disk is wanted only while 
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: a source installed after a tile still hears it",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     auto source = std::make_unique<WantSource>();
     WantSource* probe = source.get();
     PerformanceState::instance().set_source(std::move(source));
@@ -385,7 +385,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the first retransmit count see
     PerfSample s = HostHealthFixture::sample();
     s.mcus[0].retransmits = 7;
     feed(s);
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
     feed(s);
     CHECK(subject_int("host_health_status") == 0);
@@ -393,7 +393,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the first retransmit count see
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: the Glance icon follows the cause",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
     const struct {
         const char* icon;
@@ -416,7 +416,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the Glance icon follows the ca
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: an amber status draws the Glance value amber",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 55, 54);
     const lv_color_t warning = theme_manager_get_color("warning");
     const lv_color_t danger = theme_manager_get_color("danger");
@@ -435,7 +435,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: an amber status draws the Glan
 TEST_CASE_METHOD(HostHealthFixture,
                  "host_health: Wide swaps memory for the busiest MCU while printing",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Wide));
     CHECK(shown(part(h, "host_health_wide_mem_row")));
@@ -467,7 +467,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: a printer with no MCU keeps th
     s.mcus.clear();
     feed(s);
     set_print_active(true);
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Wide));
     CHECK(subject_int("host_health_show_mcu_row") == 0);
@@ -476,7 +476,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: a printer with no MCU keeps th
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: Full builds one row per MCU the box holds",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     lv_obj_t* list = part(h, "host_health_mcu_list");
 
     h.resize(1, 1, 234, 113);
@@ -497,7 +497,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: Full builds one row per MCU th
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: a tall Full box never builds more rows than MCUs",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 400, 460);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
     CHECK(subject_int("host_health_mcu_rows") == 2);
@@ -506,7 +506,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: a tall Full box never builds m
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: the MCU set changing rebuilds the Full rows",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 400, 460);
     lv_obj_t* list = part(h, "host_health_mcu_list");
     REQUIRE(lv_obj_get_child_count(list) == 2);
@@ -523,7 +523,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the MCU set changing rebuilds 
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: the throttle line shows only while a flag is set",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 232);
     lv_obj_t* line = part(h, "host_health_throttle");
     CHECK_FALSE(shown(line));
@@ -543,7 +543,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: the throttle line shows only w
 TEST_CASE_METHOD(HostHealthFixture,
                  "host_health: Full shows disk free and hides it when unreported",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 232);
     lv_obj_t* disk = part(h, "host_health_full_disk");
     CHECK(shown(disk));
@@ -558,7 +558,7 @@ TEST_CASE_METHOD(HostHealthFixture,
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: print_active re-decides the rung",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Wide));
     CHECK(subject_int("host_health_show_mcu_row") == 0);
@@ -570,7 +570,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: print_active re-decides the ru
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: fits_at refuses what Glance cannot draw",
                  "[widget_size][host_health]") {
-    HostHealthWidget widget(state());
+    HostHealthWidget widget("host_health", state());
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
     CHECK(widget.fits_at(114, 54));
@@ -605,21 +605,21 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: fits_at refuses what Glance ca
 TEST_CASE_METHOD(HostHealthFixture,
                  "host_health: a transient instance does not publish over the live tile",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 232);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
 
-    HostHealthWidget transient(state());
+    HostHealthWidget transient("host_health", state());
     transient.notify_size_changed(1, 1, 55, 54);
     CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
 }
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: a transient instance leaving hands the tile back",
                  "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> live(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> live(test_screen(), "host_health", state());
     live.resize(1, 1, 234, 232);
     {
-        PanelWidgetHarness<HostHealthWidget> transient(test_screen(), state());
+        PanelWidgetHarness<HostHealthWidget> transient(test_screen(), "host_health", state());
         transient.resize(1, 1, 55, 54);
         REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
     }
@@ -628,7 +628,7 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: a transient instance leaving h
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: a tap opens the Performance overlay",
                  "[widget_size][host_health][actions]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), state());
+    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
     h.resize(1, 1, 234, 232);
     CHECK(helix::ui::UiOverlayPerformance::instance().root() == nullptr);
 

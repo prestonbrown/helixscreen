@@ -202,7 +202,8 @@ struct ExcludeMapWidget::Live {
     std::string current;
 };
 
-ExcludeMapWidget::ExcludeMapWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+ExcludeMapWidget::ExcludeMapWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 ExcludeMapWidget::~ExcludeMapWidget() {
     detach();
@@ -465,8 +466,8 @@ void ExcludeMapWidget::skip_cb(lv_event_t* e) {
 }
 
 void register_exclude_map_widget() {
-    register_widget_factory("exclude_map", [](const std::string&) {
-        return std::make_unique<ExcludeMapWidget>(get_printer_state());
+    register_widget_factory("exclude_map", [](const std::string& instance_id) {
+        return std::make_unique<ExcludeMapWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("exclude_map", exclude_map_init_subjects);
 

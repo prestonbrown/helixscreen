@@ -74,7 +74,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: what each size and reading
     const auto* def = find_widget_def("filament_buffer");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<FilamentBufferWidget> h(test_screen());
+    PanelWidgetHarness<FilamentBufferWidget> h(test_screen(), "filament_buffer");
     REQUIRE(h.root() != nullptr);
 
     AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.71f}), 0);
@@ -135,7 +135,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "filament_buffer: nothing is drawn over or a
     PanelWidgetManager::instance().init_widget_subjects();
     auto& ams = AmsState::instance();
     ams.init_subjects(true);
-    PanelWidgetHarness<FilamentBufferWidget> h(test_screen());
+    PanelWidgetHarness<FilamentBufferWidget> h(test_screen(), "filament_buffer");
     REQUIRE(h.root() != nullptr);
     AmsStateTestAccess::sync_buffer(ams, test::fps_units({0.32f}), 0);
 

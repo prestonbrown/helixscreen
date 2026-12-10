@@ -179,8 +179,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target button cycle
     // XML resolves preheat_tool_target_cb at parse time, so it must be registered first.
     register_preheat_widget();
     seed_extruders(3);
-    PanelWidgetHarness<PreheatWidget> a(test_screen(), get_printer_state());
-    PanelWidgetHarness<PreheatWidget> b(test_screen(), get_printer_state());
+    PanelWidgetHarness<PreheatWidget> a(test_screen(), "preheat", get_printer_state());
+    PanelWidgetHarness<PreheatWidget> b(test_screen(), "preheat", get_printer_state());
 
     const std::string b_before = lv_label_get_text(b.child("tool_target_label"));
     lv_obj_send_event(a.child("preheat_tool_target"), LV_EVENT_CLICKED, nullptr);
@@ -206,7 +206,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
     helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
         &controller);
 
-    PanelWidgetHarness<PreheatWidget> h(test_screen(), get_printer_state());
+    PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", get_printer_state());
     helix::ui::UpdateQueue::instance().drain_until_empty(); // the observers' first delivery
     lv_obj_t* btn = h.child("preheat_tool_target");
     lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr); // head 0
@@ -249,7 +249,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // The second lap starts where the first did, so the wrap left no residue.
     seed_extruders(6);
 
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
     REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
 
     std::vector<int> seen;
@@ -275,7 +275,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target counts nozzl
 
     // Seeded with a stale per-head target, as a recycled widget carries one onto
     // a printer with fewer nozzles; however often it is pressed it stays "all".
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
     PreheatWidgetTestAccess::set_tool_target(widget, 2);
     PreheatWidgetTestAccess::cycle(widget);
     REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
@@ -299,7 +299,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(ts.tool_count() == 8);
     REQUIRE(ts.extruder_count() == 2);
 
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
 
     PreheatWidgetTestAccess::cycle(widget);
     REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == 0);
@@ -378,7 +378,7 @@ void seed_tools_without_heaters() {
 TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target skips heads with no heater",
                  "[preheat][panel_widget]") {
     seed_tools_without_heaters();
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
 
     std::vector<int> seen;
     for (int i = 0; i < 3; ++i) {
@@ -400,7 +400,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
         &controller);
 
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
     // A target carried over from a list where index 2 was a head.
     PreheatWidgetTestAccess::set_tool_target(widget, 2);
 
@@ -431,7 +431,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(ts.tool_count() == 18);
     REQUIRE(ts.heated_heads().size() == 7);
 
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
 
     // The target counts heads, and head 5 is the changer's T5, whichever lane
     // it holds: lane 10's "Tool 11" would name a lane as a head.
@@ -470,7 +470,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: a refused nozzle target announ
     harness->set_discovery(hw);
     harness->feed(nlohmann::json{{"save_variables", {{"variables", {{"active_tool", -1}}}}}});
 
-    PreheatWidget widget(get_printer_state());
+    PreheatWidget widget("preheat", get_printer_state());
     helix::LogCapture log(64);
     PreheatWidgetTestAccess::set_temperatures_multi(widget, 200, 60);
     CHECK(log.count_containing("Preheat: all") == 0);

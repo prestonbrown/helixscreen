@@ -282,7 +282,7 @@ TEST_CASE_METHOD(
     "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     REQUIRE(lv_obj_get_child_count(container) == 2); // 1 extruder row + bed row
@@ -327,7 +327,7 @@ TEST_CASE_METHOD(
     "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     REQUIRE(lv_obj_get_child_count(container) == 2);
@@ -397,7 +397,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -436,7 +436,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "nozzle_temps: a row built by a late rebuild joins the two-column layout",
                  "[widget_size][nozzle_temps][1490]") {
     configure_one_extruder(state());
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -472,7 +472,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps][1613]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -518,7 +518,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
 
     configure_one_extruder(state());
     {
-        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
         lv_obj_t* container = h.child("nozzle_temps_container");
         REQUIRE(container != nullptr);
         add_second_extruder(state());
@@ -553,7 +553,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -570,7 +570,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -590,7 +590,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     report(state(), "extruder", 100.0, 220.0);
@@ -617,7 +617,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[nozzle_temps][heater_value][remote_viewer]") {
     CelsiusUnit celsius;
     configure_one_extruder(state());
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
     lv_obj_t* bed_temp = bed_part(container, "bed_temp_label");
@@ -658,7 +658,7 @@ TEST_CASE_METHOD(
     CelsiusUnit celsius;
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
 
@@ -706,7 +706,7 @@ TEST_CASE_METHOD(
     "[nozzle_temps][observer_hold][sleep]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     REQUIRE(h.child("nozzle_temps_container") != nullptr);
 
     // Sized while idle: the nozzle-name spelling fits the column.
@@ -733,7 +733,7 @@ TEST_CASE_METHOD(NozzleTempsFixture,
                  "[widget_size][nozzle_temps]") {
     configure_one_extruder(state());
 
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     REQUIRE(h.child("nozzle_temps_container") != nullptr);
 
     // Sized while idle: the nozzle-name spelling fits the column.
@@ -754,7 +754,7 @@ TEST_CASE_METHOD(
     "[nozzle_temps][lifetime]") {
     configure_one_extruder(state());
     {
-        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
         REQUIRE(h.child("nozzle_temps_container") != nullptr);
         REQUIRE(lv_xml_get_subject(nullptr, "nozzle_row_0_temp_text") != nullptr);
 

@@ -212,8 +212,9 @@ PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
 } // namespace ui
 
 void register_printer_image_widget() {
-    register_widget_factory(
-        "printer_image", [](const std::string&) { return std::make_unique<PrinterImageWidget>(); });
+    register_widget_factory("printer_image", [](const std::string& instance_id) {
+        return std::make_unique<PrinterImageWidget>(instance_id);
+    });
     register_widget_subjects("printer_image", printer_image_widget_init_subjects);
     register_light_target_picker();
 
@@ -239,7 +240,7 @@ void register_printer_image_widget() {
 
 using namespace helix;
 
-PrinterImageWidget::PrinterImageWidget() = default;
+PrinterImageWidget::PrinterImageWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
 
 PrinterImageWidget::~PrinterImageWidget() {
     detach();

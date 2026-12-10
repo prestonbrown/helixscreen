@@ -19,7 +19,7 @@ using namespace helix;
 TEST_CASE_METHOD(LVGLUITestFixture, "harness builds the widget's own component",
                  "[widget_size][harness]") {
     PanelWidgetManager::instance().init_widget_subjects();
-    PanelWidgetHarness<TipsWidget> h(test_screen());
+    PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     REQUIRE(h.root() != nullptr);
     REQUIRE(h.child("status_text_label") != nullptr);
 }

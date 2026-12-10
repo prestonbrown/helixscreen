@@ -98,7 +98,7 @@ TEST_CASE("ToolSwitcherWidget: scales from one track to a strip four cells wide"
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ToolSwitcherWidget: draws its own layout, so it sits outside the tile ladder",
                  "[tool_switcher][panel_widget][1792]") {
-    ToolSwitcherWidget widget(state());
+    ToolSwitcherWidget widget("tool_switcher", state());
     CHECK(widget.tile_sizing() == nullptr);
     CHECK(widget.xml_attrs() == nullptr);
 }
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: the rail draws a finger-sized segment per head, then Park",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const int floor = resolve_px("touch_target_min", 48);
 
@@ -201,7 +201,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a segment tap mounts its head; the mounted one opens the sheet",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -224,8 +224,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ToolSwitcherWidget: a rail cell raises its own widget's picker",
                  "[tool_switcher][panel_widget][from_event]") {
     ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> a(test_screen(), state());
-    PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> a(test_screen(), "tool_switcher", state());
+    PanelWidgetHarness<ToolSwitcherWidget> b(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(a, 214, 93);
     resize_content(b, 214, 93);
@@ -241,7 +241,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: the Pair face opens the sheet, and Park beside it needs a head",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const int floor = resolve_px("touch_target_min", 48);
 
@@ -282,7 +282,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: the sheet lists every head and Park, each a finger tall",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(3);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const int floor = resolve_px("touch_target_min", 48);
     h.resize(2, 2, 160, 60);
@@ -313,7 +313,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a segment shows its second line only where the cell holds it",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(2);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const lv_font_t* small = theme_manager_get_font("font_small");
@@ -352,7 +352,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     SECTION("a rail with room for Park is a rail of heads") {
         ToolChangerRig rig(4);
         rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         resize_content(h, 600, 60);
         process_lvgl(30);
@@ -371,7 +371,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     SECTION("a box for a face beside Park is the face alone") {
         ToolChangerRig rig(5);
         rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         resize_content(h, 214, 93);
         process_lvgl(30);
@@ -383,7 +383,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     SECTION("a backend that learns to park re-decides the tile it already sized") {
         ToolChangerRig rig(4);
         rig.backend->can_park = false;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         resize_content(h, 600, 60);
         process_lvgl(30);
@@ -409,7 +409,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().set_ams_topology(topo);
     state().temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
     process_lvgl(30);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     state().update_from_status(nlohmann::json{{"extruder1", {{"temperature", 215.0}}}});
     process_lvgl(30);
@@ -457,7 +457,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture, "tool_switcher: spools on the bed block every head and Park",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 60);
     process_lvgl(30);
@@ -502,7 +502,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a paused print still lets a head change through its confirmation",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 60);
     process_lvgl(30);
@@ -567,7 +567,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     constexpr int kHeads = ToolSwitcherWidget::kMaxRailHeads + 2;
     ToolChangerRig rig(kHeads);
     map_heads_to_lanes(kHeads);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(2, 2, 160, 60);
     process_lvgl(30);
@@ -612,7 +612,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         theme_manager_refresh_layout_constants(disp);
         ToolChangerRig rig(4);
         map_heads_to_lanes(4);
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         const int small_px = lv_font_get_line_height(theme_manager_get_font("font_small"));
         const int pad = resolve_px("space_xxs", 2);
@@ -679,7 +679,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tool_switcher: a stacked Pair puts a finger-sized Park under the face",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const int floor = resolve_px("touch_target_min", 48);
 
@@ -711,7 +711,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "tile was told",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -747,7 +747,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     map_heads_to_lanes(3);
     state().temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
     process_lvgl(30);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     state().update_from_status(nlohmann::json{{"extruder1", {{"temperature", 150.0}}}});
     process_lvgl(30);
@@ -777,7 +777,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture, "tool_switcher: the empty-carriage detail line fits its block",
                  "[tool_switcher][1784]") {
     ToolChangerRig rig(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     ToolChangerRig::unmount();
     process_lvgl(30);
@@ -826,7 +826,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     map_heads_to_lanes(3);
     state().temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
     process_lvgl(30);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
 
     // A rail with its detail block.
@@ -868,7 +868,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().init_subjects(true);
     REQUIRE(ToolState::instance().tool_count() == 0);
     register_tool_switcher_widget();
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(2, 2, 60, 60);
     process_lvgl(30);
@@ -916,7 +916,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool feeder = GENERATE(true, false);
     CAPTURE(feeder);
     rig.backend->has_feeder = feeder;
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, kStripW, kStripH);
     process_lvgl(30);
@@ -943,7 +943,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[tool_switcher][feeder]") {
     ToolChangerRig rig(6);
     rig.backend->has_feeder = true;
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, kStripW, kStripH);
     process_lvgl(30);
@@ -988,7 +988,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolChangerRig rig(6);
     rig.backend->has_feeder = true;
     helix::test::set_wire_state(state(), PrintJobState::PRINTING);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, kStripW, kStripH);
     process_lvgl(30);
@@ -1011,7 +1011,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool feeder = GENERATE(true, false);
     CAPTURE(feeder);
     rig.backend->has_feeder = feeder;
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(1, 1, 60, 60);
     process_lvgl(30);
@@ -1047,7 +1047,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "tool_switcher: the rail feeder cell never t
         theme_manager_refresh_layout_constants(disp);
         ToolChangerRig rig(4);
         rig.backend->has_feeder = true;
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
 
         // Four heads, Park and the feeder in one row, from the touch floor up.
@@ -1097,7 +1097,7 @@ TEST_CASE_METHOD(
     "tool_switcher: six heads lay out three columns of square cells that do not scroll",
     "[tool_switcher][picker]") {
     ToolChangerRig rig(6);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(1, 1, 60, 60);
     process_lvgl(30);
@@ -1144,7 +1144,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     rig.backend->heads_dock = docked_heads;
     rig.backend->carriage_fault = changer_error;
     REQUIRE(rig.backend->carriage_can_be_empty() == docked_heads);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -1198,7 +1198,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolChangerRig rig(7, 18);
     ToolState::instance().set_ams_topology(helix::test::make_hub_topology());
     REQUIRE(ToolState::instance().tool_count() == 18);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 60);
     process_lvgl(30);
@@ -1278,7 +1278,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[tool_switcher][band]") {
     ToolChangerRig rig(4);
     map_heads_to_lanes(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 90, 90);
     process_lvgl(30);
@@ -1313,7 +1313,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[tool_switcher][band]") {
     ToolChangerRig rig(4);
     map_heads_to_lanes(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
 
     // A theme apply walks every label and recolours the ones nothing chose a
@@ -1408,7 +1408,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // tool-list version.
     auto mount = [](int tool) { ToolState::instance().set_backend_active_tool(tool); };
 
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     auto labels = []() {
         std::vector<std::string> out;
@@ -1488,7 +1488,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     spool.material = "PLA Silk";
     REQUIRE(helix::test::apply_edit(*rig.backend, 1, spool).success());
     process_lvgl(30);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 211);
     process_lvgl(30);
@@ -1542,7 +1542,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto rail = [&](ToolNumberStyleSetting style) {
         settings.set_tool_number_style_setting(style);
         ToolChangerRig rig(4);
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         resize_content(h, 600, 60);
         process_lvgl(30);

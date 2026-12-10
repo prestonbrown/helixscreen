@@ -24,7 +24,7 @@ class PrinterState;
 /// the confirmation and the undo window guard an exclusion.
 class ExcludeMapWidget : public PanelWidget {
   public:
-    explicit ExcludeMapWidget(PrinterState& printer_state);
+    ExcludeMapWidget(const std::string& instance_id, PrinterState& printer_state);
     ~ExcludeMapWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -33,9 +33,6 @@ class ExcludeMapWidget : public PanelWidget {
     void on_deactivate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "exclude_map";
-    }
 
     static void clicked_cb(lv_event_t* e);
     static void skip_cb(lv_event_t* e);

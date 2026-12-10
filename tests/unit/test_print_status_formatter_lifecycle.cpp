@@ -50,7 +50,7 @@ TEST_CASE_METHOD(HelixTestFixture, "DetailedFormatter keeps its XML subjects acr
         return std::string(lv_subject_get_string(layer_text));
     };
 
-    { PrintStatusWidget first; }
+    { PrintStatusWidget first("print_status"); }
     // The last widget is gone; the formatter is still publishing.
     CHECK(layer_text_after(3, 5) == "3 / 5");
 
@@ -59,6 +59,6 @@ TEST_CASE_METHOD(HelixTestFixture, "DetailedFormatter keeps its XML subjects acr
     CHECK(lv_xml_get_subject(nullptr, "print_status_layer_text") == nullptr);
 
     // The next widget builds a replacement that owns the names.
-    PrintStatusWidget second;
+    PrintStatusWidget second("print_status");
     CHECK(layer_text_after(7, 9) == "7 / 9");
 }

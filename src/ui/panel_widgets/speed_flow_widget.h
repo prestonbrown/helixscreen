@@ -17,16 +17,13 @@ class PrinterState;
 /// A tap opens the Tune overlay; the Full rung adds steppers while printing.
 class SpeedFlowWidget : public PanelWidget {
   public:
-    explicit SpeedFlowWidget(PrinterState& printer_state);
+    SpeedFlowWidget(const std::string& instance_id, PrinterState& printer_state);
     ~SpeedFlowWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "speed_flow";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

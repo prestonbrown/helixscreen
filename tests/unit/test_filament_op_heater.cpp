@@ -298,7 +298,7 @@ class HeaterFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
     std::unique_ptr<helix_test::ScopedSharedResource<helix::TemperatureController>> controller;
     std::unique_ptr<helix_test::ScopedSharedResource<FilamentOpHeater>> heater;
-    FilamentSensorWidget tile;
+    FilamentSensorWidget tile{"filament"};
 
   private:
     helix::IMoonrakerAPI* previous_api_ = nullptr;
@@ -422,7 +422,7 @@ TEST_CASE_METHOD(HeaterFixture, "The load runs after the surface that asked for 
                  "[filament][preheat][heater][tile]") {
     feed_nozzle(25, 0);
     {
-        FilamentSensorWidget closing_tile;
+        FilamentSensorWidget closing_tile("filament");
         press_load(closing_tile);
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(heater->get().pending());

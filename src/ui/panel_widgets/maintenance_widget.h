@@ -18,16 +18,13 @@ namespace helix {
 /// and intervals set.
 class MaintenanceWidget : public PanelWidget {
   public:
-    MaintenanceWidget();
+    explicit MaintenanceWidget(const std::string& instance_id);
     ~MaintenanceWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "maintenance";
-    }
 
     static void maintenance_clicked_cb(lv_event_t* e);
 

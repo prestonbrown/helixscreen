@@ -17,8 +17,8 @@
 
 namespace helix {
 void register_clog_detection_widget() {
-    register_widget_factory("clog_detection", [](const std::string&) {
-        return std::make_unique<ClogDetectionWidget>();
+    register_widget_factory("clog_detection", [](const std::string& instance_id) {
+        return std::make_unique<ClogDetectionWidget>(instance_id);
     });
 
     lv_xml_register_event_cb(nullptr, "on_clog_detection_widget_clicked", [](lv_event_t* /*e*/) {

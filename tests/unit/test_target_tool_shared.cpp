@@ -187,7 +187,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target picker: highlights the target, no fo
     h.rig.backend->can_park = true;
     // The Home switcher's subjects (Park and the feeder's support) exist with
     // or without a tile placed: the app registers every widget's at startup.
-    helix::ToolSwitcherWidget registers_switcher_subjects(state());
+    helix::ToolSwitcherWidget registers_switcher_subjects("tool_switcher", state());
     // The changer can park, as the switcher publishes it: Mount mode would
     // show Park under the grid.
     lv_subject_set_int(lv_xml_get_subject(nullptr, "tool_switcher_park_supported"), 1);

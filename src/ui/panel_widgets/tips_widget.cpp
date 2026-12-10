@@ -126,8 +126,9 @@ static void tips_widget_init_subjects() {
 
 namespace helix {
 void register_tips_widget() {
-    register_widget_factory("tips",
-                            [](const std::string&) { return std::make_unique<TipsWidget>(); });
+    register_widget_factory("tips", [](const std::string& instance_id) {
+        return std::make_unique<TipsWidget>(instance_id);
+    });
     register_widget_subjects("tips", tips_widget_init_subjects);
 
     // Register XML event callbacks at startup (before any XML is parsed)
@@ -137,7 +138,7 @@ void register_tips_widget() {
 
 using namespace helix;
 
-TipsWidget::TipsWidget() = default;
+TipsWidget::TipsWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
 
 TipsWidget::~TipsWidget() {
     detach();

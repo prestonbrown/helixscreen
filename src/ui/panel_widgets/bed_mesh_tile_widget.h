@@ -22,7 +22,7 @@ class PrinterState;
 /// adds Calibrate and Load profile.
 class BedMeshTileWidget : public PanelWidget {
   public:
-    explicit BedMeshTileWidget(PrinterState& printer_state);
+    BedMeshTileWidget(const std::string& instance_id, PrinterState& printer_state);
     ~BedMeshTileWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -31,9 +31,6 @@ class BedMeshTileWidget : public PanelWidget {
     void on_deactivate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "bed_mesh_tile";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

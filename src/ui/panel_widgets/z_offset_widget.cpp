@@ -203,7 +203,8 @@ struct ZOffsetWidget::LiveState {
     std::string tool_label;
 };
 
-ZOffsetWidget::ZOffsetWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+ZOffsetWidget::ZOffsetWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 ZOffsetWidget::~ZOffsetWidget() {
     detach();
@@ -451,8 +452,8 @@ void ZOffsetWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_z_offset_widget() {
-    register_widget_factory("z_offset", [](const std::string&) {
-        return std::make_unique<ZOffsetWidget>(get_printer_state());
+    register_widget_factory("z_offset", [](const std::string& instance_id) {
+        return std::make_unique<ZOffsetWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("z_offset", z_offset_init_subjects);
 

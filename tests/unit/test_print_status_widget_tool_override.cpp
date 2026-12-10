@@ -316,7 +316,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Nozzle picker: a rejected override is not pe
     UpdateQueue::instance().drain_until_empty();
 
     FormatterScope fs;
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     nlohmann::json cfg = {{"layout_style", "detailed"}};
     w.set_config(cfg);
 
@@ -393,7 +393,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Detailed card: the picker goes where the ro
     auto* fits = lv_xml_get_subject(nullptr, "print_status_nozzle_picker_fits");
     REQUIRE(fits != nullptr);
 
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_set_width(host, 600);
     PrintStatusWidgetTestAccess::fit_nozzle_picker(w, host);
     CHECK(lv_subject_get_int(fits) == 1);
@@ -448,7 +448,7 @@ void check_row_drops_piece(lv_obj_t* screen, const char* row_name, const char* p
     auto* fits = lv_xml_get_subject(nullptr, fits_name);
     REQUIRE(fits != nullptr);
 
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_set_width(row, 400);
     PrintStatusWidgetTestAccess::fit_row(w, host, row_name, fits);
     CHECK(lv_subject_get_int(fits) == 1);
@@ -539,7 +539,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // The filament label stretches to fill the row, so room is judged from the
     // texts, not from the laid-out widths.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_set_width(row, 400);
     PrintStatusWidgetTestAccess::fit_row(w, host, "detailed_filament_row", fits);
     CHECK(lv_subject_get_int(fits) == 1);
@@ -583,7 +583,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Detailed card: the speed row goes where the
     CHECK(lv_subject_get_int(fits) == 1);
 
     // The card takes its height from a flex parent in the app; here it is set directly.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_set_height(card, 300);
     PrintStatusWidgetTestAccess::fit_speed_row(w, host);
     CHECK(lv_subject_get_int(fits) == 1);

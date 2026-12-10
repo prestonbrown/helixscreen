@@ -250,7 +250,8 @@ struct HostHealthWidget::Sample {
     std::vector<Mcu> mcus;
 };
 
-HostHealthWidget::HostHealthWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+HostHealthWidget::HostHealthWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 HostHealthWidget::~HostHealthWidget() {
     detach();
@@ -569,8 +570,8 @@ void HostHealthWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_host_health_widget() {
-    register_widget_factory("host_health", [](const std::string&) {
-        return std::make_unique<HostHealthWidget>(get_printer_state());
+    register_widget_factory("host_health", [](const std::string& instance_id) {
+        return std::make_unique<HostHealthWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("host_health", host_health_init_subjects);
 

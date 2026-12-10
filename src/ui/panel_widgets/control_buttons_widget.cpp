@@ -37,8 +37,8 @@ lv_obj_t* button_text_label(lv_obj_t* btn) {
 } // namespace
 
 void register_control_buttons_widget() {
-    register_widget_factory("control_buttons", [](const std::string&) {
-        return std::make_unique<ControlButtonsWidget>();
+    register_widget_factory("control_buttons", [](const std::string& instance_id) {
+        return std::make_unique<ControlButtonsWidget>(instance_id);
     });
     // No init_subjects: the print_control_* subjects are owned and registered
     // by the helix::ui::PrintControlButtons singleton at startup.
@@ -57,7 +57,8 @@ ControlButtonsLayout decide_control_buttons_layout(int colspan, int rowspan, int
     return layout;
 }
 
-ControlButtonsWidget::ControlButtonsWidget() {
+ControlButtonsWidget::ControlButtonsWidget(const std::string& instance_id)
+    : PanelWidget(instance_id) {
     UI_MANAGED_SUBJECT_INT(labels_subject_, 1, labels_name_.c_str(), subjects_);
     UI_MANAGED_SUBJECT_INT(column_subject_, 0, column_name_.c_str(), subjects_);
     UI_MANAGED_SUBJECT_INT(fill_subject_, 0, fill_name_.c_str(), subjects_);

@@ -182,7 +182,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // camera_status label binds to it.
     PanelWidgetManager::instance().init_widget_subjects();
 
-    PanelWidgetHarness<CameraWidget> h(test_screen());
+    PanelWidgetHarness<CameraWidget> h(test_screen(), "camera");
 
     lv_obj_t* camera_image = h.child("camera_image");
     lv_obj_t* camera_overlay = h.child("camera_overlay");

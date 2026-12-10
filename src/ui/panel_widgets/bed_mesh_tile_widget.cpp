@@ -277,7 +277,8 @@ struct BedMeshTileWidget::LiveState {
     bool full_tier = false;
 };
 
-BedMeshTileWidget::BedMeshTileWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+BedMeshTileWidget::BedMeshTileWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 BedMeshTileWidget::~BedMeshTileWidget() {
     detach();
@@ -633,8 +634,8 @@ void BedMeshTileWidget::clicked_cb(lv_event_t* e) {
 }
 
 void register_bed_mesh_tile_widget() {
-    register_widget_factory("bed_mesh_tile", [](const std::string&) {
-        return std::make_unique<BedMeshTileWidget>(get_printer_state());
+    register_widget_factory("bed_mesh_tile", [](const std::string& instance_id) {
+        return std::make_unique<BedMeshTileWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("bed_mesh_tile", bed_mesh_tile_init_subjects);
 

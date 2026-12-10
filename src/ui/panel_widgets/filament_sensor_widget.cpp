@@ -39,8 +39,9 @@ void register_filament_sensor_widget() {
     FilamentSensorWidget::init_static_subjects();
     register_widget_subjects("filament", FilamentSensorWidget::init_static_subjects);
 
-    register_widget_factory(
-        "filament", [](const std::string&) { return std::make_unique<FilamentSensorWidget>(); });
+    register_widget_factory("filament", [](const std::string& instance_id) {
+        return std::make_unique<FilamentSensorWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "filament_widget_clicked_cb",
                              FilamentSensorWidget::clicked_cb);
@@ -87,8 +88,8 @@ void FilamentSensorWidget::init_static_subjects() {
     });
 }
 
-FilamentSensorWidget::FilamentSensorWidget()
-    : TiledPanelWidget("filament", TileSizing::Content{"", "", "Loaded", false}) {}
+FilamentSensorWidget::FilamentSensorWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Loaded", false}) {}
 
 FilamentSensorWidget::~FilamentSensorWidget() {
     detach();

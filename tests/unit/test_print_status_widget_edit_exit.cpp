@@ -30,7 +30,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     bool clickable_after_restore = false;
     bool clickable_after_hook = true;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
         lv_obj_t* page = lv_obj_create(test_screen());
         lv_obj_set_size(page, 800, 600);

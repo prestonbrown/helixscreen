@@ -31,14 +31,11 @@ class ToolSwitcherWidget : public PanelWidget {
     /// size and grow to the head count before any cell binds them.
     static constexpr int kMaxRailHeads = 16;
 
-    explicit ToolSwitcherWidget(PrinterState& printer_state);
+    ToolSwitcherWidget(const std::string& instance_id, PrinterState& printer_state);
     ~ToolSwitcherWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "tool_switcher";
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     /// Whether the content box (the tile less space_md each side) holds one
     /// touch target on both axes: the face every smaller box would fall to.

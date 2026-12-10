@@ -36,13 +36,9 @@ namespace {
 constexpr int kTpc = helix::GridLayout::TRACKS_PER_CELL;
 
 struct StubWidget : PanelWidget {
-    std::string id_;
-    explicit StubWidget(std::string id) : id_(std::move(id)) {}
+    explicit StubWidget(std::string id) : PanelWidget(id) {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return id_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_home_reseat_stub";
     }

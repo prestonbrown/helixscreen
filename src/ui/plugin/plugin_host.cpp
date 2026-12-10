@@ -515,9 +515,9 @@ bool PluginHost::load(PluginInfo& info) {
         def.max_rowspan = d.max_rowspan;
         def.supports_half_col = d.half_cells;
         def.supports_half_row = d.half_cells;
-        def.factory = [pid = id, wid = d.id, comp = d.component,
-                       tok = l.rt->token()](const std::string&) {
-            return std::make_unique<LuaPanelWidget>(pid, wid, comp, tok);
+        def.factory = [pid = id, comp = d.component,
+                       tok = l.rt->token()](const std::string& instance_id) {
+            return std::make_unique<LuaPanelWidget>(instance_id, pid, comp, tok);
         };
         if (helix::register_runtime_widget_def(std::move(def))) {
             l.widget_ids.push_back(d.id);

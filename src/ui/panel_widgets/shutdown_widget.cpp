@@ -314,9 +314,9 @@ void on_shutdown_split_clicked(lv_event_t* e) {
 } // namespace
 
 void register_shutdown_widget() {
-    register_widget_factory("shutdown", [](const std::string&) {
+    register_widget_factory("shutdown", [](const std::string& instance_id) {
         auto* api = PanelWidgetManager::instance().shared_resource<IMoonrakerAPI>();
-        return std::make_unique<ShutdownWidget>(api);
+        return std::make_unique<ShutdownWidget>(instance_id, api);
     });
 
     // Register XML event callback at startup (before any XML is parsed)
@@ -340,8 +340,8 @@ void register_shutdown_widget() {
     });
 }
 
-ShutdownWidget::ShutdownWidget(IMoonrakerAPI* api)
-    : TiledPanelWidget("shutdown", TileSizing::Content{"", "", "Shutdown", false}), api_(api) {}
+ShutdownWidget::ShutdownWidget(const std::string& instance_id, IMoonrakerAPI* api)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Shutdown", false}), api_(api) {}
 
 ShutdownWidget::~ShutdownWidget() {
     detach();

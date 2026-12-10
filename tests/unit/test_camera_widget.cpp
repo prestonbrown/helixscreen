@@ -665,7 +665,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     registry.deinit_one("CameraWidgetSubjects", StaticSubjectRegistry::Scope::PrinterSwitch);
     def->init_subjects();
 
-    CameraWidget widget;
+    CameraWidget widget("camera");
     SECTION("after a frame cleared the status") {
         CameraWidgetTestAccess::set_status_text(widget, "");
     }

@@ -187,7 +187,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
                  "[print_status_widget][runout][1497]") {
     set_filament(true);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.attach(create_mock_tree(), test_screen());
     settle();
     REQUIRE_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
@@ -208,7 +208,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture, "An empty sensor found on arrival still 
     set_filament(false);
     REQUIRE(get_printer_state().print_state().get_print_lifecycle() == PrintState::Idle);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.attach(create_mock_tree(), test_screen());
     settle();
 
@@ -222,7 +222,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture, "Reloading and pulling again stays quiet
     // clears the one-shot that would otherwise mask the second one.
     set_filament(true);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.attach(create_mock_tree(), test_screen());
     settle();
 
@@ -246,7 +246,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     CHECK(lv_subject_get_int(fsm.get_any_runout_subject()) == 0);
     CHECK_FALSE(fsm.has_real_runout());
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.attach(create_mock_tree(), test_screen());
     settle();
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
@@ -257,7 +257,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
                  "[print_status_widget][runout][idle_runout_switch]") {
     set_filament(false);
     {
-        PrintStatusWidget first;
+        PrintStatusWidget first("print_status");
         first.attach(create_mock_tree(), test_screen());
         settle();
         REQUIRE(PrintStatusWidgetTestAccess::runout_modal_shown(first));
@@ -269,7 +269,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     rediscover();
     set_filament(false);
     {
-        PrintStatusWidget second;
+        PrintStatusWidget second("print_status");
         second.attach(create_mock_tree(), test_screen());
         settle();
         CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(second));
@@ -285,7 +285,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     switch_printer();
     rediscover();
     set_filament(false);
-    PrintStatusWidget third;
+    PrintStatusWidget third("print_status");
     third.attach(create_mock_tree(), test_screen());
     settle();
     CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(third));
@@ -297,7 +297,7 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     // A switch or a boot builds the home card before discovery, so the
     // widget's first look at the subject is a zero that reports nothing.
     switch_printer();
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.attach(create_mock_tree(), test_screen());
     settle();
 
@@ -351,7 +351,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     report(kFirst, false);
 
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.attach(create_print_card_tree(test_screen()), test_screen());
         settle();
         REQUIRE(PrintStatusWidgetTestAccess::runout_modal_visible(widget));

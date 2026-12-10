@@ -421,7 +421,7 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture, "Idle runout check takes the grace when
     AmsStateTestAccess::arm_post_unload_runout_grace(ams);
     set_print_state(PrintJobState::STANDBY);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::check_idle_runout(widget);
 
     // The grace did its job: no modal, and it is spent.
@@ -440,7 +440,7 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture, "A runout during an active print does n
     // once the job is over — pops the modal unsuppressed.
     set_print_state(PrintJobState::PRINTING);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::check_idle_runout(widget);
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
 
@@ -475,7 +475,7 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture,
     REQUIRE(ps.print_state().get_print_job_state() == PrintJobState::STANDBY);
     REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::check_idle_runout(widget);
 
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
@@ -489,7 +489,7 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture, "An already-shown modal does not burn t
     AmsStateTestAccess::arm_post_unload_runout_grace(ams);
     set_print_state(PrintJobState::STANDBY);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     // The dialog is already on screen; this call has nothing to do. Spending the
     // one-shot here would leave the next deliberate unload unprotected.
     PrintStatusWidgetTestAccess::set_runout_modal_shown(widget, true);

@@ -153,7 +153,7 @@ TEST_CASE_METHOD(PreparingCardFixture, "Print card reads idle when nothing is ru
                  "[print_status_widget][print_state]") {
     // Non-vacuity baseline: without it, every "card is active" assertion below
     // would also pass against a widget stuck on the active variant.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_t* container = create_mock_tree();
     w.attach(container, test_screen());
     settle();
@@ -168,7 +168,7 @@ TEST_CASE_METHOD(PreparingCardFixture, "Print card goes active once the printer 
                  "[print_status_widget][print_state]") {
     // Once the printer reports the job the card must stay active, so reading the
     // lifecycle does not trade one broken window for another.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_t* container = create_mock_tree();
     w.attach(container, test_screen());
     settle();
@@ -192,7 +192,7 @@ TEST_CASE_METHOD(PreparingCardFixture, "Print card is active during a host-side 
                  "[print_status_widget][print_state]") {
     // The K2 case: print_stats reads standby for the whole block, so the card
     // claimed the printer was idle while it homed and probed.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_t* container = create_mock_tree();
     w.attach(container, test_screen());
     settle();
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(PreparingCardFixture, "Print card is active during a firmware-s
     // The other half of Preparing: Klipper already reports printing because the
     // pre-print work lives inside PRINT_START. The wire caught this one; it must
     // stay caught once the read moves to the lifecycle.
-    PrintStatusWidget w;
+    PrintStatusWidget w("print_status");
     lv_obj_t* container = create_mock_tree();
     w.attach(container, test_screen());
     settle();

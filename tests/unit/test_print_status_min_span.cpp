@@ -115,7 +115,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(dims.rows == 6);
     const CellMetrics m = grid_cell_metrics(270, 232, dims.cols, dims.rows, 2);
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     const int one_cell_h = extent(m.cell_h, m.gutter, 2);
     const int two_cell_h = extent(m.cell_h, m.gutter, 4);
     for (int cols : {4, 6, 8}) {

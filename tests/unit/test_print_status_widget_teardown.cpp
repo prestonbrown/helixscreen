@@ -50,7 +50,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[print_status][panel_widget][teardown][uaf][1298]") {
     bool root_null = false, thumb_null = false, active_null = false, row_null = false;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
         lv_obj_t* page = make_page(test_screen());
         lv_obj_t* comp = make_print_status(page);
@@ -89,7 +89,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[print_status][panel_widget][teardown][uaf][1298]") {
     bool root_null = false;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
         lv_obj_t* page = make_page(test_screen());
         lv_obj_t* comp = make_print_status(page);

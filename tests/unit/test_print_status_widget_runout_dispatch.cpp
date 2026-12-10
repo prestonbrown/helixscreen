@@ -145,7 +145,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture,
 
     const helix::PanelId before = NavigationManager::instance().get_active();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 
@@ -162,7 +162,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture, "Idle runout load never prompts for 
     // guidance dialog is what ParamPolicy::Suppress exists to prevent.
     configure_filament_macros();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 
@@ -175,7 +175,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture,
                  "[print_status_widget][dispatch][runout]") {
     clear_filament_macros();
 
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
     helix::ui::UpdateQueue::instance().drain();
 

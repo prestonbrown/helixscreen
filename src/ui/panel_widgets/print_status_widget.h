@@ -80,7 +80,7 @@ class PrintStatusWidget : public PanelWidget {
     friend class PrintStatusWidgetTestAccess;
 
   public:
-    PrintStatusWidget();
+    explicit PrintStatusWidget(const std::string& instance_id);
     ~PrintStatusWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -118,10 +118,6 @@ class PrintStatusWidget : public PanelWidget {
     /// cannot bind the named extruder, in which case the widget records the
     /// "auto" fallback it actually applied rather than the rejected name.
     bool apply_nozzle_tool_override(const std::string& tool_key);
-
-    const char* id() const override {
-        return kWidgetId;
-    }
 
     void set_config(const nlohmann::json& config) override;
     bool has_edit_configure() const override {

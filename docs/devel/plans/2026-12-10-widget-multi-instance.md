@@ -26,7 +26,7 @@ Audited 2026-12-10, every single-instance widget (49 defs, 37 single-instance).
 | `LiveTileOwner`: only the newest copy publishes; callbacks act on `s_tile.owner()`, the wrong copy | print_stats, display_message, bed_mesh_tile, z_offset, speed_flow, dryer, host_health, maintenance, toolhead, exclude_map, job_queue |
 | Per-copy config written into process-wide state | clog_detection (`AmsState` source/threshold overrides), filament (`filament_tile_state` mux) |
 | Work a second copy repeats | job_queue fetch, print_stats `get_history_totals`, tips featured poll, network status poll, camera stream (one per source), printer_image cache generation, bed_mesh calibrate guard |
-| String compares against the bare type id | `panel_widget_manager.cpp#announce_tile_size` and `panel_widget_config.cpp` (`"ams"`) |
+| String compares against the bare type id | `src/ui/home/panel_widget_manager.cpp#announce_tile_size` (`"ams"`) |
 
 Safe as they stand: lock, firmware_restart, notifications, files, humidity, width_sensor, ams
 (after the id compares).
@@ -41,14 +41,17 @@ Safe as they stand: lock, firmware_restart, notifications, files, humidity, widt
   existing printer subject. A subject that depends on this copy's box or config (rung, show
   flags, layout ints, text composed for the rung, a config-selected source) belongs to the
   copy. A text formatted per rung is PRESENTATION even though it looks like data.
-- **Per-copy subjects come from one bag.** `PanelWidget::instance_subjects()` owns a
-  `SubjectManager` and publishes `<prefix>_<suffix>`, where the prefix is the instance id made
-  safe for the XML expression tokenizer, which accepts only `[A-Za-z0-9_]` and truncates at 63
-  characters (`lib/helix-xml/src/xml/lv_xml_expr.c#is_ident_char`): `fan:2` becomes `fan_2`.
-  `xml_attrs()` always carries `inst=<prefix>`, so a component binds `${inst}_rung`, also inside
-  `cond` (`${...}` substitution runs on every attribute: `lv_xml.c#resolve_params`, as
-  `tool_switcher_segment.xml` already does). TileSizing's `publish_instance_subject` folds onto
-  it.
+- **Per-copy subjects come from one bag.** `PanelWidget::instance_subjects()` is an
+  `InstanceSubjects` (`include/instance_subjects.h`, the class the exclude-map view and two
+  modals already use) built with an exact prefix: the instance id made safe for the XML
+  expression tokenizer, which accepts only `[A-Za-z0-9_]` and truncates at 63 characters
+  (`lib/helix-xml/src/xml/lv_xml_expr.c#is_ident_char`), so `fan:2` becomes `fan_2`.
+  `add_int()`/`add_string()` create subjects the bag owns, published as `<prefix>_<suffix>`.
+  Once a widget adds any, the manager passes `inst=<prefix>` with its attrs, so the
+  component declares `<prop name="inst">` and binds `${inst}_rung`, also inside `cond`
+  (`${...}` substitution runs on every attribute: `lib/helix-xml/src/xml/lv_xml.c#resolve_params`, as
+  `tool_switcher_segment.xml` already does). TileSizing's `publish_instance_subject` folds
+  onto it.
 - **Callbacks find their copy** with `panel_widget_from_event<T>(e)`. No static owner
   pointers; `LiveTileOwner` is deleted.
 - **Repeated work has one owner**: a shared model or a once-guard, never one per copy.

@@ -23,29 +23,13 @@ namespace helix {
  */
 class TileWidget : public TiledPanelWidget {
   public:
-    TileWidget(std::string instance_id, TileSizing::Content content)
-        : TiledPanelWidget(instance_id, std::move(content)), instance_id_(std::move(instance_id)) {}
+    TileWidget(const std::string& instance_id, TileSizing::Content content)
+        : TiledPanelWidget(instance_id, std::move(content)) {}
 
     /// The component carries the whole appearance and the sizing subjects are
     /// live from construction, so there is nothing to wire.
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
-    /// The instance id carries a suffix for multi-instance tiles
-    /// ("power_device:1"), but the component name is per TYPE, so the suffix is
-    /// dropped here or lv_xml_create is handed a name no component answers to.
-    std::string get_component_name() const override {
-        const size_t colon = instance_id_.find(':');
-        return "panel_widget_" +
-               (colon == std::string::npos ? instance_id_ : instance_id_.substr(0, colon));
-    }
-
-  private:
-    std::string instance_id_;
 };
 
 } // namespace helix

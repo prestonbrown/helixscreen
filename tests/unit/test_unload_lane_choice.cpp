@@ -289,7 +289,7 @@ void empty_every_lane(UnaccountedModuleBackend& backend) {
 
 TEST_CASE_METHOD(UnloadLaneSidebarFixture,
                  "The filament sensor tile's Unload asks the same question", "[ams][tile][1324]") {
-    helix::FilamentSensorWidget tile;
+    helix::FilamentSensorWidget tile("filament");
 
     SECTION("lanes holding filament open the picker; Cancel sends nothing") {
         helix::FilamentSensorWidgetTestAccess::dispatch_unload(tile);

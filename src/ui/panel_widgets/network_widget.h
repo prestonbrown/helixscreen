@@ -22,14 +22,12 @@ class NetworkWidget : public TiledPanelWidget {
     /// @param wifi_manager The manager the tile reads Wi-Fi status through.
     ///        Null, the default, means the global one (get_wifi_manager()),
     ///        taken at every attach().
-    explicit NetworkWidget(std::shared_ptr<WiFiManager> wifi_manager = nullptr);
+    NetworkWidget(const std::string& instance_id,
+                  std::shared_ptr<WiFiManager> wifi_manager = nullptr);
     ~NetworkWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "network";
-    }
 
     /// Called when panel activates — re-detects network and starts polling
     void on_activate() override;

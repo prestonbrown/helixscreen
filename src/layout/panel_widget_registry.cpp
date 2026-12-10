@@ -55,10 +55,10 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"printer_image",    TR_NOOP("Printer Image"),    "rotate_3d",        TR_NOOP("A picture of your printer"),    nullptr,              nullptr,                               kCatPrint,    true,  4, 4, 2, 2, 8, 6, false, true, true, false},
     {"print_status",     TR_NOOP("Print Status"),     "printer_3d",       TR_NOOP("Progress, file, and time remaining"),     nullptr,              nullptr,                               kCatPrint,    true,  4, 4, 4, 2, kBandColspan, 6, false, true, true, false},
     {"shutdown",         TR_NOOP("Shutdown/Reboot"),   "power",            TR_NOOP("Shut down or restart the host"),  "platform_host_power_supported", "Not available on Android",                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
-    {"lock",             TR_NOOP("Lock Screen"),       "lock",             TR_NOOP("Lock the screen with your PIN"),      nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
+    {"lock",             TR_NOOP("Lock Screen"),       "lock",             TR_NOOP("Lock the screen with your PIN"),      nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true, true, nullptr, nullptr, WidgetScope::Screen},
     {"power_device",     TR_NOOP("Power"),            "power_cycle",      TR_NOOP("Switch a power device on or off"),            "power_device_count", "Requires Moonraker power device",     kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"network",          TR_NOOP("Network"),          "wifi_strength_4",  TR_NOOP("Wi-Fi or ethernet connection status"),          nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
-    {"firmware_restart", TR_NOOP("Firmware Restart"),  "cog_refresh",      TR_NOOP("Restart Klipper without rebooting"), nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
+    {"firmware_restart", TR_NOOP("Firmware Restart"),  "cog_refresh",      TR_NOOP("Restart Klipper without rebooting"), nullptr,              nullptr,                               kCatSystem,   false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"tool_switcher",    TR_NOOP("Tool Switcher"),     "arrow_left_right", TR_NOOP("Switch the active tool or extruder"),    nullptr,              nullptr,                               kCatControls, false, 2, 2, 1, 1, 8, 4, false, true, true},
     {"led",              TR_NOOP("LED Light"),         "lightbulb_outline",TR_NOOP("Turn the printer's lights on or off"),        "led_controllable",   "No LED strips detected",              kCatControls, true,  2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"led_controls",     TR_NOOP("LED Controls"),      "led_strip",        TR_NOOP("Open color and brightness controls"),     "led_has_devices",    "No LED strips detected",              kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
@@ -72,13 +72,13 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"thermistor",       TR_NOOP("Temperature Sensors"), "thermometer",    TR_NOOP("Readings from extra temperature sensors"), "temp_sensor_count", "No temperature sensors detected", kCatTemp,     false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"temp_graph",       TR_NOOP("Temperature Graph"), "chart_line",       TR_NOOP("Temperatures plotted over time"), nullptr,         nullptr,                               kCatTemp,     false, 4, 4, 2, 2, kBandColspan, 8, true, true, true, false},
     {"preheat",          TR_NOOP("Preheat"),           "heat_wave",        TR_NOOP("Warm up for a material in one tap"),            nullptr,            nullptr,                               kCatTemp,     false, 6, 2, 4, 2, 8, 2, false, true, false},
-    {"ams",              TR_NOOP("Multi-Filament System Status"),        "filament",         TR_NOOP("Slot colors, materials, and levels"),       "ams_slot_count",     "Requires Multi-Filament System or MMU hardware",        kCatFilament, false, 2, 2, 2, 2, 8, 4, false, true, true},
+    {"ams",              TR_NOOP("Multi-Filament System Status"),        "filament",         TR_NOOP("Slot colors, materials, and levels"),       "ams_slot_count",     "Requires Multi-Filament System or MMU hardware",        kCatFilament, false, 2, 2, 2, 2, 8, 4, true, true, true},
     {"bypass",           TR_NOOP("Bypass"),           "source_branch",    TR_NOOP("Toggle external spool bypass"), "ams_supports_bypass", "Requires a filament system with bypass", kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
     {"active_spool",     TR_NOOP("Active Spool"),      "inventory",  TR_NOOP("The Spoolman spool currently loaded"),     nullptr,                  nullptr,                           kCatFilament, false, 2, 2, 1, 1, 8, 4, false, true, true},
     {"filament",         TR_NOOP("Filament Sensor"),   "filament_sensor_alert",   TR_NOOP("Whether filament is loaded"),  "filament_sensor_count", "No filament sensor detected",      kCatFilament, true, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
     {"filament_ops",     TR_NOOP("Filament Operations"), "filament",       TR_NOOP("Load, unload, purge, and extrude filament"), nullptr,           nullptr,                               kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true,  true, true},
-    {"humidity",         TR_NOOP("Humidity"),          "water",            TR_NOOP("Humidity inside the enclosure"),         "humidity_sensor_count", "No humidity sensor detected",       kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
-    {"width_sensor",     TR_NOOP("Width Sensor"),      "ruler",            TR_NOOP("Measured filament diameter"),     "width_sensor_count", "No width sensor detected",            kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
+    {"humidity",         TR_NOOP("Humidity"),          "water",            TR_NOOP("Humidity inside the enclosure"),         "humidity_sensor_count", "No humidity sensor detected",       kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
+    {"width_sensor",     TR_NOOP("Width Sensor"),      "ruler",            TR_NOOP("Measured filament diameter"),     "width_sensor_count", "No width sensor detected",            kCatFilament, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"favorite_macro", TR_NOOP("Macro Button"),    "play",             TR_NOOP("Run a macro you choose, in one tap"),     nullptr,              nullptr,                               kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true},
     {"macros",           TR_NOOP("Macros"),            "script_text",      TR_NOOP("Browse and run your Klipper macros"),           nullptr,              nullptr,                               kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true},
     {"motion",           TR_NOOP("Motion"),            "cursor_move",      TR_NOOP("Open motion controls for jogging"),           nullptr,              nullptr,                               kCatControls, false, 2, 2, 1, 1, kBandColspan, kBandColspan, true,  true, true},
@@ -116,7 +116,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
 #if HELIX_HAS_CAMERA
     {"camera",           TR_NOOP("Camera"),            "webcam",           TR_NOOP("Live view from your webcam"),           nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 2, 2, 8, 6, false, true, true, false},
 #endif
-    {"notifications",    TR_NOOP("Notifications"),     "notifications",    TR_NOOP("Alerts and messages waiting for you"),    nullptr,              nullptr,                               kCatSystem,   true,  2, 2, 1, 1, kBandColspan, kBandColspan, false, true, true, true, nullptr, nullptr, WidgetScope::Screen},
+    {"notifications",    TR_NOOP("Notifications"),     "notifications",    TR_NOOP("Alerts and messages waiting for you"),    nullptr,              nullptr,                               kCatSystem,   true,  2, 2, 1, 1, kBandColspan, kBandColspan, true, true, true, true, nullptr, nullptr, WidgetScope::Screen},
 };
 // clang-format on
 
@@ -196,6 +196,10 @@ const std::vector<PanelWidgetDef>& get_all_widget_defs() {
     return s_all_defs;
 }
 
+std::string_view widget_type_id(std::string_view instance_id) {
+    return instance_id.substr(0, instance_id.find(':'));
+}
+
 const PanelWidgetDef* find_widget_def(std::string_view id) {
     const auto& defs = get_all_widget_defs();
     auto it = std::find_if(defs.begin(), defs.end(),
@@ -203,10 +207,9 @@ const PanelWidgetDef* find_widget_def(std::string_view id) {
     if (it != defs.end())
         return &*it;
 
-    // Multi-instance: strip ":N" suffix and retry
-    auto colon = id.rfind(':');
-    if (colon != std::string_view::npos) {
-        auto base = id.substr(0, colon);
+    // A later copy: "<type id>:<n>".
+    const std::string_view base = widget_type_id(id);
+    if (base.size() != id.size()) {
         it = std::find_if(defs.begin(), defs.end(), [&base](const PanelWidgetDef& def) {
             return base == def.id && def.multi_instance;
         });

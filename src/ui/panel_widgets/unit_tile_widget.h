@@ -51,15 +51,7 @@ class UnitTileWidget : public TiledPanelWidget {
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
 
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     /// The component is per type; an instance id may carry a suffix.
-    std::string get_component_name() const override {
-        return std::string("panel_widget_") + spec_.id;
-    }
-
     bool has_edit_configure() const override {
         return true;
     }
@@ -114,7 +106,6 @@ class UnitTileWidget : public TiledPanelWidget {
     void apply_unit();
     void save_config();
 
-    std::string instance_id_;
     Spec spec_;
     nlohmann::json config_ = nlohmann::json::object();
     std::optional<std::string> unit_override_; ///< nullopt = the default unit

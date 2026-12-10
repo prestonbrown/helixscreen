@@ -519,6 +519,7 @@ src/core/operation_timeout_guard.cpp
 src/ui/overlay_base.cpp
 src/ui/home/page_scroll_auto_inject.cpp
 src/ui/home/page_scroll_controller.cpp
+src/ui/home/panel_widget.cpp
 src/ui/home/panel_widget_manager.cpp
 src/ui/filament/buffer_slider_geometry.cpp
 src/printer/clog_meter_geometry.cpp
@@ -530,6 +531,7 @@ src/ui/panel_widgets/bed_mesh_tile_widget.cpp
 src/ui/panel_widgets/bypass_widget.cpp
 src/ui/panel_widgets/camera_widget.cpp
 src/ui/panel_widgets/clock_face.cpp
+src/ui/panel_widgets/clock_model.cpp
 src/ui/panel_widgets/clock_widget.cpp
 src/ui/panel_widgets/clog_detection_widget.cpp
 src/ui/panel_widgets/control_buttons_widget.cpp

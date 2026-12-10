@@ -176,7 +176,7 @@ bool shown(lv_obj_t* obj) {
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: medium-tier budgets land on their rung",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     const Box boxes[] = {kGlance, kStrip, kColumn, kCell, kWide, kFull, kLarge};
     for (const auto& b : boxes) {
         INFO(b.w << "x" << b.h);
@@ -187,7 +187,7 @@ TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: medium-tier budgets land on
 
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: with no mesh the budgets still land on a rung",
                  "[widget_size][bed_mesh_tile]") {
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     // Strip and Column would draw what Glance does, so a half cell is Glance.
     const Box boxes[] = {
         {55, 54, SizeRung::Glance},
@@ -208,7 +208,7 @@ TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: with no mesh the budgets st
 TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: with no mesh a box draws the same parts whatever it was before",
                  "[widget_size][bed_mesh_tile]") {
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     CHECK(h.unsettled_boxes(box_sweep(114, 114, 40, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(234, 234, 40, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
@@ -218,7 +218,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: each rung shows exactly its parts, mesh loaded",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(shown(part(h, "bed_mesh_tile_glyph")));
@@ -262,7 +262,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: with no mesh the heatmap gives way to a glyph",
                  "[widget_size][bed_mesh_tile]") {
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
 
     for (const Box b : {kGlance, kStrip, kColumn}) {
         INFO(b.w << "x" << b.h);
@@ -292,7 +292,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: Calibrate and Load profile show on an idle printer with no mesh",
                  "[widget_size][bed_mesh_tile]") {
     clear_mesh(2);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
 
     for (const Box b : {kCell, kWide}) {
         h.resize(1, 1, b.w, b.h);
@@ -317,7 +317,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a print hides the buttons and re-decides the rung",
                  "[widget_size][bed_mesh_tile]") {
     clear_mesh(2);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(part(h, "bed_mesh_tile_actions")));
 
@@ -332,7 +332,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: the texts follow the mesh",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f, 3, "adaptive");
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
 
     h.resize(1, 1, 55, 54);
     CHECK(subject_text("bed_mesh_tile_range_text") == "0.10");
@@ -355,7 +355,7 @@ TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: the texts follow the mesh",
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: flatness status tints the range",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, 114, 113);
     const auto range_color = [&] {
         return lv_obj_get_style_text_color(part(h, "bed_mesh_tile_range"), LV_PART_MAIN);
@@ -375,7 +375,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: the canvas is static, 2D below Large, fed once per mesh",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
 
@@ -393,7 +393,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: the canvas renders once per mesh and per size, not per tick",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
     const auto draw = [&] {
@@ -426,7 +426,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: the bed outline arriving feeds the canvas again",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
     lv_refr_now(nullptr);
@@ -444,7 +444,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a rung without the map feeds and renders nothing",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, 55, 54);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
     load_mesh(0.30f, 2, "cold");
@@ -462,7 +462,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
     {
-        Harness h(test_screen(), state());
+        Harness h(test_screen(), "bed_mesh_tile", state());
         h.resize(1, 1, kLarge.w, kLarge.h);
         CHECK(ui_bed_mesh_get_render_mode(part(h, "bed_mesh_tile_map")) ==
               BedMeshRenderMode::Force3D);
@@ -472,7 +472,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     }
     set_bed_mesh_tile_full_tier_for_test(false);
     {
-        Harness h(test_screen(), state());
+        Harness h(test_screen(), "bed_mesh_tile", state());
         h.resize(1, 1, kLarge.w, kLarge.h);
         REQUIRE(rung() == static_cast<int>(SizeRung::Large));
         CHECK(ui_bed_mesh_get_render_mode(part(h, "bed_mesh_tile_map")) ==
@@ -482,7 +482,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: fits_at refuses what Glance cannot draw",
                  "[widget_size][bed_mesh_tile]") {
-    BedMeshTileWidget widget(state());
+    BedMeshTileWidget widget("bed_mesh_tile", state());
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
     CHECK(widget.fits_at(114, 54));
@@ -520,7 +520,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     load_mesh(0.10f);
     {
         helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        Harness h(test_screen(), state());
+        Harness h(test_screen(), "bed_mesh_tile", state());
         h.resize(1, 1, 51, 53);
         CHECK(rung() == static_cast<int>(SizeRung::Glance));
         h.resize(1, 1, 51, 112);
@@ -530,7 +530,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
     }
     {
         helix::test::ScopedBreakpoint bp(UiBreakpoint::Micro);
-        Harness h(test_screen(), state());
+        Harness h(test_screen(), "bed_mesh_tile", state());
         h.resize(1, 1, 70, 64);
         CHECK(rung() >= static_cast<int>(SizeRung::Glance));
     }
@@ -540,11 +540,11 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a transient instance does not publish over the live tile",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(rung() == static_cast<int>(SizeRung::Full));
 
-    BedMeshTileWidget transient(state());
+    BedMeshTileWidget transient("bed_mesh_tile", state());
     transient.notify_size_changed(1, 1, 55, 54);
     CHECK(rung() == static_cast<int>(SizeRung::Full));
 }
@@ -553,10 +553,10 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a transient instance leaving hands the tile back",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(2);
-    Harness live(test_screen(), state());
+    Harness live(test_screen(), "bed_mesh_tile", state());
     live.resize(1, 1, kFull.w, kFull.h);
     {
-        Harness transient(test_screen(), state());
+        Harness transient(test_screen(), "bed_mesh_tile", state());
         transient.resize(1, 1, 55, 54);
         REQUIRE(rung() == static_cast<int>(SizeRung::Glance));
     }
@@ -570,7 +570,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: a tap anywhere opens the Bed Mesh panel",
                  "[widget_size][bed_mesh_tile][actions]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     for (const Box b : {kGlance, kCell, kWide, kFull}) {
         opened = 0;
         h.resize(1, 1, b.w, b.h);
@@ -582,7 +582,7 @@ TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: a tap anywhere opens the Be
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: Load profile opens the panel and not twice",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(2);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     tap(part(h, "bed_mesh_tile_load"));
     // The button's tap does not bubble into the tile's own tap.
@@ -594,7 +594,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(0);
     lv_subject_set_string(state().motion_state().get_homed_axes_subject(), "");
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     tap(part(h, "bed_mesh_tile_calibrate"));
@@ -606,7 +606,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: Calibrate on a homed toolhead sends the mesh calibration",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(0);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     tap(part(h, "bed_mesh_tile_calibrate"));
@@ -618,7 +618,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: Calibrate disables while a job holds the machine",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(0);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK_FALSE(lv_obj_has_state(part(h, "bed_mesh_tile_calibrate"), LV_STATE_DISABLED));
     set_machine_blocked(true);
@@ -634,7 +634,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: hidden buttons send nothing",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(0);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     set_print_active(true);
     REQUIRE_FALSE(shown(part(h, "bed_mesh_tile_calibrate")));
@@ -649,7 +649,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: Calibrate sends once while the probe runs and is hidden meanwhile",
                  "[widget_size][bed_mesh_tile][actions]") {
     clear_mesh(0);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(part(h, "bed_mesh_tile_calibrate")));
 
@@ -675,7 +675,7 @@ TEST_CASE_METHOD(
     "[widget_size][bed_mesh_tile][actions]") {
     set_bed_mesh_tile_panel_available_for_test(false);
     clear_mesh(2);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     CHECK(shown(part(h, "bed_mesh_tile_calibrate")));
@@ -691,7 +691,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: a covered home panel skips mesh updates until it returns",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kFull.w, kFull.h);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
     lv_refr_now(nullptr);
@@ -717,7 +717,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
                  "bed_mesh_tile: after a slow 3D render a rung change does not bring 3D back",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.10f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, kLarge.w, kLarge.h);
     lv_obj_t* map = part(h, "bed_mesh_tile_map");
     REQUIRE(ui_bed_mesh_get_render_mode(map) == BedMeshRenderMode::Force3D);
@@ -737,7 +737,7 @@ TEST_CASE_METHOD(BedMeshTileFixture,
 TEST_CASE_METHOD(BedMeshTileFixture, "bed_mesh_tile: clearing the mesh clears the flatness status",
                  "[widget_size][bed_mesh_tile]") {
     load_mesh(0.50f);
-    Harness h(test_screen(), state());
+    Harness h(test_screen(), "bed_mesh_tile", state());
     h.resize(1, 1, 114, 113);
     REQUIRE(subject_int("bed_mesh_tile_status") == 2);
 

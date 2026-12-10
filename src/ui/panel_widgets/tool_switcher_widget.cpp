@@ -253,9 +253,9 @@ std::string with_lane(const helix::HeadIdentity& head, const std::string& text) 
 namespace helix {
 
 void register_tool_switcher_widget() {
-    register_widget_factory("tool_switcher", [](const std::string&) {
+    register_widget_factory("tool_switcher", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<ToolSwitcherWidget>(ps);
+        return std::make_unique<ToolSwitcherWidget>(instance_id, ps);
     });
     register_widget_subjects("tool_switcher", tool_switcher_widget_init_subjects);
 
@@ -268,8 +268,8 @@ void register_tool_switcher_widget() {
                              ToolSwitcherWidget::tool_feeder_cb);
 }
 
-ToolSwitcherWidget::ToolSwitcherWidget(PrinterState& printer_state)
-    : printer_state_(printer_state) {
+ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // A widget built outside the panel-subject phase still publishes into live
     // subjects. A no-op once they exist.
     ui::ToolHeadsModel::instance().init_subjects();

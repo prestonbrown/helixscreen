@@ -697,8 +697,9 @@ void set_dryer_open_hook_for_test(std::function<void(const DryerTap&)> hook) {
 }
 
 void register_dryer_widget() {
-    register_widget_factory("dryer",
-                            [](const std::string&) { return std::make_unique<DryerWidget>(); });
+    register_widget_factory("dryer", [](const std::string& instance_id) {
+        return std::make_unique<DryerWidget>(instance_id);
+    });
     register_widget_subjects("dryer", dryer_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "dryer_clicked_cb", DryerWidget::clicked_cb);

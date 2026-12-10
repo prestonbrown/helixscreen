@@ -181,7 +181,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // 214x93 is the 2x1 content box at 800x480: four 48 px segments fit, five
     // do not.
     configure_tools(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -209,7 +209,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: a tile fits only where its content box holds one touch target",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     const int floor = resolve_px("touch_target_min", 48);
     const auto [w, hpx] = tile_for_content(floor, floor);
     CHECK(h.widget().fits_at(w, hpx));
@@ -222,7 +222,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: a tall rail publishes its detail block and how many rows fit",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
 
     // One touch row tall: no detail.
@@ -254,7 +254,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A backend that can dock a head, so the Park modes are open.
     ParkingBackend parking(/*tool_changer=*/true);
     configure_tools(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const int pad = 2 * resolve_px("space_xs", 4);
@@ -288,7 +288,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A backend that can dock a head, so the Park modes are open.
     ParkingBackend parking(/*tool_changer=*/true);
     configure_named_tools({"Left Extruder", "Right Extruder"});
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
 
     // Two heads and Park in three cells on the 48 px floor.
@@ -348,7 +348,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     topo.tool_to_slot = {0, 1, 2, -1};
     ts.set_ams_topology(topo);
 
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -381,7 +381,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "tool_switcher: no filament system means n
                  "[widget_size][tool_switcher][1784]") {
     AmsState::instance().clear_backends();
     configure_tools(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -397,7 +397,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A backend that can dock a head, so the Park modes are open.
     ParkingBackend parking(/*tool_changer=*/true);
     configure_tools(4);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 214, 93);
     process_lvgl(30);
@@ -444,7 +444,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
                  "tool_switcher: the detail block lists the mounted head first",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(4, /*active_index=*/0);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 400);
     process_lvgl(30);
@@ -466,7 +466,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
                  "from 150 C",
                  "[widget_size][tool_switcher][1784]") {
     configure_tools(2, /*active_index=*/0);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 400);
     process_lvgl(30);
@@ -498,7 +498,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     ts.set_ams_topology(topo);
     REQUIRE(ts.active_tool_index() == -1);
 
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     resize_content(h, 600, 400);
     process_lvgl(30);
@@ -525,7 +525,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     configure_named_tools({"T0", "T1", "T2"});
     ToolState& ts = ToolState::instance();
 
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(2, 2, 60, 60);
     process_lvgl(30);
@@ -564,7 +564,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A face with no room for "Tool 2 (T1)" reads the head's number in the
     // printer's numbering, as its badge and "Nozzle 2" do; one with room reads both.
     configure_tools(3, /*active_index=*/1);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const int pad = 2 * resolve_px("space_xs", 4);
@@ -591,7 +591,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture, "tool_switcher: a configured tool name is 
     configure_named_tools({"Left", "Right"});
     REQUIRE(ToolState::instance().tools()[0].name == "Left");
 
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     const lv_font_t* body = theme_manager_get_font("font_body");
     const int pad = 2 * resolve_px("space_xs", 4);
@@ -641,7 +641,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
 
     SECTION("generated names fit: the full form over two lines, whatever the tile") {
         configure_tools(3);
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         CHECK(cells_after_opening(h, 3) ==
               std::vector<std::pair<std::string, std::string>>{
@@ -649,7 +649,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     }
     SECTION("one name too long for its cell: every cell reads its number") {
         configure_named_tools({"Left Extruder", "Right Extruder"});
-        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
         process_lvgl(30);
         const auto lines = cells_after_opening(h, 2);
         CHECK(lines[0].first == "1");
@@ -667,7 +667,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     const bool tool_changer = GENERATE(true, false);
     ParkingBackend parking(tool_changer);
     configure_tools(3);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
     h.resize(2, 2, 60, 60);
     process_lvgl(30);
@@ -688,7 +688,7 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
     // A toolchanger whose tool numbers skip one: the second head answers to T2.
     configure_named_tools({"T0", "T2"});
     REQUIRE(ToolState::instance().tools()[1].name == "T2");
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
     process_lvgl(30);
 
     resize_content(h, 600, 60);

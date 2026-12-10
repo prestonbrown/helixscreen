@@ -49,7 +49,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
                  "[widget_size][clock]") {
     require_font_tokens_distinct();
 
-    PanelWidgetHarness<ClockWidget> h(test_screen());
+    PanelWidgetHarness<ClockWidget> h(test_screen(), "clock");
 
     lv_obj_t* time_label = h.child("clock_time");
     REQUIRE(time_label != nullptr);
@@ -133,7 +133,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "a short clock two columns wide stacks the uptime under the date when "
                  "it cannot sit beside it",
                  "[widget_size][clock]") {
-    PanelWidgetHarness<ClockWidget> h(test_screen());
+    PanelWidgetHarness<ClockWidget> h(test_screen(), "clock");
 
     lv_obj_t* date_label = h.child("clock_date");
     REQUIRE(date_label != nullptr);

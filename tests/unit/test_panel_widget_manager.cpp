@@ -30,11 +30,9 @@ namespace {} // namespace
 
 TEST_CASE("PanelWidget: supports_reuse defaults to true", "[panel_widget]") {
     struct TestWidget : PanelWidget {
+        TestWidget() : PanelWidget("test") {}
         void attach(lv_obj_t*, lv_obj_t*) override {}
         void detach() override {}
-        const char* id() const override {
-            return "test";
-        }
     };
     TestWidget w;
     REQUIRE(w.supports_reuse() == true);
@@ -257,6 +255,7 @@ namespace {
 // layout that the page container had at the moment its attach() ran, so the
 // test can assert children are created BEFORE the container becomes a grid.
 struct GridSpyWidget : helix::PanelWidget {
+    GridSpyWidget() : PanelWidget("clock") {}
     static int s_layout_at_attach; // lv_obj_get_style_layout of parent at attach
     static int s_attach_count;
     static lv_obj_t* s_attached_widget;
@@ -271,9 +270,6 @@ struct GridSpyWidget : helix::PanelWidget {
             parent ? static_cast<int>(lv_obj_get_style_layout(parent, LV_PART_MAIN)) : -1;
     }
     void detach() override {}
-    const char* id() const override {
-        return "clock";
-    }
     // Use a private, dependency-free inline XML component so we exercise the
     // real lv_xml_create() + attach() path without pulling in the clock's
     // subjects/bindings.
@@ -395,6 +391,7 @@ namespace {
 // (LV_LAYOUT_NONE) at the start of every (re)build so the container is not a live
 // grid while children attach.
 struct GridRebuildSpyWidget : helix::PanelWidget {
+    GridRebuildSpyWidget() : PanelWidget("clock") {}
     static int s_layout_at_last_attach; // container layout when the most recent attach() ran
     static int s_attach_count;
 
@@ -409,9 +406,6 @@ struct GridRebuildSpyWidget : helix::PanelWidget {
             lv_obj_update_layout(parent);
     }
     void detach() override {}
-    const char* id() const override {
-        return "clock";
-    }
     std::string get_component_name() const override {
         return "test_grid_rebuild_spy_widget";
     }
@@ -510,14 +504,12 @@ namespace {
 // persisted config (e.g. a temp_graph entry that hits a JSON type_error). Used
 // by the collection-loop guard regression test below.
 struct ThrowingConfigWidget : helix::PanelWidget {
+    ThrowingConfigWidget() : PanelWidget("clock") {}
     void set_config(const nlohmann::json&) override {
         throw std::runtime_error("simulated malformed widget config");
     }
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "clock";
-    }
     std::string get_component_name() const override {
         return "test_grid_spy_widget";
     }
@@ -1227,25 +1219,21 @@ namespace {
 
 // Records attach/detach per widget id, on a dependency-free component.
 struct GateSwapSpyWidget : helix::PanelWidget {
-    explicit GateSwapSpyWidget(std::string id) : id_(std::move(id)) {}
+    explicit GateSwapSpyWidget(std::string id) : PanelWidget(id) {}
     static inline std::unordered_map<std::string, int> s_attached;
     static inline std::unordered_map<std::string, int> s_detached;
 
     void attach(lv_obj_t*, lv_obj_t*) override {
-        ++s_attached[id_];
+        ++s_attached[id()];
     }
     void detach() override {
-        ++s_detached[id_];
-    }
-    const char* id() const override {
-        return id_.c_str();
+        ++s_detached[id()];
     }
     std::string get_component_name() const override {
         return "test_gate_swap_widget";
     }
 
   private:
-    std::string id_;
 };
 
 lv_obj_t* find_tile(lv_obj_t* container, const char* id) {

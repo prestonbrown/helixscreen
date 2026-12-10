@@ -41,8 +41,8 @@ void display_message_init_subjects() {
 namespace helix {
 
 void register_display_message_widget() {
-    register_widget_factory("display_message", [](const std::string&) {
-        return std::make_unique<DisplayMessageWidget>();
+    register_widget_factory("display_message", [](const std::string& instance_id) {
+        return std::make_unique<DisplayMessageWidget>(instance_id);
     });
     register_widget_subjects("display_message", display_message_init_subjects);
 }

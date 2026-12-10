@@ -100,7 +100,7 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two cells tall",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
 
     SECTION("one cell tall is the icon tile") {
         h.resize(4, 2, kW, 120);
@@ -154,7 +154,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newes
                  "[gcode_console_tail][panel_widget]") {
     REQUIRE(SettingsManager::instance().get_console_filter_temps());
 
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
 
@@ -183,7 +183,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newes
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the bottom",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
 
@@ -200,7 +200,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail stops listening while Home is hidden",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 8, kW, kTallH);
     drain();
     REQUIRE_FALSE(GCodeConsoleWidgetTestAccess::handler_name(h.widget()).empty());
@@ -222,7 +222,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail stops listening while Home is
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps a bounded ring of lines",
                  "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
     h.resize(4, 4, kW, 240);
     drain();
 
@@ -248,7 +248,7 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail survives teardown with work s
                  "[gcode_console_tail][panel_widget]") {
     std::string handler;
     {
-        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen());
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
         // The mock answers gcode_store inline, so the history reply and this
         // live line are both queued, not yet run, when the widget goes away.
         h.resize(4, 4, kW, 240);

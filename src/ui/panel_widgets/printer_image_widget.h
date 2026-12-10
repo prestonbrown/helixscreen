@@ -48,7 +48,7 @@ PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
 
 class PrinterImageWidget : public PanelWidget {
   public:
-    PrinterImageWidget();
+    explicit PrinterImageWidget(const std::string& instance_id);
     ~PrinterImageWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -60,10 +60,6 @@ class PrinterImageWidget : public PanelWidget {
     /// widget list can match on id() and static_cast, instead of dynamic_cast —
     /// the firmware builds -fno-rtti.
     static constexpr const char* kWidgetId = "printer_image";
-
-    const char* id() const override {
-        return kWidgetId;
-    }
 
     /// Its `led` config: which lights the light chip switches, with the same
     /// values as a home light button's (unset: the chamber light).

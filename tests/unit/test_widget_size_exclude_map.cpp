@@ -168,7 +168,7 @@ constexpr Box kFull{234, 232, SizeRung::Full};
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: medium-tier budgets land on their rung",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: half-cell boxes at large land 
                  "[widget_size][exclude_map]") {
     print_six();
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, 51, 53);
     CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
     h.resize(1, 1, 108, 53);
@@ -193,7 +193,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: half-cell boxes at large land 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: each rung shows exactly its blocks",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     struct Row {
         Box box;
         bool glance, strip, content, name, skip;
@@ -218,7 +218,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: each rung shows exactly its bl
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: texts follow the rung and the counts",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
 
     h.resize(1, 1, kGlance.w, kGlance.h);
     CHECK(subject_text("exclude_map_count_text") == "5/6");
@@ -260,7 +260,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: texts follow the rung and the 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: only the current rung's texts are recomposed",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kGlance.w, kGlance.h);
     const std::string objects_before = subject_text("exclude_map_objects_text");
     objects().set_excluded_objects({"OBJ_0", "OBJ_1", "OBJ_2"});
@@ -271,7 +271,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: only the current rung's texts 
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: idle and single-object prints are a placeholder",
                  "[widget_size][exclude_map]") {
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
 
     SECTION("not printing, with objects defined") {
         define_objects(6);
@@ -313,7 +313,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
                  "exclude_map: the map exists only at its rungs, active and printing",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.widget().on_activate();
 
     for (const auto& b : {kGlance, kStrip}) {
@@ -353,7 +353,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the map is not built before the panel is shown",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(map_children(h) == 0);
     h.widget().on_activate();
@@ -363,7 +363,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the map is not built before th
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the map follows the rung's slot",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.widget().on_activate();
 
     h.resize(1, 1, kCell.w, kCell.h);
@@ -386,7 +386,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
                  "exclude_map: the text sits under the map, and beside it at Wide",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     for (const auto& b : {kColumn, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -412,7 +412,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a new object count re-decides the tile",
                  "[widget_size][exclude_map]") {
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(subject_int("exclude_map_placeholder") == 1);
 
@@ -436,7 +436,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a new object count re-decides 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Glance, Strip and Cell content is centred",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     struct Row {
         Box box;
         const char* block;
@@ -466,7 +466,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Glance, Strip and Cell content
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: fits_at refuses what Glance cannot draw",
                  "[widget_size][exclude_map]") {
-    ExcludeMapWidget widget(state());
+    ExcludeMapWidget widget("exclude_map", state());
     CHECK(widget.fits_at(55, 54));
     CHECK(widget.fits_at(55, 113));
     CHECK(widget.fits_at(114, 54));
@@ -502,11 +502,11 @@ TEST_CASE_METHOD(ExcludeMapFixture,
                  "exclude_map: a transient instance does not publish over the live tile",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
 
-    ExcludeMapWidget transient(state());
+    ExcludeMapWidget transient("exclude_map", state());
     transient.notify_size_changed(1, 1, 55, 54);
     CHECK(rung_subject() == static_cast<int>(SizeRung::Full));
 }
@@ -514,10 +514,10 @@ TEST_CASE_METHOD(ExcludeMapFixture,
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a transient instance leaving hands the tile back",
                  "[widget_size][exclude_map]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> live(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> live(test_screen(), "exclude_map", state());
     live.resize(1, 1, kFull.w, kFull.h);
     {
-        PanelWidgetHarness<ExcludeMapWidget> transient(test_screen(), state());
+        PanelWidgetHarness<ExcludeMapWidget> transient(test_screen(), "exclude_map", state());
         transient.resize(1, 1, 55, 54);
         REQUIRE(rung_subject() == static_cast<int>(SizeRung::Glance));
     }
@@ -528,7 +528,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
                  "exclude_map: a tap anywhere opens the full map in print status",
                  "[widget_size][exclude_map][actions]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kCell.w, kCell.h);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == nullptr);
 
@@ -544,7 +544,7 @@ TEST_CASE_METHOD(ExcludeMapFixture,
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Skip objects... opens the map and only navigates",
                  "[widget_size][exclude_map][actions]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(part(h, "exclude_map_skip_button")));
 
@@ -568,7 +568,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Skip objects... opens the map 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: no tap excludes anything or asks to",
                  "[widget_size][exclude_map][actions]") {
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.widget().on_activate();
     const auto excluded_before = objects().get_excluded_objects();
 
@@ -587,7 +587,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: no tap excludes anything or as
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a placeholder tap goes nowhere",
                  "[widget_size][exclude_map][actions]") {
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(subject_int("exclude_map_placeholder") == 1);
 
@@ -599,7 +599,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a placeholder tap goes nowhere
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a size fits_at accepts holds a three-digit count",
                  "[widget_size][exclude_map]") {
-    ExcludeMapWidget probe(state());
+    ExcludeMapWidget probe("exclude_map", state());
     define_objects(120);
     objects().set_excluded_objects({"OBJ_1"});
     set_print_active(true);
@@ -609,7 +609,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a size fits_at accepts holds a
             continue;
         ++accepted;
         INFO(b.w << "x" << b.h);
-        PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+        PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
         h.resize(1, 1, b.w, b.h);
         lv_area_t tile;
         lv_obj_get_coords(h.root(), &tile);
@@ -642,7 +642,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a language switch re-composes 
     settings.set_language("en");
     drain();
     print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
 
     h.resize(1, 1, kStrip.w, kStrip.h);
     REQUIRE(subject_text("exclude_map_objects_text") == "6 objects");
@@ -677,7 +677,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the tree can be deleted under 
     const uint32_t baseline = lv_obj_get_child_count(test_screen());
     SECTION("detach first, then the tree") {
         {
-            PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), state());
+            PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
             h.widget().on_activate();
             h.resize(1, 1, kFull.w, kFull.h);
             REQUIRE(map_children(h) == 1);
@@ -688,7 +688,8 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the tree can be deleted under 
         CHECK(lv_obj_get_child_count(test_screen()) == baseline);
     }
     SECTION("the tree first, with the map still built") {
-        auto h = std::make_unique<PanelWidgetHarness<ExcludeMapWidget>>(test_screen(), state());
+        auto h = std::make_unique<PanelWidgetHarness<ExcludeMapWidget>>(test_screen(),
+                                                                        "exclude_map", state());
         h->widget().on_activate();
         h->resize(1, 1, kFull.w, kFull.h);
         REQUIRE(map_children(*h) == 1);
@@ -705,7 +706,7 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the tree can be deleted under 
     }
 
     // A new widget on the same state builds a live map after the teardown.
-    PanelWidgetHarness<ExcludeMapWidget> again(test_screen(), state());
+    PanelWidgetHarness<ExcludeMapWidget> again(test_screen(), "exclude_map", state());
     again.widget().on_activate();
     again.resize(1, 1, kFull.w, kFull.h);
     CHECK(map_children(again) == 1);

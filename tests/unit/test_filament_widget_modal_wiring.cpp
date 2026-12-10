@@ -125,7 +125,7 @@ class TapModalFixture : public LVGLUITestFixture {
 
     MoonrakerClientMock mock_client;
     std::unique_ptr<MoonrakerAPI> mock_api;
-    FilamentSensorWidget widget;
+    FilamentSensorWidget widget{"filament"};
 
   private:
     IMoonrakerAPI* previous_api_ = nullptr;

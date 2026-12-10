@@ -21,7 +21,7 @@ namespace helix {
 /// (Strip and up, while a job waits) starts the front job through QueuedJobStarter.
 class JobQueueWidget : public PanelWidget {
   public:
-    JobQueueWidget();
+    explicit JobQueueWidget(const std::string& instance_id);
     ~JobQueueWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -29,9 +29,6 @@ class JobQueueWidget : public PanelWidget {
     void on_activate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "job_queue";
-    }
 
     static void on_tile_clicked(lv_event_t* e);   // XML "on_job_queue_widget_clicked"
     static void on_action_clicked(lv_event_t* e); // XML "on_job_queue_tile_action"

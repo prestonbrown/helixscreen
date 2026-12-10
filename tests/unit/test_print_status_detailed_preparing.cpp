@@ -32,7 +32,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "detailed active layout swaps the arc for the pre-print block while preparing",
                  "[print_status][panel_widget][preparing]") {
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "detailed"}});
         auto* comp = static_cast<lv_obj_t*>(
             lv_xml_create(test_screen(), "panel_widget_print_status", nullptr));

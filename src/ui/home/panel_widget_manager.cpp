@@ -571,7 +571,7 @@ void announce_tile_size(lv_obj_t* tile, const std::string& widget_id, PanelWidge
             cell.colspan, cell.rowspan, width,
             static_cast<int>(grid_track_extent(metrics.cell_h, metrics.gutter, cell.rowspan)));
     }
-    if (widget_id == "ams") {
+    if (widget_type_id(widget_id) == "ams") {
         lv_obj_t* ams_child = lv_obj_get_child(tile, 0);
         if (ams_child && ui_ams_mini_status_is_valid(ams_child)) {
             ui_ams_mini_status_set_width(ams_child, width);
@@ -588,9 +588,11 @@ lv_obj_t* create_tile(lv_obj_t* container, WidgetSlot& slot, const TileCell& cel
     const auto t_create = std::chrono::steady_clock::now();
 
     // Create XML component
-    auto* widget =
-        static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
-                                             slot.instance ? slot.instance->xml_attrs() : nullptr));
+    std::vector<const char*> attrs;
+    if (slot.instance)
+        attrs = slot.instance->component_attrs();
+    auto* widget = static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
+                                                        attrs.empty() ? nullptr : attrs.data()));
     if (!widget) {
         spdlog::warn("[PanelWidgetManager] Failed to create widget: {} (component: {})",
                      slot.widget_id, slot.component_name);
@@ -2345,121 +2347,6 @@ void PanelWidgetManager::on_container_delete(lv_event_t* e) {
 
 PanelWidgetConfig& PanelWidgetManager::get_widget_config(const std::string& panel_id) {
     return cached_panel_widget_config(panel_id);
-}
-
-// -- PanelWidget base class --
-
-PanelWidget::~PanelWidget() {
-    unbind_root();
-    // The tile tree can outlive this widget: the manager drops non-reused
-    // instances after a rebuild, and app shutdown destroys panels before
-    // lv_deinit(). Uninstall the delete hook while the object is still valid,
-    // or the tree's eventual teardown would call on_root_deleted_event() on
-    // freed memory. A null delete_hook_root_ means the tree already died (the
-    // hook fired) or detach() removed it — nothing left to uninstall.
-    uninstall_delete_hook();
-}
-
-void PanelWidget::attach_tile(lv_obj_t* root, lv_obj_t* parent_screen) {
-    bind_root(root);
-    attach(root, parent_screen);
-}
-
-void PanelWidget::detach_tile() {
-    detach();
-    unbind_root();
-}
-
-void PanelWidget::bind_root(lv_obj_t* obj) {
-    unbind_root();
-    if (!obj) {
-        return;
-    }
-    root_ = obj;
-    lv_obj_set_user_data(obj, this);
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(obj, on_bound_root_deleted, LV_EVENT_DELETE, this);
-}
-
-void PanelWidget::unbind_root() {
-    if (!root_ || !lv_is_initialized()) {
-        root_ = nullptr;
-        return;
-    }
-    lv_obj_remove_event_cb_with_user_data(root_, on_bound_root_deleted, this);
-    if (lv_obj_get_user_data(root_) == this) {
-        lv_obj_set_user_data(root_, nullptr);
-    }
-    root_ = nullptr;
-}
-
-// A raw lv_obj_delete() of the tree gives the widget no detach(); the root
-// pointer must not outlive it.
-void PanelWidget::on_bound_root_deleted(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (self && lv_event_get_current_target(e) == self->root_) {
-        self->root_ = nullptr;
-    }
-}
-
-void PanelWidget::record_interaction() {
-    TelemetryManager::instance().notify_widget_interaction(id());
-}
-
-void PanelWidget::install_delete_hook(lv_obj_t* root) {
-    if (!root || delete_hook_root_ == root) {
-        return;
-    }
-    // A recycled instance may still hold the hook on the tree it was detached
-    // (or re-attached away) from. Take it off there before hooking the new
-    // root, or that tree's late deletion would fire into this widget while its
-    // pointers name the successor.
-    uninstall_delete_hook();
-
-    // The home panel owns this tree; a raw lv_obj_delete() gives the widget no
-    // other notice, and the queued observer handlers would run against the
-    // freed child pointers on the next drain.
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(root, on_root_deleted_event, LV_EVENT_DELETE, this);
-    delete_hook_root_ = root;
-}
-
-void PanelWidget::uninstall_delete_hook() {
-    if (delete_hook_root_ && lv_is_initialized()) {
-        lv_obj_remove_event_cb_with_user_data(delete_hook_root_, on_root_deleted_event, this);
-    }
-    delete_hook_root_ = nullptr;
-}
-
-void PanelWidget::on_root_deleted_event(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (!self) {
-        return;
-    }
-    auto* dying = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-
-    // Only the tree the hook was installed for matters. install_delete_hook()
-    // moves the hook at attach() time, but a tree condemned without a detach
-    // (or any future path that swaps roots without going through attach) can
-    // still land its late delete event here while the successor's pointers are
-    // live — clearing those would blank a live tree. Same staleness skip as
-    // PowerPanel's and PrintStatusPanel's hooks.
-    if (dying != self->delete_hook_root_) {
-        return;
-    }
-
-    self->delete_hook_root_ = nullptr;
-    self->on_hooked_root_deleted();
-}
-
-void PanelWidget::save_widget_config(const nlohmann::json& config) {
-    if (panel_id_.empty()) {
-        spdlog::warn("[PanelWidget] save_widget_config called with no panel_id set for '{}'", id());
-        return;
-    }
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id_).set_widget_config(id(), config);
-    mgr.note_widget_config_saved();
 }
 
 } // namespace helix

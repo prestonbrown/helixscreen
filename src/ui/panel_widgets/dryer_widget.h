@@ -20,16 +20,13 @@ namespace helix {
 /// never starts or stops a cycle.
 class DryerWidget : public PanelWidget {
   public:
-    DryerWidget() = default;
+    explicit DryerWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
     ~DryerWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "dryer";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

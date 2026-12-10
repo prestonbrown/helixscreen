@@ -14,7 +14,7 @@ namespace helix {
 
 class TipsWidget : public PanelWidget {
   public:
-    TipsWidget();
+    explicit TipsWidget(const std::string& instance_id);
     ~TipsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -30,9 +30,6 @@ class TipsWidget : public PanelWidget {
     bool on_edit_configure() override;
     /// Refuses a width whose title column cannot hold the widest unbreakable run of any tip title.
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "tips";
-    }
 
     /// XML event callback — shows full tip detail
     static void tip_text_clicked_cb(lv_event_t* e);

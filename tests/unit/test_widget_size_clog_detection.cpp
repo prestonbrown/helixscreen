@@ -102,7 +102,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
 
     // The 2x1 default at a mid-tier cell.
@@ -191,7 +191,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection relays out when the widget i
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
 
     const int mode = static_cast<int>(ui::ClogMeterMode::Encoder);
@@ -228,7 +228,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection re-measures when the mode ch
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     h.resize(def->colspan, def->rowspan, 240, 112);
 
@@ -274,7 +274,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection draws the threshold over the
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     h.resize(def->colspan, def->rowspan, 240, 112);
 
@@ -310,7 +310,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection is the bar alone",
     PanelWidgetManager::instance().init_widget_subjects();
     AmsState::instance().init_subjects(true);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     CHECK(h.child("filament_health_carousel") == nullptr);
     CHECK(h.child("clog_bar_track") != nullptr);

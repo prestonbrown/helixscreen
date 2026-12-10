@@ -129,7 +129,7 @@ TEST_CASE("display_message widget is registered as an opt-in home widget",
 
 TEST_CASE_METHOD(DisplayMessageFixture, "display_message: no message shows the placeholder",
                  "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> h(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> h(test_screen(), "display_message");
     h.resize(2, 1, 234, 113);
     CHECK_FALSE(hidden(h.child("display_message_empty")));
     CHECK(hidden(h.child("display_message_line")));
@@ -148,7 +148,7 @@ TEST_CASE_METHOD(DisplayMessageFixture,
                  "display_message: the placeholder on a one-line tile at 480x272 is one line",
                  "[display_message][widget_size]") {
     helix::test::ScopedBreakpoint bp(UiBreakpoint::Micro);
-    PanelWidgetHarness<DisplayMessageWidget> h(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> h(test_screen(), "display_message");
     // One cell by half a row at 480x272.
     h.resize(2, 1, 70, 32);
     REQUIRE(subject_int("display_message_widget_multiline") == 0);
@@ -165,7 +165,7 @@ TEST_CASE_METHOD(DisplayMessageFixture,
 
 TEST_CASE_METHOD(DisplayMessageFixture, "display_message: a half-row tile shows one scrolling line",
                  "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> h(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> h(test_screen(), "display_message");
     h.resize(2, 1, 234, 54);
     set_message("Heating bed to 60C, then probing the mesh");
 
@@ -182,7 +182,7 @@ TEST_CASE_METHOD(DisplayMessageFixture, "display_message: a half-row tile shows 
 
 TEST_CASE_METHOD(DisplayMessageFixture, "display_message: a 2x1 and a 4x1 tile wrap the message",
                  "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> h(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> h(test_screen(), "display_message");
     set_message("Heating bed to 60C, then probing the mesh");
     for (int w : {234, 474}) {
         INFO(w << "x113");
@@ -204,7 +204,7 @@ TEST_CASE_METHOD(DisplayMessageFixture, "display_message: a 2x1 and a 4x1 tile w
 TEST_CASE_METHOD(DisplayMessageFixture,
                  "display_message: the icon shows on a wide tile and gives way on a narrow one",
                  "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> h(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> h(test_screen(), "display_message");
     set_message("Homing...");
     h.resize(4, 2, 474, 113);
     CHECK(subject_int("display_message_widget_icon") == 1);
@@ -217,7 +217,7 @@ TEST_CASE_METHOD(DisplayMessageFixture,
 
 TEST_CASE_METHOD(DisplayMessageFixture, "display_message: fits_at refuses a box without one line",
                  "[display_message][widget_size]") {
-    DisplayMessageWidget widget;
+    DisplayMessageWidget widget("display_message");
     CHECK(widget.fits_at(234, 54));
     CHECK(widget.fits_at(70, 64));
     CHECK_FALSE(widget.fits_at(234, 12));
@@ -226,12 +226,12 @@ TEST_CASE_METHOD(DisplayMessageFixture, "display_message: fits_at refuses a box 
 TEST_CASE_METHOD(DisplayMessageFixture,
                  "display_message: a transient instance does not overwrite the live tile",
                  "[display_message][widget_size]") {
-    PanelWidgetHarness<DisplayMessageWidget> live(test_screen());
+    PanelWidgetHarness<DisplayMessageWidget> live(test_screen(), "display_message");
     live.resize(2, 1, 234, 54);
     REQUIRE(subject_int("display_message_widget_multiline") == 0);
     {
         // A rebuild's incoming instance takes the tile while it is attached...
-        PanelWidgetHarness<DisplayMessageWidget> incoming(test_screen());
+        PanelWidgetHarness<DisplayMessageWidget> incoming(test_screen(), "display_message");
         incoming.resize(2, 2, 234, 113);
         CHECK(subject_int("display_message_widget_multiline") == 1);
     }

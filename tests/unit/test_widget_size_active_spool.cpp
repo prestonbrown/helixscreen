@@ -88,7 +88,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ext.remaining_weight_g = 500.0f;
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
 
     lv_obj_t* wide_layout = h.child("spoolman_wide_layout");
     lv_obj_t* spool_compact = h.child("spool_compact");
@@ -133,7 +133,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool draws a translucent spool tran
     ext.translucent = true;
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
     lv_obj_t* spool_compact = h.child("spool_compact");
     REQUIRE(spool_compact != nullptr);
     REQUIRE(helix::ui::spool_canvas_data(spool_compact) != nullptr);
@@ -146,7 +146,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool no-spool label follows pixels,
                  "[widget_size][active_spool][panel_widget]") {
     AmsState::instance().clear_external_spool_info();
 
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
 
     lv_obj_t* no_spool_label = h.child("spoolman_no_spool_label");
     lv_obj_t* no_spool_wide = h.child("spoolman_no_spool_wide");
@@ -184,7 +184,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     ext.remaining_weight_g = 500.0f;
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    ActiveSpoolWidget widget(api());
+    ActiveSpoolWidget widget("active_spool", api());
 
     // First placement, wide by pixel -- is_wide_ becomes true.
     lv_obj_t* comp1 =
@@ -227,7 +227,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "active_spool: a box draws the same parts whatever it was before",
                  "[widget_size][active_spool][1805]") {
     helix::test::ScopedWidgetLabelsShown labels;
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
     CHECK(h.unsettled_boxes(box_sweep(173, 173, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(60, 60, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 29, 29)) == std::vector<std::string>{});
@@ -239,7 +239,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool's compact spool is sized by it
     // The compact spool is a square one line of the tile's icon face, so a
     // bigger box draws a bigger spool, and a box too small for the smallest
     // face is refused rather than clipped.
-    ActiveSpoolWidget widget(api());
+    ActiveSpoolWidget widget("active_spool", api());
     lv_obj_t* comp = static_cast<lv_obj_t*>(
         lv_xml_create(test_screen(), "panel_widget_active_spool", widget.xml_attrs()));
     REQUIRE(comp != nullptr);

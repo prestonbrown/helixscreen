@@ -62,7 +62,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status active thumbnail write escapes
     std::string during_batch;
     std::string after_tick;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     std::string on_screen;
     std::string after_reparent;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -134,7 +134,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[print_status][panel_widget][thumbnail]") {
     std::string after_tick;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -163,7 +163,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[print_status][panel_widget][thumbnail]") {
     std::string after_detach;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -193,7 +193,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status shows no picture for a print without a thumbnail (#2057)",
                  "[print_status][panel_widget][thumbnail]") {
-    PrintStatusWidget widget;
+    PrintStatusWidget widget("print_status");
     widget.set_config({{"layout_style", "library"}});
     lv_obj_t* comp = make_print_status(test_screen());
     REQUIRE(comp != nullptr);

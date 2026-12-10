@@ -28,14 +28,11 @@ namespace helix {
  */
 class FilamentSensorWidget : public TiledPanelWidget {
   public:
-    FilamentSensorWidget();
+    explicit FilamentSensorWidget(const std::string& instance_id);
     ~FilamentSensorWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "filament";
-    }
 
     void set_config(const nlohmann::json& config) override;
 

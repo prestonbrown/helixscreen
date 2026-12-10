@@ -44,11 +44,9 @@ namespace {
 /// have not opted in must keep exactly their registry limits.
 class PlainWidget : public helix::PanelWidget {
   public:
+    PlainWidget() : PanelWidget("plain") {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "plain";
-    }
 };
 
 /// Every widget whose home tile is a centred icon sized by a TileSizing.

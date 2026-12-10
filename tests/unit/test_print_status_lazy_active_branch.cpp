@@ -45,7 +45,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status builds its active views for a print and drops them after",
                  "[print_status][panel_widget][lazy_branch]") {
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
         lv_obj_t* comp = make_print_status(test_screen());
         REQUIRE(comp != nullptr);
@@ -83,7 +83,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status keeps its active view bound when its layout changes mid-print",
                  "[print_status][panel_widget][lazy_branch]") {
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
         lv_obj_t* comp = make_print_status(test_screen());
         REQUIRE(comp != nullptr);
@@ -118,8 +118,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status cards keep their active views wired once across layout switches",
                  "[print_status][panel_widget][lazy_branch]") {
     {
-        PrintStatusWidget a;
-        PrintStatusWidget b;
+        PrintStatusWidget a("print_status");
+        PrintStatusWidget b("print_status");
         a.set_config({{"layout_style", "library"}});
         b.set_config({{"layout_style", "library"}});
         lv_obj_t* comp_a = make_print_status(test_screen());
@@ -169,7 +169,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "print_status fits its own progress arc after another card is gone",
                  "[print_status][panel_widget][lazy_branch]") {
     {
-        PrintStatusWidget a;
+        PrintStatusWidget a("print_status");
         a.set_config({{"layout_style", "detailed"}});
         lv_obj_t* comp_a = make_print_status(test_screen());
         REQUIRE(comp_a != nullptr);
@@ -178,7 +178,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         set_print(PrintJobState::PRINTING);
         process_lvgl(30);
         {
-            PrintStatusWidget b;
+            PrintStatusWidget b("print_status");
             b.set_config({{"layout_style", "detailed"}});
             lv_obj_t* comp_b = make_print_status(test_screen());
             REQUIRE(comp_b != nullptr);

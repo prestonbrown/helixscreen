@@ -40,9 +40,6 @@ class FanStackWidget : public PanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     /// The stack component's per-instance subject names; the carousel binds none.
     const char** xml_attrs() const override {
         return is_carousel_mode() ? nullptr : const_cast<const char**>(attrs_.data());
@@ -52,7 +49,6 @@ class FanStackWidget : public PanelWidget {
     static void on_fan_stack_clicked(lv_event_t* e);
 
   private:
-    std::string instance_id_;
     PrinterState& printer_state_;
     nlohmann::json config_;
 

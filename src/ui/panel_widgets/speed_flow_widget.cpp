@@ -223,7 +223,8 @@ struct SpeedFlowWidget::LiveState {
     bool physical = false;
 };
 
-SpeedFlowWidget::SpeedFlowWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+SpeedFlowWidget::SpeedFlowWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 SpeedFlowWidget::~SpeedFlowWidget() {
     detach();
@@ -416,8 +417,8 @@ bool steppers_shown() {
 } // namespace
 
 void register_speed_flow_widget() {
-    register_widget_factory("speed_flow", [](const std::string&) {
-        return std::make_unique<SpeedFlowWidget>(get_printer_state());
+    register_widget_factory("speed_flow", [](const std::string& instance_id) {
+        return std::make_unique<SpeedFlowWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("speed_flow", speed_flow_init_subjects);
 

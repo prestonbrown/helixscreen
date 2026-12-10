@@ -37,14 +37,11 @@ ControlButtonsLayout decide_control_buttons_layout(int colspan, int rowspan, int
 /// this widget only decides the layout for its size.
 class ControlButtonsWidget : public PanelWidget {
   public:
-    ControlButtonsWidget();
+    explicit ControlButtonsWidget(const std::string& instance_id);
     ~ControlButtonsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "control_buttons";
-    }
 
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
 

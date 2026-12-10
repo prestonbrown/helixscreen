@@ -628,7 +628,7 @@ class TileStartFixture : public helix::test::QueuedStartMockedFixture {
 
     /// Click @p button_name on a tile granted @p w x @p h and run the start to its end.
     void tap_start(int w, int h, const char* button_name) {
-        PanelWidgetHarness<JobQueueWidget> tile(test_screen());
+        PanelWidgetHarness<JobQueueWidget> tile(test_screen(), "job_queue");
         tile.resize(1, 1, w, h);
         lv_obj_t* button = tile.child(button_name);
         REQUIRE(button != nullptr);
@@ -682,7 +682,7 @@ TEST_CASE_METHOD(TileStartFixture, "the tile reads Starting with no button while
                  "[job_queue][queue_start][widget_size]") {
     PlantedGcode file("tile_start_busy.gcode");
     show_queue(entry("0001", file.name()));
-    PanelWidgetHarness<JobQueueWidget> tile(test_screen());
+    PanelWidgetHarness<JobQueueWidget> tile(test_screen(), "job_queue");
     tile.resize(1, 1, test::kCell.w, test::kCell.h);
     lv_obj_t* button = tile.child("jq_action");
     REQUIRE(button != nullptr);
@@ -711,7 +711,7 @@ TEST_CASE_METHOD(TileStartFixture, "a tap on the tile outside the button opens t
                  "[job_queue][widget_size]") {
     PlantedGcode file("tile_tap_modal.gcode");
     show_queue(entry("0001", file.name()));
-    PanelWidgetHarness<JobQueueWidget> tile(test_screen());
+    PanelWidgetHarness<JobQueueWidget> tile(test_screen(), "job_queue");
     tile.resize(1, 1, test::kCell.w, test::kCell.h);
 
     REQUIRE(ModalStack::instance().top_dialog() == nullptr);

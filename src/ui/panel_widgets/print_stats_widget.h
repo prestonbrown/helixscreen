@@ -20,7 +20,7 @@ namespace helix {
 /// subjects that panel_widget_print_stats.xml binds. A tap opens the history dashboard.
 class PrintStatsWidget : public PanelWidget {
   public:
-    PrintStatsWidget();
+    explicit PrintStatsWidget(const std::string& instance_id);
     ~PrintStatsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -28,9 +28,6 @@ class PrintStatsWidget : public PanelWidget {
     void on_activate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "print_stats";
-    }
 
     static void print_stats_clicked_cb(lv_event_t* e);
 

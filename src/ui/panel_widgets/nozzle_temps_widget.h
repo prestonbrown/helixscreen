@@ -36,15 +36,12 @@ struct ToolInfo;
 /// them like every XML binding, and LVGL deletes them with the row.
 class NozzleTempsWidget : public PanelWidget {
   public:
-    explicit NozzleTempsWidget(PrinterState& printer_state);
+    NozzleTempsWidget(const std::string& instance_id, PrinterState& printer_state);
     ~NozzleTempsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-    const char* id() const override {
-        return "nozzle_temps";
-    }
 
     /// A nozzle_temp_row tap; the row's index into extruder_rows_ is event user_data.
     static void extruder_row_clicked_cb(lv_event_t* e);

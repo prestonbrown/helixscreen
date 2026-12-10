@@ -134,7 +134,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     build_tree(widget_obj, img);
     process_lvgl(5);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     process_async_timers();
     const std::string source = src_of(img);
@@ -232,7 +232,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* widget_obj = nullptr;
     lv_obj_t* img = nullptr;
     build_tree(widget_obj, img);
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     process_async_timers();
     const std::string source = pim.get_displayed_image_path(printer_images::current_screen_width());
@@ -296,7 +296,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget defers image refresh out of
     // Baseline: no source before attach.
     REQUIRE(lv_image_get_src(img) == nullptr);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
 
     // KEY REGRESSION ASSERTION: the refresh must be DEFERRED. Immediately after
@@ -350,7 +350,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget generates its image cache o
     lv_obj_set_size(img, 120, 90);
     process_lvgl(5);
 
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget("printer_image");
     widget.attach(widget_obj, test_screen());
 
     // Pump one deferral at a time and stop as soon as the refresh has applied a
@@ -437,7 +437,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     // both axes, the state attach() can see before a layout pass ever runs.
     process_lvgl(5);
 
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget("printer_image");
     widget.attach(widget_obj, test_screen());
 
     bool refreshed = false;
@@ -535,7 +535,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* img = nullptr;
     build_tree(widget_obj, img);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     helix::ui::UpdateQueue::instance().drain();
     process_async_timers();
@@ -595,7 +595,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* widget_obj = lv_obj_create(test_screen());
     lv_obj_t* img = lv_image_create(widget_obj);
     lv_obj_set_name(img, "printer_image");
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
 
     lv_subject_t* label = lv_xml_get_subject(nullptr, "printer_type_text");
@@ -613,7 +613,7 @@ namespace {
 /// A PrinterImageWidget attached for a printer of @p type, with the image it shows.
 struct VariantScene {
     lv_obj_t* img = nullptr;
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget{"printer_image"};
 
     VariantScene(lv_obj_t* screen, const char* type) {
         helix::init_widget_registrations();
@@ -726,7 +726,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget shows a sensor-only chamber
     lv_obj_t* widget_obj = lv_obj_create(test_screen());
     lv_obj_t* img = lv_image_create(widget_obj);
     lv_obj_set_name(img, "printer_image");
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     helix::ui::UpdateQueue::instance().drain();
 

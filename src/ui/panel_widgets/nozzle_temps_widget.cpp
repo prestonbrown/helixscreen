@@ -131,9 +131,9 @@ int reading_or_zero(lv_subject_t* subject) {
 namespace helix {
 
 void register_nozzle_temps_widget() {
-    register_widget_factory("nozzle_temps", [](const std::string&) {
+    register_widget_factory("nozzle_temps", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<NozzleTempsWidget>(ps);
+        return std::make_unique<NozzleTempsWidget>(instance_id, ps);
     });
     register_widget_subjects("nozzle_temps", nozzle_temps_widget_init_subjects);
     lv_xml_register_event_cb(nullptr, "nozzle_temps_row_clicked_cb",
@@ -156,7 +156,8 @@ std::vector<std::string> helix::distinct_extruder_names(const std::vector<ToolIn
 
 using namespace helix;
 
-NozzleTempsWidget::NozzleTempsWidget(PrinterState& printer_state) : printer_state_(printer_state) {}
+NozzleTempsWidget::NozzleTempsWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {}
 
 NozzleTempsWidget::~NozzleTempsWidget() {
     detach();

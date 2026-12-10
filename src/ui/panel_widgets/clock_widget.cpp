@@ -3,16 +3,14 @@
 
 #include "clock_widget.h"
 
-#include "core/file_io.h"
+#include "clock_model.h"
 #include "core/subject.h"
-#include "core/text_io.h"
 #include "display_format.h"
 #include "helix/ui/text_metrics.h"
 #include "json_utils.h"
 #include "locale_formats.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
-#include "subject_debug_registry.h"
 #include "subject_managed_panel.h"
 #include "theme_manager.h"
 #include "widget_subjects.h"
@@ -26,61 +24,15 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <cstdio>
 #include <ctime>
 #include <optional>
 #include <string>
-
-static constexpr uint32_t kClockUpdateIntervalMs = 1000;
-
-// Subjects owned by ClockWidget module — created before XML bindings resolve
-static helix::Subject s_time_subject;
-static char s_time_buffer[32];
-
-static helix::Subject s_date_subject;
-static char s_date_buffer[32];
-
-static helix::Subject s_uptime_subject;
-static char s_uptime_buffer[64];
-
-static helix::WidgetSubjects s_subjects{"ClockWidgetSubjects"};
-
-/// Read system uptime from /proc/uptime and format it for the widget
-static void format_uptime(char* buf, size_t buf_size) {
-    const std::optional<std::string> line = helix::text_io::read_first_line("/proc/uptime");
-    const std::optional<double> parsed =
-        line ? helix::text_io::parse_leading<double>(*line) : std::nullopt;
-    const int uptime_secs = parsed ? static_cast<int>(*parsed) : -1;
-    std::snprintf(buf, buf_size, "%s", helix::display_format::format_uptime(uptime_secs).c_str());
-}
-
-static void clock_widget_init_subjects() {
-    s_subjects.ensure_init([] {
-        // Time text (e.g. "2:30 PM" or "14:30")
-        s_time_subject.init_string(s_time_buffer, nullptr, sizeof(s_time_buffer), "--:--");
-        s_subjects.publish("clock_time_text", &s_time_subject);
-        HELIX_SUBJECT_DEBUG_REGISTER(&s_time_subject, "clock_time_text", LV_SUBJECT_TYPE_STRING);
-
-        // Date text (e.g. "Fri, Feb 28")
-        s_date_subject.init_string(s_date_buffer, nullptr, sizeof(s_date_buffer), "");
-        s_subjects.publish("clock_date_text", &s_date_subject);
-        HELIX_SUBJECT_DEBUG_REGISTER(&s_date_subject, "clock_date_text", LV_SUBJECT_TYPE_STRING);
-
-        // Uptime text (e.g. "Up: 3d 14h")
-        s_uptime_subject.init_string(s_uptime_buffer, nullptr, sizeof(s_uptime_buffer), "");
-        s_subjects.publish("clock_uptime_text", &s_uptime_subject);
-        HELIX_SUBJECT_DEBUG_REGISTER(&s_uptime_subject, "clock_uptime_text",
-                                     LV_SUBJECT_TYPE_STRING);
-
-        spdlog::debug("[ClockWidget] Subjects initialized");
-    });
-}
 
 namespace helix {
 void register_clock_widget() {
     register_widget_factory(
         "clock", [](const std::string& id) { return std::make_unique<ClockWidget>(id); });
-    register_widget_subjects("clock", clock_widget_init_subjects);
+    register_widget_subjects("clock", clock_model_init_subjects);
 #if HELIX_ENABLE_SCREENSAVER
     register_clock_face_picker();
 #endif
@@ -90,7 +42,7 @@ void register_clock_widget() {
 using namespace helix;
 
 ClockWidget::ClockWidget(const std::string& instance_id)
-    : instance_id_(instance_id), size_subject_name_(instance_id + "_clock_size"),
+    : PanelWidget(instance_id), size_subject_name_(instance_id + "_clock_size"),
       face_subject_name_(instance_id + "_clock_face") {
     // Size mode: 0 compact (time only), 1 normal (time and date), 2 expanded, 3 large, 4 wide row.
     UI_MANAGED_SUBJECT_INT(size_subject_, 1, size_subject_name_.c_str(), subjects_);
@@ -116,7 +68,7 @@ void ClockWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    update_clock();
+    clock_model_refresh();
     // A recycled instance gets a new tree: its face goes back on at the size it last had.
     apply_face();
 
@@ -128,12 +80,7 @@ void ClockWidget::detach() {
     picker_.hide();
     face_view_.hide();
 #endif
-    if (lv_is_initialized()) {
-        if (clock_timer_) {
-            lv_timer_delete(clock_timer_);
-            clock_timer_ = nullptr;
-        }
-    }
+    stop_ticking();
 
     if (widget_obj_) {
         widget_obj_ = nullptr;
@@ -152,12 +99,19 @@ void ClockWidget::on_activate() {
     display_asleep_ = DisplaySleepListener::display_sleeping();
     sleep_listener_.listen([this](bool sleeping) { on_display_sleep(sleeping); });
 #endif
-    update_clock();
+    clock_model_refresh();
     apply_face();
 
-    if (!clock_timer_) {
-        clock_timer_ = lv_timer_create(clock_timer_cb, kClockUpdateIntervalMs, this);
-        spdlog::debug("[ClockWidget] Started clock timer ({}ms interval)", kClockUpdateIntervalMs);
+    if (!ticking_) {
+        clock_model_hold_ticking();
+        ticking_ = true;
+    }
+}
+
+void ClockWidget::stop_ticking() {
+    if (ticking_) {
+        clock_model_release_ticking();
+        ticking_ = false;
     }
 }
 
@@ -165,11 +119,7 @@ void ClockWidget::on_deactivate() {
     active_ = false;
     // Off screen a face paints nothing; it keeps its canvas for the way back.
     apply_face();
-    if (clock_timer_) {
-        lv_timer_delete(clock_timer_);
-        clock_timer_ = nullptr;
-        spdlog::debug("[ClockWidget] Stopped clock timer");
-    }
+    stop_ticking();
 }
 
 namespace {
@@ -338,7 +288,7 @@ void ClockWidget::select_face(ClockFace face) {
     config_["face"] = clock_face_id(face);
     save_widget_config(config_);
     apply_face();
-    spdlog::info("[ClockWidget] {} face now {}", instance_id_, clock_face_id(face));
+    spdlog::info("[ClockWidget] {} face now {}", id(), clock_face_id(face));
 }
 
 void ClockWidget::on_display_sleep(bool sleeping) {
@@ -394,30 +344,4 @@ void ClockWidget::apply_face() {
         face_view_.show(root, shown, canvas.w, canvas.h, tempo, ui::saver_clock_now(), backdrop);
     lv_subject_set_int(&face_subject_, shows ? 1 : 0);
 #endif
-}
-
-void ClockWidget::update_clock() {
-    time_t now = time(nullptr);
-    struct tm tm_buf;
-    struct tm* tm_info = localtime_r(&now, &tm_buf);
-
-    if (tm_info) {
-        // Time — use user's preferred format (12h/24h)
-        std::string time_str = helix::display_format::format_time(tm_info);
-        lv_subject_set_string(&s_time_subject, time_str.c_str());
-
-        std::string date_str = helix::locale::format_localized_date(tm_info);
-        lv_subject_set_string(&s_date_subject, date_str.c_str());
-    }
-
-    char uptime_buf[64];
-    format_uptime(uptime_buf, sizeof(uptime_buf));
-    lv_subject_set_string(&s_uptime_subject, uptime_buf);
-}
-
-void ClockWidget::clock_timer_cb(lv_timer_t* timer) {
-    auto* self = static_cast<ClockWidget*>(lv_timer_get_user_data(timer));
-    if (self) {
-        self->update_clock();
-    }
 }

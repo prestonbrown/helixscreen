@@ -157,14 +157,15 @@ helix::RungNeeds measure_needs(const helix::ContentChrome& chrome) {
 namespace helix {
 
 void register_print_stats_widget() {
-    register_widget_factory(
-        "print_stats", [](const std::string&) { return std::make_unique<PrintStatsWidget>(); });
+    register_widget_factory("print_stats", [](const std::string& instance_id) {
+        return std::make_unique<PrintStatsWidget>(instance_id);
+    });
     register_widget_subjects("print_stats", print_stats_init_subjects);
     lv_xml_register_event_cb(nullptr, "print_stats_clicked_cb",
                              PrintStatsWidget::print_stats_clicked_cb);
 }
 
-PrintStatsWidget::PrintStatsWidget() = default;
+PrintStatsWidget::PrintStatsWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
 
 PrintStatsWidget::~PrintStatsWidget() {
     detach();

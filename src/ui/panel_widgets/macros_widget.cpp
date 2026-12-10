@@ -13,14 +13,15 @@
 namespace helix {
 
 void register_macros_widget() {
-    register_widget_factory("macros",
-                            [](const std::string&) { return std::make_unique<MacrosWidget>(); });
+    register_widget_factory("macros", [](const std::string& instance_id) {
+        return std::make_unique<MacrosWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "macros_widget_clicked_cb", MacrosWidget::clicked_cb);
 }
 
-MacrosWidget::MacrosWidget()
-    : TiledPanelWidget("macros", TileSizing::Content{"", "", "Macros", false}) {}
+MacrosWidget::MacrosWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Macros", false}) {}
 
 MacrosWidget::~MacrosWidget() {
     detach();

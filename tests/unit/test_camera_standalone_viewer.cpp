@@ -201,7 +201,7 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
                  "[camera][camera_view][standalone_viewer]") {
     lv_obj_t* tile = lv_obj_create(test_screen());
     {
-        CameraWidget widget;
+        CameraWidget widget("camera");
         widget.attach(tile, test_screen());
 
         REQUIRE(open_standalone_camera_fullscreen(test_screen()));

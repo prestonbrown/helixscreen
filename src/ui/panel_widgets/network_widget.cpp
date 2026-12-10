@@ -41,8 +41,9 @@ static void network_widget_init_subjects() {
 
 namespace helix {
 void register_network_widget() {
-    register_widget_factory("network",
-                            [](const std::string&) { return std::make_unique<NetworkWidget>(); });
+    register_widget_factory("network", [](const std::string& instance_id) {
+        return std::make_unique<NetworkWidget>(instance_id);
+    });
     register_widget_subjects("network", network_widget_init_subjects);
 
     // Register XML event callbacks at startup (before any XML is parsed)
@@ -52,8 +53,9 @@ void register_network_widget() {
 
 using namespace helix;
 
-NetworkWidget::NetworkWidget(std::shared_ptr<WiFiManager> wifi_manager)
-    : TiledPanelWidget("network", TileSizing::Content{"", "", "Network", false}),
+NetworkWidget::NetworkWidget(const std::string& instance_id,
+                             std::shared_ptr<WiFiManager> wifi_manager)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Network", false}),
       injected_wifi_manager_(std::move(wifi_manager)) {}
 
 NetworkWidget::~NetworkWidget() {

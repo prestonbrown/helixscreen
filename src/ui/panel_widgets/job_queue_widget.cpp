@@ -235,7 +235,7 @@ std::string next_display_name(const JobQueueState* jqs, size_t index) {
 
 namespace helix {
 
-JobQueueWidget::JobQueueWidget() = default;
+JobQueueWidget::JobQueueWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
 
 JobQueueWidget::~JobQueueWidget() {
     detach();
@@ -457,8 +457,9 @@ void JobQueueWidget::on_action_clicked(lv_event_t* e) {
 }
 
 void register_job_queue_widget() {
-    register_widget_factory("job_queue",
-                            [](const std::string&) { return std::make_unique<JobQueueWidget>(); });
+    register_widget_factory("job_queue", [](const std::string& instance_id) {
+        return std::make_unique<JobQueueWidget>(instance_id);
+    });
     register_widget_subjects("job_queue", job_queue_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "on_job_queue_widget_clicked",

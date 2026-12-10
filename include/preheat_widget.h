@@ -25,15 +25,12 @@ class PreheatWidgetTestAccess;
 
 class PreheatWidget : public PanelWidget {
   public:
-    explicit PreheatWidget(PrinterState& printer_state);
+    PreheatWidget(const std::string& instance_id, PrinterState& printer_state);
     ~PreheatWidget() override;
 
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "preheat";
-    }
 
     /// Nozzle/bed targets this widget would apply for preset slot `slot`.
     /// Pure function of the user's configured preset materials + the filament

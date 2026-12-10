@@ -63,21 +63,17 @@ struct GridFullSpyWidget : helix::PanelWidget {
         s_attached.clear();
     }
 
-    explicit GridFullSpyWidget(std::string wid) : wid_(std::move(wid)) {}
+    explicit GridFullSpyWidget(std::string wid) : PanelWidget(wid) {}
 
     void attach(lv_obj_t*, lv_obj_t*) override {
-        s_attached.push_back(wid_);
+        s_attached.push_back(id());
     }
     void detach() override {}
-    const char* id() const override {
-        return wid_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_grid_full_spy_widget";
     }
 
   private:
-    std::string wid_;
 };
 
 std::vector<std::string> GridFullSpyWidget::s_attached;

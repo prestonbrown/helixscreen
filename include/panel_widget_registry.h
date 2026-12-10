@@ -153,6 +153,9 @@ const WidgetCategoryDef* find_widget_category(WidgetCategory id);
 const std::vector<PanelWidgetDef>& get_all_widget_defs();
 const PanelWidgetDef* find_widget_def(std::string_view id);
 
+/// The registry id an instance id was made from: "fan" for "fan:2" and for "fan".
+std::string_view widget_type_id(std::string_view instance_id);
+
 /// Number of grid tracks that make up one authored cell. Authored spans (in the
 /// registry, in default_layout.json and in a saved layout) count cells; the grid
 /// lays out tracks.

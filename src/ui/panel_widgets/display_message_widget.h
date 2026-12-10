@@ -15,16 +15,13 @@ namespace helix {
 /// print status rows that show the same message have none either.
 class DisplayMessageWidget : public PanelWidget {
   public:
-    DisplayMessageWidget() = default;
+    explicit DisplayMessageWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
     ~DisplayMessageWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "display_message";
-    }
 
   private:
     DisplayMessageVerdict decide(int width_px, int height_px) const;

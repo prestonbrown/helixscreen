@@ -18,14 +18,11 @@ class IMoonrakerAPI;
 
 class ShutdownWidget : public TiledPanelWidget {
   public:
-    explicit ShutdownWidget(IMoonrakerAPI* api);
+    ShutdownWidget(const std::string& instance_id, IMoonrakerAPI* api);
     ~ShutdownWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "shutdown";
-    }
 
     // XML event callback (public for early registration)
     static void shutdown_clicked_cb(lv_event_t* e);

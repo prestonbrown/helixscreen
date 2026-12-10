@@ -171,7 +171,7 @@ constexpr Parts parts(bool label_row, bool thumb, bool detail, bool more, bool i
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: medium-tier budgets land on their rung",
                  "[widget_size][job_queue]") {
     deliver(3);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     for (const Box& b : {kStrip, kCell, kWide, kFull}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
@@ -183,7 +183,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a waiting job at each run
                  "[widget_size][job_queue]") {
     deliver(3);
     set_estimate(3600);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
     CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::StartNext));
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_automatic(true);
     deliver(3);
     set_print_active(true);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
     CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::None));
@@ -240,7 +240,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: printing shows what is ne
                  "[widget_size][job_queue]") {
     deliver(3);
     set_print_active(true);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Printing));
     CHECK(subject_text("jq_tile_hero") == "3 queued");
@@ -261,7 +261,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     // the Strip box is decided differ.
     deliver(3);
     set_print_active(true);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(shown(h, "jq_after_0"));
     h.resize(1, 1, kStrip.w, kStrip.h);
@@ -276,7 +276,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a job being loaded shows its thumbnail",
                  "[widget_size][job_queue]") {
     deliver(2, "loading");
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Starting));
     CHECK(subject_text("jq_tile_hero") == "Starting file-0…");
@@ -293,7 +293,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     for (const char* queue_state : {"paused", "ready"}) {
         INFO(queue_state);
         deliver(3, queue_state);
-        PanelWidgetHarness<JobQueueWidget> h(test_screen());
+        PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
         h.resize(1, 1, kCell.w, kCell.h);
         CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
         CHECK(subject_int("jq_tile_action") == static_cast<int>(JobQueueTileAction::StartNext));
@@ -304,7 +304,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: an empty queue says so and offers nothing",
                  "[widget_size][job_queue]") {
     deliver(0);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Empty));
     CHECK_FALSE(subject_text("jq_tile_hero").empty());
@@ -321,7 +321,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: an empty queue says so an
 TEST_CASE_METHOD(JobQueueTileFixture,
                  "job queue tile: before the first answer only the label shows",
                  "[widget_size][job_queue]") {
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::NotLoaded));
     CHECK(subject_text("jq_tile_hero").empty());
@@ -336,7 +336,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: without the component it says so",
                  "[widget_size][job_queue]") {
     set_component_available(false);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     CHECK(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Unavailable));
     CHECK_FALSE(subject_text("jq_tile_hero").empty());
@@ -349,7 +349,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_automatic(true);
     set_print_active(true);
     deliver(3, "paused");
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::Printing));
     CHECK(subject_text("jq_tile_detail") == "Next: file-0");
@@ -365,7 +365,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_automatic(true);
     set_print_active(true);
     deliver(3, "ready");
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kCell.w, kCell.h);
     REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::AutoNext));
     CHECK(subject_int("jq_tile_action") == 0);
@@ -385,7 +385,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     JobQueueStateTestAccess::deliver_status(jqs, status);
     settle();
 
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     lv_area_t content;
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE(subject_int("jq_tile_rung") == static_cast<int>(SizeRung::Wide));
@@ -427,7 +427,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a dropped socket keeps the last known queue",
                  "[widget_size][job_queue]") {
     deliver(3);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE(subject_int("jq_tile_state") == static_cast<int>(JobQueueTileState::WaitingForStart));
     const std::string hero = subject_text("jq_tile_hero");
@@ -442,7 +442,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
                  "job queue tile: the following jobs list shows the rows that fit at Full",
                  "[widget_size][job_queue]") {
     deliver(5);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kFull.w, kFull.h);
     CHECK(subject_text("jq_tile_after_0") == "file-1");
     CHECK(subject_text("jq_tile_after_1") == "file-2");
@@ -470,7 +470,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
                  "job queue tile: jobs that change without changing the count are renamed",
                  "[widget_size][job_queue]") {
     deliver(3);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kFull.w, kFull.h);
     REQUIRE(subject_text("jq_tile_hero") == "file-0");
     REQUIRE(subject_text("jq_tile_after_0") == "file-1");
@@ -495,7 +495,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
                  "job queue tile: its own start reads Starting and takes the button away",
                  "[widget_size][job_queue]") {
     deliver(3);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kCell.w, kCell.h);
     REQUIRE(shown(h, "jq_action"));
 
@@ -516,7 +516,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a language switch recompo
                  "[widget_size][job_queue][i18n]") {
     deliver(3);
     set_print_active(true);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kWide.w, kWide.h);
     REQUIRE(subject_text("jq_tile_hero") == "3 queued");
 
@@ -533,7 +533,7 @@ TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: a language switch recompo
 
 TEST_CASE_METHOD(JobQueueTileFixture, "job queue tile: fits_at refuses below the strip",
                  "[widget_size][job_queue]") {
-    JobQueueWidget probe;
+    JobQueueWidget probe("job_queue");
     CHECK_FALSE(probe.fits_at(60, 30));
     CHECK(probe.fits_at(kStrip.w, kStrip.h));
 }
@@ -544,7 +544,7 @@ TEST_CASE_METHOD(JobQueueTileFixture,
     set_automatic(true);
     deliver(3);
     set_print_active(true);
-    PanelWidgetHarness<JobQueueWidget> h(test_screen());
+    PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
     h.resize(1, 1, kCell.w, kCell.h);
     REQUIRE(subject_int("jq_tile_rung") == static_cast<int>(SizeRung::Cell));
     CHECK(subject_text("jq_tile_hero") == "3 queued");

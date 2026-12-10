@@ -1219,7 +1219,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     lv_obj_t* comp =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
     REQUIRE(comp != nullptr);
-    ActiveSpoolWidget widget(&api);
+    ActiveSpoolWidget widget("active_spool", &api);
     helix::ui::obj_set_flags(comp, helix::kPanelWidgetTileFlag, true);
     widget.attach_tile(comp, test_screen());
 

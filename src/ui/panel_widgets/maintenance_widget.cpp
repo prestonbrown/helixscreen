@@ -134,14 +134,15 @@ Measured measure(const helix::ContentChrome& chrome) {
 namespace helix {
 
 void register_maintenance_widget() {
-    register_widget_factory(
-        "maintenance", [](const std::string&) { return std::make_unique<MaintenanceWidget>(); });
+    register_widget_factory("maintenance", [](const std::string& instance_id) {
+        return std::make_unique<MaintenanceWidget>(instance_id);
+    });
     register_widget_subjects("maintenance", maintenance_init_subjects);
     lv_xml_register_event_cb(nullptr, "maintenance_clicked_cb",
                              MaintenanceWidget::maintenance_clicked_cb);
 }
 
-MaintenanceWidget::MaintenanceWidget() = default;
+MaintenanceWidget::MaintenanceWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
 
 MaintenanceWidget::~MaintenanceWidget() {
     detach();

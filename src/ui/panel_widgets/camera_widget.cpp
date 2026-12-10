@@ -100,8 +100,9 @@ static void on_camera_fullscreen_close(lv_event_t* /*e*/) {
 
 namespace helix {
 void register_camera_widget() {
-    register_widget_factory("camera",
-                            [](const std::string&) { return std::make_unique<CameraWidget>(); });
+    register_widget_factory("camera", [](const std::string& instance_id) {
+        return std::make_unique<CameraWidget>(instance_id);
+    });
     register_widget_subjects("camera", camera_widget_init_subjects);
     lv_xml_register_event_cb(nullptr, "on_camera_clicked", CameraWidget::on_camera_clicked);
     lv_xml_register_event_cb(nullptr, "on_camera_fullscreen_close", on_camera_fullscreen_close);
@@ -127,7 +128,7 @@ void CameraWidget::on_camera_clicked(lv_event_t* e) {
     self->open_fullscreen();
 }
 
-CameraWidget::CameraWidget() {
+CameraWidget::CameraWidget(const std::string& instance_id) : PanelWidget(instance_id) {
     // Another view taking this camera over; on_activate() starts it again.
     view_.on_preempted([this]() { stop_stream(); });
 }

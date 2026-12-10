@@ -33,7 +33,7 @@ namespace helix {
  */
 class ClockWidget : public PanelWidget {
   public:
-    explicit ClockWidget(const std::string& instance_id = "clock");
+    explicit ClockWidget(const std::string& instance_id);
     ~ClockWidget() override;
 
     void set_config(const nlohmann::json& config) override;
@@ -42,13 +42,7 @@ class ClockWidget : public PanelWidget {
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     void on_activate() override;
     void on_deactivate() override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     /// Every instance builds the one clock component, whatever its instance suffix.
-    std::string get_component_name() const override {
-        return "panel_widget_clock";
-    }
     const char** xml_attrs() const override {
         return const_cast<const char**>(attrs_.data());
     }
@@ -85,14 +79,14 @@ class ClockWidget : public PanelWidget {
     /// Shows the face that fits the granted size, or Text, while the panel is active.
     void apply_face();
 
-    std::string instance_id_;
     nlohmann::json config_ = nlohmann::json::object();
     ClockFace face_ = ClockFace::TEXT;
     bool active_ = false;
 
     helix::ui::WidgetRef widget_obj_;
     helix::ui::WidgetRef parent_screen_;
-    lv_timer_t* clock_timer_ = nullptr;
+    /// Whether this copy holds the clock model's tick (while on screen).
+    bool ticking_ = false;
 
     SubjectManager subjects_;
     helix::Subject size_subject_{};
@@ -109,8 +103,7 @@ class ClockWidget : public PanelWidget {
     bool display_asleep_ = false;
 #endif
 
-    // Update all clock subjects with current time/date/uptime
-    void update_clock();
+    void stop_ticking();
 
     // Whether the time over the date (and, with @p with_uptime, the uptime under
     // them) fits this box at their widest, inside the widget's own padding
@@ -119,8 +112,6 @@ class ClockWidget : public PanelWidget {
     // Whether the date and the uptime fit on one line at their widest, inside the
     // widget's own padding
     bool date_and_uptime_fit(int width_px) const;
-
-    static void clock_timer_cb(lv_timer_t* timer);
 };
 
 } // namespace helix

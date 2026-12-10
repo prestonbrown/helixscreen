@@ -116,8 +116,7 @@ void register_unit_tile_widgets() {
 }
 
 UnitTileWidget::UnitTileWidget(const std::string& instance_id, const Spec& spec)
-    : TiledPanelWidget(instance_id, sizing_content(spec, spec.default_unit)),
-      instance_id_(instance_id), spec_(spec) {
+    : TiledPanelWidget(instance_id, sizing_content(spec, spec.default_unit)), spec_(spec) {
     unit_tile_init_subjects();
     value_subject_.init_string(value_buffer_, nullptr, sizeof(value_buffer_), "--");
     sizing_.publish_instance_subject(subjects_, &value_subject_, "value_subject",
@@ -181,7 +180,7 @@ void UnitTileWidget::set_unit_override(std::optional<std::string> unit) {
     save_config();
     apply_unit();
     configure_card_.fill_unit_row();
-    spdlog::info("[UnitTileWidget] {} unit: {}", instance_id_,
+    spdlog::info("[UnitTileWidget] {} unit: {}", id(),
                  unit_override_ ? "\"" + *unit_override_ + "\"" : std::string("default"));
 }
 
@@ -215,7 +214,7 @@ void UnitTileWidget::ConfigureCard::edit_unit() {
     UnitTileWidget* owner = &owner_;
     LifetimeToken token = owner_.lifetime_.token();
     std::string panel = owner_.panel_id();
-    std::string id = owner_.instance_id_;
+    std::string id = owner_.id();
     std::string initial = owner_.unit_text(owner_.unit_override_);
     hide();
     unit_override::show_entry([owner](const std::string& text) { owner->set_unit_override(text); },

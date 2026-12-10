@@ -39,16 +39,13 @@ class ToolheadPresetConfigModal;
 /// configures the slots.
 class ToolheadWidget : public PanelWidget {
   public:
-    explicit ToolheadWidget(PrinterState& printer_state);
+    ToolheadWidget(const std::string& instance_id, PrinterState& printer_state);
     ~ToolheadWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "toolhead";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

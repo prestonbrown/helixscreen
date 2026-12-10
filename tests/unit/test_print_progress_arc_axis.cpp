@@ -47,7 +47,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "progress arc and bar agree while the displa
     {
         // Construct the widget before parsing the component: helix-xml skips
         // bindings whose subject is absent at parse time.
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "detailed"}});
 
         lv_obj_t* comp = static_cast<lv_obj_t*>(

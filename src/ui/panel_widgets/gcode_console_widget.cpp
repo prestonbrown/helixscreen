@@ -37,14 +37,15 @@ const lv_font_t* row_font() {
 } // namespace
 
 void register_gcode_console_widget() {
-    register_widget_factory(
-        "gcode_console", [](const std::string&) { return std::make_unique<GCodeConsoleWidget>(); });
+    register_widget_factory("gcode_console", [](const std::string& instance_id) {
+        return std::make_unique<GCodeConsoleWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "gcode_console_clicked_cb", GCodeConsoleWidget::clicked_cb);
 }
 
-GCodeConsoleWidget::GCodeConsoleWidget()
-    : TiledPanelWidget("gcode_console", TileSizing::Content{"", "", "Console", false}) {
+GCodeConsoleWidget::GCodeConsoleWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Console", false}) {
     // Registered here, not in attach(): the manager parses this tile's XML
     // before attach() runs, and the parser drops a binding whose subject is
     // missing at parse time.

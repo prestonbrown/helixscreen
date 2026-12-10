@@ -22,16 +22,13 @@ class PrinterState;
 /// Performance overlay.
 class HostHealthWidget : public PanelWidget {
   public:
-    explicit HostHealthWidget(PrinterState& printer_state);
+    HostHealthWidget(const std::string& instance_id, PrinterState& printer_state);
     ~HostHealthWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "host_health";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

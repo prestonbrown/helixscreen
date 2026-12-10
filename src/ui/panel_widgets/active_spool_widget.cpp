@@ -35,9 +35,9 @@
 namespace helix {
 
 void register_active_spool_widget() {
-    register_widget_factory("active_spool", [](const std::string&) {
+    register_widget_factory("active_spool", [](const std::string& instance_id) {
         auto* api = PanelWidgetManager::instance().shared_resource<IMoonrakerAPI>();
-        return std::make_unique<ActiveSpoolWidget>(api);
+        return std::make_unique<ActiveSpoolWidget>(instance_id, api);
     });
     lv_xml_register_event_cb(nullptr, "active_spool_clicked_cb", ActiveSpoolWidget::clicked_cb);
 }
@@ -45,10 +45,10 @@ void register_active_spool_widget() {
 // The compact form: a spool one line of the rung's icon face square, over one
 // caption line whose text is either "Active Spool" or "No Spool". The caption is
 // budgeted whatever show_widget_labels says, because "No Spool" draws regardless.
-ActiveSpoolWidget::ActiveSpoolWidget(IMoonrakerAPI* api)
-    : TiledPanelWidget("active_spool", TileSizing::Content{"", "", "Active Spool", false, "",
-                                                           /*label_always_drawn=*/true,
-                                                           TileSizing::IconBox::Square}),
+ActiveSpoolWidget::ActiveSpoolWidget(const std::string& instance_id, IMoonrakerAPI* api)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Active Spool", false, "",
+                                                        /*label_always_drawn=*/true,
+                                                        TileSizing::IconBox::Square}),
       api_(api) {
     // Registered before the manager parses the component, which drops a
     // binding whose subject is missing at parse time.

@@ -506,8 +506,8 @@ struct ToolheadWidget::LiveState {
     std::string tool_label;
 };
 
-ToolheadWidget::ToolheadWidget(PrinterState& printer_state)
-    : printer_state_(printer_state),
+ToolheadWidget::ToolheadWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state),
       move_sender_(lifetime_, "ToolheadWidget",
                    {[this]() {
                         // An ack moves where the next target starts, and with it the lift
@@ -1400,8 +1400,8 @@ template <std::size_t Index> void preset_cb(lv_event_t* e) {
 namespace helix {
 
 void register_toolhead_widget() {
-    register_widget_factory("toolhead", [](const std::string&) {
-        return std::make_unique<ToolheadWidget>(get_printer_state());
+    register_widget_factory("toolhead", [](const std::string& instance_id) {
+        return std::make_unique<ToolheadWidget>(instance_id, get_printer_state());
     });
     register_widget_subjects("toolhead", toolhead_init_subjects);
 

@@ -138,7 +138,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status width band follows pixels, not
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen());
+        PanelWidgetHarness<PrintStatusWidget> h(test_screen(), "print_status");
 
         lv_obj_t* library_body = h.child("library_body");
         REQUIRE(library_body != nullptr);
@@ -172,8 +172,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
 
         // Below the normal floor. Contradicting span (colspan=5 — old
         // predicate colspan>=2 would have activated here).
@@ -207,8 +207,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
 
         lv_obj_t* idle_compact = h.child("print_card_idle_compact");
         lv_obj_t* idle_detailed = h.child("print_card_idle_detailed");
@@ -249,8 +249,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status idle detailed filename spans t
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
 
         lv_obj_t* filename = h.child("detailed_idle_filename");
         lv_obj_t* main_row = h.child("idle_main_row");
@@ -308,7 +308,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status column/row card layout follows
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen());
+        PanelWidgetHarness<PrintStatusWidget> h(test_screen(), "print_status");
         // The card layout exists only while a print holds the machine.
         helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
         process_lvgl(30);
@@ -369,8 +369,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_set_int(ps.print_state().get_print_filament_used_subject(), 0);
 
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
         // LVGL fires a freshly-subscribed observer immediately on subscribe;
         // drain once before driving anything else so that initial fire
         // doesn't mask a broken predicate later.
@@ -452,8 +452,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         JobQueueStateTestAccess::deliver_status(jqs, status_with(3));
         REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "job_queue_count")) == 3);
 
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
         // Drain attach-time observers first: they fire with STANDBY and would
         // otherwise override the forced active state on the next pump.
         process_lvgl(30);
@@ -521,7 +521,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ToolState::instance().init_subjects(false);
     heal_global_print_status_panel_subjects();
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen());
+        PanelWidgetHarness<PrintStatusWidget> h(test_screen(), "print_status");
         lv_obj_t* label = h.child("library_files_label");
         lv_obj_t* icon = h.child("library_files_icon");
         REQUIRE(label != nullptr);
@@ -578,8 +578,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status library actions re-fit when a 
         REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "job_queue_count")) == 0);
 
         // Reprint Last and Recent Prints only: two buttons sit one per row.
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"show_print_files", false}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"show_print_files", false}}}, "print_status");
         h.resize(4, 2, 235, 115);
         process_lvgl(30);
         REQUIRE(library_subject("print_status_library_icon_only") == 1);
@@ -610,7 +610,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status library actions re-fit to a la
     } restore_english;
     SystemSettingsManager::instance().set_language("en");
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen());
+        PanelWidgetHarness<PrintStatusWidget> h(test_screen(), "print_status");
         // Narrow first, so the scan below starts from a verdict the fit made.
         h.resize(6, 6, 200, 600);
         process_lvgl(30);
@@ -655,8 +655,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     heal_global_print_status_panel_subjects();
 
     {
-        PanelWidgetHarness<PrintStatusWidget> h(test_screen(),
-                                                HarnessConfig{{{"layout_style", "detailed"}}});
+        PanelWidgetHarness<PrintStatusWidget> h(
+            test_screen(), HarnessConfig{{{"layout_style", "detailed"}}}, "print_status");
         UpdateQueue::instance().drain_until_empty();
         h.resize(4, 2, 700, 400);
         process_lvgl(30);

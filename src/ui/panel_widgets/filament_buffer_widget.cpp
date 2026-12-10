@@ -39,8 +39,8 @@ void filament_buffer_widget_init_subjects() {
 namespace helix {
 
 void register_filament_buffer_widget() {
-    register_widget_factory("filament_buffer", [](const std::string&) {
-        return std::make_unique<FilamentBufferWidget>();
+    register_widget_factory("filament_buffer", [](const std::string& instance_id) {
+        return std::make_unique<FilamentBufferWidget>(instance_id);
     });
     register_widget_subjects("filament_buffer", filament_buffer_widget_init_subjects);
 
@@ -51,7 +51,8 @@ void register_filament_buffer_widget() {
     });
 }
 
-FilamentBufferWidget::FilamentBufferWidget() = default;
+FilamentBufferWidget::FilamentBufferWidget(const std::string& instance_id)
+    : PanelWidget(instance_id) {}
 
 FilamentBufferWidget::~FilamentBufferWidget() {
     detach();

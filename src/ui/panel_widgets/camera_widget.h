@@ -21,14 +21,11 @@ class CameraConfigModal;
 
 class CameraWidget : public PanelWidget {
   public:
-    CameraWidget();
+    explicit CameraWidget(const std::string& instance_id);
     ~CameraWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "camera";
-    }
     void set_config(const nlohmann::json& config) override;
     bool has_edit_configure() const override {
         return true;

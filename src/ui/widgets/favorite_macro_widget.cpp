@@ -59,8 +59,7 @@ using namespace helix;
 FavoriteMacroWidget::FavoriteMacroWidget(const std::string& widget_id)
     : TiledPanelWidget(widget_id,
                        TileSizing::Content{"", "", "Macro", false, "", /*label_always_drawn=*/false,
-                                           TileSizing::IconBox::Disc}),
-      widget_id_(widget_id) {
+                                           TileSizing::IconBox::Disc}) {
     // Published before the manager parses the component, which drops a
     // binding whose subject is missing at parse time.
     name_subject_.init_string(name_buffer_, nullptr, sizeof(name_buffer_), "");
@@ -88,7 +87,7 @@ void FavoriteMacroWidget::set_config(const nlohmann::json& config) {
     icon_color_ = c.color;
     require_confirmation_ = c.require_confirmation;
     spdlog::debug("[FavoriteMacroWidget] Config: {}={} icon={} color=0x{:06X} require_confirm={}",
-                  widget_id_, macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
+                  id(), macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
                   require_confirmation_);
 }
 
@@ -112,7 +111,7 @@ void FavoriteMacroWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) 
         theme_manager_get_changed_subject(), this,
         [](FavoriteMacroWidget* self, int) { self->update_display(); }, subject_never_freed());
 
-    spdlog::debug("[FavoriteMacroWidget] Attached {} (macro: {})", widget_id_,
+    spdlog::debug("[FavoriteMacroWidget] Attached {} (macro: {})", id(),
                   macro_name_.empty() ? "none" : macro_name_);
 }
 
@@ -139,19 +138,19 @@ void FavoriteMacroWidget::handle_clicked() {
     if (macro_name_.empty()) {
         // No macro assigned — open config modal to configure
         spdlog::info("[FavoriteMacroWidget] {} clicked (unconfigured) - opening config modal",
-                     widget_id_);
+                     id());
         open_config_modal();
     } else {
         // Execute assigned macro
-        spdlog::info("[FavoriteMacroWidget] {} clicked - executing {}", widget_id_, macro_name_);
+        spdlog::info("[FavoriteMacroWidget] {} clicked - executing {}", id(), macro_name_);
         fetch_and_execute();
     }
 }
 
 void FavoriteMacroWidget::open_config_modal() {
-    config_modal_ = std::make_unique<FavoriteMacroConfigModal>(widget_id_, panel_id(), [this]() {
+    config_modal_ = std::make_unique<FavoriteMacroConfigModal>(id(), panel_id(), [this]() {
         auto& wc = PanelWidgetManager::instance().get_widget_config(panel_id());
-        set_config(wc.get_widget_config(widget_id_));
+        set_config(wc.get_widget_config(id()));
         update_display();
     });
     config_modal_->show(parent_screen_);
@@ -199,8 +198,8 @@ void FavoriteMacroWidget::save_config() {
     helix::FavoriteMacroConfig c{macro_name_, icon_name_, icon_color_, require_confirmation_};
     save_widget_config(helix::favorite_macro_config_to_json(c));
     spdlog::debug(
-        "[FavoriteMacroWidget] Saved config: {}={} icon={} color=0x{:06X} require_confirm={}",
-        widget_id_, macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
+        "[FavoriteMacroWidget] Saved config: {}={} icon={} color=0x{:06X} require_confirm={}", id(),
+        macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
         require_confirmation_);
 }
 

@@ -70,7 +70,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status card keeps row layout after at
         // Construct the widget first so its subjects + formatter are registered
         // before the component XML is parsed (helix-xml skips bindings whose
         // subject is absent at parse time).
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -103,7 +103,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status idle containers are not scroll
     int idle = -2;
     int idle_compact = -2;
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         lv_obj_t* comp = make_print_status(test_screen());
@@ -125,7 +125,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status card layout survives instance 
     lv_flex_flow_t flow_recycled{};
     lv_flex_flow_t flow_transitioned{};
     {
-        PrintStatusWidget widget;
+        PrintStatusWidget widget("print_status");
         widget.set_config({{"layout_style", "library"}});
 
         // First placement at the wide band -> row layout, is_column_ stays false.

@@ -26,16 +26,13 @@ class UiClogBar;
 /// is what the AMS sidebar and loaded card use.
 class ClogDetectionWidget : public PanelWidget {
   public:
-    ClogDetectionWidget() = default;
+    explicit ClogDetectionWidget(const std::string& instance_id) : PanelWidget(instance_id) {}
     ~ClogDetectionWidget() override;
 
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
-    const char* id() const override {
-        return "clog_detection";
-    }
 
     bool has_edit_configure() const override {
         return true;

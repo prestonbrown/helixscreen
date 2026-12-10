@@ -206,7 +206,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "preheat's tool target re-translates on 
     PanelWidgetManager::instance().init_widget_subjects();
     seed_two_hotends(state());
 
-    PanelWidgetHarness<PreheatWidget> h(test_screen(), state());
+    PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", state());
     lv_obj_t* label = h.child("tool_target_label");
     REQUIRE(label != nullptr);
     REQUIRE(std::string(lv_label_get_text(label)) == "All (2)");

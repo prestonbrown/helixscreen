@@ -42,22 +42,18 @@ constexpr int kPanelH = 480;
 /// Stand-in for any registry widget. `min_width_px` > 0 makes fits_at() refuse
 /// narrower boxes, the way TipsWidget refuses a width that breaks a title.
 struct GrowSpyWidget : helix::PanelWidget {
-    GrowSpyWidget(std::string wid, int min_width_px) : wid_(std::move(wid)), min_w_(min_width_px) {}
+    GrowSpyWidget(std::string wid, int min_width_px) : PanelWidget(wid), min_w_(min_width_px) {}
 
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
     bool fits_at(int width_px, int /*height_px*/) const override {
         return width_px >= min_w_;
     }
-    const char* id() const override {
-        return wid_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_grow_spy_widget";
     }
 
   private:
-    std::string wid_;
     int min_w_;
 };
 

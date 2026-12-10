@@ -147,7 +147,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "[nozzle_temps][teardown][uaf]") {
     configure_one_extruder(state());
 
-    auto widget = std::make_unique<NozzleTempsWidget>(state());
+    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
     lv_obj_t* page = make_page();
     widget->attach(make_tile(page, "panel_widget_nozzle_temps"), test_screen());
     UpdateQueue::instance().drain();
@@ -172,7 +172,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "[nozzle_temps][teardown][uaf]") {
     configure_one_extruder(state());
 
-    auto widget = std::make_unique<NozzleTempsWidget>(state());
+    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
     lv_obj_t* page = make_page();
     widget->attach(make_tile(page, "panel_widget_nozzle_temps"), test_screen());
     UpdateQueue::instance().drain();
@@ -203,7 +203,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "[nozzle_temps][teardown][uaf]") {
     configure_one_extruder(state());
 
-    auto widget = std::make_unique<NozzleTempsWidget>(state());
+    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_nozzle_temps");
     widget->attach(tile, test_screen());
@@ -232,7 +232,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "[nozzle_temps][teardown][uaf]") {
     configure_one_extruder(state());
 
-    auto widget = std::make_unique<NozzleTempsWidget>(state());
+    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
     lv_obj_t* page = make_page();
     lv_obj_t* old_tile = make_tile(page, "panel_widget_nozzle_temps");
     widget->attach(old_tile, test_screen());
@@ -262,7 +262,7 @@ namespace {
 struct AttachedToolSwitcher {
     HomeWidgetTeardownFixture& fixture;
     std::unique_ptr<ToolSwitcherWidget> widget =
-        std::make_unique<ToolSwitcherWidget>(fixture.state());
+        std::make_unique<ToolSwitcherWidget>("tool_switcher", fixture.state());
     lv_obj_t* page = fixture.make_page();
     lv_obj_t* tile = nullptr;
 
@@ -459,7 +459,7 @@ namespace {
 /// webcam configured so nothing ever opens a socket.
 struct AttachedCamera {
     HomeWidgetTeardownFixture& fixture;
-    std::unique_ptr<helix::CameraWidget> widget = std::make_unique<helix::CameraWidget>();
+    std::unique_ptr<helix::CameraWidget> widget = std::make_unique<CameraWidget>("camera");
     lv_obj_t* page = nullptr;
     lv_obj_t* tile = nullptr;
 
@@ -604,7 +604,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "print_stats drops its cached root when the page tree is deleted raw",
                  "[print_stats][teardown][uaf]") {
-    auto widget = std::make_unique<PrintStatsWidget>();
+    auto widget = std::make_unique<PrintStatsWidget>("print_stats");
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_print_stats");
     widget->attach(tile, test_screen());
@@ -627,7 +627,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "print_stats uninstalls its delete hook when destroyed before its tree",
                  "[print_stats][teardown][uaf]") {
-    auto widget = std::make_unique<PrintStatsWidget>();
+    auto widget = std::make_unique<PrintStatsWidget>("print_stats");
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_print_stats");
     widget->attach(tile, test_screen());
@@ -658,7 +658,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "shutdown drops its cached root and button when the page tree is deleted raw",
                  "[shutdown][teardown][uaf]") {
     // No API needed: nothing on the teardown path calls one.
-    auto widget = std::make_unique<ShutdownWidget>(nullptr);
+    auto widget = std::make_unique<ShutdownWidget>("shutdown", nullptr);
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_shutdown");
     widget->attach(tile, test_screen());
@@ -681,7 +681,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "shutdown uninstalls its delete hook when destroyed before its tree",
                  "[shutdown][teardown][uaf]") {
-    auto widget = std::make_unique<ShutdownWidget>(nullptr);
+    auto widget = std::make_unique<ShutdownWidget>("shutdown", nullptr);
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_shutdown");
     widget->attach(tile, test_screen());
@@ -732,7 +732,7 @@ struct NetworkWidgetTeardownFixture : HomeWidgetTeardownFixture {
 TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
                  "network drops its cached root when the page tree is deleted raw",
                  "[network_widget][teardown][uaf]") {
-    auto widget = std::make_unique<NetworkWidget>();
+    auto widget = std::make_unique<NetworkWidget>("network");
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_network");
     widget->attach(tile, test_screen());
@@ -759,7 +759,7 @@ TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
 TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
                  "network uninstalls its delete hook when destroyed before its tree",
                  "[network_widget][teardown][uaf]") {
-    auto widget = std::make_unique<NetworkWidget>();
+    auto widget = std::make_unique<NetworkWidget>("network");
     lv_obj_t* page = make_page();
     lv_obj_t* tile = make_tile(page, "panel_widget_network");
     widget->attach(tile, test_screen());
