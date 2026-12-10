@@ -38,29 +38,6 @@ MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 // HTTP File Transfer Operations
 // ============================================================================
 
-namespace {
-
-// libhv hands back a 200 whose connection closed before the body reached its
-// Content-Length as a complete response. Reports that as a lost connection, so a
-// caller retries it rather than judging bytes that never all arrived.
-bool body_arrived_whole(const std::shared_ptr<HttpResponse>& resp, std::string_view method,
-                        const MoonrakerFileTransferAPI::ErrorCallback& on_error) {
-    const std::string declared = resp->GetHeader("Content-Length");
-    if (declared.empty()) {
-        return true;
-    }
-    const auto expected = hv::from_string<size_t>(declared);
-    if (resp->body.size() >= expected) {
-        return true;
-    }
-    report_error(on_error, MoonrakerErrorType::CONNECTION_LOST, method,
-                 "Transfer ended after " + std::to_string(resp->body.size()) + " of " +
-                     std::to_string(expected) + " bytes");
-    return false;
-}
-
-} // namespace
-
 void MoonrakerFileTransferAPI::download_file(const std::string& root, const std::string& path,
                                              StringCallback on_success, ErrorCallback on_error) {
     on_success = helix::http_epoch::guard_reply(on_success, on_error, "download_file");
@@ -92,9 +69,6 @@ void MoonrakerFileTransferAPI::download_file(const std::string& root, const std:
         auto resp = requests::get(url.c_str());
 
         if (!handle_http_response(resp, "download_file", on_error)) {
-            return;
-        }
-        if (!body_arrived_whole(resp, "download_file", on_error)) {
             return;
         }
 
@@ -142,17 +116,18 @@ void submit_bounded_get(const std::string& url, const std::string& path, uint64_
         // this slow-lane worker for the full transfer.
         std::string body;
         uint64_t skip = 0;
-        bool first_chunk = true;
-        req->http_cb = [&req, &body, &skip, &first_chunk, offset,
-                        len](HttpMessage* msg, http_parser_state state, const char* data,
-                             size_t size) {
-            if (state != HP_BODY || data == nullptr || size == 0) {
-                return;
-            }
-            if (first_chunk) {
-                first_chunk = false;
+        req->http_cb = [&req, &body, &skip, offset, len](HttpMessage* msg, http_parser_state state,
+                                                         const char* data, size_t size) {
+            if (state == HP_HEADERS_COMPLETE) {
+                // libhv re-sends a request once when its connection drops, and the new
+                // response's body starts over from its first byte.
+                body.clear();
                 // The client parses responses, so the message is one.
                 skip = static_cast<HttpResponse*>(msg)->status_code == HTTP_STATUS_OK ? offset : 0;
+                return;
+            }
+            if (state != HP_BODY || data == nullptr || size == 0) {
+                return;
             }
             if (skip >= size) {
                 skip -= size;
@@ -389,9 +364,6 @@ void MoonrakerFileTransferAPI::download_thumbnail(const std::string& thumbnail_p
         auto resp = requests::get(url.c_str());
 
         if (!handle_http_response(resp, "download_thumbnail", on_error)) {
-            return;
-        }
-        if (!body_arrived_whole(resp, "download_thumbnail", on_error)) {
             return;
         }
 
