@@ -1270,10 +1270,14 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void fire_on_loaded();
 
+    /// Whether start_file_reads() loads the preview, or keeps the one the
+    /// viewer already holds for this file.
+    enum class PreviewRead { Load, Keep };
+
     /// Every read the shown file needs: its operations scan, fit record, tools
     /// scan, prep time and preview. on_activate() runs them, and show() does for
     /// a view already open.
-    void start_file_reads();
+    void start_file_reads(PreviewRead preview = PreviewRead::Load);
 
     /**
      * @brief Start the headless tools_used scan for the current file.
