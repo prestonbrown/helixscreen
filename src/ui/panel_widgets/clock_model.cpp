@@ -29,6 +29,9 @@ constexpr uint32_t kClockUpdateIntervalMs = 1000;
 Subject s_time_subject;
 char s_time_buffer[32];
 
+Subject s_time_short_subject;
+char s_time_short_buffer[32];
+
 Subject s_date_subject;
 char s_date_buffer[32];
 
@@ -62,6 +65,13 @@ void clock_model_init_subjects() {
         s_subjects.publish("clock_time_text", &s_time_subject);
         HELIX_SUBJECT_DEBUG_REGISTER(&s_time_subject, "clock_time_text", LV_SUBJECT_TYPE_STRING);
 
+        // Time without the AM/PM marker (e.g. "2:30" or "14:30"), for a tile too narrow for it
+        s_time_short_subject.init_string(s_time_short_buffer, nullptr, sizeof(s_time_short_buffer),
+                                         "--:--");
+        s_subjects.publish("clock_time_short_text", &s_time_short_subject);
+        HELIX_SUBJECT_DEBUG_REGISTER(&s_time_short_subject, "clock_time_short_text",
+                                     LV_SUBJECT_TYPE_STRING);
+
         // Date text (e.g. "Fri, Feb 28")
         s_date_subject.init_string(s_date_buffer, nullptr, sizeof(s_date_buffer), "");
         s_subjects.publish("clock_date_text", &s_date_subject);
@@ -89,6 +99,8 @@ void clock_model_refresh() {
     if (tm_info) {
         // Time in the user's preferred format (12h/24h)
         lv_subject_set_string(&s_time_subject, display_format::format_time(tm_info).c_str());
+        lv_subject_set_string(&s_time_short_subject,
+                              display_format::format_time_short(tm_info).c_str());
         lv_subject_set_string(&s_date_subject, locale::format_localized_date(tm_info).c_str());
     }
 

@@ -81,6 +81,6 @@ static const BindGroup kDoubleBindWidgets[] = {
 };
 // clang-format on
 
-// Groups in ui_xml/: 57 drivable, 71 that no test can drive (see the header
-// comment), 128 total. qc_double_binds fails a commit that leaves this file
+// Groups in ui_xml/: 57 drivable, 73 that no test can drive (see the header
+// comment), 130 total. qc_double_binds fails a commit that leaves this file
 // behind ui_xml/.

@@ -62,7 +62,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(view.heap_bytes() == 0);
     CHECK(view.timer() == nullptr);
     CHECK(subject_int(w.face_subject_name()) == 0);
-    CHECK_FALSE(lv_obj_is_hidden(h.child("clock_time")));
+    // A box this narrow shows the time without its AM/PM marker, as text all the same.
+    CHECK((!lv_obj_is_hidden(h.child("clock_time")) ||
+           !lv_obj_is_hidden(h.child("clock_time_short"))));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

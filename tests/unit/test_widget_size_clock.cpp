@@ -26,6 +26,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "display_settings_manager.h"
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/clock_widget.h"
 
@@ -62,8 +63,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clock mode follows pixels on both axes, not
     // Contradicting span: 4x4 (old predicate: colspan>=3 && rowspan>=2 -> mode 3).
     h.resize(4, 4, 40, h_tall() - 1);
     CHECK(clock_size_mode(h.widget()) == 0);
-    CHECK(lv_obj_get_style_text_font(time_label, LV_PART_MAIN) ==
-          theme_manager_get_font("font_body"));
     CHECK(lv_obj_get_style_text_font(date_label, LV_PART_MAIN) ==
           theme_manager_get_font("font_body"));
     CHECK(lv_obj_is_hidden(uptime_label));
@@ -163,4 +162,45 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Where the date and uptime fit on one line, beside still wins over stacking.
     h.resize(2, 1, w_wide(), h_tall() - 1);
     CHECK(clock_size_mode(h.widget()) == 4);
+}
+
+namespace {
+/// The time label the tile shows: the full time or the one without its AM/PM marker.
+lv_obj_t* shown_time(PanelWidgetHarness<ClockWidget>& h) {
+    lv_obj_t* full = h.child("clock_time");
+    lv_obj_t* short_time = h.child("clock_time_short");
+    REQUIRE(full != nullptr);
+    REQUIRE(short_time != nullptr);
+    REQUIRE(lv_obj_is_hidden(full) != lv_obj_is_hidden(short_time));
+    return lv_obj_is_hidden(full) ? short_time : full;
+}
+
+int lines_drawn(lv_obj_t* label) {
+    lv_obj_update_layout(label);
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    return lv_obj_get_content_height(label) / lv_font_get_line_height(font);
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a compact clock keeps the time on one line, dropping AM/PM only when it must",
+                 "[widget_size][clock]") {
+    auto& display = DisplaySettingsManager::instance();
+    const TimeFormat saved_format = display.get_time_format();
+    display.set_time_format(TimeFormat::HOUR_12);
+    PanelWidgetHarness<ClockWidget> h(test_screen(), "clock");
+
+    // One grid track at 800x480: "12:58 PM" fits no compact font across it.
+    h.resize(1, 1, 54, 54);
+    REQUIRE(clock_size_mode(h.widget()) == 0);
+    CHECK(shown_time(h) == h.child("clock_time_short"));
+    CHECK(lines_drawn(shown_time(h)) == 1);
+
+    // A short box wide enough for the full time keeps its AM/PM marker.
+    h.resize(2, 1, 140, 30);
+    REQUIRE(clock_size_mode(h.widget()) == 0);
+    CHECK(shown_time(h) == h.child("clock_time"));
+    CHECK(lines_drawn(shown_time(h)) == 1);
+
+    display.set_time_format(saved_format);
 }

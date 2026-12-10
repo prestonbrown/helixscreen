@@ -186,6 +186,16 @@ std::string format_time(const struct tm* tm_info);
  */
 std::string format_time_with_seconds(const struct tm* tm_info);
 
+/**
+ * @brief format_time() without the AM/PM marker, for a box too narrow for it
+ *
+ * Examples: "2:30" (12H) or "14:30" (24H, the same as format_time())
+ *
+ * @param tm_info Pointer to tm struct with time to format
+ * @return Formatted time string, or helix::format::UNAVAILABLE if tm_info is null
+ */
+std::string format_time_short(const struct tm* tm_info);
+
 // get_time_format_string() is intentionally NOT public. Use format_time()
 // which handles POSIX-safe formatting and leading-zero stripping.
 

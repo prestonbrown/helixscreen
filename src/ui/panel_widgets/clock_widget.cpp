@@ -43,12 +43,16 @@ using namespace helix;
 
 ClockWidget::ClockWidget(const std::string& instance_id)
     : PanelWidget(instance_id), size_subject_name_(instance_id + "_clock_size"),
-      face_subject_name_(instance_id + "_clock_face") {
+      face_subject_name_(instance_id + "_clock_face"),
+      short_subject_name_(instance_id + "_clock_short") {
     // Size mode: 0 compact (time only), 1 normal (time and date), 2 expanded, 3 large, 4 wide row.
     UI_MANAGED_SUBJECT_INT(size_subject_, 1, size_subject_name_.c_str(), subjects_);
     // 1 while a painted face shows instead of the text.
     UI_MANAGED_SUBJECT_INT(face_subject_, 0, face_subject_name_.c_str(), subjects_);
-    attr_storage_ = {"size_subject", size_subject_name_, "face_subject", face_subject_name_};
+    // 1 while the box is too narrow for the AM/PM marker at the smallest time font.
+    UI_MANAGED_SUBJECT_INT(short_subject_, 0, short_subject_name_.c_str(), subjects_);
+    attr_storage_ = {"size_subject",     size_subject_name_, "face_subject",
+                     face_subject_name_, "short_subject",    short_subject_name_};
     for (const auto& a : attr_storage_) {
         attrs_.push_back(a.c_str());
     }
@@ -126,14 +130,15 @@ namespace {
 
 /// The widest the time ever renders in @p font, over every hour, so whether the
 /// date fits does not change as the clock ticks.
-int widest_time_px(const lv_font_t* font) {
+int widest_time_px(const lv_font_t* font,
+                   std::string (*format)(const struct tm*) = helix::display_format::format_time) {
     struct tm t {};
     t.tm_min = 58;
     int widest = 0;
     for (int hour = 0; hour < 24; ++hour) {
         t.tm_hour = hour;
-        widest = std::max(widest, static_cast<int>(helix::ui::text_width(
-                                      helix::display_format::format_time(&t).c_str(), font)));
+        widest =
+            std::max(widest, static_cast<int>(helix::ui::text_width(format(&t).c_str(), font)));
     }
     return widest;
 }
@@ -242,21 +247,48 @@ void ClockWidget::on_size_changed(int colspan, int rowspan, int width_px, int he
 
     const lv_font_t* time_font = nullptr;
     const lv_font_t* date_font = nullptr;
+    bool short_time = false;
 
     if (mode == 3) {
         time_font = theme_manager_get_font("font_xl");
         date_font = theme_manager_get_font("font_heading");
     } else if (mode == 0) {
-        time_font = theme_manager_get_font("font_body");
+        // The largest font the time fits on one line in, with its AM/PM marker
+        // when any font holds it, else without; the smallest when nothing fits.
+        const int time_w =
+            width_px - static_cast<int>(lv_obj_get_style_pad_left(widget_obj_, LV_PART_MAIN) +
+                                        lv_obj_get_style_pad_right(widget_obj_, LV_PART_MAIN));
+        constexpr const char* kCompactTimeFonts[] = {"font_body", "font_small", "font_xs"};
+        short_time = true;
+        for (const bool with_period : {true, false}) {
+            for (const char* token : kCompactTimeFonts) {
+                const lv_font_t* f = theme_manager_get_font(token);
+                const int need = with_period
+                                     ? widest_time_px(f)
+                                     : widest_time_px(f, helix::display_format::format_time_short);
+                if (f && need <= time_w) {
+                    time_font = f;
+                    short_time = !with_period;
+                    break;
+                }
+            }
+            if (time_font)
+                break;
+        }
+        if (!time_font)
+            time_font = theme_manager_get_font(kCompactTimeFonts[2]);
         date_font = theme_manager_get_font("font_body");
     } else {
         time_font = theme_manager_get_font("font_heading");
         date_font = theme_manager_get_font("font_body");
     }
 
-    auto* time_label = lv_obj_find_by_name(widget_obj_, "clock_time");
-    if (time_label && time_font) {
-        lv_obj_set_style_text_font(time_label, time_font, 0);
+    lv_subject_set_int(&short_subject_, short_time ? 1 : 0);
+    for (const char* name : {"clock_time", "clock_time_short"}) {
+        auto* time_label = lv_obj_find_by_name(widget_obj_, name);
+        if (time_label && time_font) {
+            lv_obj_set_style_text_font(time_label, time_font, 0);
+        }
     }
 
     auto* date_label = lv_obj_find_by_name(widget_obj_, "clock_date");

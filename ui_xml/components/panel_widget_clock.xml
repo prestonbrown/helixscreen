@@ -12,6 +12,8 @@
     <!-- 1 while a painted clock face shows instead of the text; the widget
          adds the face's canvas to this view. -->
     <prop name="face_subject" type="string" default=""/>
+    <!-- 1 shows the time without its AM/PM marker, in a box too narrow for it. -->
+    <prop name="short_subject" type="string" default=""/>
   </api>
   <view extends="lv_obj"
         width="100%" height="100%" style_pad_all="#space_sm" style_pad_gap="0" style_bg_opa="0%" scrollable="false"
@@ -19,6 +21,11 @@
     <!-- Time (shown unless a face does) -->
     <text_heading name="clock_time" width="100%" bind_text="clock_time_text" style_text_align="center">
       <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
+      <bind_flag_if_eq subject="$short_subject" flag="hidden" ref_value="1"/>
+    </text_heading>
+    <text_heading name="clock_time_short" width="100%" bind_text="clock_time_short_text" style_text_align="center">
+      <bind_flag_if_eq subject="$face_subject" flag="hidden" ref_value="1"/>
+      <bind_flag_if_eq subject="$short_subject" flag="hidden" ref_value="0"/>
     </text_heading>
     <!-- Date and uptime: stacked down, or side by side in size mode 4 (a short box wide enough
          for both on one line). -->

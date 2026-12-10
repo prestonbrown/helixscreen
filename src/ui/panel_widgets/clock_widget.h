@@ -61,6 +61,9 @@ class ClockWidget : public PanelWidget {
     const std::string& size_subject_name() const {
         return size_subject_name_;
     }
+    const std::string& short_subject_name() const {
+        return short_subject_name_;
+    }
     const std::string& face_subject_name() const {
         return face_subject_name_;
     }
@@ -91,8 +94,10 @@ class ClockWidget : public PanelWidget {
     SubjectManager subjects_;
     helix::Subject size_subject_{};
     helix::Subject face_subject_{};
+    helix::Subject short_subject_{};
     std::string size_subject_name_;
     std::string face_subject_name_;
+    std::string short_subject_name_;
     std::vector<std::string> attr_storage_;
     std::vector<const char*> attrs_;
 
