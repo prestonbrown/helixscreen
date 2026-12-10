@@ -31,7 +31,7 @@
 namespace helix {
 namespace gcode {
 
-namespace pause_scan_detail {
+namespace pause_scan::detail {
 
 inline char ascii_lower(char c) {
     return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
@@ -82,7 +82,7 @@ inline std::string_view next_word(std::string_view line, size_t& pos) {
     return line.substr(start, pos - start);
 }
 
-} // namespace pause_scan_detail
+} // namespace pause_scan::detail
 
 /// Why the printer will stop at this point in the file.
 enum class PauseKind : uint8_t {
@@ -166,7 +166,7 @@ inline const LayerMark* find_layer_mark(const PauseScanResult& scan, int32_t lay
 /// Case-insensitive; the command must be the first word of the code part (a
 /// mention inside a comment or an M117 message is not a scheduled pause).
 inline std::optional<PauseKind> classify_pause_command(std::string_view line) {
-    using pause_scan_detail::first_word_is;
+    using pause_scan::detail::first_word_is;
     if (first_word_is(line, "m600")) {
         return PauseKind::FilamentChange;
     }
@@ -182,9 +182,9 @@ inline std::optional<PauseKind> classify_pause_command(std::string_view line) {
 /// N from a `SET_PRINT_STATS_INFO ... CURRENT_LAYER=N` line, or nullopt when
 /// the line is not one or carries no CURRENT_LAYER. Case-insensitive.
 inline std::optional<int32_t> reported_current_layer(std::string_view line) {
-    using pause_scan_detail::ascii_lower;
-    using pause_scan_detail::first_word_is;
-    using pause_scan_detail::next_word;
+    using pause_scan::detail::ascii_lower;
+    using pause_scan::detail::first_word_is;
+    using pause_scan::detail::next_word;
     if (!first_word_is(line, "set_print_stats_info")) {
         return std::nullopt;
     }
@@ -221,8 +221,8 @@ inline std::optional<int32_t> reported_current_layer(std::string_view line) {
 /// M73 carrying a P parameter. R (minutes left) and Bambu's Q (fine bar) are
 /// ignored — P is the only word that feeds display_status.progress.
 inline std::optional<float> m73_progress_percent(std::string_view line) {
-    using pause_scan_detail::first_word_is;
-    using pause_scan_detail::next_word;
+    using pause_scan::detail::first_word_is;
+    using pause_scan::detail::next_word;
     if (!first_word_is(line, "m73")) {
         return std::nullopt;
     }

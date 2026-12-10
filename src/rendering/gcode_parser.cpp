@@ -2090,19 +2090,19 @@ namespace {
 /// A tool selected by a macro: SELECT_TOOL, ACTIVATE_EXTRUDER, MMU_CHANGE_TOOL,
 /// or KTC_T<n>.
 bool is_tool_select_macro(std::string_view line) {
-    using pause_scan_detail::first_word_is;
+    using pause_scan::detail::first_word_is;
     if (first_word_is(line, "select_tool") || first_word_is(line, "activate_extruder") ||
         first_word_is(line, "mmu_change_tool")) {
         return true;
     }
     size_t pos = 0;
-    const std::string_view word = pause_scan_detail::next_word(line, pos);
+    const std::string_view word = pause_scan::detail::next_word(line, pos);
     constexpr std::string_view kKtc = "ktc_t";
     if (word.size() <= kKtc.size()) {
         return false;
     }
     for (size_t k = 0; k < kKtc.size(); ++k) {
-        if (pause_scan_detail::ascii_lower(word[k]) != kKtc[k]) {
+        if (pause_scan::detail::ascii_lower(word[k]) != kKtc[k]) {
             return false;
         }
     }
@@ -2132,7 +2132,7 @@ int manual_change_tool(std::string_view line) {
         return -1;
     }
     for (size_t k = 0; k < kTag.size(); ++k) {
-        if (pause_scan_detail::ascii_lower(line[i + k]) != kTag[k]) {
+        if (pause_scan::detail::ascii_lower(line[i + k]) != kTag[k]) {
             return -1;
         }
     }
