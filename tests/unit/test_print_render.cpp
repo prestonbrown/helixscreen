@@ -12,6 +12,7 @@
  */
 
 #include "ui_gcode_viewer.h"
+#include "ui_print_render_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
@@ -28,6 +29,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
+#include "theme_manager.h"
 
 #include <algorithm>
 #include <chrono>
@@ -326,7 +328,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the shared render lets go of a cleared or d
     render.refresh();
     REQUIRE(render_ready() == 1);
     const auto draw = [&render](lv_layer_t* layer, const lv_area_t& a) {
-        return render.draw(layer, a, a);
+        return render.draw(layer, a);
     };
     REQUIRE(draw_on_canvas(32, 32, draw).drew);
 
@@ -548,11 +550,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status tile paints the live frame ove
     render.refresh();
     REQUIRE(render_ready() == 1);
     process_lvgl(30);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 
     lv_obj_t* view = lv_obj_find_by_name(comp, "ps_active_render_top_view");
     REQUIRE(view != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(lv_obj_get_parent(view)));
     lv_obj_update_layout(comp);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(lv_obj_get_width(view) > 0);
     REQUIRE(lv_obj_get_height(view) > 0);
 
@@ -562,6 +566,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status tile paints the live frame ove
     render.set_source(nullptr);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "print_render_ready"), 1);
     process_lvgl(10);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     lv_draw_buf_t* backdrop = lv_snapshot_take(view, LV_COLOR_FORMAT_ARGB8888);
     REQUIRE(backdrop != nullptr);
     REQUIRE(backdrop->header.w == with_frame->header.w);
@@ -589,4 +594,99 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print_status tile paints the live frame ove
     lv_obj_delete(viewer);
     widget.detach();
     lv_obj_delete(comp);
+}
+
+// ---- The view's backdrop: its own, built outside the draw ----
+
+namespace {
+
+/// Two views of different sizes, with a live render to show.
+struct TwoViews {
+    lv_obj_t* small = nullptr;
+    lv_obj_t* large = nullptr;
+    lv_obj_t* viewer = nullptr;
+    lv_subject_t* ready = nullptr;
+
+    explicit TwoViews(lv_obj_t* parent) {
+        ready = lv_xml_get_subject(nullptr, "print_render_ready");
+        REQUIRE(ready != nullptr);
+        helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        viewer = make_2d_viewer(parent);
+        helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+        ActivePrintRender::instance().set_source(viewer);
+        REQUIRE(pump_viewer(viewer));
+        small = static_cast<lv_obj_t*>(lv_xml_create(parent, "print_render_view", nullptr));
+        large = static_cast<lv_obj_t*>(lv_xml_create(parent, "print_render_view", nullptr));
+        REQUIRE(small != nullptr);
+        REQUIRE(large != nullptr);
+        lv_obj_set_size(small, 100, 60);
+        lv_obj_set_size(large, 200, 120);
+        lv_obj_set_pos(large, 0, 80);
+        lv_obj_update_layout(parent);
+        ActivePrintRender::instance().refresh();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(lv_subject_get_int(ready) == 1);
+    }
+    ~TwoViews() {
+        ActivePrintRender::instance().set_source(nullptr);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_obj_delete(small);
+        lv_obj_delete(large);
+        helix::ui::gcode_viewer_clear(viewer);
+        lv_obj_delete(viewer);
+    }
+};
+
+bool has_size(const lv_draw_buf_t* buf, uint32_t w, uint32_t h) {
+    return buf && buf->header.w == w && buf->header.h == h;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "each print_render_view draws its own backdrop at its own size",
+                 "[print_render]") {
+    TwoViews views(test_screen());
+    using helix::ui::print_render_view_backdrop;
+    const lv_draw_buf_t* small_buf = print_render_view_backdrop(views.small);
+    const lv_draw_buf_t* large_buf = print_render_view_backdrop(views.large);
+    CHECK(has_size(small_buf, 100, 60));
+    CHECK(has_size(large_buf, 200, 120));
+    const uint32_t builds = helix::ui::print_render_view_backdrop_builds();
+
+    // Drawing them in turn, frame after frame, builds nothing new.
+    for (int i = 0; i < 4; ++i) {
+        for (lv_obj_t* view : {views.small, views.large}) {
+            lv_draw_buf_t* snap = lv_snapshot_take(view, LV_COLOR_FORMAT_ARGB8888);
+            REQUIRE(snap != nullptr);
+            lv_draw_buf_destroy(snap);
+        }
+    }
+    CHECK(helix::ui::print_render_view_backdrop_builds() == builds);
+    CHECK(print_render_view_backdrop(views.small) == small_buf);
+    CHECK(print_render_view_backdrop(views.large) == large_buf);
+    CHECK(has_size(print_render_view_backdrop(views.small), 100, 60));
+    CHECK(has_size(print_render_view_backdrop(views.large), 200, 120));
+
+    // No render, no backdrop.
+    ActivePrintRender::instance().set_source(nullptr);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(lv_subject_get_int(views.ready) == 0);
+    CHECK(print_render_view_backdrop(views.small) == nullptr);
+    CHECK(print_render_view_backdrop(views.large) == nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a theme change rebuilds each view's backdrop before any draw",
+                 "[print_render]") {
+    TwoViews views(test_screen());
+    const uint32_t builds = helix::ui::print_render_view_backdrop_builds();
+
+    theme_manager_toggle_dark_mode();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(helix::ui::print_render_view_backdrop_builds() == builds + 2);
+    CHECK(has_size(helix::ui::print_render_view_backdrop(views.small), 100, 60));
+    CHECK(has_size(helix::ui::print_render_view_backdrop(views.large), 200, 120));
+
+    theme_manager_toggle_dark_mode();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
