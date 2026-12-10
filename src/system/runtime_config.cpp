@@ -104,15 +104,18 @@ bool RuntimeConfig::hot_reload_enabled() {
 }
 
 bool RuntimeConfig::should_show_runout_modal() const {
-    // If explicitly forced via env var, always show
+    return runout_modal_gate() == RunoutModalGate::Show;
+}
+
+RuntimeConfig::RunoutModalGate RuntimeConfig::runout_modal_gate() const {
     if (std::getenv("HELIX_FORCE_RUNOUT_MODAL") != nullptr) {
-        return true;
+        return RunoutModalGate::Show;
     }
 
     // Suppress during wizard setup
     if (is_wizard_active()) {
         spdlog::debug("[RuntimeConfig] Suppressing runout modal - wizard active");
-        return false;
+        return RunoutModalGate::Suppress;
     }
 
     // Check AMS state
@@ -126,7 +129,7 @@ bool RuntimeConfig::should_show_runout_modal() const {
         if (auto* backend = ams.get_backend(0);
             backend && backend->supports_per_tool_spool_assignment()) {
             spdlog::debug("[RuntimeConfig] Tool-changer AMS - runout modal allowed");
-            return true;
+            return RunoutModalGate::Show;
         }
 
         // Hub-topology AMS (Happy Hare, AFC, ACE, AD5X IFS, CFS, QIDI Box):
@@ -145,15 +148,17 @@ bool RuntimeConfig::should_show_runout_modal() const {
                 spdlog::debug("[RuntimeConfig] Suppressing runout modal - {} raises its own "
                               "runout fault",
                               helix::ams_type_to_string(type));
-                return false;
+                return backend->raises_runout_fault_during_job()
+                           ? RunoutModalGate::AwaitBackendFault
+                           : RunoutModalGate::Suppress;
             }
             spdlog::debug("[RuntimeConfig] {} has no runout fault of its own - showing modal",
                           helix::ams_type_to_string(type));
-            return true;
+            return RunoutModalGate::Show;
         }
         spdlog::debug("[RuntimeConfig] AMS bypass active - runout modal allowed");
     }
 
     // No AMS or AMS with bypass active - show modal
-    return true;
+    return RunoutModalGate::Show;
 }

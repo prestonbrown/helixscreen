@@ -23,6 +23,7 @@
 #include "moonraker_types.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
+#include "runout_surface_ownership.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"
 #include "toolhead_homing.h"
@@ -198,6 +199,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
     shown_fault_ = e;
+    helix::runout_ownership::note_fault_dialog_shown();
 
     // modal_title_for falls back to "Printer Error" for an untitled event. Replacing
     // visible content hides the old dialog first, as a programmatic close, which

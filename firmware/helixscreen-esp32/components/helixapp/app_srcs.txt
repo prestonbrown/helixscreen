@@ -121,6 +121,7 @@ src/ui/ui_plugin_items_menu.cpp
 src/print/active_print_media_manager.cpp
 src/print/crc32.cpp
 src/print/filament_sensor_manager.cpp
+src/print/runout_surface_ownership.cpp
 src/print/firmware_3mf_extract.cpp
 src/print/gcode_preview_cache.cpp
 src/print/preprint_predictor.cpp

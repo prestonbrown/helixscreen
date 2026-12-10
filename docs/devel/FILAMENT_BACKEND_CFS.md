@@ -387,6 +387,23 @@ a job ends (any move out of Preparing, Printing or Paused) after the box reporte
 (`AmsBackendCfs::on_print_lifecycle_changed`). A job with no fault sends nothing, and the Fork
 dialect has no clear to send.
 
+**A runout with no box fault still gets guidance.** The CFS declares
+`raises_runout_fault_during_job`, so HelixScreen's runout guidance waits for the box's own
+fault on a paused print. The box speaks only from `BOX_CHECK_MATERIAL_REFILL`, which runs
+after Klipper's `PAUSE`; a `PAUSE` macro that errors (a K2's stock `PAUSE_EXTERNAL` reading
+`printer.fan` on a machine with no `[fan]`) ends the script before it, and the box says
+nothing. When no fault dialog appears within `kBackendFaultGraceMs` of the pause, and the
+box has no auto-refill backup for the loaded lane, the guidance shows
+(`include/runout_surface_ownership.h`).
+
+The 30 s grace is the K2's time from the pause sample to the box's give-up line, read from
+the stock `printer.cfg` and `gcode_macro.cfg`: Klipper waits `pause_delay` (0.5 s, unset so
+default), then `PAUSE_EXTERNAL` waits out the queued print moves (`M400`, up to 2 s of
+lookahead), retracts 3 mm (0.7 s), lifts Z to 50 mm at 10 mm/s (up to 5 s) and runs
+`BOX_GO_TO_EXTRUDE_POS`, `BOX_NOZZLE_CLEAN` and `BOX_MOVE_TO_SAFE_POS`; the runout gcode
+then purges 30 mm at F600 (3 s). That is 11.2 s before the park and wipe, which have not
+been timed on hardware, so the grace leaves them more than half of it.
+
 ### Bypass / external spool
 
 Supported, with a different mechanism per dialect. `supports_bypass` starts `false`

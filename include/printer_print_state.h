@@ -1169,6 +1169,20 @@ class PrinterPrintState {
     PrintJobState get_print_job_state() const;
 
     /**
+     * @brief When the current pause began, as the LVGL tick its status frame arrived.
+     *
+     * print_stats is never held back for coalescing, so a live frame arrives within
+     * one Moonraker hop of the sample it carries. nullopt while not paused, and for
+     * a pause first seen in a replayed snapshot, whose age is unknown. Main thread only.
+     */
+    [[nodiscard]] std::optional<uint32_t> pause_sample_tick() const {
+        return pause_sample_tick_;
+    }
+    void set_pause_sample_tick(std::optional<uint32_t> tick) {
+        pause_sample_tick_ = tick;
+    }
+
+    /**
      * @brief Get the derived print lifecycle
      *
      * The typed counterpart to get_print_job_state(), and the ONLY way call
@@ -1231,6 +1245,7 @@ class PrinterPrintState {
     };
     std::optional<StartRecord> pending_start_;   ///< sent, not yet confirmed. Main thread only
     std::optional<StartRecord> confirmed_start_; ///< the printer's last job, ours. Main thread only
+    std::optional<uint32_t> pause_sample_tick_;  ///< pause_sample_tick(). Main thread only
     friend class PrinterPrintStateTestAccess;
 
     /**
