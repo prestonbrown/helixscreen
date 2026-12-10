@@ -5,7 +5,7 @@
 
 #include "ui_filename_utils.h"
 #include "ui_modal.h"
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 #include "ui_temperature_utils.h"
 #include "ui_update_queue.h"
 
@@ -1938,8 +1938,7 @@ nlohmann::json TelemetryManager::build_memory_snapshot_event(const std::string& 
 void TelemetryManager::add_ui_activity(json& event) const {
     namespace tc = helix::telemetry_context;
     // Ids are XML component names, never user text.
-    const auto overlays = NavigationManager::instance().overlay_stack_names();
-    event["top_overlay"] = overlays.empty() ? std::string() : overlays.back();
+    event["top_overlay"] = helix::nav::top_overlay_name();
     event["top_modal"] = ModalStack::instance().top_component_name();
 
     int timers = 0;

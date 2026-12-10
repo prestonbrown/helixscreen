@@ -2345,4 +2345,9 @@ bool main_panel_covered() {
     return NavigationManager::instance().main_panel_deactivated_for_overlay();
 }
 
+std::string top_overlay_name() {
+    const auto names = NavigationManager::instance().overlay_stack_names();
+    return names.empty() ? std::string() : names.back();
+}
+
 } // namespace helix::nav

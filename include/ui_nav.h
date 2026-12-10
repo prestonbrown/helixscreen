@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 
 struct _lv_obj_t;
 typedef struct _lv_obj_t lv_obj_t;
@@ -115,5 +116,8 @@ std::shared_ptr<bool> subjects_lifetime();
 
 /// True while an overlay covers the main panel: the push deactivated it.
 bool main_panel_covered();
+
+/// The top overlay's XML component name, or "" when no overlay is open.
+std::string top_overlay_name();
 
 } // namespace helix::nav
