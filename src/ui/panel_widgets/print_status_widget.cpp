@@ -163,11 +163,12 @@ PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
     show_thumb_subject_ = bag.add_int("tile_show_thumb", 0);
     show_detail_subject_ = bag.add_int("tile_show_detail", 0);
     show_controls_subject_ = bag.add_int("tile_show_controls", 0);
-    labelled_subject_ = bag.add_int("tile_labelled", 1);
+    labelled_subject_ = bag.add_int("tile_labels", 1);
     show_up_next_subject_ = bag.add_int("tile_show_up_next", 0);
     show_temps_subject_ = bag.add_int("tile_show_temps", 0);
-    // Always 0: the control buttons' row direction and fill cap.
-    bag.add_int("tile_off", 0);
+    // The control buttons sit in one row, capped at a button's height.
+    bag.add_int("tile_column", 0);
+    bag.add_int("tile_fill", 0);
 }
 
 PrintStatusWidget::~PrintStatusWidget() {
