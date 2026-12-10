@@ -50,33 +50,29 @@ PrintStatusWidgetLayoutInput idle(int w, int h) {
     return in;
 }
 
-PrintStatusWidgetLayoutVerdict decide(const PrintStatusWidgetLayoutInput& in) {
-    return decide_print_status_widget_layout(in);
-}
-
 } // namespace
 
 TEST_CASE("print status tile: printing, the rows arrive in priority order",
           "[print_status_widget][layout]") {
     // Glance: the progress line alone, nothing under it.
-    auto v = decide(printing(100, 200));
+    auto v = decide_print_status_widget_layout(printing(100, 200));
     CHECK(v.rung == SizeRung::Glance);
     CHECK_FALSE(v.show_detail);
     CHECK_FALSE(v.show_controls);
     CHECK_FALSE(v.show_up_next);
 
     // A Cell with room for the detail line only.
-    v = decide(printing(200, 90));
+    v = decide_print_status_widget_layout(printing(200, 90));
     CHECK(v.rung == SizeRung::Cell);
     CHECK(v.show_detail);
     CHECK_FALSE(v.show_controls);
     CHECK_FALSE(v.show_up_next);
 
     // Then the controls, then the up-next row.
-    v = decide(printing(200, 135));
+    v = decide_print_status_widget_layout(printing(200, 135));
     CHECK(v.show_controls);
     CHECK_FALSE(v.show_up_next);
-    v = decide(printing(200, 155));
+    v = decide_print_status_widget_layout(printing(200, 155));
     CHECK(v.show_controls);
     CHECK(v.show_up_next);
 }
@@ -85,14 +81,14 @@ TEST_CASE("print status tile: a lower row never shows while a higher one is miss
           "[print_status_widget][layout]") {
     // Room for the short up-next row but not for the controls above it.
     auto in = printing(200, 110);
-    const auto v = decide(in);
+    const auto v = decide_print_status_widget_layout(in);
     CHECK(v.show_detail);
     CHECK_FALSE(v.show_controls);
     CHECK_FALSE(v.show_up_next);
 
     // The same for the controls behind a detail line that is too wide to draw.
     in = printing(140, 300);
-    const auto narrow = decide(in);
+    const auto narrow = decide_print_status_widget_layout(in);
     CHECK(narrow.rung == SizeRung::Cell);
     CHECK_FALSE(narrow.show_detail);
     CHECK_FALSE(narrow.show_controls);
@@ -100,38 +96,38 @@ TEST_CASE("print status tile: a lower row never shows while a higher one is miss
 
 TEST_CASE("print status tile: the buttons lose their captions where both do not fit",
           "[print_status_widget][layout]") {
-    CHECK_FALSE(decide(printing(219, 300)).controls_labelled);
-    CHECK(decide(printing(219, 300)).show_controls);
-    CHECK(decide(printing(220, 300)).controls_labelled);
+    CHECK_FALSE(decide_print_status_widget_layout(printing(219, 300)).controls_labelled);
+    CHECK(decide_print_status_widget_layout(printing(219, 300)).show_controls);
+    CHECK(decide_print_status_widget_layout(printing(220, 300)).controls_labelled);
     // Idle, the buttons are always shown and follow the same rule.
-    CHECK(decide(idle(100, 45)).show_controls);
-    CHECK_FALSE(decide(idle(100, 45)).controls_labelled);
-    CHECK(decide(idle(220, 45)).controls_labelled);
+    CHECK(decide_print_status_widget_layout(idle(100, 45)).show_controls);
+    CHECK_FALSE(decide_print_status_widget_layout(idle(100, 45)).controls_labelled);
+    CHECK(decide_print_status_widget_layout(idle(220, 45)).controls_labelled);
 }
 
 TEST_CASE("print status tile: temperatures need the big tile, printing, and the room",
           "[print_status_widget][layout]") {
     auto in = printing(400, 300);
     in.big_tile = false;
-    CHECK_FALSE(decide(in).show_temps);
+    CHECK_FALSE(decide_print_status_widget_layout(in).show_temps);
 
     in.big_tile = true;
-    CHECK(decide(in).show_temps);
+    CHECK(decide_print_status_widget_layout(in).show_temps);
 
     // One pixel short of the row.
     in.content_h = 70 + 20 + 45 + 20 + 24;
-    CHECK_FALSE(decide(in).show_temps);
+    CHECK_FALSE(decide_print_status_widget_layout(in).show_temps);
     in.content_h += 1;
-    CHECK(decide(in).show_temps);
+    CHECK(decide_print_status_widget_layout(in).show_temps);
 
     // Narrower than the row.
     in.content_w = 299;
-    CHECK_FALSE(decide(in).show_temps);
+    CHECK_FALSE(decide_print_status_widget_layout(in).show_temps);
 
     // Idle never shows them.
     auto idle_in = idle(400, 300);
     idle_in.big_tile = true;
-    CHECK_FALSE(decide(idle_in).show_temps);
+    CHECK_FALSE(decide_print_status_widget_layout(idle_in).show_temps);
 }
 
 TEST_CASE("print status tile: without a queued job the temperatures still get their turn",
@@ -139,21 +135,21 @@ TEST_CASE("print status tile: without a queued job the temperatures still get th
     auto in = printing(400, 70 + 20 + 45 + 25);
     in.big_tile = true;
     in.has_up_next = false;
-    const auto v = decide(in);
+    const auto v = decide_print_status_widget_layout(in);
     CHECK_FALSE(v.show_up_next);
     CHECK(v.show_temps);
 }
 
 TEST_CASE("print status tile: the picture", "[print_status_widget][layout]") {
     // Wide draws it beside the column.
-    CHECK(decide(printing(260, 70)).show_thumb);
+    CHECK(decide_print_status_widget_layout(printing(260, 70)).show_thumb);
     // A Cell draws it above only with thumb_min_h left over after the rows.
     auto in = printing(200, 155 + 39);
-    CHECK_FALSE(decide(in).show_thumb);
+    CHECK_FALSE(decide_print_status_widget_layout(in).show_thumb);
     in.content_h += 1;
-    CHECK(decide(in).show_thumb);
+    CHECK(decide_print_status_widget_layout(in).show_thumb);
     // Glance never.
-    CHECK_FALSE(decide(printing(100, 400)).show_thumb);
+    CHECK_FALSE(decide_print_status_widget_layout(printing(100, 400)).show_thumb);
 }
 
 TEST_CASE("print status tile: a Wide tile fits the detail line to its text column",
@@ -161,28 +157,28 @@ TEST_CASE("print status tile: a Wide tile fits the detail line to its text colum
     // 300 wide holds the 150-wide line, but a Wide tile's column is 180 of it.
     auto in = printing(300, 200);
     in.needs.wide = rung_box(260, 70);
-    REQUIRE(decide(in).rung == SizeRung::Wide);
-    CHECK(decide(in).show_detail);
+    REQUIRE(decide_print_status_widget_layout(in).rung == SizeRung::Wide);
+    CHECK(decide_print_status_widget_layout(in).show_detail);
     in.wide_column_w = 149;
-    CHECK_FALSE(decide(in).show_detail);
+    CHECK_FALSE(decide_print_status_widget_layout(in).show_detail);
     // A Cell's column is the whole width.
     in.needs.wide = rung_box(400, 70);
-    REQUIRE(decide(in).rung == SizeRung::Cell);
-    CHECK(decide(in).show_detail);
+    REQUIRE(decide_print_status_widget_layout(in).rung == SizeRung::Cell);
+    CHECK(decide_print_status_widget_layout(in).show_detail);
 }
 
 TEST_CASE("print status tile: idle shows the detail line where it fits",
           "[print_status_widget][layout]") {
-    CHECK_FALSE(decide(idle(200, 70)).show_detail);
-    CHECK(decide(idle(200, 90)).show_detail);
-    CHECK(decide(idle(200, 110)).show_up_next);
+    CHECK_FALSE(decide_print_status_widget_layout(idle(200, 70)).show_detail);
+    CHECK(decide_print_status_widget_layout(idle(200, 90)).show_detail);
+    CHECK(decide_print_status_widget_layout(idle(200, 110)).show_up_next);
 }
 
 TEST_CASE("print status tile: a box that holds no rung does not fit",
           "[print_status_widget][layout]") {
-    CHECK_FALSE(decide(printing(89, 200)).fits);
-    CHECK(decide(printing(90, 20)).fits);
-    CHECK_FALSE(decide(idle(100, 44)).fits);
+    CHECK_FALSE(decide_print_status_widget_layout(printing(89, 200)).fits);
+    CHECK(decide_print_status_widget_layout(printing(90, 20)).fits);
+    CHECK_FALSE(decide_print_status_widget_layout(idle(100, 44)).fits);
 }
 
 TEST_CASE("print status tile: the shown parts never overrun the box",
@@ -196,7 +192,7 @@ TEST_CASE("print status tile: the shown parts never overrun the box",
             for (const bool active : {true, false}) {
                 auto in = active ? printing(w, h) : idle(w, h);
                 in.big_tile = true;
-                const auto v = decide(in);
+                const auto v = decide_print_status_widget_layout(in);
                 if (!v.fits)
                     continue;
                 ++boxes;

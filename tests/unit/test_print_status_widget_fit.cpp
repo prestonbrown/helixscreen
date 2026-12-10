@@ -17,10 +17,13 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_size.h"
 #include "print_start_phase.h"
+#include "printer_capabilities_state.h"
+#include "printer_excluded_objects_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -70,6 +73,18 @@ std::string first_overrun(lv_obj_t* root) {
     return found;
 }
 
+/// A printer that can skip objects, printing three of them; or neither.
+void set_skippable_objects(bool on) {
+    auto& state = get_printer_state();
+    lv_subject_set_int(state.capabilities_state().subject(Capability::HasExcludeObject),
+                       on ? 1 : 0);
+    if (on)
+        state.excluded_objects_state().set_defined_objects({"A", "B", "C"});
+    else
+        state.excluded_objects_state().clear_objects();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at every span",
@@ -96,14 +111,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
         const char* name;
         PrintJobState wire;
         PrintStartPhase phase;
+        bool objects; ///< a print with objects to skip: Skip joins Pause and Stop
     };
     // Preparing shows the phase bar and a message long enough to wrap where the
     // tile is narrow; paused adds the badge beside the name.
     const Case cases[] = {
-        {"idle", PrintJobState::STANDBY, PrintStartPhase::IDLE},
-        {"printing", PrintJobState::PRINTING, PrintStartPhase::IDLE},
-        {"paused", PrintJobState::PAUSED, PrintStartPhase::IDLE},
-        {"preparing", PrintJobState::PRINTING, PrintStartPhase::HEATING_NOZZLE},
+        {"idle", PrintJobState::STANDBY, PrintStartPhase::IDLE, false},
+        {"printing", PrintJobState::PRINTING, PrintStartPhase::IDLE, false},
+        {"printing objects", PrintJobState::PRINTING, PrintStartPhase::IDLE, true},
+        {"paused", PrintJobState::PAUSED, PrintStartPhase::IDLE, true},
+        {"preparing", PrintJobState::PRINTING, PrintStartPhase::HEATING_NOZZLE, false},
     };
 
     int checked = 0;
@@ -113,7 +130,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
         helix::test::set_wire_state(get_printer_state(), c.wire);
         get_printer_state().print_state().set_print_start_state(
             c.phase, "Heating the nozzle and the bed to print temperature", 40);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        set_skippable_objects(c.objects);
         for (int cols = 2; cols <= 16 && overrun.empty(); ++cols) {
             for (int rows = 2; rows <= 10 && overrun.empty(); ++rows) {
                 const int w = static_cast<int>(grid_track_extent(track, gutter, cols));
@@ -136,17 +153,18 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile draws inside its card at 
         }
     }
     get_printer_state().print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    set_skippable_objects(false);
     widget.detach_tile();
     lv_obj_delete(comp);
 
     // The sweep reached both refused and accepted sizes, so it measured something.
     CHECK(refused > 0);
-    CHECK(checked > 200);
+    CHECK(checked > 250);
     CHECK(overrun == std::string{});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "print status tile: Pause and Stop share the row side by side",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "print status tile: Pause, Stop and Skip share the row side by side",
                  "[print_status_widget][layout][fit]") {
     PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
     std::vector<const char*> attrs = widget.component_attrs();
@@ -175,6 +193,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "print status tile: Pause and Stop share the
     CHECK(p.x2 < s.x1);
     CHECK(lv_area_get_width(&p) > 460 / 3);
     CHECK(lv_area_get_width(&s) > 460 / 3);
+    lv_obj_t* skip = lv_obj_find_by_name(comp, "btn_skip");
+    REQUIRE(skip != nullptr);
+    CHECK(lv_obj_is_hidden(skip));
+
+    // A print with objects to skip: Skip joins them, three equal buttons in one row.
+    set_skippable_objects(true);
+    process_lvgl(5);
+    lv_obj_update_layout(comp);
+    REQUIRE_FALSE(lv_obj_is_hidden(skip));
+    lv_area_t k;
+    lv_obj_get_coords(pause, &p);
+    lv_obj_get_coords(stop, &s);
+    lv_obj_get_coords(skip, &k);
+    CHECK(k.y1 == p.y1);
+    CHECK(p.x2 < s.x1);
+    CHECK(s.x2 < k.x1);
+    CHECK(std::abs(lv_area_get_width(&k) - lv_area_get_width(&p)) <= 1);
+    CHECK(std::abs(lv_area_get_width(&s) - lv_area_get_width(&p)) <= 1);
+    set_skippable_objects(false);
 
     widget.detach_tile();
     lv_obj_delete(comp);
