@@ -10,6 +10,7 @@
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/screensaver_manager_test_access.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "../ui_test_utils.h"
 #include "config.h"
 #include "display_settings_manager.h"
 #include "helix_version.h"
@@ -63,6 +64,7 @@ class GateHarness {
             },
             [this] { return wall_ns; });
         ScreensaverManagerTestAccess::reset_baseline(mgr);
+        ScreensaverManagerTestAccess::clear_too_heavy_notice(mgr);
         mgr.set_host(SaverHost{[this] { return printing; }, "sdl"});
     }
 
@@ -72,6 +74,7 @@ class GateHarness {
         ScreensaverManagerTestAccess::reset_baseline(mgr);
         mgr.set_host(SaverHost{});
         ScreensaverManagerTestAccess::set_caps(mgr, {});
+        ScreensaverManagerTestAccess::clear_too_heavy_notice(mgr);
         clear_levels();
         if (saved_levels_) {
             helix::Config::get_instance()->set<nlohmann::json>(kLevelsPath, *saved_levels_);
@@ -306,6 +309,93 @@ TEST_CASE_METHOD(
     CHECK(gate.running()->type() == helix::ui::kDefaultScreensaverType);
     CHECK_FALSE(maze->is_active());
     CHECK(helix::active_screen_hide_hold().is_held());
+}
+
+namespace {
+
+/// Every timed warning raised while it lives.
+class WarningCapture {
+  public:
+    WarningCapture() {
+        helix::ui::set_test_notification_warning_hook(
+            [this](const std::string& msg) { warnings.push_back(msg); });
+    }
+    ~WarningCapture() {
+        helix::ui::set_test_notification_warning_hook(nullptr);
+    }
+    WarningCapture(const WarningCapture&) = delete;
+    WarningCapture& operator=(const WarningCapture&) = delete;
+
+    std::vector<std::string> warnings;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a saver the gate marks too heavy is announced once, when the screen wakes",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    WarningCapture capture;
+    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "10", 1);
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::MAZE_3D);
+    helix::ui::SaverBase* maze = gate.running();
+    REQUIRE(maze != nullptr);
+
+    run_past_bottom(gate, *maze);
+    REQUIRE(gate.running() != nullptr);
+    REQUIRE(gate.running()->type() == helix::ui::kDefaultScreensaverType);
+    // Nothing is raised over the saver that took its place.
+    CHECK(capture.warnings.empty());
+
+    gate.mgr.stop(helix::SaverRunEnd::TOUCH);
+    gate.mgr.announce_too_heavy();
+    REQUIRE(capture.warnings.size() == 1);
+    CHECK(capture.warnings[0].find("3D Maze") != std::string::npos);
+    CHECK(capture.warnings[0].find(
+              helix::ui::find_screensaver(helix::ui::kDefaultScreensaverType)->label_key) !=
+          std::string::npos);
+
+    gate.mgr.announce_too_heavy();
+    CHECK(capture.warnings.size() == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a too-heavy mark cleared for a retry runs the saver again from its lowest level",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    WarningCapture capture;
+    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "10", 1);
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::MAZE_3D);
+    helix::ui::SaverBase* maze = gate.running();
+    REQUIRE(maze != nullptr);
+    run_past_bottom(gate, *maze);
+    gate.mgr.stop();
+    const size_t bottom = maze->level_count() - 1;
+
+    CHECK(gate.mgr.retry_too_heavy(ScreensaverType::MAZE_3D));
+    const std::optional<SaverLevelEntry> entry = gate.stored("maze");
+    REQUIRE(entry.has_value());
+    CHECK_FALSE(entry->too_heavy);
+    CHECK(entry->level == bottom);
+    CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::MAZE_3D));
+
+    // The retry answers the notice, so none follows.
+    gate.mgr.announce_too_heavy();
+    CHECK(capture.warnings.empty());
+
+    gate.mgr.start(ScreensaverType::MAZE_3D);
+    REQUIRE(gate.running() != nullptr);
+    CHECK(gate.running()->type() == ScreensaverType::MAZE_3D);
+    CHECK(gate.running()->level() == bottom);
+
+    // Nothing to clear: no mark, or a mark from another board.
+    gate.mgr.stop();
+    CHECK_FALSE(gate.mgr.retry_too_heavy(ScreensaverType::MAZE_3D));
+    gate.store("maze", {bottom, true, helix_version_full(), "fbdev/1c/0bm/1x1/16bpp"});
+    CHECK_FALSE(gate.mgr.retry_too_heavy(ScreensaverType::MAZE_3D));
+    CHECK(gate.stored("maze")->too_heavy);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -672,9 +762,10 @@ struct StoredTypeRestore {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the screensaver dropdown hides too-heavy savers and shows the one that runs",
-                 "[screensaver][screensaver_gate][ui]") {
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "the screensaver dropdown lists too-heavy savers as too slow and shows the stored one",
+    "[screensaver][screensaver_gate][ui]") {
     GateHarness gate;
     StoredTypeRestore restore;
     const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
@@ -693,27 +784,43 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     std::vector<std::string> expected{helix::ui::kScreensaverOffLabelKey};
     for (const helix::ui::ScreensaverInfo& info : helix::ui::kScreensavers) {
-        if (info.type != ScreensaverType::MAZE_3D && info.type != ScreensaverType::HYPERSPACE) {
-            expected.emplace_back(info.label_key);
-        }
+        const bool gated =
+            info.type == ScreensaverType::MAZE_3D || info.type == ScreensaverType::HYPERSPACE;
+        expected.emplace_back(std::string(info.label_key) + (gated ? " (too slow)" : ""));
     }
     expected.emplace_back(helix::ui::kScreensaverRandomLabelKey);
     CHECK(dropdown_lines(dropdown) == expected);
 
-    // The stored maze shows as the saver that runs in its place, and stays stored.
-    const helix::ui::ScreensaverInfo* fallback =
-        helix::ui::find_screensaver(helix::ui::kDefaultScreensaverType);
-    REQUIRE(fallback != nullptr);
-    const uint32_t selected = lv_dropdown_get_selected(dropdown);
-    REQUIRE(selected < expected.size());
-    CHECK(expected[selected] == fallback->label_key);
+    // The stored maze is selected, with its plain label in the closed field, while the
+    // default runs in its place; the stored choice is left alone.
+    const auto maze_row = std::find(expected.begin(), expected.end(), "3D Maze (too slow)");
+    REQUIRE(maze_row != expected.end());
+    CHECK(lv_dropdown_get_selected(dropdown) == static_cast<uint32_t>(maze_row - expected.begin()));
+    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
+    CHECK(std::string(lv_dropdown_get_text(dropdown)) == "3D Maze");
     CHECK(display.get_screensaver_type() == static_cast<int>(ScreensaverType::MAZE_3D));
+    CHECK(gate.mgr.runnable_type(ScreensaverType::MAZE_3D) == helix::ui::kDefaultScreensaverType);
 
     // Picking a row stores that row's type, not its index.
     const auto flip = std::find(expected.begin(), expected.end(), "Flip Clock");
     REQUIRE(flip != expected.end());
     overlay.handle_screensaver_changed(static_cast<int>(flip - expected.begin()));
     CHECK(display.get_screensaver_type() == static_cast<int>(ScreensaverType::FLIP_CLOCK));
+    CHECK(lv_dropdown_get_text(dropdown) == nullptr);
+    CHECK(gate.stored("hyperspace")->too_heavy);
+
+    // Choosing a too-slow saver again clears its mark, and it is listed as runnable.
+    const auto hyper = std::find(expected.begin(), expected.end(), "Hyperspace (too slow)");
+    REQUIRE(hyper != expected.end());
+    const auto hyper_index = static_cast<uint32_t>(hyper - expected.begin());
+    overlay.handle_screensaver_changed(static_cast<int>(hyper_index));
+    CHECK(display.get_screensaver_type() == static_cast<int>(ScreensaverType::HYPERSPACE));
+    CHECK_FALSE(gate.stored("hyperspace")->too_heavy);
+    CHECK(dropdown_lines(dropdown)[hyper_index] == "Hyperspace");
+    CHECK(lv_dropdown_get_selected(dropdown) == hyper_index);
+    CHECK(gate.mgr.runnable_type(ScreensaverType::HYPERSPACE) == ScreensaverType::HYPERSPACE);
+    CHECK(gate.stored("maze")->too_heavy);
+
     overlay.handle_screensaver_changed(static_cast<int>(expected.size() - 1));
     CHECK(display.get_screensaver_type() == static_cast<int>(ScreensaverType::RANDOM));
     CHECK(lv_dropdown_get_selected(dropdown) == expected.size() - 1);
@@ -727,7 +834,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 TEST_CASE_METHOD(
     LVGLUITestFixture,
-    "with every saver too heavy the dropdown keeps the stored one so Off can be chosen",
+    "with every saver too heavy the dropdown lists them as too slow and Off can be chosen",
     "[screensaver][screensaver_gate][ui]") {
     GateHarness gate;
     StoredTypeRestore restore;
@@ -743,7 +850,10 @@ TEST_CASE_METHOD(
         lv_obj_find_by_name(lv_obj_find_by_name(root, "row_screensaver"), "dropdown");
     REQUIRE(dropdown != nullptr);
 
-    const std::vector<std::string> expected{"Off", "Flying Toasters (too slow)"};
+    std::vector<std::string> expected{"Off"};
+    for (const helix::ui::ScreensaverInfo& info : helix::ui::kScreensavers) {
+        expected.emplace_back(std::string(info.label_key) + " (too slow)");
+    }
     CHECK(dropdown_lines(dropdown) == expected);
     REQUIRE(lv_dropdown_get_selected(dropdown) == 1);
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
@@ -753,7 +863,8 @@ TEST_CASE_METHOD(
     overlay.handle_screensaver_changed(0);
     CHECK(helix::Config::get_instance()->get<std::string>("/display/screensaver_type", "") ==
           "off");
-    CHECK(dropdown_lines(dropdown) == std::vector<std::string>{"Off"});
+    CHECK(dropdown_lines(dropdown) == expected);
+    CHECK(lv_dropdown_get_selected(dropdown) == 0);
     CHECK(lv_dropdown_get_text(dropdown) == nullptr);
 
     lv_obj_delete(root);
@@ -778,7 +889,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
 
     helix::settings::apply_screensaver_pick(nullptr, 0);
-    CHECK(dropdown_lines(dropdown) == std::vector<std::string>{"Off"});
     CHECK(lv_dropdown_get_selected(dropdown) == 0);
     CHECK(lv_dropdown_get_text(dropdown) == nullptr);
 
@@ -786,7 +896,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a language change keeps the screensaver dropdown's hidden savers hidden",
+                 "a language change keeps the screensaver dropdown's too-slow marks",
                  "[screensaver][screensaver_gate][ui]") {
     GateHarness gate;
     StoredTypeRestore restore;
@@ -805,7 +915,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(dropdown != nullptr);
     const std::vector<std::string> before = dropdown_lines(dropdown);
     const uint32_t selected = lv_dropdown_get_selected(dropdown);
-    REQUIRE(std::find(before.begin(), before.end(), "3D Maze") == before.end());
+    REQUIRE(std::find(before.begin(), before.end(), "3D Maze (too slow)") != before.end());
 
     // The row's options_tag puts the full XML list back on a language change; the overlay
     // rebuilds its own list after it.

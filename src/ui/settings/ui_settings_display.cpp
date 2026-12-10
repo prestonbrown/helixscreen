@@ -138,6 +138,11 @@ void DisplaySettingsOverlay::register_callbacks() {
                               "screensaver");
                  return;
              }
+             // Testing a saver listed as too slow tries it again, rather than its fallback.
+             if (ScreensaverManager::instance().retry_too_heavy(
+                     static_cast<ScreensaverType>(type))) {
+                 publish_screensaver_choices();
+             }
              dm->preview_screensaver(type);
          }},
 #else
@@ -386,19 +391,21 @@ void publish_screensaver_choices() {
     lv_subject_set_int(&subs.index, 0);
 #else
     const ScreensaverType configured = ScreensaverManager::configured_type();
-    const ScreensaverManager::SettingsDropdown listed =
-        ScreensaverManager::settings_dropdown(configured);
+    const helix::ui::ScreensaverDropdown listed = ScreensaverManager::settings_dropdown(configured);
     std::string options;
     std::string closed_text;
-    for (ScreensaverType type : listed.choices) {
+    for (size_t i = 0; i < listed.choices.size(); i++) {
+        const helix::ui::ScreensaverChoice& choice = listed.choices[i];
         if (!options.empty()) {
             options += "\n";
         }
-        const char* label = lv_tr(helix::ui::screensaver_label_key(type));
+        const char* label = lv_tr(helix::ui::screensaver_label_key(choice.type));
         options += label;
-        if (type == listed.runs && listed.runs_too_heavy) {
+        if (choice.too_slow) {
             options += std::string(" (") + lv_tr("too slow") + ")";
-            closed_text = label;
+            if (i == listed.selected) {
+                closed_text = label;
+            }
         }
     }
     // The list first, then the selection, so the selection lands on the new list. What did
@@ -410,8 +417,7 @@ void publish_screensaver_choices() {
     if (closed_text != lv_subject_get_string(&subs.closed_text)) {
         lv_subject_set_string(&subs.closed_text, closed_text.c_str());
     }
-    const int index =
-        static_cast<int>(helix::ui::screensaver_choice_index(listed.choices, listed.runs));
+    const int index = static_cast<int>(listed.selected);
     if (index != lv_subject_get_int(&subs.index)) {
         lv_subject_set_int(&subs.index, index);
     } else if (list_changed) {
@@ -419,9 +425,8 @@ void publish_screensaver_choices() {
         lv_subject_notify(&subs.index);
     }
 
-    spdlog::debug("[{}] Screensaver row: {} of {} savers offered, stored type {} runs as {}",
-                  kOwner, listed.choices.size() - 1, helix::ui::kScreensaverCount,
-                  static_cast<int>(configured), static_cast<int>(listed.runs));
+    spdlog::debug("[{}] Screensaver row: {} options, stored type {} selected at {}", kOwner,
+                  listed.choices.size(), static_cast<int>(configured), index);
 #endif
 }
 
@@ -456,16 +461,19 @@ void apply_screensaver_pick(lv_obj_t* root, int index) {
 #else
     // The row lists what settings_dropdown() gives for the stored type, and only a pick
     // changes that type, so the list is the same one the row was built from.
-    const std::vector<ScreensaverType> choices =
+    const std::vector<helix::ui::ScreensaverChoice> choices =
         ScreensaverManager::settings_dropdown(ScreensaverManager::configured_type()).choices;
     if (index < 0 || static_cast<size_t>(index) >= choices.size()) {
         spdlog::warn("[{}] Screensaver dropdown index {} is outside the {} offered", kOwner, index,
                      choices.size());
         return;
     }
-    DisplaySettingsManager::instance().set_screensaver_type(
-        static_cast<int>(choices[static_cast<size_t>(index)]));
-    // A choice can change what the list offers: Off drops a too-slow stored saver.
+    const helix::ui::ScreensaverChoice& choice = choices[static_cast<size_t>(index)];
+    // Choosing a saver listed as too slow is asking to try it again.
+    if (choice.too_slow) {
+        ScreensaverManager::instance().retry_too_heavy(choice.type);
+    }
+    DisplaySettingsManager::instance().set_screensaver_type(static_cast<int>(choice.type));
     populate_screensaver_row(root);
     if (!root) {
         return;

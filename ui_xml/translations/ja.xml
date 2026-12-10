@@ -6829,6 +6829,8 @@
   <translation tag="{} is tighter" ja="{}の方が張っている"/>
   <translation tag="{} is too cold to extrude" ja="{} の温度が低すぎて押し出せません"/>
   <translation tag="{} is too large to search for [{}]" ja="{} は大きすぎて [{}] を検索できません"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、画面を黒くしています。ディスプレイ設定のテストで再試行できます。"/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、代わりに{}を表示しています。ディスプレイ設定のテストで再試行できます。"/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." ja="{}はロードされていません。必要になった時点で印刷が一時停止します。"/>
   <translation tag="{} kept changing while saving" ja="{} が保存中に変更され続けました"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" ja="{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください"/>

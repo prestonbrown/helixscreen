@@ -6904,6 +6904,8 @@
   <translation tag="{} is tighter" ru="{} туже"/>
   <translation tag="{} is too cold to extrude" ru="{}: слишком холодно для экструзии"/>
   <translation tag="{} is too large to search for [{}]" ru="{} слишком велик для поиска [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." ru="{} работает слишком медленно на этом принтере, поэтому экран остаётся чёрным. Нажмите «Тест» в настройках дисплея, чтобы попробовать снова."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." ru="{} работает слишком медленно на этом принтере, поэтому вместо него показывается {}. Нажмите «Тест» в настройках дисплея, чтобы попробовать снова."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." ru="{}: филамент не загружен. Печать приостановится, когда он понадобится."/>
   <translation tag="{} kept changing while saving" ru="{} продолжал меняться во время сохранения"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" ru="{} постоянно вызывал сбой экрана; выберите принтер для подключения"/>

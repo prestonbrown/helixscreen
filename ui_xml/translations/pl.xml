@@ -6904,6 +6904,8 @@
   <translation tag="{} is tighter" pl="{} jest ciaśniejszy"/>
   <translation tag="{} is too cold to extrude" pl="{} jest za zimny do ekstruzji"/>
   <translation tag="{} is too large to search for [{}]" pl="{} jest za duży, by szukać w nim [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc ekran pozostaje czarny. Naciśnij Test w ustawieniach Ekranu, aby spróbować ponownie."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc zamiast niego wyświetlany jest {}. Naciśnij Test w ustawieniach Ekranu, aby spróbować ponownie."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." pl="{} nie jest załadowany. Wydruk zatrzyma się, gdy będzie potrzebny."/>
   <translation tag="{} kept changing while saving" pl="{} zmieniał się w trakcie zapisu"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" pl="{} wielokrotnie wywoływał awarię panelu; wybierz drukarkę do połączenia"/>

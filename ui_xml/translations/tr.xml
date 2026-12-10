@@ -6829,6 +6829,8 @@
   <translation tag="{} is tighter" tr="{} daha gergin"/>
   <translation tag="{} is too cold to extrude" tr="{} ekstrüzyon için çok soğuk"/>
   <translation tag="{} is too large to search for [{}]" tr="{} [{}] araması için çok büyük"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." tr="{} bu yazıcıda çok yavaş, bu yüzden ekran siyah kalıyor. Yeniden denemek için Ekran ayarlarında Test&apos;e basın."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." tr="{} bu yazıcıda çok yavaş, bu yüzden yerine {} gösteriliyor. Yeniden denemek için Ekran ayarlarında Test&apos;e basın."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." tr="{} yüklü değil. Gerektiğinde baskı duraklatılacak."/>
   <translation tag="{} kept changing while saving" tr="{} kaydedilirken sürekli değişti"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" tr="{} panelin sürekli çökmesine neden oldu; bağlanılacak yazıcıyı seçin"/>
