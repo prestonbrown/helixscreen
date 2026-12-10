@@ -58,16 +58,30 @@ helix::BackendTraits owning_traits(bool during_job) {
     return t;
 }
 
-/// A backend whose reported action the test sets.
+/// A backend whose reported action the test sets, announced the way a backend
+/// announces a state change.
 class ActionProbeBackend : public helix::test::TraitProbeBackend {
   public:
     using TraitProbeBackend::TraitProbeBackend;
     helix::AmsSystemInfo get_system_info() const override {
         helix::AmsSystemInfo info = TraitProbeBackend::get_system_info();
-        info.action = action;
+        info.action = action_;
         return info;
     }
-    helix::AmsAction action = helix::AmsAction::IDLE;
+    void set_event_callback(EventCallback callback) override {
+        notify_ = callback;
+        TraitProbeBackend::set_event_callback(std::move(callback));
+    }
+    void report_action(helix::AmsAction action) {
+        action_ = action;
+        if (notify_) {
+            notify_(EVENT_STATE_CHANGED, "");
+        }
+    }
+
+  private:
+    helix::AmsAction action_ = helix::AmsAction::IDLE;
+    EventCallback notify_;
 };
 
 class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
@@ -83,6 +97,9 @@ class EarnedRunoutSurfaceFixture : public LVGLUITestFixture {
         fsm.update_from_status(sensor_status(true));
         helix::PostUnloadGraceTestAccess::clear_startup_grace(fsm);
         helix::runout_ownership::clear_for_test();
+        // Each case starts from a job that is printing, not one an earlier case paused.
+        get_printer_state().update_from_status(
+            nlohmann::json{{"print_stats", {{"state", "printing"}}}});
         settle();
         presenter = std::make_unique<helix::ui::RecoveryModalPresenter>(api());
         handler = std::make_unique<FilamentRunoutHandler>(api());
@@ -273,8 +290,10 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
     auto backend = std::make_unique<ActionProbeBackend>(owning_traits(true));
     auto* probe = backend.get();
     auto& ams = helix::AmsState::instance();
+    // The action is published through the AMS subjects.
+    ams.init_subjects(false);
     ams.set_backend(std::move(backend));
-    probe->action = helix::AmsAction::LOADING;
+    probe->report_action(helix::AmsAction::LOADING);
     ams.sync_from_backend();
     settle();
     REQUIRE(ams.is_filament_operation_active());
@@ -283,7 +302,7 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
     process_lvgl(kGraceMs + 1000);
     CHECK_FALSE(handler->is_modal_visible());
 
-    probe->action = helix::AmsAction::IDLE;
+    probe->report_action(helix::AmsAction::IDLE);
     ams.sync_from_backend();
     settle();
     REQUIRE_FALSE(ams.is_filament_operation_active());
