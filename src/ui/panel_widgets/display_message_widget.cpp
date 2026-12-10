@@ -5,38 +5,12 @@
 
 #include "ui_icon_codepoints.h"
 
-#include "core/subject.h"
-#include "helix_psram_attr.h"
 #include "panel_widget_registry.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
-#include "subject_managed_panel.h"
 #include "text_measure.h"
 #include "theme_manager.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
-
-namespace {
-
-// The verdict panel_widget_display_message.xml binds. Module-level because the widget is
-// single-instance and registration runs before any XML that binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_multiline_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_icon_subject{};
-helix::WidgetSubjects s_subjects{"DisplayMessageWidgetSubjects"};
-// Only the instance bound to the live tile publishes; a rebuild's outgoing instance
-// must not overwrite the tile's verdict.
-helix::LiveTileOwner<helix::DisplayMessageWidget> s_tile;
-
-void display_message_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_multiline_subject, 0, "display_message_widget_multiline",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_icon_subject, 1, "display_message_widget_icon", s_subjects);
-    });
-}
-
-} // namespace
 
 namespace helix {
 
@@ -44,11 +18,13 @@ void register_display_message_widget() {
     register_widget_factory("display_message", [](const std::string& instance_id) {
         return std::make_unique<DisplayMessageWidget>(instance_id);
     });
-    register_widget_subjects("display_message", display_message_init_subjects);
 }
 
-DisplayMessageWidget::~DisplayMessageWidget() {
-    detach();
+DisplayMessageWidget::DisplayMessageWidget(const std::string& instance_id)
+    : PanelWidget(instance_id) {
+    auto& own = instance_subjects();
+    subj_.multiline = own.add_int("widget_multiline", 0);
+    subj_.show_icon = own.add_int("widget_icon", 1);
 }
 
 DisplayMessageVerdict DisplayMessageWidget::decide(int width_px, int height_px) const {
@@ -71,18 +47,12 @@ DisplayMessageVerdict DisplayMessageWidget::decide(int width_px, int height_px) 
 }
 
 void DisplayMessageWidget::attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) {
-    s_tile.claim(this);
     // Instances are recycled across rebuilds: the verdict is republished here too.
     relayout_for_granted_size();
     publish();
 }
 
-void DisplayMessageWidget::detach() {
-    if (DisplayMessageWidget* displaced = s_tile.release(this)) {
-        displaced->relayout_for_granted_size();
-        displaced->publish();
-    }
-}
+void DisplayMessageWidget::detach() {}
 
 void DisplayMessageWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
                                            int height_px) {
@@ -97,10 +67,8 @@ bool DisplayMessageWidget::fits_at(int width_px, int height_px) const {
 }
 
 void DisplayMessageWidget::publish() {
-    if (!s_tile.is_owner(this))
-        return;
-    lv_subject_set_int(&s_multiline_subject, verdict_.multiline ? 1 : 0);
-    lv_subject_set_int(&s_show_icon_subject, verdict_.show_icon ? 1 : 0);
+    lv_subject_set_int(subj_.multiline, verdict_.multiline ? 1 : 0);
+    lv_subject_set_int(subj_.show_icon, verdict_.show_icon ? 1 : 0);
 }
 
 } // namespace helix
