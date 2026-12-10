@@ -12,27 +12,27 @@ translations:
   '"%s" failed to load': Не удалось загрузить «%s»
   '"After" is compensation as your printer applies it, with its factory settings.': '«После» означает компенсацию в том виде, в каком её применяет принтер с заводскими настройками.'
   '%d additional fan': '%d дополнительный вентилятор'
-  '%d additional fans': '%d дополнительных вентилятора'
+  '%d additional fans': ''
   '%d feeder': '%d фидер'
-  '%d feeders': '%d фидера'
+  '%d feeders': ''
   '%d gate': '%d шлюз'
-  '%d gates': '%d шлюза'
+  '%d gates': ''
   '%d lane': '%d канал'
-  '%d lanes': '%d канала'
+  '%d lanes': ''
   '%d min': '%d мин'
   '%d min left': 'осталось %d мин'
   '%d mm/s': '%d mm/s'
-  '%d more sensors': 'Ещё %d датчика'
+  '%d more sensors': ''
   '%d objects': 'Объектов: %d'
   '%d of %d printing': '%d из %d печатается'
   '%d skipped': 'Пропущено: %d'
   '%d profiles': 'Профилей: %d'
   '%d slot': '%d слот'
-  '%d slots': '%d слота'
+  '%d slots': ''
   '%d tool': '%d инструмент'
   '%d toolhead': '%d печатающая головка'
-  '%d toolheads': '%d печатающие головки'
-  '%d tools': '%d инструмента'
+  '%d toolheads': ''
+  '%d tools': ''
   '%d units': '%d ед.'
   '%d:%02d left': 'осталось %d:%02d'
   '%dd %dh': '%d д %d ч'
@@ -42,7 +42,7 @@ translations:
   '%dm': '%d мин'
   '%dm %02ds': '%d мин %02d с'
   '%ds': '%d с'
-  '%lu days ago': '%lu дня назад'
+  '%lu days ago': ''
   '%lu hours ago': '%lu ч. назад'
   '%lu min ago': '%lu мин. назад'
   '%s Dryer': 'Сушилка %s'
@@ -55,8 +55,8 @@ translations:
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s использует %s, где есть филамент, но не задан материал — принтер не начнёт печать, пока вы его не зададите.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s использует %s, где есть филамент, но не задан материал. Он нужен для калибровки в этой печати.'
   '%s: %.0fg of %.0fg needed': '%s: %.0fг из %.0fг'
-  '%u layers': '%u слоя'
-  '%zu events queued': '%zu события в очереди'
+  '%u layers': ''
+  '%zu events queued': ''
   '%zu plugins failed to load': Не удалось загрузить %zu плагинов
   ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
   : 'Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:'
@@ -98,7 +98,7 @@ translations:
   + New: + Новый
   +1 tool: '+1 инструмент'
   +{} more: '+ещё {}'
-  +{} tools: '+{} инструмента'
+  +{} tools: ''
   ', also {}': ', также {}'
   '- Check [resonance_tester] in printer.cfg': '- Проверьте блок [resonance_tester] в printer.cfg'
   '- Ensure ADXL345 is connected': '- Убедитесь, что ADXL345 подключен'
@@ -552,7 +552,7 @@ translations:
   At target: Цель достигнута
   At {} the tower needs {}, over the {} limit of {}. It prints at {}.: "При {} башне нужно {}, больше лимита {} в {}. Она печатается на {}."
   At {} the walls need {}, over the {} limit of {}. They print at {}.: "При {} стенкам нужно {}, больше лимита {} в {}. Они печатаются на {}."
-  At {}, about {} minutes.: При {} около {} минуты.
+  At {}, about {} minutes.: ''
   Authentication failed: Ошибка аутентификации
   Auto: Авто
   Auto Bed Mesh: Авто сетка стола
@@ -611,7 +611,7 @@ translations:
   Back: Назад
   Back to start height: Вернуть стартовую высоту
   Back up one step: На шаг выше
-  'Backtrace: {} frames': 'Трассировка: {} кадра'
+  'Backtrace: {} frames': ''
   Backup Feeder: Резервный фидер
   Backup Gate: Резервный шлюз
   Backup Lane: Резервный канал
@@ -1230,7 +1230,7 @@ translations:
   Complete!: Готово!
   Completed: Завершено
   'Completed in %d probe': 'Завершено за %d измерение'
-  'Completed in %d probes': 'Завершено за %d измерения'
+  'Completed in %d probes': ''
   Completed just now: 'Завершено только что'
   Completed prints will appear here: Завершённые печати появятся здесь
   Completed {}d ago: 'Завершено {} дн назад'
@@ -2294,7 +2294,7 @@ translations:
   Forming the tip: 'Формирование кончика'
   Forming tip...: Формирование кончика...
   Forward Multiplier: 'Множитель прямого хода'
-  'Found %zu printers': 'Найдено %zu принтера'
+  'Found %zu printers': ''
   Found 1 printer: Найден 1 принтер
   Found {} at {}.: '{} найден по адресу {}.'
   Frame: 'Рама'
@@ -4007,8 +4007,8 @@ translations:
   Preheat Macro: Макрос преднагрева
   Preheat PLA: Преднагрев PLA
   Preheat canceled: Предварительный нагрев отменён
-  'Preheat: all {} tools + bed set': 'Преднагрев: все {} инструмента + стол заданы'
-  'Preheat: all {} tools set': 'Преднагрев: все {} инструмента заданы'
+  'Preheat: all {} tools + bed set': ''
+  'Preheat: all {} tools set': ''
   'Preheat: {} + bed set': 'Преднагрев: {} + стол заданы'
   'Preheat: {} set': 'Преднагрев: {} задан'
   Preheating and homing...: Преднагрев и парковка осей...
@@ -4114,7 +4114,7 @@ translations:
   Print the test tower?: Напечатать тестовую башню?
   Print timed out waiting for completion: Время ожидания завершения печати истекло
   'Printed %d time': 'Напечатано %d раз'
-  'Printed %d times': 'Напечатано %d раза'
+  'Printed %d times': ''
   Printer: Принтер
   Printer Error: Ошибка принтера
   Printer Events: События принтера
@@ -4208,7 +4208,7 @@ translations:
   Probing the bed: 'Зондирование стола'
   Probing the bed point by point: 'Зондирование стола по точкам'
   Probing was asked for before homing.: 'Измерение запрошено до парковки.'
-  'Probing... ({} points)': 'Замер... ({} точки)'
+  'Probing... ({} points)': ''
   Problem found: Обнаружена проблема
   Proceed: Продолжить
   # Source: abort_progress_modal.xml:20
@@ -5098,9 +5098,9 @@ translations:
   Spoolman unavailable — filament weights may be stale: Spoolman недоступен — вес филамента может быть устаревшим
   Spoolman was not configured.: Spoolman не был настроен.
   'Spoolman: %zu Spool': 'Spoolman: %zu катушка'
-  'Spoolman: %zu Spools': 'Spoolman: %zu катушки'
+  'Spoolman: %zu Spools': ''
   'Spoolman: %zu/%zu Spool': 'Spoolman: %zu/%zu катушка'
-  'Spoolman: %zu/%zu Spools': 'Spoolman: %zu/%zu катушки'
+  'Spoolman: %zu/%zu Spools': ''
   SpoolmanDB search failed: 'Ошибка поиска в SpoolmanDB'
   Spools: 'Катушки'
   Spools Used on This Printer: Катушки, использованные на этом принтере
@@ -6791,7 +6791,7 @@ translations:
   'exact: same material and color. material: same material. next: any ready slot, even a different material': 'exact: тот же материал и цвет. material: тот же материал. next: любой готовый слот, даже с другим материалом'
   extruder: экструдер
   extruder(s): экструдер(ы)
-  'extruders': 'экструдера'
+  'extruders': ''
   fans: вентиляторы
   fast: "быстро"
   faulted: сбой
@@ -7003,7 +7003,7 @@ translations:
   '{} command timed out': Время команды {} истекло
   '{} complete': '{} завершено'
   '{} configured item not found': Не найден {} настроенный элемент
-  '{} configured items not found': 'Не найдено {} настроенных элемента'
+  '{} configured items not found': ''
   '{} could not load': Не удалось загрузить {}
   '{} could not load its filament': '{}: не удалось загрузить филамент'
   '{} could not preload its filament': '{}: не удалось предзагрузить филамент'
@@ -7012,7 +7012,7 @@ translations:
   "{} couldn't load: filament is still in the hub.": '{} не удалось загрузить: в хабе ещё есть филамент.'
   "{} couldn't load: {}'s filament is still in the hub.": '{} не удалось загрузить: филамент {} ещё в хабе.'
   '{} critical': 'критических: {}'
-  '{} critical hardware issues': '{} критические проблемы с оборудованием'
+  '{} critical hardware issues': ''
   '{} d': "{} д"
   '{} days': "{} дн."
   '{} detected': '{}: обнаружено'
@@ -7092,13 +7092,13 @@ translations:
   '{} missing': 'отсутствует: {}'
   '{} mm above last time': "на {} мм выше прошлого раза"
   '{} mm below last time': "на {} мм ниже прошлого раза"
-  '{} more taps to {} beta features': '{} нажатия до {} бета-функций'
+  '{} more taps to {} beta features': ''
   '{} needs the HelixPrint plugin. Printing original file.': 'Для {} нужен плагин HelixPrint. Печатается исходный файл.'
   '{} new': 'новых: {}'
   '{} new hardware available': 'Доступно нового оборудования: {}'
   '{} new item found': 'Найден {} новый элемент'
-  '{} new items': '{} новых элемента'
-  '{} new items found': 'Найдено {} новых элемента'
+  '{} new items': ''
+  '{} new items found': ''
   '{} new plugins available. Enable them in Settings > Plugins.': 'Доступно новых плагинов: {}. Включите их в разделе Настройки > Плагины.'
   '{} nozzle': "Сопло {}"
   '{} nozzle sensor fault': '{}: неисправность датчика сопла'
@@ -7109,8 +7109,8 @@ translations:
   '{} packages to update': 'Пакетов для обновления: {}'
   '{} plucks agree, {} heard': 'Совпало щипков: {}, услышано: {}'
   '{} preset': '{} пресет'
-  '{} presets': '{} пресета'
-  '{} prints': '{} печати'
+  '{} presets': ''
+  '{} prints': ''
   '{} queued': 'В очереди: {}'
   '{} ran out': '{}: филамент закончился'
   '{} ran out of filament': '{}: закончился филамент'
@@ -7122,7 +7122,7 @@ translations:
   '{} serial': 'Серийный номер {}'
   '{} set to {}': '{} установлено на {}'
   '{} set to {} {}': '{} установлено на {} {}'
-  '{} slots': '{} слота'
+  '{} slots': ''
   '{} spool cleared': '{}: катушка удалена'
   '{} started': '{} запущено'
   '{} steps in {} min · review, then save once': 'Шагов: {} за {} мин · проверьте и сохраните один раз'
