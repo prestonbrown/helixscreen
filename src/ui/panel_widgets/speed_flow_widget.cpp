@@ -438,7 +438,10 @@ void register_speed_flow_widget() {
         if (auto delta = ui::event_user_int(e)) {
             const int current =
                 lv_subject_get_int(get_printer_state().motion_state().get_speed_factor_subject());
-            tune::set_speed_percent(get_moonraker_api(), current + *delta);
+            const int next = tune::step_speed_percent(current, *delta);
+            if (next != current) {
+                tune::set_speed_percent(get_moonraker_api(), next);
+            }
         }
         LVGL_SAFE_EVENT_CB_END();
     });
@@ -449,7 +452,10 @@ void register_speed_flow_widget() {
         if (auto delta = ui::event_user_int(e)) {
             const int current =
                 lv_subject_get_int(get_printer_state().motion_state().get_flow_factor_subject());
-            tune::set_flow_percent(get_moonraker_api(), current + *delta);
+            const int next = tune::step_flow_percent(current, *delta);
+            if (next != current) {
+                tune::set_flow_percent(get_moonraker_api(), next);
+            }
         }
         LVGL_SAFE_EVENT_CB_END();
     });

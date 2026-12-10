@@ -10,7 +10,7 @@ class IMoonrakerAPI;
 
 namespace helix::tune {
 
-/// The single agreed clamp for speed and flow overrides.
+/// The range the speed and flow steppers move within.
 ///
 /// Before this existed, PrintTuneOverlay clamped speed to [50,200] and flow to
 /// [75,125] while a dead ControlsPanel path used [10,200] and [50,150]. These
@@ -20,13 +20,20 @@ inline constexpr int kSpeedMaxPct = 200;
 inline constexpr int kFlowMinPct = 75;
 inline constexpr int kFlowMaxPct = 125;
 
-int clamp_speed_percent(int pct);
-int clamp_flow_percent(int pct);
+/// One stepper tap: `current` moved by `delta`, where the range only stops a
+/// step from leaving [lo, hi]. A value another client set outside the range
+/// (M220 S30 from Fluidd) steps toward the range by `delta`, a step further
+/// out leaves it where it is, and no step ever moves against its button.
+int step_percent(int current, int delta, int lo, int hi);
+int step_speed_percent(int current, int delta);
+int step_flow_percent(int current, int delta);
 
-/// Clamp and send M220. No-op when `api` is null. Errors surface via NOTIFY_ERROR.
+/// Send M220. Values below 1 are sent as 1: M220 S0 would stop all motion.
+/// No-op when `api` is null. Errors surface via NOTIFY_ERROR.
 void set_speed_percent(IMoonrakerAPI* api, int pct);
 
-/// Clamp and send M221. No-op when `api` is null. Errors surface via NOTIFY_ERROR.
+/// Send M221, with the same floor of 1. No-op when `api` is null.
+/// Errors surface via NOTIFY_ERROR.
 void set_flow_percent(IMoonrakerAPI* api, int pct);
 
 /// The Tune overlay's pressure-advance step: one tap is 0.001 of K, two

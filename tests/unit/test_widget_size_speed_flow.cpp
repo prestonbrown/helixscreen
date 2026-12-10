@@ -337,9 +337,10 @@ struct SpeedFlowActionFixture : public SpeedFlowFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: speed steppers step 5 percent, flow 1 percent, clamped",
-                 "[widget_size][speed_flow][actions]") {
+TEST_CASE_METHOD(
+    SpeedFlowActionFixture,
+    "speed_flow: speed steppers step 5 percent, flow 1 percent, never against the button",
+    "[widget_size][speed_flow][actions]") {
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), state());
     h.resize(1, 1, 234, 232);
     REQUIRE(subject_int("speed_flow_show_steppers") == 1);
@@ -354,17 +355,27 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     tap(part(h, "flow", "speed_flow_minus"));
     CHECK(last_sent() == "M221 S99");
 
+    // At either edge a step outward sends nothing.
     set_percentages(helix::tune::kSpeedMaxPct, helix::tune::kFlowMaxPct);
+    sentinel();
     tap(part(h, "speed", "speed_flow_plus"));
-    CHECK(last_sent() == "M220 S200");
     tap(part(h, "flow", "speed_flow_plus"));
-    CHECK(last_sent() == "M221 S125");
-
+    CHECK(last_sent() == "M220 S77");
     set_percentages(helix::tune::kSpeedMinPct, helix::tune::kFlowMinPct);
     tap(part(h, "speed", "speed_flow_minus"));
-    CHECK(last_sent() == "M220 S50");
     tap(part(h, "flow", "speed_flow_minus"));
-    CHECK(last_sent() == "M221 S75");
+    CHECK(last_sent() == "M220 S77");
+
+    // #2302: another client set 30%; plus steps from 30, minus never speeds the print up.
+    set_percentages(30, 70);
+    tap(part(h, "speed", "speed_flow_plus"));
+    CHECK(last_sent() == "M220 S35");
+    tap(part(h, "flow", "speed_flow_plus"));
+    CHECK(last_sent() == "M221 S71");
+    sentinel();
+    tap(part(h, "speed", "speed_flow_minus"));
+    tap(part(h, "flow", "speed_flow_minus"));
+    CHECK(last_sent() == "M220 S77");
 }
 
 TEST_CASE_METHOD(SpeedFlowActionFixture, "speed_flow: long-press resets that axis to 100",
