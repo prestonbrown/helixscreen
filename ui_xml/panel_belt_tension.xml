@@ -376,7 +376,8 @@
                         text="Keep clear of the printer while the toolhead is moving" long_mode="wrap"
                         style_text_color="#text_muted"/>
             <ui_button name="btn_stop"
-                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger">
+                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger"
+                       solid="true">
               <event_cb trigger="clicked" callback="belt_tension_stop_cb"/>
             </ui_button>
           </lv_obj>
@@ -788,7 +789,8 @@
                           style_text_color="#text_muted"/>
             </lv_obj>
             <ui_button name="btn_tune_stop"
-                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger">
+                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger"
+                       solid="true">
               <event_cb trigger="clicked" callback="belt_tension_stop_cb"/>
             </ui_button>
           </lv_obj>
