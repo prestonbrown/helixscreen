@@ -56,7 +56,7 @@ TEST_CASE("a speed step stops at the edge of the range", "[tune_controller]") {
     REQUIRE(helix::tune::step_speed_percent(200, 5) == 200);
 }
 
-// #2302: Fluidd set 30%, and every Tune step sent M220 S50.
+// #2302: a value another client set steps from where it is.
 TEST_CASE("a speed of 30 percent steps by 5 both ways", "[tune_controller]") {
     REQUIRE(helix::tune::step_speed_percent(30, 5) == 35);
     REQUIRE(helix::tune::step_speed_percent(30, -5) == 25);
@@ -84,8 +84,10 @@ TEST_CASE("a flow step outside its range never moves against the button", "[tune
 
 TEST_CASE_METHOD(TuneFixture, "set_speed_percent sends a value outside the step range as is",
                  "[tune_controller][mock]") {
-    helix::tune::set_speed_percent(api.get(), 35);
-    REQUIRE(last_sent() == "M220 S35");
+    helix::tune::set_speed_percent(api.get(), 5);
+    CHECK(last_sent() == "M220 S5");
+    helix::tune::set_speed_percent(api.get(), 250);
+    REQUIRE(last_sent() == "M220 S250");
 }
 
 TEST_CASE_METHOD(TuneFixture, "set_speed_percent never sends S0", "[tune_controller][mock]") {

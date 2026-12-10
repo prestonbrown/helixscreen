@@ -366,7 +366,7 @@ TEST_CASE_METHOD(
     tap(part(h, "flow", "speed_flow_minus"));
     CHECK(last_sent() == "M220 S77");
 
-    // #2302: 30% from another client steps from 30, never to the range's edge.
+    // #2302: 30% set by another client steps from 30, not from the range's edge.
     set_percentages(30, 100);
     tap(part(h, "speed", "speed_flow_minus"));
     CHECK(last_sent() == "M220 S25");
