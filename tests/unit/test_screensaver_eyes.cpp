@@ -6,8 +6,10 @@
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_eyes_sim.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -18,8 +20,11 @@
 // replay by seed and the heap.
 
 using helix::test::check_replays;
+using helix::test::diff_against;
 using helix::test::frame_fnv1a;
+using helix::test::kUnevenFrameMs;
 using helix::test::SimRun;
+using helix::test::TestFrame;
 using helix::ui::ClockMode;
 using helix::ui::eye_shape_distance;
 using helix::ui::eye_shape_is_glyph;
@@ -392,6 +397,77 @@ TEST_CASE("a wink closes one eye while the other stays open", "[screensaver][eye
     }
     CHECK(winked > 20);
     CHECK(lopsided == 0);
+}
+
+// [slow]: 4,000 frames, each compared pixel by pixel with a fresh paint.
+TEST_CASE("each frame's partial repaint matches the whole picture painted afresh, and its "
+          "boxes cover every changed pixel",
+          "[screensaver][eyes_sim][slow]") {
+    // Blinks, winks, dozes, expressions, tears, drift and swaps all pass through 40 s of a run.
+    size_t frames = 0;
+    size_t uncovered = 0;
+    size_t off = 0;
+    int worst = 0;
+    for (const size_t level : {size_t{0}, helix::ui::kEyesLevelCount - 1}) {
+        for (uint32_t seed = 1; seed <= 2; seed++) {
+            SimRun<EyesSim> r(seed, kW, kH);
+            r.init(level);
+            TestFrame fresh(kW, kH, helix::ui::PixelFormat::XRGB8888);
+            std::vector<helix::ui::DirtyRect> scratch;
+            for (uint32_t t = 0, i = 0; t < 40000; i++) {
+                const uint32_t dt = kUnevenFrameMs[i % std::size(kUnevenFrameMs)];
+                t += dt;
+                const std::vector<uint8_t> before = r.frame.snapshot();
+                r.step(dt);
+                uncovered += diff_against(before, r.frame, r.dirty).uncovered;
+                r.sim.restore(fresh.target, helix::ui::DirtyRect::whole(kW, kH), scratch);
+                for (int32_t y = 0; y < static_cast<int32_t>(kH); y++) {
+                    for (int32_t x = 0; x < static_cast<int32_t>(kW); x++) {
+                        const helix::ui::Rgb a = r.frame.at(x, y);
+                        const helix::ui::Rgb b = fresh.at(x, y);
+                        const int d = std::max(
+                            {std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
+                        worst = std::max(worst, d);
+                        off += d > 0 ? 1 : 0;
+                    }
+                }
+                frames++;
+            }
+        }
+    }
+    CHECK(frames > 2000);
+    CHECK(uncovered == 0);
+    // A pair that drifts moves its drawn pixels, which can round a hair differently from
+    // painting them at the new place: never by more than a level.
+    CHECK(worst <= 1);
+    CHECK(off * 1000 < frames * kW * kH);
+}
+
+TEST_CASE("while the pair holds still, lids and brows repaint the strip they sweep, not the eye",
+          "[screensaver][eyes_sim]") {
+    int64_t repainted = 0;
+    int64_t both_eyes = 0;
+    for (uint32_t seed = 1; seed <= 3; seed++) {
+        SimRun<EyesSim> r(seed, 320, 192);
+        r.init(helix::ui::kEyesLevelCount - 1);
+        for (int i = 0; i < 600; i++) {
+            const size_t style = r.sim.style();
+            const helix::ui::DirtyRect pair = r.sim.pair_box();
+            r.step(100);
+            if (i == 0 || r.sim.style() != style || !(r.sim.pair_box() == pair) ||
+                r.dirty.empty()) {
+                continue;
+            }
+            for (const helix::ui::DirtyRect& box : r.dirty) {
+                repainted += box.area();
+            }
+            both_eyes += r.sim.eye_box(0).area() + r.sim.eye_box(1).area();
+        }
+    }
+    REQUIRE(both_eyes > 0);
+    // Blinks and expressions move both eyes' lids, so repainting each eye that changed comes
+    // close to both eyes every frame; a blink's frames still sweep most of them.
+    CHECK(repainted * 5 < both_eyes * 3);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
