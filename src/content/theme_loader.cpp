@@ -217,30 +217,59 @@ static void parse_mode_palette(const nlohmann::json& palette_json, ModePalette& 
 }
 
 namespace {
-constexpr std::array<std::pair<ButtonStyle, const char*>, 4> kButtonStyleKeywords = {{
+/// A keyword table's first row is the style a missing or unknown keyword names.
+template <typename Style, size_t N>
+using KeywordTable = std::array<std::pair<Style, const char*>, N>;
+
+constexpr KeywordTable<ButtonStyle, 4> kButtonStyleKeywords = {{
     {ButtonStyle::Solid, "solid"},
     {ButtonStyle::Tonal, "tonal"},
     {ButtonStyle::Tinted, "tinted"},
     {ButtonStyle::Outline, "outline"},
 }};
-} // namespace
 
-const char* button_style_keyword(ButtonStyle style) {
-    for (const auto& [s, word] : kButtonStyleKeywords) {
+constexpr KeywordTable<ProgressStyle, 4> kProgressStyleKeywords = {{
+    {ProgressStyle::Sweep, "sweep"},
+    {ProgressStyle::Flat, "flat"},
+    {ProgressStyle::Glow, "glow"},
+    {ProgressStyle::Glass, "glass"},
+}};
+
+template <typename Style, size_t N>
+const char* keyword_of(const KeywordTable<Style, N>& table, Style style) {
+    for (const auto& [s, word] : table) {
         if (s == style) {
             return word;
         }
     }
-    return "solid";
+    return table.front().second;
 }
 
-ButtonStyle button_style_from_keyword(const std::string& keyword) {
-    for (const auto& [s, word] : kButtonStyleKeywords) {
+template <typename Style, size_t N>
+Style style_of(const KeywordTable<Style, N>& table, const std::string& keyword) {
+    for (const auto& [s, word] : table) {
         if (keyword == word) {
             return s;
         }
     }
-    return ButtonStyle::Solid;
+    return table.front().first;
+}
+} // namespace
+
+const char* button_style_keyword(ButtonStyle style) {
+    return keyword_of(kButtonStyleKeywords, style);
+}
+
+ButtonStyle button_style_from_keyword(const std::string& keyword) {
+    return style_of(kButtonStyleKeywords, keyword);
+}
+
+const char* progress_style_keyword(ProgressStyle style) {
+    return keyword_of(kProgressStyleKeywords, style);
+}
+
+ProgressStyle progress_style_from_keyword(const std::string& keyword) {
+    return style_of(kProgressStyleKeywords, keyword);
 }
 
 ThemeData parse_theme_json(const std::string& json_str, const std::string& filename) {
@@ -328,6 +357,8 @@ ThemeData parse_theme_json(const std::string& json_str, const std::string& filen
             : helix::CardStyle::Fused;
     theme.properties.button_style = helix::button_style_from_keyword(
         helix::json_util::safe_string(json, "button_style", "solid"));
+    theme.properties.progress_style = helix::progress_style_from_keyword(
+        helix::json_util::safe_string(json, "progress_style", "sweep"));
     if (json.contains("button_radius_size")) {
         theme.properties.button_radius_size =
             std::clamp(helix::json_util::safe_int(json, "button_radius_size",
@@ -421,6 +452,7 @@ nlohmann::json theme_to_json(const ThemeData& theme) {
     json["card_style"] =
         theme.properties.card_style == helix::CardStyle::Separate ? "separate" : "fused";
     json["button_style"] = helix::button_style_keyword(theme.properties.button_style);
+    json["progress_style"] = helix::progress_style_keyword(theme.properties.progress_style);
     if (theme.properties.button_radius_size) {
         json["button_radius_size"] = *theme.properties.button_radius_size;
     }

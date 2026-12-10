@@ -2195,6 +2195,7 @@
   <translation tag="FlashForge Creator 5 Pro" pl="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" pl="FlashForge IFS"/>
   <translation tag="Flashforge VDS" pl="Flashforge VDS"/>
+  <translation tag="Flat" pl="Płaski"/>
   <translation tag="Flat, lines fused, smooth" pl="Płaska, linie zlane, gładka"/>
   <translation tag="Flip" pl="Odwróć"/>
   <translation tag="Flip Clock" pl="Zegar klapkowy"/>
@@ -2289,9 +2290,11 @@
   <translation tag="Give a material your slicer sends its own offset" pl="Nadaj osobny offset materiałowi wysyłanemu przez slicer"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." pl="Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera."/>
   <translation tag="Give each home screen widget its own card" pl="Każdy widżet ekranu głównego na osobnej karcie"/>
+  <translation tag="Glass" pl="Szkło"/>
   <translation tag="Glass Effects" pl="Efekty szkła"/>
   <translation tag="Global" pl="Globalny"/>
   <translation tag="Global Z offset" pl="Globalny offset Z"/>
+  <translation tag="Glow" pl="Poświata"/>
   <translation tag="Good" pl="Dobry"/>
   <translation tag="Good Accuracy" pl="Dobra dokładność"/>
   <translation tag="Good Enough" pl="Wystarczająco"/>
@@ -2537,6 +2540,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" pl="Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)"/>
   <translation tag="How many labels to print" pl="Ile etykiet wydrukować"/>
   <translation tag="How much a load pushes through the nozzle" pl="Ile filamentu ładowanie przepycha przez dyszę"/>
+  <translation tag="How progress bars are drawn" pl="Jak rysowane są paski postępu"/>
   <translation tag="How the Jog tab arranges its buttons" pl="Jak zakładka Ruch układa przyciski"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." pl="Jak napędzane są osie drukarki według konfiguracji Klippera. HelixScreen na tej podstawie decyduje, jak działa bazowanie i które narzędzia pasków i ruchu mają zastosowanie."/>
   <translation tag="How the toolhead icon appears" pl="Jak wygląda ikona głowicy"/>
@@ -4147,6 +4151,7 @@
   <translation tag="Profile renamed" pl="Zmieniono nazwę profilu"/>
   <translation tag="Profiles" pl="Profile"/>
   <translation tag="Progress" pl="Postęp"/>
+  <translation tag="Progress Style" pl="Styl postępu"/>
   <translation tag="Progress, file, and time remaining" pl="Postęp, plik i pozostały czas"/>
   <translation tag="Prompt before running this macro" pl="Pytaj przed uruchomieniem tego makra"/>
   <translation tag="Provide a boolean {}" pl="Podaj wartość logiczną {}"/>

@@ -84,6 +84,8 @@ enum class StyleRole {
     Slider,
     Spinner,
     Arc,
+    ProgressTrack,     ///< a progress_bar's track (LV_PART_MAIN), per the theme's progress_style
+    ProgressIndicator, ///< a progress_bar's fill (LV_PART_INDICATOR)
     COUNT
 };
 
@@ -115,6 +117,8 @@ struct ThemePalette {
     int shadow_offset_y = 2;
     /// How the accent button variants are drawn (theme `button_style`).
     helix::ButtonStyle button_style = helix::ButtonStyle::Solid;
+    /// How progress bars are drawn (theme `progress_style`).
+    helix::ProgressStyle progress_style = helix::ProgressStyle::Sweep;
     /// Glass appearance: the shared styles carry glass shadows and rims. Set by ThemeManager
     /// from set_glass(), never by a theme file.
     bool glass = false;
@@ -972,6 +976,49 @@ void configure_button_solid(lv_style_t* style, const ThemePalette& palette) {
     solid.button_style = ButtonStyle::Solid;
     apply_button_look(style, solid, palette.*Accent);
 }
+
+/// What moves on a progress_bar with sheen="true" while it is part-way done.
+enum class ProgressMotion {
+    None,  ///< nothing: the bar is still
+    Sheen, ///< a soft light band glides along the fill
+    Pulse, ///< the leading-edge cap breathes
+};
+
+/// What a theme's progress_style draws for a progress_bar. The ProgressTrack and
+/// ProgressIndicator styles carry what a style can hold; the progress bar draws
+/// the rest (the fill's run from start to leading edge, the sheen, the cap).
+struct ProgressLook {
+    /// Spacing token for the bar's height.
+    const char* height_token = "progress_bar_height";
+    lv_color_t track{};
+    lv_opa_t track_opa = LV_OPA_COVER;
+    /// An inner shadow: this colour at the top of the track, fading out by its middle.
+    std::optional<lv_color_t> track_shade;
+    lv_opa_t track_shade_opa = LV_OPA_TRANSP;
+    /// The fill's colour at the start of the bar and at its leading edge, over
+    /// the filled length.
+    lv_color_t fill_start{};
+    lv_color_t fill_end{};
+    /// A fill lit from above: its colour along the top and bottom edges, with
+    /// fill_end across the middle.
+    struct Lit {
+        lv_color_t top;
+        lv_color_t bottom;
+    };
+    std::optional<Lit> fill_lit;
+    /// The fill's glow, in px; 0 draws none.
+    int glow_width = 0;
+    /// A bright round cap on the fill's leading edge, in this colour.
+    std::optional<lv_color_t> cap;
+    ProgressMotion motion = ProgressMotion::None;
+};
+
+/// The look of a progress bar under @p palette's progress_style.
+ProgressLook progress_look(const ThemePalette& palette);
+
+/// The ProgressTrack and ProgressIndicator roles: progress_look() written into @p style.
+void configure_progress_track(lv_style_t* style, const ThemePalette& palette);
+void configure_progress_indicator(lv_style_t* style, const ThemePalette& palette);
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA

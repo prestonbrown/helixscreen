@@ -2261,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Плоский'
   Flat, lines fused, smooth: Плоская, линии слились, гладкая
   Flip: Отразить
   Flip Clock: Перекидные часы
@@ -2354,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "Задать отдельное смещение для материала, который передаёт слайсер"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Give each home screen widget its own card: Каждый виджет главного экрана на своей карточке
+  Glass: 'Стекло'
   Glass Effects: Эффекты стекла
   Global: Общий
   Global Z offset: Общее смещение Z
+  Glow: 'Свечение'
   Good: Хорошо
   Good Accuracy: Хорошая точность
   Good Enough: "Достаточно"
@@ -2607,6 +2610,7 @@ translations:
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
   How much a load pushes through the nozzle: 'Сколько филамента загрузка выдавливает через сопло'
+  How progress bars are drawn: 'Как рисуются полосы прогресса'
   How the Jog tab arranges its buttons: 'Как вкладка «Джог» располагает кнопки'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Как приводятся в движение оси принтера, согласно конфигурации Klipper. HelixScreen использует это, чтобы определить, как работает хоуминг и какие инструменты для ремней и движения применимы.'
@@ -4232,6 +4236,7 @@ translations:
   Profile renamed: Профиль переименован
   Profiles: Профили
   Progress: 'Прогресс'
+  Progress Style: 'Стиль прогресса'
   Progress, file, and time remaining: Прогресс, файл и остаток времени
   Prompt before running this macro: Спрашивать перед запуском этого макроса
   Provide a boolean {}: 'Укажите логическое значение для {}'

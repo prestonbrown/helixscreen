@@ -50,7 +50,8 @@ bool same_properties(const helix::ThemeProperties& a, const helix::ThemeProperti
            a.shadow_opa == b.shadow_opa && a.shadow_offset_y == b.shadow_offset_y &&
            a.handle_style == b.handle_style && a.handle_color == b.handle_color &&
            a.widget_spacing == b.widget_spacing && a.card_style == b.card_style &&
-           a.button_style == b.button_style && a.button_radius_size == b.button_radius_size;
+           a.button_style == b.button_style && a.progress_style == b.progress_style &&
+           a.button_radius_size == b.button_radius_size;
 }
 
 /// Whether the screen already shows @p theme in @p dark mode, colours included:

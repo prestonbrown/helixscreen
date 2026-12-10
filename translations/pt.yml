@@ -2261,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Plano'
   Flat, lines fused, smooth: Plana, linhas fundidas, lisa
   Flip: Inverter
   Flip Clock: Relógio de palhetas
@@ -2354,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "Dê um offset próprio a um material que o seu slicer envia"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
   Give each home screen widget its own card: Dar a cada widget da tela inicial seu próprio cartão
+  Glass: 'Vidro'
   Glass Effects: Efeitos de Vidro
   Global: Global
   Global Z offset: Deslocamento Z global
+  Glow: 'Brilho'
   Good: Bom
   Good Accuracy: Boa Precisão
   Good Enough: "Bom o suficiente"
@@ -2607,6 +2610,7 @@ translations:
   : 'Quanto tempo segurar para contar como pressão longa, em ms (aumente se o modo de edição ou outras ações dispararem por acidente)'
   How many labels to print: Quantas etiquetas imprimir
   How much a load pushes through the nozzle: 'Quanto um carregamento empurra pelo bico'
+  How progress bars are drawn: 'Como as barras de progresso são desenhadas'
   How the Jog tab arranges its buttons: 'Como a aba Jog organiza os seus botões'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Como os eixos da impressora são acionados, conforme a configuração do Klipper. O HelixScreen usa isso para decidir como funciona o homing e quais ferramentas de correia e movimento se aplicam.'
@@ -4232,6 +4236,7 @@ translations:
   Profile renamed: Perfil renomeado
   Profiles: Perfis
   Progress: 'Progresso'
+  Progress Style: 'Estilo de progresso'
   Progress, file, and time remaining: Progresso, arquivo e tempo restante
   Prompt before running this macro: Perguntar antes de executar esta macro
   Provide a boolean {}: 'Forneça um valor booleano para {}'

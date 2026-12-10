@@ -153,6 +153,7 @@ class ThemeEditorOverlay : public OverlayBase {
     /// The Separate Cards switch: true for a card per widget, false for the fused card.
     void handle_separate_cards_changed(bool separate);
     void handle_button_style_changed(int index);
+    void handle_progress_style_changed(int index);
     void handle_button_radius_changed(int value);
     /// Puts the button radius slider at the corner size buttons are drawn with.
     void sync_button_radius_slider();
@@ -234,6 +235,7 @@ class ThemeEditorOverlay : public OverlayBase {
     helix::Subject spacing_name_subject_{};         ///< widget spacing step, by name
     helix::Subject separate_cards_subject_{};       ///< 1 when each widget has its own card
     helix::Subject button_style_subject_{};         ///< ButtonStyle, as the dropdown's index
+    helix::Subject progress_style_subject_{};       ///< ProgressStyle, as the dropdown's index
     helix::Subject button_radius_name_subject_{};   ///< button corner size, by name
     helix::Subject save_as_status_subject_{};       ///< Save As dialog's error line
     helix::Subject save_as_status_shown_subject_{}; ///< 1 while that line shows

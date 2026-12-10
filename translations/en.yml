@@ -2252,6 +2252,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: Flashforge VDS
+  Flat: Flat
   Flat, lines fused, smooth: Flat, lines fused, smooth
   Flip: Flip
   Flip Clock: Flip Clock
@@ -2344,9 +2345,11 @@ translations:
   Give a material your slicer sends its own offset: Give a material your slicer sends its own offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
   Give each home screen widget its own card: Give each home screen widget its own card
+  Glass: Glass
   Glass Effects: Glass Effects
   Global: Global
   Global Z offset: Global Z offset
+  Glow: Glow
   Good: Good
   Good Accuracy: Good Accuracy
   Good Enough: Good Enough
@@ -2596,6 +2599,7 @@ translations:
   : How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   How many labels to print: How many labels to print
   How much a load pushes through the nozzle: How much a load pushes through the nozzle
+  How progress bars are drawn: How progress bars are drawn
   How the Jog tab arranges its buttons: How the Jog tab arranges its buttons
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
@@ -4208,6 +4212,7 @@ translations:
   Profile renamed: Profile renamed
   Profiles: Profiles
   Progress: Progress
+  Progress Style: Progress Style
   Progress, file, and time remaining: Progress, file, and time remaining
   Prompt before running this macro: Prompt before running this macro
   Provide a boolean {}: Provide a boolean {}

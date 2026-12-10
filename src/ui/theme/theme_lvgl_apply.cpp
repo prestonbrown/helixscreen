@@ -415,6 +415,7 @@ static ThemePalette convert_to_theme_palette(const theme_palette_t* p,
     palette.button_radius =
         helix::theme_button_radius_px(runtime().display, props.effective_button_radius_size());
     palette.button_style = props.button_style;
+    palette.progress_style = props.progress_style;
     palette.border_width = props.border_width;
     palette.border_opacity = props.border_opacity;
     palette.shadow_width = props.shadow_intensity;

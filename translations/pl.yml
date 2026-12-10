@@ -2272,6 +2272,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Płaski'
   Flat, lines fused, smooth: Płaska, linie zlane, gładka
   Flip: Odwróć
   Flip Clock: Zegar klapkowy
@@ -2372,9 +2373,11 @@ translations:
   Give a material your slicer sends its own offset: "Nadaj osobny offset materiałowi wysyłanemu przez slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
   Give each home screen widget its own card: Każdy widżet ekranu głównego na osobnej karcie
+  Glass: 'Szkło'
   Glass Effects: Efekty szkła
   Global: Globalny
   Global Z offset: Globalny offset Z
+  Glow: 'Poświata'
   Good: Dobry
   Good Accuracy: Dobra dokładność
   Good Enough: Wystarczająco
@@ -2624,6 +2627,7 @@ translations:
   : Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)
   How many labels to print: Ile etykiet wydrukować
   How much a load pushes through the nozzle: Ile filamentu ładowanie przepycha przez dyszę
+  How progress bars are drawn: 'Jak rysowane są paski postępu'
   How the Jog tab arranges its buttons: Jak zakładka Ruch układa przyciski
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : Jak napędzane są osie drukarki według konfiguracji Klippera. HelixScreen na tej podstawie decyduje, jak działa bazowanie i które narzędzia pasków i ruchu mają zastosowanie.
@@ -4315,6 +4319,7 @@ translations:
   Profile renamed: Zmieniono nazwę profilu
   Profiles: Profile
   Progress: Postęp
+  Progress Style: 'Styl postępu'
   Progress, file, and time remaining: Postęp, plik i pozostały czas
   Prompt before running this macro: Pytaj przed uruchomieniem tego makra
   Provide a boolean {}: Podaj wartość logiczną {}

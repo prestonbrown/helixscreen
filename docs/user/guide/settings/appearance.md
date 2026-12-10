@@ -71,13 +71,14 @@ Tap **Edit** in the theme explorer to open the theme editor. You can recolor a t
 The editor has two sections:
 
 - **Theme Colors**: 16 color bars, each labeled with what it colors (background, text, primary, success, warning and so on), beside a color picker (above it on the smallest screens). Tap a bar, then pick its color: **Grid** in the header shows a block of ready-made colors, **Sliders** shows Hue, Saturation and Brightness with a **Hex** button to type a code. The row of small chips under the picker holds the theme's own colors, so you can reuse one. The selected bar shows the color's name and hex code.
-- **Style Properties**: six sliders, a menu and a switch.
+- **Style Properties**: six sliders, two menus and a switch.
 
 | Setting | What it does |
 |--------|--------------|
 | **Border Radius** | How rounded corners are, from square to fully round |
 | **Button Style** | How colored buttons look: Solid (filled with the color), Tonal (a raised gray fill with colored text), Tinted (a light wash of the color) or Outline (a colored border, no fill). A dialog's confirm button stays solid |
 | **Button Radius** | How rounded buttons are, separately from cards. It follows Border Radius until you move it |
+| **Progress Style** | How progress bars look: Gradient (one color deepening toward the leading edge), Flat (one solid color), Glow (a thin glowing line with a bright tip) or Glass (a see-through track with a lit fill). On a print or update bar, Gradient adds a moving sheen and Glow a breathing tip |
 | **Border Width** | How thick borders are |
 | **Border Opacity** | How visible borders are (0 is invisible, 255 is solid) |
 | **Shadow Intensity** | How strong drop shadows are (0 turns them off) |
@@ -87,6 +88,8 @@ The editor has two sections:
 The Bamboo theme comes with Separate Cards on and Roomy spacing. Every other built-in theme uses Standard spacing with shared cards.
 
 Most built-in themes use Tonal or Tinted buttons. Gruvbox and Solarized keep Solid buttons, and Hazard uses Outline.
+
+Progress bars: Bamboo, ChatGPT, Gruvbox, Hazard, Material Design and Solarized use Flat. Dracula, Midnight, Tokyo Night and Yami use Glow, and Cupertino uses Glass. The rest use Gradient.
 
 ### Light and Dark Palettes
 

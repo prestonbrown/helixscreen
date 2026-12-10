@@ -2150,6 +2150,7 @@
   <translation tag="FlashForge Creator 5 Pro" ja="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" ja="FlashForge IFS"/>
   <translation tag="Flashforge VDS" ja="Flashforge VDS"/>
+  <translation tag="Flat" ja="フラット"/>
   <translation tag="Flat, lines fused, smooth" ja="平ら、線が融合、なめらか"/>
   <translation tag="Flip" ja="反転"/>
   <translation tag="Flip Clock" ja="パタパタ時計"/>
@@ -2241,9 +2242,11 @@
   <translation tag="Give a material your slicer sends its own offset" ja="スライサーが送る素材に専用のオフセットを設定します"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Give each home screen widget its own card" ja="ホーム画面の各ウィジェットに個別のカードを付ける"/>
+  <translation tag="Glass" ja="ガラス"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
   <translation tag="Global Z offset" ja="グローバルZオフセット"/>
+  <translation tag="Glow" ja="グロー"/>
   <translation tag="Good" ja="良好"/>
   <translation tag="Good Accuracy" ja="良好な精度"/>
   <translation tag="Good Enough" ja="これで十分"/>
@@ -2489,6 +2492,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ja="長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください"/>
   <translation tag="How many labels to print" ja="印刷するラベル枚数"/>
   <translation tag="How much a load pushes through the nozzle" ja="ロード時にノズルから押し出す量"/>
+  <translation tag="How progress bars are drawn" ja="進捗バーの描き方"/>
   <translation tag="How the Jog tab arranges its buttons" ja="ジョグタブのボタン配置"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." ja="Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。"/>
   <translation tag="How the toolhead icon appears" ja="ツールヘッドアイコンの表示スタイル"/>
@@ -4087,6 +4091,7 @@
   <translation tag="Profile renamed" ja="プロファイル名を変更しました"/>
   <translation tag="Profiles" ja="プロファイル"/>
   <translation tag="Progress" ja="進行状況"/>
+  <translation tag="Progress Style" ja="進捗スタイル"/>
   <translation tag="Progress, file, and time remaining" ja="進行状況、ファイル、残り時間"/>
   <translation tag="Prompt before running this macro" ja="このマクロの実行前に確認する"/>
   <translation tag="Provide a boolean {}" ja="{} を真偽値で入力してください"/>

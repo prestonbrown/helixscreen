@@ -2261,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'フラット'
   Flat, lines fused, smooth: 平ら、線が融合、なめらか
   Flip: 反転
   Flip Clock: パタパタ時計
@@ -2354,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
   Give each home screen widget its own card: ホーム画面の各ウィジェットに個別のカードを付ける
+  Glass: 'ガラス'
   Glass Effects: ガラス効果
   Global: グローバル
   Global Z offset: グローバルZオフセット
+  Glow: 'グロー'
   Good: 良好
   Good Accuracy: 良好な精度
   Good Enough: "これで十分"
@@ -2607,6 +2610,7 @@ translations:
   : '長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください'
   How many labels to print: 印刷するラベル枚数
   How much a load pushes through the nozzle: 'ロード時にノズルから押し出す量'
+  How progress bars are drawn: '進捗バーの描き方'
   How the Jog tab arranges its buttons: 'ジョグタブのボタン配置'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。'
@@ -4232,6 +4236,7 @@ translations:
   Profile renamed: プロファイル名を変更しました
   Profiles: プロファイル
   Progress: '進行状況'
+  Progress Style: '進捗スタイル'
   Progress, file, and time remaining: 進行状況、ファイル、残り時間
   Prompt before running this macro: このマクロの実行前に確認する
   Provide a boolean {}: '{} を真偽値で入力してください'

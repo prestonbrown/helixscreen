@@ -2261,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Plat'
   Flat, lines fused, smooth: Plate, lignes fusionnées, lisse
   Flip: Retourner
   Flip Clock: Horloge à volets
@@ -2354,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "Donner son propre décalage à un matériau envoyé par votre slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Donnez à chaque fonction sa propre broche et vérifiez son orthographe dans la configuration d'exemple de la carte, puis redémarrez Klipper.
   Give each home screen widget its own card: "Donner à chaque widget de l'écran d'accueil sa propre carte"
+  Glass: 'Verre'
   Glass Effects: Effets de verre
   Global: Global
   Global Z offset: Décalage Z global
+  Glow: 'Lueur'
   Good: Bon
   Good Accuracy: Bonne précision
   Good Enough: "Suffisant"
@@ -2607,6 +2610,7 @@ translations:
   : 'Durée de maintien avant qu''un appui compte comme un appui long, en ms (augmentez si le mode édition ou d''autres actions se déclenchent par accident)'
   How many labels to print: Combien d'étiquettes imprimer
   How much a load pushes through the nozzle: 'Quantité qu''un chargement pousse à travers la buse'
+  How progress bars are drawn: 'Apparence des barres de progression'
   How the Jog tab arranges its buttons: 'Comment l''onglet Jog dispose ses boutons'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Comment les axes de l''imprimante sont entraînés, selon la config Klipper. HelixScreen s''en sert pour décider du fonctionnement du homing et des outils de courroie et de mouvement applicables.'
@@ -4232,6 +4236,7 @@ translations:
   Profile renamed: Profil renommé
   Profiles: Profils
   Progress: 'Progression'
+  Progress Style: 'Style de progression'
   Progress, file, and time remaining: Progression, fichier et temps restant
   Prompt before running this macro: Demander avant d'exécuter cette macro
   Provide a boolean {}: 'Indiquez une valeur booléenne pour {}'

@@ -162,7 +162,8 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         !int_in("button_radius_size", 0, BorderRadiusSizes::count() - 1)) {
         return std::nullopt;
     }
-    for (const char* key : {"handle_style", "handle_color", "card_style", "button_style"}) {
+    for (const char* key :
+         {"handle_style", "handle_color", "card_style", "button_style", "progress_style"}) {
         const auto v = t.find(key);
         if (v == t.end()) {
             continue;

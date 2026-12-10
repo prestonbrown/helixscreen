@@ -26,7 +26,7 @@
               style_flex_cross_place="center" style_pad_gap="#space_md" hidden="true">
         <bind_flag_if_not_eq subject="download_status" flag="hidden" ref_value="2"/>
         <text_heading text="Downloading..."/>
-        <progress_bar name="download_bar" width="90%" bind_value="download_progress"/>
+        <progress_bar name="download_bar" width="90%" bind_value="download_progress" sheen="true"/>
         <text_muted name="download_progress_text" width="100%" bind_text="download_text" style_text_align="center"/>
       </lv_obj>
 

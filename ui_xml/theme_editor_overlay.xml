@@ -96,6 +96,12 @@
                           min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
                           user_data="button_radius"/>
 
+      <setting_dropdown_row name="row_progress_style"
+                            label="Progress Style" icon="progress_clock" description="How progress bars are drawn"
+                            options="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            options_tag="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            bind_selected="theme_editor_progress_style" callback="on_theme_progress_style_changed"/>
+
       <setting_slider_row name="row_border_width"
                           label="Border Width" icon="ruler" description="Default border thickness" min="0" max="6"
                           value="1" value_subject="theme_editor_border_width" min_icon="minus" max_icon="plus"

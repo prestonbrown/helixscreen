@@ -45,5 +45,6 @@
   "widget_spacing": 1,
   "card_style": "separate",
   "button_style": "tonal",
-  "button_radius_size": 4
+  "button_radius_size": 4,
+  "progress_style": "flat"
 }

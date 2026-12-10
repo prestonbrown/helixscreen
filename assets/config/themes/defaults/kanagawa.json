@@ -42,5 +42,6 @@
   "shadow_intensity": 0,
   "shadow_opa": 0,
   "shadow_offset_y": 2,
-  "button_style": "tonal"
+  "button_style": "tonal",
+  "progress_style": "sweep"
 }

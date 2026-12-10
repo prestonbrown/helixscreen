@@ -184,6 +184,10 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Slider)].configure = configure_slider;
     styles_[static_cast<size_t>(StyleRole::Spinner)].configure = configure_spinner;
     styles_[static_cast<size_t>(StyleRole::Arc)].configure = configure_arc;
+    styles_[static_cast<size_t>(StyleRole::ProgressTrack)].configure =
+        helix::configure_progress_track;
+    styles_[static_cast<size_t>(StyleRole::ProgressIndicator)].configure =
+        helix::configure_progress_indicator;
 }
 
 void ThemeManager::apply_palette(const ThemePalette& palette) {

@@ -204,6 +204,8 @@ void ThemeEditorOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(separate_cards_subject_, 0, "theme_editor_separate_cards",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(button_style_subject_, 0, "theme_editor_button_style", subjects_);
+        UI_MANAGED_SUBJECT_INT(progress_style_subject_, 0, "theme_editor_progress_style",
+                               subjects_);
         UI_MANAGED_SUBJECT_STRING(button_radius_name_subject_, button_radius_name_buf_, "",
                                   "theme_editor_button_radius_name", subjects_);
         UI_MANAGED_SUBJECT_STRING(save_as_status_subject_, save_as_status_buf_, "",
@@ -296,6 +298,11 @@ void ThemeEditorOverlay::register_callbacks() {
         {"on_theme_button_style_changed",
          [](lv_event_t* e) {
              get_theme_editor_overlay().handle_button_style_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_progress_style_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_progress_style_changed(
                  static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
          }},
         {"on_theme_separate_cards_changed",
@@ -492,6 +499,7 @@ void ThemeEditorOverlay::publish_property_values() {
     lv_subject_set_int(&separate_cards_subject_,
                        props.card_style == helix::CardStyle::Separate ? 1 : 0);
     lv_subject_set_int(&button_style_subject_, static_cast<int>(props.button_style));
+    lv_subject_set_int(&progress_style_subject_, static_cast<int>(props.progress_style));
     lv_subject_set_string(&button_radius_name_subject_, lv_tr(helix::BorderRadiusSizes::name(
                                                             props.effective_button_radius_size())));
 }
@@ -598,6 +606,16 @@ void ThemeEditorOverlay::handle_button_style_changed(int index) {
     publish_property_values();
     spdlog::debug("[{}] Button style changed to {}", get_name(),
                   helix::button_style_keyword(editing_theme_.properties.button_style));
+}
+
+void ThemeEditorOverlay::handle_progress_style_changed(int index) {
+    editing_theme_.properties.progress_style = static_cast<helix::ProgressStyle>(
+        std::clamp(index, 0, static_cast<int>(helix::ProgressStyle::Glass)));
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Progress style changed to {}", get_name(),
+                  helix::progress_style_keyword(editing_theme_.properties.progress_style));
 }
 
 void ThemeEditorOverlay::handle_button_radius_changed(int value) {

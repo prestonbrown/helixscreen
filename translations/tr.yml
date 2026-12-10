@@ -2325,9 +2325,11 @@ translations:
   "Give a material your slicer sends its own offset": "Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"
   "Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.": "Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."
   Give each home screen widget its own card: "Her ana ekran widget'ına kendi kartını ver"
+  Glass: 'Cam'
   "Glass Effects": "Cam Efektleri"
   "Global": "Genel"
   "Global Z offset": "Genel Z Ofseti"
+  Glow: 'Parıltı'
   "Good": "İyi"
   "Good Accuracy": "İyi Doğruluk"
   "Good Enough": "Yeterince İyi"
@@ -2575,6 +2577,7 @@ translations:
   : "Basmanın uzun basış sayılması için gereken süre (ms). Yanlışlıkla tetikleniyorsa artırın."
   "How many labels to print": "Yazdırılacak etiket sayısı"
   "How much a load pushes through the nozzle": "Yükleme sırasında nozuldan sürülen filament miktarı"
+  How progress bars are drawn: 'İlerleme çubuklarının görünümü'
   "How the Jog tab arranges its buttons": "Hareket sekmesinin düğme yerleşimi"
   ? "How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply."
   : "Yazıcının Klipper yapılandırmasında belirtilen eksen tahrik düzenidir. HelixScreen bu bilgiye göre referanslama yöntemini ve uygulanabilir kayış/hareket araçlarını belirler."
@@ -4175,6 +4178,7 @@ translations:
   "Profile renamed": "Profil yeniden adlandırıldı"
   "Profiles": "Profiller"
   "Progress": "İlerleme"
+  Progress Style: 'İlerleme stili'
   "Progress, file, and time remaining": "İlerleme, dosya ve kalan süre"
   "Prompt before running this macro": "Bu makroyu çalıştırmadan önce sor"
   "Provide a boolean {}": "Bir mantıksal değer girin: {}"
@@ -7093,6 +7097,7 @@ translations:
   "First-Layer Coach": "İlk Katman Rehberi"
   "First-layer coach": "İlk katman rehberi"
   "Flashforge VDS": "Flashforge VDS"
+  Flat: 'Düz'
   "Flat, lines fused, smooth": "Düz, çizgiler birleşmiş, pürüzsüz"
   "Held at {}": "{} değerinde tutuluyor"
   "Holding {}: the rest print at this height": "{} korunuyor: kalan şeritler bu yükseklikte basılır"

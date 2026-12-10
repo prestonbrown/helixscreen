@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -539,4 +540,44 @@ TEST_CASE("the shipped themes carry the approved button styles", "[theme]") {
     CHECK(load("gruvbox").button_style == ButtonStyle::Solid);
     CHECK(load("material-design").effective_button_radius_size() == 6);
     CHECK_FALSE(load("nord").button_radius_size.has_value());
+}
+
+TEST_CASE("parse_theme_json reads progress_style, sweep when missing or unknown", "[theme]") {
+    CHECK(parse_with(R"(, "progress_style": "glow")").properties.progress_style ==
+          helix::ProgressStyle::Glow);
+    CHECK(parse_with("").properties.progress_style == helix::ProgressStyle::Sweep);
+    CHECK(parse_with(R"(, "progress_style": "neon")").properties.progress_style ==
+          helix::ProgressStyle::Sweep);
+    for (const char* word : {"flat", "glass"}) {
+        auto theme = parse_with(std::string(R"(, "progress_style": ")") + word + "\"");
+        CHECK(std::string(helix::progress_style_keyword(theme.properties.progress_style)) == word);
+    }
+}
+
+TEST_CASE("theme_to_json writes progress_style back", "[theme]") {
+    auto theme = parse_with(R"(, "progress_style": "glass")");
+    auto again = helix::parse_theme_json(theme_to_json(theme).dump(), "again.json");
+    CHECK(again.properties.progress_style == helix::ProgressStyle::Glass);
+}
+
+TEST_CASE("every shipped theme names its approved progress style", "[theme]") {
+    const std::pair<const char*, const char*> picks[] = {
+        {"helixscreen", "sweep"}, {"catppuccin", "sweep"},     {"rose-pine", "sweep"},
+        {"everforest", "sweep"},  {"kanagawa", "sweep"},       {"nord", "sweep"},
+        {"ayu", "sweep"},         {"onedark", "sweep"},        {"bamboo", "flat"},
+        {"hazard", "flat"},       {"material-design", "flat"}, {"chatgpt", "flat"},
+        {"gruvbox", "flat"},      {"solarized", "flat"},       {"cupertino", "glass"},
+        {"tokyonight", "glow"},   {"dracula", "glow"},         {"midnight", "glow"},
+        {"yami", "glow"},
+    };
+    for (const auto& [name, word] : picks) {
+        INFO(name);
+        const std::string path = helix::get_default_themes_directory() + "/" + name + ".json";
+        // Written out in every file, so a changed default never moves a shipped theme.
+        std::ifstream in(path);
+        const std::string text((std::istreambuf_iterator<char>(in)), {});
+        CHECK(text.find(std::string("\"progress_style\": \"") + word + "\"") != std::string::npos);
+        CHECK(std::string(helix::progress_style_keyword(
+                  helix::load_theme_from_file(path).properties.progress_style)) == word);
+    }
 }
