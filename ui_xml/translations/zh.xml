@@ -4790,8 +4790,8 @@
   <translation tag="{} is not set up on this printer" zh="{} 未在此打印机上设置"/>
   <translation tag="{} is still printing. The print keeps running after you switch." zh="{} 仍在打印。切换后打印会继续进行。"/>
   <translation tag="{} is tighter" zh="{} 更紧"/>
-  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry." zh="{}在这台打印机上太慢，因此屏幕改为黑屏。在显示设置中点按测试屏保可重试。"/>
-  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry." zh="{}在这台打印机上太慢，因此改为显示{}。在显示设置中点按测试屏保可重试。"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." zh="{}在这台打印机上太慢，因此屏幕改为黑屏。在显示设置中点按测试屏保可重试。"/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." zh="{}在这台打印机上太慢，因此改为显示{}。在显示设置中点按测试屏保可重试。"/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." zh="{}未装载。打印需要时将暂停。"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" zh="{} 反复导致屏幕崩溃，请选择要连接的打印机"/>
   <translation tag="{} kept crashing the panel; switched back to {}" zh="{} 反复导致屏幕崩溃，已切换回 {}"/>

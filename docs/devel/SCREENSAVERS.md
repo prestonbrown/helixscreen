@@ -246,10 +246,12 @@ on a language change, so the overlay rebuilds its own list after it.
 A marked saver gets a second chance on request. Choosing it from the dropdown, or pressing Test
 while it is the stored choice, calls `ScreensaverManager::retry_too_heavy()`, which clears the
 mark and keeps its bottom level, so the gate measures it again from there. A re-pick of the row
-already selected sends no event, which is why Test is the retry for the stored saver. When the
-gate marks a saver while idle, `DisplaySleepController::wake()` calls
+already selected sends no event, which is why Test is the retry for the stored saver; with Random
+stored, Test clears every saver's mark, since Random draws from all of them. When the gate marks
+a saver while idle, `DisplaySleepController::wake()` calls
 `ScreensaverManager::announce_too_heavy()`, which raises one warning naming the saver and what
-shows in its place; a retry before the wake cancels it.
+shows in its place now. A fallback marked before the wake leaves the notice naming the first
+saver; a retry before the wake cancels it.
 
 Random (`ScreensaverType::RANDOM`, stored as `"random"`) is a choice, not a saver: it has no
 `kScreensavers` row, and its value sits outside the row range so savers added later never

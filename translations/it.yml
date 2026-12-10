@@ -5237,8 +5237,8 @@ translations:
   '{} lines in helixscreen.env were ignored': '{} righe di helixscreen.env sono state ignorate'
   '{} kept crashing the panel; switched back to {}': '{} ha bloccato ripetutamente lo schermo; tornato a {}'
   '{} is tighter': "{} è più tesa"
-  '{} is too slow on this printer, so the screen goes black instead. Press Test in Display settings to retry.': '{} è troppo lento per questa stampante, quindi lo schermo resta nero. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare.'
-  '{} is too slow on this printer, so {} shows instead. Press Test in Display settings to retry.': '{} è troppo lento per questa stampante, quindi viene mostrato {}. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare.'
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} è troppo lento per questa stampante, quindi lo schermo resta nero. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} è troppo lento per questa stampante, quindi viene mostrato {}. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare.'
   "{} isn't loaded. The print will pause when it needs it.": '{} non è caricato. La stampa andrà in pausa quando ne avrà bisogno.'
   '{} kept crashing the panel; pick a printer to connect': '{} ha bloccato ripetutamente lo schermo; scegli una stampante a cui connetterti'
   '{} linked to Spoolman spool #{} from its tag': 'Collegamento di {} alla bobina Spoolman #{} dal suo tag'
