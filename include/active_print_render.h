@@ -47,16 +47,6 @@ constexpr bool decide_render_ready(bool source, bool shares_frames, bool content
     return source && shares_frames && content && first_output && job;
 }
 
-/// May a hidden viewer render for the tile? A 3D render held for the whole
-/// print keeps its VBOs and readback resident, which a constrained device
-/// cannot spare; 2D is always allowed.
-///
-/// @param is_2d       the viewer renders in 2D
-/// @param constrained MemoryInfo::is_constrained_device()
-constexpr bool hidden_render_allowed(bool is_2d, bool constrained) {
-    return is_2d || !constrained;
-}
-
 /// Should a shown frame be redrawn now? Only when the picture changed, and no
 /// sooner than @p min_ms after the last redraw.
 ///

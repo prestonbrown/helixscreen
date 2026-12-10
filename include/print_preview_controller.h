@@ -128,7 +128,7 @@ class PrintPreviewController {
     /// Whether the G-code loads, and its render keeps up, while the panel is
     /// hidden: a viewer whose frames can be shared (gcode_viewer_shares_frames),
     /// while a job holds the machine and a print_render_view exists to show
-    /// it. A 3D viewer on a constrained device never does (hidden_render_allowed).
+    /// it. A 3D viewer on a constrained device never does (frames_shareable).
     bool load_while_hidden() const;
 
     /// Keep the shared render current: a tick that advances the hidden

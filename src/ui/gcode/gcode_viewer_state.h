@@ -121,6 +121,7 @@ class GCodeViewerState {
         // Enhanced shading tiering lives in decide_ssao_enabled() (pure, unit
         // tested); this only applies the result and logs why.
         const bool constrained = helix::get_system_memory_info().is_constrained_device();
+        constrained_device_ = constrained;
         const char* ssao_env = std::getenv("HELIX_SSAO");
         const auto ssao = helix::gcode_viewer::decide_ssao_enabled(constrained, ssao_env);
         ssao_enabled_at_init_ = ssao.enabled;
@@ -419,6 +420,9 @@ class GCodeViewerState {
     /// /display/gpu_3d_blocked; when set, is_using_2d_mode() always returns 2D.
     bool gpu_3d_blocked_{false};
 
+    /// MemoryInfo::is_constrained_device() at construction.
+    bool constrained_device_{false};
+
     /// Disable streaming mode (detail panel uses full-load + budget instead)
     bool streaming_disabled_{false};
 
@@ -529,6 +533,9 @@ void gcode_viewer_occluder_delete_cb(lv_event_t* e);
 
 /// Register the touch handlers (press, drag, release, two-finger gesture) on a viewer.
 void install_input_handlers(lv_obj_t* obj);
+
+/// Give the camera and the 3D renderer a @p width x @p height viewport.
+void apply_3d_viewport(gcode_viewer_state_t* st, int width, int height);
 
 #ifdef ENABLE_3D_RENDERER
 /// Build 3D geometry for the file already loaded, on the viewer's build thread.

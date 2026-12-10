@@ -648,6 +648,13 @@ static void gcode_viewer_draw_cb(lv_event_t* e) {
 /**
  * @brief Size changed callback - update camera aspect ratio on resize
  */
+void helix::gcode_viewer::apply_3d_viewport(gcode_viewer_state_t* st, int width, int height) {
+    st->camera_->set_viewport_size(width, height);
+#ifdef ENABLE_3D_RENDERER
+    st->renderer_->set_viewport_size(width, height);
+#endif
+}
+
 static void gcode_viewer_size_changed_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
     gcode_viewer_state_t* st = get_state(obj);
@@ -662,10 +669,7 @@ static void gcode_viewer_size_changed_cb(lv_event_t* e) {
     int height = lv_area_get_height(&coords);
 
     // Update camera and renderer viewport to match new size
-    st->camera_->set_viewport_size(width, height);
-#ifdef ENABLE_3D_RENDERER
-    st->renderer_->set_viewport_size(width, height);
-#endif
+    apply_3d_viewport(st, width, height);
 
     // Also update 2D renderer if initialized
     if (st->layer_renderer_2d_) {
@@ -1306,6 +1310,10 @@ bool helix::ui::gcode_viewer_has_first_frame(lv_obj_t*) {
 }
 
 bool helix::ui::gcode_viewer_shares_frames(lv_obj_t*) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_apply_pending_fallback(lv_obj_t*) {
     return false;
 }
 

@@ -470,6 +470,7 @@ void gcode_viewer_register(void);
 #include <set>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace helix::ui {
@@ -773,9 +774,29 @@ uint32_t gcode_viewer_frame_version(lv_obj_t* obj);
 /// output, or an installed 3D frame of the current geometry.
 bool gcode_viewer_has_first_frame(lv_obj_t* obj);
 
-/// Another surface can show this viewer's frames: it renders in 2D, or in 3D
-/// with a renderer that has not failed.
+/**
+ * @brief Can another surface show a viewer's frames?
+ *
+ * 2D always. 3D only with a renderer that has not failed, and never on a
+ * constrained device: a 3D render held for the whole print keeps its VBOs
+ * and readback resident, which such a device cannot spare. The same rule
+ * decides whether the tile is ready and whether a hidden viewer renders.
+ *
+ * @param is_2d       the viewer renders in 2D
+ * @param renderer_ok the 3D renderer exists and has not failed
+ * @param constrained MemoryInfo::is_constrained_device()
+ */
+constexpr bool frames_shareable(bool is_2d, bool renderer_ok, bool constrained) {
+    return is_2d || (renderer_ok && !constrained);
+}
+
+/// frames_shareable() for this viewer.
 bool gcode_viewer_shares_frames(lv_obj_t* obj);
+
+/// A 3D viewer whose renderer has failed goes on in 2D now, as its next draw
+/// would. For a hidden viewer, which has no draw to notice the failure.
+/// @return true when the viewer's 3D renderer has failed.
+bool gcode_viewer_apply_pending_fallback(lv_obj_t* obj);
 
 // ==============================================
 // Test Seam
@@ -831,6 +852,15 @@ const helix::gcode::GCodeLayerRenderer* gcode_viewer_2d_renderer(lv_obj_t* viewe
 
 /// The viewer's 3D renderer; null in a build without one.
 helix::gcode::GCodeGLESRenderer* gcode_viewer_3d_renderer(lv_obj_t* viewer);
+
+/// Stand the viewer in for one on a constrained (or roomy) device.
+void gcode_viewer_set_constrained_device(lv_obj_t* viewer, bool constrained);
+
+/// The viewer camera's viewport, width then height.
+std::pair<int, int> gcode_viewer_camera_viewport(lv_obj_t* viewer);
+
+/// The layer of a hidden 3D viewer's last frame request, or kNoHidden3dPost.
+int gcode_viewer_hidden_3d_post_layer(lv_obj_t* viewer);
 
 /// The 3D renderer's geometry palette; empty with no geometry or no 3D renderer.
 std::vector<uint32_t> gcode_viewer_3d_palette(lv_obj_t* viewer);

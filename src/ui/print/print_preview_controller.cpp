@@ -12,7 +12,6 @@
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
-#include "memory_utils.h"
 #include "print_status_preview_decision.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
@@ -697,14 +696,9 @@ void PrintPreviewController::ensure_current() {
 }
 
 bool PrintPreviewController::load_while_hidden() const {
-    if (!gcode_viewer_ || ActivePrintRender::instance().view_count() == 0 ||
-        !job_holds_machine(lifecycle_.state()) ||
-        !helix::ui::gcode_viewer_shares_frames(gcode_viewer_)) {
-        return false;
-    }
-    static const bool constrained = helix::get_system_memory_info().is_constrained_device();
-    return hidden_render_allowed(helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_),
-                                 constrained);
+    return gcode_viewer_ && ActivePrintRender::instance().view_count() > 0 &&
+           job_holds_machine(lifecycle_.state()) &&
+           helix::ui::gcode_viewer_shares_frames(gcode_viewer_);
 }
 
 bool PrintPreviewController::background_pump_wanted() const {
@@ -712,6 +706,9 @@ bool PrintPreviewController::background_pump_wanted() const {
 }
 
 void PrintPreviewController::ensure_background_pump() {
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
     if (!background_pump_wanted()) {
         cancel_background_pump();
         ActivePrintRender::instance().refresh();
@@ -738,6 +735,11 @@ void PrintPreviewController::cancel_background_pump() {
 }
 
 void PrintPreviewController::pump_background_render() {
+    // A 3D renderer that failed since the last tick no longer shares frames;
+    // in 2D the viewer does, so the fallback goes first.
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
     if (!background_pump_wanted()) {
         cancel_background_pump();
         ActivePrintRender::instance().refresh();

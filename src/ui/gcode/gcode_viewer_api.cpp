@@ -670,6 +670,11 @@ static bool pump_offscreen_progress_3d(gcode_viewer_state_t* st, lv_obj_t* obj) 
     if (w <= 0 || h <= 0) {
         return st->renderer_->has_frame();
     }
+    // A viewer never laid out has no viewport of its own yet: the FBO and the
+    // camera's aspect follow this size, as they would follow SIZE_CHANGED.
+    if (st->camera_->get_viewport_width() != w || st->camera_->get_viewport_height() != h) {
+        apply_3d_viewport(st, w, h);
+    }
     // The layer the frame shows: print progress, or every layer when none is set.
     const int layer = st->print_progress_layer_ >= 0 ? st->print_progress_layer_
                                                      : st->renderer_->get_max_layer_index();
@@ -682,8 +687,9 @@ static bool pump_offscreen_progress_3d(gcode_viewer_state_t* st, lv_obj_t* obj) 
         gcode_viewer_refresh_content_offset(st, obj, w, h);
         st->renderer_->request_frame(st->gcode_file, *st->camera_, w, h);
     }
-    // GL that never came up, or a worker that hit a fatal error since the
-    // last tick: the viewer goes on in 2D.
+    // GL that could not come up for this request: the viewer goes on in 2D.
+    // A failure the worker hits later is applied by
+    // gcode_viewer_apply_pending_fallback() on the next tick.
     if (apply_gles_failure_fallback(st, obj, w, h)) {
         return false;
     }
@@ -773,7 +779,21 @@ bool helix::ui::gcode_viewer_shares_frames(lv_obj_t* obj) {
         return true;
     }
 #ifdef ENABLE_3D_RENDERER
-    return st->renderer_ && !st->renderer_->render_failed();
+    return helix::ui::frames_shareable(false, st->renderer_ && !st->renderer_->render_failed(),
+                                       st->constrained_device_);
+#else
+    return false;
+#endif
+}
+
+bool helix::ui::gcode_viewer_apply_pending_fallback(lv_obj_t* obj) {
+    gcode_viewer_state_t* st = get_state(obj);
+    if (!st || st->is_using_2d_mode()) {
+        return false;
+    }
+#ifdef ENABLE_3D_RENDERER
+    const auto [w, h] = hidden_build_size(obj);
+    return apply_gles_failure_fallback(st, obj, w, h);
 #else
     return false;
 #endif
@@ -869,6 +889,31 @@ uint64_t gcode_viewer_load_generation(lv_obj_t* viewer) {
 const helix::gcode::GCodeLayerRenderer* gcode_viewer_2d_renderer(lv_obj_t* viewer) {
     gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
     return st ? st->layer_renderer_2d_.get() : nullptr;
+}
+
+void gcode_viewer_set_constrained_device(lv_obj_t* viewer, bool constrained) {
+    gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
+    if (st) {
+        st->constrained_device_ = constrained;
+    }
+}
+
+std::pair<int, int> gcode_viewer_camera_viewport(lv_obj_t* viewer) {
+    gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
+    if (!st || !st->camera_) {
+        return {0, 0};
+    }
+    return {st->camera_->get_viewport_width(), st->camera_->get_viewport_height()};
+}
+
+int gcode_viewer_hidden_3d_post_layer(lv_obj_t* viewer) {
+#ifdef ENABLE_3D_RENDERER
+    gcode_viewer_state_t* st = viewer ? get_state(viewer) : nullptr;
+    return st ? st->hidden_3d_post_layer_ : helix::ui::kNoHidden3dPost;
+#else
+    (void)viewer;
+    return helix::ui::kNoHidden3dPost;
+#endif
 }
 
 helix::gcode::GCodeGLESRenderer* gcode_viewer_3d_renderer(lv_obj_t* viewer) {

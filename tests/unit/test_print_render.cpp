@@ -317,13 +317,13 @@ TEST_CASE("a hidden 3D viewer asks for a frame per layer, no sooner than the thr
     CHECK(should_post_hidden_3d(1000 + k3dHiddenPostMinMs, 1000, 3, 3, false));
 }
 
-TEST_CASE("a constrained device renders the tile from a hidden viewer only in 2D",
-          "[print_render]") {
-    using helix::ui::hidden_render_allowed;
-    CHECK(hidden_render_allowed(true, true));
-    CHECK(hidden_render_allowed(true, false));
-    CHECK(hidden_render_allowed(false, false));
-    CHECK_FALSE(hidden_render_allowed(false, true));
+TEST_CASE("a constrained device shares a viewer's frames only in 2D", "[print_render]") {
+    using helix::ui::frames_shareable;
+    CHECK(frames_shareable(true, false, true));
+    CHECK(frames_shareable(true, true, false));
+    CHECK(frames_shareable(false, true, false));
+    CHECK_FALSE(frames_shareable(false, true, true));
+    CHECK_FALSE(frames_shareable(false, false, false));
 }
 
 TEST_CASE("the tile's render is ready only with a shareable frame", "[print_render]") {
@@ -397,6 +397,23 @@ helix::gcode::RenderFrame block_frame(const GCodeGLESRenderer& renderer) {
     return frame;
 }
 
+lv_obj_t* make_3d_viewer(lv_obj_t* parent) {
+    lv_obj_t* viewer = helix::ui::gcode_viewer_create(parent);
+    REQUIRE(viewer != nullptr);
+    lv_obj_set_size(viewer, 64, 64);
+    lv_obj_update_layout(viewer);
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
+    REQUIRE_FALSE(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
+    return viewer;
+}
+
+/// Make a GL-less 3D renderer report a failed GPU path, as a fatal GL error does.
+void fail_renderer(GCodeGLESRenderer& r3d) {
+    const auto empty = std::make_shared<const ParsedGCodeFile>();
+    r3d.render(nullptr, empty, helix::gcode::GCodeCamera{}, nullptr);
+    REQUIRE(r3d.render_failed());
+}
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 3D frame zooms to the whole model",
@@ -460,16 +477,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a cleared or released 3D frame draws nothing 
     CHECK_FALSE(after.painted);
 }
 
-static lv_obj_t* make_3d_viewer(lv_obj_t* parent) {
-    lv_obj_t* viewer = helix::ui::gcode_viewer_create(parent);
-    REQUIRE(viewer != nullptr);
-    lv_obj_set_size(viewer, 64, 64);
-    lv_obj_update_layout(viewer);
-    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
-    REQUIRE_FALSE(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
-    return viewer;
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "the tile shows a 3D viewer's frame only while it has one",
                  "[print_render][gles]") {
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
@@ -504,9 +511,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the tile shows a 3D viewer's frame only whi
         CHECK_FALSE(draw_on_canvas(32, 32, draw).drew);
     }
     SECTION("the renderer fails") {
-        const auto empty = std::make_shared<const ParsedGCodeFile>();
-        r3d->render(nullptr, empty, helix::gcode::GCodeCamera{}, nullptr);
-        REQUIRE(r3d->render_failed());
+        fail_renderer(*r3d);
+        CHECK_FALSE(helix::ui::gcode_viewer_shares_frames(viewer));
+    }
+    SECTION("a constrained device: a 3D frame is never the tile's") {
+        helix::test_access::gcode_viewer_set_constrained_device(viewer, true);
         CHECK_FALSE(helix::ui::gcode_viewer_shares_frames(viewer));
     }
     render.refresh();
@@ -534,6 +543,112 @@ TEST_CASE_METHOD(LVGLTestFixture, "a paused 3D viewer pumped with no GL goes on 
 
     helix::ui::gcode_viewer_clear(viewer);
     lv_obj_delete(viewer);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a GL failure between hidden ticks puts the tile on the viewer's 2D render",
+                 "[print_render][gles][print_status]") {
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    auto& render = ActivePrintRender::instance();
+    render.add_view();
+
+    lv_obj_t* thumb = lv_image_create(test_screen());
+    lv_obj_t* viewer = make_3d_viewer(test_screen());
+    PrintLifecycleState lifecycle;
+    lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
+    helix::ui::PrintPreviewController controller("TestPrintRender3D", get_printer_state(),
+                                                 lifecycle,
+                                                 helix::ui::PrintPreviewController::Host{
+                                                     .show_viewer = [](bool) {},
+                                                     .parsed_file_loaded = []() {},
+                                                     .is_active = []() { return false; },
+                                                 });
+    controller.attach_widgets(thumb, viewer, nullptr);
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    helix::ui::gcode_viewer_set_paused(viewer, true);
+    GCodeGLESRenderer* r3d = helix::test_access::gcode_viewer_3d_renderer(viewer);
+    REQUIRE(r3d != nullptr);
+    GCodeGLESRendererTestAccess::install(*r3d, block_frame(*r3d));
+    controller.ensure_background_pump();
+    REQUIRE(controller.background_pump_running());
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+
+    // The worker hits a fatal GL error while the overlay is hidden.
+    fail_renderer(*r3d);
+    bool ready = false;
+    for (int i = 0; i < 2000 && !ready; ++i) {
+        controller.pump_background_render();
+        ready = helix::ui::gcode_viewer_has_first_frame(viewer);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(helix::ui::gcode_viewer_is_using_2d_mode(viewer));
+    CHECK(controller.background_pump_running());
+    CHECK(render_ready() == 1);
+
+    controller.detach_widgets();
+    render.remove_view();
+    render.set_source(nullptr);
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(viewer);
+    lv_obj_delete(thumb);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a hidden 3D viewer never laid out renders at its parent's size",
+                 "[print_render][gles][gcode_viewer]") {
+    lv_obj_t* parent = lv_obj_create(test_screen());
+    lv_obj_set_style_pad_all(parent, 0, 0);
+    lv_obj_set_style_border_width(parent, 0, 0);
+    lv_obj_set_size(parent, 180, 90);
+    lv_obj_t* viewer = make_3d_viewer(parent);
+    lv_obj_set_size(viewer, 0, 0);
+    lv_obj_update_layout(parent);
+    REQUIRE(lv_obj_get_content_width(parent) == 180);
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    helix::ui::gcode_viewer_set_paused(viewer, true);
+    GCodeGLESRenderer* r3d = helix::test_access::gcode_viewer_3d_renderer(viewer);
+    REQUIRE(r3d != nullptr);
+
+    helix::ui::gcode_viewer_pump_offscreen_progress(viewer);
+    CHECK(GCodeGLESRendererTestAccess::viewport(*r3d) == std::pair<int, int>{180, 90});
+    CHECK(helix::test_access::gcode_viewer_camera_viewport(viewer) == std::pair<int, int>{180, 90});
+
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(parent);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a new load lets a hidden 3D viewer ask for a frame at once",
+                 "[print_render][gles][gcode_viewer]") {
+    constexpr const char* kFile = "tower.gcode";
+    lv_obj_t* viewer = make_3d_viewer(test_screen());
+    lv_obj_t* src = make_2d_viewer(test_screen());
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    helix::ui::gcode_viewer_set_paused(viewer, true);
+    helix::ui::gcode_viewer_pump_offscreen_progress(viewer);
+    REQUIRE(helix::test_access::gcode_viewer_hidden_3d_post_layer(viewer) !=
+            helix::ui::kNoHidden3dPost);
+
+    helix::test_access::gcode_viewer_install_loaded_file(src, make_tower(kFile));
+    // A parked parse is adopted only with the file it came from on disk.
+    const std::string dir = get_helix_cache_dir("gcode_temp");
+    std::filesystem::create_directories(dir);
+    const std::string temp_path =
+        dir + "/" + helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, kFile);
+    std::ofstream(temp_path, std::ios::binary | std::ios::trunc) << "G1 X10 Y0 E1\n";
+    REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+    REQUIRE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile));
+    helix::test_access::gcode_viewer_wait_for_build(viewer);
+    CHECK(helix::test_access::gcode_viewer_hidden_3d_post_layer(viewer) ==
+          helix::ui::kNoHidden3dPost);
+
+    helix::ui::gcode_viewer_discard_handoff();
+    helix::ui::UpdateQueue::instance().drain();
+    std::filesystem::remove(temp_path);
+    helix::ui::gcode_viewer_clear(viewer);
+    helix::ui::gcode_viewer_clear(src);
+    lv_obj_delete(viewer);
+    lv_obj_delete(src);
 }
 #endif
 
