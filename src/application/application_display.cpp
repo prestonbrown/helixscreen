@@ -99,6 +99,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
 /// chrome follows the display DPI.
 void apply_display_scale(lv_display_t* display, const helix::ScaleDecision& d) {
     helix::DisplayMetrics::set_auto_scale(d.auto_scale);
+    helix::DisplayMetrics::set_layout_factor(d.layout_factor);
     helix::DisplayMetrics::set_active_scale(d.ui_scale);
     lv_display_set_dpi(display, d.lvgl_dpi);
     spdlog::info("[Application] Display metrics: dpi={:.0f} (source={}) → ui_scale={:.3f} "

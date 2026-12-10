@@ -69,6 +69,7 @@ struct ScaleDecision {
     double auto_scale;    ///< From the DPI alone
     double ui_scale;      ///< After the stored setting
     int32_t lvgl_dpi;     ///< kReferenceDpi scaled by ui_scale, for lv_display_set_dpi
+    double layout_factor; ///< The factor the decision was made with (1 off Android)
 };
 
 /// Human-readable source name, for the one startup log line that records how
@@ -170,8 +171,10 @@ class DisplayMetrics {
     ///
     /// @p layout_factor is how many logical pixels one layout pixel spans: Android
     /// draws at native resolution and reaches its layout scale
-    /// (helix_render_scale_for_density()) through the UI scale. The DPI is judged per
-    /// layout pixel and the auto scale multiplied back by the factor, capped at kMaxScale.
+    /// (helix_render_scale_for_density()) through the UI scale. A measured DPI is
+    /// judged per layout pixel and the auto scale multiplied back by the factor. A
+    /// user DPI override names the drawn surface's DPI and takes no factor. The
+    /// stored setting is relative to the factor (scale_for_setting()).
     static ScaleDecision decide_scale(int user_override_dpi,
                                       std::optional<double> platform_native_dpi, int native_w,
                                       int native_h, int logical_w, int logical_h,
@@ -211,20 +214,27 @@ class DisplayMetrics {
     /// Stored UI-scale setting meaning "follow the panel's DPI".
     static constexpr int kScaleSettingAutomatic = 0;
 
-    /// Smallest stored setting that is not Automatic. The scale only ever
-    /// grows, so there is nothing below the authored size to offer.
-    static constexpr int kMinScaleSettingPercent = 100;
+    /// Smallest stored setting that is not Automatic. The setting is relative to
+    /// the layout factor, so below 100 only shrinks where the factor exceeds 1
+    /// (an Android phone or TV); the effective scale never drops below 1.
+    static constexpr int kMinScaleSettingPercent = 50;
     static constexpr int kMaxScaleSettingPercent = static_cast<int>(kMaxScale * 100);
 
     /// The scale a stored UI-scale setting selects.
     ///
     /// @p user_scale_percent is the persisted setting: kScaleSettingAutomatic
-    /// to follow @p auto_scale, or an explicit percentage. Anything outside
+    /// to follow @p auto_scale, or a percentage of @p layout_factor (100% is the
+    /// device's normal size), clamped to [1, kMaxScale]. Anything outside
     /// [kMinScaleSettingPercent, kMaxScaleSettingPercent] falls back to
     /// @p auto_scale rather than clamping — a setting that far out is a
     /// corrupt or hand-edited value, and honouring a clamped version of it
     /// would silently pin the UI to a size nobody chose.
-    static double scale_for_setting(int user_scale_percent, double auto_scale);
+    static double scale_for_setting(int user_scale_percent, double auto_scale,
+                                    double layout_factor = 1.0);
+
+    /// The effective UI scale @p percent of @p layout_factor asks for, before any
+    /// clamp: what the settings row judges its steps by.
+    static double setting_scale(int percent, double layout_factor);
 
     /// The DPI-derived scale, before the stored setting had its say. The
     /// settings UI shows it as the "Automatic (150%)" hint, so it has to
@@ -232,6 +242,11 @@ class DisplayMetrics {
     /// set_active_scale(); defaults to 1.0.
     static void set_auto_scale(double scale);
     static double auto_scale();
+
+    /// The layout factor of the running display (ScaleDecision::layout_factor),
+    /// set alongside set_auto_scale(); defaults to 1.0.
+    static void set_layout_factor(double factor);
+    static double layout_factor();
 
     /// The process-wide scale, resolved during display init and again when
     /// the drawing surface changes size (decide_scale). It defaults to 1.0 so

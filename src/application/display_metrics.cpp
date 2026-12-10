@@ -76,6 +76,7 @@ constexpr FontFamily kFontFamilies[] = {
 /// or change DPI at runtime (see project notes on fixed-geometry screens).
 double g_active_scale = 1.0;
 double g_auto_scale = 1.0;
+double g_layout_factor = 1.0;
 
 } // namespace
 
@@ -190,8 +191,11 @@ ScaleDecision DisplayMetrics::decide_scale(int user_override_dpi,
         (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
     ScaleDecision d{};
     d.resolved = resolve_dpi(user_override_dpi, platform_dpi, board);
-    d.auto_scale = std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
-    d.ui_scale = scale_for_setting(scale_setting, d.auto_scale);
+    d.layout_factor = factor;
+    d.auto_scale = d.resolved.source == DpiSource::UserOverride
+                       ? ui_scale_for_dpi(d.resolved.dpi)
+                       : std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
+    d.ui_scale = scale_for_setting(scale_setting, d.auto_scale, factor);
     d.lvgl_dpi = static_cast<int32_t>(std::lround(kReferenceDpi * d.ui_scale));
     return d;
 }
@@ -297,13 +301,20 @@ std::string DisplayMetrics::scaled_font_name(const std::string& font_name, doubl
     return font_name;
 }
 
-double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_scale) {
+double DisplayMetrics::setting_scale(int percent, double layout_factor) {
+    const double factor =
+        (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
+    return static_cast<double>(percent) / 100.0 * factor;
+}
+
+double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_scale,
+                                         double layout_factor) {
     const double fallback = (std::isfinite(auto_scale) && auto_scale >= 1.0) ? auto_scale : 1.0;
     if (user_scale_percent < kMinScaleSettingPercent ||
         user_scale_percent > kMaxScaleSettingPercent) {
         return fallback;
     }
-    return static_cast<double>(user_scale_percent) / 100.0;
+    return std::clamp(setting_scale(user_scale_percent, layout_factor), 1.0, kMaxScale);
 }
 
 void DisplayMetrics::set_auto_scale(double scale) {
@@ -312,6 +323,14 @@ void DisplayMetrics::set_auto_scale(double scale) {
 
 double DisplayMetrics::auto_scale() {
     return g_auto_scale;
+}
+
+void DisplayMetrics::set_layout_factor(double factor) {
+    g_layout_factor = (std::isfinite(factor) && factor >= 1.0) ? factor : 1.0;
+}
+
+double DisplayMetrics::layout_factor() {
+    return g_layout_factor;
 }
 
 void DisplayMetrics::set_active_scale(double scale) {

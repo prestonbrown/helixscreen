@@ -81,9 +81,17 @@ enum class UiScaleOffer {
 /// The explicit UI scale percentages, in dropdown order after Automatic.
 std::vector<int> ui_scale_percents(UiScaleOffer offer);
 
-/// The explicit steps at which a @p width x @p height screen still holds the
-/// smallest layout (480x272) in either orientation.
-std::vector<int> fitting_ui_scale_percents(int width, int height);
+/// Automatic as a percentage of the device's normal size, so a phone at its
+/// density's own size reads "Automatic (100%)".
+int auto_ui_scale_percent(double auto_scale, double layout_factor);
+
+/// The explicit steps a device with @p layout_factor offers: those whose effective
+/// scale (DisplayMetrics::setting_scale()) lies in [1, DisplayMetrics::kMaxScale].
+std::vector<int> offered_ui_scale_percents(double layout_factor);
+
+/// The offered steps at which a @p width x @p height screen still holds the
+/// smallest layout (480x272) in layout pixels, in either orientation.
+std::vector<int> fitting_ui_scale_percents(int width, int height, double layout_factor = 1.0);
 
 /// Whether a row offering Automatic (resolving to @p auto_percent) and @p fitting
 /// gives more than one size to choose from.
