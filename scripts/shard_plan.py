@@ -47,6 +47,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catch2_shard_tests import spec_line  # noqa: E402
+
 DEFAULT_KEY = "# default"
 SPLIT_SHARE = 8  # a file over 1/SPLIT_SHARE of a shard's share is split
 TAG_UNSAFE = set('[]\\,"*~ ')
@@ -70,22 +73,10 @@ def read_weights(path: Path) -> tuple[dict[str, float], float]:
     return weights, default
 
 
-def quoted(name: str) -> str:
-    """A name as a quoted Catch2 test spec. Inside quotes a comma still ends
-    the spec and a backslash escapes, so both arrive escaped, and so does the
-    quote itself."""
-    out = []
-    for ch in name:
-        if ch in '\\,"':
-            out.append("\\")
-        out.append(ch)
-    return '"' + "".join(out) + '"'
-
-
 def name_line(name: str) -> str:
-    """An --input-file line selecting one case. Quoted: Catch2 reads an
-    unquoted line starting with '#' as a comment."""
-    return quoted(name)
+    """An --input-file line selecting one case: quoted, because Catch2 reads
+    a line starting with '#' as a comment."""
+    return spec_line(name)
 
 
 def file_line(tag: str, excluded: list[str]) -> str:
@@ -93,7 +84,7 @@ def file_line(tag: str, excluded: list[str]) -> str:
     excluded ones. Catch2 wraps a line that does not start with a quote in
     quotes, which would make the tag a name; the empty quoted name in front
     keeps it a tag and selects nothing itself."""
-    return '""[#' + tag + "]" + "".join("~" + quoted(n) for n in excluded)
+    return '""[#' + tag + "]" + "".join("~" + spec_line(n) for n in excluded)
 
 
 def file_tag(path: str) -> str:

@@ -148,7 +148,7 @@ triage() {
     contains "verdict: fails alone" "$output"
     contains "alone: failed 3/3" "$output"
     lacks "composition:" "$output"
-    [ "$(cat "$DIR/5.failed")" = victim ]
+    [ "$(cat "$DIR/5.failed")" = '"victim"' ]
     contains "repro: $FAKE --input-file $DIR/5.failed" "$output"
     [ ! -e "$PINS" ]
 }

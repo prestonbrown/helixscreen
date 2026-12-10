@@ -2,9 +2,10 @@
 """Tests for scripts/catch2_shard_tests.py.
 
 The shard diagnostics write this file so a failing shard can be replayed with
-`helix-tests --input-file`. Catch2 splits a spec on commas and reads [] and *
-structurally, so a name carrying any of them has to arrive escaped or the
-replay silently selects a different set of tests than the shard ran.
+`helix-tests --input-file`. Catch2 skips a line starting with '#', splits a
+spec on commas and reads [] and * structurally, so every name arrives quoted
+and escaped or the replay silently selects a different set of tests than the
+shard ran.
 """
 
 import io
@@ -41,6 +42,7 @@ def _listing(*names: str) -> str:
         ("a [bracketed] name", "a \\[bracketed\\] name"),
         ("a * star", "a \\* star"),
         ("back\\slash", "back\\\\slash"),
+        ('says "hi"', 'says \\"hi\\"'),
     ],
 )
 def test_escapes_every_spec_metacharacter(raw, escaped):
@@ -54,9 +56,16 @@ def test_backslash_is_escaped_before_the_escapes_it_would_swallow():
     assert escape("a\\,b") == "a\\\\\\,b"
 
 
+def test_a_name_starting_with_a_hash_is_not_a_comment_line(monkeypatch):
+    # Catch2 skips an --input-file line that starts with '#', so the replay
+    # would silently leave this case out.
+    lines = _run(_listing("#1127 spiral-vase: index bounds"), monkeypatch)
+    assert lines == ['"#1127 spiral-vase: index bounds"']
+
+
 def test_one_line_per_test_case(monkeypatch):
     lines = _run(_listing("first", "second", "third"), monkeypatch)
-    assert lines == ["first", "second", "third"]
+    assert lines == ['"first"', '"second"', '"third"']
 
 
 def test_tags_and_wrapped_names_cannot_leak_into_the_count(monkeypatch):
@@ -64,12 +73,12 @@ def test_tags_and_wrapped_names_cannot_leak_into_the_count(monkeypatch):
     # each name and wraps long ones, so its line count is not a test count.
     long_name = "a name long enough that the human listing would wrap it across lines"
     lines = _run(_listing(long_name, "short"), monkeypatch)
-    assert lines == [long_name, "short"]
+    assert lines == [f'"{long_name}"', '"short"']
 
 
 def test_xml_entities_are_decoded(monkeypatch):
     lines = _run(_listing("a &amp; b &lt;c&gt;"), monkeypatch)
-    assert lines == ["a & b <c>"]
+    assert lines == ['"a & b <c>"']
 
 
 def test_empty_listing_is_not_an_error(monkeypatch):
@@ -126,7 +135,7 @@ def test_failed_in_keeps_only_cases_with_a_failed_line(tmp_path, monkeypatch):
         ]
     )
     assert _failed(LISTING, log, tmp_path, monkeypatch) == [
-        "changed sources since the link warn once\\, naming both states"
+        '"changed sources since the link warn once\\, naming both states"'
     ]
 
 
@@ -145,7 +154,7 @@ def test_failed_in_matches_a_section_failure_by_name(tmp_path, monkeypatch):
         ]
     )
     assert _failed(LISTING, log, tmp_path, monkeypatch) == [
-        "warn_if_binary_stale prints to stderr unless opted out"
+        '"warn_if_binary_stale prints to stderr unless opted out"'
     ]
 
 
@@ -168,4 +177,4 @@ def test_failed_in_a_fatal_signal_counts(tmp_path, monkeypatch):
             "  SIGSEGV - Segmentation violation signal",
         ]
     )
-    assert _failed(LISTING, log, tmp_path, monkeypatch) == ["passes"]
+    assert _failed(LISTING, log, tmp_path, monkeypatch) == ['"passes"']

@@ -3,13 +3,16 @@
 """Turn a Catch2 XML test listing into a filter file --input-file can replay.
 
 Reads `helix-tests --list-tests --reporter xml` on stdin, writes one test name
-per line on stdout, escaped so Catch2 parses each line as a single test spec.
+per line on stdout, quoted and escaped so Catch2 reads each line as exactly
+that one test spec.
 
-Catch2 splits a spec on commas and reads [] as tags and * as a wildcard, so a
-name carrying any of those has to arrive backslash-escaped; quoting the name
-does not work. The human `--list-tests` output cannot be used for this at all:
-it indents tags under each name and wraps long names across lines, so a line
-count there is not a test count.
+Catch2 reads an --input-file line starting with '#' as a comment, so every line
+is quoted. Inside the quotes a comma still splits the spec and a backslash
+escapes, so commas, backslashes and quotes arrive backslash-escaped, and so do
+[] and *, which name a tag and a wildcard outside quotes. The human
+`--list-tests` output cannot be used for this at all: it indents tags under
+each name and wraps long names across lines, so a line count there is not a
+test count.
 
 `--failed-in LOG` keeps only the cases whose block in LOG (the console
 reporter's output for the same run) holds a `FAILED` line. The console's
@@ -25,7 +28,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 # Backslash first, or it would escape the escapes added after it.
-_SPECIAL = "\\,[]*"
+_SPECIAL = "\\,[]*\""
 
 
 def escape(name: str) -> str:
@@ -35,6 +38,11 @@ def escape(name: str) -> str:
             out.append("\\")
         out.append(ch)
     return "".join(out)
+
+
+def spec_line(name: str) -> str:
+    """An --input-file line selecting the case with exactly this name."""
+    return '"' + escape(name) + '"'
 
 
 _RULE = re.compile(r"^-{20,}$")
@@ -124,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
             place = (case.findtext("SourceInfo/File") or "", case.findtext("SourceInfo/Line") or "")
             if _compact(name) not in names and not any(_same_place(place, f) for f in places):
                 continue
-        print(escape(name))
+        print(spec_line(name))
     return 0
 
 

@@ -233,7 +233,7 @@ tests/shell/test_translation_files_gate.bats	scripts/check_translation_files.py 
 tests/shell/test_translation_identity_gate.bats	scripts/check_translation_identity.py translations/en.yml
 tests/shell/test_translations_mk.bats	Makefile mk/translations.mk
 tests/shell/test_tree_stamp.bats	docs/README.md scripts/tree_stamp.sh tests/test_helpers/stale_binary_check.h
-tests/shell/test_triage_shard.bats	scripts/triage_shard.sh
+tests/shell/test_triage_shard.bats	scripts/triage_shard.sh scripts/catch2_shard_tests.py
 tests/shell/test_tsan_resplit_shard.bats	scripts/tsan_resplit_shard.sh
 tests/shell/test_update_platform_coverage.bats	.github/workflows/release.yml mk/cross.mk scripts/lib/installer/platform.sh server/crash-worker/src/index.ts src/platform/platform_table.cpp tests/unit/test_update_checker.cpp
 tests/shell/test_update_queue_leak_gate.bats	scripts/check_update_queue_leaks.py scripts/update_queue_leak_baseline.txt

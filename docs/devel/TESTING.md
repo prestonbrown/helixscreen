@@ -183,7 +183,7 @@ shard 95
   ran 194 test case(s) -> /tmp/helix-shards-TINI6P/95.tests (build/bin/helix-tests --input-file replays it)
   failing assertion(s): tests/unit/test_widget_content_fits.cpp:858
   failing case(s) -> /tmp/helix-shards-TINI6P/95.failed:
-    firmware_restart tile fits its cell
+    "firmware_restart tile fits its cell"
   shard repro: build/bin/helix-tests '~[.] ~[slow]' --shard-count 96 --shard-index 95
   alone: failed 0/3
   alone-pinned: failed 0/3

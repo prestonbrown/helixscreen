@@ -150,11 +150,21 @@ def test_a_name_catch2_would_match_to_another_case_shares_its_shard():
         ('says "hi"', '"says \\"hi\\""'),
         ("back\\slash", '"back\\\\slash"'),
         ("~not an exclusion", '"~not an exclusion"'),
-        ("[not a tag]", '"[not a tag]"'),
+        ("[not a tag]", '"\\[not a tag\\]"'),
     ],
 )
 def test_name_lines_quote_and_escape_the_name(name, line):
     assert name_line(name) == line
+
+
+def test_no_input_file_line_starts_with_a_hash():
+    # Catch2 skips an --input-file line starting with '#' as a comment.
+    every = _cases({"#weird": ["#1 a", "#2 b"], "test_x": ["#3 c"], "test_y": ["#4 d", "e"]})
+    every.append(("#5 alone", "tests/unit/#odd[1].cpp"))
+    units = build_units(every, every, {"#4 d": 9.0}, 0.01, 2)
+    lines = [ln for u in units for ln in u.lines]
+    assert len(lines) >= 4
+    assert all(ln.startswith('"') for ln in lines), lines
 
 
 def test_a_file_line_keeps_its_tag_a_tag():
