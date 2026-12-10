@@ -37,8 +37,8 @@ src/ui/calibration/ui_panel_motor_ripple.cpp  # not in the v1 Core+AMS cut
 src/ui/screensaver/  # all 33 src/ files beneath
 src/mock/  # all 41 src/ files beneath
 src/platform/display/  # all 12 src/ files beneath
-src/platform/input/  # all 5 src/ files beneath
 #   touch_calibration.cpp: GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/platform/input/  # all 5 src/ files beneath
 src/platform/usb/  # all 5 src/ files beneath
 
 # --- individual files (same dir, partially compiled) ---
