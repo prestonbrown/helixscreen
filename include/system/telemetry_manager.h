@@ -102,7 +102,7 @@ extern std::atomic<int> klippy_state_int;
 extern std::atomic<bool> screensaver_active;
 extern std::atomic<bool> awake_hold_held;     ///< helix::display_awake_hold() is held
 extern std::atomic<bool> job_holding_machine; ///< job_holds_machine() of the print lifecycle
-/// A long Moonraker outage lapsed the awake holds (helix::DisconnectedHoldLapse).
+/// A long Moonraker or Klipper outage lapsed the awake holds (helix::DisconnectedHoldLapse).
 extern std::atomic<bool> awake_holds_lapsed;
 /// The G-code viewer that last loaded or ticked with a file: 0 none loaded, 1 2D, 2 3D.
 extern std::atomic<int> gcode_viewer_mode;

@@ -28,6 +28,7 @@
 #include "display_awake_hold.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "klippy_state.h"
 #include "lvgl_test_fixture.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
@@ -236,12 +237,15 @@ TEST_CASE("DisplayAwakeToken holds at most once and releases what it took",
 // A job the screen can no longer see stops holding it awake (#2215)
 // ============================================================================
 
-TEST_CASE_METHOD(SleepWhilePrintingFixture,
-                 "an awake hold lapses after a 10 minute Moonraker outage and returns on reconnect",
-                 "[application][display][sleep][disconnected-hold-lapse]") {
+TEST_CASE_METHOD(
+    SleepWhilePrintingFixture,
+    "an awake hold lapses after a 10 minute outage and returns when the job is visible",
+    "[application][display][sleep][disconnected-hold-lapse]") {
     // Either hold: a print with sleep-while-printing off, or a view's awake hold.
     const bool awake_hold = GENERATE(false, true);
-    CAPTURE(awake_hold);
+    // Either outage: the websocket drops, or Moonraker stays up with Klipper in error.
+    const bool klippy_error = GENERATE(false, true);
+    CAPTURE(awake_hold, klippy_error);
     helix::DisplayAwakeToken token;
     if (awake_hold) {
         DisplaySettingsManager::instance().set_sleep_while_printing(true);
@@ -254,18 +258,29 @@ TEST_CASE_METHOD(SleepWhilePrintingFixture,
         printer_state.set_printer_connection_state(static_cast<int>(state), "");
         helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
     };
-    set_connection(helix::ConnectionState::CONNECTED);
+    auto job_visible = [&] {
+        set_connection(helix::ConnectionState::CONNECTED);
+        printer_state.set_klippy_state_sync(helix::KlippyState::READY);
+    };
+    auto outage = [&] {
+        if (klippy_error) {
+            printer_state.set_klippy_state_sync(helix::KlippyState::ERROR);
+        } else {
+            set_connection(helix::ConnectionState::RECONNECTING);
+        }
+    };
+    job_visible();
 
     DisplayManager mgr;
     mgr.set_dim_timeout(0);
     mgr.check_display_sleep();
 
-    // Connected, the hold keeps the screen up past the lapse time.
+    // Visible, the hold keeps the screen up past the lapse time.
     lv_tick_inc(helix::kDisconnectedHoldLapseMs + 5000);
     mgr.check_display_sleep();
     REQUIRE_FALSE(mgr.is_display_sleeping());
 
-    set_connection(helix::ConnectionState::RECONNECTING);
+    outage();
     mgr.check_display_sleep(); // the outage clock starts here
 
     lv_tick_inc(helix::kDisconnectedHoldLapseMs - 1000);
@@ -284,8 +299,8 @@ TEST_CASE_METHOD(SleepWhilePrintingFixture,
     CHECK(tc::awake_hold_held.load() == awake_hold);
     CHECK(tc::job_holding_machine.load() == !awake_hold);
 
-    // Back online with the job or view still holding: the screen wakes and stays up.
-    set_connection(helix::ConnectionState::CONNECTED);
+    // Visible again with the job or view still holding: the screen wakes and stays up.
+    job_visible();
     mgr.check_display_sleep();
     CHECK_FALSE(mgr.is_display_sleeping());
     CHECK_FALSE(tc::awake_holds_lapsed.load());

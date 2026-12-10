@@ -342,11 +342,12 @@ void DisplaySleepController::tick_decide_and_act() {
 
     const auto lifecycle = get_printer_state().print_state().get_print_lifecycle();
     // A job or a waiting view holds the screen up only while the screen can still see the
-    // job: after a long Moonraker outage the last-known print may have ended long ago.
-    const bool connected =
-        lv_subject_get_int(
-            get_printer_state().network_state().get_moonraker_connection_state_subject()) == 1;
-    const bool holds_apply = m_disconnected_hold_lapse.holds_apply(connected, lv_tick_get());
+    // job: Moonraker up and Klipper ready, which is what nav_buttons_enabled means. After a
+    // long outage of either, the last-known print may have ended long ago.
+    const bool job_visible =
+        lv_subject_get_int(get_printer_state().network_state().get_nav_buttons_enabled_subject()) ==
+        1;
+    const bool holds_apply = m_disconnected_hold_lapse.holds_apply(job_visible, lv_tick_get());
     {
         namespace tc = helix::telemetry_context;
         tc::job_holding_machine.store(job_holds_machine(lifecycle), std::memory_order_relaxed);
@@ -356,9 +357,9 @@ void DisplaySleepController::tick_decide_and_act() {
     if (holds_apply != m_holds_applied) {
         m_holds_applied = holds_apply;
         if (holds_apply) {
-            spdlog::info("[DisplaySleep] Moonraker reconnected; awake holds apply again");
+            spdlog::info("[DisplaySleep] Moonraker and Klipper are back; awake holds apply again");
         } else {
-            spdlog::info("[DisplaySleep] Moonraker unreachable for {}s; awake holds lapse "
+            spdlog::info("[DisplaySleep] Moonraker or Klipper down for {}s; awake holds lapse "
                          "(job held: {}, awake hold: {})",
                          helix::kDisconnectedHoldLapseMs / 1000, job_holds_machine(lifecycle),
                          helix::display_awake_hold().is_held());
