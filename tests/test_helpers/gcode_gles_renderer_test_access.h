@@ -50,11 +50,6 @@ class GCodeGLESRendererTestAccess {
         return renderer.scene_gen_.load();
     }
 
-    /// The transform a frame of @p camera is drawn with.
-    static glm::mat4 mvp(const GCodeGLESRenderer& renderer, const GCodeCamera& camera) {
-        return renderer.build_mvp(camera);
-    }
-
     /// A frame begun (setup_frame ran) but not finished: refinement in progress.
     static void start_frame(GCodeGLESRenderer& renderer, const GCodeCamera& camera) {
         renderer.frame_mvp_ = renderer.build_mvp(camera);

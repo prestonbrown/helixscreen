@@ -365,31 +365,32 @@ using helix::gcode::GCodeGLESRendererTestAccess;
 constexpr int kFrameW = 200;
 constexpr int kFrameH = 100;
 
-/// A camera fitted to @p box on a kFrameW x kFrameH viewport.
-helix::gcode::GCodeCamera fitted_camera(const helix::gcode::AABB& box) {
-    helix::gcode::GCodeCamera camera;
-    camera.set_viewport_size(kFrameW, kFrameH);
-    camera.fit_to_bounds(box);
-    return camera;
+/// The box block_frame() paints, in world units.
+helix::gcode::AABB block_box() {
+    helix::gcode::AABB box;
+    box.expand({80.0f, 20.0f, 0.0f});
+    box.expand({120.0f, 80.0f, 1.0f});
+    return box;
 }
 
-/// A finished frame of @p camera's view, opaque only where @p box projects:
-/// what the worker reads back for a model on a clear background.
-helix::gcode::RenderFrame model_frame(const GCodeGLESRenderer& renderer,
-                                      const helix::gcode::GCodeCamera& camera,
-                                      const helix::gcode::AABB& box) {
+/// A finished kFrameW x kFrameH frame whose transform maps world x and y
+/// straight to pixel x and y, opaque only over block_box(): pixels x 80..119,
+/// y 20..79, a 40x60 block left of center in the wide frame.
+helix::gcode::RenderFrame block_frame(const GCodeGLESRenderer& renderer) {
     helix::gcode::RenderFrame frame;
     frame.width = kFrameW;
     frame.height = kFrameH;
-    frame.mvp = GCodeGLESRendererTestAccess::mvp(renderer, camera);
+    // ndc_x = x / 100 - 1, ndc_y = 1 - y / 50: pixel = world on both axes.
+    frame.mvp = glm::mat4(1.0f);
+    frame.mvp[0][0] = 1.0f / 100.0f;
+    frame.mvp[3][0] = -1.0f;
+    frame.mvp[1][1] = -1.0f / 50.0f;
+    frame.mvp[3][1] = 1.0f;
+    frame.mvp[2][2] = 0.0f;
     frame.generation = GCodeGLESRendererTestAccess::scene_generation(renderer);
     frame.pixels.assign(static_cast<size_t>(kFrameW) * kFrameH * 4, 0);
-    const auto b = helix::gcode::project_aabb_to_screen(frame.mvp, box, kFrameW, kFrameH);
-    REQUIRE(b.valid);
-    for (int y = std::max(0, static_cast<int>(b.min_y));
-         y < std::min(kFrameH, static_cast<int>(b.max_y)); ++y) {
-        for (int x = std::max(0, static_cast<int>(b.min_x));
-             x < std::min(kFrameW, static_cast<int>(b.max_x)); ++x) {
+    for (int y = 20; y < 80; ++y) {
+        for (int x = 80; x < 120; ++x) {
             std::memset(&frame.pixels[(static_cast<size_t>(y) * kFrameW + x) * 4], 0xFF, 4);
         }
     }
@@ -402,39 +403,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 3D frame zooms to the wh
                  "[print_render][gles]") {
     GCodeGLESRenderer renderer;
     renderer.set_viewport_size(kFrameW, kFrameH);
-    const auto tower = make_tower();
-    const auto camera = fitted_camera(tower->global_bounding_box);
-    const auto frame = model_frame(renderer, camera, tower->global_bounding_box);
-    GCodeGLESRendererTestAccess::install(renderer, frame);
+    GCodeGLESRendererTestAccess::install(renderer, block_frame(renderer));
     REQUIRE(renderer.has_frame());
 
-    // The model is a narrow part of the wide frame, so the whole-frame fit
-    // would leave it small in the middle of the dest.
-    const auto b = helix::gcode::project_aabb_to_screen(frame.mvp, tower->global_bounding_box,
-                                                        kFrameW, kFrameH);
-    REQUIRE(b.max_x - b.min_x < kFrameW * 3 / 5);
-
+    // The 40x60 block fills a 100x100 tile on its height: scale 100/60, so
+    // 66 x 100 pixels, centered across (17..83). Fitting the whole 200x100
+    // frame instead would leave it 20x30 pixels.
     const CanvasDraw full = draw_on_canvas(100, 100, [&](lv_layer_t* layer, const lv_area_t& a) {
-        return renderer.draw_frame_scaled(layer, a, tower->global_bounding_box);
+        return renderer.draw_frame_scaled(layer, a, block_box());
     });
     REQUIRE(full.drew);
     REQUIRE(full.painted);
-    const bool spans_w = full.min_x <= 2 && full.max_x >= 97;
-    const bool spans_h = full.min_y <= 2 && full.max_y >= 97;
-    CHECK((spans_w || spans_h));
-    CHECK(std::abs((full.min_x + full.max_x) - 99) <= 3);
-    CHECK(std::abs((full.min_y + full.max_y) - 99) <= 3);
+    CHECK(std::abs(full.min_x - 17) <= 2);
+    CHECK(std::abs(full.max_x - 83) <= 2);
+    CHECK(full.min_y <= 1);
+    CHECK(full.max_y >= 97);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "the 3D frame version moves per installed frame only",
                  "[print_render][gles]") {
     GCodeGLESRenderer renderer;
     renderer.set_viewport_size(kFrameW, kFrameH);
-    const auto tower = make_tower();
-    const auto camera = fitted_camera(tower->global_bounding_box);
     const uint32_t start = renderer.frame_version();
 
-    const auto frame = model_frame(renderer, camera, tower->global_bounding_box);
+    const auto frame = block_frame(renderer);
     GCodeGLESRendererTestAccess::install(renderer, frame);
     CHECK(renderer.frame_version() == start + 1);
     GCodeGLESRendererTestAccess::install(renderer, frame);
@@ -451,13 +443,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a cleared or released 3D frame draws nothing 
                  "[print_render][gles]") {
     GCodeGLESRenderer renderer;
     renderer.set_viewport_size(kFrameW, kFrameH);
-    const auto tower = make_tower();
-    const auto camera = fitted_camera(tower->global_bounding_box);
     const auto draw = [&](lv_layer_t* layer, const lv_area_t& a) {
-        return renderer.draw_frame_scaled(layer, a, tower->global_bounding_box);
+        return renderer.draw_frame_scaled(layer, a, block_box());
     };
-    GCodeGLESRendererTestAccess::install(renderer,
-                                         model_frame(renderer, camera, tower->global_bounding_box));
+    GCodeGLESRendererTestAccess::install(renderer, block_frame(renderer));
     REQUIRE(draw_on_canvas(32, 32, draw).drew);
 
     SECTION("cleared") {
@@ -488,16 +477,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the tile shows a 3D viewer's frame only whi
 
     auto& render = ActivePrintRender::instance();
     lv_obj_t* viewer = make_3d_viewer(test_screen());
-    auto tower = make_tower();
-    const auto box = tower->global_bounding_box;
-    helix::test_access::gcode_viewer_install_loaded_file(viewer, std::move(tower));
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
     GCodeGLESRenderer* r3d = helix::test_access::gcode_viewer_3d_renderer(viewer);
     REQUIRE(r3d != nullptr);
     render.set_source(viewer);
     render.refresh();
     CHECK(render_ready() == 0); // loaded, but no frame yet
 
-    GCodeGLESRendererTestAccess::install(*r3d, model_frame(*r3d, fitted_camera(box), box));
+    GCodeGLESRendererTestAccess::install(*r3d, block_frame(*r3d));
     CHECK(helix::ui::gcode_viewer_has_first_frame(viewer));
     render.refresh();
     REQUIRE(render_ready() == 1);
