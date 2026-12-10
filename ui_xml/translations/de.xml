@@ -732,6 +732,9 @@
   <translation tag="Building preview: %d%%" de="Vorschau wird erstellt: %d%%"/>
   <translation tag="Bundle Uploaded" de="Paket hochgeladen"/>
   <translation tag="Busy" de="Beschäftigt"/>
+  <translation tag="Button Radius" de="Tastenradius"/>
+  <translation tag="Button Style" de="Tastenstil"/>
+  <translation tag="Button corner roundness" de="Eckenrundung der Tasten"/>
   <translation tag="Button taps and navigation sounds" de="Tastentöne und Navigationstöne"/>
   <translation tag="Buzz Servo" de="Servo antippen"/>
   <translation tag="Buzzing the motor of {}" de="Motor von {} summt"/>
@@ -2102,6 +2105,7 @@
   <translation tag="File not found on printer." de="Datei auf dem Drucker nicht gefunden."/>
   <translation tag="File not found: {}" de="Datei nicht gefunden: {}"/>
   <translation tag="Filename" de="Dateiname"/>
+  <translation tag="Files" de="Dateien"/>
   <translation tag="Filter" de="Filter"/>
   <translation tag="Filter Fan" de="Filterlüfter"/>
   <translation tag="Find the filament cutter&apos;s position" de="Position des Filamentschneiders ermitteln"/>
@@ -2148,6 +2152,7 @@
   <translation tag="FlashForge Creator 5 Pro" de="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" de="FlashForge IFS"/>
   <translation tag="Flashforge VDS" de="Flashforge VDS"/>
+  <translation tag="Flat" de="Flach"/>
   <translation tag="Flat, lines fused, smooth" de="Flach, Linien verschmolzen, glatt"/>
   <translation tag="Flip" de="Spiegeln"/>
   <translation tag="Flip Clock" de="Klappzahluhr"/>
@@ -2220,6 +2225,7 @@
   <translation tag="GCode Console" de="G-Code-Konsole"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" de="Spiel vorbei!&#10;Punkte: {}&#10;Zum Neustart tippen"/>
   <translation tag="Gantry leveling failed" de="Gantry-Nivellierung fehlgeschlagen"/>
+  <translation tag="Gap between home screen widgets" de="Abstand zwischen den Widgets des Startbildschirms"/>
   <translation tag="Gate" de="Gate"/>
   <translation tag="Gates" de="Gates"/>
   <translation tag="Gateway" de="Gateway"/>
@@ -2237,9 +2243,12 @@
   <translation tag="GitHub response too large" de="GitHub-Antwort zu groß"/>
   <translation tag="Give a material your slicer sends its own offset" de="Einem Material, das dein Slicer sendet, einen eigenen Offset geben"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." de="Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten."/>
+  <translation tag="Give each home screen widget its own card" de="Jedem Widget des Startbildschirms eine eigene Karte geben"/>
+  <translation tag="Glass" de="Glas"/>
   <translation tag="Glass Effects" de="Glaseffekte"/>
   <translation tag="Global" de="Global"/>
   <translation tag="Global Z offset" de="Globaler Z-Versatz"/>
+  <translation tag="Glow" de="Leuchten"/>
   <translation tag="Good" de="Gut"/>
   <translation tag="Good Accuracy" de="Gute Genauigkeit"/>
   <translation tag="Good Enough" de="Gut genug"/>
@@ -2475,6 +2484,7 @@
   <translation tag="Hours" de="Stunden"/>
   <translation tag="Hours left" de="Stunden übrig"/>
   <translation tag="How Z-axis movement is displayed" de="Wie Z-Achsen-Bewegung angezeigt wird"/>
+  <translation tag="How action buttons are drawn" de="Wie Aktionstasten dargestellt werden"/>
   <translation tag="How far and how fast a lane ejects" de="Wie weit und wie schnell eine Spur auswirft"/>
   <translation tag="How far filament is pushed back into the box on eject" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird (mm)"/>
@@ -2484,6 +2494,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" de="Wie lange gedrückt werden muss, damit es als langes Drücken zählt, in ms (erhöhen, wenn der Bearbeitungsmodus oder andere Aktionen versehentlich auslösen)"/>
   <translation tag="How many labels to print" de="Wie viele Etiketten drucken"/>
   <translation tag="How much a load pushes through the nozzle" de="Wie viel ein Ladevorgang durch die Düse drückt"/>
+  <translation tag="How progress bars are drawn" de="Wie Fortschrittsbalken gezeichnet werden"/>
   <translation tag="How the Jog tab arranges its buttons" de="Wie der Verfahren-Tab seine Tasten anordnet"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." de="Wie die Achsen des Druckers angetrieben werden, so wie die Klipper-Konfiguration es angibt. HelixScreen entscheidet damit, wie das Homing funktioniert und welche Riemen- und Bewegungswerkzeuge passen."/>
   <translation tag="How the toolhead icon appears" de="Darstellung des Toolhead-Symbols"/>
@@ -3589,6 +3600,7 @@
   <translation tag="Off:" de="Aus:"/>
   <translation tag="Off: runs with these values without asking" de="Aus: führt diese Werte aus, ohne zu fragen"/>
   <translation tag="Offer to save Z-offset changes to the printer config" de="Anbieten, Z-Offset-Änderungen in der Druckerkonfiguration zu speichern"/>
+  <translation tag="Offline" de="Offline"/>
   <translation tag="Offset" de="Versatz"/>
   <translation tag="Offset per material" de="Offset pro Material"/>
   <translation tag="Offsets Saved" de="Offsets gespeichert"/>
@@ -3628,6 +3640,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." de="Tür oder Deckel zum Abkühlen öffnen, den Abluftlüfter prüfen, dann fortsetzen."/>
   <translation tag="Open the extruder as your manual shows." de="Extruder wie im Handbuch gezeigt öffnen."/>
   <translation tag="Open the slot editor when you load a new spool" de="Slot-Editor öffnen, wenn eine neue Spule eingelegt wird"/>
+  <translation tag="Open your print files" de="Deine Druckdateien öffnen"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" de="OpenAMS verwaltet diese Spule in Spoolman, das hier nur Material, Farbe, Marke und Gewicht annimmt"/>
   <translation tag="OpenAMS manages this spool&apos;s link" de="OpenAMS verwaltet die Verknüpfung dieser Spule"/>
   <translation tag="Opened" de="Geöffnet"/>
@@ -3650,6 +3663,7 @@
   <translation tag="Other" de="Andere"/>
   <translation tag="Other…" de="Andere…"/>
   <translation tag="Outcome" de="Ergebnis"/>
+  <translation tag="Outline" de="Umriss"/>
   <translation tag="Output Device" de="Ausgabegerät"/>
   <translation tag="Output Mode" de="Ausgabemodus"/>
   <translation tag="Output Pin" de="Ausgangspin"/>
@@ -3994,6 +4008,7 @@
   <translation tag="Printer Setup: Review" de="Druckereinrichtung: Überprüfung"/>
   <translation tag="Printer Setup: Touch Calibration" de="Druckereinrichtung: Touch-Kalibrierung"/>
   <translation tag="Printer Shutdown" de="Drucker-Abschaltung"/>
+  <translation tag="Printer State" de="Druckerstatus"/>
   <translation tag="Printer Type" de="Druckertyp"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" de="Drucker hat Auftrag angenommen, druckt aber nicht – prüfen Sie Abdeckung, Papier und Etikettentyp (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" de="Druckerbefehl &apos;{}&apos; fehlgeschlagen: {}"/>
@@ -4035,6 +4050,7 @@
   <translation tag="Printing now" de="Drucken"/>
   <translation tag="Printing test label..." de="Testetikett wird gedruckt..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." de="Das Drucken mit dem falschen Material kann zu Verstopfungen, schlechter Haftung oder fehlgeschlagenen Drucken führen."/>
+  <translation tag="Printing, paused, idle or offline at a glance" de="Druckt, pausiert, bereit oder offline auf einen Blick"/>
   <translation tag="Printing: start after this job" de="Druck läuft: nach diesem Auftrag starten"/>
   <translation tag="Prints" de="Drucke"/>
   <translation tag="Prints Trend" de="Drucktrend"/>
@@ -4078,6 +4094,7 @@
   <translation tag="Profile renamed" de="Profil umbenannt"/>
   <translation tag="Profiles" de="Profile"/>
   <translation tag="Progress" de="Fortschritt"/>
+  <translation tag="Progress Style" de="Fortschrittsstil"/>
   <translation tag="Progress, file, and time remaining" de="Fortschritt, Datei und Restzeit"/>
   <translation tag="Prompt before running this macro" de="Vor dem Ausführen dieses Makros nachfragen"/>
   <translation tag="Provide a boolean {}" de="Geben Sie einen booleschen Wert für {} an"/>
@@ -4376,6 +4393,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" de="Drucker neu starten. Wird SSH weiterhin abgelehnt, siehe die Installationsanleitung für den Snapmaker U1"/>
   <translation tag="Restart to apply" de="Neustart zum Übernehmen"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." de="Neu starten, den Werkzeugkopf neu einsetzen und prüfen, ob das Hotend vollständig eingesetzt ist."/>
+  <translation tag="Restarting" de="Neustart"/>
   <translation tag="Restarting HelixScreen..." de="HelixScreen wird neu gestartet..."/>
   <translation tag="Restarting Klipper to drop the results..." de="Klipper wird neu gestartet, um die Ergebnisse zu verwerfen..."/>
   <translation tag="Restarting Klipper..." de="Klipper wird neu gestartet..."/>
@@ -4447,6 +4465,7 @@
   <translation tag="Right" de="Rechts"/>
   <translation tag="Right belt" de="Riemen rechts"/>
   <translation tag="Role:" de="Rolle:"/>
+  <translation tag="Roomy" de="Geräumig"/>
   <translation tag="Rotate" de="Drehen"/>
   <translation tag="Rotating tips for using your printer" de="Wechselnde Tipps zu Ihrem Drucker"/>
   <translation tag="Rotation" de="Drehung"/>
@@ -4724,6 +4743,7 @@
   <translation tag="Sensors" de="Sensoren"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." de="Sensoren, die erkennen, wenn das Filament ausgeht oder klemmt. Lege in den Sensoreinstellungen fest, was jeder bewirkt."/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." de="Sensoren, die den Filamentdurchmesser beim Einzug messen. Konfiguriere sie in den Sensoreinstellungen."/>
+  <translation tag="Separate Cards" de="Getrennte Karten"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." de="Separate Ein-/Aus-Makros. HelixScreen verfolgt den Status."/>
   <translation tag="Server Setup" de="Server-Einrichtung"/>
   <translation tag="Server-side edits" de="Bearbeitung auf dem Server"/>
@@ -4878,6 +4898,7 @@
   <translation tag="Soft" de="Weich"/>
   <translation tag="Soft filament is never unloaded" de="Weiches Filament wird nie entladen"/>
   <translation tag="Software Updates" de="Software-Updates"/>
+  <translation tag="Solid" de="Gefüllt"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." de="Einige Filamente stimmen nicht mit der Vorgabe des Slicers überein."/>
   <translation tag="Some mapped slots are short on filament:" de="Einige zugeordnete Slots haben zu wenig Filament:"/>
   <translation tag="Some settings will take effect after restart." de="Einige Einstellungen werden nach dem Neustart wirksam."/>
@@ -4889,6 +4910,7 @@
   <translation tag="Sounds" de="Töne"/>
   <translation tag="Source" de="Quelle"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" de="Space Debris Mod von Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" de="Großzügig"/>
   <translation tag="Spaghetti Detection" de="Spaghetti-Erkennung"/>
   <translation tag="Spaghetti detected" de="Spaghetti erkannt"/>
   <translation tag="Spaghetti detected (%d%%)" de="Spaghetti erkannt (%d%%)"/>
@@ -4988,6 +5010,7 @@
   <translation tag="Start the calibration again" de="Starten Sie die Kalibrierung erneut"/>
   <translation tag="Start the calibration again from the screen." de="Kalibrierung erneut am Bildschirm starten."/>
   <translation tag="Started" de="Gestartet"/>
+  <translation tag="Starting" de="Startet"/>
   <translation tag="Starting Print..." de="Druck starten..."/>
   <translation tag="Starting download..." de="Download wird gestartet..."/>
   <translation tag="Starting nozzle clean..." de="Düsenreinigung starten..."/>
@@ -5870,6 +5893,7 @@
   <translation tag="Timeout" de="Zeitüberschreitung"/>
   <translation tag="Times" de="Anzahl"/>
   <translation tag="Timezone" de="Zeitzone"/>
+  <translation tag="Tinted" de="Getönt"/>
   <translation tag="Tip Forming" de="Spitzenformung"/>
   <translation tag="Tip Forming Failed" de="Spitzenformung fehlgeschlagen"/>
   <translation tag="Tip forming" de="Spitzenformung"/>
@@ -5896,6 +5920,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" de="Werkzeugkopf-LED dieses Werkzeugs umschalten"/>
   <translation tag="Toggle toolhead LED for an extruder" de="Werkzeugkopf-LED für einen Extruder umschalten"/>
   <translation tag="Toggle:" de="Umschalten:"/>
+  <translation tag="Tonal" de="Tonal"/>
   <translation tag="Too high" de="Zu hoch"/>
   <translation tag="Too high: lines not sticking" de="Zu hoch: Linien haften nicht"/>
   <translation tag="Too humid" de="Zu feucht"/>
@@ -6355,6 +6380,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." de="WiFi nicht verfügbar. Netzwerksuche nicht möglich."/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." de="WiFi wurde konfiguriert, aber die Hardware ist nicht verfügbar. Prüfen Sie die Systemkonfiguration."/>
   <translation tag="Widget Labels" de="Widget-Beschriftungen"/>
+  <translation tag="Widget Spacing" de="Widget-Abstand"/>
   <translation tag="Widget removed" de="Widget entfernt"/>
   <translation tag="Width" de="Breite"/>
   <translation tag="Width Sensor" de="Breitensensor"/>

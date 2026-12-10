@@ -732,6 +732,9 @@
   <translation tag="Building preview: %d%%" ja="プレビューを作成中: %d%%"/>
   <translation tag="Bundle Uploaded" ja="バンドルをアップロードしました"/>
   <translation tag="Busy" ja="ビジー状態"/>
+  <translation tag="Button Radius" ja="ボタンの角の丸み"/>
+  <translation tag="Button Style" ja="ボタンのスタイル"/>
+  <translation tag="Button corner roundness" ja="ボタンの角の丸み"/>
   <translation tag="Button taps and navigation sounds" ja="ボタンタップとナビゲーション音"/>
   <translation tag="Buzz Servo" ja="サーボを小刻みに動かす"/>
   <translation tag="Buzzing the motor of {}" ja="{}のモーターを振動中"/>
@@ -2102,6 +2105,7 @@
   <translation tag="File not found on printer." ja="プリンター上にファイルが見つかりません。"/>
   <translation tag="File not found: {}" ja="ファイルが見つかりません: {}"/>
   <translation tag="Filename" ja="ファイル名"/>
+  <translation tag="Files" ja="ファイル"/>
   <translation tag="Filter" ja="フィルター"/>
   <translation tag="Filter Fan" ja="フィルターファン"/>
   <translation tag="Find the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
@@ -2148,6 +2152,7 @@
   <translation tag="FlashForge Creator 5 Pro" ja="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" ja="FlashForge IFS"/>
   <translation tag="Flashforge VDS" ja="Flashforge VDS"/>
+  <translation tag="Flat" ja="フラット"/>
   <translation tag="Flat, lines fused, smooth" ja="平ら、線が融合、なめらか"/>
   <translation tag="Flip" ja="反転"/>
   <translation tag="Flip Clock" ja="パタパタ時計"/>
@@ -2220,6 +2225,7 @@
   <translation tag="GCode Console" ja="Gコードコンソール"/>
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ja="ゲームオーバー！&#10;スコア: {}&#10;タップでリスタート"/>
   <translation tag="Gantry leveling failed" ja="ガントリーレベリングに失敗しました"/>
+  <translation tag="Gap between home screen widgets" ja="ホーム画面ウィジェット間の余白"/>
   <translation tag="Gate" ja="ゲート"/>
   <translation tag="Gates" ja="ゲート"/>
   <translation tag="Gateway" ja="ゲートウェイ"/>
@@ -2237,9 +2243,12 @@
   <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
   <translation tag="Give a material your slicer sends its own offset" ja="スライサーが送る素材に専用のオフセットを設定します"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
+  <translation tag="Give each home screen widget its own card" ja="ホーム画面の各ウィジェットに個別のカードを付ける"/>
+  <translation tag="Glass" ja="ガラス"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
   <translation tag="Global Z offset" ja="グローバルZオフセット"/>
+  <translation tag="Glow" ja="グロー"/>
   <translation tag="Good" ja="良好"/>
   <translation tag="Good Accuracy" ja="良好な精度"/>
   <translation tag="Good Enough" ja="これで十分"/>
@@ -2475,6 +2484,7 @@
   <translation tag="Hours" ja="時間"/>
   <translation tag="Hours left" ja="残り時間"/>
   <translation tag="How Z-axis movement is displayed" ja="Z軸の移動表示方法"/>
+  <translation tag="How action buttons are drawn" ja="操作ボタンの表示方法"/>
   <translation tag="How far and how fast a lane ejects" ja="レーンの取り出し距離と速度"/>
   <translation tag="How far filament is pushed back into the box on eject" ja="取り出し時にフィラメントをボックスへ押し戻す距離"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
@@ -2484,6 +2494,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ja="長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください"/>
   <translation tag="How many labels to print" ja="印刷するラベル枚数"/>
   <translation tag="How much a load pushes through the nozzle" ja="ロード時にノズルから押し出す量"/>
+  <translation tag="How progress bars are drawn" ja="進捗バーの描き方"/>
   <translation tag="How the Jog tab arranges its buttons" ja="ジョグタブのボタン配置"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." ja="Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。"/>
   <translation tag="How the toolhead icon appears" ja="ツールヘッドアイコンの表示スタイル"/>
@@ -3589,6 +3600,7 @@
   <translation tag="Off:" ja="オフ:"/>
   <translation tag="Off: runs with these values without asking" ja="オフ: これらの値で確認なしに実行"/>
   <translation tag="Offer to save Z-offset changes to the printer config" ja="Z-Offset の変更をプリンター設定に保存する操作を表示します"/>
+  <translation tag="Offline" ja="オフライン"/>
   <translation tag="Offset" ja="オフセット"/>
   <translation tag="Offset per material" ja="素材ごとのオフセット"/>
   <translation tag="Offsets Saved" ja="オフセットを保存しました"/>
@@ -3628,6 +3640,7 @@
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." ja="ドアまたはふたを開けて冷まし、排気ファンを確認してから再開してください。"/>
   <translation tag="Open the extruder as your manual shows." ja="マニュアルに従ってエクストルーダーを開きます。"/>
   <translation tag="Open the slot editor when you load a new spool" ja="新しいスプールを装填したときにスロットエディタを開く"/>
+  <translation tag="Open your print files" ja="印刷ファイルを開く"/>
   <translation tag="OpenAMS keeps this spool in Spoolman, which takes only material, color, brand and weight here" ja="OpenAMS はこのスプールを Spoolman で管理しており、ここでは素材、色、ブランド、重量のみ変更できます"/>
   <translation tag="OpenAMS manages this spool&apos;s link" ja="このスプールのリンクは OpenAMS が管理しています"/>
   <translation tag="Opened" ja="開"/>
@@ -3650,6 +3663,7 @@
   <translation tag="Other" ja="その他"/>
   <translation tag="Other…" ja="その他…"/>
   <translation tag="Outcome" ja="結果"/>
+  <translation tag="Outline" ja="アウトライン"/>
   <translation tag="Output Device" ja="出力デバイス"/>
   <translation tag="Output Mode" ja="出力モード"/>
   <translation tag="Output Pin" ja="出力ピン"/>
@@ -3994,6 +4008,7 @@
   <translation tag="Printer Setup: Review" ja="プリンター設定: 確認"/>
   <translation tag="Printer Setup: Touch Calibration" ja="プリンター設定: タッチキャリブレーション"/>
   <translation tag="Printer Shutdown" ja="プリンターシャットダウン"/>
+  <translation tag="Printer State" ja="プリンター状態"/>
   <translation tag="Printer Type" ja="プリンタータイプ"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" ja="プリンターはジョブを受け付けましたが印刷していません — カバー、用紙、ラベルの種類を確認してください (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" ja="プリンターコマンド &apos;{}&apos; が失敗しました: {}"/>
@@ -4035,6 +4050,7 @@
   <translation tag="Printing now" ja="印刷中"/>
   <translation tag="Printing test label..." ja="テストラベル印刷中..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." ja="誤った素材で印刷すると、詰まり、密着不良、または印刷失敗の原因となる可能性があります。"/>
+  <translation tag="Printing, paused, idle or offline at a glance" ja="印刷中・一時停止・待機中・オフラインがひと目でわかる"/>
   <translation tag="Printing: start after this job" ja="印刷中：このジョブ後に開始"/>
   <translation tag="Prints" ja="印刷"/>
   <translation tag="Prints Trend" ja="印刷傾向"/>
@@ -4078,6 +4094,7 @@
   <translation tag="Profile renamed" ja="プロファイル名を変更しました"/>
   <translation tag="Profiles" ja="プロファイル"/>
   <translation tag="Progress" ja="進行状況"/>
+  <translation tag="Progress Style" ja="進捗スタイル"/>
   <translation tag="Progress, file, and time remaining" ja="進行状況、ファイル、残り時間"/>
   <translation tag="Prompt before running this macro" ja="このマクロの実行前に確認する"/>
   <translation tag="Provide a boolean {}" ja="{} を真偽値で入力してください"/>
@@ -4376,6 +4393,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" ja="プリンターを再起動してください。それでもSSHが接続を拒否する場合は、Snapmaker U1のインストールガイドを参照してください"/>
   <translation tag="Restart to apply" ja="再起動して適用"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." ja="再起動し、ツールヘッドを装着し直して、ホットエンドが奥まで挿入されているか確認してください。"/>
+  <translation tag="Restarting" ja="再起動中"/>
   <translation tag="Restarting HelixScreen..." ja="HelixScreenを再起動中..."/>
   <translation tag="Restarting Klipper to drop the results..." ja="結果を破棄するため Klipper を再起動中..."/>
   <translation tag="Restarting Klipper..." ja="Klipper を再起動中..."/>
@@ -4447,6 +4465,7 @@
   <translation tag="Right" ja="右"/>
   <translation tag="Right belt" ja="右ベルト"/>
   <translation tag="Role:" ja="役割:"/>
+  <translation tag="Roomy" ja="ゆったり"/>
   <translation tag="Rotate" ja="回転"/>
   <translation tag="Rotating tips for using your printer" ja="プリンターの使い方のヒントを順に表示"/>
   <translation tag="Rotation" ja="回転"/>
@@ -4724,6 +4743,7 @@
   <translation tag="Sensors" ja="センサー"/>
   <translation tag="Sensors that detect filament running out or jamming. Set what each one does in the sensor settings." ja="フィラメントの切れや詰まりを検知するセンサー。各センサーの動作はセンサー設定で決められます。"/>
   <translation tag="Sensors that measure the filament diameter as it feeds. Configure them in the sensor settings." ja="送り出し中のフィラメント径を測るセンサー。センサー設定で構成できます。"/>
+  <translation tag="Separate Cards" ja="カードを分ける"/>
   <translation tag="Separate on/off macros. HelixScreen tracks the state." ja="個別のオン/オフマクロ。HelixScreenが状態を追跡します。"/>
   <translation tag="Server Setup" ja="サーバー設定"/>
   <translation tag="Server-side edits" ja="サーバー側の編集"/>
@@ -4878,6 +4898,7 @@
   <translation tag="Soft" ja="ソフト"/>
   <translation tag="Soft filament is never unloaded" ja="ソフトフィラメントは排出されません"/>
   <translation tag="Software Updates" ja="ソフトウェア更新"/>
+  <translation tag="Solid" ja="塗りつぶし"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ja="一部のフィラメントがスライサーの意図と一致しません。"/>
   <translation tag="Some mapped slots are short on filament:" ja="一部の割り当て済みスロットのフィラメントが不足しています:"/>
   <translation tag="Some settings will take effect after restart." ja="一部の設定は再起動後に有効になります。"/>
@@ -4889,6 +4910,7 @@
   <translation tag="Sounds" ja="サウンド"/>
   <translation tag="Source" ja="ソース"/>
   <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ja="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
+  <translation tag="Spacious" ja="広め"/>
   <translation tag="Spaghetti Detection" ja="スパゲッティ検出"/>
   <translation tag="Spaghetti detected" ja="スパゲッティを検出しました"/>
   <translation tag="Spaghetti detected (%d%%)" ja="スパゲッティを検出しました（%d%%）"/>
@@ -4988,6 +5010,7 @@
   <translation tag="Start the calibration again" ja="キャリブレーションをやり直してください"/>
   <translation tag="Start the calibration again from the screen." ja="画面からキャリブレーションをやり直してください。"/>
   <translation tag="Started" ja="開始"/>
+  <translation tag="Starting" ja="起動中"/>
   <translation tag="Starting Print..." ja="印刷開始中..."/>
   <translation tag="Starting download..." ja="ダウンロードを開始中..."/>
   <translation tag="Starting nozzle clean..." ja="ノズル清掃を開始中..."/>
@@ -5870,6 +5893,7 @@
   <translation tag="Timeout" ja="タイムアウト"/>
   <translation tag="Times" ja="回数"/>
   <translation tag="Timezone" ja="タイムゾーン"/>
+  <translation tag="Tinted" ja="ティント"/>
   <translation tag="Tip Forming" ja="チップ形成"/>
   <translation tag="Tip Forming Failed" ja="先端形成に失敗しました"/>
   <translation tag="Tip forming" ja="先端成形"/>
@@ -5896,6 +5920,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" ja="このツールのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle toolhead LED for an extruder" ja="エクストルーダーのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle:" ja="切り替え:"/>
+  <translation tag="Tonal" ja="トーン"/>
   <translation tag="Too high" ja="高すぎ"/>
   <translation tag="Too high: lines not sticking" ja="高すぎ: 線が定着しない"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
@@ -6355,6 +6380,7 @@
   <translation tag="WiFi unavailable. Cannot scan for networks." ja="WiFi を利用できません。ネットワークをスキャンできません。"/>
   <translation tag="WiFi was configured but hardware is not available. Check system configuration." ja="WiFi は設定されていますが、ハードウェアが利用できません。システム設定を確認してください。"/>
   <translation tag="Widget Labels" ja="ウィジェットラベル"/>
+  <translation tag="Widget Spacing" ja="ウィジェットの間隔"/>
   <translation tag="Widget removed" ja="ウィジェットを削除しました"/>
   <translation tag="Width" ja="幅"/>
   <translation tag="Width Sensor" ja="幅センサー"/>
