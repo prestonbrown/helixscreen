@@ -349,6 +349,13 @@ class GCodeViewerState {
     /// — see watchdog_timer_ below.
     uint32_t print_progress_last_change_ms_{0};
 
+#ifdef ENABLE_3D_RENDERER
+    /// The last frame request of a hidden 3D viewer: its tick and the layer
+    /// it asked for (helix::ui::should_post_hidden_3d()).
+    uint32_t hidden_3d_post_ms_{0};
+    int hidden_3d_post_layer_{helix::ui::kNoHidden3dPost};
+#endif
+
     // ========================================================================
     // Renderer-stall watchdog
     //
@@ -526,6 +533,12 @@ void install_input_handlers(lv_obj_t* obj);
 #ifdef ENABLE_3D_RENDERER
 /// Build 3D geometry for the file already loaded, on the viewer's build thread.
 void start_on_demand_3d_build(gcode_viewer_state_t* st, lv_obj_t* obj);
+
+/// When the GLES renderer has failed, render this file in 2D from now on:
+/// set the sticky per-file fallback, seed the 2D renderer at @p width x
+/// @p height and queue a redraw. Safe inside a draw callback.
+/// @return true when the renderer has failed (the viewer is now 2D).
+bool apply_gles_failure_fallback(gcode_viewer_state_t* st, lv_obj_t* obj, int width, int height);
 #endif
 
 } // namespace helix::gcode_viewer

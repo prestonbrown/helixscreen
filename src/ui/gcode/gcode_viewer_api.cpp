@@ -623,6 +623,15 @@ float helix::ui::gcode_viewer_get_load_progress(lv_obj_t* obj) {
     return st->streaming_controller_->get_index_progress();
 }
 
+/// The size a hidden viewer renders at: its own once laid out, else its
+/// parent's content box.
+static std::pair<int, int> hidden_build_size(lv_obj_t* obj) {
+    lv_obj_t* parent = lv_obj_get_parent(obj);
+    return helix::ui::preview_build_size(lv_obj_get_width(obj), lv_obj_get_height(obj),
+                                         parent ? lv_obj_get_content_width(parent) : 0,
+                                         parent ? lv_obj_get_content_height(parent) : 0);
+}
+
 bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
     if (!st) {
@@ -635,11 +644,7 @@ bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t* obj) {
     if (!st->is_using_2d_mode()) {
         return false;
     }
-    lv_obj_t* parent = lv_obj_get_parent(obj);
-    const auto [w, h] =
-        helix::ui::preview_build_size(lv_obj_get_width(obj), lv_obj_get_height(obj),
-                                      parent ? lv_obj_get_content_width(parent) : 0,
-                                      parent ? lv_obj_get_content_height(parent) : 0);
+    const auto [w, h] = hidden_build_size(obj);
     if (w <= 0 || h <= 0) {
         // Nothing is laid out yet; the next tick will have real dimensions.
         return false;
@@ -655,10 +660,51 @@ bool helix::ui::gcode_viewer_pump_offscreen_2d(lv_obj_t* obj) {
     return st->layer_renderer_2d_->pump_offscreen_build(w, h);
 }
 
-bool helix::ui::gcode_viewer_pump_offscreen_progress_2d(lv_obj_t* obj) {
-    helix::ui::gcode_viewer_pump_offscreen_2d(obj);
+#ifdef ENABLE_3D_RENDERER
+/// The hidden 3D half of gcode_viewer_pump_offscreen_progress().
+static bool pump_offscreen_progress_3d(gcode_viewer_state_t* st, lv_obj_t* obj) {
+    if (!st->renderer_ || !st->gcode_file) {
+        return false;
+    }
+    const auto [w, h] = hidden_build_size(obj);
+    if (w <= 0 || h <= 0) {
+        return st->renderer_->has_frame();
+    }
+    // The layer the frame shows: print progress, or every layer when none is set.
+    const int layer = st->print_progress_layer_ >= 0 ? st->print_progress_layer_
+                                                     : st->renderer_->get_max_layer_index();
+    const uint32_t now = lv_tick_get();
+    if (helix::ui::should_post_hidden_3d(now, st->hidden_3d_post_ms_, layer,
+                                         st->hidden_3d_post_layer_, st->renderer_->has_frame())) {
+        st->hidden_3d_post_ms_ = now;
+        st->hidden_3d_post_layer_ = layer;
+        st->renderer_->set_print_progress_layer(st->print_progress_layer_);
+        gcode_viewer_refresh_content_offset(st, obj, w, h);
+        st->renderer_->request_frame(st->gcode_file, *st->camera_, w, h);
+    }
+    // GL that never came up, or a worker that hit a fatal error since the
+    // last tick: the viewer goes on in 2D.
+    if (apply_gles_failure_fallback(st, obj, w, h)) {
+        return false;
+    }
+    return st->renderer_->has_frame();
+}
+#endif
+
+bool helix::ui::gcode_viewer_pump_offscreen_progress(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
-    if (!st || !st->is_using_2d_mode() || !st->layer_renderer_2d_) {
+    if (!st) {
+        return false;
+    }
+    if (!st->is_using_2d_mode()) {
+#ifdef ENABLE_3D_RENDERER
+        return pump_offscreen_progress_3d(st, obj);
+#else
+        return false;
+#endif
+    }
+    helix::ui::gcode_viewer_pump_offscreen_2d(obj);
+    if (!st->layer_renderer_2d_) {
         return false;
     }
     auto& renderer = *st->layer_renderer_2d_;
@@ -672,24 +718,65 @@ bool helix::ui::gcode_viewer_pump_offscreen_progress_2d(lv_obj_t* obj) {
     return renderer.has_first_output();
 }
 
-bool helix::ui::gcode_viewer_draw_2d_frame(lv_obj_t* obj, lv_layer_t* layer,
-                                           const lv_area_t& dest) {
+bool helix::ui::gcode_viewer_draw_frame(lv_obj_t* obj, lv_layer_t* layer, const lv_area_t& dest) {
     gcode_viewer_state_t* st = get_state(obj);
-    if (!st || !st->is_using_2d_mode() || !st->layer_renderer_2d_) {
+    if (!st) {
         return false;
     }
-    return st->layer_renderer_2d_->draw_frame_scaled(layer, dest);
+    if (st->is_using_2d_mode()) {
+        return st->layer_renderer_2d_ && st->layer_renderer_2d_->draw_frame_scaled(layer, dest);
+    }
+#ifdef ENABLE_3D_RENDERER
+    return st->renderer_ && st->gcode_file &&
+           st->renderer_->draw_frame_scaled(layer, dest, st->gcode_file->global_bounding_box);
+#else
+    return false;
+#endif
 }
 
-uint32_t helix::ui::gcode_viewer_2d_frame_version(lv_obj_t* obj) {
+uint32_t helix::ui::gcode_viewer_frame_version(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
-    return st && st->layer_renderer_2d_ ? st->layer_renderer_2d_->frame_version() : 0;
+    if (!st) {
+        return 0;
+    }
+    if (st->is_using_2d_mode()) {
+        return st->layer_renderer_2d_ ? st->layer_renderer_2d_->frame_version() : 0;
+    }
+#ifdef ENABLE_3D_RENDERER
+    return st->renderer_ ? st->renderer_->frame_version() : 0;
+#else
+    return 0;
+#endif
 }
 
-bool helix::ui::gcode_viewer_2d_has_first_output(lv_obj_t* obj) {
+bool helix::ui::gcode_viewer_has_first_frame(lv_obj_t* obj) {
     gcode_viewer_state_t* st = get_state(obj);
-    return st && st->is_using_2d_mode() && st->layer_renderer_2d_ &&
-           st->layer_renderer_2d_->has_first_output();
+    if (!st) {
+        return false;
+    }
+    if (st->is_using_2d_mode()) {
+        return st->layer_renderer_2d_ && st->layer_renderer_2d_->has_first_output();
+    }
+#ifdef ENABLE_3D_RENDERER
+    return st->renderer_ && st->renderer_->has_frame();
+#else
+    return false;
+#endif
+}
+
+bool helix::ui::gcode_viewer_shares_frames(lv_obj_t* obj) {
+    gcode_viewer_state_t* st = get_state(obj);
+    if (!st) {
+        return false;
+    }
+    if (st->is_using_2d_mode()) {
+        return true;
+    }
+#ifdef ENABLE_3D_RENDERER
+    return st->renderer_ && !st->renderer_->render_failed();
+#else
+    return false;
+#endif
 }
 
 // ==============================================

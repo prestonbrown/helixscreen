@@ -3,16 +3,17 @@
 
 /**
  * @file active_print_render.h
- * @brief The running print's live 2D render, for surfaces other than Print Status.
+ * @brief The running print's live render, for surfaces other than Print Status.
  *
  * The Print Status overlay's G-code viewer keeps the one render of the running
  * print: one download, one parse, one renderer, one set of pixel buffers. This
  * names that viewer and tells other surfaces (the home Print Status tile)
- * whether its 2D frame is ready, and draws the frame into their own area at
- * draw time. It holds no buffer and no renderer pointer across frames.
+ * whether its frame (2D, or 3D from the GLES renderer) is ready, and draws the
+ * frame, cropped to the model, into their own area at draw time. It holds no
+ * buffer and no renderer pointer across frames.
  *
  * Subjects:
- * - print_render_ready (int, XML): 1 while a 2D frame of the running print is
+ * - print_render_ready (int, XML): 1 while a frame of the running print is
  *   ready to show.
  * - print_render_version (int, internal): moves when a shown frame should be
  *   redrawn; at most once per kTileBumpMinMs.
@@ -34,16 +35,26 @@
 
 namespace helix::ui {
 
-/// Is there a 2D frame of the running print worth showing instead of the thumbnail?
+/// Is there a frame of the running print worth showing instead of the thumbnail?
 ///
-/// @param source       a viewer is named
-/// @param is_2d        it renders in 2D
-/// @param content      it holds a loaded file
-/// @param first_output its renderer has drawable content
-/// @param job          a job holds the machine
-constexpr bool decide_render_ready(bool source, bool is_2d, bool content, bool first_output,
+/// @param source        a viewer is named
+/// @param shares_frames its frames can be shown elsewhere (gcode_viewer_shares_frames)
+/// @param content       it holds a loaded file
+/// @param first_output  its renderer has drawable content
+/// @param job           a job holds the machine
+constexpr bool decide_render_ready(bool source, bool shares_frames, bool content, bool first_output,
                                    bool job) {
-    return source && is_2d && content && first_output && job;
+    return source && shares_frames && content && first_output && job;
+}
+
+/// May a hidden viewer render for the tile? A 3D render held for the whole
+/// print keeps its VBOs and readback resident, which a constrained device
+/// cannot spare; 2D is always allowed.
+///
+/// @param is_2d       the viewer renders in 2D
+/// @param constrained MemoryInfo::is_constrained_device()
+constexpr bool hidden_render_allowed(bool is_2d, bool constrained) {
+    return is_2d || !constrained;
 }
 
 /// Should a shown frame be redrawn now? Only when the picture changed, and no
@@ -79,8 +90,8 @@ class ActivePrintRender {
     /// print_render_version when the frame changed (throttled).
     void refresh();
 
-    /// Draw the source's 2D frame into @p dest, contain-fit. Resolves the
-    /// viewer and its renderer at the call.
+    /// Draw the source's frame (2D or 3D), cropped to the model and
+    /// contain-fit, into @p dest. Resolves the viewer and its renderer at the call.
     /// @return false when there is nothing to draw (the caller shows nothing).
     bool draw(lv_layer_t* layer, const lv_area_t& dest) const;
 
@@ -126,6 +137,8 @@ class ActivePrintRender {
     WidgetRef source_;
     uint32_t last_bump_ms_ = 0;
     uint32_t last_frame_version_ = 0;
+    /// The renderer last_frame_version_ came from: a mode flip is a new picture.
+    bool last_frame_2d_ = true;
 };
 
 } // namespace helix::ui

@@ -715,33 +715,67 @@ float gcode_viewer_get_load_progress(lv_obj_t* obj);
  */
 bool gcode_viewer_pump_offscreen_2d(lv_obj_t* obj);
 
-/**
- * @brief Keep a hidden 2D preview's render up with the print.
- *
- * gcode_viewer_pump_offscreen_2d(), then the renderer follows the print
- * progress layer (every layer when none is set) and runs one progressive step
- * with no draw pass. A paused viewer still advances this way.
- *
- * @return true when the 2D render has content to show.
- */
-bool gcode_viewer_pump_offscreen_progress_2d(lv_obj_t* obj);
+/// Shortest gap between two frame requests of a hidden 3D viewer.
+inline constexpr uint32_t k3dHiddenPostMinMs = 5000;
+/// hidden_3d_last_layer before a hidden 3D viewer's first request.
+inline constexpr int kNoHidden3dPost = INT32_MIN;
 
 /**
- * @brief Draw the viewer's current 2D frame scaled into @p dest (contain fit).
+ * @brief Should a hidden 3D viewer ask its renderer for a frame now?
  *
- * Reads the 2D renderer at the call and keeps no pointer to it. Never resizes
+ * Only when the print's layer moved since the last request, or no frame of
+ * this scene exists yet, and no sooner than k3dHiddenPostMinMs after the last
+ * request. The first request (@p last_layer == kNoHidden3dPost) goes at once.
+ *
+ * @param now        current tick (ms)
+ * @param last       tick of the last request
+ * @param layer      the layer the frame would show
+ * @param last_layer the layer last requested, or kNoHidden3dPost
+ * @param has_frame  a frame of the current scene is installed
+ */
+constexpr bool should_post_hidden_3d(uint32_t now, uint32_t last, int layer, int last_layer,
+                                     bool has_frame) {
+    if (last_layer == kNoHidden3dPost) {
+        return true;
+    }
+    return (layer != last_layer || !has_frame) && (now - last) >= k3dHiddenPostMinMs;
+}
+
+/**
+ * @brief Keep a hidden preview's render up with the print.
+ *
+ * 2D: gcode_viewer_pump_offscreen_2d(), then the renderer follows the print
+ * progress layer (every layer when none is set) and runs one progressive step
+ * with no draw pass. 3D: a frame request to the renderer's worker, throttled
+ * by should_post_hidden_3d(); a renderer that has failed flips the viewer to
+ * 2D. A paused viewer still advances this way.
+ *
+ * @return true when the render has content to show.
+ */
+bool gcode_viewer_pump_offscreen_progress(lv_obj_t* obj);
+
+/**
+ * @brief Draw the viewer's current frame, cropped to the model, scaled into
+ *        @p dest (contain fit), from whichever renderer is in use.
+ *
+ * Reads the renderer at the call and keeps no pointer to it. Never resizes
  * the viewer's own buffers.
  *
- * @return false when the viewer has no 2D renderer or nothing drawable yet.
+ * @return false when the viewer has no renderer or nothing drawable yet.
  */
-bool gcode_viewer_draw_2d_frame(lv_obj_t* obj, lv_layer_t* layer, const lv_area_t& dest);
+bool gcode_viewer_draw_frame(lv_obj_t* obj, lv_layer_t* layer, const lv_area_t& dest);
 
-/// The 2D renderer's frame_version(), or 0 without one. Equal values mean the
-/// same picture.
-uint32_t gcode_viewer_2d_frame_version(lv_obj_t* obj);
+/// The renderer in use's frame_version(), or 0 without one. Equal values from
+/// the same renderer mean the same picture.
+uint32_t gcode_viewer_frame_version(lv_obj_t* obj);
 
-/// The 2D renderer has content worth showing (GCodeLayerRenderer::has_first_output()).
-bool gcode_viewer_2d_has_first_output(lv_obj_t* obj);
+/// The renderer in use has a frame worth showing: the 2D renderer's first
+/// output, or an installed 3D frame of the current geometry.
+bool gcode_viewer_has_first_frame(lv_obj_t* obj);
+
+/// Another surface can show this viewer's frames: it renders in 2D, or in 3D
+/// with a renderer that has not failed.
+bool gcode_viewer_shares_frames(lv_obj_t* obj);
 
 // ==============================================
 // Test Seam
