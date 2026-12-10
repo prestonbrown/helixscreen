@@ -8,6 +8,7 @@
 #include "ui_dialog.h"
 #include "ui_fault_path.h"
 #include "ui_filament_motion_glyph.h"
+#include "ui_gradient_canvas.h"
 #include "ui_humidity_drop.h"
 #include "ui_icon.h"
 #include "ui_nav.h"
@@ -218,6 +219,7 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     helix::ui::register_unit_art_widget();
     helix::ui::register_humidity_drop_widget();         // humidity_drop
     helix::ui::register_print_render_view_widget();     // print_render_view
+    ui_gradient_canvas_register();                      // ui_gradient_canvas
     helix::ui::register_filament_motion_glyph_widget(); // filament_motion_glyph
     helix::ui::register_plate_glow_widget();            // plate_glow
     helix::ui::register_tile_rung_binding();            // <bind_tile_rung>
