@@ -321,6 +321,9 @@ TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav
     lv_obj_set_size(slider, 300, 20);
     lv_slider_set_range(slider, 0, 100);
     lv_slider_set_value(slider, 50, LV_ANIM_OFF);
+    // Settings that commit on release (machine limits) must hear the edit end.
+    int releases = 0;
+    lv_obj_add_event_cb(slider, count_click, LV_EVENT_RELEASED, &releases);
     lv_obj_update_layout(root);
     lv_group_focus_obj(slider);
 
@@ -337,10 +340,21 @@ TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav
     keys.press(LV_KEY_LEFT);
     CHECK(lv_slider_get_value(slider) == 45);
     CHECK(keys.focused() == slider);
+    CHECK(releases == 0);
 
     keys.press(LV_KEY_ESC); // Back leaves edit mode, and only that
     CHECK_FALSE(lv_group_get_editing(keys.group()));
     CHECK(keys.focused() == slider);
+    CHECK(releases == 1);
+    keys.press(LV_KEY_ENTER); // OK ends an edit too; one that moved nothing owes no release
+    keys.press(LV_KEY_ENTER);
+    CHECK(releases == 1);
+    keys.press(LV_KEY_ENTER);
+    keys.press(LV_KEY_LEFT);
+    keys.press(LV_KEY_ENTER);
+    CHECK(releases == 2);
+    CHECK(lv_slider_get_value(slider) == 40);
+    lv_slider_set_value(slider, 45, LV_ANIM_OFF);
     keys.press(LV_KEY_UP);
     CHECK(lv_slider_get_value(slider) == 45);
     CHECK(keys.focused() != slider);
@@ -350,9 +364,12 @@ TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", 
     lv_obj_t* slider = lv_slider_create(root);
     lv_obj_set_pos(slider, 200, 420);
     lv_obj_set_size(slider, 300, 20);
+    int releases = 0;
+    lv_obj_add_event_cb(slider, count_click, LV_EVENT_RELEASED, &releases);
     lv_obj_update_layout(root);
     lv_group_focus_obj(slider);
     keys.press(LV_KEY_ENTER);
+    keys.press(LV_KEY_RIGHT);
     REQUIRE(lv_group_get_editing(keys.group()));
     REQUIRE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
 
@@ -370,6 +387,7 @@ TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", 
     CHECK_FALSE(lv_group_get_editing(keys.group()));
     CHECK_FALSE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
     CHECK_FALSE(KeyNavigator::instance().key_input_last());
+    CHECK(releases == 1); // the key edit's release, before the tap elsewhere
     UITest::cleanup();
 }
 

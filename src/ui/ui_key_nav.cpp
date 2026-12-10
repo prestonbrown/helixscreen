@@ -258,6 +258,7 @@ void KeyNavigator::reset() {
     root_back_ = nullptr;
     scope_provider_ = nullptr;
     moving_to_.reset();
+    stepped_.reset();
     key_input_last_ = false;
     restore_queued_ = false;
 }
@@ -277,7 +278,7 @@ void KeyNavigator::pointer_pressed_cb(lv_event_t* /*e*/) {
     if (g == nullptr) {
         return;
     }
-    lv_group_set_editing(g, false);
+    nav.end_edit(g);
     if (lv_obj_t* focused = lv_group_get_focused(g)) {
         lv_obj_remove_state(focused, LV_STATE_FOCUS_KEY);
     }
@@ -495,15 +496,25 @@ bool KeyNavigator::step_value(lv_obj_t* obj, uint32_t key) {
     } else {
         lv_arc_set_value(obj, next);
     }
+    stepped_ = WeakWidget(obj);
     lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, nullptr);
     return true;
+}
+
+void KeyNavigator::end_edit(lv_group_t* g) {
+    lv_group_set_editing(g, false);
+    lv_obj_t* moved = stepped_.get();
+    stepped_.reset();
+    if (moved != nullptr) {
+        lv_obj_send_event(moved, LV_EVENT_RELEASED, nullptr);
+    }
 }
 
 bool KeyNavigator::back() {
     lv_group_t* g = group();
     lv_obj_t* focused = g ? lv_group_get_focused(g) : nullptr;
     if (g != nullptr && lv_group_get_editing(g)) {
-        lv_group_set_editing(g, false);
+        end_edit(g);
         return true;
     }
     if (is_type(focused, &lv_dropdown_class) && lv_dropdown_is_open(focused)) {
@@ -594,7 +605,7 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
     }
     if (lv_group_get_editing(g)) {
         if (key == LV_KEY_ENTER) {
-            lv_group_set_editing(g, false);
+            end_edit(g);
             return true;
         }
         return step_value(focused, key);
