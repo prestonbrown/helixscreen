@@ -411,12 +411,7 @@ TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", 
     REQUIRE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
 
     UITest::init(test_screen());
-    lv_indev_t* pointer = nullptr;
-    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
-        if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER) {
-            pointer = i;
-        }
-    }
+    lv_indev_t* pointer = UITest::pointer_indev();
     REQUIRE(pointer != nullptr);
     KeyNavigator::instance().watch_pointer(pointer);
     REQUIRE(UITest::click_at(700, 470));

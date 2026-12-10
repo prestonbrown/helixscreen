@@ -538,3 +538,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "contact chatter on the wake touch clicks noth
     chain.tap(kOnButton, 50);
     CHECK(g_counts.clicked == 1);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "a wake touch hides the key focus ring",
+                 "[application][display][input][wake][wake_swallow][key_nav]") {
+    // The wrapped chain hides the wake touch from LVGL; it is still the user's last input,
+    // so focus-visible ends as it does for any touch.
+    const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
+    const Idle idle = GENERATE(from_range(idle_modes()));
+    CAPTURE(backend == DisplayBackendType::SDL ? "sdl" : "fbdev", idle_name(idle));
+
+    WakeChain chain(backend);
+    chain.build_targets(test_screen());
+    lv_group_t* previous = lv_group_get_default();
+    lv_group_t* group = lv_group_create();
+    lv_group_set_default(group);
+    lv_group_add_obj(group, chain.button);
+    lv_group_focus_obj(chain.button);
+    lv_obj_add_state(chain.button, LV_STATE_FOCUS_KEY); // as a key press leaves it
+    chain.go_idle(idle);
+
+    chain.tap({700, 420}, 50); // clear of every target
+
+    CHECK_FALSE(chain.asleep_or_dimmed());
+    CHECK_FALSE(lv_obj_has_state(chain.button, LV_STATE_FOCUS_KEY));
+    lv_group_set_default(previous);
+    lv_group_delete(group);
+}

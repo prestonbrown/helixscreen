@@ -13,6 +13,7 @@
  * @threading Main thread only
  */
 
+#include "ui_key_nav.h"
 #include "ui_tap_audit.h"
 
 #include "config.h"
@@ -159,6 +160,10 @@ void DisplayManager::sleep_aware_read_cb(lv_indev_t* indev, lv_indev_data_t* dat
     data->point.y = out.y;
     if (was_swallowing && !dm->m_wake_latch.swallowing()) {
         spdlog::info("[DisplayManager] Wake touch released; input resumes");
+    }
+    if (!was_swallowing && dm->m_wake_latch.swallowing()) {
+        // A wake touch is still a touch: the key focus ring hides as for any other.
+        helix::ui::KeyNavigator::instance().pointer_input();
     }
 
     // After the wake handling, so a suppressed press can never cost a wake request.

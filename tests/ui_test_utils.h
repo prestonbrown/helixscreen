@@ -228,6 +228,13 @@ void init(lv_obj_t* screen);
 void cleanup();
 
 /**
+ * @brief The pointer device click_at() and press_at() drive, or nullptr before init().
+ * Other pointer devices may exist (an earlier case's, the app's), so a test that watches
+ * the pointer watches this one.
+ */
+lv_indev_t* pointer_indev();
+
+/**
  * @brief Simulate click/touch on widget at its center
  * @param widget Widget to click
  * @return true if click was simulated successfully
