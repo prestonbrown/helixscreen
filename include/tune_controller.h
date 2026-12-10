@@ -10,12 +10,9 @@ class IMoonrakerAPI;
 
 namespace helix::tune {
 
-/// The range the speed and flow steppers move within.
-///
-/// Before this existed, PrintTuneOverlay clamped speed to [50,200] and flow to
-/// [75,125] while a dead ControlsPanel path used [10,200] and [50,150]. These
-/// are the shipped values — the ones users have actually been getting.
-inline constexpr int kSpeedMinPct = 50;
+/// The range the speed and flow steppers move within. Speed reaches down to
+/// 10% for slow first layers and difficult features.
+inline constexpr int kSpeedMinPct = 10;
 inline constexpr int kSpeedMaxPct = 200;
 inline constexpr int kFlowMinPct = 75;
 inline constexpr int kFlowMaxPct = 125;

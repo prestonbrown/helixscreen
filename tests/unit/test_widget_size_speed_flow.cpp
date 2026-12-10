@@ -366,10 +366,17 @@ TEST_CASE_METHOD(
     tap(part(h, "flow", "speed_flow_minus"));
     CHECK(last_sent() == "M220 S77");
 
-    // #2302: another client set 30%; plus steps from 30, minus never speeds the print up.
-    set_percentages(30, 70);
+    // #2302: 30% from another client steps from 30, never to the range's edge.
+    set_percentages(30, 100);
+    tap(part(h, "speed", "speed_flow_minus"));
+    CHECK(last_sent() == "M220 S25");
     tap(part(h, "speed", "speed_flow_plus"));
     CHECK(last_sent() == "M220 S35");
+
+    // Below the range, plus steps from where it is and minus never speeds the print up.
+    set_percentages(5, 70);
+    tap(part(h, "speed", "speed_flow_plus"));
+    CHECK(last_sent() == "M220 S10");
     tap(part(h, "flow", "speed_flow_plus"));
     CHECK(last_sent() == "M221 S71");
     sentinel();
