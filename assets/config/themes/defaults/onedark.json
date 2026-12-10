@@ -19,7 +19,7 @@
     "focus": "#61AFEF"
   },
   "light": {
-    "screen_bg": "#FAFAFA",
+    "screen_bg": "#F2F2F2",
     "overlay_bg": "#F0F0F0",
     "card_bg": "#FFFFFF",
     "elevated_bg": "#EAEAEB",

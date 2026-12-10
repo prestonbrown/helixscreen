@@ -1,10 +1,10 @@
 {
   "name": "HelixScreen",
   "dark": {
-    "screen_bg": "#19191C",
+    "screen_bg": "#141417",
     "overlay_bg": "#333338",
-    "card_bg": "#202023",
-    "elevated_bg": "#4A4A52",
+    "card_bg": "#222226",
+    "elevated_bg": "#34343A",
     "border": "#36363C",
     "text": "#E8E8EC",
     "text_muted": "#B8B8C0",

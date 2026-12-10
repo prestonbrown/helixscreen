@@ -1,15 +1,15 @@
 {
   "name": "Midnight",
   "dark": {
-    "screen_bg": "#02040b",
+    "screen_bg": "#020309",
     "overlay_bg": "#0a0c18",
     "card_bg": "#0e1122",
     "elevated_bg": "#1e1e26",
     "border": "#1a1d2e",
     "text": "#feffff",
-    "text_muted": "#5a5e67",
+    "text_muted": "#7B7E85",
     "text_subtle": "#3d4150",
-    "primary": "#1e2f5c",
+    "primary": "#3556A8",
     "secondary": "#6080a7",
     "tertiary": "#f19a0c",
     "info": "#6080a7",
