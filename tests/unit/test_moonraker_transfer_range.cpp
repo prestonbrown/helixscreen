@@ -706,11 +706,13 @@ TEST_CASE("a file download refuses a destination that climbs out of its folder",
 TEST_CASE("a file download refuses an error, a short body, a redirect and an empty 200",
           "[api][transfer][download]") {
     std::string raw;
+    std::string names;
     SECTION("404") {
         raw = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found";
     }
     SECTION("a body shorter than its Content-Length") {
         raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n0123456789";
+        names = "10 of 1000";
     }
     SECTION("a redirect") {
         raw = "HTTP/1.1 302 Found\r\nLocation: /elsewhere.mp4\r\nContent-Length: 0\r\n"
@@ -729,6 +731,8 @@ TEST_CASE("a file download refuses an error, a short body, a redirect and an emp
         harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
     });
     CHECK_FALSE(out.ok);
+    // A cut-off body says how much of it arrived.
+    CHECK(out.error.find(names) != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(dest));
     CHECK_FALSE(has_partial_file(dir.path));
 }
