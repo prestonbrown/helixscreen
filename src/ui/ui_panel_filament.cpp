@@ -64,6 +64,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <utility>
 
 using namespace helix;
 
@@ -977,12 +978,24 @@ bool FilamentPanel::target_needs_pickup() const {
     return helix::ToolState::instance().has_multiple_toolheads() && !target_is_mounted();
 }
 
+bool FilamentPanel::op_needs_pickup(const helix::ui::FilamentOpPlan& plan) const {
+    return target_needs_pickup() && helix::ui::plan_runs_on_mounted_head(plan);
+}
+
+bool FilamentPanel::withdraw_pickup_step() {
+    if (tool_arrival_.armed()) {
+        tool_arrival_.cancel();
+        return true;
+    }
+    // The change is still being sent: when it is accepted, nothing follows it.
+    return std::exchange(pickup_step_pending_, false);
+}
+
 void FilamentPanel::drop_pending_pickup(const char* why) {
-    if (!tool_arrival_.armed()) {
+    if (!withdraw_pickup_step()) {
         return;
     }
     spdlog::info("[{}] Pending pick-up step dropped: {}", get_name(), why);
-    tool_arrival_.cancel();
     NOTIFY_WARNING(lv_tr("Pick-up step cancelled; nothing was sent"));
 }
 
@@ -1023,6 +1036,11 @@ void FilamentPanel::handle_target_tool_action() {
     }
 }
 
+void FilamentPanel::forget_pickup_request() {
+    pickup_requested_ = false;
+    pickup_step_pending_ = false;
+}
+
 void FilamentPanel::with_target_mounted(std::function<void()> then) {
     if (!target_needs_pickup()) {
         if (then) {
@@ -1030,14 +1048,23 @@ void FilamentPanel::with_target_mounted(std::function<void()> then) {
         }
         return;
     }
+    // A second request would send the tool change again.
+    if (pickup_requested_ || tool_arrival_.armed()) {
+        spdlog::info("[{}] Pickup already on its way; tap ignored", get_name());
+        NOTIFY_WARNING(lv_tr("Operation already in progress"));
+        return;
+    }
     const int target = target_tool();
     spdlog::info("[{}] Picking up T{} before the next step", get_name(), target);
+    pickup_requested_ = true;
+    pickup_step_pending_ = static_cast<bool>(then);
     helix::ui::ToolChangeHooks hooks;
     // Accepted is not mounted: a hot-end changer confirms the swap from its
     // dock sensors later, and a move sent before then reaches the old nozzle.
     hooks.on_success = object_lifetime_.bg_cb(
         "FilamentPanel::pickup_accepted", [this, target, then = std::move(then)]() {
-            if (!then) {
+            pickup_requested_ = false;
+            if (!std::exchange(pickup_step_pending_, false)) {
                 return;
             }
             tool_arrival_.start(target, helix::ui::kToolArrivalTimeoutMs, then, [target]() {
@@ -1046,6 +1073,9 @@ void FilamentPanel::with_target_mounted(std::function<void()> then) {
                                helix::ui::active_head_name_label_for_tool(target));
             });
         });
+    hooks.on_failed = object_lifetime_.bg_cb("FilamentPanel::pickup_failed",
+                                             [this]() { forget_pickup_request(); });
+    hooks.on_declined = [this]() { forget_pickup_request(); };
     hooks.owner_token = object_lifetime_.token();
     hooks.resolve_api = [this]() { return api_; };
     helix::ui::offer_tool_change(printer_state_, target, std::move(hooks));
@@ -1489,7 +1519,7 @@ void FilamentPanel::handle_load_button() {
 
     // A load macro or the raw fallback feeds the mounted extruder.
     const helix::ui::FilamentOpPlan plan = current_load_plan();
-    if (target_needs_pickup() && helix::ui::plan_runs_on_mounted_head(plan)) {
+    if (op_needs_pickup(plan)) {
         with_target_mounted([this]() { handle_load_button(); });
         return;
     }
@@ -1535,7 +1565,7 @@ void FilamentPanel::handle_unload_button(std::optional<int> chosen_lane) {
     }
 
     // An unload macro or the raw fallback empties the mounted extruder.
-    if (target_needs_pickup() && helix::ui::plan_runs_on_mounted_head(current_unload_plan())) {
+    if (op_needs_pickup(current_unload_plan())) {
         with_target_mounted([this, chosen_lane]() { handle_unload_button(chosen_lane); });
         return;
     }
@@ -2378,8 +2408,7 @@ FilamentPanel::macro_temp_prefill(helix::ui::FilamentMacroOp op) const {
 
 bool FilamentPanel::cancel_pending_preheat() {
     // A tap while a pickup is on its way withdraws the step waiting on it.
-    if (tool_arrival_.armed()) {
-        tool_arrival_.cancel();
+    if (withdraw_pickup_step()) {
         return true;
     }
     auto* heater = helix::ui::get_filament_op_heater();
