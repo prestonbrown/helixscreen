@@ -1487,8 +1487,9 @@ void FilamentPanel::handle_load_button() {
         return;
     }
 
-    // With no filament system the load macro feeds the mounted extruder.
-    if (!AmsState::instance().get_backend() && target_needs_pickup()) {
+    // A load macro or the raw fallback feeds the mounted extruder.
+    const helix::ui::FilamentOpPlan plan = current_load_plan();
+    if (target_needs_pickup() && helix::ui::plan_runs_on_mounted_head(plan)) {
         with_target_mounted([this]() { handle_load_button(); });
         return;
     }
@@ -1496,7 +1497,6 @@ void FilamentPanel::handle_load_button() {
     // A backend load homes inside its own ensure_homed_then(). On the macro tier
     // we send the G28 only for a macro profile that needs one, right before the
     // macro and after any preheat; an unrecognized macro runs as it is.
-    const helix::ui::FilamentOpPlan plan = current_load_plan();
     home_before_load_macro_ =
         plan.tier == helix::ui::FilamentTier::Macro &&
         helix::ui::needs_prerequisite_home(plan, StandardMacroSlot::LoadFilament,
@@ -1534,8 +1534,8 @@ void FilamentPanel::handle_unload_button(std::optional<int> chosen_lane) {
         return;
     }
 
-    // With no filament system the unload macro empties the mounted extruder.
-    if (!AmsState::instance().get_backend() && target_needs_pickup()) {
+    // An unload macro or the raw fallback empties the mounted extruder.
+    if (target_needs_pickup() && helix::ui::plan_runs_on_mounted_head(current_unload_plan())) {
         with_target_mounted([this, chosen_lane]() { handle_unload_button(chosen_lane); });
         return;
     }
