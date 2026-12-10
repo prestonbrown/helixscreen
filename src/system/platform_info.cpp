@@ -65,10 +65,6 @@ bool platform_screen_power_supported() {
     return !is_android_platform();
 }
 
-bool platform_printer_power_supported() {
-    return true;
-}
-
 // -1 = use compile-time default, 0 = force "beside the printer", 1 = force "on it"
 static int s_printer_embedded_override = -1;
 

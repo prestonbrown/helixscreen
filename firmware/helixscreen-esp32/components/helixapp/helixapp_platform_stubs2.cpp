@@ -94,14 +94,11 @@ namespace helix {
 bool is_android_platform() {
     return false;
 }
-// Mirror src/system/platform_info.cpp, which this cut excludes. The panel
-// drives the printer's machine.shutdown/reboot over WiFi; it never powers itself
-// through SystemPower.
+// src/system/platform_info.cpp is not in this cut. The panel cannot power
+// itself (no SystemPower in the firmware), so its power dialog is printer-only:
+// machine.shutdown/reboot over WiFi.
 bool platform_screen_power_supported() {
-    return !is_android_platform();
-}
-bool platform_printer_power_supported() {
-    return true;
+    return false;
 }
 } // namespace helix
 

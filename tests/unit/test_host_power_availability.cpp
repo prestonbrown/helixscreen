@@ -2,31 +2,32 @@
 
 /**
  * @file test_host_power_availability.cpp
- * @brief Which power controls each platform offers.
+ * @brief A screen that cannot power its own host offers only the printer.
  *
- * Two facts, each in one predicate:
- * - platform_screen_power_supported(): this screen can power its own host.
- *   False on Android, an app with no logind, systemctl or busybox to call.
- * - platform_printer_power_supported(): this screen can send the printer's
- *   machine.shutdown/reboot RPCs. True everywhere, Android included. It seeds
- *   the platform_printer_power_supported subject that gates the shutdown home
- *   widget and the Advanced panel's POWER group.
+ * platform_screen_power_supported() is false on Android, an app with no
+ * logind, systemctl or busybox to call. Such a screen still shuts down and
+ * reboots the printer, through Moonraker RPCs any client can send, and never
+ * reaches SystemPower: not from its dialog, and not after a failed RPC.
  */
 
 #include "ui_split_button.h"
-#include "ui_status_pill.h"
+#include "ui_update_queue.h"
 
 #include "../../src/ui/panel_widgets/shutdown_widget.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/scoped_runtime_config.h"
+#include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
 #include "lvgl/lvgl.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_error.h"
 #include "panel_widget_registry.h"
 #include "platform_info.h"
-#include "setting_group.h"
 #include "static_subject_registry.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -46,89 +47,61 @@ class PlatformOverrideGuard {
     }
 };
 
-} // namespace
-
-TEST_CASE("Power predicates follow the platform override", "[android][platform][power]") {
-    SECTION("desktop powers both the screen and the printer") {
-        PlatformOverrideGuard desktop(0);
-        CHECK(platform_screen_power_supported());
-        CHECK(platform_printer_power_supported());
-    }
-    SECTION("Android powers the printer but not its own device") {
-        PlatformOverrideGuard android(1);
-        CHECK_FALSE(platform_screen_power_supported());
-        CHECK(platform_printer_power_supported());
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "platform_printer_power_supported subject is seeded from the predicate",
-                 "[android][platform][power]") {
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
-    REQUIRE(subj != nullptr);
-    CHECK(lv_subject_get_int(subj) == (platform_printer_power_supported() ? 1 : 0));
-}
-
-TEST_CASE("Shutdown widget is gated on printer power availability",
-          "[android][panel_widget][power]") {
-    const auto* def = find_widget_def("shutdown");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->hardware_gate_subject != nullptr);
-    CHECK(std::string(def->hardware_gate_subject) == "platform_printer_power_supported");
-    CHECK(def->hardware_gate_hint != nullptr);
-}
-
-namespace {
-
-/// Builds the real advanced_panel.xml so the POWER group's visibility binding
-/// can be exercised against a live tree. Registers the C++ setting_group
-/// widget plus the panel's component dependencies, in the same shape
-/// production's xml_registration.cpp uses.
-class AdvancedPowerGroupFixture : public XMLTestFixture {
+/// Counts machine.shutdown requests and fails every one of them.
+class FailingShutdownApi : public MoonrakerAPIMock {
   public:
-    AdvancedPowerGroupFixture() : XMLTestFixture() {
-        setting_group_register();
-        ui_status_pill_register_widget();
-        REQUIRE(register_component("setting_group_header"));
-        REQUIRE(register_component("setting_action_row"));
-        REQUIRE(register_component("advanced_panel"));
+    using MoonrakerAPIMock::MoonrakerAPIMock;
 
-        panel_ = create_component("advanced_panel");
-        REQUIRE(panel_ != nullptr);
-        group_ = lv_obj_find_by_name(panel_, "group_power");
-        REQUIRE(group_ != nullptr);
-        process_lvgl(50);
+    int shutdowns = 0;
+
+    void machine_shutdown(SuccessCallback /*on_success*/, ErrorCallback on_error) override {
+        ++shutdowns;
+        on_error(MoonrakerError::connection_lost("machine.shutdown"));
     }
-
-    lv_subject_t* printer_power_subject() {
-        auto* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
-        REQUIRE(subj != nullptr);
-        return subj;
+    [[nodiscard]] bool is_connected() const override {
+        return true;
     }
+};
 
-    lv_obj_t* panel_ = nullptr;
-    lv_obj_t* group_ = nullptr;
+/// Records every toast while alive.
+class ToastLog {
+  public:
+    ToastLog() {
+        helix::ui::set_test_toast_hook([this](ToastSeverity, const std::string& message, uint32_t) {
+            messages.push_back(message);
+        });
+    }
+    ~ToastLog() {
+        helix::ui::set_test_toast_hook(nullptr);
+    }
+    [[nodiscard]] bool has(const std::string& message) const {
+        for (const auto& m : messages) {
+            if (m == message) {
+                return true;
+            }
+        }
+        return false;
+    }
+    std::vector<std::string> messages;
 };
 
 } // namespace
 
-TEST_CASE_METHOD(AdvancedPowerGroupFixture,
-                 "Advanced panel POWER group follows printer power availability",
-                 "[android][advanced][power]") {
-    // Sanity: a platform that can power the printer shows the group.
-    REQUIRE(lv_subject_get_int(printer_power_subject()) == 1);
-    CHECK_FALSE(lv_obj_has_flag(group_, LV_OBJ_FLAG_HIDDEN));
+TEST_CASE("Screen power predicate follows the platform override", "[android][platform][power]") {
+    SECTION("desktop powers its own host") {
+        PlatformOverrideGuard desktop(0);
+        CHECK(platform_screen_power_supported());
+    }
+    SECTION("Android does not") {
+        PlatformOverrideGuard android(1);
+        CHECK_FALSE(platform_screen_power_supported());
+    }
+}
 
-    // The feature: unsupported platforms hide the whole POWER group — rows and
-    // header, no orphaned "POWER" heading left behind.
-    lv_subject_set_int(printer_power_subject(), 0);
-    process_lvgl(10);
-    CHECK(lv_obj_has_flag(group_, LV_OBJ_FLAG_HIDDEN));
-
-    // And it comes back when the platform supports it again.
-    lv_subject_set_int(printer_power_subject(), 1);
-    process_lvgl(10);
-    CHECK_FALSE(lv_obj_has_flag(group_, LV_OBJ_FLAG_HIDDEN));
+TEST_CASE("Shutdown widget is offered on every platform", "[android][panel_widget][power]") {
+    const auto* def = find_widget_def("shutdown");
+    REQUIRE(def != nullptr);
+    CHECK(def->hardware_gate_subject == nullptr);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog on Android offers only the printer",
@@ -160,30 +133,51 @@ TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog on Android offers only th
     process_lvgl(10);
 }
 
-TEST_CASE("platform_printer_power_supported outlives its registering fixture",
-          "[android][advanced][power][regression]") {
-    // The XML subject registry is process-global and never forgets an entry,
-    // so the subject behind "platform_printer_power_supported" must live for the
-    // whole binary. It was a fixture MEMBER until 2026-08-19: every test after
-    // this fixture's death that touched the name (the home panel's
-    // shutdown-widget gate walk in setup_gate_observers, XML
-    // bind_state_if_eq) dereferenced a freed lv_subject_t — the nightly TSan
-    // SIGSEGV in the gate-coalescing test and the 2026-08-16 ASan
-    // heap-buffer-overflow in lv_subject_add_observer_obj were both this.
-    {
-        AdvancedPowerGroupFixture poison;
-        (void)poison;
-    } // registering fixture is dead here
+TEST_CASE_METHOD(XMLTestFixture, "A failed printer shutdown on Android never powers this device",
+                 "[android][shutdown][power]") {
+    REQUIRE(register_component("shutdown_modal"));
+    ui_split_button_init();
+    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
+    // Test mode turns a local power action into a toast instead of a real one.
+    ScopedRuntimeConfig scoped_config;
+    REQUIRE(get_runtime_config() != nullptr);
+    get_runtime_config()->test_mode = true;
+    ToastLog toasts;
 
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "platform_printer_power_supported");
-    REQUIRE(subj != nullptr);
+    PlatformOverrideGuard android(1);
+    FailingShutdownApi failing_api{client(), state()};
+    ShutdownModal modal;
+    helix::AsyncLifetimeGuard lifetime;
+    helix::show_shutdown_dialog(&failing_api, modal, lifetime, test_screen());
+    REQUIRE(modal.is_visible());
 
-    // The exact operation that faulted: observe through the registry entry
-    // after the registering fixture is gone. lv_ll_ins_tail walks the
-    // subject's subscriber list — a dangling subject dies here.
-    lv_observer_t* obs =
-        lv_subject_add_observer(subj, [](lv_observer_t*, lv_subject_t*) {}, nullptr);
-    REQUIRE(obs != nullptr);
-    lv_subject_set_int(subj, 1);
-    lv_observer_remove(obs);
+    modal.fire_printer_shutdown();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(failing_api.shutdowns == 1);
+    CHECK(toasts.has("Shutdown failed"));
+    CHECK_FALSE(toasts.has("TEST: would shut down screen"));
+
+    modal.hide();
+    process_lvgl(10);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Local power refuses on a screen that cannot power itself",
+                 "[android][shutdown][power]") {
+    // Test mode turns a local power action into a toast instead of a real one.
+    ScopedRuntimeConfig scoped_config;
+    REQUIRE(get_runtime_config() != nullptr);
+    get_runtime_config()->test_mode = true;
+    ToastLog toasts;
+
+    SECTION("desktop reaches the local path") {
+        PlatformOverrideGuard desktop(0);
+        CHECK(invoke_local_power(/*is_reboot=*/false) == PowerResult::Dispatched);
+        CHECK(toasts.has("TEST: would shut down screen"));
+    }
+    SECTION("Android does not") {
+        PlatformOverrideGuard android(1);
+        CHECK(invoke_local_power(/*is_reboot=*/true) == PowerResult::Failed);
+        CHECK(toasts.messages.empty());
+    }
 }

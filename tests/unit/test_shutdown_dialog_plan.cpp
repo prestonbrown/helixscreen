@@ -134,6 +134,18 @@ TEST_CASE("Shutdown dialog plan: a screen that cannot power itself offers only t
     }
 }
 
+TEST_CASE("Shutdown dialog plan: a panel that cannot power itself acts on the printer only",
+          "[shutdown][power]") {
+    // A firmware panel on WiFi: the printer is another machine, and this one
+    // has no init system to ask.
+    const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
+                                           /*live_moonraker_remote=*/true,
+                                           /*configured_host_same=*/false,
+                                           /*this_host_runs_systemd=*/false,
+                                           /*screen_power_supported=*/false);
+    CHECK(plan.mode == ShutdownDialogMode::PrinterOnly);
+}
+
 namespace {
 
 /// True when @p obj and every ancestor are unhidden.
