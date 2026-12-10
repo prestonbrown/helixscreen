@@ -358,3 +358,36 @@ token_of() { # <shard> <output>
     contains "Shard 2 crashed after its assertions passed (signal 11)" "$output"
     contains "One or more test shards failed" "$output"
 }
+
+# make shard-weights over a fake that writes one 0.3 s case per shard to the
+# XML report it is given, and fails FAIL_SHARD.
+weights_run() { # [make overrides...]
+    WEIGHT_BIN="$BATS_TEST_TMPDIR/fake-weights-tests"
+    cat > "$WEIGHT_BIN" <<'PY'
+#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+i = a[a.index("--shard-index") + 1]
+out = next(x.split("::out=", 1)[1] for x in a if x.startswith("xml::out="))
+open(out, "w").write('<Catch2TestRun><TestCase name="case %s">'
+                     '<OverallResult success="true" durationInSeconds="0.3"/></TestCase></Catch2TestRun>' % i)
+sys.exit(1 if i == os.environ.get("FAIL_SHARD") else 0)
+PY
+    chmod +x "$WEIGHT_BIN"
+    scratch_make -o test-build shard-weights TEST_BIN="$WEIGHT_BIN" SHARD_WEIGHT_RUNS=2 \
+        SHARD_WEIGHT_SHARDS=3 SHARD_WEIGHTS="$BATS_TEST_TMPDIR/w.tsv" "$@"
+}
+
+@test "shard-weights runs each process under a pool token and writes nothing when a shard fails" {
+    live_pool
+    run weights_run
+    [ "$status" -eq 0 ] || fail "$output"
+    [ "$(grep -c '^take' "$POOL_LOG")" -eq 6 ]
+    [ "$(grep -vc '^#' "$BATS_TEST_TMPDIR/w.tsv")" -eq 3 ]
+    grep -qx "$(printf '0.300\tcase 2')" "$BATS_TEST_TMPDIR/w.tsv"
+    cp "$BATS_TEST_TMPDIR/w.tsv" "$BATS_TEST_TMPDIR/before.tsv"
+    FAIL_SHARD=1 run weights_run
+    [ "$status" -ne 0 ]
+    contains "a shard of run 1 failed" "$output"
+    cmp "$BATS_TEST_TMPDIR/w.tsv" "$BATS_TEST_TMPDIR/before.tsv"
+}

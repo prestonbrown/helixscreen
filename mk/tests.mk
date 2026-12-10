@@ -94,8 +94,9 @@ SLOW_SHARDS ?= 16
 # (scripts/shard_plan.py, one --input-file per shard) rather than by Catch2's
 # position, which packs a run of heavy files into one shard and sets the
 # sweep's wall time by it. SHARD_WEIGHTS holds the times; `make shard-weights`
-# rewrites it. SHARD_PLAN=0 splits by position. CI's unit legs use the same plan,
-# so land-gate's CI_SHARDS sweep still puts the same cases in one process.
+# rewrites it. SHARD_PLAN=0 splits by position. CI's unit legs run the plan
+# land-gate's full CI_SHARDS sweep runs, so that sweep puts the same cases in
+# one process as CI; a selected sweep plans only its subset.
 SHARD_PLAN ?= 1
 SHARD_WEIGHTS ?= tests/shard_weights.tsv
 
@@ -709,22 +710,31 @@ dev-timing:
 # shard plan balances by. Runs the fast tier SHARD_WEIGHT_RUNS times, split by
 # position into SHARD_WEIGHT_SHARDS processes, and keeps each case's median.
 # Measure on a quiet zeus: scripts/test-host-run.sh exec --build -- make shard-weights,
-# then copy the file back from the tree's mirror.
+# then copy the file back from the tree's mirror. Each process holds a jobpool
+# token when a pool is live, and a run with a failing shard writes nothing: a
+# case that failed early is timed short.
 SHARD_WEIGHT_RUNS ?= 3
 SHARD_WEIGHT_SHARDS ?= 8
 .PHONY: shard-weights
 shard-weights: test-build
-	@$(call run_snapshot,$(TEST_BIN)) out="$(BUILD_DIR)/shard-weights"; mkdir -p "$$out"; files=""; \
+	@$(call run_snapshot,$(TEST_BIN)) mkdir -p "$(BUILD_DIR)"; out=$$(mktemp -d "$(BUILD_DIR)/shard-weights-XXXXXX"); files=""; \
+	jp=""; if scripts/helix-claim pool >/dev/null; then jp="$${HELIX_JOBPOOL:-jobpool} with-token --"; fi; \
 	for r in $$(seq 1 $(SHARD_WEIGHT_RUNS)); do \
 		echo "$(CYAN)shard-weights: run $$r of $(SHARD_WEIGHT_RUNS), $(SHARD_WEIGHT_SHARDS) shards, load $$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)$(RESET)"; \
+		pids=""; \
 		for i in $$(seq 0 $$(($(SHARD_WEIGHT_SHARDS) - 1))); do \
 			files="$$files $$out/$$r-$$i.xml"; \
-			"$${helix_run_bin:-$(TEST_BIN)}" "~[.] ~[slow]" --durations yes -r xml::out="$$out/$$r-$$i.xml" -r compact::out=/dev/null \
+			$$jp "$${helix_run_bin:-$(TEST_BIN)}" "~[.] ~[slow]" --durations yes -r xml::out="$$out/$$r-$$i.xml" -r compact::out=/dev/null \
 				--shard-count $(SHARD_WEIGHT_SHARDS) --shard-index $$i & \
+			pids="$$pids $$!"; \
 		done; \
-		wait; \
+		bad=""; for p in $$pids; do wait $$p || bad=1; done; \
+		if [ -n "$$bad" ]; then \
+			echo "$(RED)$(BOLD)✗ shard-weights: a shard of run $$r failed; $(SHARD_WEIGHTS) is unchanged (results: $$out)$(RESET)"; \
+			exit 1; \
+		fi; \
 	done; \
-	python3 scripts/shard_plan.py weights --out "$(SHARD_WEIGHTS)" $$files
+	python3 scripts/shard_plan.py weights --out "$(SHARD_WEIGHTS)" $$files && find "$$out" -name '*.xml' -delete && rmdir "$$out"
 
 # Run unit tests SEQUENTIALLY (for debugging or clean output)
 # Slower but useful when you need to see exact test ordering or debug failures
