@@ -445,6 +445,16 @@ public class HelixActivity extends SDLActivity {
         sWindowDim = false;
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
+        // Asked before the first LAN connect; only the first launch of an activity instance.
+        LocalNetworkPermission.requestIfNeeded(this, savedInstanceState != null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (LocalNetworkPermission.isDenial(requestCode, permissions, grantResults)) {
+            LocalNetworkPermission.showDeniedDialog(this);
+        }
     }
 
     @Override
