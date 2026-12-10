@@ -1659,3 +1659,22 @@ TEST_CASE("a 6x8 tile gets the same full-chip column as a 6x7 one",
     CHECK(tall.image.w == shorter.image.w);
     CHECK(std::abs(tall.image.h - shorter.image.h) <= kRound);
 }
+
+TEST_CASE("a side column stands in the padding beside the area, and the picture keeps it",
+          "[printer_image][callout_layout]") {
+    auto in = voron_6x8();
+    const int col = 130 + in.gap + in.min_line;
+    const auto bare = compute_callout_layout(in);
+    REQUIRE(bare.mode == CalloutMode::OneSide);
+    CHECK(bare.image.w == in.area_w - col);
+
+    in.edge_pad = 17;
+    const auto l = compute_callout_layout(in);
+    REQUIRE(l.mode == CalloutMode::OneSide);
+    CHECK(l.image.w == in.area_w - (col - in.edge_pad));
+    for (const auto& c : l.chips) {
+        INFO("chip " << int(c.kind));
+        CHECK(c.rect.x + c.rect.w == in.area_w + in.edge_pad - in.gap);
+        CHECK(c.rect.x >= l.image.x + l.image.w + in.min_line);
+    }
+}

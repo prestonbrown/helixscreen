@@ -570,12 +570,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a chip sits inside the image cont
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
     lv_obj_update_layout(h.root());
-    lv_obj_t* chip = h.child("callout_chip_bed");
-    lv_obj_t* layer = h.child("callout_layer");
-    CHECK(lv_obj_get_x(chip) > 0);
-    CHECK(lv_obj_get_y(chip) > 0);
-    CHECK(lv_obj_get_x(chip) + lv_obj_get_width(chip) <= lv_obj_get_width(layer));
-    CHECK(lv_obj_get_y(chip) + lv_obj_get_height(chip) <= lv_obj_get_height(layer));
+    // A side-band chip may stand in the container's padding, never past its edge.
+    lv_area_t chip, box;
+    lv_obj_get_coords(h.child("callout_chip_bed"), &chip);
+    lv_obj_get_coords(h.child("printer_container"), &box);
+    CHECK(chip.x1 > box.x1);
+    CHECK(chip.y1 > box.y1);
+    CHECK(chip.x2 < box.x2);
+    CHECK(chip.y2 < box.y2);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a detached widget stops publishing",

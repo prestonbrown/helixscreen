@@ -41,10 +41,13 @@
            line modes (BothSides = 3, OneSide = 4, Staggered = 5); the bed glow
            needs tagged bed points, so it skips Docked (2), which means untagged.
            Pinned (1) and Staggered (5) chips go compact: icons hide and the
-           text drops to font_callout_compact (C++ drops the unit letter). -->
+           text drops to font_callout_compact (C++ drops the unit letter).
+           Side-band chips may stand in the container's padding, past the
+           layer's box: the layer takes touches past it (overflow_visible), and
+           C++ widens its drawn box by the padding (transform_width/height). -->
       <lv_obj name="callout_layer"
               width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-              clickable="false" ignore_layout="true">
+              clickable="false" ignore_layout="true" overflow_visible="true">
         <bind_flag_if_eq subject="${inst}_callout_mode" flag="hidden" ref_value="0"/>
 
         <!-- Under the chips, so lines and glow draw beneath them. The plate's and

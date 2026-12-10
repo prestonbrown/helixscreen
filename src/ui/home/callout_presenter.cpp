@@ -111,6 +111,9 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     in.gap = config.gap;
     in.min_line = config.min_line;
     in.leader_min_distance = config.leader_min_distance;
+    if (config.chips_in_padding)
+        in.edge_pad = std::min(lv_obj_get_style_pad_left(parts.area, LV_PART_MAIN),
+                               lv_obj_get_style_pad_right(parts.area, LV_PART_MAIN));
 
     const auto anchor = [&](CalloutKind k) -> std::optional<NormPoint> {
         return regions ? region_anchor(*regions, k) : std::nullopt;

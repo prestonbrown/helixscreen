@@ -806,12 +806,19 @@ void PrinterImageWidget::on_size_changed(int colspan, int rowspan, int /*width_p
     callout_rowspan_ = rowspan;
     if (lv_obj_t* container =
             widget_obj_ ? lv_obj_find_by_name(widget_obj_, "printer_container") : nullptr) {
+        const int pad = helix::ui::printer_image_padding_px(colspan, rowspan,
+                                                            theme_manager_get_spacing("space_sm"),
+                                                            theme_manager_get_spacing("space_md"));
         // DECLARATIVE_OK: padding computed from the granted span
-        lv_obj_set_style_pad_all(container,
-                                 helix::ui::printer_image_padding_px(
-                                     colspan, rowspan, theme_manager_get_spacing("space_sm"),
-                                     theme_manager_get_spacing("space_md")),
-                                 LV_PART_MAIN);
+        lv_obj_set_style_pad_all(container, pad, LV_PART_MAIN);
+        // Side-band chips stand in that padding (Config::chips_in_padding); the
+        // layer's drawn box grows into it so they are not clipped at its edge.
+        if (lv_obj_t* layer = lv_obj_find_by_name(container, "callout_layer")) {
+            // DECLARATIVE_OK: padding computed from the granted span
+            lv_obj_set_style_transform_width(layer, pad, LV_PART_MAIN);
+            // DECLARATIVE_OK: padding computed from the granted span
+            lv_obj_set_style_transform_height(layer, pad, LV_PART_MAIN);
+        }
     }
     schedule_callout_layout();
 }
@@ -891,7 +898,8 @@ void PrinterImageWidget::apply_callout_layout() {
     cfg.compact_chip_h =
         helix::ui::compact_callout_chip_h(probe, lv_subject_get_int(callout_.light_shown));
     cfg.gap = theme_manager_get_spacing("space_xs");
-    cfg.min_line = theme_manager_get_spacing("space_md");
+    cfg.min_line = theme_manager_get_spacing("space_sm");
+    cfg.chips_in_padding = true;
 
     const std::string widest_heater = helix::ui::temperature::heater_display(9990, 9990).temp;
     // The tool badge sits in the nozzle glyph's own row, after its column gap,

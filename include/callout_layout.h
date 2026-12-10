@@ -126,6 +126,10 @@ struct CalloutLayoutInput {
     /// Pinned chips draw a leader only when they land farther than this from their
     /// point; 0 keeps pinned chips line-free.
     int leader_min_distance = 0;
+    /// Room past the area's left and right edges, inside the container's padding,
+    /// that chips in the side bands may stand in: the padding keeps the picture
+    /// off the tile's edge, and a column beside the picture does that already.
+    int edge_pad = 0;
     /// Worst-case chips this printer can ever show. Decides the MODE, so the
     /// image never moves when a chip comes or goes. Empty rules out the line
     /// modes: a tagged image then draws Pinned.
@@ -559,7 +563,7 @@ inline bool stack(const CalloutLayoutInput& in, const CalloutRect& img, bool hor
 /// of the picture this tile would show: that one grows with the tile's other
 /// axis, and a limit on it would refuse a taller tile the column a shorter one
 /// gets.
-inline constexpr int kMaxImageShrinkPctOneSide = 40;
+inline constexpr int kMaxImageShrinkPctOneSide = 30;
 inline constexpr int kMaxImageShrinkPctBothSides = 20;
 
 /// The side band's axis (true: bands left and right) and the room one column of
@@ -754,7 +758,7 @@ inline bool place_band(const CalloutLayoutInput& in, const CalloutRect& img, boo
     for (size_t k = 0; k < units.size(); ++k) {
         int y = tops[k];
         for (const auto& c : units[k].chips) {
-            const int x = right ? in.area_w - in.gap - c.w : in.gap;
+            const int x = right ? in.area_w + in.edge_pad - in.gap - c.w : in.gap - in.edge_pad;
             const int h = chip_h_of(in, c);
             CalloutChipOut o;
             if (c.anchor) {
@@ -811,7 +815,7 @@ inline bool try_line_modes_at(const CalloutLayoutInput& in, const CalloutRect& c
     const int band = horiz ? centred.x : centred.y;
     if (horiz) {
         const BandSides sides = band_sides(budget, false);
-        if (band >= col && place_band(in, centred, false, sides, budget, scratch) &&
+        if (band + in.edge_pad >= col && place_band(in, centred, false, sides, budget, scratch) &&
             place_band(in, centred, true, sides, budget, scratch)) {
             out.image = centred;
             out.chips.clear();
@@ -839,7 +843,8 @@ inline bool try_line_modes_at(const CalloutLayoutInput& in, const CalloutRect& c
     scratch.clear();
     if (horiz) {
         const BandSides sides = band_sides(budget, true);
-        if (free_extent >= col && place_band(in, moved, true, sides, budget, scratch)) {
+        if (free_extent + in.edge_pad >= col &&
+            place_band(in, moved, true, sides, budget, scratch)) {
             out.image = moved;
             out.chips.clear();
             place_band(in, moved, true, sides, active, out.chips);
@@ -922,7 +927,8 @@ inline bool try_line_modes(const CalloutLayoutInput& in, CalloutLayout& out,
         for (const int columns : {1, 2}) {
             const int max_shrink_pct =
                 columns == 1 ? one_side_shrink_pct : kMaxImageShrinkPctBothSides;
-            const int extent = area - columns * col;
+            // Side columns stand partly in the padding beside the area.
+            const int extent = area - columns * std::max(0, col - (horiz ? in.edge_pad : 0));
             if (extent < ref - ref * max_shrink_pct / 100 || extent >= full)
                 continue;
             // Fitted afresh, not scaled from `fitted`: its rounding follows the

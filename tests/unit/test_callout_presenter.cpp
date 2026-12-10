@@ -329,3 +329,28 @@ TEST_CASE_METHOD(PresenterFixture,
     CHECK(lv_obj_get_style_x(image, LV_PART_MAIN) == out.image.x);
     CHECK(lv_obj_get_style_width(image, LV_PART_MAIN) == out.image.w);
 }
+
+TEST_CASE_METHOD(PresenterFixture, "side-band chips may stand in the container's padding",
+                 "[callout_presenter]") {
+    constexpr int kPad = 17;
+    lv_obj_set_style_pad_all(area, kPad, 0);
+    lv_obj_update_layout(area);
+    const int content_w = lv_obj_get_content_width(area);
+    CalloutPresenter::Parts parts;
+    parts.area = area;
+    parts.image = image;
+    parts.chips = {chip(CalloutKind::Nozzle, true)};
+    ImageRegions r = k1c_regions();
+    r.src_w = 710;
+    r.src_h = 923;
+    CalloutPresenter presenter;
+    auto cfg = config();
+    const CalloutLayout bare = presenter.apply(parts, &r, 710, 923, cfg);
+    REQUIRE(bare.chips.size() == 1);
+    CHECK(bare.chips[0].rect.x + bare.chips[0].rect.w == content_w - cfg.gap);
+
+    cfg.chips_in_padding = true;
+    const CalloutLayout padded = presenter.apply(parts, &r, 710, 923, cfg);
+    REQUIRE(padded.chips.size() == 1);
+    CHECK(padded.chips[0].rect.x + padded.chips[0].rect.w == content_w + kPad - cfg.gap);
+}
