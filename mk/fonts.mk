@@ -65,8 +65,8 @@ FONTS_XLARGE := assets/fonts/noto_sans_24.c assets/fonts/noto_sans_32.c \
 #
 # These are confined to XXLARGE on purpose: no printer platform in mk/cross.mk
 # declares the xxlarge tier (the roomiest is k2 at "large xlarge"), so the
-# constrained targets link none of them and pay nothing. Android builds via
-# android/app/jni/CMakeLists.txt, which globs assets/fonts/*.c, so it picks them
+# constrained targets link none of them and pay nothing. The Android and iOS apps
+# build via cmake/helix_app.cmake, which globs assets/fonts/*.c, so they pick them
 # up without a tier declaration.
 FONTS_XXLARGE := assets/fonts/noto_sans_32.c assets/fonts/noto_sans_40.c \
                  assets/fonts/noto_sans_48.c assets/fonts/noto_sans_64.c \

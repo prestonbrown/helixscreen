@@ -1,14 +1,14 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The Android build's precompiled header list, configured and compiled as it is
-# written. Each entry sits in a $<COMPILE_LANGUAGE:CXX> generator expression,
+# The app build's precompiled header list (cmake/helix_app.cmake), configured
+# and compiled as it is written. Each entry sits in a $<COMPILE_LANGUAGE:CXX> generator expression,
 # and a header name in angle brackets inside one needs $<ANGLE-R>: a bare '>'
 # ends the expression early and the compiler is handed '>' as a file name.
 # The scratch project stands in fake headers for every entry, so a missing or
-# broken entry fails the compile here instead of in the Gradle build.
+# broken entry fails the compile here instead of in the Gradle or Xcode build.
 
-CMAKE="android/app/jni/CMakeLists.txt"
+CMAKE="cmake/helix_app.cmake"
 
 setup() {
     load helpers
@@ -34,7 +34,7 @@ setup() {
     } > "$P/CMakeLists.txt"
 }
 
-@test "the Android precompiled headers configure and compile" {
+@test "the app precompiled headers configure and compile" {
     grep -q 'spdlog/spdlog.h' "$P/CMakeLists.txt"
     grep -q 'hv/json.hpp' "$P/CMakeLists.txt"
     # The scratch project needs a working compiler, not the environment's: CI sets
