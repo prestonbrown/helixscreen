@@ -132,6 +132,14 @@ run_staged_gate() {
     [[ "$output" == *"docs/devel/WIDGETS.md"* ]] || fail "the citing doc is not selected: $output"
 }
 
+@test "full run: a branch with no changes selects nothing and passes" {
+    make_cited_repo
+    git -C "$REPO" checkout -q -b work
+    run bash -c 'cd "$1" && QC_TMP="$2" && . scripts/qc/_lib.sh && . scripts/qc/doc_anchors.sh && qc_doc_anchors' _ "$REPO" "$BATS_TEST_TMPDIR"
+    [ "$status" -eq 0 ] || fail "$output"
+    [[ "$output" == *"no changed docs"* ]] || fail "$output"
+}
+
 # A doc that cites widget.cpp and also holds a citation into a file that is gone.
 add_unrelated_broken_citation() {
     printf 'Also `src/gone.cpp#vanished`.\n' >> "$REPO/docs/devel/WIDGETS.md"

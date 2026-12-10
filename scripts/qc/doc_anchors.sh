@@ -50,8 +50,12 @@ qc_doc_anchors_citing() {
 }
 
 # Existing files among stdin's lines, sorted and unique.
+# A filter: it succeeds whether or not any doc survives, so an empty selection is
+# "nothing to check", never a failed selection.
 qc_doc_anchors_existing() {
-  sort -u | while read -r f; do [ -n "$f" ] && [ -f "$f" ] && printf '%s\n' "$f"; done
+  sort -u | while read -r f; do
+    if [ -n "$f" ] && [ -f "$f" ]; then printf '%s\n' "$f"; fi
+  done
 }
 
 # Sets QC_DA_WHOLE (docs to check whole) and QC_DA_NARROW (docs judged only on
@@ -77,6 +81,7 @@ qc_doc_anchors_select() {
   else
     QC_DA_WHOLE=$(printf '%s\n%s\n' "$md" "$citing" | qc_doc_anchors_existing)
   fi
+  return 0
 }
 
 qc_doc_anchors() {
