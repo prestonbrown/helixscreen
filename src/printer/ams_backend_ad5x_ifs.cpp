@@ -2071,6 +2071,7 @@ PathSegment AmsBackendAd5xIfs::get_slot_filament_segment(int slot_index) const {
 }
 
 PathSegment AmsBackendAd5xIfs::infer_error_segment() const {
+    // IFS doesn't report fine-grained error segments
     return PathSegment::NONE;
 }
 
@@ -3914,6 +3915,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
             doc["FFMInfo"]["ffmColor" + std::to_string(port)] = color_field;
             doc["FFMInfo"]["ffmType" + std::to_string(port)] = type_field;
 
+            // Serialize with indentation to match zmod's format
             std::string updated = helix::json_util::safe_dump(doc, 4);
 
             api_->transfers().upload_file(
@@ -4031,6 +4033,7 @@ void AmsBackendAd5xIfs::detect_local_adventurer_json_path() {
         if (!hfs::exists(candidate)) {
             continue;
         }
+        // Must be a regular file (or a symlink resolving to one) and writable.
         if (!hfs::is_regular_file(candidate)) {
             continue;
         }

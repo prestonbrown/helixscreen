@@ -174,6 +174,7 @@ std::optional<AmsAlert> CfsErrorDecoder::decode(const std::string& key_code, int
     alert.level = entry.level;
     alert.severity = SlotError::Severity::ERROR;
 
+    // Extract numeric code: "key845" -> "CFS-845"
     if (key_code.size() > 3) {
         alert.error_code = "CFS-" + key_code.substr(3);
     }
@@ -4084,7 +4085,7 @@ std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     // The firmware's own retry lever, BOX_TNN_RETRY_PROCESS, is deliberately
     // not wired: it can move axes, heat, flush, AND resume a paused print on
     // success. That last side effect makes it a poor fit for a button on a
-    // "load failed" modal, and it has not been proven on hardware.
+    // "load failed" modal, and it has not been proven on hardware (#968).
     std::vector<helix::RecoveryAction> actions;
     if (const std::string clear = reset_gcode(macro_variant_); !clear.empty()) {
         actions.push_back({lv_tr("Reset CFS"), clear, "cfs::error_clear", "danger"});
