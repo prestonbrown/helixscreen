@@ -9,6 +9,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_widget_labels.h"
+#include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "src/ui/panel_widgets/filament_sensor_widget.h"
 
@@ -39,6 +40,8 @@ void set_role(const char* name, int value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
     REQUIRE(subject != nullptr);
     lv_subject_set_int(subject, value);
+    // The tiles mirror their role through a deferred observer.
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 } // namespace
@@ -57,6 +60,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "two filament tiles each show the sensor rol
         test_screen(), HarnessConfig{{{"source", "toolhead"}}}, "filament:2");
     runout.resize(2, 2, kTilePx, kTilePx);
     toolhead.resize(2, 2, kTilePx, kTilePx);
+    helix::ui::UpdateQueue::instance().drain();
 
     CHECK(shown_caption(runout.root()) == "Loaded");
     CHECK(shown_caption(toolhead.root()) == "Empty");

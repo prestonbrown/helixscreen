@@ -50,6 +50,8 @@
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
 
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -211,10 +213,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
     ActiveSpoolWidget widget("active_spool", api());
+    // The attributes the manager hands each tile it builds for this copy.
+    std::vector<const char*> attrs = widget.component_attrs();
 
     // First placement, wide by pixel -- is_wide_ becomes true.
-    lv_obj_t* comp1 =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
+    lv_obj_t* comp1 = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_active_spool", attrs.data()));
     REQUIRE(comp1 != nullptr);
     widget.attach(comp1, test_screen());
     widget.on_size_changed(2, 1, w_normal(), h_tall());
@@ -223,8 +227,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     // Rebuild: destroy the old component, recycle the SAME widget onto a fresh
     // one, and re-run the manager's attach() + on_size_changed(pixels) sequence.
     lv_obj_delete(comp1);
-    lv_obj_t* comp2 =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
+    lv_obj_t* comp2 = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_active_spool", attrs.data()));
     REQUIRE(comp2 != nullptr);
     widget.attach(comp2, test_screen());
     widget.on_size_changed(2, 1, w_normal(), h_tall());
