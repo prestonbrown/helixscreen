@@ -40,6 +40,9 @@ class OverlayBackdrop {
         return primary_.get();
     }
 
+    /// True when @p obj is the primary backdrop or an overlay's own backdrop.
+    [[nodiscard]] bool holds(const lv_obj_t* obj) const;
+
     /// Delete the primary backdrop, deferred.
     void release_primary();
 

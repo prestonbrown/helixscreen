@@ -145,6 +145,11 @@ class NavigationManager {
     /// The overlay on top of the nav stack, or nullptr while a main panel is on top.
     [[nodiscard]] lv_obj_t* top_overlay() const;
 
+    /// True when @p obj is an overlay backdrop this manager tracks.
+    [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
+        return backdrop_.holds(obj);
+    }
+
     /// The app layout set_app_layout() was given (navbar and panel slots), or nullptr.
     [[nodiscard]] lv_obj_t* app_layout() const {
         return app_layout_widget_.get();
