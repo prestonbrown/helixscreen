@@ -1,0 +1,12 @@
+diff --git a/src/drivers/sdl/lv_sdl_keyboard.c b/src/drivers/sdl/lv_sdl_keyboard.c
+index 7a734158c..b8d660b80 100644
+--- a/src/drivers/sdl/lv_sdl_keyboard.c
++++ b/src/drivers/sdl/lv_sdl_keyboard.c
+@@ -201,6 +201,7 @@ static uint32_t keycode_to_ctrl_key(SDL_Keycode sdl_key)
+ 
+         case SDLK_KP_ENTER:
+         case '\r':
++        case SDLK_SELECT: /*A TV remote's OK (Android DPAD_CENTER)*/
+             return LV_KEY_ENTER;
+ 
+         case SDLK_TAB:

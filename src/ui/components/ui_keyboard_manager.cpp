@@ -7,6 +7,7 @@
 #include "ui_effects.h"
 #include "ui_event_safety.h"
 #include "ui_fonts.h"
+#include "ui_key_nav.h"
 #include "ui_keycap_style.h"
 #include "ui_nav_manager.h"
 #include "ui_text_edit_menu.h"
@@ -383,6 +384,16 @@ void KeyboardManager::textarea_focus_event_cb(lv_event_t* e) {
     auto& mgr = KeyboardManager::instance();
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t* textarea = lv_event_get_target_obj(e);
+
+    // A key or remote moving focus onto a field only highlights it; OK raises the keyboard
+    // (KeyNavigator), and its move into the keyboard leaves the keyboard up.
+    lv_obj_t* key_target = helix::ui::KeyNavigator::instance().moving_focus_to();
+    if (code == LV_EVENT_FOCUSED && key_target == textarea) {
+        return;
+    }
+    if (code == LV_EVENT_DEFOCUSED && key_target != nullptr && key_target == mgr.get_instance()) {
+        return;
+    }
 
     if (code == LV_EVENT_FOCUSED) {
         // Suppress keyboard when focus is a side effect of scrolling — LVGL fires
@@ -1519,10 +1530,12 @@ void KeyboardManager::hide() {
             lv_obj_t* kb = static_cast<lv_obj_t*>(anim->var);
             lv_obj_set_hidden(kb, true);
             lv_obj_set_style_translate_y(kb, 0, LV_PART_MAIN);
+            helix::ui::KeyNavigator::instance().scope_changed();
         });
         lv_anim_start(&slide_anim);
     } else {
         lv_obj_set_hidden(keyboard_, true);
+        helix::ui::KeyNavigator::instance().scope_changed();
     }
 
     spdlog::debug("[KeyboardManager] Restoring screen children to y=0");

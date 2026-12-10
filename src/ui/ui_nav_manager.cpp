@@ -5,6 +5,7 @@
 
 #include "ui_emergency_stop.h"
 #include "ui_fonts.h"
+#include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav_switch_trace.h"
@@ -1075,6 +1076,14 @@ void NavigationManager::scrub_deleted_widget(lv_obj_t* widget) {
                   (void*)widget);
 }
 
+lv_obj_t* NavigationManager::top_overlay() const {
+    if (panel_stack_.size() < 2) {
+        return nullptr;
+    }
+    lv_obj_t* top = panel_stack_.back();
+    return panels_.is_main_panel(top) ? nullptr : top;
+}
+
 void NavigationManager::publish_top_overlay() const {
     std::string id;
     if (panel_stack_.size() > 1 && panel_stack_.back()) {
@@ -1087,6 +1096,7 @@ void NavigationManager::publish_top_overlay() const {
         TelemetryManager::instance().notify_top_overlay_changed(id);
     }
     helix::telemetry_context::set_top_overlay(std::move(id));
+    helix::ui::KeyNavigator::instance().scope_changed();
 }
 
 const IPanelLifecycle* NavigationManager::lifecycle_of(lv_obj_t* overlay) const {
@@ -1981,6 +1991,15 @@ void set_active(PanelId panel_id) {
 
 void shutdown() {
     NavigationManager::instance().shutdown();
+}
+
+lv_obj_t* top_overlay() {
+    return NavigationManager::is_destroyed() ? nullptr
+                                             : NavigationManager::instance().top_overlay();
+}
+
+lv_obj_t* app_layout() {
+    return NavigationManager::is_destroyed() ? nullptr : NavigationManager::instance().app_layout();
 }
 
 bool is_on_top(lv_obj_t* panel) {

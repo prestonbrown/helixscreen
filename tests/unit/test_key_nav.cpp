@@ -1,0 +1,414 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Arrow, OK and Back navigation (#1871): keys go through a real keypad input device
+// into KeyNavigator, and the tests read where LVGL's focus lands.
+
+#include "ui_key_nav.h"
+#include "ui_modal.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../ui_test_utils.h"
+#include "config.h"
+#include "core/update_queue.h"
+#include "display_manager.h"
+#include "display_settings_manager.h"
+#include "theme_manager.h"
+
+#include <deque>
+#include <utility>
+
+#include "../catch_amalgamated.hpp"
+
+using helix::ui::KeyNavigator;
+
+namespace {
+
+/// A keypad whose key presses the test queues, read the way LVGL reads a real one.
+class Keypad {
+  public:
+    Keypad() : indev_(lv_indev_create()), group_(lv_group_create()) {
+        lv_indev_set_type(indev_, LV_INDEV_TYPE_KEYPAD);
+        lv_indev_set_mode(indev_, LV_INDEV_MODE_EVENT);
+        lv_indev_set_user_data(indev_, this);
+        lv_indev_set_read_cb(indev_, [](lv_indev_t* indev, lv_indev_data_t* data) {
+            auto* self = static_cast<Keypad*>(lv_indev_get_user_data(indev));
+            if (self->queue_.empty()) {
+                data->key = self->last_key_;
+                data->state = LV_INDEV_STATE_RELEASED;
+                return;
+            }
+            auto [key, pressed] = self->queue_.front();
+            self->queue_.pop_front();
+            self->last_key_ = key;
+            data->key = key;
+            data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        });
+        previous_default_ = lv_group_get_default();
+        lv_group_set_default(group_);
+        lv_indev_set_group(indev_, group_);
+        KeyNavigator::instance().attach(indev_);
+    }
+    ~Keypad() {
+        KeyNavigator::instance().reset();
+        lv_indev_delete(indev_);
+        lv_group_set_default(previous_default_);
+        lv_group_delete(group_);
+    }
+
+    /// One full press and release of @p key.
+    void press(uint32_t key) {
+        queue_.emplace_back(key, true);
+        queue_.emplace_back(key, false);
+        // An event-mode device reads one sample a call, as SDL's keyboard does.
+        while (!queue_.empty()) {
+            lv_indev_read(indev_);
+        }
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    lv_obj_t* focused() const {
+        return lv_group_get_focused(group_);
+    }
+    lv_group_t* group() const {
+        return group_;
+    }
+
+  private:
+    lv_indev_t* indev_;
+    lv_group_t* group_;
+    lv_group_t* previous_default_ = nullptr;
+    std::deque<std::pair<uint32_t, bool>> queue_;
+    uint32_t last_key_ = 0;
+};
+
+lv_obj_t* make_button(lv_obj_t* parent, int32_t x, int32_t y, int32_t w = 80, int32_t h = 50) {
+    lv_obj_t* b = lv_button_create(parent);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    return b;
+}
+
+void count_click(lv_event_t* e) {
+    ++*static_cast<int*>(lv_event_get_user_data(e));
+}
+
+/// A screen with a navbar column on the left and a 3x3 grid of buttons beside it.
+class KeyNavFx : public LVGLTestFixture {
+  public:
+    KeyNavFx() {
+        root = lv_obj_create(test_screen());
+        lv_obj_set_size(root, 800, 480);
+        lv_obj_set_style_pad_all(root, 0, 0);
+        lv_obj_set_scrollable(root, false);
+        for (int i = 0; i < 3; ++i) {
+            navbar[i] = make_button(root, 0, 40 + i * 140, 60, 60);
+        }
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                grid[r][c] = make_button(root, 200 + c * 180, 40 + r * 140);
+            }
+        }
+        lv_obj_update_layout(root);
+        // Nothing focused yet, as on a screen the keys have not touched.
+        lv_group_remove_all_objs(keys.group());
+        KeyNavigator::instance().set_scope_provider([this] { return scope; });
+        KeyNavigator::instance().set_wake_hook([] { return false; });
+        scope = root;
+    }
+
+    Keypad keys;
+    lv_obj_t* root = nullptr;
+    lv_obj_t* scope = nullptr;
+    lv_obj_t* navbar[3] = {};
+    lv_obj_t* grid[3][3] = {};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(KeyNavFx, "arrows move focus to the nearest control in their direction",
+                 "[key_nav]") {
+    keys.press(LV_KEY_RIGHT); // nothing focused: the scope's first control takes focus
+    REQUIRE(keys.focused() == navbar[0]);
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == grid[0][0]);
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == grid[0][1]);
+    keys.press(LV_KEY_DOWN);
+    CHECK(keys.focused() == grid[1][1]);
+    keys.press(LV_KEY_DOWN);
+    CHECK(keys.focused() == grid[2][1]);
+    keys.press(LV_KEY_DOWN); // the bottom edge holds
+    CHECK(keys.focused() == grid[2][1]);
+    keys.press(LV_KEY_LEFT);
+    CHECK(keys.focused() == grid[2][0]);
+    // Off the content's left edge onto the navbar button in the same row.
+    keys.press(LV_KEY_LEFT);
+    CHECK(keys.focused() == navbar[2]);
+    keys.press(LV_KEY_UP);
+    CHECK(keys.focused() == navbar[1]);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "hidden, disabled and inert objects are never focused", "[key_nav]") {
+    lv_obj_set_hidden(grid[0][1], true);
+    lv_obj_add_state(grid[0][2], LV_STATE_DISABLED);
+    // A plain container reacts to no tap; a card with a click handler does.
+    lv_obj_t* inert = lv_obj_create(root);
+    lv_obj_set_pos(inert, 400, 0);
+    lv_obj_set_size(inert, 60, 30);
+    int clicks = 0;
+    lv_obj_t* card = lv_obj_create(root);
+    lv_obj_set_pos(card, 740, 40);
+    lv_obj_set_size(card, 50, 50);
+    lv_obj_add_event_cb(card, count_click, LV_EVENT_CLICKED, &clicks);
+    lv_obj_update_layout(root);
+
+    lv_group_add_obj(keys.group(), grid[0][0]);
+    lv_group_focus_obj(grid[0][0]);
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == card);
+    keys.press(LV_KEY_ENTER);
+    CHECK(clicks == 1);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "OK on a control under the top layer lands focus in the layer instead",
+                 "[key_nav]") {
+    int clicks = 0;
+    lv_obj_add_event_cb(grid[1][1], count_click, LV_EVENT_CLICKED, &clicks);
+    lv_group_add_obj(keys.group(), grid[1][1]);
+    lv_group_focus_obj(grid[1][1]);
+
+    lv_obj_t* overlay = lv_obj_create(test_screen());
+    lv_obj_set_size(overlay, 400, 300);
+    lv_obj_t* inside = make_button(overlay, 20, 20);
+    int inside_clicks = 0;
+    lv_obj_add_event_cb(inside, count_click, LV_EVENT_CLICKED, &inside_clicks);
+    lv_obj_update_layout(overlay);
+    scope = overlay;
+    REQUIRE(keys.focused() == grid[1][1]);
+
+    keys.press(LV_KEY_ENTER);
+    CHECK(clicks == 0);
+    CHECK(inside_clicks == 0); // the press only placed the focus
+    CHECK(keys.focused() == inside);
+    keys.press(LV_KEY_LEFT); // nothing else in the layer: focus stays inside it
+    CHECK(keys.focused() == inside);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "closing a layer hands focus back to the control that opened it",
+                 "[key_nav]") {
+    keys.press(LV_KEY_DOWN);
+    keys.press(LV_KEY_RIGHT);
+    keys.press(LV_KEY_DOWN);
+    keys.press(LV_KEY_RIGHT);
+    // grid[1][1] joined the group after the opener, so LVGL's own refocus lands there.
+    keys.press(LV_KEY_LEFT);
+    lv_obj_t* opener = keys.focused();
+    REQUIRE(opener == grid[1][0]);
+
+    lv_obj_t* overlay = lv_obj_create(test_screen());
+    lv_obj_set_size(overlay, 400, 300);
+    lv_obj_t* inside = make_button(overlay, 20, 20);
+    lv_obj_update_layout(overlay);
+    scope = overlay;
+    KeyNavigator::instance().scope_changed();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == inside);
+
+    lv_obj_delete(overlay);
+    scope = root;
+    KeyNavigator::instance().scope_changed();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == opener);
+    CHECK(lv_obj_has_state(opener, LV_STATE_FOCUS_KEY));
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav]") {
+    lv_obj_t* slider = lv_slider_create(root);
+    lv_obj_set_pos(slider, 200, 420);
+    lv_obj_set_size(slider, 300, 20);
+    lv_slider_set_range(slider, 0, 100);
+    lv_slider_set_value(slider, 50, LV_ANIM_OFF);
+    lv_obj_update_layout(root);
+    lv_group_focus_obj(slider);
+
+    keys.press(LV_KEY_RIGHT); // not editing: Right moves focus
+    CHECK(lv_slider_get_value(slider) == 50);
+    REQUIRE(keys.focused() != slider);
+
+    lv_group_focus_obj(slider);
+    keys.press(LV_KEY_ENTER);
+    REQUIRE(lv_group_get_editing(keys.group()));
+    keys.press(LV_KEY_RIGHT);
+    CHECK(lv_slider_get_value(slider) == 55);
+    keys.press(LV_KEY_LEFT);
+    keys.press(LV_KEY_LEFT);
+    CHECK(lv_slider_get_value(slider) == 45);
+    CHECK(keys.focused() == slider);
+
+    keys.press(LV_KEY_ESC); // Back leaves edit mode, and only that
+    CHECK_FALSE(lv_group_get_editing(keys.group()));
+    CHECK(keys.focused() == slider);
+    keys.press(LV_KEY_UP);
+    CHECK(lv_slider_get_value(slider) == 45);
+    CHECK(keys.focused() != slider);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", "[key_nav]") {
+    lv_obj_t* slider = lv_slider_create(root);
+    lv_obj_set_pos(slider, 200, 420);
+    lv_obj_set_size(slider, 300, 20);
+    lv_obj_update_layout(root);
+    lv_group_focus_obj(slider);
+    keys.press(LV_KEY_ENTER);
+    REQUIRE(lv_group_get_editing(keys.group()));
+    REQUIRE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
+
+    UITest::init(test_screen());
+    lv_indev_t* pointer = nullptr;
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER) {
+            pointer = i;
+        }
+    }
+    REQUIRE(pointer != nullptr);
+    KeyNavigator::instance().watch_pointer(pointer);
+    REQUIRE(UITest::click_at(700, 470));
+
+    CHECK_FALSE(lv_group_get_editing(keys.group()));
+    CHECK_FALSE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
+    CHECK_FALSE(KeyNavigator::instance().key_input_last());
+    UITest::cleanup();
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a key press on a sleeping screen wakes it and does nothing else",
+                 "[key_nav][sleep]") {
+    helix::Config* config = helix::Config::get_instance();
+    config->set<int>("/display/screensaver_type", 0);
+    config->set<int>("/display/dim_sec", 600);
+    config->set<int>("/display/sleep_sec", 60);
+    DisplaySettingsManager::instance().deinit_subjects();
+    DisplaySettingsManager::instance().init_subjects();
+    {
+        DisplayManager dm; // no init(): software-overlay sleep on the test display
+        dm.set_dim_timeout(600);
+        KeyNavigator::instance().set_wake_hook([&dm] { return dm.note_wake_key("keypad"); });
+        int clicks = 0;
+        lv_obj_add_event_cb(grid[0][0], count_click, LV_EVENT_CLICKED, &clicks);
+        lv_group_add_obj(keys.group(), grid[0][0]);
+        lv_group_focus_obj(grid[0][0]);
+
+        lv_display_trigger_activity(nullptr);
+        lv_tick_inc(61000);
+        dm.check_display_sleep();
+        REQUIRE(dm.is_display_sleeping());
+
+        keys.press(LV_KEY_ENTER);
+        dm.check_display_sleep();
+        CHECK_FALSE(dm.is_display_sleeping());
+        CHECK(clicks == 0);
+        keys.press(LV_KEY_RIGHT);
+        CHECK(keys.focused() == grid[0][1]); // awake: the next press acts
+
+        lv_group_focus_obj(grid[0][0]);
+        keys.press(LV_KEY_ENTER);
+        CHECK(clicks == 1);
+        KeyNavigator::instance().set_wake_hook([] { return false; });
+    }
+    DisplaySettingsManager::instance().deinit_subjects();
+    DisplaySettingsManager::instance().init_subjects();
+}
+
+namespace {
+
+/// The default scope rule against a real dialog.
+class KeyNavModalFx : public LVGLUITestFixture {
+  public:
+    KeyNavModalFx() {
+        DisplaySettingsManager::instance().set_animations_enabled(false);
+        UITest::init(test_screen());
+        KeyNavigator::instance().set_wake_hook([] { return false; });
+        opener = make_button(test_screen(), 20, 20);
+        lv_obj_update_layout(test_screen());
+        lv_group_remove_all_objs(keys.group());
+    }
+    ~KeyNavModalFx() override {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(100);
+        UITest::cleanup();
+        DisplaySettingsManager::instance().set_animations_enabled(true);
+    }
+
+    Keypad keys;
+    lv_obj_t* opener = nullptr;
+};
+
+bool in_dialog_tree(lv_obj_t* obj, const lv_obj_t* root) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (obj == root) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(KeyNavModalFx, "a dialog keeps focus inside it and Back closes it", "[key_nav]") {
+    keys.press(LV_KEY_DOWN);
+    REQUIRE(keys.focused() == opener);
+
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    REQUIRE(ModalStack::instance().top_dialog() == dialog);
+
+    for (uint32_t key : {LV_KEY_DOWN, LV_KEY_UP, LV_KEY_LEFT, LV_KEY_RIGHT, LV_KEY_ENTER}) {
+        if (key == LV_KEY_ENTER) {
+            break; // OK would press the dialog's button; the arrows are the trap under test
+        }
+        keys.press(key);
+        INFO("key " << key);
+        CHECK(in_dialog_tree(keys.focused(), dialog));
+    }
+
+    keys.press(LV_KEY_ESC);
+    process_lvgl(400);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(keys.focused() == opener);
+}
+
+TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's focus color in light and dark",
+                 "[key_nav]") {
+    lv_obj_t* slider = lv_slider_create(test_screen());
+    lv_obj_set_pos(slider, 200, 300);
+    lv_obj_set_size(slider, 300, 20);
+    lv_obj_update_layout(test_screen());
+    lv_group_remove_all_objs(keys.group());
+    keys.press(LV_KEY_DOWN);
+    REQUIRE(keys.focused() == opener);
+    REQUIRE(lv_obj_has_state(opener, LV_STATE_FOCUS_KEY));
+    // A touch focus (no FOCUS_KEY) wears no ring.
+    lv_obj_t* touched = make_button(test_screen(), 600, 20);
+    lv_obj_update_layout(test_screen());
+    CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) == 0);
+
+    const bool dark = theme_manager_is_dark_mode();
+    for (int pass = 0; pass < 2; ++pass) {
+        INFO("dark mode " << theme_manager_is_dark_mode());
+        const ThemePalette& p = ThemeManager::instance().current_palette();
+        CHECK(lv_color_eq(lv_obj_get_style_outline_color(opener, LV_PART_MAIN), p.focus));
+        CHECK(lv_obj_get_style_outline_width(opener, LV_PART_MAIN) > 0);
+        theme_manager_toggle_dark_mode();
+    }
+    REQUIRE(theme_manager_is_dark_mode() == dark);
+
+    // Edit mode wears the accent instead.
+    keys.press(LV_KEY_DOWN);
+    REQUIRE(keys.focused() == slider);
+    keys.press(LV_KEY_ENTER);
+    REQUIRE(lv_obj_has_state(slider, LV_STATE_EDITED));
+    CHECK(lv_color_eq(lv_obj_get_style_outline_color(slider, LV_PART_MAIN),
+                      ThemeManager::instance().current_palette().primary));
+}

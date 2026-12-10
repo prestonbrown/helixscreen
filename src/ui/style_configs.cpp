@@ -44,6 +44,22 @@ void configure_card_pressed(lv_style_t* s, const ThemePalette& p) {
     configure_pressed_for_tier(s, PlatformCapabilities::detect().tier, &p);
 }
 
+// Key focus ring: wide enough to read from across a room, clear of the widget's own border.
+void configure_focus_ring(lv_style_t* s, const ThemePalette& p) {
+    lv_style_set_outline_color(s, p.focus);
+    lv_style_set_outline_width(s, p.border_width + 2);
+    lv_style_set_outline_pad(s, 2);
+    lv_style_set_outline_opa(s, LV_OPA_COVER);
+}
+
+// Edit mode: the accent color, a step wider than the focus ring, so the change reads at a glance.
+void configure_focus_edit(lv_style_t* s, const ThemePalette& p) {
+    lv_style_set_outline_color(s, p.primary);
+    lv_style_set_outline_width(s, p.border_width + 4);
+    lv_style_set_outline_pad(s, 2);
+    lv_style_set_outline_opa(s, LV_OPA_COVER);
+}
+
 } // namespace helix
 
 namespace style_configs {

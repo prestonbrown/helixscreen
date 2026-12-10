@@ -36,6 +36,8 @@ enum class StyleRole {
     Pressed,
     CardPressed,
     Focused,
+    FocusRing, ///< key or D-pad focus (LV_STATE_FOCUS_KEY)
+    FocusEdit, ///< a value widget a key press put in edit mode (LV_STATE_EDITED)
     TextPrimary,
     TextMuted,
     TextSubtle,
@@ -119,6 +121,12 @@ void configure_pressed_for_tier(lv_style_t* style, PlatformTier tier,
 
 /// The card Pressed role: configure_pressed_for_tier with the primary ring.
 void configure_card_pressed(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusRing role: the ring a key or D-pad focus wears.
+void configure_focus_ring(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusEdit role: the ring a value widget wears in key edit mode.
+void configure_focus_edit(lv_style_t* style, const ThemePalette& palette);
 
 /**
  * @brief Breakpoint suffix for the nav_width token, e.g. "_small".
