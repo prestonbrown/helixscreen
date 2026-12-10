@@ -32,6 +32,7 @@
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
+#include "pre_start_exclude.h"
 #include "print_history_manager.h"
 #include "print_status_model.h"
 #include "printer_event_journal.h"
@@ -71,6 +72,12 @@ void register_print_status_widget() {
     register_xml_callbacks({
         {"print_card_clicked_cb", PrintStatusWidget::print_card_clicked_cb},
         {"library_files_cb", PrintStatusWidget::print_files_cb},
+        // The control row's Skip: the print's objects map on the Print Status screen.
+        {"on_print_control_skip",
+         [](lv_event_t*) {
+             if (!PrintStatusPanel::push_overlay_with_exclude_map(lv_screen_active()))
+                 spdlog::error("[PrintStatusWidget] Failed to open the exclude map");
+         }},
         {"library_last_cb", PrintStatusWidget::reprint_cb},
         {"on_print_status_nozzle_temp_clicked",
          [](lv_event_t* e) { open_temp_graph_for(e, TempGraphOverlay::Mode::Nozzle); }},
@@ -123,12 +130,15 @@ PrintStatusTileParts measure_print_status_tile_parts() {
     // The finish time alone; the layer count after it truncates.
     p.active_detail = {measure_text_px(fmt::format(lv_tr("Done {}"), "88:88 PM") + " +8", small),
                        small_h + xxs};
-    p.controls = {2 * btn + sm, btn + xs};
+    // Pause, Stop and, for a print with objects to skip, Skip: equal buttons a
+    // space_sm apart, each as wide as the widest caption when labelled.
+    p.control_button_w = btn;
+    p.control_gap = sm;
+    p.controls_h = btn + xs;
     const int caption_w =
-        std::max(measure_text_px(lv_tr("Resume"), body), measure_text_px(lv_tr("Pause"), body));
-    p.controls_labelled_w =
-        2 * (icon_sm + xxs + std::max(caption_w, measure_text_px(lv_tr("Stop"), body)) + 2 * xxs) +
-        sm;
+        std::max({measure_text_px(lv_tr("Resume"), body), measure_text_px(lv_tr("Pause"), body),
+                  measure_text_px(lv_tr("Stop"), body), measure_text_px(lv_tr("Skip"), body)});
+    p.control_labelled_button_w = icon_sm + xxs + caption_w + 2 * xxs;
 
     // Idle: the buttons are the Glance; a Cell puts the name over them.
     const int icon_buttons_w = 2 * btn + xs;
@@ -169,6 +179,7 @@ PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
     // The control buttons sit in one row, capped at a button's height.
     bag.add_int("tile_column", 0);
     bag.add_int("tile_fill", 0);
+    skip_subject_ = bag.add_int("tile_skip", 0);
 }
 
 PrintStatusWidget::~PrintStatusWidget() {
@@ -231,6 +242,12 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
             jq_count, this, [](PrintStatusWidget* self, int) { self->schedule_refresh(); },
             jqs ? jqs->get_subjects_lifetime() : SubjectLifetime{});
     }
+    // Skip joins the button row once the print reports objects to skip.
+    auto& objects = printer_state_.excluded_objects_state();
+    objects_observer_ = observe<int>(
+        objects.get_defined_objects_version_subject(), this,
+        [](PrintStatusWidget* self, int) { self->schedule_refresh(); },
+        objects.get_subjects_lifetime());
     language_observer_ = helix::ui::observe_language_change(this, [](PrintStatusWidget* self) {
         update_idle_text();
         self->schedule_refresh();
@@ -324,6 +341,7 @@ void PrintStatusWidget::detach() {
     print_thumbnail_path_observer_.reset();
     start_phase_observer_.reset();
     job_queue_count_observer_.reset();
+    objects_observer_.reset();
     language_observer_.reset();
     filament_runout_observer_.reset();
     connection_observer_.reset();
@@ -371,7 +389,8 @@ void PrintStatusWidget::on_activate() {
 // Size-dependent layout
 
 PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int height_px,
-                                                         TileState state, bool big_tile) const {
+                                                         TileState state, bool big_tile,
+                                                         bool skip) const {
     const ContentChrome chrome = content_padding_or_estimate(root(), "space_sm", "space_sm");
     // The card's border sits inside its box too, and the padding measure leaves it
     // out. Before the tree exists there is no border to read.
@@ -390,8 +409,11 @@ PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int heigh
     // Wide: the picture takes 35% of the row and a gap before the text column.
     in.wide_column_w =
         in.content_w - in.content_w * 35 / 100 - theme_manager_get_spacing("space_sm");
-    in.controls = parts.controls;
-    in.controls_labelled_w = active ? parts.controls_labelled_w : parts.idle_labelled_w;
+    const int buttons = skip ? 3 : 2;
+    const int gaps = (buttons - 1) * parts.control_gap;
+    in.controls = {buttons * parts.control_button_w + gaps, parts.controls_h};
+    in.controls_labelled_w =
+        active ? buttons * parts.control_labelled_button_w + gaps : parts.idle_labelled_w;
     in.up_next = parts.up_next;
     auto* jq_count = lv_xml_get_subject(nullptr, "job_queue_count");
     in.has_up_next = jq_count && lv_subject_get_int(jq_count) > 0;
@@ -409,9 +431,16 @@ void PrintStatusWidget::on_size_changed(int colspan, int rowspan, int width_px, 
 }
 
 bool PrintStatusWidget::fits_at(int width_px, int height_px) const {
-    return decide(width_px, height_px, TileState::Idle, false).fits &&
-           decide(width_px, height_px, TileState::Printing, false).fits &&
-           decide(width_px, height_px, TileState::Preparing, false).fits;
+    return decide(width_px, height_px, TileState::Idle, false, false).fits &&
+           decide(width_px, height_px, TileState::Printing, false, true).fits &&
+           decide(width_px, height_px, TileState::Preparing, false, true).fits;
+}
+
+bool PrintStatusWidget::skip_offered() const {
+    // Klipper reports objects only from the G-code it prints, never a 3MF.
+    return helix::ui::pre_start_exclude_available(
+        helix::ui::printer_has_exclude_object(&printer_state_), false,
+        printer_state_.excluded_objects_state().get_defined_objects().size());
 }
 
 PrintStatusWidget::TileState PrintStatusWidget::tile_state() const {
@@ -431,7 +460,7 @@ void PrintStatusWidget::schedule_refresh() {
 
 void PrintStatusWidget::refresh() {
     if (granted_w_ > 0 && granted_h_ > 0)
-        verdict_ = decide(granted_w_, granted_h_, tile_state(), big_tile_);
+        verdict_ = decide(granted_w_, granted_h_, tile_state(), big_tile_, skip_offered());
     publish_tile_subjects();
     spdlog::debug("[PrintStatusWidget] {} {}x{} active={} rung={} detail={} controls={} "
                   "labelled={} up_next={} temps={} thumb={}",
@@ -449,6 +478,7 @@ void PrintStatusWidget::publish_tile_subjects() {
     set_int_if_changed(labelled_subject_, verdict_.controls_labelled ? 1 : 0);
     set_int_if_changed(show_up_next_subject_, verdict_.show_up_next ? 1 : 0);
     set_int_if_changed(show_temps_subject_, verdict_.show_temps ? 1 : 0);
+    set_int_if_changed(skip_subject_, skip_offered() ? 1 : 0);
     // Last: it builds or drops the printing branch, which reads the rest.
     set_int_if_changed(active_subject_, is_active_ ? 1 : 0);
     bind_active_branch();

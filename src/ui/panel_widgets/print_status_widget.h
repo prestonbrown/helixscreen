@@ -107,8 +107,11 @@ class PrintStatusWidget : public PanelWidget {
     enum class TileState { Idle, Printing, Preparing };
     /// Printing covers paused; preparing is a job in its pre-print phases.
     [[nodiscard]] TileState tile_state() const;
-    [[nodiscard]] PrintStatusWidgetLayoutVerdict decide(int width_px, int height_px,
-                                                        TileState state, bool big_tile) const;
+    /// The print has objects to skip, so the control row adds Skip.
+    [[nodiscard]] bool skip_offered() const;
+    /// @p skip: the control row carries Skip as a third button.
+    [[nodiscard]] PrintStatusWidgetLayoutVerdict
+    decide(int width_px, int height_px, TileState state, bool big_tile, bool skip) const;
     void schedule_refresh();
     void refresh();
 
@@ -183,6 +186,7 @@ class PrintStatusWidget : public PanelWidget {
     lv_subject_t* labelled_subject_ = nullptr;
     lv_subject_t* show_up_next_subject_ = nullptr;
     lv_subject_t* show_temps_subject_ = nullptr;
+    lv_subject_t* skip_subject_ = nullptr;
 
     bool is_active_ = false;
     int granted_w_ = 0;
@@ -194,6 +198,7 @@ class PrintStatusWidget : public PanelWidget {
     ObserverGuard print_thumbnail_path_observer_;
     ObserverGuard start_phase_observer_;
     ObserverGuard job_queue_count_observer_;
+    ObserverGuard objects_observer_;
     ObserverGuard language_observer_;
     ObserverGuard filament_runout_observer_;
     ObserverGuard connection_observer_;
@@ -253,9 +258,11 @@ struct PrintStatusTileParts {
     RungNeeds preparing; ///< the pre-print phase block in the progress line's place
     PrintTileRow idle_detail;
     PrintTileRow active_detail;
-    PrintTileRow controls;
+    int control_button_w = 0;          ///< one icon-only Pause/Stop/Skip button
+    int control_labelled_button_w = 0; ///< one such button with its caption
+    int control_gap = 0;
+    int controls_h = 0; ///< the row, its gap above included
     int idle_labelled_w = 0;
-    int controls_labelled_w = 0;
     PrintTileRow up_next;
     PrintTileRow temps;
     int thumb_min_h = 0;
