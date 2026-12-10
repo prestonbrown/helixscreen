@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-// TEST_MIRROR_OK: drives lib/lvgl as patched by patches/lvgl_dropdown_list_label_options.patch
+// TEST_MIRROR_OK: drives lib/lvgl's dropdown, whose list label follows the options upstream
+// (ab49eae0e)
 //
 // A dropdown's list exists from creation and is only hidden on close, and its
 // label shows the options as static text. Every call that replaces or frees the
