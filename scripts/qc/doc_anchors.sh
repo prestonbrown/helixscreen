@@ -13,8 +13,10 @@
 # docs checked are the changed markdown plus every doc that cites a changed
 # non-markdown file (scripts/doc_anchors.py --citing), so a rename or delete in
 # code fails here even when the citing doc is untouched. A renamed or deleted
-# file counts as changed under its old path. Choosing the docs costs about
-# 0.1 s; one doc checks in about 0.2 s. The whole tree takes about a minute, so
+# file counts as changed under its old path. At commit a doc that is only
+# cited-into is judged on its citations into the staged files (--only-files),
+# which keeps the hook under a second; a full run checks it whole. Choosing the
+# docs costs about 0.1 s; one doc checks whole in about 0.2 to 0.6 s. The whole tree takes about a minute, so
 # the whole-tree sweep is `make check-doc-anchors`, which CI also runs on every
 # push and pull request. QC_DOC_ANCHORS_PATHS (space-separated) overrides the
 # selection; QC_DOC_ANCHORS_STRICT=0 reports without failing.
@@ -32,17 +34,35 @@ qc_doc_anchors_changed() {
   fi | grep -v '^$' || true
 }
 
+# Changed non-markdown files, one per line.
+qc_doc_anchors_code() {
+  qc_doc_anchors_changed | grep -v '\.md$' || true
+}
+
+# Docs to check whole: the changed markdown, and on a full run also every doc
+# citing a changed file.
 qc_doc_anchors_paths() {
   if [ -n "${QC_DOC_ANCHORS_PATHS:-}" ]; then
     printf '%s\n' $QC_DOC_ANCHORS_PATHS
   else
-    local changed code
-    changed=$(qc_doc_anchors_changed)
-    printf '%s\n' "$changed" | grep -E '\.md$' || true
-    code=$(printf '%s\n' "$changed" | grep -v -E '\.md$|^$' || true)
-    # shellcheck disable=SC2086
-    [ -n "$code" ] && python3 scripts/doc_anchors.py --citing $code
+    qc_doc_anchors_changed | grep -E '\.md$' || true
+    [ "${STAGED_ONLY:-false}" = true ] || qc_doc_anchors_citing
   fi | sort -u | while read -r f; do [ -n "$f" ] && [ -f "$f" ] && printf '%s\n' "$f"; done
+}
+
+qc_doc_anchors_citing() {
+  local code
+  code=$(qc_doc_anchors_code)
+  # shellcheck disable=SC2086
+  [ -n "$code" ] && python3 scripts/doc_anchors.py --citing $code
+  return 0
+}
+
+# At commit, a doc that only cites a staged file is judged on its citations
+# into that file, which keeps the hook fast; the full run checks it whole.
+qc_doc_anchors_narrow_paths() {
+  [ -z "${QC_DOC_ANCHORS_PATHS:-}" ] && [ "${STAGED_ONLY:-false}" = true ] || return 0
+  qc_doc_anchors_citing | sort -u | while read -r f; do [ -n "$f" ] && [ -f "$f" ] && printf '%s\n' "$f"; done
 }
 
 qc_doc_anchors() {
@@ -51,9 +71,10 @@ SECTION_START=$(date +%s)
 echo -n "⚓ Checking doc citation anchors..."
 
 local strict="${QC_DOC_ANCHORS_STRICT:-$QC_DOC_ANCHORS_STRICT_DEFAULT}"
-local paths
+local paths narrow
 paths=$(qc_doc_anchors_paths)
-if [ -z "$paths" ]; then
+narrow=$(qc_doc_anchors_narrow_paths | grep -v -x -F -f <(printf '%s\n' "$paths") || true)
+if [ -z "$paths" ] && [ -z "$narrow" ]; then
   section_time $SECTION_START
   echo ""
   echo "✅ Doc citation anchors: no changed docs to check"
@@ -61,7 +82,16 @@ if [ -z "$paths" ]; then
   return 0
 fi
 # shellcheck disable=SC2086
-python3 scripts/doc_anchors.py --check $paths >"$QC_TMP/doc_anchors.out" 2>&1
+: >"$QC_TMP/doc_anchors.out"
+if [ -n "$paths" ]; then
+  python3 scripts/doc_anchors.py --check $paths >>"$QC_TMP/doc_anchors.out" 2>&1
+fi
+if [ -n "$narrow" ]; then
+  local code
+  code=$(qc_doc_anchors_code)
+  # shellcheck disable=SC2086
+  python3 scripts/doc_anchors.py --check $narrow --only-files $code >>"$QC_TMP/doc_anchors.out" 2>&1
+fi
 local findings
 findings=$(grep -c -v -E '^(✅|⚠️)' "$QC_TMP/doc_anchors.out")
 

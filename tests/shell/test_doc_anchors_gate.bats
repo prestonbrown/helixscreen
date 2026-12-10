@@ -130,3 +130,28 @@ run_staged_gate() {
     run bash -c 'cd "$1" && QC_TMP="$2" && . scripts/qc/_lib.sh && . scripts/qc/doc_anchors.sh && qc_doc_anchors_paths' _ "$REPO" "$BATS_TEST_TMPDIR"
     [[ "$output" == *"docs/devel/WIDGETS.md"* ]] || fail "the citing doc is not selected: $output"
 }
+
+# A doc that cites widget.cpp and also holds a citation into a file that is gone.
+add_unrelated_broken_citation() {
+    printf 'Also `src/gone.cpp#vanished`.\n' >> "$REPO/docs/devel/WIDGETS.md"
+    git -C "$REPO" -c user.email=t@t -c user.name=t commit -qam "doc with a stale citation"
+}
+
+@test "commit: a broken citation unrelated to the staged files is not reported" {
+    make_cited_repo
+    add_unrelated_broken_citation
+    printf 'int open_widget() { return 7; }\n' > "$REPO/src/widget.cpp"
+    run_staged_gate "src/widget.cpp"
+    [ "$status" -eq 0 ] || fail "an unrelated citation failed the commit: $output"
+}
+
+@test "full run: the same unrelated broken citation is reported" {
+    make_cited_repo
+    add_unrelated_broken_citation
+    git -C "$REPO" checkout -q -b work
+    printf 'int open_widget() { return 7; }\n' > "$REPO/src/widget.cpp"
+    git -C "$REPO" -c user.email=t@t -c user.name=t commit -qam edit
+    run bash -c 'cd "$1" && QC_TMP="$2" && . scripts/qc/_lib.sh && . scripts/qc/doc_anchors.sh && qc_doc_anchors' _ "$REPO" "$BATS_TEST_TMPDIR"
+    [ "$status" -eq 1 ] || fail "$output"
+    [[ "$output" == *"src/gone.cpp"* ]] || fail "$output"
+}

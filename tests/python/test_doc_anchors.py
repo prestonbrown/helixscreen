@@ -1283,3 +1283,24 @@ def test_strict_check_passes_a_clean_doc(tmp_path, monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     good = _doc(tmp_path, "good.md", "See `scripts/doc_anchors.py#main`.\n")
     assert main(["--check", good, "--strict"]) == 0
+
+
+def test_only_files_judges_only_citations_into_those_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.cpp").write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one` and `src/b.cpp#missing`.\n")
+    assert len(check([doc])) == 1
+    assert check([doc], only_files=["src/a.cpp"]) == []
+    assert len(check([doc], only_files=["src/b.cpp"])) == 1
+
+
+def test_an_edited_file_is_rescanned_not_served_from_the_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    src = tmp_path / "src" / "a.cpp"
+    src.write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one`.\n")
+    assert check([doc]) == []
+    src.write_text("int two() { return 1; }\nint pad;\n")
+    assert len(check([doc])) == 1

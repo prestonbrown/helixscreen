@@ -139,7 +139,11 @@ def resolve_segments(lines, segments, ext):
                 if segment.text in lines[i]
             ]
         else:
-            hits = [r for name, r in definitions(lines, region, ext) if name == segment.text]
+            key = (id(lines), region, ext)
+            found = _DEFS_CACHE.get(key)
+            if found is None:
+                found = _DEFS_CACHE[key] = (lines, definitions(lines, region, ext))
+            hits = [r for name, r in found[1] if name == segment.text]
         if not hits:
             raise NotFound(segment)
         if len(hits) > 1:
@@ -560,6 +564,24 @@ def _locate(path, repo_root, relative_to):
     return None
 
 
+# A check resolves many citations into the same few files, and scanning a
+# large source file for definitions dominates its cost. Reads and scans are
+# kept per file version (mtime and size), so an edited file is never stale.
+_LINES_CACHE = {}
+_DEFS_CACHE = {}
+
+
+def _read_lines(full):
+    st = os.stat(full)
+    key = (full, st.st_mtime_ns, st.st_size)
+    lines = _LINES_CACHE.get(key)
+    if lines is None:
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().split("\n")
+        _LINES_CACHE[key] = lines
+    return lines
+
+
 def locate(citation_text, repo_root=".", relative_to=None):
     """(on-disk path, 1-based line number) for a citation, or raise.
 
@@ -573,8 +595,7 @@ def locate(citation_text, repo_root=".", relative_to=None):
     full = _locate(citation.path, repo_root, relative_to)
     if full is None:
         raise FileNotFoundError(citation.path)
-    with open(full, encoding="utf-8", errors="replace") as fh:
-        lines = fh.read().split("\n")
+    lines = _read_lines(full)
     region = resolve_segments(lines, citation.segments, _lang_ext(citation.path))
     return full, region.start + 1
 
@@ -704,7 +725,7 @@ def iter_bare_refs(paths, problems=None):
             for m in BARE_REF_RE.finditer(line)]
 
 
-def check(paths, repo_root="."):
+def check(paths, repo_root=".", only_files=None):
     """Advisory findings: unresolvable, ambiguous, or malformed citations,
     bare `:NNN` refs in a doc that outlives its work, plus any document a
     fenced-code problem or a read error kept from being fully scanned.
@@ -713,10 +734,18 @@ def check(paths, repo_root="."):
     is advisory - it exists to report broken citations, so a citation (or a
     document) too broken to even parse has to become a finding, not a
     traceback that hides every OTHER finding behind it.
+
+    `only_files` (repo-root-relative paths) narrows the check to citations
+    into those files: nothing else is resolved and bare refs are skipped, so
+    a doc cited by a change is judged on what the change can have broken.
     """
     findings = []
+    touched = ({os.path.normpath(f) for f in only_files}
+               if only_files is not None else None)
     for doc, lineno, text in iter_citations(paths, problems=findings):
         if "#" not in text:
+            continue
+        if touched is not None and not _cites_any(doc, text, touched):
             continue
         try:
             resolve(text, repo_root=repo_root, relative_to=os.path.dirname(doc))
@@ -726,7 +755,9 @@ def check(paths, repo_root="."):
             findings.append(f"{doc}:{lineno}: malformed citation {text!r}: {exc}")
         except (NotFound, Ambiguous) as exc:
             findings.append(f"{doc}:{lineno}: {text}: {exc}")
-    for doc, lineno, n in iter_bare_refs([p for p in paths if not is_scaffolding(p)]):
+    bare = [] if touched is not None else iter_bare_refs(
+        [p for p in paths if not is_scaffolding(p)])
+    for doc, lineno, n in bare:
         findings.append(
             f"{doc}:{lineno}: bare `:{n}` names no file and cannot be resolved; "
             f"cite the thing it means (`path#name`)")
@@ -858,6 +889,17 @@ def _pin_line(line, repo_root, doc_dir, dest_dir):
     return _PIN_RE.sub(replace, line)
 
 
+def _cites_any(doc, text, touched):
+    """True when citation `text` in `doc` carries a `#scope` into a path in
+    `touched` (normalized), under any base `_locate` would try."""
+    if "#" not in text:
+        return False
+    path = text.split("#", 1)[0]
+    doc_dir = os.path.dirname(str(doc))
+    return any(os.path.normpath(os.path.join(b, path)) in touched
+               for b in ("", doc_dir, os.path.dirname(doc_dir)))
+
+
 def docs_citing(files, docs, repo_root="."):
     """The docs among `docs` that cite any of `files`, in `docs` order.
 
@@ -874,15 +916,9 @@ def docs_citing(files, docs, repo_root="."):
         return []
     hits = []
     for doc in docs:
-        doc_dir = os.path.dirname(str(doc))
-        bases = ("", doc_dir, os.path.dirname(doc_dir))
-        for _, _, text in iter_citations([doc]):
-            if "#" not in text:
-                continue
-            path = text.split("#", 1)[0]
-            if any(os.path.normpath(os.path.join(b, path)) in touched for b in bases):
-                hits.append(str(doc))
-                break
+        if any(_cites_any(doc, text, touched)
+               for _, _, text in iter_citations([doc])):
+            hits.append(str(doc))
     return hits
 
 
@@ -905,6 +941,8 @@ def main(argv=None):
                         help="report unresolvable citations (advisory, always exit 0)")
     parser.add_argument("--strict", action="store_true",
                         help="with --check: exit 1 when any citation is unresolved")
+    parser.add_argument("--only-files", nargs="+", metavar="FILE",
+                        help="with --check: judge only citations into these files")
     parser.add_argument("--citing", nargs="+", metavar="FILE",
                         help="print the docs that cite any of these changed files")
     parser.add_argument("--render", metavar="OUT_DIR",
@@ -938,7 +976,7 @@ def main(argv=None):
         # a finding. The except below is the backstop for the last case.
         paths = args.check or _default_doc_targets()
         try:
-            findings = check(paths)
+            findings = check(paths, only_files=args.only_files)
         except Exception as exc:
             findings = [f"internal error while checking: {exc}"]
         for f in findings:
