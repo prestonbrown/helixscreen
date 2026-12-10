@@ -26,3 +26,10 @@ def test_winding_mask_matches_source_and_physical_lane_order():
                 assert coverage == 255
             assert mask.getpixel((300, 400)) == (0, 0, 0, 0)  # printer hardware
             assert mask.getchannel("R").getextrema() == (0, 4)
+
+
+def test_empty_rear_spool_silhouette_does_not_remove_loaded_front_spool():
+    with Image.open(ROOT / "assets/images/printer_filament/flashforge-adventurer-5x.png") as mask:
+        assert mask.getpixel((700, 600))[2] == 3  # rear flange disappears when empty
+        assert mask.getpixel((480, 600))[2] == 0  # foreground black spool is retained
+        assert mask.getchannel("B").getextrema() == (0, 3)
