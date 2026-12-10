@@ -104,14 +104,8 @@ struct PrePrintOptions {
     bool skip_macro_purge_line = false;
 };
 
-/**
- * @brief Callback for navigating to print status panel
- */
 using NavigateToStatusCallback = helix::SharedCallback<void()>;
 
-/**
- * @brief Callback for print completion (success or failure)
- */
 using PrintCompletionCallback = helix::SharedCallback<void(bool success, const std::string& error)>;
 
 /**
@@ -139,9 +133,6 @@ class PrintPreparationManager {
 
     void set_dependencies(IMoonrakerAPI* api, PrinterState* printer_state);
 
-    /**
-     * @brief Set callback for when PRINT_START macro analysis completes
-     */
     void set_macro_analysis_callback(MacroAnalysisCallback callback) {
         on_macro_analysis_complete_ = std::move(callback);
     }
@@ -227,9 +218,6 @@ class PrintPreparationManager {
      */
     void analyze_print_start_macro();
 
-    /**
-     * @brief Check if PRINT_START analysis is available
-     */
     [[nodiscard]] bool has_macro_analysis() const {
         return macro_analysis_.has_value() && macro_analysis_->found;
     }
@@ -244,9 +232,6 @@ class PrintPreparationManager {
         return macro_analysis_in_progress_;
     }
 
-    /**
-     * @brief Get cached PRINT_START analysis result
-     */
     [[nodiscard]] const std::optional<helix::PrintStartAnalysis>& get_macro_analysis() const {
         return macro_analysis_;
     }
@@ -312,9 +297,6 @@ class PrintPreparationManager {
     void scan_file_for_operations(const std::string& filename, const std::string& current_path,
                                   const std::string& local_path = {}, FileVersion version = {});
 
-    /**
-     * @brief Clear cached scan result
-     */
     void clear_scan_cache();
 
     /**
@@ -372,7 +354,6 @@ class PrintPreparationManager {
     /// turned off that a file may embed, or a START_PRINT rewrite).
     [[nodiscard]] bool print_waits_on_scan(const std::string& key) const;
 
-    /// Whether a scan result is kept for the file with scan_key() @p key.
     [[nodiscard]] bool has_scan_result_for(const std::string& key) const;
 
     /// The scan result kept for scan_key() @p key; null when none is (no scan,
@@ -738,7 +719,6 @@ class PrintPreparationManager {
         uint64_t request = 0;
         std::shared_ptr<std::atomic<bool>> cancel; ///< Set when its answer is no longer wanted
     };
-    /// Keys whose read is under way.
     std::map<std::string, InFlightScan> scans_in_flight_;
     /// Stops the read under way for @p key, if any: its answer is wanted no more.
     void drop_scan_in_flight(const std::string& key);

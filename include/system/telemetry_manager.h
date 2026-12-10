@@ -322,10 +322,6 @@ class TelemetryManager {
   public:
     using UpdateFailureDetail = helix::UpdateFailureDetail;
 
-    /**
-     * @brief Get singleton instance
-     * @return Reference to global TelemetryManager
-     */
     static TelemetryManager& instance();
 
     /**
@@ -780,9 +776,8 @@ class TelemetryManager {
      * Drains `helix::async_lifetime::take_snapshot()` and emits an
      * `async_lifetime_skips` event with the per-tag breakdown. A hot producer
      * in this event is the early signal that an owner is repeatedly dying with
-     * pending work. Fires on the
-     * periodic snapshot timer and once at shutdown. No-op if telemetry is
-     * disabled.
+     * pending work. Fires on the periodic snapshot timer and once at shutdown.
+     * No-op if telemetry is disabled.
      *
      * Must be called from the LVGL/main thread only.
      */
@@ -1062,10 +1057,6 @@ class TelemetryManager {
 
     // DEVICE ID UTILITIES (public for testing)
 
-    /**
-     * @brief Generate a random UUID v4 string
-     * @return UUID string in standard format (e.g., "550e8400-e29b-41d4-a716-446655440000")
-     */
     static std::string generate_uuid_v4();
 
     /**
@@ -1107,16 +1098,12 @@ class TelemetryManager {
     /** @brief Maximum number of events in the queue before oldest are dropped */
     static constexpr size_t kMaxQueueSize = 100;
 
-    /** @brief Delay before first auto-send attempt after startup */
     static constexpr uint32_t kInitialSendDelayMs = 60 * 1000; // 60 seconds
 
-    /** @brief Interval between auto-send attempts */
     static constexpr uint32_t kAutoSendIntervalMs = 60 * 60 * 1000; // 1 hour
 
-    /** @brief Schema version for event JSON structure */
     static constexpr int kSchemaVersion = 3;
 
-    /** @brief HTTPS endpoint for telemetry submission */
     static constexpr const char* kEndpointUrl = "https://telemetry.helixscreen.org/v1/events";
 
     /** @brief Minimum interval between transmission attempts */
@@ -1133,7 +1120,6 @@ class TelemetryManager {
      *  weekly, not every few hours. */
     static constexpr int kMaxBackoffMultiplier = 168;
 
-    /** @brief Maximum events per HTTPS POST batch */
     static constexpr size_t kMaxBatchSize = 20;
 
     /** @brief Batches one send window will POST before giving the thread back.
@@ -1160,7 +1146,6 @@ class TelemetryManager {
     /** @brief Interval between periodic performance snapshots */
     static constexpr uint32_t kSnapshotIntervalMs = 4 * 60 * 60 * 1000;
 
-    /** @brief Number of frame time samples held in the ring buffer */
     static constexpr size_t kFrameRingSize = 1024;
 
     /** @brief Frame time threshold above which a frame is considered dropped (33ms = ~30fps) */
@@ -1402,16 +1387,13 @@ class TelemetryManager {
     nlohmann::json
     build_async_lifetime_snapshot_event(const helix::async_lifetime::SkipSnapshot& snap) const;
 
-    /// Create and arm the periodic snapshot LVGL timer
     void start_snapshot_timer();
 
     /// Delete the periodic snapshot LVGL timer (safe if nullptr)
     void stop_snapshot_timer();
 
-    /** @brief Start the 5-minute frame performance snapshot timer */
     void start_frame_perf_timer();
 
-    /** @brief Stop the frame performance snapshot timer */
     void stop_frame_perf_timer();
 
     /// Persist the unsent accumulator with this boot's id and next
@@ -1423,7 +1405,6 @@ class TelemetryManager {
     /// loaded queue already holds under the same key is not emitted twice.
     void recover_accumulator();
 
-    /// Create and arm the settings debounce LVGL timer
     void start_settings_debounce_timer();
 
     /// Delete the settings debounce LVGL timer (safe if nullptr)
@@ -1457,10 +1438,8 @@ class TelemetryManager {
     /// gl_identity_prior_run = true.
     static void add_gl_renderer(nlohmann::json& section, bool allow_prior_run = false);
 
-    /// Bucket a file size in bytes into a human-readable range string
     static std::string bucket_file_size(int64_t bytes);
 
-    /// Bucket a duration in seconds into a human-readable range string
     static std::string bucket_duration(int sec);
 
     /// Bucket a duration of seconds to minutes (a filament operation, a
@@ -1522,7 +1501,6 @@ class TelemetryManager {
     /// Telemetry enabled flag (atomic for thread-safe reads from record_*)
     std::atomic<bool> enabled_{false};
 
-    /// Whether init() has been called
     std::atomic<bool> initialized_{false};
 
     /// Whether shutdown() has been called (prevents new work)
@@ -1610,7 +1588,6 @@ class TelemetryManager {
     /// Whether sends are disabled (e.g., no CA cert bundle found)
     bool send_disabled_{false};
 
-    /// Background thread for HTTP POST
     std::thread send_thread_;
 
     /// LVGL timer for periodic auto-send (nullptr when not active)

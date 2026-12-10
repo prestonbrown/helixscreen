@@ -71,9 +71,6 @@ namespace helix::ui {
  * @endcode
  */
 
-/**
- * @brief Callback when delete is confirmed
- */
 using DeleteConfirmedCallback = helix::SharedCallback<void()>;
 
 /**
@@ -118,10 +115,6 @@ class PrintSelectDetailView : public OverlayBase {
      */
     lv_obj_t* create(lv_obj_t* parent_screen) override;
 
-    /**
-     * @brief Get human-readable overlay name
-     * @return "Print File Details"
-     */
     const char* get_name() const override {
         return "Print File Details";
     }
@@ -333,11 +326,6 @@ class PrintSelectDetailView : public OverlayBase {
               time_t modified_timestamp = 0, uint64_t gcode_end_byte = 0,
               const std::string& local_path = {});
 
-    /**
-     * @brief Hide the detail view overlay
-     *
-     * Uses nav system to properly hide with backdrop management.
-     */
     void hide();
 
     /// Replaces the shown file's slicer palette: a .3mf's plates each use
@@ -475,28 +463,16 @@ class PrintSelectDetailView : public OverlayBase {
 
     // Delete Confirmation
 
-    /**
-     * @brief Show delete confirmation dialog
-     *
-     * @param filename Filename to display in confirmation message
-     */
     void show_delete_confirmation(const std::string& filename);
 
     void hide_delete_confirmation();
 
     // Widget Access
 
-    /**
-     * @brief Get the detail view widget
-     * @note Returns overlay_root_ from OverlayBase
-     */
     [[nodiscard]] lv_obj_t* get_widget() const {
         return overlay_root_;
     }
 
-    /**
-     * @brief Get the print preparation manager
-     */
     [[nodiscard]] PrintPreparationManager* get_prep_manager() const {
         return prep_manager_.get();
     }
@@ -523,16 +499,10 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void seed_option_states(helix::queue::QueuedJobOptions saved);
 
-    /**
-     * @brief Get current filament mappings from the mapping card
-     */
     [[nodiscard]] std::vector<helix::ToolMapping> get_filament_mappings() const {
         return filament_mapping_card_.get_mappings();
     }
 
-    /**
-     * @brief Get per-tool gcode info from the mapping card
-     */
     [[nodiscard]] std::vector<helix::GcodeToolInfo> get_filament_tool_info() const {
         return filament_mapping_card_.get_tool_info();
     }
@@ -648,9 +618,6 @@ class PrintSelectDetailView : public OverlayBase {
         return current_filament_materials_;
     }
 
-    /**
-     * @brief Get available AMS slots from the mapping card
-     */
     [[nodiscard]] const std::vector<helix::AvailableSlot>& get_available_slots() const {
         return filament_mapping_card_.get_available_slots();
     }
@@ -784,7 +751,6 @@ class PrintSelectDetailView : public OverlayBase {
      */
     void forget_cached_widgets();
 
-    /// Take the delete hook off delete_hook_root_, if that widget is still alive.
     void uninstall_root_delete_hook();
 
     /// The root on_root_deleted() is installed on. Cleared only by the hook firing
@@ -877,7 +843,6 @@ class PrintSelectDetailView : public OverlayBase {
     /// The file's objects with the pending picks as its excluded set. Private
     /// to this view: init_subjects(false) keeps it off the XML registry.
     helix::PrinterExcludedObjectsState exclude_objects_;
-    /// Exclude mode over this view's preview.
     helix::ui::ExcludeModeController exclude_mode_;
     ObserverGuard exclude_picks_observer_;
     ObserverGuard exclude_capability_observer_;
@@ -888,7 +853,6 @@ class PrintSelectDetailView : public OverlayBase {
     helix::Subject detail_exclude_pick_count_{};
     helix::Subject detail_exclude_pick_count_text_{};
     char detail_exclude_pick_count_text_buf_[8]{};
-    /// Push the pick count and the viewer's faded set from the picks.
     void publish_exclude_picks();
     helix::gcode::PreviewCacheLease temp_gcode_lease_; // Retained downloaded gcode file path
     bool gcode_loaded_ = false; // Whether gcode file has been loaded into viewer
@@ -1181,7 +1145,6 @@ class PrintSelectDetailView : public OverlayBase {
      */
     /// @p layer_index_sidecar: the plugin's layer index for the file, or empty.
     void begin_viewer_load(const std::string& path, std::string layer_index_sidecar = {});
-    /// Clear every viewer callback that carries `this`.
     void disarm_viewer_callbacks();
 
     /**
@@ -1312,9 +1275,6 @@ class PrintSelectDetailView : public OverlayBase {
     /// and lets the card's flex_grow govern.
     void fit_portrait_preview();
 
-    /**
-     * @brief Static callback for delete confirmation
-     */
     static void on_confirm_delete_static(lv_event_t* e);
 
     static void on_cancel_delete_static(lv_event_t* e);

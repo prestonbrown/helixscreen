@@ -30,7 +30,6 @@
 
 struct MoonrakerError; // NAMESPACE_OK: MoonrakerError itself is global (moonraker_error.h)
 
-// Forward declaration - enums are defined in printer_state.h
 namespace helix {
 enum class PrintJobState;
 }
@@ -71,9 +70,6 @@ class PrinterPrintState {
      */
     void init_subjects(bool register_xml = true);
 
-    /**
-     * @brief Deinitialize subjects (called by SubjectManager automatically)
-     */
     void deinit_subjects();
 
     /// Forget the printer this state described: the plain members that
@@ -976,9 +972,6 @@ class PrinterPrintState {
 
     // Setters
 
-    /**
-     * @brief Set print outcome for UI badge display
-     */
     void set_print_outcome(PrintOutcome outcome);
 
     /**
@@ -1006,15 +999,8 @@ class PrinterPrintState {
     void set_print_psram_thumbnail(std::shared_ptr<helix::ui::EspPsramThumbnail> thumb);
 #endif
 
-    /**
-     * @brief Set display-ready print filename for UI binding
-     * @param name Clean display name
-     */
     void set_print_display_filename(const std::string& name);
 
-    /**
-     * @brief Set total layer count from file metadata
-     */
     void set_print_layer_total(int total);
 
     /**
@@ -1153,9 +1139,6 @@ class PrinterPrintState {
      */
     void set_print_start_time_left(const char* text);
 
-    /**
-     * @brief Clear predicted pre-print time remaining
-     */
     void clear_print_start_time_left();
 
     /**
@@ -1228,22 +1211,10 @@ class PrinterPrintState {
      */
     [[nodiscard]] PrintState get_print_lifecycle() const;
 
-    /**
-     * @brief Check if a new print can be started
-     * @return true if printer is in a state that allows starting a new print
-     */
     [[nodiscard]] bool can_start_new_print() const;
 
-    /**
-     * @brief Check if a print workflow is currently in progress
-     * @return true during print preparation
-     */
     [[nodiscard]] bool is_print_in_progress() const;
 
-    /**
-     * @brief Check if currently in print start phase
-     * @return true if phase is not IDLE
-     */
     [[nodiscard]] bool is_in_print_start() const;
 
     /// Recompute and publish print_lifecycle from job state + pre-print phase.
@@ -1363,7 +1334,6 @@ class PrinterPrintState {
     /// virtual_sdcard): real data for this print, and proof the printer
     /// reports layers at all.
     void note_reported_layer(int layer, const char* source);
-    /// The total-layer twin of note_reported_layer().
     void note_reported_layer_total(int total, const char* source);
 
     /// Hold the current display progress until the next print starts. Called on
