@@ -91,6 +91,10 @@ class KeyNavigator {
         lv_indev_read_cb_t original;
         bool down = false;       ///< the device reports a key held
         bool swallowing = false; ///< the held key was consumed here; hide it until release
+        bool repeats = false;    ///< the held key is an arrow handled here, so holding repeats it
+        uint32_t key = 0;
+        uint32_t pressed_at = 0;  ///< lv_tick of the press
+        uint32_t repeated_at = 0; ///< lv_tick of the last repeat
     };
 
     void forget(lv_indev_t* indev);
@@ -102,6 +106,9 @@ class KeyNavigator {
     bool focus_in_scope(lv_group_t* group, lv_obj_t* root);
     void focus(lv_group_t* group, lv_obj_t* root, lv_obj_t* target);
     bool step_value(lv_obj_t* obj, uint32_t key);
+    /// Leaves edit mode. A slider or arc a key moved gets LV_EVENT_RELEASED, as a finger
+    /// lifting off it would send: settings that commit on release save then.
+    void end_edit(lv_group_t* group);
     lv_group_t* group() const;
 
     std::vector<Wrapped> wrapped_;
@@ -111,6 +118,7 @@ class KeyNavigator {
     std::function<void()> root_back_;
     std::function<lv_obj_t*()> scope_provider_;
     WeakWidget moving_to_;
+    WeakWidget stepped_; ///< the value widget a key moved in this edit, owed its release
     bool key_input_last_ = false;
     bool restore_queued_ = false;
 };

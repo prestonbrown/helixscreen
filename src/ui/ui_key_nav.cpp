@@ -9,6 +9,7 @@
 #include "ui_tap_target.h"
 
 #include "core/update_queue.h"
+#include "lvgl/src/indev/lv_indev_private.h" // long_press_time, long_press_repeat_time: no public getter
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -43,10 +44,19 @@ bool is_text_field(const lv_obj_t* obj) {
     return is_type(obj, &lv_textarea_class) && !is_spinbox(obj);
 }
 
+bool is_roller(const lv_obj_t* obj) {
+#if LV_USE_ROLLER
+    return is_type(obj, &lv_roller_class);
+#else
+    (void)obj;
+    return false;
+#endif
+}
+
 /// Widgets OK puts in edit mode, where arrows change the value instead of moving focus.
 bool takes_edit_mode(const lv_obj_t* obj) {
-    return is_type(obj, &lv_slider_class) || is_type(obj, &lv_arc_class) ||
-           is_type(obj, &lv_roller_class) || is_spinbox(obj);
+    return is_type(obj, &lv_slider_class) || is_type(obj, &lv_arc_class) || is_roller(obj) ||
+           is_spinbox(obj);
 }
 
 /// Widgets whose arrows and OK LVGL already handles: an open dropdown's list and a button
@@ -249,6 +259,7 @@ void KeyNavigator::reset() {
     root_back_ = nullptr;
     scope_provider_ = nullptr;
     moving_to_.reset();
+    stepped_.reset();
     key_input_last_ = false;
     restore_queued_ = false;
 }
@@ -268,7 +279,7 @@ void KeyNavigator::pointer_pressed_cb(lv_event_t* /*e*/) {
     if (g == nullptr) {
         return;
     }
-    lv_group_set_editing(g, false);
+    nav.end_edit(g);
     if (lv_obj_t* focused = lv_group_get_focused(g)) {
         lv_obj_remove_state(focused, LV_STATE_FOCUS_KEY);
     }
@@ -486,15 +497,25 @@ bool KeyNavigator::step_value(lv_obj_t* obj, uint32_t key) {
     } else {
         lv_arc_set_value(obj, next);
     }
+    stepped_ = WeakWidget(obj);
     lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, nullptr);
     return true;
+}
+
+void KeyNavigator::end_edit(lv_group_t* g) {
+    lv_group_set_editing(g, false);
+    lv_obj_t* moved = stepped_.get();
+    stepped_.reset();
+    if (moved != nullptr) {
+        lv_obj_send_event(moved, LV_EVENT_RELEASED, nullptr);
+    }
 }
 
 bool KeyNavigator::back() {
     lv_group_t* g = group();
     lv_obj_t* focused = g ? lv_group_get_focused(g) : nullptr;
     if (g != nullptr && lv_group_get_editing(g)) {
-        lv_group_set_editing(g, false);
+        end_edit(g);
         return true;
     }
     if (is_type(focused, &lv_dropdown_class) && lv_dropdown_is_open(focused)) {
@@ -585,7 +606,7 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
     }
     if (lv_group_get_editing(g)) {
         if (key == LV_KEY_ENTER) {
-            lv_group_set_editing(g, false);
+            end_edit(g);
             return true;
         }
         return step_value(focused, key);
@@ -633,14 +654,26 @@ void KeyNavigator::read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     const bool press_edge = pressed && !it->down;
     it->down = pressed;
 
+    // on_key() may push an overlay or delete widgets, but never the indev or this entry.
+    const size_t index = static_cast<size_t>(it - nav.wrapped_.begin());
     if (press_edge) {
         const bool woke = nav.wake_hook_ && nav.wake_hook_();
-        // on_key() may push an overlay or delete widgets, but never the indev or this entry.
-        const size_t index = static_cast<size_t>(it - nav.wrapped_.begin());
         const bool handled = woke || nav.on_key(indev, data->key);
-        nav.wrapped_[index].swallowing = handled;
-        it = nav.wrapped_.begin() + static_cast<std::ptrdiff_t>(index);
+        Wrapped& w = nav.wrapped_[index];
+        w.swallowing = handled;
+        w.repeats = handled && !woke && is_arrow(data->key);
+        w.key = data->key;
+        w.pressed_at = w.repeated_at = lv_tick_get();
+    } else if (pressed && it->swallowing && it->repeats) {
+        // A held arrow repeats on the indev's long-press timings, as LVGL repeats a key it
+        // sees held. A device that sends its own repeats as fresh presses never gets here.
+        if (lv_tick_elaps(it->pressed_at) >= indev->long_press_time &&
+            lv_tick_elaps(it->repeated_at) >= indev->long_press_repeat_time) {
+            it->repeated_at = lv_tick_get();
+            nav.on_key(indev, it->key);
+        }
     }
+    it = nav.wrapped_.begin() + static_cast<std::ptrdiff_t>(index);
     if (it->swallowing) {
         // LVGL sees the key as never pressed. The release clears the latch.
         data->state = LV_INDEV_STATE_RELEASED;

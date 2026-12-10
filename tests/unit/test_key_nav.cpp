@@ -36,7 +36,7 @@ class Keypad {
             auto* self = static_cast<Keypad*>(lv_indev_get_user_data(indev));
             if (self->queue_.empty()) {
                 data->key = self->last_key_;
-                data->state = LV_INDEV_STATE_RELEASED;
+                data->state = self->holding_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
                 return;
             }
             auto [key, pressed] = self->queue_.front();
@@ -68,6 +68,20 @@ class Keypad {
         helix::ui::UpdateQueue::instance().drain();
     }
 
+    /// Holds @p key down for @p ms, the device reporting it held every 10 ms, then lets go.
+    void hold(uint32_t key, uint32_t ms) {
+        queue_.emplace_back(key, true);
+        lv_indev_read(indev_);
+        holding_ = true;
+        for (uint32_t t = 0; t < ms; t += 10) {
+            lv_tick_inc(10);
+            lv_indev_read(indev_);
+        }
+        holding_ = false;
+        lv_indev_read(indev_);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
     lv_obj_t* focused() const {
         return lv_group_get_focused(group_);
     }
@@ -81,6 +95,7 @@ class Keypad {
     lv_group_t* previous_default_ = nullptr;
     std::deque<std::pair<uint32_t, bool>> queue_;
     uint32_t last_key_ = 0;
+    bool holding_ = false;
 };
 
 lv_obj_t* make_button(lv_obj_t* parent, int32_t x, int32_t y, int32_t w = 80, int32_t h = 50) {
@@ -321,6 +336,9 @@ TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav
     lv_obj_set_size(slider, 300, 20);
     lv_slider_set_range(slider, 0, 100);
     lv_slider_set_value(slider, 50, LV_ANIM_OFF);
+    // Settings that commit on release (machine limits) must hear the edit end.
+    int releases = 0;
+    lv_obj_add_event_cb(slider, count_click, LV_EVENT_RELEASED, &releases);
     lv_obj_update_layout(root);
     lv_group_focus_obj(slider);
 
@@ -337,22 +355,58 @@ TEST_CASE_METHOD(KeyNavFx, "a slider changes value only in edit mode", "[key_nav
     keys.press(LV_KEY_LEFT);
     CHECK(lv_slider_get_value(slider) == 45);
     CHECK(keys.focused() == slider);
+    CHECK(releases == 0);
 
     keys.press(LV_KEY_ESC); // Back leaves edit mode, and only that
     CHECK_FALSE(lv_group_get_editing(keys.group()));
     CHECK(keys.focused() == slider);
+    CHECK(releases == 1);
+    keys.press(LV_KEY_ENTER); // OK ends an edit too; one that moved nothing owes no release
+    keys.press(LV_KEY_ENTER);
+    CHECK(releases == 1);
+    keys.press(LV_KEY_ENTER);
+    keys.press(LV_KEY_LEFT);
+    keys.press(LV_KEY_ENTER);
+    CHECK(releases == 2);
+    CHECK(lv_slider_get_value(slider) == 40);
+    lv_slider_set_value(slider, 45, LV_ANIM_OFF);
     keys.press(LV_KEY_UP);
     CHECK(lv_slider_get_value(slider) == 45);
     CHECK(keys.focused() != slider);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "a held arrow repeats; a held OK does not", "[key_nav]") {
+    // LVGL's keypad defaults: the first repeat at 400 ms, then one every 100 ms.
+    keys.press(LV_KEY_RIGHT);
+    REQUIRE(keys.focused() == navbar[0]);
+    keys.hold(LV_KEY_RIGHT, 350); // a press shorter than the repeat delay steps once
+    CHECK(keys.focused() == grid[0][0]);
+    keys.hold(LV_KEY_DOWN, 520); // the press, then repeats at 400 and 500 ms
+    CHECK(keys.focused() == grid[2][0]);
+
+    lv_obj_t* slider = lv_slider_create(root);
+    lv_obj_set_pos(slider, 200, 420);
+    lv_obj_set_size(slider, 300, 20);
+    lv_slider_set_range(slider, 0, 100);
+    lv_slider_set_value(slider, 50, LV_ANIM_OFF);
+    lv_obj_update_layout(root);
+    lv_group_focus_obj(slider);
+    keys.hold(LV_KEY_ENTER, 450); // OK enters edit mode once, never toggles back out
+    REQUIRE(lv_group_get_editing(keys.group()));
+    keys.hold(LV_KEY_RIGHT, 520); // in edit mode a held arrow keeps stepping
+    CHECK(lv_slider_get_value(slider) == 65);
 }
 
 TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", "[key_nav]") {
     lv_obj_t* slider = lv_slider_create(root);
     lv_obj_set_pos(slider, 200, 420);
     lv_obj_set_size(slider, 300, 20);
+    int releases = 0;
+    lv_obj_add_event_cb(slider, count_click, LV_EVENT_RELEASED, &releases);
     lv_obj_update_layout(root);
     lv_group_focus_obj(slider);
     keys.press(LV_KEY_ENTER);
+    keys.press(LV_KEY_RIGHT);
     REQUIRE(lv_group_get_editing(keys.group()));
     REQUIRE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
 
@@ -370,6 +424,7 @@ TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", 
     CHECK_FALSE(lv_group_get_editing(keys.group()));
     CHECK_FALSE(lv_obj_has_state(slider, LV_STATE_FOCUS_KEY));
     CHECK_FALSE(KeyNavigator::instance().key_input_last());
+    CHECK(releases == 1); // the key edit's release, before the tap elsewhere
     UITest::cleanup();
 }
 

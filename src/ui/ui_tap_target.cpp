@@ -33,9 +33,11 @@ bool is_tap_event(uint32_t filter, TapReaction reaction) {
 
 bool is_input_widget(const lv_obj_t* obj) {
     static const lv_obj_class_t* const kInputClasses[] = {
-        &lv_button_class,   &lv_checkbox_class, &lv_switch_class,
-        &lv_slider_class,   &lv_arc_class,      &lv_textarea_class,
-        &lv_dropdown_class, &lv_roller_class,   &lv_buttonmatrix_class,
+        &lv_button_class, &lv_checkbox_class, &lv_switch_class,   &lv_slider_class,
+        &lv_arc_class,    &lv_textarea_class, &lv_dropdown_class, &lv_buttonmatrix_class,
+#if LV_USE_ROLLER
+        &lv_roller_class,
+#endif
     };
     return std::any_of(std::begin(kInputClasses), std::end(kInputClasses),
                        [obj](const lv_obj_class_t* c) { return lv_obj_has_class(obj, c); });
