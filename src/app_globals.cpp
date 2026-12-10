@@ -611,7 +611,7 @@ static bool probe_passwordless_sudo() {
     // Only the exit status matters: sudo's output goes to /dev/null.
     const pid_t pid = spawn_child(sudo.c_str(), argv, env.envp(), ChildIo{});
     if (pid < 0) {
-        spdlog::warn("[Updates] fork() for sudo probe failed: {}", strerror(errno));
+        spdlog::warn("[Updates] spawning the sudo probe failed: {}", strerror(errno));
         return false;
     }
 
