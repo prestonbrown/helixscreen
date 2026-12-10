@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -284,16 +285,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a 2D frame with nothing built draws nothing",
 
 // ---- Pure rules ----
 
-TEST_CASE("the tile shows the render only when every input holds", "[print_render]") {
-    using helix::ui::decide_render_ready;
-    CHECK(decide_render_ready(true, true, true, true, true));
-    CHECK_FALSE(decide_render_ready(false, true, true, true, true));
-    CHECK_FALSE(decide_render_ready(true, false, true, true, true));
-    CHECK_FALSE(decide_render_ready(true, true, false, true, true));
-    CHECK_FALSE(decide_render_ready(true, true, true, false, true));
-    CHECK_FALSE(decide_render_ready(true, true, true, true, false));
-}
-
 TEST_CASE("the tile redraws a changed frame no sooner than the throttle allows", "[print_render]") {
     using helix::ui::should_bump_tile;
     CHECK_FALSE(should_bump_tile(1000, 500, true, 2000));
@@ -335,7 +326,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the shared render lets go of a cleared or d
     render.refresh();
     REQUIRE(render_ready() == 1);
     const auto draw = [&render](lv_layer_t* layer, const lv_area_t& a) {
-        return render.draw(layer, a);
+        return render.draw(layer, a, a);
     };
     REQUIRE(draw_on_canvas(32, 32, draw).drew);
 
@@ -346,6 +337,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the shared render lets go of a cleared or d
 
     helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
     REQUIRE(pump_viewer(viewer));
+    render.refresh();
     REQUIRE(draw_on_canvas(32, 32, draw).drew);
     lv_obj_delete(viewer);
     CHECK_FALSE(draw_on_canvas(32, 32, draw).drew);
@@ -448,6 +440,35 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
     helix::ui::gcode_viewer_clear(src);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "a job ending takes the tile's render down", "[print_render]") {
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    auto& render = ActivePrintRender::instance();
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    render.set_source(viewer);
+    REQUIRE(pump_viewer(viewer));
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+
+    // Nothing but the job's own state changes: the render follows it there.
+    SECTION("complete") {
+        helix::test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(render_ready() == 0);
+    }
+    SECTION("standby") {
+        helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(render_ready() == 0);
+    }
+
+    render.set_source(nullptr);
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(viewer);
+}
+
 // ---- The tile: render when ready, thumbnail otherwise ----
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -503,4 +524,69 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     widget.detach();
     lv_obj_delete(comp);
     CHECK(render.view_count() == views_before);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "print_status tile paints the live frame over its backdrop",
+                 "[print_render][print_status][panel_widget]") {
+    auto& render = ActivePrintRender::instance();
+    PrintStatusWidget widget(PrintStatusWidget::kWidgetId);
+    auto* comp =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_print_status", nullptr));
+    REQUIRE(comp != nullptr);
+    widget.attach(comp, test_screen());
+    lv_obj_set_size(comp, 240, 420);
+    widget.notify_size_changed(5, 8, 240, 420);
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    process_lvgl(10);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(widget.verdict().rung == SizeRung::Cell);
+
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    render.set_source(viewer);
+    REQUIRE(pump_viewer(viewer));
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+    process_lvgl(30);
+
+    lv_obj_t* view = lv_obj_find_by_name(comp, "ps_active_render_top_view");
+    REQUIRE(view != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(lv_obj_get_parent(view)));
+    lv_obj_update_layout(comp);
+    REQUIRE(lv_obj_get_width(view) > 0);
+    REQUIRE(lv_obj_get_height(view) > 0);
+
+    // The same view with the frame and with the backdrop alone.
+    lv_draw_buf_t* with_frame = lv_snapshot_take(view, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(with_frame != nullptr);
+    render.set_source(nullptr);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "print_render_ready"), 1);
+    process_lvgl(10);
+    lv_draw_buf_t* backdrop = lv_snapshot_take(view, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(backdrop != nullptr);
+    REQUIRE(backdrop->header.w == with_frame->header.w);
+    REQUIRE(backdrop->header.h == with_frame->header.h);
+
+    int backdrop_opaque = 0;
+    int differing = 0;
+    for (uint32_t y = 0; y < backdrop->header.h; ++y) {
+        const uint8_t* a = with_frame->data + y * with_frame->header.stride;
+        const uint8_t* b = backdrop->data + y * backdrop->header.stride;
+        for (uint32_t x = 0; x < backdrop->header.w; ++x) {
+            backdrop_opaque += b[x * 4 + 3] == 0xFF ? 1 : 0;
+            differing += std::memcmp(a + x * 4, b + x * 4, 4) != 0 ? 1 : 0;
+        }
+    }
+    const int pixels = static_cast<int>(backdrop->header.w * backdrop->header.h);
+    // The backdrop covers the view; the frame changes part of it.
+    CHECK(backdrop_opaque == pixels);
+    CHECK(differing > pixels / 50);
+    lv_draw_buf_destroy(with_frame);
+    lv_draw_buf_destroy(backdrop);
+
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "print_render_ready"), 0);
+    helix::ui::gcode_viewer_clear(viewer);
+    lv_obj_delete(viewer);
+    widget.detach();
+    lv_obj_delete(comp);
 }

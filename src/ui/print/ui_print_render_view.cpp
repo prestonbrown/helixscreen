@@ -27,9 +27,11 @@ void draw_cb(lv_event_t* e) {
     if (!layer) {
         return;
     }
-    lv_area_t area;
-    lv_obj_get_content_coords(obj, &area);
-    ActivePrintRender::instance().draw(layer, area);
+    lv_area_t view;
+    lv_obj_get_coords(obj, &view);
+    lv_area_t frame;
+    lv_obj_get_content_coords(obj, &frame);
+    ActivePrintRender::instance().draw(layer, view, frame);
 }
 
 void delete_cb(lv_event_t* e) {

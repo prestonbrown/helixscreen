@@ -9,13 +9,15 @@
  * print: one download, one parse, one renderer, one set of pixel buffers. This
  * names that viewer and tells other surfaces (the home Print Status tile)
  * whether its 2D frame is ready, and draws the frame into their own area at
- * draw time. It holds no buffer and no renderer pointer across frames.
+ * draw time, over one shared gradient backdrop. It holds no renderer pointer
+ * across frames; the backdrop buffer lives only while a frame is ready.
  *
  * Subjects:
  * - print_render_ready (int, XML): 1 while a 2D frame of the running print is
  *   ready to show.
  * - print_render_version (int, internal): moves when a shown frame should be
  *   redrawn; at most once per kTileBumpMinMs.
+ * - views (int, internal): live print_render_view count.
  *
  * @threading Main thread only.
  */
@@ -78,10 +80,12 @@ class ActivePrintRender {
     /// print_render_version when the frame changed (throttled).
     void refresh();
 
-    /// Draw the source's 2D frame into @p dest, contain-fit. Resolves the
-    /// viewer and its renderer at the call.
-    /// @return false when there is nothing to draw (the caller shows nothing).
-    bool draw(lv_layer_t* layer, const lv_area_t& dest) const;
+    /// Draw the shared gradient backdrop over @p view and the source's 2D
+    /// frame, contain-fit, into @p frame. Only while print_render_ready is
+    /// set: the one backdrop buffer exists only then, and is rebuilt when the
+    /// view's size or the theme changes.
+    /// @return false when the frame was not drawn.
+    bool draw(lv_layer_t* layer, const lv_area_t& view, const lv_area_t& frame);
 
     /// A print_render_view was created or deleted. Nothing renders while
     /// hidden unless a view exists to show it.
@@ -125,6 +129,13 @@ class ActivePrintRender {
     WidgetRef source_;
     uint32_t last_bump_ms_ = 0;
     uint32_t last_frame_version_ = 0;
+
+    void draw_backdrop(lv_layer_t* layer, const lv_area_t& area);
+    void release_backdrop();
+    /// The preview gradient behind every view, built at the last view's size.
+    lv_draw_buf_t* backdrop_ = nullptr;
+    lv_color_t backdrop_start_{};
+    lv_color_t backdrop_end_{};
 };
 
 } // namespace helix::ui
