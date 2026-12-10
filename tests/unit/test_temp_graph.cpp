@@ -1222,24 +1222,24 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: clear_series zeroes targe
 #include <vector>
 
 TEST_CASE("segment_target_buf: empty input yields no segments", "[temp_graph][target_history]") {
-    auto segs = helix::temp_graph_internal::segment_target_buf(nullptr, 0);
+    auto segs = helix::temp_graph::detail::segment_target_buf(nullptr, 0);
     REQUIRE(segs.empty());
 
     int16_t buf[1] = {0};
-    segs = helix::temp_graph_internal::segment_target_buf(buf, 0);
+    segs = helix::temp_graph::detail::segment_target_buf(buf, 0);
     REQUIRE(segs.empty());
 }
 
 TEST_CASE("segment_target_buf: all zeros yields no segments", "[temp_graph][target_history]") {
     int16_t buf[5] = {0, 0, 0, 0, 0};
-    auto segs = helix::temp_graph_internal::segment_target_buf(buf, 5);
+    auto segs = helix::temp_graph::detail::segment_target_buf(buf, 5);
     REQUIRE(segs.empty());
 }
 
 TEST_CASE("segment_target_buf: single all-positive run yields one segment",
           "[temp_graph][target_history]") {
     int16_t buf[4] = {100, 200, 300, 400};
-    auto segs = helix::temp_graph_internal::segment_target_buf(buf, 4);
+    auto segs = helix::temp_graph::detail::segment_target_buf(buf, 4);
     REQUIRE(segs.size() == 1);
     REQUIRE(segs[0].first == 0);
     REQUIRE(segs[0].second == 4); // exclusive end
@@ -1248,7 +1248,7 @@ TEST_CASE("segment_target_buf: single all-positive run yields one segment",
 TEST_CASE("segment_target_buf: gap in the middle splits into two segments",
           "[temp_graph][target_history]") {
     int16_t buf[8] = {0, 0, 500, 600, 600, 0, 0, 800};
-    auto segs = helix::temp_graph_internal::segment_target_buf(buf, 8);
+    auto segs = helix::temp_graph::detail::segment_target_buf(buf, 8);
     REQUIRE(segs.size() == 2);
     REQUIRE(segs[0].first == 2);
     REQUIRE(segs[0].second == 5);
@@ -1259,7 +1259,7 @@ TEST_CASE("segment_target_buf: gap in the middle splits into two segments",
 TEST_CASE("segment_target_buf: negative values treated as gaps too",
           "[temp_graph][target_history]") {
     int16_t buf[5] = {100, -50, 200, 0, 300};
-    auto segs = helix::temp_graph_internal::segment_target_buf(buf, 5);
+    auto segs = helix::temp_graph::detail::segment_target_buf(buf, 5);
     REQUIRE(segs.size() == 3);
     REQUIRE(segs[0] == std::make_pair(0, 1));
     REQUIRE(segs[1] == std::make_pair(2, 3));
@@ -1277,15 +1277,15 @@ TEST_CASE("segment_target_buf: negative values treated as gaps too",
 TEST_CASE("coalesce_target_runs: fewer than two points yields nothing",
           "[temp_graph][target_history]") {
     int16_t buf[3] = {250, 250, 250};
-    REQUIRE(helix::temp_graph_internal::coalesce_target_runs(nullptr, 0, 5).empty());
-    REQUIRE(helix::temp_graph_internal::coalesce_target_runs(buf, 1, 2).empty()); // single point
-    REQUIRE(helix::temp_graph_internal::coalesce_target_runs(buf, 2, 2).empty()); // empty range
+    REQUIRE(helix::temp_graph::detail::coalesce_target_runs(nullptr, 0, 5).empty());
+    REQUIRE(helix::temp_graph::detail::coalesce_target_runs(buf, 1, 2).empty()); // single point
+    REQUIRE(helix::temp_graph::detail::coalesce_target_runs(buf, 2, 2).empty()); // empty range
 }
 
 TEST_CASE("coalesce_target_runs: flat run collapses to one segment",
           "[temp_graph][target_history]") {
     int16_t buf[6] = {250, 250, 250, 250, 250, 250};
-    auto runs = helix::temp_graph_internal::coalesce_target_runs(buf, 0, 6);
+    auto runs = helix::temp_graph::detail::coalesce_target_runs(buf, 0, 6);
     REQUIRE(runs.size() == 1);
     REQUIRE(runs[0] == std::make_pair(0, 5)); // one line spanning the whole flat run
 }
@@ -1294,7 +1294,7 @@ TEST_CASE("coalesce_target_runs: strictly varying samples are not merged",
           "[temp_graph][target_history]") {
     // No two consecutive values equal → identical to point-to-point connectors.
     int16_t buf[3] = {100, 200, 300};
-    auto runs = helix::temp_graph_internal::coalesce_target_runs(buf, 0, 3);
+    auto runs = helix::temp_graph::detail::coalesce_target_runs(buf, 0, 3);
     REQUIRE(runs.size() == 2);
     REQUIRE(runs[0] == std::make_pair(0, 1));
     REQUIRE(runs[1] == std::make_pair(1, 2));
@@ -1304,7 +1304,7 @@ TEST_CASE("coalesce_target_runs: flat-step-flat keeps the connector, merges the 
           "[temp_graph][target_history]") {
     // 200,200,200 -> step -> 250,250 : horizontal run, connector, horizontal run.
     int16_t buf[5] = {200, 200, 200, 250, 250};
-    auto runs = helix::temp_graph_internal::coalesce_target_runs(buf, 0, 5);
+    auto runs = helix::temp_graph::detail::coalesce_target_runs(buf, 0, 5);
     REQUIRE(runs.size() == 3);
     REQUIRE(runs[0] == std::make_pair(0, 2)); // flat run 200
     REQUIRE(runs[1] == std::make_pair(2, 3)); // connector 200 -> 250
@@ -1314,7 +1314,7 @@ TEST_CASE("coalesce_target_runs: flat-step-flat keeps the connector, merges the 
 TEST_CASE("coalesce_target_runs: respects a sub-range [first,second)",
           "[temp_graph][target_history]") {
     int16_t buf[6] = {0, 250, 250, 250, 250, 0};
-    auto runs = helix::temp_graph_internal::coalesce_target_runs(buf, 1, 5);
+    auto runs = helix::temp_graph::detail::coalesce_target_runs(buf, 1, 5);
     REQUIRE(runs.size() == 1);
     REQUIRE(runs[0] == std::make_pair(1, 4)); // flat run within the segment only
 }
@@ -1329,26 +1329,26 @@ TEST_CASE("coalesce_target_runs: respects a sub-range [first,second)",
 #include <cstdint>
 
 // Forward declaration of the function under test (defined in temp_graph_controller.cpp).
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 std::vector<int> decimate_indices(const std::vector<int64_t>& timestamps_ms, int max_points);
 }
 
 TEST_CASE("decimate_indices: empty / non-positive budget yields nothing",
           "[temp_graph][decimate]") {
-    REQUIRE(helix::temp_graph_internal::decimate_indices({}, 400).empty());
-    REQUIRE(helix::temp_graph_internal::decimate_indices({1, 2, 3}, 0).empty());
+    REQUIRE(helix::temp_graph::detail::decimate_indices({}, 400).empty());
+    REQUIRE(helix::temp_graph::detail::decimate_indices({1, 2, 3}, 0).empty());
 }
 
 TEST_CASE("decimate_indices: fewer samples than budget keeps all", "[temp_graph][decimate]") {
     std::vector<int64_t> ts = {0, 1000, 2000, 3000};
-    auto keep = helix::temp_graph_internal::decimate_indices(ts, 400);
+    auto keep = helix::temp_graph::detail::decimate_indices(ts, 400);
     REQUIRE(keep.size() == 4);
     REQUIRE(keep == std::vector<int>({0, 1, 2, 3}));
 }
 
 TEST_CASE("decimate_indices: all-equal timestamps keep endpoints only", "[temp_graph][decimate]") {
     std::vector<int64_t> ts(10, 5000); // span 0
-    auto keep = helix::temp_graph_internal::decimate_indices(ts, 4);
+    auto keep = helix::temp_graph::detail::decimate_indices(ts, 4);
     REQUIRE(keep.size() == 2);
     REQUIRE(keep.front() == 0);
     REQUIRE(keep.back() == 9);
@@ -1361,7 +1361,7 @@ TEST_CASE("decimate_indices: dense window compresses to <= budget, keeps newest"
     ts.reserve(1200);
     for (int i = 0; i < 1200; i++)
         ts.push_back(static_cast<int64_t>(i) * 1000);
-    auto keep = helix::temp_graph_internal::decimate_indices(ts, 400);
+    auto keep = helix::temp_graph::detail::decimate_indices(ts, 400);
 
     REQUIRE(!keep.empty());
     REQUIRE(keep.size() <= 400);
@@ -1467,13 +1467,13 @@ TEST_CASE_METHOD(TempGraphTestFixture,
 // ============================================================================
 
 // Forward declaration of the function under test (defined in ui_temp_graph.cpp).
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 int label_tick_stride(int32_t plot_width, int tick_count, int32_t label_width, int32_t min_gap);
 }
 
 TEST_CASE("label_tick_stride: draws every tick when the labels already fit",
           "[temp_graph][x_axis]") {
-    using helix::temp_graph_internal::label_tick_stride;
+    using helix::temp_graph::detail::label_tick_stride;
     // 4 labels across 400px = 100px each, a 40px label plus a 6px gap fits.
     REQUIRE(label_tick_stride(400, 4, 40, 6) == 1);
     // Exactly enough room is still enough.
@@ -1481,7 +1481,7 @@ TEST_CASE("label_tick_stride: draws every tick when the labels already fit",
 }
 
 TEST_CASE("label_tick_stride: thins the labels until each one has room", "[temp_graph][x_axis]") {
-    using helix::temp_graph_internal::label_tick_stride;
+    using helix::temp_graph::detail::label_tick_stride;
     // 5 labels across 200px = 40px each; "12:30 PM" at 56px + 6px gap needs 62px,
     // so every other label (80px) is the first cadence that fits.
     REQUIRE(label_tick_stride(200, 5, 56, 6) == 2);
@@ -1490,13 +1490,13 @@ TEST_CASE("label_tick_stride: thins the labels until each one has room", "[temp_
 }
 
 TEST_CASE("label_tick_stride: never thins past the tick count", "[temp_graph][x_axis]") {
-    using helix::temp_graph_internal::label_tick_stride;
+    using helix::temp_graph::detail::label_tick_stride;
     // Hopeless case (2px per label): thin to a single label rather than none.
     REQUIRE(label_tick_stride(10, 5, 500, 6) == 5);
 }
 
 TEST_CASE("label_tick_stride: degenerate inputs fall back to every tick", "[temp_graph][x_axis]") {
-    using helix::temp_graph_internal::label_tick_stride;
+    using helix::temp_graph::detail::label_tick_stride;
     REQUIRE(label_tick_stride(0, 4, 40, 6) == 1);   // chart not laid out yet
     REQUIRE(label_tick_stride(-10, 4, 40, 6) == 1); // nonsense width
     REQUIRE(label_tick_stride(400, 1, 40, 6) == 1); // single label cannot collide
@@ -1618,7 +1618,7 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: legend row sits outside t
         return coords.y1 + lv_obj_get_style_pad_top(chart, LV_PART_MAIN);
     };
 
-    lv_area_t row = helix::temp_graph_internal::temp_graph_legend_row(graph);
+    lv_area_t row = helix::temp_graph::detail::temp_graph_legend_row(graph);
     REQUIRE(row.x2 >= row.x1);
     lv_area_t coords;
     lv_obj_get_coords(chart, &coords);
@@ -1629,8 +1629,8 @@ TEST_CASE_METHOD(TempGraphTestFixture, "ui_temp_graph: legend row sits outside t
     int32_t top_with_legend = plot_top();
     ui_temp_graph_show_series(graph, nozzle, false);
     lv_obj_update_layout(screen);
-    CHECK(helix::temp_graph_internal::temp_graph_legend_row(graph).x2 <
-          helix::temp_graph_internal::temp_graph_legend_row(graph).x1);
+    CHECK(helix::temp_graph::detail::temp_graph_legend_row(graph).x2 <
+          helix::temp_graph::detail::temp_graph_legend_row(graph).x1);
     CHECK(plot_top() < top_with_legend);
 
     ui_temp_graph_show_series(graph, nozzle, true);
@@ -1734,14 +1734,14 @@ TEST_CASE_METHOD(TempGraphTestFixture,
 // ============================================================================
 
 TEST_CASE("target_dash_pattern: the reference plot keeps 6 on, 4 off", "[temp_graph][dash]") {
-    using helix::temp_graph_internal::target_dash_pattern;
+    using helix::temp_graph::detail::target_dash_pattern;
     const auto d = target_dash_pattern(380, 300);
     CHECK(d.dash == 6);
     CHECK(d.gap == 4);
 }
 
 TEST_CASE("target_dash_pattern: follows the plot's shorter side", "[temp_graph][dash]") {
-    using helix::temp_graph_internal::target_dash_pattern;
+    using helix::temp_graph::detail::target_dash_pattern;
     // A 480x272 overlay's plot and a home tile's: fine dashes.
     CHECK(target_dash_pattern(200, 105).dash == 2);
     CHECK(target_dash_pattern(200, 105).gap == 2);
@@ -1760,7 +1760,7 @@ TEST_CASE("target_dash_pattern: follows the plot's shorter side", "[temp_graph][
 }
 
 TEST_CASE("target_dash_pattern: stays within 2/2 and 10/7", "[temp_graph][dash]") {
-    using helix::temp_graph_internal::target_dash_pattern;
+    using helix::temp_graph::detail::target_dash_pattern;
     CHECK(target_dash_pattern(0, 0).dash == 2);
     CHECK(target_dash_pattern(0, 0).gap == 2);
     CHECK(target_dash_pattern(-5, 40).dash == 2);

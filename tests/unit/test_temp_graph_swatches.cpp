@@ -142,8 +142,8 @@ TEST_CASE_METHOD(TempGraphSwatchFixture,
     const SeriesId sensor = ui_temp_graph_add_series(graph, "Sensor", custom);
     // Looked up before the theme flips: nothing between the two flips may stop
     // the case, or the theme would stay flipped for every case after it.
-    const auto* bed_meta = helix::temp_graph_internal::find_meta_by_id(graph, bed);
-    const auto* sensor_meta = helix::temp_graph_internal::find_meta_by_id(graph, sensor);
+    const auto* bed_meta = helix::temp_graph::detail::find_meta_by_id(graph, bed);
+    const auto* sensor_meta = helix::temp_graph::detail::find_meta_by_id(graph, sensor);
     REQUIRE(bed_meta != nullptr);
     REQUIRE(sensor_meta != nullptr);
     const auto color_of = [&](SeriesId id) { return (id == bed ? bed_meta : sensor_meta)->color; };

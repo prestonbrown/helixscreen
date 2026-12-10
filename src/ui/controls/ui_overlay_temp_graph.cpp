@@ -421,7 +421,7 @@ void TempGraphOverlay::on_deactivating(DeactivateReason) {
     // Clear any pinned caption before the controller (and its graph) are torn
     // down below.
     if (controller_ && controller_->is_valid()) {
-        helix::temp_graph_internal::temp_graph_tooltip_clear(controller_->graph());
+        helix::temp_graph::detail::temp_graph_tooltip_clear(controller_->graph());
     }
 
     language_observer_.reset();

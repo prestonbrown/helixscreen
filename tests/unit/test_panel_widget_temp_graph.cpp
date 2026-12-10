@@ -1069,7 +1069,7 @@ bool series_visible(const TempGraphWidget& w, const std::string& klipper_name) {
     const SeriesId id = controller->series_id_for(klipper_name);
     if (id == SeriesId::None)
         return false;
-    const auto* meta = helix::temp_graph_internal::find_meta_by_id(controller->graph(), id);
+    const auto* meta = helix::temp_graph::detail::find_meta_by_id(controller->graph(), id);
     REQUIRE(meta != nullptr);
     return meta->visible;
 }
