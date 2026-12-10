@@ -647,6 +647,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_observer_obj_hold.patch "LVGL widget observer hold patch (#2037)" "Without it a sleeping display keeps updating widgets nobody can see."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_subject_string_dedup.patch "LVGL string subject unchanged-text dedup patch" "Without it managed string subjects without a prev_buf notify on identical text."
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_indev_active_cleared.patch "LVGL active-indev cleared patch (#2177)" "Without it lv_indev_active() can name a disabled or freed input device outside any read."
+	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl-drm-vt-switch.patch "LVGL DRM VT switch patch (#955)" "Without it the DRM backend cannot hand the screen to another VT"
 	$(ECHO) "$(CYAN)Checking libhv patches...$(RESET)"
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-openssl-static-link.patch "libhv OpenSSL/static build hook patch"
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-streaming-upload.patch "libhv streaming upload patch"

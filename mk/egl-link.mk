@@ -17,7 +17,7 @@
 # include/ or LVGL's core references LV_USE_OPENGLES, LV_LINUX_DRM_USE_EGL or
 # LV_USE_EGL, so the rest of the binary is shared.
 #
-# The two compiles define four of the same public LVGL functions. The EGL
+# The two compiles define six of the same public LVGL functions. The EGL
 # compile renames its copies (EGL_SYMBOL_RENAMES) in the driver and in the
 # backend that calls them alike, so each backend binds to its own driver.
 # DisplayBackendDRM sits in an inline namespace chosen by the same macro
@@ -32,17 +32,25 @@ EGL_LVGL_VARIANT_DIR := $(EGL_VARIANT_DIR)/lvgl
 # and then LV_USE_EGL from those.
 EGL_DEFINE := -DHELIX_ENABLE_OPENGLES
 
-# Every public function both DRM drivers define. A fifth one makes the link
+# Every public function both DRM drivers define. A seventh one makes the link
 # fail with a duplicate definition, which is the cue to add it here.
 EGL_SYMBOL_RENAMES := \
     -Dlv_linux_drm_create=lv_linux_drm_egl_create \
     -Dlv_linux_drm_set_file=lv_linux_drm_egl_set_file \
     -Dlv_linux_drm_set_mode_cb=lv_linux_drm_egl_set_mode_cb \
-    -Dlv_linux_drm_get_fd=lv_linux_drm_egl_get_fd
+    -Dlv_linux_drm_get_fd=lv_linux_drm_egl_get_fd \
+    -Dlv_linux_drm_wait_flip=lv_linux_drm_egl_wait_flip \
+    -Dlv_linux_drm_request_modeset=lv_linux_drm_egl_request_modeset
 
 EGL_APP_CXXFLAGS := $(CXXFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 EGL_LVGL_CFLAGS := $(SUBMODULE_CFLAGS) $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
 EGL_LVGL_CXXFLAGS := $(SUBMODULE_CXXFLAGS) -fpermissive $(EGL_DEFINE) $(EGL_SYMBOL_RENAMES)
+
+# The EGL objects rebuild when the flags they compile with change, a new rename
+# included; the base build's $(FLAGS_STAMP) does not carry these.
+EGL_FLAGS_STAMP := $(EGL_VARIANT_DIR)/.egl-build-flags
+EGL_FLAGS_STAMP_TEXT := $(CC) $(CXX) $(EGL_APP_CXXFLAGS) $(EGL_LVGL_CFLAGS) $(EGL_LVGL_CXXFLAGS)
+$(eval $(call write_flags_stamp,$(EGL_FLAGS_STAMP),EGL_FLAGS_STAMP_TEXT))
 
 # LVGL driver objects that change with the config
 # The DRM drivers decide which of the two back ends compiles at all, and the
@@ -66,7 +74,7 @@ EGL_LVGL_LINKED_OBJS := $(EGL_LVGL_SHADER_OBJ) $(filter-out \
     $(EGL_LVGL_VARIANT_DIR)/src/drivers/display/drm/lv_linux_drm_common.o, \
     $(EGL_LVGL_VARIANT_OBJS))
 
-$(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[CC/egl]$(RESET) $<"
 	$(Q)$(CC) $(EGL_LVGL_CFLAGS) $(DEPFLAGS) $(INCLUDES) $(LV_CONF) -c $< -o $@
@@ -76,7 +84,7 @@ $(EGL_LVGL_VARIANT_DIR)/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_ST
 # must land at DIFFERENT object paths: the base build already wrote a C object
 # for this source, and linking that one into the EGL binary produces a binary
 # with no shaders and no error. An explicit rule beats the pattern above.
-$(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) | $(PATCH_MARKER_STAMP)
+$(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[CXX/egl]$(RESET) $< (raw string literals)"
 	$(Q)$(CXX) $(EGL_LVGL_CXXFLAGS) $(INCLUDES) $(LV_CONF) -c $< -o $@
@@ -88,7 +96,7 @@ $(EGL_LVGL_SHADER_OBJ): $(EGL_LVGL_SHADER_SRC) lv_conf.h $(PATCHES_STAMP) $(ABI_
 
 EGL_APP_VARIANT_OBJS := $(EGL_VARIANT_DIR)/display_backend_drm.o
 
-$(EGL_VARIANT_DIR)/display_backend_drm.o: src/platform/display/display_backend_drm.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) | $(EGL_VARIANT_DIR) $(PATCH_MARKER_STAMP)
+$(EGL_VARIANT_DIR)/display_backend_drm.o: src/platform/display/display_backend_drm.cpp $(LIBHV_LIB) $(PATCHES_STAMP) $(ABI_STAMP) $(EGL_FLAGS_STAMP) | $(EGL_VARIANT_DIR) $(PATCH_MARKER_STAMP)
 	$(ECHO) "$(CYAN)[CXX/egl]$(RESET) $<"
 	$(Q)$(CXX) $(EGL_APP_CXXFLAGS) $(DEPFLAGS) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CONF) -c $< -o $@
 

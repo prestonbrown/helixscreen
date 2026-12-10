@@ -109,6 +109,11 @@ ENVEOF
     # No DRM card unless a test adds one, so the launcher probes only when asked.
     export HELIX_DRI_DIR="$BATS_TEST_TMPDIR/dri"
     mkdir -p "$HELIX_DRI_DIR"
+
+    # A bound fbcon, so a test reads whether the launcher unbound it.
+    export HELIX_VTCONSOLE_DIR="$BATS_TEST_TMPDIR/vtconsole"
+    mkdir -p "$HELIX_VTCONSOLE_DIR/vtcon1"
+    echo 1 > "$HELIX_VTCONSOLE_DIR/vtcon1/bind"
 }
 
 # Install a mock display binary that records its args and the display backend
@@ -188,6 +193,32 @@ run_launcher_once() {
 
     run launcher_backend
     [ "$output" = "helix-screen egl" ]
+}
+
+@test "e2e: a DRM rung leaves fbcon bound for the VT switch" {
+    export HELIX_DISPLAY_BACKEND=drm
+
+    run launcher_backend
+    [ "$output" = "helix-screen drm" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "1" ]
+}
+
+@test "e2e: an fbdev rung unbinds fbcon" {
+    export HELIX_DISPLAY_BACKEND=fbdev
+
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
+}
+
+@test "e2e: a DRM crash that steps down to fbdev unbinds fbcon" {
+    export HELIX_DISPLAY_BACKEND=drm
+    install_crashing_binary drm
+
+    run_launcher_once
+    [ "$(cat "$MOCK_INSTALL/runs.txt")" = "helix-screen drm
+helix-screen fbdev" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
 }
 
 @test "e2e: a board whose probe succeeds starts helix-screen with egl" {

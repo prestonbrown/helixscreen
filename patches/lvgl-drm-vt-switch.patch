@@ -1,0 +1,124 @@
+diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv_linux_drm.c
+--- a/src/drivers/display/drm/lv_linux_drm.c
++++ b/src/drivers/display/drm/lv_linux_drm.c
+@@ -156,6 +156,10 @@
+  **********************/
+ static int use_legacy_flip = 0;        /* 1 = atomic failed, use drmModeSetCrtc */
+ static int atomic_fail_count = 0;      /* consecutive atomic commit failures */
++/* HelixScreen: the next commit sets the mode and activates the CRTC. Set for the
++ * first frame, and again by lv_linux_drm_request_modeset() after another DRM
++ * client (the kernel console on a VT switch) has driven the CRTC. */
++static int modeset_pending = 1;
+ 
+ /**********************
+  *      MACROS
+@@ -388,6 +392,21 @@
+     return drm_dev->fd;
+ }
+ 
++void lv_linux_drm_wait_flip(lv_display_t * disp)
++{
++    drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
++    if(drm_dev == NULL) {
++        return;
++    }
++    drm_flush_wait(disp);
++}
++
++void lv_linux_drm_request_modeset(lv_display_t * disp)
++{
++    LV_UNUSED(disp);
++    modeset_pending = 1;
++}
++
+ void lv_linux_drm_set_rotation(lv_display_t * disp, uint64_t rotation)
+ {
+     drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
+@@ -600,7 +619,7 @@
+ static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
+ {
+     int ret;
+-    static int first = 1;
++    int first = modeset_pending;
+     uint32_t flags = DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK;
+ 
+ #if LV_USE_LINUX_DRM_GBM_BUFFERS
+@@ -626,6 +645,7 @@
+         flags |= DRM_MODE_ATOMIC_ALLOW_MODESET;
+ 
+         first = 0;
++        modeset_pending = 0;
+     }
+ 
+     drm_add_plane_property(drm_dev, "FB_ID", buf->fb_handle);
+diff --git a/include/lvgl/drivers/display/lv_linux_drm.h b/include/lvgl/drivers/display/lv_linux_drm.h
+--- a/include/lvgl/drivers/display/lv_linux_drm.h
++++ b/include/lvgl/drivers/display/lv_linux_drm.h
+@@ -233,6 +233,29 @@
+ int lv_linux_drm_get_fd(lv_display_t * disp);
+ 
+ /**
++ * Wait until the page flip the last frame queued has completed.
++ *
++ * A frame's commit is non-blocking, and LVGL waits for it only before the next
++ * frame. Call this before giving up DRM master, or the flip may still be on its
++ * way when another client takes the CRTC.
++ * Gives up after 500 ms on the EGL path.
++ *
++ * @param disp pointer to the display object
++ */
++void lv_linux_drm_wait_flip(lv_display_t * disp);
++
++/**
++ * Make the next frame's commit set the mode and activate the CRTC again.
++ *
++ * Another DRM client (the kernel console after a VT switch) may have changed
++ * the CRTC while this process did not hold master, and a plane-only commit
++ * would then show nothing.
++ *
++ * @param disp pointer to the display object
++ */
++void lv_linux_drm_request_modeset(lv_display_t * disp);
++
++/**
+  * Get the underlying DRM mode object.
+  * @param mode pointer to the DRM mode object
+  * @return pointer to the underlying drmModeModeInfo, or NULL if mode is invalid.
+diff --git a/src/drivers/display/drm/lv_linux_drm_egl.c b/src/drivers/display/drm/lv_linux_drm_egl.c
+--- a/src/drivers/display/drm/lv_linux_drm_egl.c
++++ b/src/drivers/display/drm/lv_linux_drm_egl.c
+@@ -812,4 +812,34 @@
+     return ctx->fd;
+ }
+ 
++void lv_linux_drm_wait_flip(lv_display_t * disp)
++{
++    if(!disp) return;
++    lv_drm_ctx_t * ctx = lv_display_get_driver_data(disp);
++    if(!ctx) return;
++    /*A queued flip completes on the next vblank; give up after 500 ms*/
++    for(int i = 0; i < 20 && ctx->gbm_bo_flipped; i++) {
++        if(drm_do_page_flip(ctx, 25) < 0) break;
++    }
++    if(ctx->gbm_bo_flipped) {
++        LV_LOG_WARN("Page flip still pending after 500 ms");
++    }
++}
++
++void lv_linux_drm_request_modeset(lv_display_t * disp)
++{
++    if(!disp) return;
++    lv_drm_ctx_t * ctx = lv_display_get_driver_data(disp);
++    if(!ctx) return;
++    /*A flip whose event never came would block the next frame's wait for it forever*/
++    if(ctx->gbm_bo_flipped) {
++        if(ctx->gbm_bo_presented) {
++            gbm_surface_release_buffer(ctx->gbm_surface, ctx->gbm_bo_presented);
++        }
++        ctx->gbm_bo_presented = ctx->gbm_bo_flipped;
++        ctx->gbm_bo_flipped = NULL;
++    }
++    ctx->crtc_isset = false;
++}
++
+ #endif /*LV_USE_LINUX_DRM && LV_LINUX_DRM_USE_EGL*/

@@ -364,6 +364,21 @@ FLAGS_STAMP := $(OBJ_DIR)/.build-flags
 # incremental tree never does. mk/rules.mk fills in the flag text below.
 $(shell mkdir -p $(OBJ_DIR); [ -e $(FLAGS_STAMP) ] || : > $(FLAGS_STAMP))
 
+# $(eval $(call write_flags_stamp,STAMP,TEXT_VAR)): rewrite STAMP with the value
+# of TEXT_VAR when it differs, so objects naming STAMP rebuild on a flag change.
+# The dry-run, concurrency and creation rules are explained at $(FLAGS_STAMP) in
+# mk/rules.mk.
+define write_flags_stamp
+$$(shell mkdir -p $$(dir $(1)); [ -e $(1) ] || : > $(1))
+ifeq ($$(findstring n,$$(firstword -$$(MAKEFLAGS)))$$(findstring q,$$(firstword -$$(MAKEFLAGS))),)
+FLAGS_STAMP_TMP := $(1).new.$$(shell echo $$$$PPID)
+$$(file >$$(FLAGS_STAMP_TMP),$$($(2)))
+$$(shell cmp -s $$(FLAGS_STAMP_TMP) $(1) || mv -f $$(FLAGS_STAMP_TMP) $(1); rm -f $$(FLAGS_STAMP_TMP))
+else ifneq ($$(file <$(1)),$$($(2)))
+.PHONY: $(1)
+endif
+endef
+
 # LVGL
 LVGL_DIR := lib/lvgl
 # LVGL config discovery. Defined here (not further down) so it can travel inside

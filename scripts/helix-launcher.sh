@@ -1123,12 +1123,6 @@ killall display-sleep.sh 2>/dev/null || true
 # already silenced before the inner redirect is attempted.
 { setterm --cursor off || printf '\033[?25l' > /dev/tty1; } 2>/dev/null || true
 
-# Unbind the kernel console from the framebuffer so it doesn't paint text
-# over the UI. This affects vtcon1 (the fbcon driver); vtcon0 is the dummy.
-for vtcon in /sys/class/vtconsole/vtcon*/bind; do
-    { [ -f "$vtcon" ] && echo 0 > "$vtcon"; } 2>/dev/null || true
-done
-
 # Parse launcher-specific arguments (POSIX-compatible, no arrays)
 # Passthrough args stored as space-separated string
 # CLI flags take priority over env vars; env vars are applied after env file sourcing below
@@ -1268,6 +1262,22 @@ app_display_backend() {
     esac
 }
 
+# Unbind the kernel console (fbcon) for a framebuffer UI, which it would paint
+# kernel text over. vtcon1 is fbcon; vtcon0 is the dummy. A DRM backend (drm,
+# egl) keeps fbcon bound: it sets KD_GRAPHICS on its VT, which stops the text,
+# and Ctrl+Alt+Fn needs fbcon to draw the console it switches to (#955).
+# Writing the bind file needs root; as the service user this does nothing, and
+# the unit's own ExecStartPre has already decided. HELIX_VTCONSOLE_DIR stands
+# in for /sys/class/vtconsole in tests.
+release_fbcon_for_backend() {
+    case "${1:-}" in
+        drm | egl) return 0 ;;
+    esac
+    for vtcon in "${HELIX_VTCONSOLE_DIR:-/sys/class/vtconsole}"/vtcon*/bind; do
+        { [ -f "$vtcon" ] && echo 0 > "$vtcon"; } 2>/dev/null || true
+    done
+}
+
 SPLASH_BIN="${BIN_DIR}/helix-splash"
 WATCHDOG_BIN="${BIN_DIR}/helix-watchdog"
 
@@ -1402,6 +1412,7 @@ else
     unset HELIX_DISPLAY_BACKEND
 fi
 unset _app_backend
+release_fbcon_for_backend "${HELIX_DISPLAY_BACKEND:-}"
 
 # Verify main binary exists
 if [ ! -x "${MAIN_BIN}" ]; then
@@ -2083,6 +2094,7 @@ while :; do
     if _is_crash_exit ${EXIT_CODE} && [ -n "${RETRY_BACKEND}" ]; then
         log "helix-screen (${HELIX_DISPLAY_BACKEND}) exited with code ${EXIT_CODE}, retrying with ${RETRY_BACKEND}..."
         export HELIX_DISPLAY_BACKEND="${RETRY_BACKEND}"
+        release_fbcon_for_backend "${RETRY_BACKEND}"
         if [ "${USE_WATCHDOG}" = "1" ]; then
             # shellcheck disable=SC2086
             "${WATCHDOG_BIN}" ${SPLASH_ARGS} -- \

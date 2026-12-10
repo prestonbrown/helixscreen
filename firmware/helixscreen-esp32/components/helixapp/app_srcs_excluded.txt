@@ -61,6 +61,8 @@ src/network/ipv4_manager_ops.cpp  # static IPv4 manager methods; stubbed in heli
 src/platform/display/fbdev_signal_clear.cpp  # not in the v1 Core+AMS cut
 src/platform/display/fbdev_size_helper.cpp  # not in the v1 Core+AMS cut
 src/platform/display/gpu_libs.cpp  # not in the v1 Core+AMS cut
+src/platform/display/vt_switch_controller.cpp  # not in the v1 Core+AMS cut
+src/platform/display/vt_terminal.cpp  # not in the v1 Core+AMS cut
 src/platform/input/input_device_scanner.cpp  # not in the v1 Core+AMS cut
 src/mock/mock_http_file_server.cpp  # not in the v1 Core+AMS cut
 src/mock/moonraker_api_mock.cpp  # not in the v1 Core+AMS cut

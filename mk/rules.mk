@@ -301,13 +301,7 @@ endif
 # renames it over the stamp only when the text differs: a shared temp file
 # would let one parse truncate it while another compares it.
 FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS) $(TEST_DBG_FLAGS)
-ifeq ($(findstring n,$(firstword -$(MAKEFLAGS)))$(findstring q,$(firstword -$(MAKEFLAGS))),)
-FLAGS_STAMP_TMP := $(FLAGS_STAMP).new.$(shell mkdir -p $(OBJ_DIR) && echo $$PPID)
-$(file >$(FLAGS_STAMP_TMP),$(FLAGS_STAMP_TEXT))
-$(shell cmp -s $(FLAGS_STAMP_TMP) $(FLAGS_STAMP) || mv -f $(FLAGS_STAMP_TMP) $(FLAGS_STAMP); rm -f $(FLAGS_STAMP_TMP))
-else ifneq ($(file <$(FLAGS_STAMP)),$(FLAGS_STAMP_TEXT))
-.PHONY: $(FLAGS_STAMP)
-endif
+$(eval $(call write_flags_stamp,$(FLAGS_STAMP),FLAGS_STAMP_TEXT))
 
 # Compile app C++ sources (depend on libhv and the LVGL patch stamp)
 # Uses DEPFLAGS to generate .d files for header dependency tracking

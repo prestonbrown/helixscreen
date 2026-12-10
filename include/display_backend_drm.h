@@ -14,8 +14,13 @@
 #include "input_wake_source_list.h"
 #include "pointer_frame_hook.h"
 #include "touch_calibration_wrapper.h"
+#include "vt_switch_controller.h"
+#include "vt_terminal.h"
 
+#include <chrono>
+#include <memory>
 #include <string>
+#include <vector>
 
 /**
  * @brief Linux DRM/KMS display backend for modern embedded systems
@@ -157,6 +162,13 @@ class DisplayBackendDRM : public DisplayBackend {
     /// The EGL driver uploads the whole buffer on the next frame; dumb buffers need nothing
     void request_full_upload() override;
 
+    // VT switching (#955): dumb-buffer path only
+    void enable_vt_switching(void (*wake)() noexcept) override;
+    helix::VtTransition service_vt_switch() override;
+    bool owns_screen() const override {
+        return !vt_switch_ || vt_switch_->owns_display();
+    }
+
     // Touch calibration
     bool set_calibration(const helix::TouchCalibration& cal) override;
     helix::TouchCalibration get_calibration() const override {
@@ -191,6 +203,7 @@ class DisplayBackendDRM : public DisplayBackend {
     lv_indev_t* mouse_ = nullptr;
     lv_indev_t* keyboard_ = nullptr;
     int tty_fd_ = -1;        ///< TTY fd for KD_GRAPHICS console suppression
+    int startup_vt_ = 0;     ///< The VT on screen at create_display(); 0 when none
     bool using_egl_ = false; ///< Track if GPU-accelerated path is active
     helix::TouchCalibration calibration_;
     helix::CalibrationContext calibration_context_;
@@ -254,6 +267,38 @@ class DisplayBackendDRM : public DisplayBackend {
     bool size_was_explicit_ = false;
     /// Shrinks the display to the mode divided by requested_render_scale().
     void apply_render_scale();
+
+    /// Stops drawing and input for a VT switch, after the last frame has landed.
+    void suspend_for_vt_switch();
+    /// Sets the mode again, repaints everything and restarts input after a VT switch.
+    void resume_after_vt_switch();
+    bool drop_drm_master();
+    bool set_drm_master();
+
+    /// A device and its driver's own read callback, noted before any wrapper goes
+    /// on. Reading through it consumes the driver's queued events without waking
+    /// the display or reaching a widget.
+    struct DriverRead {
+        lv_indev_t* indev = nullptr;
+        lv_indev_read_cb_t read = nullptr;
+    };
+    DriverRead pointer_read_;
+    DriverRead mouse_read_;
+    DriverRead keyboard_read_;
+    static void note_driver_read(DriverRead& slot, lv_indev_t* indev);
+    /// Discards what a device queued while another VT had the screen.
+    static void drain_driver_read(const DriverRead& slot, const lv_indev_t* current);
+    lv_indev_t* open_keyboard_device();
+
+    /// Input devices suspend_for_vt_switch() turned off, to turn back on.
+    std::vector<lv_indev_t*> vt_disabled_indevs_;
+    /// Logs the first frame sent to the panel after an acquire, timed from the resume.
+    static void on_flush_finish_after_vt(lv_event_t* e);
+    std::chrono::steady_clock::time_point vt_resumed_at_{};
+    bool vt_first_frame_pending_ = false;
+    std::unique_ptr<helix::VtTerminal> vt_terminal_;
+    std::unique_ptr<helix::VtSwitchOps> vt_ops_;
+    std::unique_ptr<helix::VtSwitchController> vt_switch_;
 };
 } // namespace HELIX_DRM_PRESENT_NS
 

@@ -1083,6 +1083,8 @@ int Application::main_loop() {
 
             handle_keyboard_shortcuts();
 
+            m_display->service_vt_switch();
+
             // Android lifecycle: pause/resume when backgrounded
             bool backgrounded = s_app_backgrounded.load();
             if (backgrounded && !m_backgrounded) {
