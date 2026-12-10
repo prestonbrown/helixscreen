@@ -102,6 +102,13 @@ What this means for HelixScreen on a CC1:
 - **If local power fails while Moonraker is connected**, HelixScreen retries through
   `machine.reboot` / `machine.shutdown` before showing an error, for setups where the systemd
   check reads wrong (a container without `/run/systemd`, a localhost tunnel).
+- **The HelixPrint plugin installs through an overlay.** Moonraker's components sit on the
+  read-only squashfs (`/usr/share/moonraker/moonraker/components`), and Moonraker has no option
+  for another component path. The plugin installer mounts an overlay over that directory, with
+  its writable layer in `/data/helix/moonraker-components`, and adds the matching `overlay` line
+  to `/etc/fstab` (persistent through the `/etc` overlay) so it is mounted again at boot.
+  Uninstalling the plugin removes all three. By hand: delete that line and its comment from
+  `/etc/fstab`, `umount` the components directory, and remove `/data/helix`.
 - **Under Moonruster the HelixPrint plugin is absent.** HelixScreen detects no plugin and runs
   its no-plugin paths. On the printer it reads the process table and skips the install prompt
   (`diag::moonraker_loads_python_addons`); a remote screen cannot tell, because Moonruster reports

@@ -1000,21 +1000,178 @@ count_helix_sections() {
     [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
-@test "auto install refuses a components dir it cannot write, and writes nothing" {
+# A host whose components dir rejects a link, as on a read-only squashfs:
+# an os-release naming firmware $2, an fstab, a kernel with overlayfs, a mount
+# table where the components dir sits on a read-only mount and the overlay
+# layer's dir on a writable partition, and a mount that logs its argv and
+# makes its target writable, as an overlay does.
+setup_read_only_components() {
+    local home="$1" os_id="$2"
+    setup_plain_home "$home"
+    printf 'ID=%s\nNAME="test"\n' "$os_id" > "$BATS_TEST_TMPDIR/os-release"
+    printf '/dev/root / auto ro 1 0\n' > "$BATS_TEST_TMPDIR/fstab"
+    mkdir -p "$BATS_TEST_TMPDIR/proc"
+    printf 'nodev\tproc\nnodev\toverlay\n' > "$BATS_TEST_TMPDIR/proc/filesystems"
+    printf '/dev/root / ext4 rw 0 0\n/dev/data %s ext4 rw,relatime 0 0\n/dev/sq %s squashfs ro,relatime 0 0\n' \
+        "$BATS_TEST_TMPDIR" "$home/moonraker/moonraker/components" > "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "mount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/mount.log'
+for last; do :; done
+chmod 0755 \"\$last\""
+    chmod 0555 "$home/moonraker/moonraker/components"
+}
+
+# install.sh, auto, against the host setup_read_only_components built.
+run_read_only_install() {
+    local home="$1"
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" \
+        sh "$SCRIPT" --no-restart --auto
+    chmod 0755 "$home/moonraker/moonraker/components"
+}
+
+@test "auto install refuses a components dir it cannot write off COSMOS, and writes nothing" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
     local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
+    setup_read_only_components "$home" debian
     local c="$home/printer_data/config"
     cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-    chmod 0555 "$home/moonraker/moonraker/components"
+    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
 
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    chmod 0755 "$home/moonraker/moonraker/components"
+    run_read_only_install "$home"
 
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
     contains "Cannot write to components directory" "$output"
     [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
+    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted on a host that is not COSMOS"
+    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
     diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
+}
+
+@test "on COSMOS, auto install puts an overlay over read-only components, lists it in fstab, and links the plugin" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" cosmos
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    local opts="lowerdir=$comp,upperdir=$ov/upper,workdir=$ov/work"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    [ "$(cat "$BATS_TEST_TMPDIR/mount.log")" = "-t overlay overlay -o $opts $comp" ] \
+        || fail "mount ran as: $(cat "$BATS_TEST_TMPDIR/mount.log")"
+    [ -d "$ov/upper" ] && [ -d "$ov/work" ] || fail "no overlay layer dirs under $ov"
+    grep -qxF "overlay $comp overlay $opts 0  0" "$BATS_TEST_TMPDIR/fstab" \
+        || fail "fstab has no matching overlay line: $(cat "$BATS_TEST_TMPDIR/fstab")"
+    [ -L "$comp/helix_print.py" ] || fail "no plugin link"
+    grep -q '^\[helix_print\]' "$home/printer_data/config/moonraker.conf"
+
+    # A second install over a fresh read-only mount lists the overlay once.
+    chmod 0555 "$comp"
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "re-install failed: $output"
+    [ "$(grep -c '^overlay ' "$BATS_TEST_TMPDIR/fstab")" -eq 1 ] || fail "fstab lists the overlay twice"
+}
+
+@test "a components dir unwritable only to this user exits 1 and does not blame a read-only firmware" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" debian
+    printf '/dev/root / ext4 rw 0 0\n' > "$BATS_TEST_TMPDIR/proc/mounts"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 1 ] || fail "exit $status, want 1: $output"
+    contains "Cannot write to components directory" "$output"
+    ! contains "read-only" "$output" || fail "blamed a read-only filesystem: $output"
+}
+
+@test "on COSMOS, no overlay goes up when its layer would sit on the root filesystem" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" cosmos
+    printf '/dev/root / ext4 rw 0 0\n/dev/sq %s squashfs ro 0 0\n' \
+        "$home/moonraker/moonraker/components" > "$BATS_TEST_TMPDIR/proc/mounts"
+    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
+    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted with a layer on the root filesystem"
+    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
+}
+
+@test "on COSMOS, an fstab with no final newline keeps its last line, and uninstall finds the overlay line" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" comp
+    setup_read_only_components "$home" cosmos
+    comp="$home/moonraker/moonraker/components"
+    printf '/etc/klipper/plugins /p none bind 0  0' > "$BATS_TEST_TMPDIR/fstab"
+
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    grep -qx '/etc/klipper/plugins /p none bind 0  0' "$BATS_TEST_TMPDIR/fstab" \
+        || fail "the last vendor line was changed: $(cat "$BATS_TEST_TMPDIR/fstab")"
+
+    printf 'overlay %s overlay rw,upperdir=%s/upper 0 0\n' "$comp" "$BATS_TEST_TMPDIR/overlay" \
+        >> "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "umount" 'exit 0'
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" sh "$SCRIPT" --no-restart --uninstall-auto
+    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
+    [ "$(cat "$BATS_TEST_TMPDIR/fstab")" = '/etc/klipper/plugins /p none bind 0  0' ] \
+        || fail "fstab after uninstall: $(cat "$BATS_TEST_TMPDIR/fstab")"
+}
+
+@test "uninstall leaves an overlay on the components dir that is not ours mounted" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" comp ov="$BATS_TEST_TMPDIR/overlay"
+    setup_read_only_components "$home" cosmos
+    comp="$home/moonraker/moonraker/components"
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    printf 'overlay %s overlay rw,lowerdir=%s,upperdir=/vendor/upper,workdir=/vendor/work 0 0\n' \
+        "$comp" "$comp" >> "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "umount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/umount.log'"
+
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$ov" sh "$SCRIPT" --no-restart --uninstall-auto
+
+    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
+    [ ! -e "$BATS_TEST_TMPDIR/umount.log" ] || fail "unmounted: $(cat "$BATS_TEST_TMPDIR/umount.log")"
+    [ -d "$ov" ] || fail "removed the layer of an overlay still mounted"
+}
+
+@test "on COSMOS, both uninstalls drop the overlay's fstab line, unmount it and remove its layer" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" mode
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    for mode in --uninstall-auto --uninstall; do
+        setup_read_only_components "$home" cosmos
+        printf '# the vendor line after ours\n/a /b none bind 0  0\n' > "$BATS_TEST_TMPDIR/fstab.tail"
+        cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+        run_read_only_install "$home"
+        [ "$status" -eq 0 ] || fail "install failed: $output"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab.before"
+        printf 'overlay %s overlay rw,relatime,lowerdir=%s,upperdir=%s/upper,workdir=%s/work 0 0\n' \
+            "$comp" "$comp" "$ov" "$ov" >> "$BATS_TEST_TMPDIR/proc/mounts"
+        mock_command_script "umount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/umount.log'"
+
+        run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+            HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+            HELIX_COMPONENTS_OVERLAY_DIR="$ov" sh "$SCRIPT" --no-restart "$mode"
+
+        [ "$status" -eq 0 ] || fail "$mode: exit $status: $output"
+        [ ! -L "$comp/helix_print.py" ] || fail "$mode left the plugin link"
+        diff "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "$mode: fstab not as before the install"
+        [ "$(cat "$BATS_TEST_TMPDIR/umount.log")" = "$comp" ] \
+            || fail "$mode: umount ran as: $(cat "$BATS_TEST_TMPDIR/umount.log")"
+        [ ! -e "$ov" ] || fail "$mode left the overlay layer"
+        rm -f "$BATS_TEST_TMPDIR/umount.log" "$BATS_TEST_TMPDIR/mount.log"
+    done
 }
 
 @test "auto install refuses a moonraker.conf it cannot write, and writes nothing" {

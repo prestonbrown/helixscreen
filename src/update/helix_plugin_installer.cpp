@@ -443,6 +443,12 @@ HelixPluginInstaller::run_local_install(const LocalInstallJob& job) {
     return run;
 }
 
+namespace {
+// install.sh --auto's exit code for a read-only Moonraker with no writable
+// layer over its components (moonraker-plugin/install.sh, EXIT_INSTALL_READ_ONLY).
+constexpr int kInstallExitReadOnly = 5;
+} // namespace
+
 HelixPluginInstaller::SyncInstallResult
 HelixPluginInstaller::finish_local_install(const LocalInstallJob& job, const LocalInstallRun& run) {
     if (job.script_path.empty()) {
@@ -468,6 +474,10 @@ HelixPluginInstaller::finish_local_install(const LocalInstallJob& job, const Loc
         return {false, lv_tr("Installation failed: ") + result.error};
     }
     spdlog::error("[PluginInstaller] Installation failed (exit code {})", result.exit_code);
+    if (result.exit_code == kInstallExitReadOnly) {
+        return {false, lv_tr("This printer's firmware keeps Moonraker read-only, so the "
+                             "HelixPrint plugin cannot be installed on it.")};
+    }
     return {false, lv_tr("Installation failed. Check logs for details.")};
 }
 

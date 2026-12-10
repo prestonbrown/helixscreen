@@ -6011,6 +6011,7 @@ translations:
   This printer's Z limits leave no room for the test strips.: Пределы по Z у этого принтера не оставляют места для тестовых полосок.
   This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.: 'Акселерометр этого принтера измеряет до {0:.0f} Hz, поэтому более быстрые пульсации не показаны.'
   This printer's firmware has its own power-loss recovery.: "Прошивка этого принтера имеет собственное восстановление после отключения питания."
+  This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Прошивка этого принтера держит Moonraker только для чтения, поэтому плагин HelixPrint на нём установить нельзя.'
   This printer's firmware offers updates by itself when one is available.: 'Прошивка этого принтера сама предлагает обновления, когда они появляются.'
   This printer's gantry drops when the power is cut, so a print can't be resumed.: "Портал этого принтера опускается при отключении питания, поэтому печать нельзя продолжить."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "Homing override этого принтера паркует Z вместе с X и Y, поэтому печать нельзя продолжить."
