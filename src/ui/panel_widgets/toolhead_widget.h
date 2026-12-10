@@ -25,9 +25,10 @@ class ToolheadPresetConfigModal;
 
 /// Home widget for the toolhead's position and homing. Measures what each rung would
 /// draw, decides the rung with decide_toolhead_layout(), and publishes the verdict and
-/// the readings as subjects that panel_widget_toolhead.xml binds. Wide and up draw a
-/// top-down plate with the crosshair and a Z bar on a plain object of that component.
-/// A tap opens the Motion panel; the Full rung adds Home All while an axis is unhomed.
+/// the readings as this copy's subjects, which panel_widget_toolhead.xml binds as
+/// `${inst}_<name>`. Each copy has its own plate, gesture, target and preset slots. Wide and up
+/// draw a top-down plate with the crosshair and a Z bar on a plain object of that component. A tap
+/// opens the Motion panel; the Full rung adds Home All while an axis is unhomed.
 ///
 /// While homed and idle the plate is interactive: a tap drops a target that Move here
 /// sends, and a drag moves the head live, both through the BedPlateGesture and the lift
@@ -137,6 +138,34 @@ class ToolheadWidget : public PanelWidget {
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* plate_ = nullptr;
+
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* rung;
+        lv_subject_t* show_letters;
+        lv_subject_t* z_only;
+        lv_subject_t* show_rows;
+        lv_subject_t* show_plate;
+        lv_subject_t* show_home;
+        lv_subject_t* show_status;
+        lv_subject_t* homed[3];
+        lv_subject_t* x_text;
+        lv_subject_t* y_text;
+        lv_subject_t* z_text;
+        lv_subject_t* tool_text;
+        lv_subject_t* speed_text;
+        lv_subject_t* plate_interactive;
+        lv_subject_t* ghost_active;
+        lv_subject_t* target_shown;
+        lv_subject_t* ghost_text;
+        lv_subject_t* show_presets;
+        lv_subject_t* chip_icon_only;
+        lv_subject_t* lift_text;
+        lv_subject_t* preset_icon[kToolheadPresetSlotCount];
+        lv_subject_t* preset_label[kToolheadPresetSlotCount];
+        lv_subject_t* preset_state[kToolheadPresetSlotCount];
+    };
+    Subjects subj_;
 
     ToolheadVerdict verdict_;
     /// The state the verdict was decided for; a change re-decides, because the
