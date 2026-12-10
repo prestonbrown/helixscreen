@@ -475,6 +475,11 @@ bool EyesSim::shift_pair(FrameTarget& frame, const Drawn& now, DirtyRect& shifte
     if (std::abs(dx) > kMaxShiftPx || std::abs(dy) > kMaxShiftPx) {
         return false;
     }
+    // A 16 bpp frame is dithered by each pixel's place on screen (kBayer4x4), so moved pixels
+    // keep their pattern only for a step that is a whole number of its 4 px tiles.
+    if (frame.format == PixelFormat::RGB565 && (dx % 4 != 0 || dy % 4 != 0)) {
+        return false;
+    }
     DirtyRect from = drawn_.eye_box[0];
     from.add(drawn_.eye_box[1]);
     DirtyRect to = now.eye_box[0];

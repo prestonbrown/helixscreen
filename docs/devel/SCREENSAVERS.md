@@ -467,8 +467,9 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   changes only what is drawn. A frame repaints the iris while the gaze moves or a spiral turns,
   the rows a lid sweeps between its old line and its new one, a brow or a tear where it moved, and
   nothing of a glyph's lids; a hold repaints nothing but a teary eye's wobbling lid. A drifting
-  pair moves its drawn pixels by the step and fills what it left with the background; a swap
-  repaints both eyes. The lid lines are worked out once per column of the eye, not at every
+  pair moves its drawn pixels by the step and fills what it left with the background (on a
+  16 bpp frame only for steps of whole 4 px dither tiles, so in practice it repaints there); a
+  swap repaints both eyes. The lid lines are worked out once per column of the eye, not at every
   pixel. The allocations, sized at `init()` for the largest style and the same at every rung, are
   the field (one byte a pixel), its row runs and the lid columns: 74 KB at 800x480, 177 KB at
   1280x720.

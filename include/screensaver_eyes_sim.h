@@ -483,7 +483,8 @@ class EyesSim {
     void add_look_dirty(const Drawn& was, const Drawn& now, size_t eye,
                         std::vector<DirtyRect>& dirty) const;
     /// Moves the pair's pixels from where `drawn_` has it to where `now` does, when the style
-    /// is the same and the step is short, filling what it leaves with the background. Sets
+    /// is the same, the step is short and, on 16 bpp, keeps the dither's phase, filling what
+    /// it leaves with the background. Sets
     /// `shifted` to the pixels that changed; false, with nothing moved, otherwise.
     bool shift_pair(FrameTarget& frame, const Drawn& now, DirtyRect& shifted) const;
     /// `d` moved `dx`, `dy` px: what shift_pair() leaves on the frame.

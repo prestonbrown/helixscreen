@@ -399,48 +399,58 @@ TEST_CASE("a wink closes one eye while the other stays open", "[screensaver][eye
     CHECK(lopsided == 0);
 }
 
-// [slow]: 4,000 frames, each compared pixel by pixel with a fresh paint.
+// [slow]: 8,000 frames, each compared pixel by pixel with a fresh paint.
 TEST_CASE("each frame's partial repaint matches the whole picture painted afresh, and its "
           "boxes cover every changed pixel",
           "[screensaver][eyes_sim][slow]") {
+    using helix::ui::PixelFormat;
     // Blinks, winks, dozes, expressions, tears, drift and swaps all pass through 40 s of a run.
-    size_t frames = 0;
-    size_t uncovered = 0;
-    size_t off = 0;
-    int worst = 0;
-    for (const size_t level : {size_t{0}, helix::ui::kEyesLevelCount - 1}) {
-        for (uint32_t seed = 1; seed <= 2; seed++) {
-            SimRun<EyesSim> r(seed, kW, kH);
-            r.init(level);
-            TestFrame fresh(kW, kH, helix::ui::PixelFormat::XRGB8888);
-            std::vector<helix::ui::DirtyRect> scratch;
-            for (uint32_t t = 0, i = 0; t < 40000; i++) {
-                const uint32_t dt = kUnevenFrameMs[i % std::size(kUnevenFrameMs)];
-                t += dt;
-                const std::vector<uint8_t> before = r.frame.snapshot();
-                r.step(dt);
-                uncovered += diff_against(before, r.frame, r.dirty).uncovered;
-                r.sim.restore(fresh.target, helix::ui::DirtyRect::whole(kW, kH), scratch);
-                for (int32_t y = 0; y < static_cast<int32_t>(kH); y++) {
-                    for (int32_t x = 0; x < static_cast<int32_t>(kW); x++) {
-                        const helix::ui::Rgb a = r.frame.at(x, y);
-                        const helix::ui::Rgb b = fresh.at(x, y);
-                        const int d = std::max(
-                            {std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
-                        worst = std::max(worst, d);
-                        off += d > 0 ? 1 : 0;
+    for (const PixelFormat format : {PixelFormat::XRGB8888, PixelFormat::RGB565}) {
+        CAPTURE(static_cast<int>(format));
+        size_t frames = 0;
+        size_t uncovered = 0;
+        size_t off = 0;
+        int worst = 0;
+        for (const size_t level : {size_t{0}, helix::ui::kEyesLevelCount - 1}) {
+            for (uint32_t seed = 1; seed <= 2; seed++) {
+                SimRun<EyesSim> r(seed, kW, kH, format);
+                r.init(level);
+                TestFrame fresh(kW, kH, format);
+                std::vector<helix::ui::DirtyRect> scratch;
+                for (uint32_t t = 0, i = 0; t < 40000; i++) {
+                    const uint32_t dt = kUnevenFrameMs[i % std::size(kUnevenFrameMs)];
+                    t += dt;
+                    const std::vector<uint8_t> before = r.frame.snapshot();
+                    r.step(dt);
+                    uncovered += diff_against(before, r.frame, r.dirty).uncovered;
+                    r.sim.restore(fresh.target, helix::ui::DirtyRect::whole(kW, kH), scratch);
+                    for (int32_t y = 0; y < static_cast<int32_t>(kH); y++) {
+                        for (int32_t x = 0; x < static_cast<int32_t>(kW); x++) {
+                            const helix::ui::Rgb a = r.frame.at(x, y);
+                            const helix::ui::Rgb b = fresh.at(x, y);
+                            const int d = std::max(
+                                {std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
+                            worst = std::max(worst, d);
+                            off += d > 0 ? 1 : 0;
+                        }
                     }
+                    frames++;
                 }
-                frames++;
             }
         }
+        CHECK(frames > 2000);
+        CHECK(uncovered == 0);
+        if (format == PixelFormat::RGB565) {
+            // The dither follows each pixel's place on screen, so a 16 bpp frame matches exactly:
+            // moved pixels would carry their old place's pattern.
+            CHECK(worst == 0);
+        } else {
+            // A pair that drifts moves its drawn pixels, which can round a hair differently
+            // from painting them at the new place: never by more than a level.
+            CHECK(worst <= 1);
+            CHECK(off * 1000 < frames * kW * kH);
+        }
     }
-    CHECK(frames > 2000);
-    CHECK(uncovered == 0);
-    // A pair that drifts moves its drawn pixels, which can round a hair differently from
-    // painting them at the new place: never by more than a level.
-    CHECK(worst <= 1);
-    CHECK(off * 1000 < frames * kW * kH);
 }
 
 TEST_CASE("while the pair holds still, lids and brows repaint the strip they sweep, not the eye",
