@@ -65,27 +65,27 @@ TEST_CASE("Android draws at native resolution while the UI scale and a 1080p can
     };
     for (const Row& r : rows) {
         INFO(r.name);
-        CHECK(helix_android_render_scale_for(r.native_w, r.native_h, r.ddpi, 0) == r.scale);
+        CHECK(helix::android_render_scale(r.native_w, r.native_h, r.ddpi, 0) == r.scale);
     }
 }
 
 TEST_CASE("Android's render scale setting wins inside its range", "[render_scale]") {
-    CHECK(helix_android_render_scale_for(1920, 1080, 320.0f, 200) == 2.0f);
-    CHECK(helix_android_render_scale_for(1920, 1080, 320.0f, 150) == 1.5f);
-    CHECK(helix_android_render_scale_for(2400, 1080, 420.0f, 100) == 1.0f);
+    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 200) == 2.0f);
+    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 150) == 1.5f);
+    CHECK(helix::android_render_scale(2400, 1080, 420.0f, 100) == 1.0f);
     // Outside 100..400 the setting is automatic.
-    CHECK(helix_android_render_scale_for(1920, 1080, 320.0f, 50) == 1.0f);
-    CHECK(helix_android_render_scale_for(2400, 1080, 420.0f, 500) == 1.5f);
+    CHECK(helix::android_render_scale(1920, 1080, 320.0f, 50) == 1.0f);
+    CHECK(helix::android_render_scale(2400, 1080, 420.0f, 500) == 1.5f);
 }
 
 TEST_CASE("Android's UI scale factor is what the render scale leaves of the layout scale",
           "[render_scale]") {
-    CHECK(helix_android_ui_scale_factor(1920, 320.0f, 1.0f) == 2.0f);
-    CHECK(helix_android_ui_scale_factor(1920, 320.0f, 1.5f) == Catch::Approx(4.0f / 3.0f));
-    CHECK(helix_android_ui_scale_factor(1920, 320.0f, 2.0f) == 1.0f);
+    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 1.0f) == 2.0f);
+    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 1.5f) == Catch::Approx(4.0f / 3.0f));
+    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 2.0f) == 1.0f);
     // A render scale past the layout scale enlarges the UI; the factor never shrinks it.
-    CHECK(helix_android_ui_scale_factor(1920, 320.0f, 4.0f) == 1.0f);
-    CHECK(helix_android_ui_scale_factor(1920, 320.0f, 0.0f) == 1.0f);
+    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 4.0f) == 1.0f);
+    CHECK(helix::android_ui_scale_factor(1920, 320.0f, 0.0f) == 1.0f);
 }
 
 TEST_CASE("Render logical size rounds to the nearest pixel", "[render_scale]") {

@@ -170,7 +170,7 @@ class DisplayMetrics {
     ///
     /// @p layout_factor is how many logical pixels one layout pixel spans: Android
     /// draws part of its layout scale at native resolution instead of upscaling it
-    /// (helix_android_ui_scale_factor()). The DPI is judged per layout pixel and
+    /// (android_ui_scale_factor() in render_scale.h). The DPI is judged per layout pixel and
     /// the auto scale multiplied back by the factor, capped at kMaxScale.
     static ScaleDecision decide_scale(int user_override_dpi,
                                       std::optional<double> platform_native_dpi, int native_w,

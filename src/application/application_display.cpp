@@ -86,8 +86,8 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
         SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
     }
     if (native_w > 0 && logical_w > 0) {
-        layout_factor = helix_android_ui_scale_factor(native_w, ddpi > 0 ? ddpi : 0.0f,
-                                                      static_cast<float>(native_w) / logical_w);
+        layout_factor = helix::android_ui_scale_factor(native_w, ddpi > 0 ? ddpi : 0.0f,
+                                                       static_cast<float>(native_w) / logical_w);
     }
     spdlog::info("[Application] Android display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
                  "{}x{} logical, {}x{} native, layout factor {:.2f}",

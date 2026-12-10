@@ -277,7 +277,7 @@ bool DisplayManager::init(const Config& config) {
     m_render_scale =
         helix::resolve_linux_render_scale(std::getenv("HELIX_RENDER_SCALE"), render_scale_setting);
 #ifdef __ANDROID__
-    helix_android_set_render_scale_setting(render_scale_setting);
+    helix::set_android_render_scale_setting(render_scale_setting);
 #endif
     auto propagate_size_explicit = [&](DisplayBackend* backend) {
         if (backend) {
