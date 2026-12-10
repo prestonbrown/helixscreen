@@ -175,12 +175,13 @@ ToolTopology lane_topology(int lanes) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target button cycles its own widget",
-                 "[preheat][panel_widget][from_event]") {
+                 "[preheat][panel_widget][from_event][multi_instance]") {
     // XML resolves preheat_tool_target_cb at parse time, so it must be registered first.
     register_preheat_widget();
     seed_extruders(3);
     PanelWidgetHarness<PreheatWidget> a(test_screen(), "preheat", get_printer_state());
-    PanelWidgetHarness<PreheatWidget> b(test_screen(), "preheat", get_printer_state());
+    PanelWidgetHarness<PreheatWidget> b(test_screen(), "preheat:2", get_printer_state());
+    REQUIRE(std::string(lv_label_get_text(a.child("tool_target_label"))) == "All (3)");
 
     const std::string b_before = lv_label_get_text(b.child("tool_target_label"));
     lv_obj_send_event(a.child("preheat_tool_target"), LV_EVENT_CLICKED, nullptr);
