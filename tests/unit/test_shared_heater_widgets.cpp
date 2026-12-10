@@ -74,11 +74,9 @@ TEST_CASE_METHOD(SharedHeaterWidgetFixture,
     UpdateQueue::instance().drain_until_empty();
 
     CHECK_FALSE(ToolSwitcherTestAccess::head_temp_text(widget, 2).empty());
-    CHECK(ToolSwitcherTestAccess::head_hot(widget, 2));
     for (int docked : {0, 1, 3}) {
         CAPTURE(docked);
         CHECK(ToolSwitcherTestAccess::head_temp_text(widget, docked).empty());
-        CHECK_FALSE(ToolSwitcherTestAccess::head_hot(widget, docked));
     }
     widget.detach();
 }

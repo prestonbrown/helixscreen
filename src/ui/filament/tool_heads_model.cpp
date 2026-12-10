@@ -82,9 +82,6 @@ constexpr int kCompactRowCellPx = 40;
 /// Never narrower than this, whatever the badges measure.
 constexpr int kRowCellFloorPx = 16;
 
-/// Heads at or above this read hot (decidegrees).
-constexpr int kHotDeci = 1500;
-
 void set_color_if_changed(lv_subject_t* subject, uint32_t rgb) {
     if ((lv_color_to_u32(lv_subject_get_color(subject)) & 0xFFFFFF) != rgb) {
         lv_subject_set_color(subject, lv_color_hex(rgb));
@@ -282,11 +279,6 @@ std::string ToolHeadsModel::head_temp_text(int i) const {
     char buf[16];
     return temperature::format_temperature(
         helix::temperature_rules::deci_to_degrees(head_temps_[i].deci), buf, sizeof(buf));
-}
-
-bool ToolHeadsModel::head_hot(int i) const {
-    return i >= 0 && i < static_cast<int>(head_temps_.size()) && head_temps_[i].known &&
-           ToolState::instance().head_reads_heater(i) && head_temps_[i].deci >= kHotDeci;
 }
 
 bool ToolHeadsModel::changer_fault() {

@@ -28,6 +28,7 @@
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "spool_latch_gate.h"
+#include "src/ui/panel_widgets/content_chrome.h"
 #include "theme_manager.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"
@@ -877,7 +878,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     // Head 0 is mounted, so head 1 is the second detail row.
     CHECK(published("tool_switcher_detail_1_text").find("150°C") != std::string::npos);
-    CHECK(published_int("tool_switcher_detail_1_hot") == 1);
     CHECK(published("tool_switcher_seg_1_label") == label);
     CHECK(rig.backend->slot_info_calls == reads);
 
@@ -1587,4 +1587,180 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     settings.set_tool_number_style_setting(ToolNumberStyleSetting::Auto);
     CHECK(gcode.first == "T0");
     CHECK(gcode.second != "T0");
+}
+
+// ============================================================================
+// Every span the tile allows draws whole words
+// ============================================================================
+
+namespace {
+
+/// The content boxes a tool switcher tile measures at every span it allows,
+/// at 800x480 and at 480x320.
+constexpr std::pair<int, int> kSpanBoxes[] = {
+    {95, 93},  {155, 93},  {214, 93},  {274, 93},  {333, 93},  {393, 93},  {452, 93},
+    {95, 152}, {155, 152}, {214, 152}, {274, 152}, {333, 152}, {393, 152}, {452, 152},
+    {95, 211}, {155, 211}, {214, 211}, {274, 211}, {333, 211}, {393, 211}, {452, 211},
+    {62, 56},  {104, 56},  {146, 56},  {188, 56},  {230, 56},  {272, 56},  {314, 56},
+    {62, 95},  {104, 95},  {146, 95},  {188, 95},  {230, 95},  {272, 95},  {314, 95},
+    {62, 134}, {104, 134}, {146, 134}, {188, 134}, {230, 134}, {272, 134}, {314, 134},
+};
+
+/// Whether @p label draws all of @p text: a label too narrow for it draws it
+/// dotted, which is what lv_label_get_text() then returns.
+bool draws_whole_text(lv_obj_t* label, const std::string& text) {
+    return text == lv_label_get_text(label);
+}
+
+/// Whether @p obj and every ancestor are shown.
+bool on_screen(lv_obj_t* obj) {
+    for (; obj; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_hidden(obj))
+            return false;
+    }
+    return true;
+}
+
+/// Every shown detail line and band label in the tile draws its whole text.
+void check_whole_words(PanelWidgetHarness<ToolSwitcherWidget>& h, int heads) {
+    lv_obj_update_layout(lv_obj_get_screen(h.child("tool_switcher_rail_view")));
+    const int rows = published_int("tool_switcher_detail_rows");
+    // A block shows only with a line in it; the rail takes the box otherwise.
+    if (published_int("tool_switcher_detail") == 1)
+        CHECK(rows >= 1);
+    for (int r = 0; r < rows && published_int("tool_switcher_detail") == 1; ++r) {
+        CAPTURE(r);
+        lv_obj_t* text = named(h, "tool_switcher_detail_text_" + std::to_string(r));
+        REQUIRE(shown(text));
+        const std::string want = published("tool_switcher_detail_" + std::to_string(r) + "_text");
+        CAPTURE(want, lv_label_get_text(text));
+        CHECK_FALSE(want.empty());
+        CHECK(draws_whole_text(text, want));
+    }
+    for (int i = 0; i < heads; ++i) {
+        lv_obj_t* seg = named(h, "tool_switcher_seg_" + std::to_string(i));
+        lv_obj_t* band = seg ? lv_obj_find_by_name(seg, "tool_switcher_band_text") : nullptr;
+        if (!band || !on_screen(band))
+            continue;
+        const std::string want = published("tool_switcher_seg_" + std::to_string(i) + "_material");
+        CAPTURE(i, want, lv_label_get_text(band));
+        CHECK(draws_whole_text(band, want));
+    }
+    lv_obj_t* face_band =
+        lv_obj_find_by_name(named(h, "tool_switcher_face"), "tool_switcher_band_text");
+    if (face_band && on_screen(face_band)) {
+        const std::string want = published("tool_switcher_face_material");
+        CAPTURE(want, lv_label_get_text(face_band));
+        CHECK(draws_whole_text(face_band, want));
+    }
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "tool_switcher: one head's detail line is never cut off mid-word at any span",
+                 "[tool_switcher][sizes]") {
+    ToolChangerRig rig(1);
+    map_heads_to_lanes(1);
+    state().temperature_state().init_extruders({"extruder"});
+    process_lvgl(30);
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
+    process_lvgl(30);
+    state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 215.0}}}});
+    process_lvgl(30);
+    for (const auto& [w, hpx] : kSpanBoxes) {
+        CAPTURE(w, hpx);
+        resize_content(h, w, hpx);
+        process_lvgl(30);
+        check_whole_words(h, 1);
+    }
+    // The narrowest box the tile takes, tall: no form of the line fits, so the
+    // rail fills the box instead of sitting over an empty block.
+    resize_content(h, resolve_px("touch_target_min", 48), 211);
+    process_lvgl(30);
+    check_whole_words(h, 1);
+    CHECK(published_int("tool_switcher_detail") == 0);
+    CHECK(published_int("tool_switcher_rail_h") == 211);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "tool_switcher: a long material name drops the band label rather than dotting it",
+                 "[tool_switcher][sizes][band]") {
+    ToolChangerRig rig(4);
+    map_heads_to_lanes(4);
+    SlotInfo spool = rig.backend->get_slot_info(1);
+    spool.material = "Silk PLA";
+    REQUIRE(helix::test::apply_edit(*rig.backend, 1, spool).success());
+    state().temperature_state().init_extruders({"extruder", "extruder1", "extruder2", "extruder3"});
+    process_lvgl(30);
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
+    process_lvgl(30);
+    for (const auto& [w, hpx] : kSpanBoxes) {
+        CAPTURE(w, hpx);
+        resize_content(h, w, hpx);
+        process_lvgl(30);
+        check_whole_words(h, 4);
+    }
+    // A box whose cells are wide enough still names every material.
+    resize_content(h, 452, 93);
+    process_lvgl(30);
+    REQUIRE(mode() <= static_cast<int>(ToolSwitcherMode::Rail));
+    CHECK(published_int("tool_switcher_band_labelled") == 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "tool_switcher: a hot head's detail line keeps the plain text colour",
+                 "[tool_switcher][sizes]") {
+    ToolChangerRig rig(2);
+    map_heads_to_lanes(2);
+    state().temperature_state().init_extruders({"extruder", "extruder1"});
+    process_lvgl(30);
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
+    process_lvgl(30);
+    state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 215.0}}}});
+    state().update_from_status(nlohmann::json{{"extruder1", {{"temperature", 240.0}}}});
+    process_lvgl(30);
+    resize_content(h, 452, 211);
+    process_lvgl(30);
+    CAPTURE(published("tool_switcher_detail_0_text"), published("tool_switcher_detail_1_text"));
+    REQUIRE(published_int("tool_switcher_detail_rows") == 2);
+    REQUIRE(published("tool_switcher_detail_1_text").find("240") != std::string::npos);
+    auto color = [&](int row) {
+        return lv_color_to_u32(lv_obj_get_style_text_color(
+            named(h, "tool_switcher_detail_text_" + std::to_string(row)), LV_PART_MAIN));
+    };
+    CHECK(color(0) == lv_color_to_u32(theme_manager_get_color("text")));
+    CHECK(color(1) == lv_color_to_u32(theme_manager_get_color("text_muted")));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "tool_switcher: the rail grows into the height its detail lines leave",
+                 "[tool_switcher][sizes]") {
+    const lv_font_t* body = theme_manager_get_font("font_body");
+    const lv_font_t* small = theme_manager_get_font("font_small");
+    for (const int heads : {1, 2, 4}) {
+        CAPTURE(heads);
+        ToolChangerRig rig(heads);
+        map_heads_to_lanes(heads);
+        PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
+        process_lvgl(30);
+        for (const auto& [w, hpx] : kSpanBoxes) {
+            resize_content(h, w, hpx);
+            process_lvgl(30);
+            if (published_int("tool_switcher_detail") == 0)
+                continue;
+            CAPTURE(w, hpx);
+            const int rows = published_int("tool_switcher_detail_rows");
+            REQUIRE(rows >= 1);
+            const int lines = line_px(body) + (rows - 1) * line_px(small);
+            const int spare = hpx - published_int("tool_switcher_rail_h") - kToolRailGap - lines;
+            CHECK(spare >= 0);
+            if (rows == heads) {
+                // Every line shows: rows of equal height leave at most a pixel each.
+                CHECK(spare <= published_int("tool_switcher_rows"));
+            } else {
+                CHECK(spare < line_px(small));
+            }
+        }
+    }
 }
