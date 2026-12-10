@@ -56,6 +56,8 @@ const std::vector<Info> kPlatforms = {
     {"esp32", "BTT K-Touch", false, 0, 0, 0, {}},
     // The app arrives as an APK, from Google Play or the release page.
     {"android", "Android", false, 0, 0, 0, {}},
+    // The app arrives from the App Store or TestFlight.
+    {"ios", "iOS", false, 0, 0, 0, {}},
 };
 
 } // namespace
@@ -70,7 +72,7 @@ const Info* find(const std::string& key) {
 }
 
 bool installs_from_release_asset(const std::string& key) {
-    return key != "android";
+    return key != "android" && key != "ios";
 }
 
 std::vector<std::string> release_asset_keys(const std::string& key, board::Board board) {
@@ -171,6 +173,8 @@ std::string current_key() {
     return "esp32";
 #elif defined(HELIX_PLATFORM_ANDROID)
     return "android";
+#elif defined(HELIX_PLATFORM_IOS)
+    return "ios";
 #else
     return "pi";
 #endif

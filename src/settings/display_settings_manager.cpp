@@ -400,9 +400,14 @@ void DisplaySettingsManager::init_subjects() {
     android_set_navbar_always_visible(get_keep_navbar_visible());
 #endif
 
-    // Platform flag for XML conditional visibility (ephemeral, not persisted)
+    // Platform flags for XML conditional visibility (ephemeral, not persisted):
+    // settings_is_sandboxed_app for anything every app-store build hides,
+    // settings_is_android for what only Android has.
     int is_android = helix::is_android_platform() ? 1 : 0;
     UI_MANAGED_SUBJECT_INT(is_android_subject_, is_android, "settings_is_android", subjects_);
+    int is_app = helix::is_sandboxed_app_platform() ? 1 : 0;
+    UI_MANAGED_SUBJECT_INT(is_sandboxed_app_subject_, is_app, "settings_is_sandboxed_app",
+                           subjects_);
 
     // Screen rotation availability for XML row visibility (ephemeral). The
     // rotation VALUE needs no subject: it is applied once at display init and

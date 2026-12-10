@@ -165,11 +165,11 @@ bool is_valid_port(const std::string& port_str_raw) {
     return port && *port > 0 && *port <= 65535;
 }
 
-std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_android) {
+std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_app) {
     if (!helix::text_io::trim(stored_host).empty()) {
         return stored_host;
     }
-    return is_android ? std::string() : std::string("127.0.0.1");
+    return is_app ? std::string() : std::string("127.0.0.1");
 }
 
 namespace helix {
@@ -197,13 +197,13 @@ ConnectFailureKind classify_connect_failure(int io_error, int socket_error) {
     }
 }
 
-const char* connect_failure_hint(ConnectFailureKind kind, bool is_android) {
+const char* connect_failure_hint(ConnectFailureKind kind, bool is_app) {
     switch (kind) {
     case ConnectFailureKind::Timeout:
-        return is_android ? TR_NOOP("No answer: check the IP address and that this device is on "
-                                    "the printer's Wi-Fi, not mobile data.")
-                          : TR_NOOP("No answer: check the IP address and that this device is on "
-                                    "the printer's network.");
+        return is_app ? TR_NOOP("No answer: check the IP address and that this device is on "
+                                "the printer's Wi-Fi, not mobile data.")
+                      : TR_NOOP("No answer: check the IP address and that this device is on "
+                                "the printer's network.");
     case ConnectFailureKind::Refused:
         return TR_NOOP("The printer refused that port: check the port (Moonraker is usually "
                        "7125).");

@@ -294,7 +294,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(status != nullptr);
     const std::string text = lv_label_get_text(status);
     CHECK(text == connect_failure_status(kind, {7125, 80}));
-    CHECK(text.find(lv_tr(connect_failure_hint(kind, is_android_platform()))) == 0);
+    CHECK(text.find(lv_tr(connect_failure_hint(kind, is_sandboxed_app_platform()))) == 0);
     CHECK(text.find("80") != std::string::npos);
 
     // One icon shows, in the danger colour.

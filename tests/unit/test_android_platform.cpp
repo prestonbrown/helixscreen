@@ -83,6 +83,26 @@ TEST_CASE("Platform override reset to -1 restores compile-time default", "[andro
     REQUIRE(is_android_platform() == false);
 }
 
+// The app-store builds share every "no host of our own" rule, and only Android
+// answers the Android-only questions (its nav bar, its keyboard, Play updates).
+TEST_CASE("An iOS build is a sandboxed app like Android, and not Android", "[platform][ios]") {
+    set_app_platform_override(AppPlatform::Ios);
+    CHECK(is_sandboxed_app_platform());
+    CHECK_FALSE(is_android_platform());
+    CHECK_FALSE(platform_screen_power_supported());
+    CHECK_FALSE(platform_host_terminal_supported());
+
+    set_app_platform_override(AppPlatform::Android);
+    CHECK(is_sandboxed_app_platform());
+    CHECK(is_android_platform());
+
+    set_app_platform_override(std::nullopt);
+    CHECK_FALSE(is_sandboxed_app_platform());
+    CHECK(platform_screen_power_supported());
+
+    set_platform_override(-1);
+}
+
 // ============================================================================
 // Wizard Step Logic -- Total Steps (id-based registry navigation)
 // ============================================================================

@@ -14,22 +14,45 @@
 
 namespace helix {
 
-// -1 = use compile-time default, 0 = force non-Android, 1 = force Android
-static int s_platform_override = -1;
+namespace {
+bool s_app_platform_overridden = false;
+std::optional<AppPlatform> s_app_platform_override;
+} // namespace
 
-bool is_android_platform() {
-    if (s_platform_override >= 0) {
-        return s_platform_override != 0;
+std::optional<AppPlatform> app_platform() {
+    if (s_app_platform_overridden) {
+        return s_app_platform_override;
     }
-#ifdef __ANDROID__
-    return true;
+#if defined(__ANDROID__)
+    return AppPlatform::Android;
+#elif defined(HELIX_PLATFORM_IOS)
+    return AppPlatform::Ios;
 #else
-    return false;
+    return std::nullopt;
 #endif
 }
 
+bool is_android_platform() {
+    return app_platform() == AppPlatform::Android;
+}
+
+bool is_sandboxed_app_platform() {
+    return app_platform().has_value();
+}
+
+void set_app_platform_override(std::optional<AppPlatform> platform) {
+    s_app_platform_overridden = true;
+    s_app_platform_override = platform;
+}
+
 void set_platform_override(int override_value) {
-    s_platform_override = override_value;
+    if (override_value < 0) {
+        s_app_platform_overridden = false;
+        s_app_platform_override.reset();
+        return;
+    }
+    set_app_platform_override(override_value != 0 ? std::optional(AppPlatform::Android)
+                                                  : std::nullopt);
 }
 
 // -1 = decide from the environment, 0 = force off, 1 = force on
@@ -63,11 +86,11 @@ void set_external_updates_default_override(int override_value) {
 }
 
 bool platform_screen_power_supported() {
-    return !is_android_platform();
+    return !is_sandboxed_app_platform();
 }
 
 bool platform_host_terminal_supported() {
-    return HELIX_HAS_HOST_TERMINAL && !is_android_platform();
+    return HELIX_HAS_HOST_TERMINAL && !is_sandboxed_app_platform();
 }
 
 // -1 = use compile-time default, 0 = force "beside the printer", 1 = force "on it"

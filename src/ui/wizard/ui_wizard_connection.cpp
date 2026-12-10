@@ -119,7 +119,7 @@ void WizardConnectionStep::init_subjects() {
     // buffer preserves the user's in-progress entry.
     if (!subjects_initialized_) {
         Config* config = Config::get_instance();
-        std::string default_ip = helix::is_android_platform() ? "" : "127.0.0.1";
+        std::string default_ip = helix::is_sandboxed_app_platform() ? "" : "127.0.0.1";
         std::string default_port = "7125"; // Default Moonraker port
 
         try {
@@ -129,7 +129,8 @@ void WizardConnectionStep::init_subjects() {
             // report 127.0.0.1 not pre-filled).
             std::string stored_ip =
                 config->get<std::string>(config->df() + helix::wizard::MOONRAKER_HOST, default_ip);
-            default_ip = resolve_moonraker_host_default(stored_ip, helix::is_android_platform());
+            default_ip =
+                resolve_moonraker_host_default(stored_ip, helix::is_sandboxed_app_platform());
             int port_num = config->get<int>(config->df() + helix::wizard::MOONRAKER_PORT,
                                             helix::kDefaultMoonrakerPort);
             default_port = std::to_string(port_num);
