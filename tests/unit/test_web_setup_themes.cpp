@@ -21,6 +21,7 @@
 
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -310,29 +311,34 @@ TEST_CASE_METHOD(WebThemesFixture,
         CHECK_FALSE(unreadable_text_pair(t, {t}).has_value());
     }
 
-    // A shipped theme with pairs under the floor saves when the edit leaves them alone.
-    json midnight = theme_to_json(load_theme_from_file("midnight"));
-    REQUIRE(unreadable_text_pair(midnight, {}).has_value());
-    midnight["name"] = "Midnight Square";
-    midnight["border_radius_size"] = 0;
+    // A theme on the device with a pair under the floor saves when the edit leaves it alone.
+    json dim = base_theme();
+    dim["name"] = "Dim";
+    dim["dark"]["text_muted"] = "#3a3a40";
+    std::ofstream(user_file("dim")) << dim.dump();
+    REQUIRE(unreadable_text_pair(dim, {}).has_value());
+
+    json square = dim;
+    square["name"] = "Dim Square";
+    square["border_radius_size"] = 0;
     // The page writes colors upper-case: the same color is still unchanged.
     for (const char* role : {"text", "text_muted", "card_bg", "elevated_bg", "overlay_bg"}) {
-        std::string c = midnight["dark"][role].get<std::string>();
+        std::string c = square["dark"][role].get<std::string>();
         for (char& ch : c) {
             ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         }
-        midnight["dark"][role] = c;
+        square["dark"][role] = c;
     }
     int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", midnight}, {"base", "midnight"}}.dump(), status);
+    call(SetupRoute::SaveTheme, json{{"theme", square}, {"base", "dim"}}.dump(), status);
     CHECK(status == 200);
 
     // A pair the edit changed is checked, overlay_bg included.
-    json changed = theme_to_json(load_theme_from_file("midnight"));
-    changed["name"] = "Midnight Dim";
+    json changed = dim;
+    changed["name"] = "Dim Overlay";
     changed["dark"]["overlay_bg"] = changed["dark"]["text_muted"];
     const json j =
-        call(SetupRoute::SaveTheme, json{{"theme", changed}, {"base", "midnight"}}.dump(), status);
+        call(SetupRoute::SaveTheme, json{{"theme", changed}, {"base", "dim"}}.dump(), status);
     CHECK(status == 400);
     CHECK(j["error"].get<std::string>().find("on overlay_bg") != std::string::npos);
 }
