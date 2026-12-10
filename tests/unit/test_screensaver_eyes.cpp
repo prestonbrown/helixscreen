@@ -62,19 +62,24 @@ struct Behavior {
 } // namespace
 
 TEST_CASE("an eyes run replays its styles and pixels from its seed", "[screensaver][eyes_sim]") {
-    auto run = [](uint32_t seed) {
+    size_t most_styles = 0;
+    auto run = [&most_styles](uint32_t seed) {
         SimRun<EyesSim> r(seed, kW, kH);
         r.init(0);
         std::vector<size_t> styles{r.sim.style()};
-        for (int i = 0; i < 600; i++) {
-            r.step(16);
+        // 50 s at the lowest level's 100 ms frames: past the longest first hold (40 s plus a
+        // blink group), so a swap is replayed too.
+        for (int i = 0; i < 500; i++) {
+            r.step(100);
             if (r.sim.style() != styles.back()) {
                 styles.push_back(r.sim.style());
             }
         }
+        most_styles = std::max(most_styles, styles.size());
         return std::make_pair(styles, frame_fnv1a(r.frame.target));
     };
     check_replays(run, 1, 2);
+    CHECK(most_styles >= 2);
 }
 
 TEST_CASE("the eyes never show one style twice in a row, and swap only while the lids are shut",
