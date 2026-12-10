@@ -23,6 +23,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "runout_other_head.h"
+#include "runout_surface_ownership.h"
 #include "runtime_config.h"
 #include "translation_loader.h"
 
@@ -135,6 +136,7 @@ void FilamentRunoutHandler::watch_for_runout_while_paused() {
 
 void FilamentRunoutHandler::stop_watching_for_runout() {
     watching_paused_ = false;
+    backend_fault_timer_.reset();
     runout_signature_observer_.reset();
     pause_cause_observer_.reset();
 }
@@ -150,7 +152,8 @@ void FilamentRunoutHandler::check_and_show_runout_guidance() {
     }
 
     // Skip if AMS/MMU present and not forced (runout during swaps is normal)
-    if (!get_runtime_config()->should_show_runout_modal()) {
+    const auto gate = get_runtime_config()->runout_modal_gate();
+    if (gate == RuntimeConfig::RunoutModalGate::Suppress) {
         return;
     }
 
@@ -169,6 +172,10 @@ void FilamentRunoutHandler::check_and_show_runout_guidance() {
     // paused for an unrelated reason. A loaded lane that lost filament still
     // counts.
     if (const auto lane = sensor_mgr.real_runout_lane()) {
+        if (gate == RuntimeConfig::RunoutModalGate::AwaitBackendFault &&
+            !backend_runout_fault_overdue()) {
+            return;
+        }
         // The lane the runout came from names the head Load and Unload act on,
         // even after the user's new spool clears the sensor.
         runout_lane_ = *lane;
@@ -184,6 +191,45 @@ void FilamentRunoutHandler::check_and_show_runout_guidance() {
         show_runout_guidance_modal();
         runout_modal_shown_for_pause_ = true;
     }
+}
+
+bool FilamentRunoutHandler::backend_runout_fault_overdue() {
+    namespace ro = helix::runout_ownership;
+    const auto facts = ro::current_facts(get_printer_state().print_state().pause_sample_tick());
+    switch (ro::decide(facts)) {
+    case ro::Surface::Backend:
+        spdlog::debug("[FilamentRunoutHandler] The filament system's runout fault is on "
+                      "screen - no guidance");
+        return false;
+    case ro::Surface::AwaitBackend: {
+        const uint32_t wait_ms = ro::recheck_in_ms(facts);
+        spdlog::debug("[FilamentRunoutHandler] Waiting {} ms for the filament system's own "
+                      "runout fault",
+                      wait_ms);
+        lv_timer_t* timer = lv_timer_create(
+            [](lv_timer_t* t) {
+                auto* self = static_cast<FilamentRunoutHandler*>(lv_timer_get_user_data(t));
+                // A one-shot timer deletes itself after this callback.
+                self->backend_fault_timer_.release();
+                if (self->watching_paused_) {
+                    self->check_and_show_runout_guidance();
+                    if (self->runout_modal_shown_for_pause_) {
+                        self->stop_watching_for_runout();
+                    }
+                }
+            },
+            wait_ms, this);
+        lv_timer_set_repeat_count(timer, 1);
+        backend_fault_timer_.reset(timer);
+        return false;
+    }
+    case ro::Surface::Ours:
+        spdlog::info("[FilamentRunoutHandler] No runout fault from the filament system within "
+                     "{} ms of the pause - showing guidance",
+                     facts.grace_ms);
+        return true;
+    }
+    return false;
 }
 
 void FilamentRunoutHandler::show_runout_guidance_modal() {

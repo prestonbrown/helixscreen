@@ -362,6 +362,22 @@ struct RuntimeConfig {
      * @return true if the generic runout modal should be displayed
      */
     bool should_show_runout_modal() const;
+
+    enum class RunoutModalGate {
+        Show,
+        Suppress,
+        /// The backend raises its own runout fault during a job; the guidance on a
+        /// paused print waits for it (helix::runout_ownership).
+        AwaitBackendFault,
+    };
+
+    /**
+     * @brief should_show_runout_modal()'s answer, with the reason it holds the modal.
+     *
+     * AwaitBackendFault for a backend declaring raises_runout_fault_during_job;
+     * Suppress for every other reason should_show_runout_modal() says false.
+     */
+    RunoutModalGate runout_modal_gate() const;
 };
 
 /**
