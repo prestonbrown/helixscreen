@@ -478,11 +478,11 @@ PowerDecision decide_power_request(PowerIntent intent, bool require_confirmation
     } else if (dual && target == PowerTarget::Screen) {
         scope = ShutdownScope::Screen;
     }
-    // A printer-only screen acts at once only on the Printer target: Ask asks,
-    // and This screen names a device it cannot power.
+    // A printer-only screen has one scope, so Ask is settled too. A stored
+    // This screen target names a device it cannot power, so that one asks.
     const bool printer_only = plan.mode == ShutdownDialogMode::PrinterOnly;
     const bool scope_settled =
-        printer_only ? target == PowerTarget::Printer : !dual || target != PowerTarget::Ask;
+        printer_only ? target != PowerTarget::Screen : !dual || target != PowerTarget::Ask;
     const bool run_now = intent != PowerIntent::Choose && !require_confirmation &&
                          job == PowerJobState::Idle && scope_settled;
     return {run_now, scope, job == PowerJobState::Unknown};

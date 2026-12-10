@@ -356,12 +356,12 @@ TEST_CASE("A power request runs at once only with its scope settled and nothing 
             run(decide_power_request(PowerIntent::Reboot, kConfirm, single, T::Printer, kIdle)));
     }
 
-    SECTION("printer only: only the Printer target acts at once") {
+    SECTION("printer only: confirmation off acts at once unless a stored target names the screen") {
         CHECK(run(decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Printer,
                                        kIdle)));
-        // Ask asks, and This screen names a device this screen cannot power.
-        CHECK_FALSE(run(
+        CHECK(run(
             decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Ask, kIdle)));
+        // This screen names a device this screen cannot power.
         CHECK_FALSE(run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, printer_only,
                                              T::Screen, kIdle)));
         CHECK_FALSE(run(
