@@ -19,7 +19,7 @@ Ctrl+Alt+Fn on a keyboard plugged into a DRM board hands the screen to a text co
 - **Switching away:** invalidation goes off, queued areas are drawn, the page flip in flight lands (`lv_linux_drm_wait_flip()`), and input devices are turned off. Then DRM master is dropped and `VT_RELDISP 1` lets the switch go ahead. The panel is woken for the console and kept from dimming while it is away.
 - **Switching back:** DRM master is taken (retried every few loop passes while another client holds it) and `VT_ACKACQ` sent. The next commit sets the mode again (`lv_linux_drm_request_modeset()`). Events queued in the drivers while away are drained without reaching LVGL, and the whole screen repaints.
 - Clean exit returns the VT to `VT_AUTO` and `KD_TEXT`.
-- A crash leaves the VT in `KD_GRAPHICS`, so its own console stays blank until the watchdog's restart or crash dialog takes the screen. The next Ctrl+Alt+Fn still works: the kernel resets a `VT_PROCESS` VT whose owner died, `KD_TEXT` included.
+- A crash puts the VT back in `KD_TEXT` from the crash signal handler (`helix::restore_text_console_after_crash()`), so fbcon shows its console. The next Ctrl+Alt+Fn still works: the kernel resets a `VT_PROCESS` VT whose owner died.
 
 ## The kernel console (fbcon)
 
