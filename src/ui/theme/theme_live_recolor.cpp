@@ -71,6 +71,12 @@ static bool is_walker_replaced_style(const lv_style_t* style) {
         StyleRole::ButtonOutline,
         StyleRole::ButtonSuccess,
         StyleRole::ButtonWarning,
+        StyleRole::ButtonPrimarySolid,
+        StyleRole::ButtonSecondarySolid,
+        StyleRole::ButtonTertiarySolid,
+        StyleRole::ButtonDangerSolid,
+        StyleRole::ButtonSuccessSolid,
+        StyleRole::ButtonWarningSolid,
         StyleRole::ButtonDisabled,
         StyleRole::ButtonPressed,
     };

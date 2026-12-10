@@ -41,7 +41,7 @@ TEST_CASE("StyleRole enum has expected values", "[theme-manager][style-role]") {
 TEST_CASE("StyleRole::COUNT equals total style count", "[theme-manager][style-role]") {
     constexpr size_t count = static_cast<size_t>(StyleRole::COUNT);
     REQUIRE(count >= 35);
-    REQUIRE(count <= 50);
+    REQUIRE(count <= 60);
 }
 
 // ============================================================================

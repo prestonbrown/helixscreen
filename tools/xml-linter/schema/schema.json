@@ -1541,6 +1541,9 @@
           "type": "enum",
           "enum": "button_variant"
         },
+        "solid": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },
@@ -2062,6 +2065,14 @@
     "plate_glow": {
       "attributes": {},
       "inherits": "lv_obj"
+    },
+    "progress_bar_core": {
+      "attributes": {
+        "sheen": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_bar"
     },
     "swatch_paint": {
       "attributes": {
@@ -3190,6 +3201,7 @@
     "helix_sparkline",
     "leader_line",
     "plate_glow",
+    "progress_bar_core",
     "swatch_paint",
     "ams_lane_bar",
     "ams_lane_spool",
@@ -3740,6 +3752,8 @@
     "button_height_xlarge",
     "button_height_xxlarge",
     "button_padding",
+    "button_radius_size",
+    "button_style",
     "button_width_action",
     "cal_arrow_w",
     "cal_arrow_w_large",
@@ -4976,6 +4990,9 @@
     "preview_offset_y",
     "primary",
     "progress_bar_height",
+    "progress_bar_height_glass",
+    "progress_bar_height_glow",
+    "progress_style",
     "ps_strip_button",
     "ps_strip_button_large",
     "ps_strip_button_medium",

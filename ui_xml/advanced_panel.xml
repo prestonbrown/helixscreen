@@ -310,7 +310,7 @@
             height="content" flex_flow="row_wrap" style_pad_left="#space_md" style_pad_right="#space_md"
             style_pad_top="#space_sm" style_pad_bottom="#space_sm" style_pad_gap="#space_sm" scrollable="false">
       <ui_button name="advanced_estop_btn"
-                 height="#button_height_sm" icon="alert_octagon" text="E-Stop (M112)" variant="danger">
+                 height="#button_height_sm" icon="alert_octagon" text="E-Stop (M112)" variant="danger" solid="true">
         <style name="estop_btn_inline"/>
         <event_cb trigger="clicked" callback="advanced_estop_clicked"/>
       </ui_button>

@@ -14,7 +14,7 @@ A HelixScreen theme is a single JSON file. It defines:
 
 - A **dark** palette (16 colors)
 - A **light** palette (same 16 colors)
-- A handful of **style properties** (border radius, border width, shadows, slider handles, home screen spacing and cards)
+- A handful of **style properties** (border radius, border width, shadows, slider handles, home screen spacing and cards, button style)
 
 That's it. Users pick your theme in Settings → Appearance → Theme Colors, and the UI re-renders using your colors instantly - no restart needed.
 
@@ -156,6 +156,9 @@ Below the two palettes, a theme can also set:
 | `handle_color` | `primary`, `secondary`, `tertiary`, `text` | `primary` | Palette token for slider knobs and a switch's ON knob. |
 | `widget_spacing` | 0–2 (step) | 0 | Gap between home screen widgets. 0 is the standard gap; each step adds one `space_xs` (5px at 800x480, 2px at 480x320). |
 | `card_style` | `fused`, `separate` | `fused` | `fused` draws one card behind widgets that touch; `separate` gives every widget its own card, so the gap shows between them. |
+| `button_style` | `solid`, `tonal`, `tinted`, `outline` | `solid` | How colored buttons (primary, danger, success, ...) are drawn. `solid` fills with the color. `tonal` uses the `elevated_bg` fill with colored text. `tinted` mixes the color into `card_bg` with colored text. `outline` has no fill, a colored border and colored text. Colored text is lightened (dark) or darkened (light) until it reaches 4.5:1. Secondary buttons use the plain text color. A dialog's confirm button is always solid. |
+| `button_radius_size` | 0–7 (index) | `border_radius_size` | Button corner roundness, same scale as `border_radius_size`. Leave it out and buttons follow the cards' corners. |
+| `progress_style` | `sweep`, `flat`, `glow`, `glass` | `sweep` | How progress bars are drawn (the editor calls `sweep` Gradient). Every style has an `elevated_bg` track with round ends. `sweep` runs the fill from `primary` mixed 55% into `card_bg` to full `primary` at the leading edge. `flat` is solid `primary`. `glow` is a thin bar (`#progress_bar_height_glow`) with a glowing fill and a bright cap. `glass` (`#progress_bar_height_glass`) has a translucent track with an inner shadow and a fill lit from above. A bar with `sheen="true"` (print and update bars) moves while part-way done: a light band on `sweep`, a breathing cap on `glow`. Write the key in every shipped theme. |
 
 These are global to the theme - they apply to both dark and light palettes.
 

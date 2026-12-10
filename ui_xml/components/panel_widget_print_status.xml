@@ -173,7 +173,8 @@
                   <text_body name="ps_time_left" bind_text="print_remaining" clickable="false" event_bubble="true"/>
                 </lv_obj>
                 <progress_bar name="ps_progress_bar"
-                              width="100%" bind_value="print_progress_display" clickable="false" event_bubble="true">
+                              width="100%" bind_value="print_progress_display" sheen="true" clickable="false"
+                              event_bubble="true">
                   <bind_flag_if cond="${inst}_tile_rung eq 0 or print_start_phase ne 0 or print_show_progress eq 0"
                                 flag="hidden"/>
                 </progress_bar>

@@ -41,5 +41,8 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tinted",
+  "button_radius_size": 6,
+  "progress_style": "flat"
 }

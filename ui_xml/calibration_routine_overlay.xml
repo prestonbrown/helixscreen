@@ -118,12 +118,9 @@
         <text_body name="cal_routine_detail"
                    width="100%" bind_text="cal_routine_detail" long_mode="wrap" style_text_align="center"
                    style_text_color="#text_muted"/>
-        <lv_bar name="cal_routine_bar"
-                width="80%" height="#space_xxs" min_value="0" max_value="100" bind_value="cal_routine_progress"
-                style_bg_color="#overlay_bg" style_bg_opa="255" style_radius="#space_xxs"
-                style_bg_color-indicator="#primary" style_bg_opa-indicator="255" style_radius-indicator="0">
+        <progress_bar name="cal_routine_bar" width="80%" bind_value="cal_routine_progress">
           <bind_flag_if_eq subject="cal_routine_stop_hidden" flag="hidden" ref_value="1"/>
-        </lv_bar>
+        </progress_bar>
       </lv_obj>
       <wizard_frame_footer name="cal_routine_footer"
                            back_text="Stop" back_callback="on_cal_routine_stop" back_name="btn_cal_routine_stop"

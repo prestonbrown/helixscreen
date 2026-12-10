@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': '正在生成预览：%d%%'
   Bundle Uploaded: 捆绑包已上传
   Busy: '正忙'
+  Button Radius: '按钮圆角'
+  Button Style: '按钮样式'
+  Button corner roundness: '按钮圆角程度'
   Button taps and navigation sounds: 按钮点击和导航声音
   Buzz Servo: '轻动舵机'
   Buzzing the motor of {}: "正在振动{}的电机"
@@ -2258,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: '纯色'
   Flat, lines fused, smooth: 平整、线条融合、光滑
   Flip: 翻转
   Flip Clock: 翻页时钟
@@ -2351,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "为切片软件发送的材料设置单独的偏移"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。
   Give each home screen widget its own card: 为每个主屏小组件提供独立卡片
+  Glass: '玻璃'
   Glass Effects: 玻璃效果
   Global: 全局
   Global Z offset: 全局Z偏移
+  Glow: '发光'
   Good: 良好
   Good Accuracy: 精度良好
   Good Enough: "足够了"
@@ -2593,6 +2599,7 @@ translations:
   Hours: 小时
   Hours left: '剩余小时'
   How Z-axis movement is displayed: Z 轴移动的显示方式
+  How action buttons are drawn: '操作按钮的显示方式'
   How far and how fast a lane ejects: "料道弹出的距离和速度"
   How far filament is pushed back into the box on eject: "弹出时耗材被推回料盒的距离"
   How far filament is pushed back into the box on eject (mm): 弹出时耗材被推回料盒的距离（mm）
@@ -2603,6 +2610,7 @@ translations:
   : '按住多久才算长按（毫秒）。若编辑模式等误触发，请调大'
   How many labels to print: 打印多少张标签
   How much a load pushes through the nozzle: '装载时从喷嘴挤出多少耗材'
+  How progress bars are drawn: '进度条的绘制方式'
   How the Jog tab arranges its buttons: '点动页按钮的排列方式'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : '打印机各轴的驱动方式,取自其 Klipper 配置。HelixScreen 据此决定归零方式,以及适用哪些皮带和运动工具。'
@@ -3798,6 +3806,7 @@ translations:
   Other: 其他
   Other…: '其他…'
   Outcome: 结果
+  Outline: '线框'
   Output Device: 输出设备
   Output Mode: 输出模式
   Output Pin: 输出引脚
@@ -4227,6 +4236,7 @@ translations:
   Profile renamed: 配置文件已重命名
   Profiles: 配置
   Progress: '进度'
+  Progress Style: '进度样式'
   Progress, file, and time remaining: 进度、文件和剩余时间
   Prompt before running this macro: 运行此宏前询问
   Provide a boolean {}: '请为 {} 提供布尔值'
@@ -5044,6 +5054,7 @@ translations:
   Soft: 柔和
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
+  Solid: '实心'
   Some filaments don't match the slicer's intent.: 部分耗材与切片软件的意图不符。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
@@ -6121,6 +6132,7 @@ translations:
   Timeout: '超时'
   Times: '次数'
   Timezone: 时区
+  Tinted: '浅色'
   Tip Forming: '尖端成型'
   Tip Forming Failed: '料尖成型失败'
   Tip forming: '尖端成型'
@@ -6149,6 +6161,7 @@ translations:
   Toggle this tool's toolhead LED: "切换此工具的工具头 LED"
   Toggle toolhead LED for an extruder: '切换某个挤出机的工具头 LED'
   'Toggle:': '切换:'
+  Tonal: '色调'
   Too high: 太高
   'Too high: lines not sticking': 太高：线条不粘
   Too humid: 湿度过高

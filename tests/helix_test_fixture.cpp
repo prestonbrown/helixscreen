@@ -328,10 +328,12 @@ bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
     return a.name == b.name && a.filename == b.filename &&
            std::tie(pa.border_radius_size, pa.border_width, pa.border_opacity, pa.shadow_intensity,
                     pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color,
-                    pa.widget_spacing, pa.card_style) ==
+                    pa.widget_spacing, pa.card_style, pa.button_style, pa.progress_style,
+                    pa.button_radius_size) ==
                std::tie(pb.border_radius_size, pb.border_width, pb.border_opacity,
                         pb.shadow_intensity, pb.shadow_opa, pb.shadow_offset_y, pb.handle_style,
-                        pb.handle_color, pb.widget_spacing, pb.card_style);
+                        pb.handle_color, pb.widget_spacing, pb.card_style, pb.button_style,
+                        pb.progress_style, pb.button_radius_size);
 }
 
 // Every field a theme sets. glass and dark are the manager's own flags,
@@ -350,9 +352,11 @@ bool same_palette(const ThemePalette& a, const ThemePalette& b) {
         }
     }
     return std::tie(a.border_radius, a.button_radius, a.border_width, a.border_opacity,
-                    a.shadow_width, a.shadow_opa, a.shadow_offset_y) ==
-           std::tie(b.border_radius, b.button_radius, b.border_width, b.border_opacity,
-                    b.shadow_width, b.shadow_opa, b.shadow_offset_y);
+                    a.shadow_width, a.shadow_opa, a.shadow_offset_y, a.button_style,
+                    a.progress_style) == std::tie(b.border_radius, b.button_radius, b.border_width,
+                                                  b.border_opacity, b.shadow_width, b.shadow_opa,
+                                                  b.shadow_offset_y, b.button_style,
+                                                  b.progress_style);
 }
 
 } // namespace

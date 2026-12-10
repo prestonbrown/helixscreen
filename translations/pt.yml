@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Gerando visualização: %d%%'
   Bundle Uploaded: Bundle Enviado
   Busy: 'Ocupado'
+  Button Radius: 'Raio dos botões'
+  Button Style: 'Estilo dos botões'
+  Button corner roundness: 'Arredondamento dos cantos dos botões'
   Button taps and navigation sounds: Sons de botões e navegação
   Buzz Servo: 'Movimentar brevemente o servo'
   Buzzing the motor of {}: "Vibrando o motor de {}"
@@ -2258,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Plano'
   Flat, lines fused, smooth: Plana, linhas fundidas, lisa
   Flip: Inverter
   Flip Clock: Relógio de palhetas
@@ -2351,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "Dê um offset próprio a um material que o seu slicer envia"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
   Give each home screen widget its own card: Dar a cada widget da tela inicial seu próprio cartão
+  Glass: 'Vidro'
   Glass Effects: Efeitos de Vidro
   Global: Global
   Global Z offset: Deslocamento Z global
+  Glow: 'Brilho'
   Good: Bom
   Good Accuracy: Boa Precisão
   Good Enough: "Bom o suficiente"
@@ -2593,6 +2599,7 @@ translations:
   Hours: Horas
   Hours left: 'Horas restantes'
   How Z-axis movement is displayed: Como o movimento do eixo Z é exibido
+  How action buttons are drawn: 'Como os botões de ação são desenhados'
   How far and how fast a lane ejects: "Quanto e com que rapidez uma via ejeta"
   How far filament is pushed back into the box on eject: "Quanto o filamento é empurrado de volta para a caixa ao ejetar"
   How far filament is pushed back into the box on eject (mm): Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)
@@ -2603,6 +2610,7 @@ translations:
   : 'Quanto tempo segurar para contar como pressão longa, em ms (aumente se o modo de edição ou outras ações dispararem por acidente)'
   How many labels to print: Quantas etiquetas imprimir
   How much a load pushes through the nozzle: 'Quanto um carregamento empurra pelo bico'
+  How progress bars are drawn: 'Como as barras de progresso são desenhadas'
   How the Jog tab arranges its buttons: 'Como a aba Jog organiza os seus botões'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Como os eixos da impressora são acionados, conforme a configuração do Klipper. O HelixScreen usa isso para decidir como funciona o homing e quais ferramentas de correia e movimento se aplicam.'
@@ -3798,6 +3806,7 @@ translations:
   Other: Outro
   Other…: 'Outro…'
   Outcome: Resultado
+  Outline: 'Contorno'
   Output Device: Dispositivo de Saída
   Output Mode: Modo de Saída
   Output Pin: Pino de Saída
@@ -4227,6 +4236,7 @@ translations:
   Profile renamed: Perfil renomeado
   Profiles: Perfis
   Progress: 'Progresso'
+  Progress Style: 'Estilo de progresso'
   Progress, file, and time remaining: Progresso, arquivo e tempo restante
   Prompt before running this macro: Perguntar antes de executar esta macro
   Provide a boolean {}: 'Forneça um valor booleano para {}'
@@ -5044,6 +5054,7 @@ translations:
   Soft: Suave
   Soft filament is never unloaded: "Filamento flexível nunca é descarregado"
   Software Updates: Atualizações de Software
+  Solid: 'Sólido'
   Some filaments don't match the slicer's intent.: Alguns filamentos não correspondem à intenção do fatiador.
   'Some mapped slots are short on filament:': 'Alguns slots mapeados estão com pouco filamento:'
   Some settings will take effect after restart.: Algumas configurações terão efeito após reiniciar.
@@ -6121,6 +6132,7 @@ translations:
   Timeout: 'Tempo limite esgotado'
   Times: 'Vezes'
   Timezone: Fuso horário
+  Tinted: 'Tingido'
   Tip Forming: 'Formação da ponta'
   Tip Forming Failed: 'Falha ao formar a ponta'
   Tip forming: 'Formação de ponta'
@@ -6149,6 +6161,7 @@ translations:
   Toggle this tool's toolhead LED: "Alternar o LED do cabeçote desta ferramenta"
   Toggle toolhead LED for an extruder: 'Alternar o LED do cabeçote para um extrusor'
   'Toggle:': 'Alternar:'
+  Tonal: 'Tonal'
   Too high: Alta demais
   'Too high: lines not sticking': 'Alta demais: não adere'
   Too humid: Muito úmido

@@ -766,6 +766,9 @@ translations:
   'Building preview: %d%%': 'Budowanie podglądu: %d%%'
   Bundle Uploaded: Pakiet wysłany
   Busy: Zajęta
+  Button Radius: 'Zaokrąglenie przycisków'
+  Button Style: 'Styl przycisków'
+  Button corner roundness: 'Zaokrąglenie rogów przycisków'
   Button taps and navigation sounds: Dźwięki dotknięć i nawigacji
   Buzz Servo: Brzęczenie serwa
   Buzzing the motor of {}: Brzęczenie silnika {}
@@ -2269,6 +2272,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Płaski'
   Flat, lines fused, smooth: Płaska, linie zlane, gładka
   Flip: Odwróć
   Flip Clock: Zegar klapkowy
@@ -2369,9 +2373,11 @@ translations:
   Give a material your slicer sends its own offset: "Nadaj osobny offset materiałowi wysyłanemu przez slicer"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
   Give each home screen widget its own card: Każdy widżet ekranu głównego na osobnej karcie
+  Glass: 'Szkło'
   Glass Effects: Efekty szkła
   Global: Globalny
   Global Z offset: Globalny offset Z
+  Glow: 'Poświata'
   Good: Dobry
   Good Accuracy: Dobra dokładność
   Good Enough: Wystarczająco
@@ -2610,6 +2616,7 @@ translations:
   Hours: Godziny
   Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
+  How action buttons are drawn: 'Wygląd przycisków akcji'
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
@@ -2620,6 +2627,7 @@ translations:
   : Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)
   How many labels to print: Ile etykiet wydrukować
   How much a load pushes through the nozzle: Ile filamentu ładowanie przepycha przez dyszę
+  How progress bars are drawn: 'Jak rysowane są paski postępu'
   How the Jog tab arranges its buttons: Jak zakładka Ruch układa przyciski
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : Jak napędzane są osie drukarki według konfiguracji Klippera. HelixScreen na tej podstawie decyduje, jak działa bazowanie i które narzędzia pasków i ruchu mają zastosowanie.
@@ -3877,6 +3885,7 @@ translations:
   Other: Inny
   Other…: Inne…
   Outcome: Wynik
+  Outline: 'Kontur'
   Output Device: Urządzenie wyjściowe
   Output Mode: Tryb wyjścia
   Output Pin: Pin wyjściowy
@@ -4310,6 +4319,7 @@ translations:
   Profile renamed: Zmieniono nazwę profilu
   Profiles: Profile
   Progress: Postęp
+  Progress Style: 'Styl postępu'
   Progress, file, and time remaining: Postęp, plik i pozostały czas
   Prompt before running this macro: Pytaj przed uruchomieniem tego makra
   Provide a boolean {}: Podaj wartość logiczną {}
@@ -5131,6 +5141,7 @@ translations:
   Soft: Miękki
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
   Software Updates: Aktualizacje oprogramowania
+  Solid: 'Pełny'
   Some filaments don't match the slicer's intent.: Niektóre filamenty nie zgadzają się z ustawieniami slicera.
   'Some mapped slots are short on filament:': 'Niektórym przypisanym slotom brakuje filamentu:'
   Some settings will take effect after restart.: Niektóre ustawienia zadziałają po restarcie.
@@ -6214,6 +6225,7 @@ translations:
   Timeout: Limit czasu
   Times: Czasy
   Timezone: Strefa czasowa
+  Tinted: 'Barwiony'
   Tip Forming: Formowanie końcówki
   Tip Forming Failed: Formowanie końcówki nieudane
   Tip forming: 'Formowanie końcówki'
@@ -6248,6 +6260,7 @@ translations:
   Toggle this tool's toolhead LED: Przełącz LED głowicy tego narzędzia
   Toggle toolhead LED for an extruder: Przełącz LED głowicy dla ekstrudera
   'Toggle:': 'Przełącz:'
+  Tonal: 'Tonalny'
   Too high: Za wysoko
   'Too high: lines not sticking': 'Za wysoko: linie nie trzymają'
   Too humid: Za wilgotno

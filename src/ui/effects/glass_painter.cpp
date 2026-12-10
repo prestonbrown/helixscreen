@@ -87,11 +87,17 @@ GlassFamily main_family_from_styles(const lv_obj_t* obj) {
         lv_obj_get_style_bg_opa(obj, LV_PART_MAIN) < LV_OPA_MAX) {
         return GlassFamily::None;
     }
-    for (StyleRole role : {StyleRole::Button, StyleRole::ButtonPrimary, StyleRole::ButtonSecondary,
-                           StyleRole::ButtonTertiary, StyleRole::ButtonDanger,
-                           StyleRole::ButtonSuccess, StyleRole::ButtonWarning}) {
+    for (StyleRole role :
+         {StyleRole::ButtonPrimary, StyleRole::ButtonSecondary, StyleRole::ButtonTertiary,
+          StyleRole::ButtonDanger, StyleRole::ButtonSuccess, StyleRole::ButtonWarning,
+          StyleRole::ButtonPrimarySolid, StyleRole::ButtonSecondarySolid,
+          StyleRole::ButtonTertiarySolid, StyleRole::ButtonDangerSolid,
+          StyleRole::ButtonSuccessSolid, StyleRole::ButtonWarningSolid, StyleRole::Button}) {
         if (has_role(obj, role, LV_PART_MAIN)) {
-            return GlassFamily::Raised;
+            // An accent variant under the outline button_style has no fill to glaze.
+            const bool unfilled = role != StyleRole::Button &&
+                                  lv_obj_get_style_bg_opa(obj, LV_PART_MAIN) == LV_OPA_TRANSP;
+            return unfilled ? GlassFamily::None : GlassFamily::Raised;
         }
     }
     if (has_role(obj, StyleRole::Card, LV_PART_MAIN) ||

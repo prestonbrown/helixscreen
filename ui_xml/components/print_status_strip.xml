@@ -84,7 +84,7 @@
         <text_small name="preparing_eta"
                     bind_text="print_start_time_left" style_text_color="#text_muted" flex_grow="1" long_mode="dots"/>
       </lv_obj>
-      <progress_bar name="print_progress" bind_value="print_progress_display">
+      <progress_bar name="print_progress" bind_value="print_progress_display" sheen="true">
         <bind_flag_if_eq subject="preparing_visible" flag="hidden" ref_value="1"/>
       </progress_bar>
       <!-- Its sweep runs at every value, 0 included, because the value is an

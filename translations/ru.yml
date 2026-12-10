@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'Создание предпросмотра: %d%%'
   Bundle Uploaded: Пакет отправлен
   Busy: 'Занят'
+  Button Radius: 'Скругление кнопок'
+  Button Style: 'Стиль кнопок'
+  Button corner roundness: 'Скругление углов кнопок'
   Button taps and navigation sounds: Звуки нажатий и навигации
   Buzz Servo: 'Дёрнуть сервопривод'
   Buzzing the motor of {}: "Двигатель жужжит: {}"
@@ -2258,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'Плоский'
   Flat, lines fused, smooth: Плоская, линии слились, гладкая
   Flip: Отразить
   Flip Clock: Перекидные часы
@@ -2351,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "Задать отдельное смещение для материала, который передаёт слайсер"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Give each home screen widget its own card: Каждый виджет главного экрана на своей карточке
+  Glass: 'Стекло'
   Glass Effects: Эффекты стекла
   Global: Общий
   Global Z offset: Общее смещение Z
+  Glow: 'Свечение'
   Good: Хорошо
   Good Accuracy: Хорошая точность
   Good Enough: "Достаточно"
@@ -2593,6 +2599,7 @@ translations:
   Hours: Часы
   Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
+  How action buttons are drawn: 'Как отображаются кнопки действий'
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
@@ -2603,6 +2610,7 @@ translations:
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
   How much a load pushes through the nozzle: 'Сколько филамента загрузка выдавливает через сопло'
+  How progress bars are drawn: 'Как рисуются полосы прогресса'
   How the Jog tab arranges its buttons: 'Как вкладка «Джог» располагает кнопки'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Как приводятся в движение оси принтера, согласно конфигурации Klipper. HelixScreen использует это, чтобы определить, как работает хоуминг и какие инструменты для ремней и движения применимы.'
@@ -3798,6 +3806,7 @@ translations:
   Other: Другое
   Other…: 'Другое…'
   Outcome: Результат
+  Outline: 'Контур'
   Output Device: Устройство вывода
   Output Mode: Режим вывода
   Output Pin: Выходной пин
@@ -4227,6 +4236,7 @@ translations:
   Profile renamed: Профиль переименован
   Profiles: Профили
   Progress: 'Прогресс'
+  Progress Style: 'Стиль прогресса'
   Progress, file, and time remaining: Прогресс, файл и остаток времени
   Prompt before running this macro: Спрашивать перед запуском этого макроса
   Provide a boolean {}: 'Укажите логическое значение для {}'
@@ -5044,6 +5054,7 @@ translations:
   Soft: Мягкий
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
   Software Updates: Обновления ПО
+  Solid: 'Заливка'
   Some filaments don't match the slicer's intent.: Некоторые филаменты не соответствуют замыслу слайсера.
   'Some mapped slots are short on filament:': 'В некоторых сопоставленных слотах мало филамента:'
   Some settings will take effect after restart.: Некоторые настройки вступят в силу после перезапуска.
@@ -6121,6 +6132,7 @@ translations:
   Timeout: 'Время ожидания истекло'
   Times: 'Количество'
   Timezone: Часовой пояс
+  Tinted: 'Оттенок'
   Tip Forming: 'Формирование кончика'
   Tip Forming Failed: 'Не удалось сформировать кончик'
   Tip forming: 'Формирование кончика'
@@ -6149,6 +6161,7 @@ translations:
   Toggle this tool's toolhead LED: "Переключить LED печатающей головки этого инструмента"
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
+  Tonal: 'Тональный'
   Too high: Слишком высоко
   'Too high: lines not sticking': 'Слишком высоко: не липнет'
   Too humid: Слишком влажно

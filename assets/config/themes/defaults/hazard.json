@@ -23,5 +23,7 @@
   "border_opacity": 120,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "outline",
+  "progress_style": "flat"
 }

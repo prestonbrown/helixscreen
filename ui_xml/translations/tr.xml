@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" tr="Önizleme oluşturuluyor: %d%%"/>
   <translation tag="Bundle Uploaded" tr="Paket yüklendi"/>
   <translation tag="Busy" tr="Meşgul"/>
+  <translation tag="Button Radius" tr="Düğme Köşe Yarıçapı"/>
+  <translation tag="Button Style" tr="Düğme Stili"/>
+  <translation tag="Button corner roundness" tr="Düğme köşelerinin yuvarlaklığı"/>
   <translation tag="Button taps and navigation sounds" tr="Düğme dokunuşları ve gezinme sesleri"/>
   <translation tag="Buzz Servo" tr="Buzz Servo"/>
   <translation tag="Buzzing the motor of {}" tr="{} motoruna titreşim uygulanıyor"/>
@@ -2147,6 +2150,7 @@
   <translation tag="FlashForge Creator 5 Pro" tr="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" tr="FlashForge IFS"/>
   <translation tag="Flashforge VDS" tr="Flashforge VDS"/>
+  <translation tag="Flat" tr="Düz"/>
   <translation tag="Flat, lines fused, smooth" tr="Düz, çizgiler birleşmiş, pürüzsüz"/>
   <translation tag="Flip" tr="Çevir"/>
   <translation tag="Flip Clock" tr="Döner Saat"/>
@@ -2238,9 +2242,11 @@
   <translation tag="Give a material your slicer sends its own offset" tr="Dilimleyicinizin kendi ofsetini gönderdiği bir malzeme tanımlayın"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." tr="Her özelliğe ayrı pin atayın ve pin adlarını kartın örnek yapılandırmasıyla karşılaştırın; ardından Klipper’ı yeniden başlatın."/>
   <translation tag="Give each home screen widget its own card" tr="Her ana ekran widget&apos;ına kendi kartını ver"/>
+  <translation tag="Glass" tr="Cam"/>
   <translation tag="Glass Effects" tr="Cam Efektleri"/>
   <translation tag="Global" tr="Genel"/>
   <translation tag="Global Z offset" tr="Genel Z Ofseti"/>
+  <translation tag="Glow" tr="Parıltı"/>
   <translation tag="Good" tr="İyi"/>
   <translation tag="Good Accuracy" tr="İyi Doğruluk"/>
   <translation tag="Good Enough" tr="Yeterince İyi"/>
@@ -2476,6 +2482,7 @@
   <translation tag="Hours" tr="Saat"/>
   <translation tag="Hours left" tr="Kalan saat"/>
   <translation tag="How Z-axis movement is displayed" tr="Z ekseni hareketinin gösterim biçimi"/>
+  <translation tag="How action buttons are drawn" tr="Eylem düğmelerinin görünümü"/>
   <translation tag="How far and how fast a lane ejects" tr="Kanalın ne kadar uzağa ve ne hızda filament çıkardığı"/>
   <translation tag="How far filament is pushed back into the box on eject" tr="Çıkarma sırasında filamentin kutuya ne kadar geri itileceği"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" tr="Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"/>
@@ -2485,6 +2492,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" tr="Basmanın uzun basış sayılması için gereken süre (ms). Yanlışlıkla tetikleniyorsa artırın."/>
   <translation tag="How many labels to print" tr="Yazdırılacak etiket sayısı"/>
   <translation tag="How much a load pushes through the nozzle" tr="Yükleme sırasında nozuldan sürülen filament miktarı"/>
+  <translation tag="How progress bars are drawn" tr="İlerleme çubuklarının görünümü"/>
   <translation tag="How the Jog tab arranges its buttons" tr="Hareket sekmesinin düğme yerleşimi"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." tr="Yazıcının Klipper yapılandırmasında belirtilen eksen tahrik düzenidir. HelixScreen bu bilgiye göre referanslama yöntemini ve uygulanabilir kayış/hareket araçlarını belirler."/>
   <translation tag="How the toolhead icon appears" tr="Baskı kafası simgesinin görünümü"/>
@@ -3653,6 +3661,7 @@
   <translation tag="Other" tr="Diğer"/>
   <translation tag="Other…" tr="Diğer…"/>
   <translation tag="Outcome" tr="Sonuç"/>
+  <translation tag="Outline" tr="Çerçeve"/>
   <translation tag="Output Device" tr="Çıkış Aygıtı"/>
   <translation tag="Output Mode" tr="Çıkış Modu"/>
   <translation tag="Output Pin" tr="Çıkış Pini"/>
@@ -4082,6 +4091,7 @@
   <translation tag="Profile renamed" tr="Profil yeniden adlandırıldı"/>
   <translation tag="Profiles" tr="Profiller"/>
   <translation tag="Progress" tr="İlerleme"/>
+  <translation tag="Progress Style" tr="İlerleme stili"/>
   <translation tag="Progress, file, and time remaining" tr="İlerleme, dosya ve kalan süre"/>
   <translation tag="Prompt before running this macro" tr="Bu makroyu çalıştırmadan önce sor"/>
   <translation tag="Provide a boolean {}" tr="Bir mantıksal değer girin: {}"/>
@@ -4884,6 +4894,7 @@
   <translation tag="Soft" tr="Yumuşak"/>
   <translation tag="Soft filament is never unloaded" tr="Yumuşak filament hiçbir zaman geri boşaltılmaz"/>
   <translation tag="Software Updates" tr="Yazılım Güncellemeleri"/>
+  <translation tag="Solid" tr="Dolgulu"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." tr="Bazı filamentler dilimleyicide belirlenen malzemelerle eşleşmiyor."/>
   <translation tag="Some mapped slots are short on filament:" tr="Eşleştirilmiş bazı yuvalardaki filament miktarı yetersiz:"/>
   <translation tag="Some settings will take effect after restart." tr="Bazı ayarlar yeniden başlatmadan sonra geçerli olacak."/>
@@ -5878,6 +5889,7 @@
   <translation tag="Timeout" tr="Zaman aşımı"/>
   <translation tag="Times" tr="Süreler"/>
   <translation tag="Timezone" tr="Saat dilimi"/>
+  <translation tag="Tinted" tr="Renkli"/>
   <translation tag="Tip Forming" tr="Filament ucu şekillendirme"/>
   <translation tag="Tip Forming Failed" tr="Filament Ucu Şekillendirme Başarısız"/>
   <translation tag="Tip forming" tr="Uç şekillendirme"/>
@@ -5904,6 +5916,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" tr="Bu kafanın LED’ini aç/kapat"/>
   <translation tag="Toggle toolhead LED for an extruder" tr="Bir ekstrüderin baskı kafası LED’ini aç/kapat"/>
   <translation tag="Toggle:" tr="Aç/Kapat:"/>
+  <translation tag="Tonal" tr="Tonal"/>
   <translation tag="Too high" tr="Çok yüksek"/>
   <translation tag="Too high: lines not sticking" tr="Çok yüksek: çizgiler yapışmıyor"/>
   <translation tag="Too humid" tr="Çok nemli"/>

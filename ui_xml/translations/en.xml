@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" en="Building preview: %d%%"/>
   <translation tag="Bundle Uploaded" en="Bundle Uploaded"/>
   <translation tag="Busy" en="Busy"/>
+  <translation tag="Button Radius" en="Button Radius"/>
+  <translation tag="Button Style" en="Button Style"/>
+  <translation tag="Button corner roundness" en="Button corner roundness"/>
   <translation tag="Button taps and navigation sounds" en="Button taps and navigation sounds"/>
   <translation tag="Buzz Servo" en="Buzz Servo"/>
   <translation tag="Buzzing the motor of {}" en="Buzzing the motor of {}"/>
@@ -2147,6 +2150,7 @@
   <translation tag="FlashForge Creator 5 Pro" en="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" en="FlashForge IFS"/>
   <translation tag="Flashforge VDS" en="Flashforge VDS"/>
+  <translation tag="Flat" en="Flat"/>
   <translation tag="Flat, lines fused, smooth" en="Flat, lines fused, smooth"/>
   <translation tag="Flip" en="Flip"/>
   <translation tag="Flip Clock" en="Flip Clock"/>
@@ -2238,9 +2242,11 @@
   <translation tag="Give a material your slicer sends its own offset" en="Give a material your slicer sends its own offset"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." en="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper."/>
   <translation tag="Give each home screen widget its own card" en="Give each home screen widget its own card"/>
+  <translation tag="Glass" en="Glass"/>
   <translation tag="Glass Effects" en="Glass Effects"/>
   <translation tag="Global" en="Global"/>
   <translation tag="Global Z offset" en="Global Z offset"/>
+  <translation tag="Glow" en="Glow"/>
   <translation tag="Good" en="Good"/>
   <translation tag="Good Accuracy" en="Good Accuracy"/>
   <translation tag="Good Enough" en="Good Enough"/>
@@ -2476,6 +2482,7 @@
   <translation tag="Hours" en="Hours"/>
   <translation tag="Hours left" en="Hours left"/>
   <translation tag="How Z-axis movement is displayed" en="How Z-axis movement is displayed"/>
+  <translation tag="How action buttons are drawn" en="How action buttons are drawn"/>
   <translation tag="How far and how fast a lane ejects" en="How far and how fast a lane ejects"/>
   <translation tag="How far filament is pushed back into the box on eject" en="How far filament is pushed back into the box on eject"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" en="How far filament is pushed back into the box on eject (mm)"/>
@@ -2485,6 +2492,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" en="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)"/>
   <translation tag="How many labels to print" en="How many labels to print"/>
   <translation tag="How much a load pushes through the nozzle" en="How much a load pushes through the nozzle"/>
+  <translation tag="How progress bars are drawn" en="How progress bars are drawn"/>
   <translation tag="How the Jog tab arranges its buttons" en="How the Jog tab arranges its buttons"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." en="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply."/>
   <translation tag="How the toolhead icon appears" en="How the toolhead icon appears"/>
@@ -3653,6 +3661,7 @@
   <translation tag="Other" en="Other"/>
   <translation tag="Other…" en="Other…"/>
   <translation tag="Outcome" en="Outcome"/>
+  <translation tag="Outline" en="Outline"/>
   <translation tag="Output Device" en="Output Device"/>
   <translation tag="Output Mode" en="Output Mode"/>
   <translation tag="Output Pin" en="Output Pin"/>
@@ -4082,6 +4091,7 @@
   <translation tag="Profile renamed" en="Profile renamed"/>
   <translation tag="Profiles" en="Profiles"/>
   <translation tag="Progress" en="Progress"/>
+  <translation tag="Progress Style" en="Progress Style"/>
   <translation tag="Progress, file, and time remaining" en="Progress, file, and time remaining"/>
   <translation tag="Prompt before running this macro" en="Prompt before running this macro"/>
   <translation tag="Provide a boolean {}" en="Provide a boolean {}"/>
@@ -4884,6 +4894,7 @@
   <translation tag="Soft" en="Soft"/>
   <translation tag="Soft filament is never unloaded" en="Soft filament is never unloaded"/>
   <translation tag="Software Updates" en="Software Updates"/>
+  <translation tag="Solid" en="Solid"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." en="Some filaments don&apos;t match the slicer&apos;s intent."/>
   <translation tag="Some mapped slots are short on filament:" en="Some mapped slots are short on filament:"/>
   <translation tag="Some settings will take effect after restart." en="Some settings will take effect after restart."/>
@@ -5878,6 +5889,7 @@
   <translation tag="Timeout" en="Timeout"/>
   <translation tag="Times" en="Times"/>
   <translation tag="Timezone" en="Timezone"/>
+  <translation tag="Tinted" en="Tinted"/>
   <translation tag="Tip Forming" en="Tip Forming"/>
   <translation tag="Tip Forming Failed" en="Tip Forming Failed"/>
   <translation tag="Tip forming" en="Tip forming"/>
@@ -5904,6 +5916,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" en="Toggle this tool&apos;s toolhead LED"/>
   <translation tag="Toggle toolhead LED for an extruder" en="Toggle toolhead LED for an extruder"/>
   <translation tag="Toggle:" en="Toggle:"/>
+  <translation tag="Tonal" en="Tonal"/>
   <translation tag="Too high" en="Too high"/>
   <translation tag="Too high: lines not sticking" en="Too high: lines not sticking"/>
   <translation tag="Too humid" en="Too humid"/>

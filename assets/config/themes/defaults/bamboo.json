@@ -43,5 +43,8 @@
   "shadow_opa": 0,
   "shadow_offset_y": 2,
   "widget_spacing": 1,
-  "card_style": "separate"
+  "card_style": "separate",
+  "button_style": "tonal",
+  "button_radius_size": 4,
+  "progress_style": "flat"
 }

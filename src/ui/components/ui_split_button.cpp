@@ -3,6 +3,7 @@
 
 #include "ui_split_button.h"
 
+#include "ui_button.h"
 #include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
 #include "ui_text.h"
@@ -90,7 +91,9 @@ void update_split_button_contrast(lv_obj_t* sb) {
     bool is_ghost = bg_opa < LV_OPA_50;
 
     lv_color_t text_color;
-    if (is_ghost) {
+    if (const auto themed = ui_button_themed_text_color(sb)) {
+        text_color = *themed;
+    } else if (is_ghost) {
         text_color = theme_manager_get_color("text");
     } else {
         lv_color_t bg = lv_obj_get_style_bg_color(sb, LV_PART_MAIN);
@@ -337,28 +340,6 @@ lv_obj_t* create_icon(lv_obj_t* parent, const char* icon_name) {
     return icon;
 }
 
-/**
- * @brief Apply variant style to the container (same logic as ui_button)
- */
-lv_style_t* get_variant_style(const char* variant_str) {
-    auto& tm = ThemeManager::instance();
-    if (strcmp(variant_str, "secondary") == 0)
-        return tm.get_style(StyleRole::ButtonSecondary);
-    if (strcmp(variant_str, "danger") == 0)
-        return tm.get_style(StyleRole::ButtonDanger);
-    if (strcmp(variant_str, "success") == 0)
-        return tm.get_style(StyleRole::ButtonSuccess);
-    if (strcmp(variant_str, "tertiary") == 0)
-        return tm.get_style(StyleRole::ButtonTertiary);
-    if (strcmp(variant_str, "warning") == 0)
-        return tm.get_style(StyleRole::ButtonWarning);
-    if (strcmp(variant_str, "ghost") == 0)
-        return tm.get_style(StyleRole::ButtonGhost);
-    if (strcmp(variant_str, "outline") == 0)
-        return tm.get_style(StyleRole::ButtonOutline);
-    return tm.get_style(StyleRole::ButtonPrimary);
-}
-
 #if LV_USE_TRANSLATION
 // Translate a newline-delimited options list through the active language and
 // apply it to the dropdown. Mirrors the <lv_dropdown options_tag="..."> handling
@@ -414,7 +395,7 @@ void* ui_split_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     if (!variant_str)
         variant_str = "primary";
 
-    lv_style_t* style = get_variant_style(variant_str);
+    lv_style_t* style = ui_button_variant_style(variant_str);
     if (style) {
         lv_obj_add_style(sb, style, LV_PART_MAIN);
     }

@@ -730,6 +730,9 @@
   <translation tag="Building preview: %d%%" zh="正在生成预览：%d%%"/>
   <translation tag="Bundle Uploaded" zh="捆绑包已上传"/>
   <translation tag="Busy" zh="正忙"/>
+  <translation tag="Button Radius" zh="按钮圆角"/>
+  <translation tag="Button Style" zh="按钮样式"/>
+  <translation tag="Button corner roundness" zh="按钮圆角程度"/>
   <translation tag="Button taps and navigation sounds" zh="按钮点击和导航声音"/>
   <translation tag="Buzz Servo" zh="轻动舵机"/>
   <translation tag="Buzzing the motor of {}" zh="正在振动{}的电机"/>
@@ -2147,6 +2150,7 @@
   <translation tag="FlashForge Creator 5 Pro" zh="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" zh="FlashForge IFS"/>
   <translation tag="Flashforge VDS" zh="Flashforge VDS"/>
+  <translation tag="Flat" zh="纯色"/>
   <translation tag="Flat, lines fused, smooth" zh="平整、线条融合、光滑"/>
   <translation tag="Flip" zh="翻转"/>
   <translation tag="Flip Clock" zh="翻页时钟"/>
@@ -2238,9 +2242,11 @@
   <translation tag="Give a material your slicer sends its own offset" zh="为切片软件发送的材料设置单独的偏移"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
   <translation tag="Give each home screen widget its own card" zh="为每个主屏小组件提供独立卡片"/>
+  <translation tag="Glass" zh="玻璃"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
   <translation tag="Global Z offset" zh="全局Z偏移"/>
+  <translation tag="Glow" zh="发光"/>
   <translation tag="Good" zh="良好"/>
   <translation tag="Good Accuracy" zh="精度良好"/>
   <translation tag="Good Enough" zh="足够了"/>
@@ -2476,6 +2482,7 @@
   <translation tag="Hours" zh="小时"/>
   <translation tag="Hours left" zh="剩余小时"/>
   <translation tag="How Z-axis movement is displayed" zh="Z 轴移动的显示方式"/>
+  <translation tag="How action buttons are drawn" zh="操作按钮的显示方式"/>
   <translation tag="How far and how fast a lane ejects" zh="料道弹出的距离和速度"/>
   <translation tag="How far filament is pushed back into the box on eject" zh="弹出时耗材被推回料盒的距离"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="弹出时耗材被推回料盒的距离（mm）"/>
@@ -2485,6 +2492,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" zh="按住多久才算长按（毫秒）。若编辑模式等误触发，请调大"/>
   <translation tag="How many labels to print" zh="打印多少张标签"/>
   <translation tag="How much a load pushes through the nozzle" zh="装载时从喷嘴挤出多少耗材"/>
+  <translation tag="How progress bars are drawn" zh="进度条的绘制方式"/>
   <translation tag="How the Jog tab arranges its buttons" zh="点动页按钮的排列方式"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." zh="打印机各轴的驱动方式,取自其 Klipper 配置。HelixScreen 据此决定归零方式,以及适用哪些皮带和运动工具。"/>
   <translation tag="How the toolhead icon appears" zh="工具头图标的显示方式"/>
@@ -3653,6 +3661,7 @@
   <translation tag="Other" zh="其他"/>
   <translation tag="Other…" zh="其他…"/>
   <translation tag="Outcome" zh="结果"/>
+  <translation tag="Outline" zh="线框"/>
   <translation tag="Output Device" zh="输出设备"/>
   <translation tag="Output Mode" zh="输出模式"/>
   <translation tag="Output Pin" zh="输出引脚"/>
@@ -4082,6 +4091,7 @@
   <translation tag="Profile renamed" zh="配置文件已重命名"/>
   <translation tag="Profiles" zh="配置"/>
   <translation tag="Progress" zh="进度"/>
+  <translation tag="Progress Style" zh="进度样式"/>
   <translation tag="Progress, file, and time remaining" zh="进度、文件和剩余时间"/>
   <translation tag="Prompt before running this macro" zh="运行此宏前询问"/>
   <translation tag="Provide a boolean {}" zh="请为 {} 提供布尔值"/>
@@ -4884,6 +4894,7 @@
   <translation tag="Soft" zh="柔和"/>
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
   <translation tag="Software Updates" zh="软件更新"/>
+  <translation tag="Solid" zh="实心"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." zh="部分耗材与切片软件的意图不符。"/>
   <translation tag="Some mapped slots are short on filament:" zh="部分已映射槽位耗材不足："/>
   <translation tag="Some settings will take effect after restart." zh="某些设置将在重启后生效。"/>
@@ -5878,6 +5889,7 @@
   <translation tag="Timeout" zh="超时"/>
   <translation tag="Times" zh="次数"/>
   <translation tag="Timezone" zh="时区"/>
+  <translation tag="Tinted" zh="浅色"/>
   <translation tag="Tip Forming" zh="尖端成型"/>
   <translation tag="Tip Forming Failed" zh="料尖成型失败"/>
   <translation tag="Tip forming" zh="尖端成型"/>
@@ -5904,6 +5916,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" zh="切换此工具的工具头 LED"/>
   <translation tag="Toggle toolhead LED for an extruder" zh="切换某个挤出机的工具头 LED"/>
   <translation tag="Toggle:" zh="切换:"/>
+  <translation tag="Tonal" zh="色调"/>
   <translation tag="Too high" zh="太高"/>
   <translation tag="Too high: lines not sticking" zh="太高：线条不粘"/>
   <translation tag="Too humid" zh="湿度过高"/>

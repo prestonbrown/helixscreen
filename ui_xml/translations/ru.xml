@@ -772,6 +772,9 @@
   <translation tag="Building preview: %d%%" ru="Создание предпросмотра: %d%%"/>
   <translation tag="Bundle Uploaded" ru="Пакет отправлен"/>
   <translation tag="Busy" ru="Занят"/>
+  <translation tag="Button Radius" ru="Скругление кнопок"/>
+  <translation tag="Button Style" ru="Стиль кнопок"/>
+  <translation tag="Button corner roundness" ru="Скругление углов кнопок"/>
   <translation tag="Button taps and navigation sounds" ru="Звуки нажатий и навигации"/>
   <translation tag="Buzz Servo" ru="Дёрнуть сервопривод"/>
   <translation tag="Buzzing the motor of {}" ru="Двигатель жужжит: {}"/>
@@ -2192,6 +2195,7 @@
   <translation tag="FlashForge Creator 5 Pro" ru="FlashForge Creator 5 Pro"/>
   <translation tag="FlashForge IFS" ru="FlashForge IFS"/>
   <translation tag="Flashforge VDS" ru="Flashforge VDS"/>
+  <translation tag="Flat" ru="Плоский"/>
   <translation tag="Flat, lines fused, smooth" ru="Плоская, линии слились, гладкая"/>
   <translation tag="Flip" ru="Отразить"/>
   <translation tag="Flip Clock" ru="Перекидные часы"/>
@@ -2286,9 +2290,11 @@
   <translation tag="Give a material your slicer sends its own offset" ru="Задать отдельное смещение для материала, который передаёт слайсер"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ru="Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper."/>
   <translation tag="Give each home screen widget its own card" ru="Каждый виджет главного экрана на своей карточке"/>
+  <translation tag="Glass" ru="Стекло"/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
   <translation tag="Global Z offset" ru="Общее смещение Z"/>
+  <translation tag="Glow" ru="Свечение"/>
   <translation tag="Good" ru="Хорошо"/>
   <translation tag="Good Accuracy" ru="Хорошая точность"/>
   <translation tag="Good Enough" ru="Достаточно"/>
@@ -2524,6 +2530,7 @@
   <translation tag="Hours" ru="Часы"/>
   <translation tag="Hours left" ru="Осталось часов"/>
   <translation tag="How Z-axis movement is displayed" ru="Как отображается движение по оси Z"/>
+  <translation tag="How action buttons are drawn" ru="Как отображаются кнопки действий"/>
   <translation tag="How far and how fast a lane ejects" ru="Насколько далеко и быстро извлекает канал"/>
   <translation tag="How far filament is pushed back into the box on eject" ru="Насколько далеко филамент задвигается обратно в бокс при извлечении"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
@@ -2533,6 +2540,7 @@
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ru="Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)"/>
   <translation tag="How many labels to print" ru="Сколько этикеток напечатать"/>
   <translation tag="How much a load pushes through the nozzle" ru="Сколько филамента загрузка выдавливает через сопло"/>
+  <translation tag="How progress bars are drawn" ru="Как рисуются полосы прогресса"/>
   <translation tag="How the Jog tab arranges its buttons" ru="Как вкладка «Джог» располагает кнопки"/>
   <translation tag="How the printer&apos;s axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply." ru="Как приводятся в движение оси принтера, согласно конфигурации Klipper. HelixScreen использует это, чтобы определить, как работает хоуминг и какие инструменты для ремней и движения применимы."/>
   <translation tag="How the toolhead icon appears" ru="Как отображается значок печатающей головки"/>
@@ -3701,6 +3709,7 @@
   <translation tag="Other" ru="Другое"/>
   <translation tag="Other…" ru="Другое…"/>
   <translation tag="Outcome" ru="Результат"/>
+  <translation tag="Outline" ru="Контур"/>
   <translation tag="Output Device" ru="Устройство вывода"/>
   <translation tag="Output Mode" ru="Режим вывода"/>
   <translation tag="Output Pin" ru="Выходной пин"/>
@@ -4142,6 +4151,7 @@
   <translation tag="Profile renamed" ru="Профиль переименован"/>
   <translation tag="Profiles" ru="Профили"/>
   <translation tag="Progress" ru="Прогресс"/>
+  <translation tag="Progress Style" ru="Стиль прогресса"/>
   <translation tag="Progress, file, and time remaining" ru="Прогресс, файл и остаток времени"/>
   <translation tag="Prompt before running this macro" ru="Спрашивать перед запуском этого макроса"/>
   <translation tag="Provide a boolean {}" ru="Укажите логическое значение для {}"/>
@@ -4944,6 +4954,7 @@
   <translation tag="Soft" ru="Мягкий"/>
   <translation tag="Soft filament is never unloaded" ru="Мягкий филамент никогда не выгружается"/>
   <translation tag="Software Updates" ru="Обновления ПО"/>
+  <translation tag="Solid" ru="Заливка"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ru="Некоторые филаменты не соответствуют замыслу слайсера."/>
   <translation tag="Some mapped slots are short on filament:" ru="В некоторых сопоставленных слотах мало филамента:"/>
   <translation tag="Some settings will take effect after restart." ru="Некоторые настройки вступят в силу после перезапуска."/>
@@ -5944,6 +5955,7 @@
   <translation tag="Timeout" ru="Время ожидания истекло"/>
   <translation tag="Times" ru="Количество"/>
   <translation tag="Timezone" ru="Часовой пояс"/>
+  <translation tag="Tinted" ru="Оттенок"/>
   <translation tag="Tip Forming" ru="Формирование кончика"/>
   <translation tag="Tip Forming Failed" ru="Не удалось сформировать кончик"/>
   <translation tag="Tip forming" ru="Формирование кончика"/>
@@ -5970,6 +5982,7 @@
   <translation tag="Toggle this tool&apos;s toolhead LED" ru="Переключить LED печатающей головки этого инструмента"/>
   <translation tag="Toggle toolhead LED for an extruder" ru="Переключить LED печатающей головки для экструдера"/>
   <translation tag="Toggle:" ru="Переключить:"/>
+  <translation tag="Tonal" ru="Тональный"/>
   <translation tag="Too high" ru="Слишком высоко"/>
   <translation tag="Too high: lines not sticking" ru="Слишком высоко: не липнет"/>
   <translation tag="Too humid" ru="Слишком влажно"/>

@@ -763,6 +763,9 @@ translations:
   'Building preview: %d%%': 'プレビューを作成中: %d%%'
   Bundle Uploaded: バンドルをアップロードしました
   Busy: 'ビジー状態'
+  Button Radius: 'ボタンの角の丸み'
+  Button Style: 'ボタンのスタイル'
+  Button corner roundness: 'ボタンの角の丸み'
   Button taps and navigation sounds: ボタンタップとナビゲーション音
   Buzz Servo: 'サーボを小刻みに動かす'
   Buzzing the motor of {}: "{}のモーターを振動中"
@@ -2258,6 +2261,7 @@ translations:
   FlashForge Creator 5 Pro: FlashForge Creator 5 Pro
   FlashForge IFS: FlashForge IFS
   Flashforge VDS: 'Flashforge VDS'
+  Flat: 'フラット'
   Flat, lines fused, smooth: 平ら、線が融合、なめらか
   Flip: 反転
   Flip Clock: パタパタ時計
@@ -2351,9 +2355,11 @@ translations:
   Give a material your slicer sends its own offset: "スライサーが送る素材に専用のオフセットを設定します"
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: 機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。
   Give each home screen widget its own card: ホーム画面の各ウィジェットに個別のカードを付ける
+  Glass: 'ガラス'
   Glass Effects: ガラス効果
   Global: グローバル
   Global Z offset: グローバルZオフセット
+  Glow: 'グロー'
   Good: 良好
   Good Accuracy: 良好な精度
   Good Enough: "これで十分"
@@ -2593,6 +2599,7 @@ translations:
   Hours: 時間
   Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
+  How action buttons are drawn: '操作ボタンの表示方法'
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
@@ -2603,6 +2610,7 @@ translations:
   : '長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください'
   How many labels to print: 印刷するラベル枚数
   How much a load pushes through the nozzle: 'ロード時にノズルから押し出す量'
+  How progress bars are drawn: '進捗バーの描き方'
   How the Jog tab arranges its buttons: 'ジョグタブのボタン配置'
   ? How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   : 'Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。'
@@ -3798,6 +3806,7 @@ translations:
   Other: その他
   Other…: 'その他…'
   Outcome: 結果
+  Outline: 'アウトライン'
   Output Device: 出力デバイス
   Output Mode: 出力モード
   Output Pin: 出力ピン
@@ -4227,6 +4236,7 @@ translations:
   Profile renamed: プロファイル名を変更しました
   Profiles: プロファイル
   Progress: '進行状況'
+  Progress Style: '進捗スタイル'
   Progress, file, and time remaining: 進行状況、ファイル、残り時間
   Prompt before running this macro: このマクロの実行前に確認する
   Provide a boolean {}: '{} を真偽値で入力してください'
@@ -5044,6 +5054,7 @@ translations:
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
   Software Updates: ソフトウェア更新
+  Solid: '塗りつぶし'
   Some filaments don't match the slicer's intent.: 一部のフィラメントがスライサーの意図と一致しません。
   'Some mapped slots are short on filament:': '一部の割り当て済みスロットのフィラメントが不足しています:'
   Some settings will take effect after restart.: 一部の設定は再起動後に有効になります。
@@ -6121,6 +6132,7 @@ translations:
   Timeout: 'タイムアウト'
   Times: '回数'
   Timezone: タイムゾーン
+  Tinted: 'ティント'
   Tip Forming: 'チップ形成'
   Tip Forming Failed: '先端形成に失敗しました'
   Tip forming: '先端成形'
@@ -6149,6 +6161,7 @@ translations:
   Toggle this tool's toolhead LED: "このツールのツールヘッドLEDを切り替え"
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
+  Tonal: 'トーン'
   Too high: 高すぎ
   'Too high: lines not sticking': '高すぎ: 線が定着しない'
   Too humid: 湿度が高すぎます
