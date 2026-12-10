@@ -780,6 +780,18 @@ bool PanelWidgetConfig::is_placed(const std::string& id) const {
     return false;
 }
 
+bool PanelWidgetConfig::is_any_copy_placed(std::string_view type_id) const {
+    for (const auto& page : pages_) {
+        if (std::any_of(page.widgets.begin(), page.widgets.end(),
+                        [type_id](const PanelWidgetEntry& e) {
+                            return e.is_placed() && widget_type_id(e.id) == type_id;
+                        })) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool PanelWidgetConfig::page_is_populated(size_t page_index) const {
     const auto& entries = page_entries(page_index);
     return std::any_of(entries.begin(), entries.end(),

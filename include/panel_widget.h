@@ -55,9 +55,7 @@ class PanelWidget {
     /// to select different XML layouts based on their config (e.g. carousel
     /// vs stack mode). Default returns "panel_widget_<type id>", one component
     /// for every copy.
-    virtual std::string get_component_name() const {
-        return "panel_widget_" + type_id_;
-    }
+    virtual std::string get_component_name() const;
 
     /// Called after XML obj is created. Wire observers, animators, callbacks.
     /// @param widget_obj  The root lv_obj from lv_xml_create()

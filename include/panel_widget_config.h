@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -503,6 +504,10 @@ class PanelWidgetConfig {
     /// so anything asking "is it already on the grid" (the widget catalog)
     /// must ask this, not is_enabled().
     bool is_placed(const std::string& id) const;
+
+    /// Whether any copy of @p type_id ("notifications", "notifications:2", ...)
+    /// holds a grid cell.
+    bool is_any_copy_placed(std::string_view type_id) const;
 
     /// Get per-widget config for a given widget ID (searches all pages)
     nlohmann::json get_widget_config(const std::string& id) const;

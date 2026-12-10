@@ -203,6 +203,10 @@ std::string_view widget_type_id(std::string_view instance_id) {
     return instance_id.substr(0, instance_id.find(':'));
 }
 
+std::string widget_component_name(std::string_view instance_id) {
+    return "panel_widget_" + std::string(widget_type_id(instance_id));
+}
+
 const PanelWidgetDef* find_widget_def(std::string_view id) {
     const auto& defs = get_all_widget_defs();
     auto it = std::find_if(defs.begin(), defs.end(),

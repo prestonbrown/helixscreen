@@ -247,14 +247,15 @@ class RegistryWidgetHarness : public PanelWidgetHarnessBase {
         if (metrics) {
             set_cell_metrics(*metrics);
         }
+        const std::string id = instance_id.empty() ? std::string(def.id) : instance_id;
         if (def.factory) {
-            owned_ = def.factory(instance_id.empty() ? std::string(def.id) : instance_id);
+            owned_ = def.factory(id);
         }
         if (owned_) {
             owned_->set_config(nlohmann::json::object());
             created_ = create_and_attach(screen, *owned_, /*require=*/false);
         } else {
-            created_ = create_only(screen, (std::string("panel_widget_") + def.id).c_str());
+            created_ = create_only(screen, widget_component_name(id).c_str());
         }
     }
 

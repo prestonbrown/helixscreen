@@ -274,6 +274,30 @@ TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
     CHECK(pwc.next_placeable_id("clock") == "clock:1");
 }
 
+TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture,
+                 "a widget is on the grid while any copy of it is",
+                 "[panel_widget][multi_instance]") {
+    json widgets = json::array();
+    widgets.push_back({{"id", "notifications"},
+                       {"enabled", false},
+                       {"col", -1},
+                       {"row", -1},
+                       {"colspan", 1},
+                       {"rowspan", 1}});
+    widgets.push_back({{"id", "notifications:2"},
+                       {"enabled", true},
+                       {"col", 0},
+                       {"row", 0},
+                       {"colspan", 1},
+                       {"rowspan", 1}});
+    setup_with_widgets(widgets);
+    PanelWidgetConfig pwc("home", config);
+    pwc.load();
+
+    CHECK(pwc.is_any_copy_placed("notifications"));
+    CHECK_FALSE(pwc.is_any_copy_placed("network"));
+}
+
 TEST_CASE_METHOD(helix::MultiInstanceMigrationFixture, "delete_entry removes entry entirely",
                  "[panel_widget][multi_instance]") {
     json widgets = json::array();

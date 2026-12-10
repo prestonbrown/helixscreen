@@ -20,6 +20,10 @@ PanelWidget::PanelWidget(std::string instance_id)
     : instance_id_(std::move(instance_id)), type_id_(widget_type_id(instance_id_)),
       instance_subjects_(expr_safe_prefix(instance_id_), InstanceSubjects::ExactPrefix{}) {}
 
+std::string PanelWidget::get_component_name() const {
+    return widget_component_name(instance_id_);
+}
+
 std::vector<const char*> PanelWidget::component_attrs() const {
     std::vector<const char*> attrs;
     if (const char** own = xml_attrs()) {

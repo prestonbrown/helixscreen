@@ -501,7 +501,7 @@ std::optional<WidgetSlot> resolve_slot(const std::string& panel_id, const PanelW
             slot.instance->set_config(entry.config);
             slot.component_name = slot.instance->get_component_name();
         } else {
-            slot.component_name = "panel_widget_" + entry.id;
+            slot.component_name = widget_component_name(entry.id);
         }
 #if defined(__cpp_exceptions)
     } catch (const std::exception& e) {

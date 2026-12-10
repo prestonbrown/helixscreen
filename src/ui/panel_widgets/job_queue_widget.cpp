@@ -31,6 +31,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 
 using helix::ui::measure_text_px;
@@ -45,7 +46,10 @@ void request_queue_fetch() {
     if (s_fetch_queued)
         return;
     s_fetch_queued = true;
-    helix::ui::queue_update("JobQueueWidget::fetch", [] {
+    // Cleared when the queued fetch is destroyed, whether it ran or a queue
+    // shutdown dropped it, so a dropped one cannot block every later fetch.
+    std::shared_ptr<void> clear(nullptr, [](void*) { s_fetch_queued = false; });
+    helix::ui::queue_update("JobQueueWidget::fetch", [clear] {
         s_fetch_queued = false;
         if (auto* jqs = get_job_queue_state())
             jqs->fetch();

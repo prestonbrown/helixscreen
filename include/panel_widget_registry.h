@@ -157,6 +157,10 @@ const PanelWidgetDef* find_widget_def(std::string_view id);
 /// The registry id an instance id was made from: "fan" for "fan:2" and for "fan".
 std::string_view widget_type_id(std::string_view instance_id);
 
+/// The XML component a copy builds unless its widget names another: "panel_widget_"
+/// plus the type id, so every copy of "fan" builds panel_widget_fan.
+std::string widget_component_name(std::string_view instance_id);
+
 /// Number of grid tracks that make up one authored cell. Authored spans (in the
 /// registry, in default_layout.json and in a saved layout) count cells; the grid
 /// lays out tracks.
