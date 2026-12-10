@@ -15,7 +15,7 @@ See [Settings: Appearance](../guide/settings/appearance.md) for the walkthrough.
 | `dark_mode` (top level) | `true` | `true` or `false` | Dark or light version of the theme. **Settings > Appearance > Dark Mode**. Grayed out when the theme only comes in dark. The `--dark` and `--light` command-line flags override it for one run. |
 | `display.theme` | `"helixscreen"` | a theme name | The colour theme. **Settings > Appearance > Theme Colors** writes it and applies it straight away. A hand edit takes effect at the next start. |
 
-Built-in theme names: `ayu`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `rose-pine`, `solarized`, `tokyonight` and `yami`. Themes you make or edit in the theme editor are stored in the `config/themes/` folder of your install and can be named here too.
+Built-in theme names: `ayu`, `bamboo`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `rose-pine`, `solarized`, `tokyonight` and `yami`. Themes you make or edit in the theme editor are stored in the `config/themes/` folder of your install and can be named here too.
 
 The `HELIX_THEME` variable overrides the theme for one run or from `helixscreen.env`. The old `theme.preset` number that earlier versions wrote is no longer read.
 
