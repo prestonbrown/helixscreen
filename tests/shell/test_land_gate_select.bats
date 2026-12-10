@@ -771,11 +771,12 @@ gate_clone() {
     local repo="$BATS_TEST_TMPDIR/clone"
     git init -q -b main "$repo"
     mkdir -p "$repo/scripts/lib" "$repo/.githooks/lib"
-    cp "$REPO_ROOT/scripts/land-gate.sh" "$REPO_ROOT/scripts/gate_select.py" "$repo/scripts/"
+    cp "$REPO_ROOT/scripts/land-gate.sh" "$REPO_ROOT/scripts/gate_select.py" \
+        "$REPO_ROOT/scripts/catch2_shard_tests.py" "$repo/scripts/"
     cp "$REPO_ROOT/scripts/lib/build_hosts.sh" "$REPO_ROOT/scripts/lib/sweep_location.sh" "$repo/scripts/lib/"
     cp "$REPO_ROOT/.githooks/lib/land-gate-stamp.sh" "$repo/.githooks/lib/"
     mkdir -p "$repo/src" && echo x >"$repo/src/a.cpp"
-    printf 'build/\n' >"$repo/.gitignore"
+    printf 'build/\n__pycache__/\n' >"$repo/.gitignore"
     git -C "$repo" add -A && git -C "$repo" -c user.email=t@e -c user.name=t commit -qm base
     echo "$repo"
 }

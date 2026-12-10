@@ -530,6 +530,7 @@ translations:
   Archive Spool?: Archiver la bobine ?
   Arctic White: 'Blanc arctique'
   Are you sure you want to cancel this print? All progress will be lost.: Êtes-vous sûr de vouloir annuler cette impression ? Toute la progression sera perdue.
+  Are you sure? This will power off or restart the printer.: 'Êtes-vous sûr ? Cela va éteindre ou redémarrer l''imprimante.'
   Are you sure? This will power off or restart this device.: Êtes-vous sûr ? Cela va éteindre ou redémarrer cet appareil.
   Arrows + Home: 'Flèches + Origine'
   Arrows: 'Flèches'
@@ -3604,7 +3605,6 @@ translations:
   Not added: Non ajouté
   Not available here. Update from a terminal.: Indisponible ici. Mettez à jour depuis un terminal.
   Not available now: Indisponible pour le moment
-  Not available on Android: Non disponible sur Android
   Not calibrated: Non calibré
   Not checked yet: 'Pas encore vérifié'
   Not compared yet: Pas encore comparé
@@ -7101,6 +7101,8 @@ translations:
   '{} is tighter': "{} est plus tendue"
   '{} is too cold to extrude': '{} est trop froid pour extruder'
   '{} is too large to search for [{}]': "{} est trop volumineux pour y chercher [{}]"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} est trop lent sur cette imprimante, l''écran reste donc noir. Appuyez sur Tester l''économiseur d''écran dans les réglages Affichage pour réessayer.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} est trop lent sur cette imprimante, {} s''affiche donc à la place. Appuyez sur Tester l''économiseur d''écran dans les réglages Affichage pour réessayer.'
   "{} isn't loaded. The print will pause when it needs it.": '{} n''est pas chargé. L''impression se mettra en pause quand elle en aura besoin.'
   '{} kept changing while saving': "{} a continué de changer pendant l'enregistrement"
   '{} kept crashing the panel; pick a printer to connect': '{} a planté l''écran à plusieurs reprises ; choisissez une imprimante à connecter'

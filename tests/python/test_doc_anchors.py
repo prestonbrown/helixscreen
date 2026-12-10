@@ -21,6 +21,7 @@ from doc_anchors import (  # noqa: E402
     NotFound,
     Region,
     check,
+    docs_citing,
     definitions,
     format_citation,
     is_scaffolding,
@@ -1235,3 +1236,119 @@ def test_cite_re_accepts_a_bare_makefile_path(text, expected):
 def test_cite_re_still_needs_a_filename_shape():
     """An extensionless word is prose, not a citation, unless it is a make file."""
     assert CITE_RE.search("run `make` then read `build/output`") is None
+
+
+def _doc(tmp_path, name, body):
+    p = tmp_path / name
+    p.write_text(body)
+    return str(p)
+
+
+def test_docs_citing_names_the_docs_that_cite_a_changed_file(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `src/widget.cpp#open`.\n")
+    other = _doc(tmp_path, "b.md", "See `src/gadget.cpp#close`.\n")
+    assert docs_citing(["src/widget.cpp"], [cites, other]) == [cites]
+
+
+def test_docs_citing_counts_a_file_that_no_longer_exists(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `src/gone.cpp#open`.\n")
+    assert docs_citing(["src/gone.cpp"], [cites]) == [cites]
+
+
+def test_docs_citing_ignores_a_bare_path_and_a_fenced_example(tmp_path):
+    bare = _doc(tmp_path, "a.md", "Lives in `src/widget.cpp`.\n")
+    fenced = _doc(tmp_path, "b.md", "```\n`src/widget.cpp#open`\n```\n")
+    assert docs_citing(["src/widget.cpp"], [bare, fenced]) == []
+
+
+def test_docs_citing_follows_a_doc_relative_path(tmp_path):
+    sub = tmp_path / "docs"
+    sub.mkdir()
+    cites = _doc(sub, "a.md", "See `widget.cpp#open`.\n")
+    assert docs_citing([str(sub / "widget.cpp")], [cites]) == [cites]
+
+
+def test_docs_citing_with_no_changed_files_selects_nothing(tmp_path):
+    assert docs_citing([], [_doc(tmp_path, "a.md", "`src/w.cpp#x`\n")]) == []
+
+
+def test_strict_check_exits_nonzero_on_a_finding_and_plain_check_does_not(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    bad = _doc(tmp_path, "bad.md", "See `src/zz_missing_fixture.cpp#nothing`.\n")
+    assert main(["--check", bad]) == 0
+    assert main(["--check", bad, "--strict"]) == 1
+
+
+def test_strict_check_passes_a_clean_doc(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    good = _doc(tmp_path, "good.md", "See `scripts/doc_anchors.py#main`.\n")
+    assert main(["--check", good, "--strict"]) == 0
+
+
+def test_only_files_judges_only_citations_into_those_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.cpp").write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one` and `src/b.cpp#missing`.\n")
+    assert len(check([doc])) == 1
+    assert check([doc], only_files=["src/a.cpp"]) == []
+    assert len(check([doc], only_files=["src/b.cpp"])) == 1
+
+
+def test_an_edited_file_is_rescanned_not_served_from_the_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    src = tmp_path / "src" / "a.cpp"
+    src.write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one`.\n")
+    assert check([doc]) == []
+    src.write_text("int two() { return 1; }\nint pad;\n")
+    assert len(check([doc])) == 1
+
+
+def test_a_touched_submodule_path_selects_docs_citing_files_inside_it(tmp_path):
+    cites = _doc(tmp_path, "a.md", "See `lib/sub/src/x.cpp#f`.\n")
+    assert docs_citing(["lib/sub"], [cites]) == [cites]
+    assert docs_citing(["lib/subtle"], [cites]) == []
+
+
+def test_docs_citing_follows_a_path_relative_to_the_docs_parent_directory(tmp_path):
+    inner = tmp_path / "docs" / "x"
+    inner.mkdir(parents=True)
+    cites = _doc(inner, "a.md", "See `widget.cpp#open`.\n")
+    assert docs_citing([str(tmp_path / "docs" / "widget.cpp")], [cites]) == [cites]
+
+
+def test_all_doc_targets_is_every_tracked_doc_but_submodules_and_plans(tmp_path, monkeypatch):
+    import subprocess
+    from doc_anchors import all_doc_targets
+    monkeypatch.chdir(tmp_path)
+    paths = ["README.md", "assets/ams/README.md", "lib/sub/README.md",
+             "docs/devel/plans/P.md", "docs/devel/printer-research/R.md",
+             "docs/devel/GUIDE.md", "src/a.cpp"]
+    for p in paths:
+        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / p).write_text("x\n")
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(["git", "add", "-A"], check=True)
+    assert all_doc_targets() == ["README.md", "assets/ams/README.md", "docs/devel/GUIDE.md"]
+
+
+@pytest.mark.parametrize("same_mtime", [False, True])
+def test_a_same_size_rewrite_is_rescanned(tmp_path, monkeypatch, same_mtime):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    src = tmp_path / "src" / "a.cpp"
+    src.write_text("int one() { return 1; }\n")
+    doc = _doc(tmp_path, "d.md", "`src/a.cpp#one`.\n")
+    before = os.stat(src).st_mtime_ns
+    assert check([doc]) == []
+    # New content, new mtime, same size: only the mtime can tell. With the
+    # mtime restored and the size changed, only the size can.
+    if same_mtime:
+        src.write_text("int two() { return 1; }\nint pad;\n")
+        os.utime(src, ns=(before, before))
+    else:
+        src.write_text("int two() { return 1; }\n")
+        os.utime(src, ns=(before + 10_000_000, before + 10_000_000))
+    assert len(check([doc])) == 1

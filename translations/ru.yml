@@ -530,6 +530,7 @@ translations:
   Archive Spool?: Архивировать катушку?
   Arctic White: 'Арктический белый'
   Are you sure you want to cancel this print? All progress will be lost.: Вы уверены, что хотите отменить печать? Весь прогресс будет потерян.
+  Are you sure? This will power off or restart the printer.: Вы уверены? Это выключит или перезагрузит принтер.
   Are you sure? This will power off or restart this device.: Вы уверены? Это выключит или перезагрузит данное устройство.
   Arrows + Home: 'Стрелки + Домой'
   Arrows: 'Стрелки'
@@ -3604,7 +3605,6 @@ translations:
   Not added: Не добавлено
   Not available here. Update from a terminal.: Здесь недоступно. Обновите через терминал.
   Not available now: Сейчас недоступно
-  Not available on Android: Недоступно на Android
   Not calibrated: Не откалиброван
   Not checked yet: 'Ещё не проверено'
   Not compared yet: Ещё не сравнивались
@@ -7101,6 +7101,8 @@ translations:
   '{} is tighter': "{} туже"
   '{} is too cold to extrude': '{}: слишком холодно для экструзии'
   '{} is too large to search for [{}]': "{} слишком велик для поиска [{}]"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} работает слишком медленно на этом принтере, поэтому экран остаётся чёрным. Нажмите «Проверить заставку» в настройках дисплея, чтобы попробовать снова.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} работает слишком медленно на этом принтере, поэтому вместо него показывается {}. Нажмите «Проверить заставку» в настройках дисплея, чтобы попробовать снова.'
   "{} isn't loaded. The print will pause when it needs it.": '{}: филамент не загружен. Печать приостановится, когда он понадобится.'
   '{} kept changing while saving': "{} продолжал меняться во время сохранения"
   '{} kept crashing the panel; pick a printer to connect': '{} постоянно вызывал сбой экрана; выберите принтер для подключения'

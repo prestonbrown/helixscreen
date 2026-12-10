@@ -93,6 +93,8 @@ std::string rollback_dir();
 /// one kept for restore)? The scheduler installs nothing automatically until it is
 /// settled.
 bool rollback_guard_armed();
+/// The same question about the guard directory @p dir (empty: no guard).
+bool rollback_guard_armed(const std::string& dir);
 
 /// Did install.sh record (kRollbackSwappedFile) that its swap made the new tree live?
 bool install_swapped_tree(const std::string& dir);
@@ -111,6 +113,8 @@ AfterInstall decide_after_install(bool installed, bool keep_previous, bool swapp
 /// first: the trial it would otherwise end in is for the version it replaces,
 /// and the guard must not restore that over what the user installed.
 void disarm_rollback_guard();
+/// The same for the guard directory @p dir (empty: nothing to disarm).
+void disarm_rollback_guard(const std::string& dir);
 
 /// Does this install keep the previous version for the guard? Only an
 /// automatic install does, and only where rollback is supported and a guard

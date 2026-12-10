@@ -5,14 +5,18 @@
 // into KeyNavigator, and the tests read where LVGL's focus lands.
 
 #include "ui_key_nav.h"
+#include "ui_keyboard_manager.h"
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "scope_exit.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -20,6 +24,12 @@
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
+
+#if LV_USE_SDL
+#include "lvgl/src/drivers/sdl/lv_sdl_private.h"
+
+#include <SDL.h>
+#endif
 
 using helix::ui::KeyNavigator;
 
@@ -599,3 +609,314 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring takes the theme's text color in 
     CHECK_FALSE(lv_obj_has_state(touched, LV_STATE_FOCUS_KEY));
     CHECK(lv_obj_get_style_outline_width(touched, LV_PART_MAIN) < ring_width);
 }
+
+// The setup wizard is built beside the app layout, not pushed as an overlay; arrows must
+// land on its controls, never on the home screen it covers.
+namespace {
+
+/// An app layout of the screen's size with one control, set as the navigator's layout
+/// for the case and put back after it.
+class CoverFx : public LVGLUITestFixture {
+  public:
+    CoverFx() : saved_(NavigationManagerTestAccess::app_layout_widget(nav())) {
+        layout = lv_obj_create(test_screen());
+        lv_obj_set_size(layout, 800, 480);
+        home_button = make_button(layout, 20, 20);
+        nav().set_app_layout(layout);
+        lv_obj_update_layout(test_screen());
+        lv_group_remove_all_objs(keys.group());
+    }
+    ~CoverFx() override {
+        KeyNavigator::instance().set_root_back_handler(nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        NavigationManagerTestAccess::set_panel_stack(nav(), {});
+        nav().set_app_layout(saved_);
+    }
+    static NavigationManager& nav() {
+        return NavigationManager::instance();
+    }
+    /// A sibling of the layout stacked above it.
+    lv_obj_t* sibling(int32_t w, int32_t h) {
+        lv_obj_t* obj = lv_obj_create(test_screen());
+        lv_obj_set_size(obj, w, h);
+        return obj;
+    }
+
+    Keypad keys;
+    lv_obj_t* layout = nullptr;
+    lv_obj_t* home_button = nullptr;
+
+  private:
+    lv_obj_t* saved_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CoverFx, "a full-screen flow laid over the app layout takes the keys",
+                 "[key_nav]") {
+    lv_obj_t* hidden = sibling(800, 480);
+    make_button(hidden, 600, 400);
+    lv_obj_set_hidden(hidden, true);
+    lv_obj_t* toast = sibling(200, 60);
+    make_button(toast, 0, 0, 40, 40);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT); // neither a hidden flow nor a toast is the scope
+    CHECK(keys.focused() == home_button);
+
+    lv_obj_t* wizard = sibling(800, 480);
+    lv_obj_t* wizard_button = make_button(wizard, 600, 400);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == wizard_button);
+}
+
+TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never the app",
+                 "[key_nav]") {
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+    lv_obj_t* wizard = sibling(800, 480);
+    lv_obj_t* busy_button = make_button(wizard, 600, 400);
+    lv_obj_add_state(busy_button, LV_STATE_DISABLED); // a step busy connecting
+    uint32_t wizard_key = 0;
+    lv_obj_add_event_cb(
+        wizard,
+        [](lv_event_t* e) {
+            *static_cast<uint32_t*>(lv_event_get_user_data(e)) = lv_event_get_key(e);
+        },
+        LV_EVENT_KEY, &wizard_key);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT); // nothing to press in the flow, and nothing under it either
+    CHECK(keys.focused() != home_button);
+    keys.press(LV_KEY_ESC);
+    CHECK(wizard_key == LV_KEY_ESC);
+    CHECK(root_backs == 0);
+
+    lv_obj_set_hidden(wizard, true);
+    keys.press(LV_KEY_ESC); // with the flow gone, Back at home is the app's again
+    CHECK(root_backs == 1);
+}
+
+TEST_CASE_METHOD(KeyNavFx, "Back on a dropdown closes its open list, and otherwise goes back",
+                 "[key_nav]") {
+    lv_obj_t* dropdown = lv_dropdown_create(root);
+    lv_obj_set_pos(dropdown, 600, 420);
+    lv_dropdown_set_options(dropdown, "one\ntwo");
+    lv_group_add_obj(keys.group(), dropdown);
+    lv_group_focus_obj(dropdown);
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+    helix::ScopeExit cleanup([] { KeyNavigator::instance().set_root_back_handler(nullptr); });
+    lv_obj_update_layout(test_screen());
+
+    lv_dropdown_open(dropdown);
+    keys.press(LV_KEY_ESC);
+    CHECK_FALSE(lv_dropdown_is_open(dropdown));
+    CHECK(root_backs == 0);
+
+    keys.press(LV_KEY_ESC); // closed: Back leaves, not swallowed by the focused dropdown
+    CHECK(root_backs == 1);
+}
+
+TEST_CASE_METHOD(CoverFx, "a full-screen flow over an open overlay takes the keys", "[key_nav]") {
+    lv_obj_t* overlay = sibling(600, 480);
+    make_button(overlay, 20, 20);
+    NavigationManagerTestAccess::set_panel_stack(nav(), {layout, overlay});
+    REQUIRE(helix::nav::top_overlay() == overlay);
+
+    lv_obj_t* wizard = sibling(800, 480);
+    lv_obj_t* wizard_button = make_button(wizard, 600, 400);
+    lv_obj_update_layout(test_screen());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == wizard_button);
+}
+
+TEST_CASE_METHOD(CoverFx, "a full-screen layer on the top layer takes the keys and Back",
+                 "[key_nav]") {
+    auto top_child = [](int32_t w, int32_t h) {
+        lv_obj_t* obj = lv_obj_create(lv_layer_top());
+        lv_obj_set_size(obj, w, h);
+        return obj;
+    };
+    lv_obj_t* confetti = top_child(800, 480); // full-screen, nothing to press
+    lv_obj_t* tour = top_child(800, 480);
+    helix::ScopeExit cleanup([&] {
+        lv_obj_delete(tour);
+        lv_obj_delete(confetti);
+    });
+    lv_obj_t* tour_button = make_button(tour, 600, 400);
+    lv_obj_set_hidden(tour, true);
+    lv_obj_update_layout(lv_layer_top());
+
+    keys.press(LV_KEY_RIGHT); // a top layer with no control leaves the keys with the app
+    CHECK(keys.focused() == home_button);
+
+    lv_obj_set_hidden(tour, false);
+    uint32_t tour_key = 0;
+    lv_obj_add_event_cb(
+        tour,
+        [](lv_event_t* e) {
+            *static_cast<uint32_t*>(lv_event_get_user_data(e)) = lv_event_get_key(e);
+        },
+        LV_EVENT_KEY, &tour_key);
+    lv_obj_update_layout(lv_layer_top());
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == tour_button);
+    keys.press(LV_KEY_ESC);
+    CHECK(tour_key == LV_KEY_ESC);
+}
+
+namespace {
+
+/// A full-screen layer with one button on LVGL's top layer, deleted with the case.
+struct TopLayer {
+    lv_obj_t* root = lv_obj_create(lv_layer_top());
+    lv_obj_t* button = nullptr;
+    uint32_t last_key = 0;
+    TopLayer() {
+        lv_obj_set_size(root, 800, 480);
+        button = make_button(root, 600, 400);
+        lv_obj_add_event_cb(
+            root,
+            [](lv_event_t* e) {
+                static_cast<TopLayer*>(lv_event_get_user_data(e))->last_key = lv_event_get_key(e);
+            },
+            LV_EVENT_KEY, this);
+        lv_obj_update_layout(lv_layer_top());
+    }
+    ~TopLayer() {
+        lv_obj_delete(root);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(CoverFx, "a top-layer screen outranks a dialog under it, Back included",
+                 "[key_nav]") {
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    TopLayer lock;
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == lock.button);
+    keys.press(LV_KEY_ESC);
+    CHECK(lock.last_key == LV_KEY_ESC);
+    CHECK(ModalStack::instance().top_dialog() == dialog); // Back never reached it
+
+    Modal::hide(dialog);
+    process_lvgl(400);
+}
+
+TEST_CASE_METHOD(CoverFx, "a dialog raised onto the top layer outranks the screen below it",
+                 "[key_nav]") {
+    TopLayer tour;
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+    REQUIRE(backdrop != nullptr);
+    lv_obj_set_parent(backdrop, lv_layer_top()); // as the crash report does
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(in_dialog_tree(keys.focused(), dialog));
+
+    Modal::hide(dialog);
+    process_lvgl(400);
+}
+
+TEST_CASE_METHOD(CoverFx, "a keyboard left open under the lock screen gets no keys", "[key_nav]") {
+    auto& kb = KeyboardManager::instance();
+    kb.init(test_screen());
+    lv_obj_t* field = lv_textarea_create(layout);
+    lv_obj_set_size(field, 120, 32);
+    kb.register_textarea(field);
+    kb.show(field);
+    helix::ScopeExit reset_keyboard([] {
+        KeyboardManager::instance().reset();
+        helix::ui::UpdateQueue::instance().drain();
+    });
+    REQUIRE(kb.is_visible());
+    TopLayer lock;
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == lock.button);
+    keys.press(LV_KEY_ESC);
+    CHECK(lock.last_key == LV_KEY_ESC);
+    CHECK(kb.is_visible()); // Back went to the lock screen, not the keyboard under it
+}
+
+TEST_CASE_METHOD(CoverFx, "a closing dialog's backdrop never takes the keys", "[key_nav]") {
+    lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    REQUIRE(dialog != nullptr);
+    process_lvgl(50);
+    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+    REQUIRE(backdrop != nullptr);
+    Modal::hide(dialog);
+    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    REQUIRE(ModalStack::instance().backdrop_for_backdrop(backdrop)); // still fading out
+
+    keys.press(LV_KEY_RIGHT);
+    CHECK(keys.focused() == home_button);
+    process_lvgl(400);
+}
+
+#if LV_USE_SDL
+// A key from SDL's event loop (a TV remote on Android, arrows on a desktop) reaches the
+// navigator through LVGL's SDL keyboard, which the navigator wraps.
+TEST_CASE_METHOD(KeyNavFx, "an SDL arrow key moves focus through the wrapped SDL keyboard",
+                 "[key_nav]") {
+    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
+    REQUIRE(sdl_keys != nullptr);
+    lv_indev_set_group(sdl_keys, keys.group());
+    KeyNavigator::instance().attach(sdl_keys);
+
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.windowID = UINT32_MAX;
+    ev.key.keysym.sym = SDLK_RIGHT;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == navbar[0]);
+
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(keys.focused() == grid[0][0]);
+
+    lv_indev_delete(sdl_keys);
+}
+
+// Android's Back (a TV remote's, a phone's button or gesture) is an SDL key event, so even
+// a press and release inside one frame reaches the navigator as Escape.
+TEST_CASE_METHOD(KeyNavFx, "Android Back through the SDL keyboard is the navigator's Back",
+                 "[key_nav]") {
+    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
+    REQUIRE(sdl_keys != nullptr);
+    lv_indev_set_group(sdl_keys, keys.group());
+    KeyNavigator::instance().attach(sdl_keys);
+    int root_backs = 0;
+    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
+
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.windowID = UINT32_MAX;
+    ev.key.keysym.sym = SDLK_AC_BACK;
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(root_backs == 1);
+
+    // Android repeats a held key; a held Back still acts once.
+    ev.key.repeat = 1;
+    lv_sdl_keyboard_handler(&ev);
+    lv_sdl_keyboard_handler(&ev);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(root_backs == 1);
+
+    KeyNavigator::instance().set_root_back_handler(nullptr);
+    lv_indev_delete(sdl_keys);
+}
+#endif

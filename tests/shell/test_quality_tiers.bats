@@ -73,7 +73,7 @@ with_driver() {
   run with_driver true 'n=0; for g in $QC_WHOLE_TREE; do qc_wanted "$g" && echo "RAN $g" || n=$((n + 1)); done; echo "not run: $n of $(echo $QC_WHOLE_TREE | wc -w)"; echo "left:$QC_LEFT_WHOLE"'
   [ "$status" -eq 0 ] || fail "$output"
   lacks "RAN " "$output"
-  contains "not run: 41 of 41" "$output"
+  contains "not run: 40 of 40" "$output"
   contains " qc_orphan_callbacks" "$output"
   contains " qc_feature_gates" "$output"
   contains " qc_test_lint" "$output"

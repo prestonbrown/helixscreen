@@ -2006,6 +2006,17 @@ lv_obj_t* app_layout() {
     return NavigationManager::is_destroyed() ? nullptr : NavigationManager::instance().app_layout();
 }
 
+bool is_backdrop(lv_obj_t* obj) {
+    if (obj == nullptr) {
+        return false;
+    }
+    if (!NavigationManager::is_destroyed() &&
+        NavigationManager::instance().is_overlay_backdrop(obj)) {
+        return true;
+    }
+    return ModalStack::instance().backdrop_for_backdrop(obj);
+}
+
 bool is_on_top(lv_obj_t* panel) {
     return NavigationManager::instance().is_panel_on_top(panel);
 }

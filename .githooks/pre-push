@@ -49,8 +49,8 @@
 # No ESP32 firmware compile runs here or in make land-gate: CI's esp32-build
 # job is the ESP32 check.
 #
-# Doc anchors are not checked here: `make check-doc-anchors` is advisory, takes
-# over a minute, and blocks nothing, so a push would wait on a report it ignores.
+# Doc anchors are not checked here: the commit hook already checks the docs a
+# change touches or cites, and CI sweeps the whole tree.
 #
 # A push that only updates work branches runs no quality sweep. Each commit's hook
 # judged its staged files, and make land-gate and CI run every gate before anything

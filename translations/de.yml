@@ -530,6 +530,7 @@ translations:
   Archive Spool?: Spule archivieren?
   Arctic White: 'Arktisweiß'
   Are you sure you want to cancel this print? All progress will be lost.: Sind Sie sicher, dass Sie diesen Druck abbrechen möchten? Der gesamte Fortschritt geht verloren.
+  Are you sure? This will power off or restart the printer.: Sind Sie sicher? Dies schaltet den Drucker aus oder startet ihn neu.
   Are you sure? This will power off or restart this device.: Sind Sie sicher? Dies schaltet dieses Gerät aus oder startet es neu.
   Arrows + Home: 'Pfeile + Home'
   Arrows: 'Pfeile'
@@ -3604,7 +3605,6 @@ translations:
   Not added: Nicht hinzugefügt
   Not available here. Update from a terminal.: Hier nicht verfügbar. Update über ein Terminal.
   Not available now: Derzeit nicht verfügbar
-  Not available on Android: Auf Android nicht verfügbar
   Not calibrated: Nicht kalibriert
   Not checked yet: 'Noch nicht geprüft'
   Not compared yet: Noch nicht verglichen
@@ -7101,6 +7101,8 @@ translations:
   '{} is tighter': "{} ist straffer"
   '{} is too cold to extrude': '{} ist zu kalt zum Extrudieren'
   '{} is too large to search for [{}]': "{} ist zu groß, um darin nach [{}] zu suchen"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} ist zu langsam für diesen Drucker, deshalb bleibt der Bildschirm schwarz. Zum erneuten Versuch in den Anzeige-Einstellungen auf „Bildschirmschoner testen“ tippen.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} ist zu langsam für diesen Drucker, deshalb wird stattdessen {} angezeigt. Zum erneuten Versuch in den Anzeige-Einstellungen auf „Bildschirmschoner testen“ tippen.'
   "{} isn't loaded. The print will pause when it needs it.": '{} ist nicht geladen. Der Druck pausiert, wenn er ihn braucht.'
   '{} kept changing while saving': "{} hat sich beim Speichern immer wieder geändert"
   '{} kept crashing the panel; pick a printer to connect': '{} hat den Bildschirm wiederholt abstürzen lassen; Drucker zum Verbinden auswählen'

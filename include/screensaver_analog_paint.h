@@ -72,6 +72,14 @@ inline float ellipse_distance(float x, float y, float rx, float ry) {
 /// shadow around it.
 DirtyRect apaint_box(float x1, float y1, float x2, float y2, float pad);
 
+/// The runs of APainter::field_in_runs() that visit every pixel of a row.
+struct AWholeRow {
+    template <typename Visit>
+    void operator()(int32_t, int32_t x1, int32_t x2, Visit&& visit) const {
+        visit(x1, x2);
+    }
+};
+
 /**
  * @brief Draws shapes into a frame, clipped to one box
  *
@@ -127,9 +135,23 @@ class APainter {
     template <typename Dist>
     void field(float x1, float y1, float x2, float y2, Rgb color, Dist&& dist,
                const AEdge& e = {}) {
+        field_in_runs(x1, y1, x2, y2, color, dist, AWholeRow{}, e);
+    }
+
+    /**
+     * @brief field() visiting only the runs of each row that `runs` names
+     *
+     * `runs(y, x1, x2, visit)` calls `visit(a, b)` for each run of columns a to b inside
+     * [x1, x2] of row `y` that may be covered: a caller that knows where its shape cannot reach
+     * (a cached field's rows, the hollow of a ring) skips those pixels without asking `dist`.
+     */
+    template <typename Dist, typename Runs>
+    void field_in_runs(float x1, float y1, float x2, float y2, Rgb color, Dist&& dist, Runs&& runs,
+                       const AEdge& e = {}) {
         const float pad = e.grow + e.soft;
-        shade(x1 - pad, y1 - pad, x2 + pad, y2 + pad, color, e.alpha,
-              [&](float px, float py) { return edge_cover(dist(px, py), e); });
+        shade(
+            x1 - pad, y1 - pad, x2 + pad, y2 + pad, color, e.alpha,
+            [&](float px, float py) { return edge_cover(dist(px, py), e); }, runs);
     }
 
     const DirtyRect& clip() const {
@@ -139,8 +161,9 @@ class APainter {
   private:
     /// Visits every clipped pixel of the box (x1, y1)-(x2, y2), blending `color` by the
     /// coverage `cov(px, py)` returns for the pixel centre.
-    template <typename Cov>
-    void shade(float x1, float y1, float x2, float y2, Rgb color, float alpha, Cov&& cov) {
+    template <typename Cov, typename Runs = AWholeRow>
+    void shade(float x1, float y1, float x2, float y2, Rgb color, float alpha, Cov&& cov,
+               Runs&& runs = AWholeRow{}) {
         if (clip_.empty() || alpha <= 0.0f) {
             return;
         }
@@ -152,18 +175,20 @@ class APainter {
         }
         for (int32_t y = box.y1; y <= box.y2; y++) {
             const float py = static_cast<float>(y) + 0.5f;
-            for (int32_t x = box.x1; x <= box.x2; x++) {
-                const float c = cov(static_cast<float>(x) + 0.5f, py);
-                if (c <= 0.0f) {
-                    continue;
+            runs(y, box.x1, box.x2, [&](int32_t from, int32_t to) {
+                for (int32_t x = std::max(from, box.x1); x <= std::min(to, box.x2); x++) {
+                    const float c = cov(static_cast<float>(x) + 0.5f, py);
+                    if (c <= 0.0f) {
+                        continue;
+                    }
+                    const float a = c * alpha;
+                    if (a >= 0.999f) {
+                        writer_.put_dithered(x, y, color);
+                    } else {
+                        writer_.blend_over(x, y, color, a);
+                    }
                 }
-                const float a = c * alpha;
-                if (a >= 0.999f) {
-                    writer_.put_dithered(x, y, color);
-                } else {
-                    writer_.blend_over(x, y, color, a);
-                }
-            }
+            });
         }
     }
 

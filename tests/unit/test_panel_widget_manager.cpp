@@ -1382,7 +1382,8 @@ TEST_CASE_METHOD(XMLTestFixture,
                  "A widget whose hidden_when_native object is native is not drawn, and its saved "
                  "placement stays",
                  "[panel_widget][manager][plugin]") {
-    helix::init_widget_registrations();
+    // The real clock widget is drawn here; its subjects must be live.
+    helix::test::init_panel_widget_subjects();
     lv_xml_register_component_from_data(
         "panel_widget_retire-plug__tile",
         "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
@@ -1457,7 +1458,8 @@ TEST_CASE_METHOD(XMLTestFixture,
 TEST_CASE_METHOD(XMLTestFixture,
                  "A widget returning from native retirement yields cells another widget took",
                  "[panel_widget][manager][plugin]") {
-    helix::init_widget_registrations();
+    // The real clock widget is drawn here; its subjects must be live.
+    helix::test::init_panel_widget_subjects();
     lv_xml_register_component_from_data(
         "panel_widget_retire-plug__tile",
         "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");

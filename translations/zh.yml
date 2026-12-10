@@ -530,6 +530,7 @@ translations:
   Archive Spool?: 归档料盘？
   Arctic White: '极地白'
   Are you sure you want to cancel this print? All progress will be lost.: 确定要取消此打印吗？所有进度将丢失。
+  Are you sure? This will power off or restart the printer.: 确定吗？这将关闭或重启打印机。
   Are you sure? This will power off or restart this device.: 确定吗？这将关闭或重启此设备。
   Arrows + Home: '方向键 + 归位'
   Arrows: '方向键'
@@ -3604,7 +3605,6 @@ translations:
   Not added: 未添加
   Not available here. Update from a terminal.: 此处不可用。请通过终端更新。
   Not available now: 当前不可用
-  Not available on Android: Android 上不可用
   Not calibrated: 未校准
   Not checked yet: '尚未检查'
   Not compared yet: 尚未比较
@@ -7101,6 +7101,8 @@ translations:
   '{} is tighter': "{} 更紧"
   '{} is too cold to extrude': '{} 温度过低，无法挤出'
   '{} is too large to search for [{}]': "{} 太大，无法在其中查找 [{}]"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{}在这台打印机上太慢，因此屏幕改为黑屏。在显示设置中点按测试屏保可重试。'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{}在这台打印机上太慢，因此改为显示{}。在显示设置中点按测试屏保可重试。'
   "{} isn't loaded. The print will pause when it needs it.": '{}未装载。打印需要时将暂停。'
   '{} kept changing while saving': "{} 在保存过程中一直在变化"
   '{} kept crashing the panel; pick a printer to connect': '{} 反复导致屏幕崩溃，请选择要连接的打印机'

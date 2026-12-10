@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <random>
+#include <utility>
 #include <vector>
 
 /**
@@ -40,8 +41,9 @@
  *
  * No LVGL. The behavior advances in fixed kEyesStepMs steps and reads the random sequence only
  * inside one, so it is the same at every frame period and level; the level changes only what is
- * drawn. A frame repaints only what changed: the iris while the gaze moves, an eye while its
- * lids or brows move, a turning pupil, and the pair when it moves or swaps.
+ * drawn. A frame repaints only what changed: the iris while the gaze moves or a pupil turns,
+ * the rows a lid sweeps, a brow or a tear that moved, and both eyes at a swap; a drifting pair
+ * moves its drawn pixels instead of painting them again.
  */
 
 namespace helix::ui {
@@ -81,8 +83,8 @@ inline constexpr int kEyesDoubleBlinkOneIn = 5;
 inline constexpr uint32_t kEyesDoubleBlinkGapMs = 110;
 
 /// The style swaps on the first blink this long after the last swap.
-inline constexpr uint32_t kEyesSwapMinMs = 5000;
-inline constexpr uint32_t kEyesSwapMaxMs = 9000;
+inline constexpr uint32_t kEyesSwapMinMs = 20000;
+inline constexpr uint32_t kEyesSwapMaxMs = 40000;
 
 /// Share of the frame's width and height the widest and tallest drawn pair may take.
 inline constexpr float kEyesWidthShare = 0.66f;
@@ -317,6 +319,10 @@ size_t eyes_next_style(std::minstd_rand& rng, size_t current, EyesMood mood);
 /// pupil keeps within pupil_r of its center.
 float eyes_pupil_distance(const EyesStyle& style, float r, float x, float y, uint64_t t_ms);
 
+namespace eyes_detail {
+struct LidGeom;
+} // namespace eyes_detail
+
 class EyesSim {
   public:
     static constexpr const auto& kLevels = kEyesLevels;
@@ -471,6 +477,22 @@ class EyesSim {
     void build_field();
     void paint(FrameTarget& frame, const DirtyRect& clip, const Drawn& d) const;
     void paint_eye(APainter& p, const Drawn& d, size_t eye) const;
+    /// Adds to `dirty` what eye `eye` repaints when only its look changed from `was` to `now`
+    /// (same style and place): the rows its lids sweep, its lashes and brows where they
+    /// moved, its tear, and its iris where the gaze moved.
+    void add_look_dirty(const Drawn& was, const Drawn& now, size_t eye,
+                        std::vector<DirtyRect>& dirty) const;
+    /// Moves the pair's pixels from where `drawn_` has it to where `now` does, when the style
+    /// is the same, the step is short and, on 16 bpp, keeps the dither's phase, filling what
+    /// it leaves with the background. Sets
+    /// `shifted` to the pixels that changed; false, with nothing moved, otherwise.
+    bool shift_pair(FrameTarget& frame, const Drawn& now, DirtyRect& shifted) const;
+    /// `d` moved `dx`, `dy` px: what shift_pair() leaves on the frame.
+    static Drawn moved_by(const Drawn& d, int32_t dx, int32_t dy);
+    /// Joins every pair of boxes in `dirty` that share a pixel, so none is painted twice.
+    static void join_overlapping(std::vector<DirtyRect>& dirty);
+    /// Root and tip of lash `i` (0 outer to 2) of an eye centered at `c` under lids `lid`.
+    std::pair<APt, APt> lash_at(const eyes_detail::LidGeom& lid, APt c, int i) const;
     float field_at(APt c, float px, float py) const;
 
     size_t level_ = 0;
@@ -510,6 +532,9 @@ class EyesSim {
     std::array<float, 3> lash_top_{};
 
     static constexpr uint32_t kExpressionEaseDefaultMs = 250;
+    /// Longest step, px on either axis, the drifting pair moves its pixels for; a longer one
+    /// is painted again.
+    static constexpr int32_t kMaxShiftPx = 4;
 
     EyesMood mood_ = EyesMood::CALM;
 
@@ -564,6 +589,30 @@ class EyesSim {
     std::vector<int8_t> field_;
     int32_t fw_ = 0;
     int32_t fh_ = 0;
+
+    /// The columns of one field row, as field indices, the outline can cover (out_lo to
+    /// out_hi, beyond which the field is at least half the outline plus half a px) and the
+    /// hollow inside it (in_lo to in_hi, empty when in_lo > in_hi) that it cannot.
+    struct FieldRow {
+        int32_t out_lo = 0;
+        int32_t out_hi = -1;
+        int32_t in_lo = 0;
+        int32_t in_hi = -1;
+    };
+    /// One FieldRow per row of field_, sized at init for the tallest style.
+    std::vector<FieldRow> field_rows_;
+
+    /// One column of an eye's lid lines, px below the center, with the slope normalizer
+    /// sqrt(1 + slope^2) that turns a height difference into a distance from the line.
+    struct LidColumn {
+        float upper = 0.0f;
+        float upper_norm = 1.0f;
+        float lower = 0.0f;
+        float lower_norm = 1.0f;
+    };
+    /// paint_eye()'s lid lines across the shape, 2 fw_ columns, sized at init for the widest
+    /// style.
+    mutable std::vector<LidColumn> lid_cols_;
 
     Drawn drawn_{};
 };

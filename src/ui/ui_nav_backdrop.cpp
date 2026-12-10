@@ -35,6 +35,21 @@ void OverlayBackdrop::adopt(lv_obj_t* screen, lv_event_cb_t click_cb) {
     lv_obj_add_event_cb(primary_, click_cb, LV_EVENT_CLICKED, nullptr);
 }
 
+bool OverlayBackdrop::holds(const lv_obj_t* obj) const {
+    if (obj == nullptr) {
+        return false;
+    }
+    if (primary_.get() == obj) {
+        return true;
+    }
+    for (const auto& [overlay, backdrop] : nested_) {
+        if (backdrop.get() == obj) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void OverlayBackdrop::release_primary() {
     if (primary_) {
         safe_delete_deferred(primary_);

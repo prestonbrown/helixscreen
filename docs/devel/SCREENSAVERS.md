@@ -271,13 +271,24 @@ rewritten, so a config moved to a faster board runs the saver it names.
 
 The settings dropdown (`row_screensaver` in `ui_xml/display_screensaver_row.xml`) binds
 `settings_screensaver_options` and `settings_screensaver_index`, which
-`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, the savers
-`ScreensaverManager::settings_dropdown()` keeps, then Random, translated, so the index is not the
-type, and `apply_screensaver_pick()` maps a picked index back to its type. A too-heavy stored
-choice is hidden and the dropdown selects the saver that runs in its place. On a board where every
-saver is too heavy, the stored one stays listed and selected, marked "(too slow)" in the list, so
-choosing Off is a real change; the closed field shows its plain label, the one part set in C++. A
-pick and a language change publish the list again; Web Setup offers the same row.
+`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, every saver
+this build has, then Random, translated, so the index is not the type, and
+`apply_screensaver_pick()` maps a picked index back to its type. `ScreensaverManager::settings_dropdown()`
+(`screensaver_dropdown` in the registry) classifies each saver once (`SaverFit`: runs, too slow,
+not built), and the dropdown always selects the stored choice. A saver marked too heavy stays
+listed as "(too slow)"; when it is the stored one, the closed field shows its plain label, the
+one part set in C++, while its fallback runs. A pick and a language change publish the list
+again; Web Setup offers the same row.
+
+A marked saver gets a second chance on request. Choosing it from the dropdown, or pressing Test
+while it is the stored choice, calls `ScreensaverManager::retry_too_heavy()`, which clears the
+mark and keeps its bottom level, so the gate measures it again from there. A re-pick of the row
+already selected sends no event, which is why Test is the retry for the stored saver; with Random
+stored, Test clears every saver's mark, since Random draws from all of them. When the gate marks
+a saver while idle, `DisplaySleepController::wake()` calls
+`ScreensaverManager::announce_too_heavy()`, which raises one warning naming the saver and what
+shows in its place now. A fallback marked before the wake leaves the notice naming the first
+saver; a retry before the wake cancels it.
 
 Random (`ScreensaverType::RANDOM`, stored as `"random"`) is a choice, not a saver: it has no
 `kScreensavers` row, and its value sits outside the row range so savers added later never
@@ -433,7 +444,9 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 - **One field per style.** Every shape is a signed distance (`eye_shape_distance`), symmetric left
   to right, so one per-pixel field, in eighths of a px, serves both eyes; it is built at each swap
   into a buffer `init()` sized for the largest style. Sclera, iris and pupil clipping, the lids and
-  the outline all read it through `APainter::field()`.
+  the outline all read it through `APainter::field_in_runs()`, which visits only the runs of each
+  row the shape or its outline can cover; a pass clipped to the shape works out its own distance
+  only where the field says the pixel is inside.
 - **Gaze.** A queue of moves: a saccade (30 to 110 ms, eased out) to a point and a hold with a
   microsaccade or two; a rest near the middle; a slow side-eye with a squint; a double-take with
   surprise; a sweep around a circle; and, rarely, a cross-eyed beat. Both eyes look the same way.
@@ -447,7 +460,7 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   one in five a double blink. Both lids close in 150 ms on a crease 40% of the way from the middle to the bottom.
 - **Expressions.** Every 3 to 8 s the lids and brows ease into a squint, surprise, anger, worry,
   sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
-- **Swaps.** The first blink group 5 to 9 s after the last swap (`kEyesSwapMinMs`,
+- **Swaps.** The first blink group 20 to 40 s after the last swap (`kEyesSwapMinMs`,
   `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
   for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
   paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
@@ -462,10 +475,15 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
   the scene back under text that changes in place. The still rung redraws only the clock and
   blinks.
 - **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
-  changes only what is drawn. A frame repaints the iris while the gaze moves, an eye while its
-  lids or brows move, the iris while a spiral turns, and the pair when it moves; a hold repaints
-  nothing but a teary eye's wobbling lid. The field is the only allocation, one byte a pixel over the largest style's eye, the
-  same at every rung: 65 KB at 800x480, 165 KB at 1280x720.
+  changes only what is drawn. A frame repaints the iris while the gaze moves or a spiral turns,
+  the rows a lid sweeps between its old line and its new one, a brow or a tear where it moved, and
+  nothing of a glyph's lids; a hold repaints nothing but a teary eye's wobbling lid. A drifting
+  pair moves its drawn pixels by the step and fills what it left with the background (on a
+  16 bpp frame only for steps of whole 4 px dither tiles, so in practice it repaints there); a
+  swap repaints both eyes. The lid lines are worked out once per column of the eye, not at every
+  pixel. The allocations, sized at `init()` for the largest style and the same at every rung, are
+  the field (one byte a pixel), its row runs and the lid columns: 74 KB at 800x480, 177 KB at
+  1280x720.
 
 ## Flip clock
 

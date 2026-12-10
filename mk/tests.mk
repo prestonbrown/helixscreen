@@ -90,6 +90,22 @@ ENV_LEAK_GATE ?= 1
 # this share of the box carry [serial] and run alone afterwards.
 SLOW_SHARDS ?= 16
 
+# A sweep in declaration order splits its cases by measured time
+# (scripts/shard_plan.py, one --input-file per shard) rather than by Catch2's
+# position, which packs a run of heavy files into one shard and sets the
+# sweep's wall time by it. SHARD_WEIGHTS holds the times; `make shard-weights`
+# rewrites it. SHARD_PLAN=0 splits by position. CI's unit legs run the plan
+# land-gate's full CI_SHARDS sweep runs, so that sweep puts the same cases in
+# one process as CI; a selected sweep plans only its subset.
+# Only a sweep of at most SHARD_PLAN_MAX shards (the cores this process may
+# use) is planned: with more shards than cores the shards queue for the CPU,
+# the slowest no longer sets the wall time, and the plan's listing (6 s at 96
+# shards) is pure cost, so those split by position. CI's layout (CI_SHARDS) is
+# always planned, on a host of any size, so land-gate matches CI's composition.
+SHARD_PLAN ?= 1
+SHARD_PLAN_MAX ?= $(shell n=$$(nproc 2>/dev/null || echo 4); echo $$(( n > $(CI_SHARDS) ? n : $(CI_SHARDS) )))
+SHARD_WEIGHTS ?= tests/shard_weights.tsv
+
 # Catch2 shards by position, so declaration order packs a file's slow cases into
 # one shard. A fixed-seed shuffle spreads them and stays reproducible; a failing
 # shard's diagnostics print the exact command, order flags included.
@@ -130,8 +146,22 @@ define run_tests_parallel
 	mkdir -p "$(SHARD_ARTIFACT_ROOT)"; \
 	shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/helix-shards-XXXXXX"); \
 	export shard_dir; \
+	shard_plan=""; shard_layout=$(or $(2),$(NPROCS)); \
+	if [ "$(SHARD_PLAN)" = 1 ] && [ -z "$(strip $(3))" ] && [ $(or $(2),$(NPROCS)) -le $(SHARD_PLAN_MAX) ]; then \
+		if [ ! -f scripts/shard_plan.py ] || [ ! -f "$(SHARD_WEIGHTS)" ]; then \
+			echo "$(YELLOW)⚠ shards split by position: scripts/shard_plan.py or $(SHARD_WEIGHTS) is not in this tree$(RESET)"; \
+		else \
+			python3 scripts/shard_plan.py plan --bin "$${helix_run_bin:-$(TEST_BIN)}" --weights "$(SHARD_WEIGHTS)" \
+				--shards $(or $(2),$(NPROCS)) --out "$$shard_dir/plan" -- $(1) || { \
+				echo "$(RED)$(BOLD)✗ the shard plan failed (SHARD_PLAN=0 splits by position)$(RESET)"; exit 1; }; \
+			shard_plan="$$shard_dir/plan"; shard_layout="plan:$$shard_plan"; \
+		fi; \
+	fi; \
+	export shard_plan; \
 	run_shard() { \
-		(echo "=== shard $$1/$(or $(2),$(NPROCS)) host=$$(hostname) nproc=$$(nproc 2>/dev/null || echo '?') git=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown) ts=$$(date -Iseconds) budget=$${SHARD_BUDGET:-$(SHARD_TIMEOUT)}s order=$(or $(3),decl seed=0)"; HELIX_TEST_PROGRESS_FILE="$$shard_dir/$$1.progress" $(call timeout_run,$${SHARD_BUDGET:-$(SHARD_TIMEOUT)}) "$${helix_run_bin:-$(TEST_BIN)}" $(1) $(3) --shard-count $(or $(2),$(NPROCS)) --shard-index $$1 2>&1; echo $$? > "$$shard_dir/$$1.exit") | \
+		if [ -n "$$shard_plan" ]; then set -- "$$1" -# --input-file "$$shard_plan/$$1.txt"; \
+		else set -- "$$1" $(1) $(3) --shard-count $(or $(2),$(NPROCS)) --shard-index "$$1"; fi; \
+		(echo "=== shard $$1/$(or $(2),$(NPROCS)) host=$$(hostname) nproc=$$(nproc 2>/dev/null || echo '?') git=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown) ts=$$(date -Iseconds) budget=$${SHARD_BUDGET:-$(SHARD_TIMEOUT)}s order=$(or $(3),decl seed=0) split=$${shard_plan:+measured}$${shard_plan:-position}"; HELIX_TEST_PROGRESS_FILE="$$shard_dir/$$1.progress" $(call timeout_run,$${SHARD_BUDGET:-$(SHARD_TIMEOUT)}) "$${helix_run_bin:-$(TEST_BIN)}" "$${@:2}" 2>&1; echo $$? > "$$shard_dir/$$1.exit") | \
 			tee "$$shard_dir/$$1.log" | sed "s/^/[shard $$1] /"; \
 	}; \
 	run_batch() { for s in "$$@"; do run_shard "$$s" & done; wait; }; \
@@ -199,8 +229,20 @@ define run_tests_parallel
 	fi; \
 	ran_cases=$$(cat "$$shard_dir"/*.log 2>/dev/null | grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" | \
 		grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
+	if [ -n "$$shard_plan" ]; then \
+		for i in $$(seq 0 $$(($(or $(2),$(NPROCS))-1))); do \
+			ran=$$(grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" "$$shard_dir/$$i.log" 2>/dev/null | \
+				grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
+			planned=$$(cat "$$shard_plan/$$i.count" 2>/dev/null); \
+			if [ "$$ran" != "$$planned" ]; then \
+				echo "$(RED)$(BOLD)✗ Shard $$i ran $$ran of the $${planned:-?} case(s) its plan holds (plan and logs: $$shard_dir)$(RESET)"; \
+				failed=1; \
+				case " $$suspect " in *" $$i "*) ;; *) suspect="$$suspect $$i" ;; esac; \
+			fi; \
+		done; \
+	fi; \
 	if [ -n "$$suspect" ]; then \
-		$(call diagnose_shards,$$shard_dir,$$suspect,$(1),$(or $(2),$(NPROCS)),$(3)); \
+		$(call diagnose_shards,$$shard_dir,$$suspect,$(1),$$shard_layout,$(3)); \
 	else \
 		rm -rf "$$shard_dir"; \
 	fi; \
@@ -575,7 +617,7 @@ unit-sweep: test-build
 # land-gate writes the slow row.
 GATE_UNIT_DIR = $(BUILD_DIR)/gate-unit
 GATE_UNIT_SLOW_MARK := === land-gate slow tier ===
-GATE_CI_NPROCS ?= 8
+GATE_CI_NPROCS ?= $(CI_SHARDS)
 GATE_CI_SHARD_TIMEOUT ?= 600
 GATE_CI_SELECT ?=
 GATE_SLOW_SELECT ?=
@@ -669,6 +711,36 @@ test-run:
 .PHONY: dev-timing
 dev-timing:
 	$(Q)python3 scripts/helix-dev-timing.py
+
+# shard-weights: rewrite SHARD_WEIGHTS, the measured case times the sweep's
+# shard plan balances by. Runs the fast tier SHARD_WEIGHT_RUNS times, split by
+# position into SHARD_WEIGHT_SHARDS processes, and keeps each case's median.
+# Measure on a quiet zeus: scripts/test-host-run.sh exec --build -- make shard-weights,
+# then copy the file back from the tree's mirror. Each process holds a jobpool
+# token when a pool is live, and a run with a failing shard writes nothing: a
+# case that failed early is timed short.
+SHARD_WEIGHT_RUNS ?= 3
+SHARD_WEIGHT_SHARDS ?= 8
+.PHONY: shard-weights
+shard-weights: test-build
+	@$(call run_snapshot,$(TEST_BIN)) mkdir -p "$(BUILD_DIR)"; out=$$(mktemp -d "$(BUILD_DIR)/shard-weights-XXXXXX"); files=""; \
+	jp=""; if scripts/helix-claim pool >/dev/null; then jp="$${HELIX_JOBPOOL:-jobpool} with-token --"; fi; \
+	for r in $$(seq 1 $(SHARD_WEIGHT_RUNS)); do \
+		echo "$(CYAN)shard-weights: run $$r of $(SHARD_WEIGHT_RUNS), $(SHARD_WEIGHT_SHARDS) shards, load $$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)$(RESET)"; \
+		pids=""; \
+		for i in $$(seq 0 $$(($(SHARD_WEIGHT_SHARDS) - 1))); do \
+			files="$$files $$out/$$r-$$i.xml"; \
+			$$jp "$${helix_run_bin:-$(TEST_BIN)}" "~[.] ~[slow]" --durations yes -r xml::out="$$out/$$r-$$i.xml" -r compact::out=/dev/null \
+				--shard-count $(SHARD_WEIGHT_SHARDS) --shard-index $$i & \
+			pids="$$pids $$!"; \
+		done; \
+		bad=""; for p in $$pids; do wait $$p || bad=1; done; \
+		if [ -n "$$bad" ]; then \
+			echo "$(RED)$(BOLD)✗ shard-weights: a shard of run $$r failed; $(SHARD_WEIGHTS) is unchanged (results: $$out)$(RESET)"; \
+			exit 1; \
+		fi; \
+	done; \
+	python3 scripts/shard_plan.py weights --out "$(SHARD_WEIGHTS)" $$files && find "$$out" -name '*.xml' -delete && rmdir "$$out"
 
 # Run unit tests SEQUENTIALLY (for debugging or clean output)
 # Slower but useful when you need to see exact test ordering or debug failures

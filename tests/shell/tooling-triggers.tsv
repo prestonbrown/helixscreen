@@ -116,8 +116,8 @@ tests/shell/test_json_const_subscript_gate.bats	scripts/check_subscription_null_
 tests/shell/test_json_dump_utf8_gate.bats	scripts/check_source_rules.py scripts/source_strip.py
 tests/shell/test_keep_unchanged_mtimes.bats	Makefile mk/deps.mk scripts/keep-unchanged-mtimes.sh
 tests/shell/test_l081_gate.bats	scripts/check_l081_anti_pattern.py scripts/source_strip.py scripts/staged_content.py
-tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh scripts/lib/stop_procs.sh
-tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py tests/ui/ ui_xml/ src/ include/
+tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/catch2_shard_tests.py scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh scripts/lib/stop_procs.sh scripts/shard_plan.py tests/shard_weights.tsv
+tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py tests/ui/ ui_xml/ src/ include/ scripts/catch2_shard_tests.py
 tests/shell/test_latest_green_sha.bats	scripts/latest-green-sha.sh scripts/gate_select.py
 tests/shell/test_lfs_sites_gate.bats	mk/patches.mk mk/rules.mk patches/lvgl-drm-mmap64.patch scripts/check_lfs_sites.py
 tests/shell/test_libhv_dns_resolver_patch.bats	lib/libhv mk/patches.mk mk/rules.mk patches/libhv-dns-resolver-fallback.patch
@@ -141,7 +141,7 @@ tests/shell/test_no_echo_ansi.bats	scripts/install-dev.sh scripts/lib/installer/
 tests/shell/test_no_mocks_gate.bats	Makefile scripts/check_no_mocks.py scripts/compile_command.py scripts/diff_base.py scripts/esp32_syntax_check.py scripts/merge_compile_commands.py scripts/mock_symbol_pattern.txt
 tests/shell/test_nss_lookup_gate.bats	scripts/check_source_rules.py scripts/source_strip.py include/safe_resolve.h
 tests/shell/test_old_toolchain_gate.bats	.github/workflows/nightly.yml scripts/check_old_toolchain.py scripts/merge_compile_commands.py
-tests/shell/test_order_dependence_gate.bats	scripts/check_test_order_dependence.py scripts/catch2_xml_source.py
+tests/shell/test_order_dependence_gate.bats	scripts/check_test_order_dependence.py scripts/catch2_xml_source.py scripts/catch2_shard_tests.py
 tests/shell/test_orphan_callbacks_gate.bats	scripts/check_orphan_callbacks.py scripts/check_required_names.py scripts/qc/_lib.sh scripts/qc/orphan_callbacks.sh scripts/qc_file_cache.py scripts/ratchet.py scripts/source_strip.py
 tests/shell/test_orphan_subjects_gate.bats	assets/config/default_layout.json scripts/check_orphan_subjects.py scripts/qc_file_cache.py scripts/ratchet.py
 tests/shell/test_overlay_boilerplate_gate.bats	scripts/check_overlay_boilerplate.py scripts/check_required_names.py scripts/ratchet.py scripts/source_strip.py
@@ -194,7 +194,7 @@ tests/shell/test_bats_parallel_guard.bats	tests/shell/setup_suite.bash tests/she
 tests/shell/test_screensaver_perf_names.bats	include/screensaver_registry.h scripts/screensaver-perf/
 tests/shell/test_screenshot_printer_ids.bats	include/mock_persona.h scripts/screenshot.sh
 tests/shell/test_section_return_gate.bats	scripts/check_source_rules.py scripts/code_lint.sh scripts/source_strip.py
-tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py
+tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py scripts/shard_plan.py
 tests/shell/test_shared_callback_std_function.bats	include/exception_policy.h include/helix_callback.h include/helix_shared_callback.h
 tests/shell/test_shellcheck_gate.bats	scripts/qc/shellcheck.sh config/creality-backend.init config/helixscreen.init docs/devel/BUILD_SYSTEM.md scripts/helix-launcher.sh scripts/install-dev.sh scripts/lib/installer/main.sh scripts/qc/_lib.sh src/ui/controls/ui_panel_macros.cpp ui_xml/globals.xml
 tests/shell/test_shipped_spacing_tokens_gate.bats	mk/cross.mk scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py
@@ -233,7 +233,7 @@ tests/shell/test_translation_files_gate.bats	scripts/check_translation_files.py 
 tests/shell/test_translation_identity_gate.bats	scripts/check_translation_identity.py translations/en.yml
 tests/shell/test_translations_mk.bats	Makefile mk/translations.mk
 tests/shell/test_tree_stamp.bats	docs/README.md scripts/tree_stamp.sh tests/test_helpers/stale_binary_check.h
-tests/shell/test_triage_shard.bats	scripts/triage_shard.sh
+tests/shell/test_triage_shard.bats	scripts/triage_shard.sh scripts/catch2_shard_tests.py
 tests/shell/test_tsan_resplit_shard.bats	scripts/tsan_resplit_shard.sh
 tests/shell/test_update_platform_coverage.bats	.github/workflows/release.yml mk/cross.mk scripts/lib/installer/platform.sh server/crash-worker/src/index.ts src/platform/platform_table.cpp tests/unit/test_update_checker.cpp
 tests/shell/test_update_queue_leak_gate.bats	scripts/check_update_queue_leaks.py scripts/update_queue_leak_baseline.txt
@@ -261,4 +261,4 @@ tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/perf-farm-check.sh config/perf_budgets.json config/restore-user-config.sh
 tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ scripts/helix-claim config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
-tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml scripts/ci-docs-only.sh
+tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml scripts/ci-docs-only.sh scripts/catch2_shard_tests.py

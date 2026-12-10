@@ -530,6 +530,7 @@ translations:
   Archive Spool?: スプールをアーカイブしますか？
   Arctic White: 'アークティックホワイト'
   Are you sure you want to cancel this print? All progress will be lost.: この印刷をキャンセルしますか？すべての進行状況が失われます。
+  Are you sure? This will power off or restart the printer.: よろしいですか？プリンターの電源がオフまたは再起動されます。
   Are you sure? This will power off or restart this device.: よろしいですか？このデバイスの電源がオフまたは再起動されます。
   Arrows + Home: '方向キー + ホーム'
   Arrows: '方向キー'
@@ -3604,7 +3605,6 @@ translations:
   Not added: 未追加
   Not available here. Update from a terminal.: ここでは利用できません。ターミナルから更新してください。
   Not available now: 現在は利用できません
-  Not available on Android: Androidでは利用できません
   Not calibrated: キャリブレーション未実施
   Not checked yet: '未確認'
   Not compared yet: まだ比較していません
@@ -7101,6 +7101,8 @@ translations:
   '{} is tighter': "{}の方が張っている"
   '{} is too cold to extrude': '{} の温度が低すぎて押し出せません'
   '{} is too large to search for [{}]': "{} は大きすぎて [{}] を検索できません"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{}はこのプリンターでは遅すぎるため、画面を暗くしています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{}はこのプリンターでは遅すぎるため、代わりに{}を表示しています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。'
   "{} isn't loaded. The print will pause when it needs it.": '{}はロードされていません。必要になった時点で印刷が一時停止します。'
   '{} kept changing while saving': "{} が保存中に変更され続けました"
   '{} kept crashing the panel; pick a printer to connect': '{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください'

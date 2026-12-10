@@ -212,7 +212,7 @@ Ignore the `.aab` file on the release page. It is for publishing to Google Play 
 - **Updating means installing the new APK over the old one.** **Settings > Updates** tells you when a new version is out; installing it opens the release page, where you download the new APK.
 - **Your settings survive updates.** Installing a new APK over the old one keeps your settings and never overwrites a theme you made or edited. When Android's backup is on, your HelixScreen settings are backed up with the rest of the phone and come back on a new device restored from it.
 - **Foldables and unusual screen shapes** can show layout quirks when the device folds or resizes. Reports with a screenshot are welcome.
-- **Power controls are hidden.** An Android app cannot shut down or restart the device it runs on, so the shutdown widget never appears on the Home screen (the widget catalog marks it "Not available on Android") and the power section of the Advanced screen is hidden. Moonraker power devices, such as smart plugs, still work.
+- **Power controls reach the printer only.** An Android app cannot shut down or restart the device it runs on, so the Shutdown/Reboot widget and the power rows of the Advanced screen act on the printer alone, with no Screen or Both choice. Moonraker power devices, such as smart plugs, work too.
 
 ### Kiosk mode: a tablet that boots into HelixScreen
 

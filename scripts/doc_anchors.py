@@ -35,6 +35,7 @@
 import argparse
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 
@@ -139,7 +140,11 @@ def resolve_segments(lines, segments, ext):
                 if segment.text in lines[i]
             ]
         else:
-            hits = [r for name, r in definitions(lines, region, ext) if name == segment.text]
+            key = (id(lines), region, ext)
+            found = _DEFS_CACHE.get(key)
+            if found is None:
+                found = _DEFS_CACHE[key] = (lines, definitions(lines, region, ext))
+            hits = [r for name, r in found[1] if name == segment.text]
         if not hits:
             raise NotFound(segment)
         if len(hits) > 1:
@@ -537,6 +542,15 @@ def _defs_json(lines, region):
     return out
 
 
+def _candidate_paths(path, repo_root, relative_to):
+    """Where a citation's path may name a file, in the order `_locate` tries."""
+    candidates = [os.path.join(str(repo_root), path)]
+    if relative_to is not None:
+        candidates.append(os.path.join(str(relative_to), path))
+        candidates.append(os.path.join(os.path.dirname(str(relative_to)), path))
+    return candidates
+
+
 def _locate(path, repo_root, relative_to):
     """The on-disk file a citation's path names, or None.
 
@@ -550,14 +564,28 @@ def _locate(path, repo_root, relative_to):
     would make resolution depend on an accident of that path for no
     reader-visible benefit.
     """
-    candidates = [os.path.join(str(repo_root), path)]
-    if relative_to is not None:
-        candidates.append(os.path.join(str(relative_to), path))
-        candidates.append(os.path.join(os.path.dirname(str(relative_to)), path))
-    for cand in candidates:
+    for cand in _candidate_paths(path, repo_root, relative_to):
         if os.path.isfile(cand):
             return cand
     return None
+
+
+# A check resolves many citations into the same few files, and scanning a
+# large source file for definitions dominates its cost. Reads and scans are
+# kept per file version (mtime and size), so an edited file is never stale.
+_LINES_CACHE = {}
+_DEFS_CACHE = {}
+
+
+def _read_lines(full):
+    st = os.stat(full)
+    key = (full, st.st_mtime_ns, st.st_size)
+    lines = _LINES_CACHE.get(key)
+    if lines is None:
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().split("\n")
+        _LINES_CACHE[key] = lines
+    return lines
 
 
 def locate(citation_text, repo_root=".", relative_to=None):
@@ -573,8 +601,7 @@ def locate(citation_text, repo_root=".", relative_to=None):
     full = _locate(citation.path, repo_root, relative_to)
     if full is None:
         raise FileNotFoundError(citation.path)
-    with open(full, encoding="utf-8", errors="replace") as fh:
-        lines = fh.read().split("\n")
+    lines = _read_lines(full)
     region = resolve_segments(lines, citation.segments, _lang_ext(citation.path))
     return full, region.start + 1
 
@@ -704,7 +731,7 @@ def iter_bare_refs(paths, problems=None):
             for m in BARE_REF_RE.finditer(line)]
 
 
-def check(paths, repo_root="."):
+def check(paths, repo_root=".", only_files=None):
     """Advisory findings: unresolvable, ambiguous, or malformed citations,
     bare `:NNN` refs in a doc that outlives its work, plus any document a
     fenced-code problem or a read error kept from being fully scanned.
@@ -713,10 +740,18 @@ def check(paths, repo_root="."):
     is advisory - it exists to report broken citations, so a citation (or a
     document) too broken to even parse has to become a finding, not a
     traceback that hides every OTHER finding behind it.
+
+    `only_files` (repo-root-relative paths) narrows the check to citations
+    into those files: nothing else is resolved and bare refs are skipped, so
+    a doc cited by a change is judged on what the change can have broken.
     """
     findings = []
+    touched = ({os.path.normpath(f) for f in only_files}
+               if only_files is not None else None)
     for doc, lineno, text in iter_citations(paths, problems=findings):
         if "#" not in text:
+            continue
+        if touched is not None and not _cites_any(doc, text, touched):
             continue
         try:
             resolve(text, repo_root=repo_root, relative_to=os.path.dirname(doc))
@@ -726,7 +761,9 @@ def check(paths, repo_root="."):
             findings.append(f"{doc}:{lineno}: malformed citation {text!r}: {exc}")
         except (NotFound, Ambiguous) as exc:
             findings.append(f"{doc}:{lineno}: {text}: {exc}")
-    for doc, lineno, n in iter_bare_refs([p for p in paths if not is_scaffolding(p)]):
+    bare = [] if touched is not None else iter_bare_refs(
+        [p for p in paths if not is_scaffolding(p)])
+    for doc, lineno, n in bare:
         findings.append(
             f"{doc}:{lineno}: bare `:{n}` names no file and cannot be resolved; "
             f"cite the thing it means (`path#name`)")
@@ -858,6 +895,68 @@ def _pin_line(line, repo_root, doc_dir, dest_dir):
     return _PIN_RE.sub(replace, line)
 
 
+def _cites_any(doc, text, touched):
+    """True when citation `text` in `doc` carries a `#scope` into a path in
+    `touched` (normalized), under any base `_locate` would try. A touched
+    path also covers everything beneath it, so a submodule's gitlink path
+    selects the docs citing files inside the submodule."""
+    if "#" not in text:
+        return False
+    path = text.split("#", 1)[0]
+    for cand in _candidate_paths(path, ".", os.path.dirname(str(doc))):
+        cand = os.path.normpath(cand)
+        while cand not in ("", ".", "/"):
+            if cand in touched:
+                return True
+            cand = os.path.dirname(cand)
+    return False
+
+
+def docs_citing(files, docs, repo_root="."):
+    """The docs among `docs` that cite any of `files`, in `docs` order.
+
+    `files` are repo-root-relative paths of changed code, including renamed
+    and deleted ones: a citation into a file that is gone is exactly the
+    breakage to catch, so nothing here needs the file to exist. A citation
+    is matched by every base `_locate` would try for it (repo root, the
+    citing doc's directory, that directory's parent), so a doc-relative
+    citation counts too. Reads each doc once and resolves nothing, so it
+    costs a fraction of `check`.
+    """
+    touched = {os.path.normpath(f) for f in files}
+    if not touched:
+        return []
+    hits = []
+    for doc in docs:
+        if any(_cites_any(doc, text, touched)
+               for _, _, text in iter_citations([doc])):
+            hits.append(str(doc))
+    return hits
+
+
+def all_doc_targets():
+    """Every tracked markdown doc a citation could live in.
+
+    A doc outside the agent-facing set `_default_doc_targets` names (the
+    README of an asset directory, say) still makes claims about the code.
+    Submodule docs and the in-flight plan and research directories, which
+    describe a tree that moves on, are left out. Outside a git checkout this
+    is the default set.
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_doc_refs as refs
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--", "*.md"],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return _default_doc_targets()
+    exempt = tuple(os.path.join("docs", "devel", d) + os.sep
+                   for d in refs.DEVEL_EXEMPT_SUBDIRS)
+    return sorted(p for p in out.decode().split("\0")
+                  if p and not p.startswith("lib" + os.sep)
+                  and not p.startswith(exempt) and not os.path.islink(p))
+
+
 def _default_doc_targets():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import check_doc_refs as refs
@@ -875,6 +974,12 @@ def main(argv=None):
                         help="print path:line for one citation")
     parser.add_argument("--check", nargs="*", metavar="PATH",
                         help="report unresolvable citations (advisory, always exit 0)")
+    parser.add_argument("--strict", action="store_true",
+                        help="with --check: exit 1 when any citation is unresolved")
+    parser.add_argument("--only-files", nargs="+", metavar="FILE",
+                        help="with --check: judge only citations into these files")
+    parser.add_argument("--citing", nargs="+", metavar="FILE",
+                        help="print the docs that cite any of these changed files")
     parser.add_argument("--render", metavar="OUT_DIR",
                         help="render docs with citations expanded to real line numbers")
     args = parser.parse_args(argv)
@@ -894,23 +999,28 @@ def main(argv=None):
             return 1
         print(f"{citation.path}:{line}")
         return 0
+    if args.citing:
+        for doc in docs_citing(args.citing, all_doc_targets()):
+            print(doc)
+        return 0
     if args.check is not None:
         # --check is advisory: its whole purpose is surfacing broken
         # citations, so nothing it examines - a malformed citation, an
         # unreadable doc, a bug check() itself does not yet know about - may
         # ever turn into a nonzero exit or an uncaught traceback in place of
         # a finding. The except below is the backstop for the last case.
-        paths = args.check or _default_doc_targets()
+        paths = args.check or all_doc_targets()
         try:
-            findings = check(paths)
+            findings = check(paths, only_files=args.only_files)
         except Exception as exc:
             findings = [f"internal error while checking: {exc}"]
         for f in findings:
             print(f)
         n = len(findings)
         print("✅ Citation anchors: all resolve" if not n
-              else f"⚠️  Citation anchors: {n} finding(s), advisory")
-        return 0
+              else f"⚠️  Citation anchors: {n} finding(s)"
+              + ("" if args.strict else ", advisory"))
+        return 1 if (n and args.strict) else 0
     if args.render is not None:
         problems = []
         written = render(_default_doc_targets(), args.render, problems=problems)

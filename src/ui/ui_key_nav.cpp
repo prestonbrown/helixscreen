@@ -3,6 +3,7 @@
 
 #include "ui_key_nav.h"
 
+#include "ui_effects.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
@@ -132,6 +133,96 @@ void draw_ring_over_children(lv_event_t* e) {
     lv_area_t area;
     lv_obj_get_coords(obj, &area);
     lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
+}
+
+/// Where a cover is looked for: the screen beside the app layout, or LVGL's top layer.
+enum class CoverLayer { Screen, Top };
+
+/// The topmost visible child of @p parent, above @p stop, that covers all of @p area, else
+/// nullptr. A child smaller than the area (a toast) and screen chrome never take the keys.
+/// On the screen a backdrop is passed over, as one can outlive its closing dialog. On the
+/// top layer a backdrop belongs to a dialog drawn over everything below it, so the search
+/// stops there and the dialog takes the keys; a top-layer child with nothing to press
+/// (confetti, a busy scrim) is passed over.
+lv_obj_t* cover_in(lv_obj_t* parent, const lv_area_t& area, const lv_obj_t* stop,
+                   CoverLayer layer) {
+    for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(parent)) - 1; i >= 0; --i) {
+        lv_obj_t* child = lv_obj_get_child(parent, i);
+        if (child == stop) {
+            break;
+        }
+        if (lv_obj_is_hidden(child) || helix::ui::is_screen_chrome(child)) {
+            continue;
+        }
+        if (nav::is_backdrop(child)) {
+            if (layer == CoverLayer::Top) {
+                return nullptr;
+            }
+            continue;
+        }
+        lv_area_t over;
+        lv_obj_get_coords(child, &over);
+        if (over.x1 > area.x1 || over.y1 > area.y1 || over.x2 < area.x2 || over.y2 < area.y2) {
+            continue;
+        }
+        if (layer == CoverLayer::Top && KeyNavigator::candidates(child).empty()) {
+            continue;
+        }
+        return child;
+    }
+    return nullptr;
+}
+
+/// A full-screen layer on LVGL's top layer (the first-run tour, the lock screen). It draws
+/// over everything on the screen, dialogs included.
+lv_obj_t* top_layer_cover() {
+    lv_obj_t* top = lv_layer_top();
+    lv_obj_t* screen = lv_screen_active();
+    if (top == nullptr || screen == nullptr) {
+        return nullptr;
+    }
+    lv_area_t area;
+    lv_obj_get_coords(screen, &area);
+    return cover_in(top, area, nullptr, CoverLayer::Top);
+}
+
+/// A full-screen flow built on the screen beside the app layout (the setup wizard), above
+/// the layout and any overlay on it, else nullptr. It owns the keys even while its every
+/// button is disabled, so nothing hidden under it is reached.
+lv_obj_t* app_cover() {
+    lv_obj_t* layout = nav::app_layout();
+    lv_obj_t* parent = layout != nullptr ? lv_obj_get_parent(layout) : nullptr;
+    if (parent == nullptr) {
+        return nullptr;
+    }
+    lv_obj_t* overlay = nav::top_overlay();
+    lv_area_t area;
+    lv_obj_get_coords(layout, &area);
+    lv_obj_t* cover =
+        cover_in(parent, area, overlay != nullptr ? overlay : layout, CoverLayer::Screen);
+    return cover != layout ? cover : nullptr;
+}
+
+/// True when @p obj is @p root or inside it.
+bool within(const lv_obj_t* obj, const lv_obj_t* root) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (obj == root) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// The open on-screen keyboard that takes the keys, else nullptr. A top-layer cover (the
+/// lock screen) hides a keyboard left open under it, unless the keyboard is its own.
+lv_obj_t* live_keyboard() {
+    KeyboardManager& kb = KeyboardManager::instance();
+    lv_obj_t* keyboard = kb.is_visible() ? kb.get_instance() : nullptr;
+    if (keyboard == nullptr) {
+        return nullptr;
+    }
+    lv_obj_t* cover = top_layer_cover();
+    return cover == nullptr || within(keyboard, cover) ? keyboard : nullptr;
 }
 
 bool center_inside(const lv_obj_t* obj, const lv_obj_t* other) {
@@ -317,12 +408,17 @@ lv_obj_t* KeyNavigator::scope_root() const {
     if (scope_provider_) {
         return scope_provider_();
     }
-    KeyboardManager& kb = KeyboardManager::instance();
-    if (kb.is_visible() && kb.get_instance() != nullptr) {
-        return kb.get_instance();
+    if (lv_obj_t* keyboard = live_keyboard()) {
+        return keyboard;
+    }
+    if (lv_obj_t* cover = top_layer_cover()) {
+        return cover;
     }
     if (lv_obj_t* dialog = ModalStack::instance().top_dialog()) {
         return dialog;
+    }
+    if (lv_obj_t* cover = app_cover()) {
+        return cover;
     }
     if (lv_obj_t* overlay = nav::top_overlay()) {
         return overlay;
@@ -529,10 +625,16 @@ bool KeyNavigator::back() {
         lv_dropdown_close(focused);
         return true;
     }
-    KeyboardManager& kb = KeyboardManager::instance();
-    if (kb.is_visible()) {
-        kb.hide();
+    if (live_keyboard() != nullptr) {
+        KeyboardManager::instance().hide();
         scope_changed();
+        return true;
+    }
+    // A full-screen layer over the app owns Back: its own Escape handling decides, and the
+    // dialogs, panels and overlays under it never see it.
+    if (lv_obj_t* cover = top_layer_cover()) {
+        uint32_t esc = LV_KEY_ESC;
+        lv_obj_send_event(cover, LV_EVENT_KEY, &esc);
         return true;
     }
     ModalStack& modals = ModalStack::instance();
@@ -543,6 +645,11 @@ bool KeyNavigator::back() {
             lv_obj_send_event(backdrop, LV_EVENT_KEY, &esc);
             return true;
         }
+    }
+    if (lv_obj_t* cover = app_cover()) {
+        uint32_t esc = LV_KEY_ESC;
+        lv_obj_send_event(cover, LV_EVENT_KEY, &esc);
+        return true;
     }
     if (nav::top_overlay() != nullptr) {
         return nav::go_back();
@@ -596,7 +703,7 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
                           visible_inside(focused, root);
 
     if (key == LV_KEY_ESC || (key == LV_KEY_BACKSPACE && !(in_scope && is_text_field(focused)))) {
-        if (in_scope && is_type(focused, &lv_dropdown_class)) {
+        if (in_scope && is_type(focused, &lv_dropdown_class) && lv_dropdown_is_open(focused)) {
             return false; // the dropdown closes its own list on Escape
         }
         back();

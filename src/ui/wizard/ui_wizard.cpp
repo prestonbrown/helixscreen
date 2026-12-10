@@ -265,6 +265,7 @@ static bool wizard_discovery_succeeded(IMoonrakerAPI* api) {
 
 // Forward declarations
 static void on_back_clicked(lv_event_t* e);
+static void on_wizard_key(lv_event_t* e);
 static void on_next_clicked(lv_event_t* e);
 static void ui_wizard_load_screen(helix::wizard::StepId step);
 static void ui_wizard_cleanup_current_screen();
@@ -522,6 +523,7 @@ void ui_wizard_register_event_callbacks() {
     spdlog::debug("[Wizard] Registering event callbacks");
     lv_xml_register_event_cb(nullptr, "on_back_clicked", on_back_clicked);
     lv_xml_register_event_cb(nullptr, "on_next_clicked", on_next_clicked);
+    lv_xml_register_event_cb(nullptr, "on_wizard_key", on_wizard_key);
 }
 
 lv_obj_t* ui_wizard_create(lv_obj_t* parent) {
@@ -1179,6 +1181,13 @@ static void on_back_clicked(lv_event_t* e) {
         cancel_cb();
     }
     navigating = false;
+}
+
+/// Escape, a remote's Back included, does what the wizard's Back button does.
+static void on_wizard_key(lv_event_t* e) {
+    if (lv_event_get_key(e) == LV_KEY_ESC) {
+        on_back_clicked(e);
+    }
 }
 
 /// Configures the one standalone sensor as the runout sensor when the

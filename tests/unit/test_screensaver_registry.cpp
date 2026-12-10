@@ -204,57 +204,92 @@ TEST_CASE("a too-heavy saver falls back to the default, then the first runnable 
     }
 }
 
-TEST_CASE("the screensaver dropdown offers Off and every saver that is not too heavy",
+namespace {
+
+/// SaverFit from separate too-slow and not-built sets.
+struct FitSet {
+    std::set<ScreensaverType> too_slow;
+    std::set<ScreensaverType> not_built;
+    helix::ui::SaverFit operator()(ScreensaverType type) const {
+        if (not_built.count(type) != 0) {
+            return helix::ui::SaverFit::NOT_BUILT;
+        }
+        return too_slow.count(type) != 0 ? helix::ui::SaverFit::TOO_SLOW
+                                         : helix::ui::SaverFit::RUNS;
+    }
+};
+
+FitSet all_too_slow() {
+    FitSet all;
+    for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
+        all.too_slow.insert(info.type);
+    }
+    return all;
+}
+
+std::vector<ScreensaverType> choice_types(const helix::ui::ScreensaverDropdown& d) {
+    std::vector<ScreensaverType> types;
+    for (const helix::ui::ScreensaverChoice& c : d.choices) {
+        types.push_back(c.type);
+    }
+    return types;
+}
+
+} // namespace
+
+TEST_CASE("the screensaver dropdown lists every built saver and selects the stored one",
           "[screensaver][screensaver_registry]") {
-    using helix::ui::screensaver_choices;
+    using helix::ui::screensaver_dropdown;
+    using helix::ui::ScreensaverChoice;
 
     SECTION("nothing too heavy: Off, the whole registry so the index is the type, then Random") {
-        const std::vector<ScreensaverType> choices =
-            screensaver_choices(HeavySet{}, ScreensaverType::FLYING_TOASTERS);
-        REQUIRE(choices.size() == kScreensaverCount + 2);
-        for (size_t i = 0; i + 1 < choices.size(); i++) {
-            CHECK(static_cast<size_t>(choices[i]) == i);
+        const auto d = screensaver_dropdown(FitSet{}, ScreensaverType::FLYING_TOASTERS);
+        REQUIRE(d.choices.size() == kScreensaverCount + 2);
+        for (size_t i = 0; i + 1 < d.choices.size(); i++) {
+            CHECK(static_cast<size_t>(d.choices[i].type) == i);
+            CHECK_FALSE(d.choices[i].too_slow);
         }
-        CHECK(choices.back() == ScreensaverType::RANDOM);
+        CHECK(d.choices.back().type == ScreensaverType::RANDOM);
+        CHECK(d.selected == static_cast<size_t>(ScreensaverType::FLYING_TOASTERS));
     }
-    SECTION("too-heavy savers are left out, the rest keep registry order") {
-        const std::vector<ScreensaverType> choices =
-            screensaver_choices(HeavySet{{ScreensaverType::MAZE_3D, ScreensaverType::HYPERSPACE}},
-                                ScreensaverType::MAZE_3D);
-        CHECK(choices.size() == kScreensaverCount);
-        CHECK(choices.front() == ScreensaverType::OFF);
-        CHECK(choices.back() == ScreensaverType::RANDOM);
-        CHECK(std::find(choices.begin(), choices.end(), ScreensaverType::MAZE_3D) == choices.end());
-        CHECK(std::find(choices.begin(), choices.end(), ScreensaverType::HYPERSPACE) ==
-              choices.end());
-        CHECK(std::is_sorted(choices.begin(), choices.end()));
-    }
-    SECTION("every saver too heavy keeps the configured one, so choosing Off is a change") {
-        HeavySet all;
-        for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-            all.heavy.insert(info.type);
+    SECTION("a too-heavy saver stays listed, marked too slow, and selected while stored") {
+        const auto d = screensaver_dropdown(
+            FitSet{{ScreensaverType::MAZE_3D, ScreensaverType::HYPERSPACE}, {}},
+            ScreensaverType::MAZE_3D);
+        REQUIRE(d.choices.size() == kScreensaverCount + 2);
+        REQUIRE(d.selected < d.choices.size());
+        CHECK(d.choices[d.selected] == ScreensaverChoice{ScreensaverType::MAZE_3D, true});
+        for (const ScreensaverChoice& c : d.choices) {
+            CAPTURE(static_cast<int>(c.type));
+            CHECK(c.too_slow ==
+                  (c.type == ScreensaverType::MAZE_3D || c.type == ScreensaverType::HYPERSPACE));
         }
-        CHECK(screensaver_choices(all, ScreensaverType::MAZE_3D) ==
-              std::vector<ScreensaverType>{ScreensaverType::OFF, ScreensaverType::MAZE_3D});
-        CHECK(screensaver_choices(all, ScreensaverType::OFF) ==
-              std::vector<ScreensaverType>{ScreensaverType::OFF});
     }
-    SECTION("every saver too heavy drops Random unless it is the stored choice") {
-        HeavySet all;
-        for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-            all.heavy.insert(info.type);
-        }
-        CHECK(screensaver_choices(all, ScreensaverType::RANDOM) ==
-              std::vector<ScreensaverType>{ScreensaverType::OFF, ScreensaverType::RANDOM});
+    SECTION("a saver this build lacks is left out; stored, the saver that runs is selected") {
+        const auto d =
+            screensaver_dropdown(FitSet{{}, {ScreensaverType::MAZE_3D}}, ScreensaverType::MAZE_3D);
+        const std::vector<ScreensaverType> types = choice_types(d);
+        CHECK(types.size() == kScreensaverCount + 1);
+        CHECK(std::find(types.begin(), types.end(), ScreensaverType::MAZE_3D) == types.end());
+        CHECK(d.choices[d.selected].type == helix::ui::kDefaultScreensaverType);
     }
-    SECTION("a stored Random is selected as itself") {
-        const std::vector<ScreensaverType> choices =
-            screensaver_choices(HeavySet{{ScreensaverType::MAZE_3D}}, ScreensaverType::RANDOM);
-        CHECK(helix::ui::runnable_screensaver(ScreensaverType::RANDOM,
-                                              HeavySet{{ScreensaverType::MAZE_3D}}) ==
-              ScreensaverType::RANDOM);
-        CHECK(helix::ui::screensaver_choice_index(choices, ScreensaverType::RANDOM) ==
-              choices.size() - 1);
+    SECTION("every saver too heavy: all listed as too slow, Off selectable, no Random") {
+        const auto d = screensaver_dropdown(all_too_slow(), ScreensaverType::MAZE_3D);
+        REQUIRE(d.choices.size() == kScreensaverCount + 1);
+        CHECK(d.choices.front() == ScreensaverChoice{ScreensaverType::OFF, false});
+        CHECK(d.choices[d.selected] == ScreensaverChoice{ScreensaverType::MAZE_3D, true});
+        const std::vector<ScreensaverType> types = choice_types(d);
+        CHECK(std::find(types.begin(), types.end(), ScreensaverType::RANDOM) == types.end());
+    }
+    SECTION("every saver too heavy keeps Random only when it is the stored choice") {
+        const auto d = screensaver_dropdown(all_too_slow(), ScreensaverType::RANDOM);
+        CHECK(d.choices.back() == ScreensaverChoice{ScreensaverType::RANDOM, false});
+        CHECK(d.selected == d.choices.size() - 1);
+    }
+    SECTION("a stored Off is selected as Off") {
+        const auto d =
+            screensaver_dropdown(FitSet{{ScreensaverType::MAZE_3D}, {}}, ScreensaverType::OFF);
+        CHECK(d.selected == 0);
     }
 }
 
@@ -295,25 +330,6 @@ TEST_CASE("a Random run picks a runnable saver other than the last one",
         CHECK(random_screensaver(all, 3, ScreensaverType::OFF) ==
               helix::ui::kDefaultScreensaverType);
     }
-}
-
-TEST_CASE("the dropdown selects the saver that actually runs",
-          "[screensaver][screensaver_registry]") {
-    using helix::ui::screensaver_choice_index;
-    const std::vector<ScreensaverType> choices{
-        ScreensaverType::OFF, ScreensaverType::FLYING_TOASTERS, ScreensaverType::FLIP_CLOCK};
-    CHECK(screensaver_choice_index(choices, ScreensaverType::OFF) == 0);
-    CHECK(screensaver_choice_index(choices, ScreensaverType::FLIP_CLOCK) == 2);
-
-    HeavySet all;
-    for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-        all.heavy.insert(info.type);
-    }
-    const std::vector<ScreensaverType> all_heavy =
-        helix::ui::screensaver_choices(all, ScreensaverType::FLYING_TOASTERS);
-    const ScreensaverType runs =
-        helix::ui::runnable_screensaver(ScreensaverType::FLYING_TOASTERS, all);
-    CHECK(screensaver_choice_index(all_heavy, runs) == 1);
 }
 
 TEST_CASE("a stored screensaver name maps to its saver whatever its case",

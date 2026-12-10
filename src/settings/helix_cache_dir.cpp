@@ -11,6 +11,7 @@
 
 #include "app_constants.h"
 #include "app_globals.h"
+#include "system/child_process.h"
 
 #ifdef __ANDROID__
 #include <SDL.h>
@@ -442,7 +443,7 @@ void migrate_legacy_state_roots() {
         if (value == nullptr || std::string_view(value).rfind(kLegacyPrefix, 0) != 0)
             continue;
         const std::string repaired = std::string(kCurrentRoot) + (value + kLegacyPrefix.size() - 1);
-        setenv(var, repaired.c_str(), 1);
+        helix::set_process_env(var, repaired.c_str());
         spdlog::info("[CacheDir] Repointed {} to the renamed state root: {}", var, repaired);
     }
 }

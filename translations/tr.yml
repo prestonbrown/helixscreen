@@ -531,6 +531,7 @@ translations:
   "Archive Spool?": "Makarayı Arşivle?"
   "Arctic White": "Arctic White"
   "Are you sure you want to cancel this print? All progress will be lost.": "Bu baskıyı iptal etmek istiyor musunuz? Tüm ilerleme kaybolacak."
+  "Are you sure? This will power off or restart the printer.": "Emin misiniz? Bu işlem yazıcıyı kapatacak veya yeniden başlatacak."
   "Are you sure? This will power off or restart this device.": "Emin misiniz? Bu işlem cihazı kapatacak veya yeniden başlatacak."
   "Arrows + Home": "Oklar + Başlangıç"
   "Arrows": "Oklar"
@@ -3551,7 +3552,6 @@ translations:
   "Not added": "Eklenmedi"
   "Not available here. Update from a terminal.": "Buradan kullanılamıyor. Terminalden güncelleyin."
   "Not available now": "Şu anda kullanılamıyor"
-  "Not available on Android": "Android üzerinde kullanılamıyor"
   "Not calibrated": "Kalibre edilmedi"
   "Not checked yet": "Henüz kontrol edilmedi"
   "Not compared yet": "Henüz karşılaştırılmadı"
@@ -6987,6 +6987,8 @@ translations:
   "{} is tighter": "{} daha gergin"
   "{} is too cold to extrude": "{} ekstrüzyon için çok soğuk"
   "{} is too large to search for [{}]": "{} [{}] araması için çok büyük"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden ekran siyah kalıyor. Yeniden denemek için Ekran ayarlarında „Ekran koruyucuyu test et”e basın.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} bu yazıcıda çok yavaş, bu yüzden yerine {} gösteriliyor. Yeniden denemek için Ekran ayarlarında „Ekran koruyucuyu test et”e basın.'
   "{} isn't loaded. The print will pause when it needs it.": "{} yüklü değil. Gerektiğinde baskı duraklatılacak."
   "{} kept changing while saving": "{} kaydedilirken sürekli değişti"
   "{} kept crashing the panel; pick a printer to connect": "{} panelin sürekli çökmesine neden oldu; bağlanılacak yazıcıyı seçin"

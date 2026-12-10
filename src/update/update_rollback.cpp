@@ -164,7 +164,10 @@ std::string rollback_dir() {
 }
 
 void disarm_rollback_guard() {
-    const std::string dir = rollback_dir();
+    disarm_rollback_guard(rollback_dir());
+}
+
+void disarm_rollback_guard(const std::string& dir) {
     if (dir.empty()) {
         return;
     }
@@ -190,7 +193,10 @@ AfterInstall decide_after_install(bool installed, bool keep_previous, bool swapp
 }
 
 bool rollback_guard_armed() {
-    const std::string dir = rollback_dir();
+    return rollback_guard_armed(rollback_dir());
+}
+
+bool rollback_guard_armed(const std::string& dir) {
     std::error_code ec;
     return !dir.empty() && std::filesystem::exists(path_in(dir, kRollbackArmedFile), ec);
 }

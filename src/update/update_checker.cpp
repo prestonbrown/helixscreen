@@ -442,23 +442,31 @@ void populate_release_urls_from_manifest(const json& platform_asset,
     }
 }
 
-/**
- * @brief Execute a command safely via fork/exec (no shell interpretation)
- *
- * Avoids command injection by bypassing the shell entirely.
- * Stdout goes to /dev/null, and so does stderr unless it is captured.
- *
- * @param args Argument list; args[0] is the program (a full path, or a name
- *            for PATH lookup)
- * @param capture_stderr Pipe the child's stderr and log it when the command
- *                      fails
- * @return The child's exit code, 127 when exec failed, or -1 when fork() or
- *         waitpid() failed or the child died on a signal
- */
-int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false) {
+} // namespace
+
+int UpdateChecker::safe_exec(const std::vector<std::string>& args, const ChildEnvironment& base_env,
+                             bool capture_stderr) {
     if (args.empty()) {
         return -1;
     }
+
+    // Built before the fork: the child of this threaded process may not
+    // allocate or call setenv(). Tools like tar and gunzip spawn subprocesses
+    // (gzip, sh) that need PATH, and systemd services may clear it entirely.
+    ChildEnvironment env = base_env;
+    env.ensure_path();
+    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox).
+    const std::string program = env.find_program(args[0]);
+    if (program.empty()) {
+        spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
+        return 127;
+    }
+    std::vector<const char*> argv;
+    argv.reserve(args.size() + 1);
+    for (const auto& arg : args) {
+        argv.push_back(arg.c_str());
+    }
+    argv.push_back(nullptr);
 
     int stderr_pipe[2] = {-1, -1};
     if (capture_stderr) {
@@ -467,55 +475,22 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
         }
     }
 
-    pid_t pid = fork();
+    ChildIo io;
+    io.stderr_fd = capture_stderr ? stderr_pipe[1] : -1;
+    const pid_t pid = spawn_child(program.c_str(), argv.data(), env.envp(), io);
+    if (capture_stderr) {
+        close(stderr_pipe[1]); // the child holds its own copy
+    }
     if (pid < 0) {
         spdlog::error("[UpdateChecker] fork() failed: {}", strerror(errno));
         if (capture_stderr) {
             close(stderr_pipe[0]);
-            close(stderr_pipe[1]);
         }
         return -1;
     }
 
-    if (pid == 0) {
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            if (!capture_stderr) {
-                dup2(devnull, STDERR_FILENO);
-            }
-            close(devnull);
-        }
-        if (capture_stderr) {
-            close(stderr_pipe[0]); // close read end in child
-            dup2(stderr_pipe[1], STDERR_FILENO);
-            close(stderr_pipe[1]);
-        }
-
-        // Ensure child has a usable PATH — tools like tar and gunzip spawn
-        // subprocesses (gzip, sh) that need PATH to work.  Systemd services
-        // may clear PATH entirely, breaking those internal lookups.
-        const char* cur_path = std::getenv("PATH");
-        if (!cur_path || cur_path[0] == '\0') {
-            setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
-        }
-
-        std::vector<char*> argv;
-        argv.reserve(args.size() + 1);
-        for (const auto& arg : args) {
-            argv.push_back(const_cast<char*>(arg.c_str()));
-        }
-        argv.push_back(nullptr);
-
-        // Use execvp for PATH lookup (e.g. gunzip on BusyBox embedded systems)
-        execvp(argv[0], argv.data());
-        // If execvp returns, it failed
-        _exit(127);
-    }
-
     std::string stderr_output;
     if (capture_stderr) {
-        close(stderr_pipe[1]); // close write end in parent
         char buf[1024];
         ssize_t n;
         while ((n = read(stderr_pipe[0], buf, sizeof(buf) - 1)) > 0) {
@@ -545,8 +520,6 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
 
     return exit_code;
 }
-
-} // namespace
 
 const char* UpdateChecker::suppression_reason(bool disable_flag_truthy, bool externally_managed) {
     if (disable_flag_truthy) {
@@ -591,7 +564,8 @@ void UpdateChecker::cleanup_stale_old_install(const std::string& install_root) {
     spdlog::info("[UpdateChecker] Found stale backup from previous update: {}", old_dir);
 
     const std::string rm_bin = resolve_tool("rm");
-    int ret = safe_exec({rm_bin, "-rf", old_dir});
+    const ChildEnvironment env = ChildEnvironment::snapshot();
+    int ret = UpdateChecker::safe_exec({rm_bin, "-rf", old_dir}, env);
     if (ret == 0) {
         spdlog::info("[UpdateChecker] Cleaned up stale backup: {}", old_dir);
     } else {
@@ -617,11 +591,12 @@ namespace {
  * @return 0 on success, non-zero on failure
  */
 int extract_tar_member(const std::string& tarball_path, const std::string& extract_dir,
-                       const std::string& tar_member) {
+                       const std::string& tar_member, const ChildEnvironment& env) {
     const std::string tar_bin = resolve_tool("tar");
 
     // Try GNU tar first (handles -z natively on most systems)
-    auto ret = safe_exec({tar_bin, "xzf", tarball_path, "-C", extract_dir, tar_member});
+    auto ret = UpdateChecker::safe_exec(
+        {tar_bin, "xzf", tarball_path, "-C", extract_dir, tar_member}, env);
     if (ret == 0) {
         return 0;
     }
@@ -635,10 +610,11 @@ int extract_tar_member(const std::string& tarball_path, const std::string& extra
     const std::string gunzip_bin = resolve_tool("gunzip");
 
     std::string tmp_copy = extract_dir + "/tmp_copy.tar.gz";
-    if (safe_exec({cp_bin, tarball_path, tmp_copy}) == 0) {
-        if (safe_exec({gunzip_bin, "-f", tmp_copy}) == 0) {
+    if (UpdateChecker::safe_exec({cp_bin, tarball_path, tmp_copy}, env) == 0) {
+        if (UpdateChecker::safe_exec({gunzip_bin, "-f", tmp_copy}, env) == 0) {
             std::string tmp_tar = extract_dir + "/tmp_copy.tar";
-            ret = safe_exec({tar_bin, "xf", tmp_tar, "-C", extract_dir, tar_member});
+            ret = UpdateChecker::safe_exec({tar_bin, "xf", tmp_tar, "-C", extract_dir, tar_member},
+                                           env);
             std::remove(tmp_tar.c_str());
         } else {
             std::remove(tmp_copy.c_str());
@@ -1379,17 +1355,17 @@ static constexpr uint64_t kDownloadSpaceDefaultBytes =
 /// The device's host name and the login it runs under, for scrubbing text bound
 /// for telemetry. From the environment, not getpwuid(): a static glibc build
 /// cannot load NSS.
-static std::vector<std::string> device_identifiers() {
+static std::vector<std::string> device_identifiers(const ChildEnvironment& env) {
     std::vector<std::string> ids;
     char host[256] = {};
     if (gethostname(host, sizeof(host) - 1) == 0 && host[0])
         ids.emplace_back(host);
     for (const char* var : {"USER", "LOGNAME", "SUDO_USER"}) {
-        const char* v = std::getenv(var);
+        const char* v = env.get(var);
         if (v && *v && std::string(v) != "root")
             ids.emplace_back(v);
     }
-    if (const char* home = std::getenv("HOME"); home && *home) {
+    if (const char* home = env.get("HOME"); home && *home) {
         std::string h(home);
         const std::string leaf = h.substr(h.find_last_of('/') + 1);
         if (!leaf.empty() && leaf != "root")
@@ -1604,15 +1580,7 @@ std::string UpdateChecker::compute_update_staging_dir(const std::string& tarball
     return base + "/" + kStagingName;
 }
 
-std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t threshold_bytes) {
-    if (threshold_bytes == 0) {
-        threshold_bytes = kDownloadSpaceDefaultBytes;
-    } else if (threshold_bytes < kDownloadSpaceFloorBytes) {
-        threshold_bytes = kDownloadSpaceFloorBytes;
-    }
-    // Candidate directories, checked exhaustively — we pick the one with
-    // the MOST free space so we don't fill up a tiny tmpfs or crowd out
-    // gcode storage on an embedded device.
+std::vector<std::string> UpdateChecker::download_dir_candidates(const ChildEnvironment& env) {
     std::vector<std::string> candidates;
 
     // Install root partition: on most embedded devices it sits on the largest
@@ -1633,13 +1601,13 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t th
 
     // Environment variables next
     for (const char* env_name : {"TMPDIR", "TMP", "TEMP"}) {
-        const char* val = std::getenv(env_name);
+        const char* val = env.get(env_name);
         if (val != nullptr && val[0] != '\0') {
             candidates.emplace_back(val);
         }
     }
 
-    const char* home = std::getenv("HOME");
+    const char* home = env.get("HOME");
     if (home != nullptr && home[0] != '\0') {
         candidates.emplace_back(home);
     }
@@ -1656,6 +1624,20 @@ std::string UpdateChecker::get_download_path(DownloadPathDiag* diag, uint64_t th
     // Home variants (embedded devices with root user)
     candidates.emplace_back("/root");
     candidates.emplace_back("/home/root");
+    return candidates;
+}
+
+std::string UpdateChecker::get_download_path(const ChildEnvironment& env, DownloadPathDiag* diag,
+                                             uint64_t threshold_bytes) {
+    if (threshold_bytes == 0) {
+        threshold_bytes = kDownloadSpaceDefaultBytes;
+    } else if (threshold_bytes < kDownloadSpaceFloorBytes) {
+        threshold_bytes = kDownloadSpaceFloorBytes;
+    }
+    // Candidate directories, checked exhaustively — we pick the one with
+    // the MOST free space so we don't fill up a tiny tmpfs or crowd out
+    // gcode storage on an embedded device.
+    const std::vector<std::string> candidates = download_dir_candidates(env);
 
     // Evaluate all candidates — pick the one with the most free space.
     // Track best across all writable dirs (even those below threshold) so we
@@ -2138,7 +2120,7 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     // usual one, but the K2's OpenWrt firmware ships no unzip binary and no
     // BusyBox unzip applet — only python3, which can do the job. Fail solely
     // when neither exists, rather than demanding unzip specifically.
-    if (path_is_zip(url) && available_zip_tool() == ZipTool::None) {
+    if (path_is_zip(url) && available_zip_tool(worker.plan.environment) == ZipTool::None) {
         spdlog::error("[UpdateChecker] Neither `unzip` nor a python3 with zipfile+zlib is "
                       "available — cannot install zip releases on this system");
         report_download_failure(&checker, worker, "missing_unzip",
@@ -2148,8 +2130,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     }
 
     DownloadPathDiag diag;
-    auto download_path =
-        get_download_path(&diag, required_download_space_bytes(worker.download_bytes));
+    auto download_path = get_download_path(worker.plan.environment, &diag,
+                                           required_download_space_bytes(worker.download_bytes));
     if (download_path.empty()) {
         // Build an actionable subtitle that names the dir we tried and the
         // shortfall, so users can see *where* to free up space rather than
@@ -2274,7 +2256,7 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     // Verify archive integrity (fork/exec to avoid shell injection)
     bool corrupt = false;
     if (path_is_zip(download_path)) {
-        switch (verify_zip_integrity(download_path)) {
+        switch (verify_zip_integrity(download_path, worker.plan.environment)) {
         case ZipIntegrity::Ok:
             break;
         case ZipIntegrity::Corrupt:
@@ -2289,7 +2271,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
             break;
         }
     } else {
-        corrupt = safe_exec({resolve_tool("gunzip"), "-t", download_path}) != 0;
+        corrupt = UpdateChecker::safe_exec({resolve_tool("gunzip"), "-t", download_path},
+                                           worker.plan.environment) != 0;
     }
     // Testing the archive took long enough for a reap to give up waiting.
     // From here the worker checks after every slow step, before it logs or
@@ -2310,7 +2293,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
 
     spdlog::info("[UpdateChecker] Archive verified OK");
 
-    const bool right_architecture = validate_elf_architecture(download_path);
+    const bool right_architecture =
+        validate_elf_architecture(download_path, worker.plan.environment);
     if (worker.abandoned.load()) {
         std::remove(download_path.c_str());
         return;
@@ -2370,14 +2354,15 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     do_install(&checker, worker.plan, download_path, origin, &worker);
 }
 
-UpdateChecker::ZipTool UpdateChecker::available_zip_tool() {
+UpdateChecker::ZipTool UpdateChecker::available_zip_tool(const ChildEnvironment& env) {
     if (!find_tool_path("unzip").empty()) {
         return ZipTool::Unzip;
     }
     // No unzip binary (K2's OpenWrt firmware). python3 can read zips itself,
     // but only with zipfile AND zlib — release archives are deflated.
     const std::string py_bin = find_tool_path("python3");
-    if (!py_bin.empty() && safe_exec({py_bin, "-c", "import zipfile, zlib"}) == 0) {
+    if (!py_bin.empty() &&
+        UpdateChecker::safe_exec({py_bin, "-c", "import zipfile, zlib"}, env) == 0) {
         return ZipTool::Python;
     }
     return ZipTool::None;
@@ -2405,11 +2390,12 @@ void ensure_member_executable(const std::string& extract_dir, const std::string&
 } // namespace
 
 int UpdateChecker::extract_zip_member(const std::string& zip_path, const std::string& extract_dir,
-                                      const std::string& member) {
+                                      const std::string& member, const ChildEnvironment& env) {
     // -q quiet, -o overwrite without prompting (no TTY during in-app updates).
     const std::string unzip_bin = find_tool_path("unzip");
     if (!unzip_bin.empty()) {
-        int ret = safe_exec({unzip_bin, "-q", "-o", zip_path, member, "-d", extract_dir});
+        int ret = UpdateChecker::safe_exec(
+            {unzip_bin, "-q", "-o", zip_path, member, "-d", extract_dir}, env);
         if (ret == 0) {
             ensure_member_executable(extract_dir, member);
         }
@@ -2418,14 +2404,16 @@ int UpdateChecker::extract_zip_member(const std::string& zip_path, const std::st
 
     const std::string py_bin = find_tool_path("python3");
     if (!py_bin.empty()) {
-        return safe_exec({py_bin, "-c", kPyExtractScript, zip_path, member, extract_dir});
+        return UpdateChecker::safe_exec(
+            {py_bin, "-c", kPyExtractScript, zip_path, member, extract_dir}, env);
     }
 
     spdlog::error("[UpdateChecker] No unzip binary and no python3 — cannot extract '{}'", member);
     return -1;
 }
 
-UpdateChecker::ZipIntegrity UpdateChecker::verify_zip_integrity(const std::string& zip_path) {
+UpdateChecker::ZipIntegrity UpdateChecker::verify_zip_integrity(const std::string& zip_path,
+                                                                const ChildEnvironment& env) {
     // python3's zipfile does a real per-entry CRC test. Prefer it over
     // `unzip -t`, which is either rejected outright or a silent no-op on the
     // BusyBox builds we ship to (see the header comment for the specifics).
@@ -2448,7 +2436,7 @@ UpdateChecker::ZipIntegrity UpdateChecker::verify_zip_integrity(const std::strin
             "    sys.exit(2)\n"
             "except Exception:\n"
             "    sys.exit(1)\n";
-        int ret = safe_exec({py_bin, "-c", kTestScript, zip_path});
+        int ret = UpdateChecker::safe_exec({py_bin, "-c", kTestScript, zip_path}, env);
         if (ret == 0) {
             return ZipIntegrity::Ok;
         }
@@ -2463,14 +2451,15 @@ UpdateChecker::ZipIntegrity UpdateChecker::verify_zip_integrity(const std::strin
     // without false-failing a valid archive the way `-t` does on BusyBox 1.31.
     const std::string unzip_bin = find_tool_path("unzip");
     if (!unzip_bin.empty()) {
-        int ret = safe_exec({unzip_bin, "-l", zip_path});
+        int ret = UpdateChecker::safe_exec({unzip_bin, "-l", zip_path}, env);
         return (ret == 0) ? ZipIntegrity::Ok : ZipIntegrity::Corrupt;
     }
 
     return ZipIntegrity::Unverifiable;
 }
 
-bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
+bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path,
+                                              const ChildEnvironment& env) {
     // Use the compile-time platform key to determine expected architecture.
     // uname().machine is unreliable: Pi4 with 64-bit kernel + 32-bit userspace
     // reports "aarch64" even though only 32-bit ARM binaries can execute.
@@ -2496,13 +2485,13 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
 
     int ret;
     if (is_zip) {
-        ret = extract_zip_member(tarball_path, temp_dir, binary_member);
+        ret = extract_zip_member(tarball_path, temp_dir, binary_member, env);
     } else {
-        ret = extract_tar_member(tarball_path, temp_dir, binary_member);
+        ret = extract_tar_member(tarball_path, temp_dir, binary_member, env);
     }
     if (ret != 0) {
         spdlog::warn("[UpdateChecker] Could not extract binary for validation, skipping");
-        safe_exec({rm_bin, "-rf", temp_dir});
+        UpdateChecker::safe_exec({rm_bin, "-rf", temp_dir}, env);
         return true;
     }
 
@@ -2512,7 +2501,7 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
     FILE* f = fopen(binary_path.c_str(), "rb");
     if (!f) {
         spdlog::warn("[UpdateChecker] Could not open extracted binary for validation");
-        safe_exec({rm_bin, "-rf", temp_dir});
+        UpdateChecker::safe_exec({rm_bin, "-rf", temp_dir}, env);
         return true;
     }
 
@@ -2520,7 +2509,7 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
     size_t nread = fread(header, 1, sizeof(header), f);
     fclose(f);
 
-    safe_exec({rm_bin, "-rf", temp_dir});
+    UpdateChecker::safe_exec({rm_bin, "-rf", temp_dir}, env);
 
     if (nread < 20) {
         spdlog::error("[UpdateChecker] Binary too small to be valid ELF ({} bytes)", nread);
@@ -2546,7 +2535,13 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     plan.version = version;
     plan.install_root_override = install_root_override_;
     plan.install_log_override = install_log_override_;
-    plan.timeout_seconds = install_timeout_seconds_;
+    plan.environment = ChildEnvironment::snapshot();
+    plan.rollback_dir = helix::update::rollback_dir();
+    plan.rollback_supported = helix::update::auto_rollback_supported();
+    plan.supervised = plan.environment.get("INVOCATION_ID") != nullptr ||
+                      plan.environment.get("HELIX_SUPERVISED") != nullptr;
+    plan.timeout = install_timeout_;
+    plan.poll_interval = install_poll_interval_;
     plan.complete_hold_ms = complete_hold_ms_;
     plan.restart_hold_ms = restart_hold_ms_;
     plan.restart_marshal_timeout_ms = restart_marshal_timeout_ms_;
@@ -2598,6 +2593,8 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
     };
 
     const std::string& version = plan.version;
+    // The app's environment as the main thread saw it when it planned this install.
+    const ChildEnvironment& env = plan.environment;
 
     if (worker && worker->cancelled.load()) {
         flog_info("[UpdateChecker] do_install() cancelled, aborting");
@@ -2638,7 +2635,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
     {
         if (!install_root.empty()) {
             std::string config_src_dir = install_root + "/config";
-            if (const char* env_dir = std::getenv("HELIX_CONFIG_DIR");
+            if (const char* env_dir = env.get("HELIX_CONFIG_DIR");
                 env_dir != nullptr && env_dir[0] != '\0') {
                 config_src_dir = env_dir;
             }
@@ -2650,11 +2647,11 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
             const std::string env_bak = env_backup_fallback();
 
             std::string fallback_dir = app_constants::update::backup_fallback_dir();
-            safe_exec({mkdir_bin, "-p", fallback_dir});
+            UpdateChecker::safe_exec({mkdir_bin, "-p", fallback_dir}, env);
 
             struct stat st {};
             if (stat(config_src.c_str(), &st) == 0) {
-                int ret = safe_exec({cp_bin, "-f", config_src, config_bak});
+                int ret = UpdateChecker::safe_exec({cp_bin, "-f", config_src, config_bak}, env);
                 if (ret == 0) {
                     flog_info("[UpdateChecker] Pre-update config backup: {}", config_bak);
                 } else {
@@ -2663,7 +2660,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                 }
             }
             if (stat(env_src.c_str(), &st) == 0) {
-                int ret = safe_exec({cp_bin, "-f", env_src, env_bak});
+                int ret = UpdateChecker::safe_exec({cp_bin, "-f", env_src, env_bak}, env);
                 if (ret == 0) {
                     flog_info("[UpdateChecker] Pre-update env backup: {}", env_bak);
                 } else {
@@ -2691,7 +2688,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
     const std::string rm_bin = resolve_tool("rm");
 
     flog_debug("[UpdateChecker] Extracting installer from tarball...");
-    install_script = extract_installer_from_tarball(tarball_path, extracted_dir);
+    install_script = extract_installer_from_tarball(tarball_path, extracted_dir, env);
     if (!install_script.empty()) {
         extracted_from_tarball = true;
         flog_info("[UpdateChecker] Using installer extracted from tarball: {}", install_script);
@@ -2699,7 +2696,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         // Fall back to local install.sh (best effort for older tarballs without it)
         flog_warn(
             "[UpdateChecker] Could not extract install.sh from tarball, falling back to local");
-        safe_exec({rm_bin, "-rf", extracted_dir});
+        UpdateChecker::safe_exec({rm_bin, "-rf", extracted_dir}, env);
         install_script = find_local_installer();
         flog_info("[UpdateChecker] Local installer search result: '{}'", install_script);
     }
@@ -2791,17 +2788,16 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
 
     // A manual install during an automatic install's trial ends that trial: the
     // guard would otherwise restore the trial's predecessor over this install.
-    if (origin == InstallOrigin::User && helix::update::rollback_guard_armed()) {
+    const std::string& rollback_guard_dir = plan.rollback_dir;
+    if (origin == InstallOrigin::User && helix::update::rollback_guard_armed(rollback_guard_dir)) {
         flog_info("[UpdateChecker] Manual install: ending the automatic update's rollback trial");
-        helix::update::disarm_rollback_guard();
+        helix::update::disarm_rollback_guard(rollback_guard_dir);
     }
 
     // An automatic install keeps the previous version beside the new one for the
     // launcher's rollback guard; install.sh refuses an update that cannot.
-    const std::string rollback_guard_dir = helix::update::rollback_dir();
     const bool keep_previous = helix::update::keep_previous_for_install(
-        origin == InstallOrigin::Automatic, helix::update::auto_rollback_supported(),
-        !rollback_guard_dir.empty());
+        origin == InstallOrigin::Automatic, plan.rollback_supported, !rollback_guard_dir.empty());
     // A print started from a slicer while the download ran owns the machine now.
     if (origin == InstallOrigin::Automatic && machine_busy(plan.machine_busy_hook)) {
         flog_info("[UpdateChecker] Automatic install of {} skipped: a job holds the machine",
@@ -2845,44 +2841,43 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
             flog_info("[UpdateChecker] Install log fd={}", log_fd);
         }
 
+        // Built before the fork: the child of this threaded process may not
+        // allocate or call setenv().
+        ChildEnvironment installer_env = env;
         // The installer re-detects the host, and a host only this build knows it
         // runs on (Arch Linux ARM on a tablet) looks unsupported to it. It takes
         // this key when its own detection finds nothing.
-        const std::string app_platform = helix::platform::current_key();
-        pid_t pid = fork();
+        installer_env.set("HELIX_APP_PLATFORM", helix::platform::current_key());
+        // An in-app self-update: install.sh skips stop_service/start_service on
+        // SysV, and the watchdog handles the restart.
+        installer_env.set("HELIX_SELF_UPDATE", "1");
+        if (keep_previous) {
+            installer_env.set("HELIX_UPDATE_KEEP_PREVIOUS", "1");
+            installer_env.set("HELIX_UPDATE_PREVIOUS_FILE", previous_file);
+            installer_env.set("HELIX_UPDATE_SWAPPED_FILE", swapped_file);
+        }
+        if (staging_writable) {
+            installer_env.set("TMP_DIR", staging_dir);
+        }
+        const char* argv[] = {install_script.c_str(), "--local", tarball_path.c_str(), "--update",
+                              nullptr};
+        // Without a log, install.sh writes where the app's own output goes.
+        ChildIo io;
+        io.stdout_fd = log_fd >= 0 ? log_fd : STDOUT_FILENO;
+        io.stderr_fd = log_fd >= 0 ? log_fd : STDERR_FILENO;
+        // A session of its own, so SIGTERM to the app's process group misses it.
+        // That does NOT escape the systemd cgroup, so install.sh must not rely on
+        // surviving a `systemctl stop helixscreen` mid-install. On a self-update
+        // the installer stops and starts nothing itself: the restart is this
+        // app's own _exit(0).
+        ChildOptions options;
+        options.new_session = true;
+        const pid_t pid =
+            spawn_child(install_script.c_str(), argv, installer_env.envp(), io, options);
         if (pid < 0) {
             flog_error("[UpdateChecker] fork() for install failed: {}", strerror(errno));
             if (log_fd >= 0)
                 close(log_fd);
-        } else if (pid == 0) {
-            if (log_fd >= 0) {
-                dup2(log_fd, STDOUT_FILENO);
-                dup2(log_fd, STDERR_FILENO);
-                close(log_fd);
-            }
-            // setsid() gives install.sh its own session so it isn't killed by
-            // SIGTERM propagation via the process group.  Note: this does NOT
-            // escape the systemd cgroup, so install.sh must not rely on
-            // surviving a `systemctl stop helixscreen` mid-install.  On a self-update
-            // the installer stops and starts nothing itself: the restart is this
-            // app's own _exit(0) (see HELIX_SELF_UPDATE below).
-            setsid();
-            // Tell install.sh this is an in-app self-update so it skips
-            // stop_service/start_service on SysV — the watchdog handles restart.
-            setenv("HELIX_SELF_UPDATE", "1", 1);
-            setenv("HELIX_APP_PLATFORM", app_platform.c_str(), 1);
-            if (keep_previous) {
-                setenv("HELIX_UPDATE_KEEP_PREVIOUS", "1", 1);
-                setenv("HELIX_UPDATE_PREVIOUS_FILE", previous_file.c_str(), 1);
-                setenv("HELIX_UPDATE_SWAPPED_FILE", swapped_file.c_str(), 1);
-            }
-            if (staging_writable) {
-                setenv("TMP_DIR", staging_dir.c_str(), 1);
-            }
-            const char* argv[] = {install_script.c_str(), "--local", tarball_path.c_str(),
-                                  "--update", nullptr};
-            execv(install_script.c_str(), const_cast<char**>(argv));
-            _exit(127);
         } else {
             // Naming the installer keeps the sentinel through a Moonraker
             // reconnect or an app restart while install.sh still runs.
@@ -2891,8 +2886,8 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
             if (log_fd >= 0)
                 close(log_fd);
 
-            const int timeout_seconds = plan.timeout_seconds;
-            constexpr auto kPollInterval = std::chrono::milliseconds(200);
+            const int timeout_seconds = static_cast<int>(
+                std::chrono::duration_cast<std::chrono::seconds>(plan.timeout).count());
             constexpr auto kTermGrace = std::chrono::milliseconds(500);
 
             static constexpr const char* install_message_keys[] = {
@@ -2909,8 +2904,8 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                                             .count());
             };
             int last_reported = 0;
-            const ChildWaitResult wait = terminate_and_reap(
-                pid, start + std::chrono::seconds(timeout_seconds), kTermGrace, kPollInterval, [&] {
+            const ChildWaitResult wait =
+                terminate_and_reap(pid, start + plan.timeout, kTermGrace, plan.poll_interval, [&] {
                     const int elapsed = elapsed_seconds();
                     if (elapsed >= last_reported + 10 && elapsed < timeout_seconds) {
                         last_reported = elapsed - elapsed % 10;
@@ -2998,7 +2993,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
               tarball_path, extracted_dir, extracted_from_tarball);
     std::remove(tarball_path.c_str());
     if (extracted_from_tarball) {
-        safe_exec({rm_bin, "-rf", extracted_dir});
+        UpdateChecker::safe_exec({rm_bin, "-rf", extracted_dir}, env);
     }
 
     // An automatic install whose swap already made the new tree live is not
@@ -3026,7 +3021,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         std::string reason = timed_out ? "install_timeout" : "install_failed";
         TelemetryManager::UpdateFailureDetail telemetry_detail;
         telemetry_detail.install_detail =
-            install_failure_telemetry_detail(install_lines, device_identifiers());
+            install_failure_telemetry_detail(install_lines, device_identifiers(env));
         TelemetryManager::instance().record_update_failure(
             reason, version, helix::platform::current_key(), -1, -1, ret, telemetry_detail);
         return;
@@ -3038,7 +3033,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                      ret, version);
         TelemetryManager::UpdateFailureDetail telemetry_detail;
         telemetry_detail.install_detail =
-            install_failure_telemetry_detail(install_lines, device_identifiers());
+            install_failure_telemetry_detail(install_lines, device_identifiers(env));
         TelemetryManager::instance().record_update_failure(
             timed_out ? "install_timeout_after_swap" : "install_failed_after_swap", version,
             helix::platform::current_key(), -1, -1, ret, telemetry_detail);
@@ -3150,9 +3145,11 @@ void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const Ins
     // The latch is reached through the shared state, not the checker: at
     // process exit the checker may be gone while this worker still runs.
     const auto state = plan.state;
-    helix::ui::queue_update("UpdateChecker::restart_after_install", [state, install_root]() {
-        perform_update_restart(*state, install_root);
-    });
+    const bool supervised = plan.supervised;
+    helix::ui::queue_update("UpdateChecker::restart_after_install",
+                            [state, install_root, supervised]() {
+                                perform_update_restart(*state, install_root, supervised);
+                            });
 
     // Backstop: nothing may leave a half-installed process running just because
     // the main loop is gone (headless run, shutdown already underway). If the
@@ -3163,10 +3160,11 @@ void UpdateChecker::finish_install_and_restart(UpdateChecker* checker, const Ins
     while (!state->restart_initiated.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    perform_update_restart(*state, install_root);
+    perform_update_restart(*state, install_root, supervised);
 }
 
-void UpdateChecker::perform_update_restart(InstallState& state, const std::string& install_root) {
+void UpdateChecker::perform_update_restart(InstallState& state, const std::string& install_root,
+                                           bool supervised) {
     if (state.restart_initiated.exchange(true)) {
         return;
     }
@@ -3179,7 +3177,6 @@ void UpdateChecker::perform_update_restart(InstallState& state, const std::strin
     // _exit(0) is used in all cases to avoid racing with destructors on other
     // threads — the binary on disk has been replaced and normal shutdown may
     // touch stale resources.
-    bool supervised = getenv("INVOCATION_ID") || getenv("HELIX_SUPERVISED");
 
     if (!supervised) {
         // No watchdog/systemd — fork+exec the new binary before exiting,
@@ -3430,7 +3427,8 @@ void UpdateChecker::settle_self_restart_sentinel(bool installed) {
 }
 
 std::string UpdateChecker::extract_installer_from_tarball(const std::string& tarball_path,
-                                                          const std::string& extract_dir) {
+                                                          const std::string& extract_dir,
+                                                          const ChildEnvironment& env) {
     // Member paths differ by archive format. The tar.gz has a top-level
     // helixscreen/ prefix ("helixscreen/install.sh") while the zip has a
     // FLAT layout ("install.sh") — that's the Moonraker Update Manager
@@ -3441,9 +3439,9 @@ std::string UpdateChecker::extract_installer_from_tarball(const std::string& tar
 
     int ext_ret;
     if (is_zip) {
-        ext_ret = extract_zip_member(tarball_path, extract_dir, member);
+        ext_ret = extract_zip_member(tarball_path, extract_dir, member, env);
     } else {
-        ext_ret = extract_tar_member(tarball_path, extract_dir, member);
+        ext_ret = extract_tar_member(tarball_path, extract_dir, member, env);
     }
 
     const std::string installer = is_zip ? (extract_dir + "/" + INSTALLER_FILENAME)

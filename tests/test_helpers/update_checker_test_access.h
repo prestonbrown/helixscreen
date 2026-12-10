@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/update_queue.h"
 #include "helix_thread.h"
 #include "system/update_checker.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -124,8 +126,13 @@ class UpdateCheckerTestAccess {
     }
 
     /// Shorten (or restore) how long do_install() waits for install.sh.
-    static void set_install_timeout(UpdateChecker& c, int seconds) {
-        c.install_timeout_seconds_ = seconds;
+    static void set_install_timeout(UpdateChecker& c, std::chrono::milliseconds timeout) {
+        c.install_timeout_ = timeout;
+    }
+
+    /// How often do_install() checks whether install.sh has exited.
+    static void set_install_poll_interval(UpdateChecker& c, std::chrono::milliseconds interval) {
+        c.install_poll_interval_ = interval;
     }
 
     /// Run the install step as the automatic scheduler would.
@@ -261,6 +268,62 @@ class UpdateCheckerTestAccess {
     static void reset_restart_state(UpdateChecker& c) {
         c.install_state_->restart_initiated.store(false);
     }
+
+    /// Every install setting a case may change through the seams above, and the
+    /// download state an install reports, as they stood when this was made, and
+    /// put back when it ends. The checker is a process-wide singleton, so an
+    /// install a case runs in its own process leaves the next case these.
+    class ScopedInstallSettings {
+      public:
+        explicit ScopedInstallSettings(UpdateChecker& c)
+            : c_(c), install_log_(c.install_log_override_), timeout_(c.install_timeout_),
+              poll_interval_(c.install_poll_interval_), complete_hold_ms_(c.complete_hold_ms_),
+              restart_hold_ms_(c.restart_hold_ms_),
+              restart_marshal_timeout_ms_(c.restart_marshal_timeout_ms_),
+              stop_after_arm_(c.stop_after_arm_for_test_), install_root_(c.install_root_override_),
+              machine_busy_hook_(c.machine_busy_hook_),
+              restart_action_(c.install_state_->restart_action),
+              installing_(c.install_state_->installing.load()), status_(c.download_status_.load()),
+              progress_(c.download_progress_.load()) {
+            std::lock_guard<std::mutex> lock(c.mutex_);
+            error_ = c.download_error_;
+        }
+        ~ScopedInstallSettings() {
+            c_.install_log_override_ = install_log_;
+            c_.install_timeout_ = timeout_;
+            c_.install_poll_interval_ = poll_interval_;
+            c_.complete_hold_ms_ = complete_hold_ms_;
+            c_.restart_hold_ms_ = restart_hold_ms_;
+            c_.restart_marshal_timeout_ms_ = restart_marshal_timeout_ms_;
+            c_.stop_after_arm_for_test_ = stop_after_arm_;
+            c_.install_root_override_ = install_root_;
+            c_.machine_busy_hook_ = machine_busy_hook_;
+            c_.install_state_->restart_action = restart_action_;
+            c_.install_state_->installing.store(installing_);
+            // Its subject writes are deferred: drained here, inside this case.
+            c_.report_download_status(status_, progress_, "", error_);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+        ScopedInstallSettings(const ScopedInstallSettings&) = delete;
+        ScopedInstallSettings& operator=(const ScopedInstallSettings&) = delete;
+
+      private:
+        UpdateChecker& c_;
+        std::string install_log_;
+        std::chrono::milliseconds timeout_;
+        std::chrono::milliseconds poll_interval_;
+        uint32_t complete_hold_ms_;
+        uint32_t restart_hold_ms_;
+        uint32_t restart_marshal_timeout_ms_;
+        bool stop_after_arm_;
+        std::string install_root_;
+        std::function<bool()> machine_busy_hook_;
+        std::function<void()> restart_action_;
+        bool installing_;
+        UpdateChecker::DownloadStatus status_;
+        int progress_;
+        std::string error_;
+    };
 
     /// Run the install step on @p tarball_path. Outside test mode this runs
     /// the tarball's install.sh against the host, so a caller sets

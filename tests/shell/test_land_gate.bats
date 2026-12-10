@@ -480,12 +480,87 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     contains "HELIX_HEADLESS=1 SDL_VIDEODRIVER=dummy" "$output"
 }
 
-@test "CI's unit-test step uses the filter the sweep passes, with explicit shard flags" {
-    local ci
-    ci=$(grep -F 'helix-tests "~[.] ~[slow]" --shard-count $NPROCS --shard-index $i' \
-        "$REPO_ROOT/.github/workflows/build.yml")
-    [ -n "$ci" ]
-    grep -qxF '        NPROCS=8' "$REPO_ROOT/.github/workflows/build.yml"
+# A fake helix-tests for the CI-parity case, in python: it lists 32 cases,
+# three of them named in the real weights file, each in a file of its own (so
+# the plan names every case on its own line), and logs the spec it was asked to
+# list to $FAKE_LOG. Listed with an --input-file it lists the names the file
+# quotes; run with one, it copies the file to $FAKE_RUNS/<file name>.
+parity_fake() { # <path>
+    local names="$BATS_TEST_TMPDIR/fake-names"
+    awk -F'\t' 'NR > 3 && $2 !~ /[&<>"\\]/ { print $2; if (++n == 3) exit }' \
+        "$REPO_ROOT/tests/shard_weights.tsv" >"$names"
+    for i in $(seq 1 29); do echo "cheap case $i" >>"$names"; done
+    export FAKE_NAMES="$names"
+    cat >"$1" <<'PY'
+#!/usr/bin/env python3
+import os, re, shutil, sys
+args = sys.argv[1:]
+src = args[args.index("--input-file") + 1] if "--input-file" in args else None
+if "--list-tests" in args:
+    if src:
+        names = [re.sub(r"\\(.)", r"\1", l.strip()[1:-1]) for l in open(src) if l.strip()]
+    else:
+        with open(os.environ["FAKE_LOG"], "a") as log:
+            log.write("list " + " ".join(args[: args.index("--list-tests")]) + "\n")
+        names = open(os.environ["FAKE_NAMES"]).read().splitlines()
+    print("<MatchingTests>" + "".join(
+        f"<TestCase><Name>{n}</Name><SourceInfo><File>tests/unit/f{i}.cpp</File></SourceInfo></TestCase>"
+        for i, n in enumerate(names)) + "</MatchingTests>")
+    sys.exit(0)
+shutil.copy(src, os.path.join(os.environ["FAKE_RUNS"], os.path.basename(src)))
+k = sum(1 for l in open(src) if l.strip())
+print(f"All tests passed ({k} assertions in {k} test cases)")
+PY
+    chmod +x "$1"
+}
+
+# build.yml's "Run unit tests" step, its ${{ matrix.leg }} set to $1.
+ci_unit_step() { # <leg>
+    awk '/- name: Run unit tests/ { step = 1; next }
+         step && /^ *- name:/ { exit }
+         step && /run: \|/ { body = 1; next }
+         body { print }' "$REPO_ROOT/.github/workflows/build.yml" |
+        sed "s/\${{ matrix.leg }}/$1/g"
+}
+
+# The gate is worth its name only while a case shares a process with the same
+# neighbours as in CI: CI's unit legs and the gate's ci-shards sweep (unit-sweep
+# at CI_SHARDS shards) must list the same selection and run the same plan files.
+@test "CI's unit legs run the shard plan the gate's ci-shards sweep runs" {
+    local fake="$BATS_TEST_TMPDIR/fake-tests" ci="$BATS_TEST_TMPDIR/ci" shards leg
+    export FAKE_LOG FAKE_RUNS
+    parity_fake "$fake"
+
+    mkdir -p "$ci/build/bin" "$ci/tests" "$BATS_TEST_TMPDIR/ci-runs"
+    cp "$fake" "$ci/build/bin/helix-tests"
+    ln -s "$REPO_ROOT/scripts" "$ci/scripts"
+    cp "$REPO_ROOT/tests/shard_weights.tsv" "$ci/tests/"
+    FAKE_LOG="$BATS_TEST_TMPDIR/ci-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/ci-runs"
+    legs=$(sed -n 's/^ *leg: \[\(.*\)\]$/\1/p' "$REPO_ROOT/.github/workflows/build.yml" | tr -d ,)
+    [ -n "$legs" ]
+    for leg in $legs; do
+        ci_unit_step "$leg" >"$BATS_TEST_TMPDIR/ci-step-$leg.sh"
+        run bash -e -c "cd '$ci' && . '$BATS_TEST_TMPDIR/ci-step-$leg.sh'"
+        [ "$status" -eq 0 ] || fail "CI leg $leg: $output"
+    done
+
+    # The gate's ci-shards step: unit-sweep at make's CI_SHARDS shards.
+    unset MAKE
+    shards=$(scratch_make -s --eval 'parity-ci-shards: ; @echo $(CI_SHARDS)' parity-ci-shards)
+    [ -n "$shards" ]
+    # land-gate.sh run by hand takes the same count.
+    grep -qxF "CI_SHARDS=\${CI_SHARDS:-$shards}" "$REPO_ROOT/scripts/land-gate.sh"
+    mkdir -p "$BATS_TEST_TMPDIR/gate-runs"
+    FAKE_LOG="$BATS_TEST_TMPDIR/gate-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/gate-runs"
+    run scratch_make -o test-build unit-sweep TEST_BIN="$fake" NPROCS="$shards" \
+        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" ENV_LEAK_GATE=0
+    [ "$status" -eq 0 ] || fail "gate sweep: $output"
+
+    diff <(sort -u "$BATS_TEST_TMPDIR/ci-list.log") <(sort -u "$BATS_TEST_TMPDIR/gate-list.log") ||
+        fail "CI and the gate list different selections"
+    [ "$(ls "$BATS_TEST_TMPDIR/gate-runs" | wc -l)" -eq "$shards" ]
+    diff -r "$BATS_TEST_TMPDIR/ci-runs" "$BATS_TEST_TMPDIR/gate-runs" ||
+        fail "CI and the gate ran different shard plans"
 }
 
 @test "a step past LAND_GATE_STEP_TIMEOUT is killed and reads TIMEOUT, failing the gate" {

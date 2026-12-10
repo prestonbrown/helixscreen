@@ -371,12 +371,18 @@ jobs:
       run: |
         NPROCS=8
         LEGS=2
+        # The shards split by measured case time (scripts/shard_plan.py), the
+        # plan land-gate's CI_SHARDS sweep runs when it runs every case (a FULL
+        # plan), so each case shares a process with the same neighbours there
+        # and here. A selected gate sweep plans only its subset.
+        python3 scripts/shard_plan.py plan --bin ./build/bin/helix-tests --weights tests/shard_weights.tsv \
+          --shards $NPROCS --out shard-plan -- "~[.] ~[slow]"
         echo "Running shards ${{ matrix.leg }}, $(( ${{ matrix.leg }} + LEGS )), ... of $NPROCS in parallel..."
         pids=""
         for i in $(seq ${{ matrix.leg }} $LEGS $((NPROCS-1))); do
           # Subshell + pipefail: without both, $! is the sed at the end of the
           # pipeline and `wait` collects sed's status, so a failing shard exits 0.
-          (set -o pipefail; ./build/bin/helix-tests "~[.] ~[slow]" --shard-count $NPROCS --shard-index $i 2>&1 | sed "s/^/[shard $i] /") &
+          (set -o pipefail; ./build/bin/helix-tests -# --input-file shard-plan/$i.txt 2>&1 | sed "s/^/[shard $i] /") &
           pids="$pids $!"
         done
         failed=0

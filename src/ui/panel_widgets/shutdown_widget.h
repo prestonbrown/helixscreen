@@ -59,6 +59,7 @@ enum class ShutdownDialogMode {
     SingleViaMoonraker,  ///< Same host, Moonraker up: machine.shutdown takes the device down.
     SingleViaLocalPower, ///< Same host, Moonraker down or unable to: SystemPower on this host.
     Dual,                ///< Different hosts: Both / Printer / Screen split buttons.
+    PrinterOnly, ///< This screen cannot power its own host: Shutdown / Reboot via Moonraker.
 };
 
 struct ShutdownDialogPlan {
@@ -80,8 +81,20 @@ struct ShutdownDialogPlan {
 ///
 /// A remote screen opens on Screen: the user is standing at the screen, and
 /// powering down a printer on another machine has to be chosen on purpose.
+///
+/// A screen that cannot power its own host (@p screen_power_supported false,
+/// from platform_screen_power_supported(): Android and the ESP32 panel) gets
+/// PrinterOnly whatever the host verdict says, so it never offers Screen or
+/// Both and never reaches SystemPower.
 ShutdownDialogPlan plan_shutdown_dialog(bool api_connected, bool live_moonraker_remote,
-                                        bool configured_host_same, bool this_host_runs_systemd);
+                                        bool configured_host_same, bool this_host_runs_systemd,
+                                        bool screen_power_supported);
+
+/// Power this host down: every screen, Both and same-host local action ends
+/// here. Failed, without trying, where platform_screen_power_supported() is
+/// false. Test mode reports Dispatched with a toast and touches nothing. Once
+/// dispatched the panel holds opaque black until init stops the process.
+PowerResult invoke_local_power(bool is_reboot);
 
 /// Run @p power; only when it dispatched, @p stop_drawing and then @p clear.
 /// LVGL repaints over a clear within a frame unless drawing has stopped, and
@@ -144,7 +157,8 @@ PowerJobState classify_power_job(bool job_state_known, bool job_active);
 /// Decide a power request. Pure.
 ///
 /// A dual-host screen with a target chosen in Settings (@p target) opens its
-/// dialog on that target instead of @p plan's default. A request runs without
+/// dialog on that target instead of @p plan's default. A printer-only screen
+/// counts its one scope settled for every target but a stored Screen. A request runs without
 /// the dialog only when its entry point already names the action, the
 /// confirmation setting is off, @p job is Idle (powering down ruins
 /// it), and the scope is settled: a single-host screen has one, a dual-host

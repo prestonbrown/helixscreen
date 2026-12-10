@@ -2412,7 +2412,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
     // Deliberately OUTSIDE the DisplayManager guard above — this is not a
     // display property, and would silently vanish on headless/early-init.
     static const char* const zip_tool = []() -> const char* {
-        switch (UpdateChecker::available_zip_tool()) {
+        switch (UpdateChecker::available_zip_tool(helix::ChildEnvironment::snapshot())) {
         case UpdateChecker::ZipTool::Unzip:
             return "unzip";
         case UpdateChecker::ZipTool::Python:

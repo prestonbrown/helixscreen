@@ -132,15 +132,33 @@ suite (CMake + Unity). See [helix-xml Engine Tests](#helix-xml-engine-tests-sepa
 
 ## Parallel Execution
 
-Tests run in parallel by default using Catch2's sharding. Each shard runs in a separate process with its own LVGL instance.
+Tests run in parallel in shards, each a separate process with its own LVGL instance. A sweep
+in declaration order splits by measured time: `scripts/shard_plan.py` places whole test files
+(by their `-#` filename tag) heaviest first on the least-loaded shard, from the case times in
+`tests/shard_weights.tsv`, and checks through the binary that the shards hold every selected
+case once. Catch2's own `--shard-count` splits by case count, and the sweep's wall time is then
+its heaviest run of files. CI's unit legs run the plan land-gate's full `CI_SHARDS` sweep
+runs; a selected gate sweep plans only the cases it selected.
+
+Only a sweep of at most `SHARD_PLAN_MAX` shards (default `nproc`, never below `CI_SHARDS`, so
+land-gate's sweep matches CI's composition on any host) is planned. With more shards
+than cores the shards queue for the CPU and the slowest no longer sets the wall time, so the plan's
+listing (about 6 s at 96 shards) only adds to it: the local sweep's three shards per core split by
+position, and land-gate's `CI_SHARDS` sweep is planned.
 
 ```bash
-# What make unit-sweep does internally:
+# What a planned sweep (NPROCS shards, at most SHARD_PLAN_MAX) does internally:
+python3 scripts/shard_plan.py plan --bin ./build/bin/helix-tests --weights tests/shard_weights.tsv \
+    --shards $NPROCS --out "$dir/plan" -- "~[.] ~[slow]"
 for i in $(seq 0 $((NPROCS-1))); do
-    ./build/bin/helix-tests "~[.] ~[slow]" --shard-count $NPROCS --shard-index $i &
+    ./build/bin/helix-tests -# --input-file "$dir/plan/$i.txt" &
 done
 wait
 ```
+
+`SHARD_PLAN=0` splits by position instead. `make shard-weights` rewrites the weights (on a
+quiet zeus); until then a new case costs the default weight, which degrades the balance and
+never drops the case.
 
 | Machine | Serial | Parallel | Speedup |
 |---------|--------|----------|---------|
@@ -161,7 +179,7 @@ first, stopping at the first way that fails:
 |-------|-----------|
 | `alone` | only the failing case(s), via `--input-file` |
 | `alone-pinned` | the same on one CPU (`taskset -c N`) |
-| `composition` | the whole shard again: same filter, order flags, `--shard-count`/`--shard-index` |
+| `composition` | the whole shard again: same filter, order flags, `--shard-count`/`--shard-index`, or the shard's plan file |
 | `composition-pinned` | the whole shard on one CPU |
 
 ```
@@ -172,7 +190,7 @@ shard 95
   ran 194 test case(s) -> /tmp/helix-shards-TINI6P/95.tests (build/bin/helix-tests --input-file replays it)
   failing assertion(s): tests/unit/test_widget_content_fits.cpp:858
   failing case(s) -> /tmp/helix-shards-TINI6P/95.failed:
-    firmware_restart tile fits its cell
+    "firmware_restart tile fits its cell"
   shard repro: build/bin/helix-tests '~[.] ~[slow]' --shard-count 96 --shard-index 95
   alone: failed 0/3
   alone-pinned: failed 0/3
@@ -214,12 +232,14 @@ shard 95
   Set `SHARD_ARTIFACT_ROOT=$(PWD)/build` in CI to collect them as artifacts.
 - **A shard that dies with no `FAILED` marker** crashed *after* its assertions
   passed — a teardown or static-destructor fault. It is reported as a warning
-  and does not fail the run; only the composition stages can re-run it.
+  and does not fail the run; only the composition stages can re-run it. A
+  shard split by measured time that ran fewer cases than its plan lists (one
+  that died between cases prints no totals) fails the run, crash or not.
 
-> **Shard numbers are not stable.** Catch2 distributes test cases across shards
-> by position, so adding or removing *any* test reshuffles every shard's
-> contents. A failure moving from shard 51 to shard 85 between runs is not
-> evidence that your change caused it — the isolation re-run is.
+> **Shard numbers are not stable.** Adding or removing *any* test, or new
+> weights, can move files between shards. A failure moving from shard 51 to
+> shard 85 between runs is not evidence that your change caused it; the
+> isolation re-run is.
 
 ### A red that goes away: `make flake-hunt`
 
