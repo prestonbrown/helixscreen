@@ -8,8 +8,6 @@
 #include "ui_notification_manager.h"
 #include "ui_printer_status_icon.h"
 #include "ui_toast_manager.h"
-
-#include "discovery_wiring.h"
 #if HELIX_HAS_IMAGE_ICONS
 #include "ui_user_icons.h"
 #endif
@@ -20,6 +18,7 @@
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "discovery_wiring.h"
 #include "display_settings_manager.h"
 #include "filament_consumption_tracker.h"
 #include "first_run_tour.h"
