@@ -2444,19 +2444,26 @@ TEST_CASE("The installer is told the platform of the build that runs it",
     auto tmp = make_temp_dir("helix_install_platform");
     REQUIRE(!tmp.empty());
     const std::string seen = tmp + "/seen_platform";
-    const std::string tarball = installer_tarball(
-        tmp, "#!/bin/sh\nprintf '%s' \"${HELIX_APP_PLATFORM-unset}\" > '" + seen + "'\nexit 1\n");
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nprintf '%s %s' \"${HELIX_APP_PLATFORM-unset}\" "
+                               "\"${HELIX_SELF_UPDATE-unset}\" > '" +
+                                   seen + "'\nexit 1\n");
 
     {
         helix::ScopedEnv no_platform("HELIX_APP_PLATFORM", nullptr);
+        helix::ScopedEnv no_self_update("HELIX_SELF_UPDATE", nullptr);
         InProcessInstall install(tmp);
         install.run(tarball);
+        // Set for install.sh alone: the app's own environment stays as it was.
+        CHECK(std::getenv("HELIX_APP_PLATFORM") == nullptr);
+        CHECK(std::getenv("HELIX_SELF_UPDATE") == nullptr);
     }
 
     std::ifstream in(seen);
-    std::string platform((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string seen_by_installer((std::istreambuf_iterator<char>(in)),
+                                  std::istreambuf_iterator<char>());
     REQUIRE_FALSE(helix::platform::current_key().empty());
-    CHECK(platform == helix::platform::current_key());
+    CHECK(seen_by_installer == helix::platform::current_key() + " 1");
 
     remove_dir(tmp);
 }

@@ -3,6 +3,7 @@
 
 #include "system/child_process.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <fcntl.h>
@@ -17,7 +18,69 @@
 #include <sys/syscall.h>
 #endif
 
+#if !defined(ESP_PLATFORM)
+extern char** environ; // NAMESPACE_OK: declared by POSIX, not ours to scope
+#endif
+
 namespace helix {
+
+namespace {
+
+/// True when @p var, a NAME=value entry, is the variable @p name.
+bool entry_names(const std::string& var, std::string_view name) {
+    return var.size() > name.size() && var.compare(0, name.size(), name) == 0 &&
+           var[name.size()] == '=';
+}
+
+} // namespace
+
+ChildEnvironment::ChildEnvironment() {
+#if !defined(ESP_PLATFORM)
+    for (char** e = environ; e != nullptr && *e != nullptr; ++e) {
+        vars_.emplace_back(*e);
+    }
+#endif
+}
+
+std::vector<std::string>::iterator ChildEnvironment::find(std::string_view name) {
+    return std::find_if(vars_.begin(), vars_.end(),
+                        [name](const std::string& var) { return entry_names(var, name); });
+}
+
+void ChildEnvironment::set(std::string_view name, std::string_view value) {
+    std::string var;
+    var.reserve(name.size() + 1 + value.size());
+    var.append(name).append("=").append(value);
+    if (auto it = find(name); it != vars_.end()) {
+        *it = std::move(var);
+    } else {
+        vars_.push_back(std::move(var));
+    }
+}
+
+void ChildEnvironment::unset(std::string_view name) {
+    if (auto it = find(name); it != vars_.end()) {
+        vars_.erase(it);
+    }
+}
+
+const char* ChildEnvironment::get(std::string_view name) const {
+    for (const auto& var : vars_) {
+        if (entry_names(var, name)) {
+            return var.c_str() + name.size() + 1;
+        }
+    }
+    return nullptr;
+}
+
+char* const* ChildEnvironment::envp() {
+    envp_.clear();
+    for (auto& var : vars_) {
+        envp_.push_back(var.data());
+    }
+    envp_.push_back(nullptr);
+    return envp_.data();
+}
 
 #if !defined(ESP_PLATFORM)
 namespace {
@@ -84,6 +147,9 @@ pid_t spawn_child(const char* file, const char* const* argv, char* const* envp, 
     }
 #endif
     (void)parent;
+    if (options.new_session) {
+        setsid();
+    }
     sigprocmask(SIG_SETMASK, &old_mask, nullptr);
 
     // Every source moves above stderr first: one sitting on 0, 1 or 2 (an app

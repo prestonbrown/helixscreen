@@ -401,6 +401,31 @@ std::string find_tool_path(const std::string& name) {
     return "";
 }
 
+/// The PATH a child gets when the app runs with none.
+constexpr const char* kChildDefaultPath =
+    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// The first executable `name` in the colon-separated @p path, or `name`
+/// itself when none is there (its exec then fails, and the child exits 127).
+std::string find_on_path(const std::string& name, const char* path) {
+    std::string_view dirs = path != nullptr ? path : "";
+    while (!dirs.empty()) {
+        const auto colon = dirs.find(':');
+        const std::string_view dir = dirs.substr(0, colon);
+        if (!dir.empty()) {
+            const std::string candidate = std::string(dir) + "/" + name;
+            if (access(candidate.c_str(), X_OK) == 0) {
+                return candidate;
+            }
+        }
+        if (colon == std::string_view::npos) {
+            break;
+        }
+        dirs.remove_prefix(colon + 1);
+    }
+    return name;
+}
+
 /**
  * @brief Resolve a system tool to an absolute path, falling back to bare name.
  *
@@ -460,6 +485,23 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
         return -1;
     }
 
+    // Built before the fork: the child of this threaded process may not
+    // allocate or call setenv(). Tools like tar and gunzip spawn subprocesses
+    // (gzip, sh) that need PATH, and systemd services may clear it entirely.
+    ChildEnvironment env;
+    if (const char* path = env.get("PATH"); path == nullptr || path[0] == '\0') {
+        env.set("PATH", kChildDefaultPath);
+    }
+    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox).
+    const std::string program =
+        args[0].find('/') == std::string::npos ? find_on_path(args[0], env.get("PATH")) : args[0];
+    std::vector<const char*> argv;
+    argv.reserve(args.size() + 1);
+    for (const auto& arg : args) {
+        argv.push_back(arg.c_str());
+    }
+    argv.push_back(nullptr);
+
     int stderr_pipe[2] = {-1, -1};
     if (capture_stderr) {
         if (pipe(stderr_pipe) < 0) {
@@ -467,55 +509,22 @@ int safe_exec(const std::vector<std::string>& args, bool capture_stderr = false)
         }
     }
 
-    pid_t pid = fork();
+    ChildIo io;
+    io.stderr_fd = capture_stderr ? stderr_pipe[1] : -1;
+    const pid_t pid = spawn_child(program.c_str(), argv.data(), env.envp(), io);
+    if (capture_stderr) {
+        close(stderr_pipe[1]); // the child holds its own copy
+    }
     if (pid < 0) {
         spdlog::error("[UpdateChecker] fork() failed: {}", strerror(errno));
         if (capture_stderr) {
             close(stderr_pipe[0]);
-            close(stderr_pipe[1]);
         }
         return -1;
     }
 
-    if (pid == 0) {
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            if (!capture_stderr) {
-                dup2(devnull, STDERR_FILENO);
-            }
-            close(devnull);
-        }
-        if (capture_stderr) {
-            close(stderr_pipe[0]); // close read end in child
-            dup2(stderr_pipe[1], STDERR_FILENO);
-            close(stderr_pipe[1]);
-        }
-
-        // Ensure child has a usable PATH — tools like tar and gunzip spawn
-        // subprocesses (gzip, sh) that need PATH to work.  Systemd services
-        // may clear PATH entirely, breaking those internal lookups.
-        const char* cur_path = std::getenv("PATH");
-        if (!cur_path || cur_path[0] == '\0') {
-            setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
-        }
-
-        std::vector<char*> argv;
-        argv.reserve(args.size() + 1);
-        for (const auto& arg : args) {
-            argv.push_back(const_cast<char*>(arg.c_str()));
-        }
-        argv.push_back(nullptr);
-
-        // Use execvp for PATH lookup (e.g. gunzip on BusyBox embedded systems)
-        execvp(argv[0], argv.data());
-        // If execvp returns, it failed
-        _exit(127);
-    }
-
     std::string stderr_output;
     if (capture_stderr) {
-        close(stderr_pipe[1]); // close write end in parent
         char buf[1024];
         ssize_t n;
         while ((n = read(stderr_pipe[0], buf, sizeof(buf) - 1)) > 0) {
@@ -2845,44 +2854,42 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
             flog_info("[UpdateChecker] Install log fd={}", log_fd);
         }
 
+        // Built before the fork: the child of this threaded process may not
+        // allocate or call setenv().
+        ChildEnvironment env;
         // The installer re-detects the host, and a host only this build knows it
         // runs on (Arch Linux ARM on a tablet) looks unsupported to it. It takes
         // this key when its own detection finds nothing.
-        const std::string app_platform = helix::platform::current_key();
-        pid_t pid = fork();
+        env.set("HELIX_APP_PLATFORM", helix::platform::current_key());
+        // An in-app self-update: install.sh skips stop_service/start_service on
+        // SysV, and the watchdog handles the restart.
+        env.set("HELIX_SELF_UPDATE", "1");
+        if (keep_previous) {
+            env.set("HELIX_UPDATE_KEEP_PREVIOUS", "1");
+            env.set("HELIX_UPDATE_PREVIOUS_FILE", previous_file);
+            env.set("HELIX_UPDATE_SWAPPED_FILE", swapped_file);
+        }
+        if (staging_writable) {
+            env.set("TMP_DIR", staging_dir);
+        }
+        const char* argv[] = {install_script.c_str(), "--local", tarball_path.c_str(), "--update",
+                              nullptr};
+        // Without a log, install.sh writes where the app's own output goes.
+        ChildIo io;
+        io.stdout_fd = log_fd >= 0 ? log_fd : STDOUT_FILENO;
+        io.stderr_fd = log_fd >= 0 ? log_fd : STDERR_FILENO;
+        // A session of its own, so SIGTERM to the app's process group misses it.
+        // That does NOT escape the systemd cgroup, so install.sh must not rely on
+        // surviving a `systemctl stop helixscreen` mid-install. On a self-update
+        // the installer stops and starts nothing itself: the restart is this
+        // app's own _exit(0).
+        ChildOptions options;
+        options.new_session = true;
+        const pid_t pid = spawn_child(install_script.c_str(), argv, env.envp(), io, options);
         if (pid < 0) {
             flog_error("[UpdateChecker] fork() for install failed: {}", strerror(errno));
             if (log_fd >= 0)
                 close(log_fd);
-        } else if (pid == 0) {
-            if (log_fd >= 0) {
-                dup2(log_fd, STDOUT_FILENO);
-                dup2(log_fd, STDERR_FILENO);
-                close(log_fd);
-            }
-            // setsid() gives install.sh its own session so it isn't killed by
-            // SIGTERM propagation via the process group.  Note: this does NOT
-            // escape the systemd cgroup, so install.sh must not rely on
-            // surviving a `systemctl stop helixscreen` mid-install.  On a self-update
-            // the installer stops and starts nothing itself: the restart is this
-            // app's own _exit(0) (see HELIX_SELF_UPDATE below).
-            setsid();
-            // Tell install.sh this is an in-app self-update so it skips
-            // stop_service/start_service on SysV — the watchdog handles restart.
-            setenv("HELIX_SELF_UPDATE", "1", 1);
-            setenv("HELIX_APP_PLATFORM", app_platform.c_str(), 1);
-            if (keep_previous) {
-                setenv("HELIX_UPDATE_KEEP_PREVIOUS", "1", 1);
-                setenv("HELIX_UPDATE_PREVIOUS_FILE", previous_file.c_str(), 1);
-                setenv("HELIX_UPDATE_SWAPPED_FILE", swapped_file.c_str(), 1);
-            }
-            if (staging_writable) {
-                setenv("TMP_DIR", staging_dir.c_str(), 1);
-            }
-            const char* argv[] = {install_script.c_str(), "--local", tarball_path.c_str(),
-                                  "--update", nullptr};
-            execv(install_script.c_str(), const_cast<char**>(argv));
-            _exit(127);
         } else {
             // Naming the installer keeps the sentinel through a Moonraker
             // reconnect or an app restart while install.sh still runs.

@@ -4,7 +4,10 @@
 
 #include <chrono>
 #include <functional>
+#include <string>
+#include <string_view>
 #include <sys/types.h>
+#include <vector>
 
 namespace helix {
 
@@ -26,6 +29,37 @@ struct ChildOptions {
     /// a crashed app leaves no child running. A child whose app is already
     /// gone by the time it arms this exits 127 instead.
     bool die_with_parent = false;
+    /// Start the child in a session and process group of its own (setsid), so
+    /// a signal to the app's group misses it and kill(-pid) reaches all it starts.
+    bool new_session = false;
+};
+
+/**
+ * @brief The app's environment with some variables set or removed, for a child
+ *
+ * Built before spawn_child(): the child of a threaded process may not call
+ * setenv(), which takes libc's environment lock and allocates. The app's own
+ * environment is read once, at construction, and never changed.
+ */
+class ChildEnvironment {
+  public:
+    ChildEnvironment();
+
+    /// @p name is @p value in the child.
+    void set(std::string_view name, std::string_view value);
+    /// @p name is absent from the child.
+    void unset(std::string_view name);
+    /// The child's value of @p name, or nullptr when it has none.
+    [[nodiscard]] const char* get(std::string_view name) const;
+
+    /// The envp to hand spawn_child(); valid until the next set() or unset().
+    [[nodiscard]] char* const* envp();
+
+  private:
+    std::vector<std::string>::iterator find(std::string_view name);
+
+    std::vector<std::string> vars_;
+    std::vector<char*> envp_;
 };
 
 /**
