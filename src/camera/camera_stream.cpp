@@ -440,6 +440,10 @@ void CameraStream::stream_thread_func() {
                 }
 
                 if (state == HP_HEADERS_COMPLETE) {
+                    // libhv re-sends a request once when its connection drops, and the
+                    // new response starts a new multipart stream: a part the dropped one
+                    // left half-read must not be joined to it.
+                    recv_buf_.clear();
                     std::string content_type = resp->GetHeader("Content-Type");
                     boundary_ = parse_boundary(content_type);
                     if (boundary_.empty()) {
