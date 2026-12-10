@@ -24,6 +24,7 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "active_print_render.h"
 #include "ams_state.h"
 #include "app_constants.h"
 #include "app_globals.h"
@@ -1122,6 +1123,8 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
                 panel->show_gcode_viewer(false);
                 panel->lifecycle_.set_gcode_loaded(false);
                 panel->preview_.forget_gcode();
+                // The home tile drops back to the thumbnail in the same turn.
+                helix::ui::ActivePrintRender::instance().refresh();
             },
             this);
     } else {
@@ -1345,8 +1348,11 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[{}] on_deactivating()", get_name());
     sync_inline_tune();
 
-    // The panel is no longer visible: drop the queued G-code load
-    preview_.cancel_pending_load();
+    // The panel is no longer visible: drop the queued G-code load, unless its
+    // 2D render feeds the home tile while hidden.
+    if (!preview_.load_while_hidden()) {
+        preview_.cancel_pending_load();
+    }
 
     // Note: bar animation cancellation is handled by lv_bar_destructor()
     // when widgets are deleted. Manual lv_anim_delete(bar_ptr) uses the wrong
