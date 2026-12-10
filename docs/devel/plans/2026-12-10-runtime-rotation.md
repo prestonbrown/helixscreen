@@ -182,7 +182,7 @@ window drags, wrong first step for #1261.
    Audit the 44 pointer-holding views for out-of-band population; move it into `repopulate()`.
    Measuring overlays (belt tension, resonance, calibration run, bed mesh probe) implement
    `rebuild_blocked()`.
-3. *Chrome.* Rebuild `navigation_bar` and the E-stop in place on a flip (re-register, recreate
+3. *Chrome.* (done: measured `nav_width` and the portrait bar height `button_height_lg` as the only chrome tokens that moved; helix-xml re-resolves style lengths in place) Rebuild `navigation_bar` and the E-stop in place on a flip (re-register, recreate
    under `app_layout`, `replace` nav button pointers in `ui_nav_navbar.cpp`), or move
    `nav_width` / `button_height_lg` onto a subject-driven style. Pick after measuring which
    chrome px tokens actually differ across 800x480 <-> 480x800 and 1280x800 <-> 800x1280.

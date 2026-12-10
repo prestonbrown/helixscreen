@@ -26,6 +26,7 @@
 #include "overlay_base.h"
 #include "theme_manager.h"
 
+#include <cstdlib>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -459,4 +460,34 @@ TEST_CASE_METHOD(ResizeRebuildFixture,
     nav.go_back();
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(600);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "a built widget sized by a style token follows a token change",
+                 "[resize][theme][runtime-rotation]") {
+    lv_display_t* disp = lv_display_get_default();
+    REQUIRE(disp != nullptr);
+    theme_manager_refresh_layout_constants(disp);
+    lv_xml_register_component_from_data(
+        "resize_token_strip", "<component><styles><style name=\"strip\" width=\"#nav_width\"/>"
+                              "</styles><view extends=\"lv_obj\" height=\"40\">"
+                              "<style name=\"strip\"/></view></component>");
+    auto* strip =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "resize_token_strip", nullptr));
+    REQUIRE(strip != nullptr);
+    lv_obj_update_layout(strip);
+    const std::string before = lv_xml_get_const(nullptr, "nav_width");
+    CHECK(lv_obj_get_width(strip) == std::atoi(before.c_str()));
+
+    {
+        // nav_width's own ladder steps up here (see the tier test above).
+        ScopedResolution wider(disp, 1000, 480);
+        REQUIRE(theme_manager_refresh_layout_constants(disp));
+        const std::string after = lv_xml_get_const(nullptr, "nav_width");
+        REQUIRE(after != before);
+        lv_obj_update_layout(strip);
+        CHECK(lv_obj_get_width(strip) == std::atoi(after.c_str()));
+    }
+    theme_manager_refresh_layout_constants(disp);
+    lv_obj_delete(strip);
+    lv_xml_component_unregister("resize_token_strip");
 }
