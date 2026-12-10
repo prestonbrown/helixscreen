@@ -165,14 +165,14 @@ bool is_valid_port(const std::string& port_str_raw) {
     return port && *port > 0 && *port <= 65535;
 }
 
+namespace helix {
+
 std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_app) {
     if (!helix::text_io::trim(stored_host).empty()) {
         return stored_host;
     }
     return is_app ? std::string() : std::string("127.0.0.1");
 }
-
-namespace helix {
 
 bool connect_failure_reads_socket_error(int io_error) {
     return io_error == ENOTCONN || io_error == EINVAL;

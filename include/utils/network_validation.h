@@ -41,6 +41,8 @@ bool is_valid_port(const std::string& port_str);
 std::string sanitize_port(const char* str);
 std::string sanitize_port(const std::string& str);
 
+namespace helix {
+
 /**
  * @brief Resolve the Moonraker host to pre-fill in the setup wizard
  *
@@ -56,8 +58,6 @@ std::string sanitize_port(const std::string& str);
  * @return stored_host if it is non-blank, else "127.0.0.1" (host build) or "" (app)
  */
 std::string resolve_moonraker_host_default(const std::string& stored_host, bool is_app);
-
-namespace helix {
 
 /**
  * @brief Whether a failed attempt's io error only says "never connected"
