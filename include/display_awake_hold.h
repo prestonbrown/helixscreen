@@ -9,7 +9,9 @@ namespace helix {
  * While it is held, DisplaySleepController neither dims, starts a screensaver nor
  * sleeps, whatever the sleep-while-printing setting, and a display that is already
  * dimmed wakes on its next tick. For a view that waits on the user while the machine
- * is held mid-operation. release() without a matching acquire() does nothing.
+ * is held mid-operation. After a Moonraker outage of kDisconnectedHoldLapseMs the hold
+ * stops applying until the connection returns (helix::DisconnectedHoldLapse).
+ * release() without a matching acquire() does nothing.
  * Main thread only.
  */
 class DisplayAwakeHold {

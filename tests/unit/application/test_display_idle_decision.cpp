@@ -406,3 +406,31 @@ TEST_CASE("pointer_loss_ends_power_off truth table", "[display][idle_decision][2
         CHECK(helix::pointer_loss_ends_power_off(r.sleeping, r.mechanism) == r.want);
     }
 }
+
+TEST_CASE("DisconnectedHoldLapse: holds lapse after a continuous outage of the lapse time",
+          "[display][idle_decision][disconnected-hold-lapse]") {
+    using helix::kDisconnectedHoldLapseMs;
+    // Start near the top of the 32-bit clock so the outage spans a wrap.
+    const uint32_t t0 = UINT32_MAX - 1000U;
+    helix::DisconnectedHoldLapse lapse;
+
+    SECTION("connected, the holds apply however long it has been") {
+        CHECK(lapse.holds_apply(true, t0));
+        CHECK(lapse.holds_apply(true, t0 + 3U * kDisconnectedHoldLapseMs));
+    }
+    SECTION("9:59 into an outage they apply, at 10:00 they lapse") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs - 1000U));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + 2U * kDisconnectedHoldLapseMs));
+    }
+    SECTION("a reconnect restores them and a later outage starts its own clock") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        CHECK(lapse.holds_apply(true, t0 + kDisconnectedHoldLapseMs + 1U));
+        const uint32_t t1 = t0 + 2U * kDisconnectedHoldLapseMs;
+        CHECK(lapse.holds_apply(false, t1));
+        CHECK(lapse.holds_apply(false, t1 + kDisconnectedHoldLapseMs - 1U));
+        CHECK_FALSE(lapse.holds_apply(false, t1 + kDisconnectedHoldLapseMs));
+    }
+}
