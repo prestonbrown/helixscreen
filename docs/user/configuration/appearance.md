@@ -27,7 +27,7 @@ The `HELIX_THEME` variable overrides the theme for one run or from `helixscreen.
 |-----|---------|--------------|
 | `display.animations_enabled` | on where the hardware handles it well, off on slower hardware and on screens HelixScreen has to rotate in software | Screen transitions, confetti and other motion. **Settings > Appearance > Animations**. Turn it off if the screen feels slow. |
 | `display.glass_effects` | `false` | Draws buttons and panels with glass depth and lighting. **Settings > Appearance > Glass Effects**. The row only appears on screens that passed HelixScreen's speed check, and the effect shows only there. Elsewhere the value is kept but the screen stays flat. |
-| `appearance.show_widget_labels` | `false` | Text labels under the Home screen widget icons. **Settings > Appearance > Widget Labels**. |
+| `appearance.show_widget_labels` | `true` | Text labels under the Home screen widget icons. **Settings > Appearance > Widget Labels**. |
 | `display.page_scroll_buttons` | `false` (`true` on ESP32 screens such as the BTT K-Touch) | Up and down scroll buttons on long lists. See [Input](input.md). |
 
 ---

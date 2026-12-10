@@ -310,7 +310,7 @@ const std::vector<Row>& rows() {
         {"show_printer_switcher", Mgr::Settings, false, "/printers/show_printer_switcher", true, 0,
          0, 1, "show_printer_switcher", true, SETB(sm().set_show_printer_switcher),
          GET(sm().get_show_printer_switcher), SUBJ(sm().subject_show_printer_switcher)},
-        {"show_widget_labels", Mgr::Settings, false, "/appearance/show_widget_labels", true, 0, 0,
+        {"show_widget_labels", Mgr::Settings, false, "/appearance/show_widget_labels", true, 1, 0,
          1, "show_widget_labels", true, SETB(sm().set_show_widget_labels),
          GET(sm().get_show_widget_labels), SUBJ(sm().subject_show_widget_labels)},
         {"auto_color_map", Mgr::Settings, true, "filament/auto_color_map", true, 0, 0, 1,
