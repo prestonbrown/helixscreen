@@ -95,7 +95,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"toolhead",         TR_NOOP("Toolhead"),          "axis_arrow",       TR_NOOP("Toolhead position and homing, with a plate view and Home All"), nullptr,           nullptr,                               kCatControls, false, 4, 4, 1, 1, 8, 8, false, true, true},
 #endif
     //                                                                                                                                          hint                                cat              en  col row min_c min_r max_c max_r  multi  half_c half_r merges_card
-    {"tips",             TR_NOOP("Tips"),              "help_circle",      TR_NOOP("Rotating tips for using your printer"),             nullptr,              nullptr,                               kCatSystem,   true,  8, 4, 4, 2, kBandColspan, 4, false, true, true, false, nullptr, nullptr, WidgetScope::Screen},
+    {"tips",             TR_NOOP("Tips"),              "help_circle",      TR_NOOP("Rotating tips for using your printer"),             nullptr,              nullptr,                               kCatSystem,   true,  8, 4, 4, 2, kBandColspan, 4, true, true, true, false, nullptr, nullptr, WidgetScope::Screen},
     // Two cells wide by one tall: the FlowGuard scale is horizontal, and it
     // carries a label at each end (#1017). One cell across had the arc, its
     // value and its mode text stacked in a box narrower than the words —
