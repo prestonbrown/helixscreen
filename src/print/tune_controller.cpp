@@ -19,19 +19,30 @@
 
 namespace helix::tune {
 
-int clamp_speed_percent(int pct) {
-    return std::clamp(pct, kSpeedMinPct, kSpeedMaxPct);
+int step_percent(int current, int delta, int lo, int hi) {
+    const int target = current + delta;
+    if (delta > 0 && target > hi) {
+        return std::max(current, hi);
+    }
+    if (delta < 0 && target < lo) {
+        return std::min(current, lo);
+    }
+    return target;
 }
 
-int clamp_flow_percent(int pct) {
-    return std::clamp(pct, kFlowMinPct, kFlowMaxPct);
+int step_speed_percent(int current, int delta) {
+    return step_percent(current, delta, kSpeedMinPct, kSpeedMaxPct);
+}
+
+int step_flow_percent(int current, int delta) {
+    return step_percent(current, delta, kFlowMinPct, kFlowMaxPct);
 }
 
 void set_speed_percent(IMoonrakerAPI* api, int pct) {
     if (!api) {
         return;
     }
-    const int value = clamp_speed_percent(pct);
+    const int value = std::max(pct, 1);
     api->execute_gcode(
         "M220 S" + std::to_string(value),
         [value]() { spdlog::debug("[TuneController] Speed set to {}%", value); },
@@ -45,7 +56,7 @@ void set_flow_percent(IMoonrakerAPI* api, int pct) {
     if (!api) {
         return;
     }
-    const int value = clamp_flow_percent(pct);
+    const int value = std::max(pct, 1);
     api->execute_gcode(
         "M221 S" + std::to_string(value),
         [value]() { spdlog::debug("[TuneController] Flow set to {}%", value); },
