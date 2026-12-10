@@ -186,7 +186,7 @@ window drags, wrong first step for #1261.
    under `app_layout`, `replace` nav button pointers in `ui_nav_navbar.cpp`), or move
    `nav_width` / `button_height_lg` onto a subject-driven style. Pick after measuring which
    chrome px tokens actually differ across 800x480 <-> 480x800 and 1280x800 <-> 800x1280.
-4. *Android.* `setOrientationBis` override + JNI policy call; setting `/display/orientation`
+4. *Android.* (done: `HelixActivity.setOrientationBis` override + `setOrientationPolicy` JNI, setting `/display/screen_orientation`, manifest `fullUser`) `setOrientationBis` override + JNI policy call; setting `/display/screen_orientation`
    (`auto|landscape|portrait`, default `auto`) read before window creation.
 5. *Setting UI.* A dropdown row in `settings_display_overlay.xml` beside Screen Rotation,
    shown only where orientation is a runtime choice (Android); embedded keeps Screen Rotation.
@@ -228,7 +228,7 @@ window drags, wrong first step for #1261.
 - T8 navbar after flip: bar is bottom (geom: width == screen width), height == portrait token.
 - T9 Android policy mapping: `auto|landscape|portrait` -> ActivityInfo constant (pure function,
   JVM unit test or C++ table test of the value passed over JNI).
-- T10 settings: invalid `/display/orientation` reads as `landscape`.
+- T10 settings: `/display/screen_orientation` defaults to Auto and clamps to 0-2 (test_persisted_setting row).
 - Manual: `ctl resize 480 800` on the mock with Print Status, Settings > WiFi (typed password,
   keyboard dismissed), and a bed-mesh overlay open; screenshots before/after. Device: one
   Android phone + one tablet with auto-rotate on/off; Fold inner display in portrait.

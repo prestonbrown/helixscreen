@@ -59,6 +59,26 @@ static void android_set_navbar_always_visible(bool enabled) {
 
     env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(enabled));
 }
+
+/// Push the screen orientation choice (0 Auto, 1 Landscape, 2 Portrait) into
+/// HelixActivity, which turns it into the activity's requested orientation.
+static void android_set_orientation_policy(int policy) {
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    if (!env)
+        return;
+
+    jclass cls = helix::android::helix_activity_class(env);
+    if (!cls)
+        return;
+
+    jmethodID method = env->GetStaticMethodID(cls, "setOrientationPolicy", "(I)V");
+    if (!method) {
+        env->ExceptionClear();
+        return;
+    }
+
+    env->CallStaticVoidMethod(cls, method, static_cast<jint>(policy));
+}
 #endif // __ANDROID__
 
 using namespace helix;
@@ -262,6 +282,9 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
      false, helix::led::kChamberLightSleepDefaultDelayIndex, 0,
      helix::led::kChamberLightSleepDelayCount - 1, "chamber_light_sleep_delay"},
+    // 0=Auto, 1=Landscape, 2=Portrait; applied by the platform (Android)
+    {"settings_screen_orientation", "/display/screen_orientation", Scope::Global, false, 0, 0, 2,
+     "screen_orientation"},
 };
 
 DisplaySettingsManager& DisplaySettingsManager::instance() {
@@ -398,6 +421,7 @@ void DisplaySettingsManager::init_subjects() {
 
 #ifdef __ANDROID__
     android_set_navbar_always_visible(get_keep_navbar_visible());
+    android_set_orientation_policy(get_screen_orientation());
 #endif
 
     // Platform flag for XML conditional visibility (ephemeral, not persisted)
@@ -852,6 +876,15 @@ void DisplaySettingsManager::set_glass_available(bool available) {
 bool DisplaySettingsManager::get_glass_available() const {
     return subjects_initialized_ &&
            lv_subject_get_int(const_cast<lv_subject_t*>(&glass_available_subject_)) != 0;
+}
+
+void DisplaySettingsManager::set_screen_orientation(int orientation) {
+    const int clamped = std::clamp(orientation, 0, 2);
+    settings_.set(Key::ScreenOrientation, clamped);
+
+#ifdef __ANDROID__
+    android_set_orientation_policy(clamped);
+#endif
 }
 
 void DisplaySettingsManager::set_keep_navbar_visible(bool enabled) {
