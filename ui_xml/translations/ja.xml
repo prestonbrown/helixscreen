@@ -493,6 +493,7 @@
   <translation tag="Archive Spool?" ja="スプールをアーカイブしますか？"/>
   <translation tag="Arctic White" ja="アークティックホワイト"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." ja="この印刷をキャンセルしますか？すべての進行状況が失われます。"/>
+  <translation tag="Are you sure? This will power off or restart the printer." ja="よろしいですか？プリンターの電源がオフまたは再起動されます。"/>
   <translation tag="Are you sure? This will power off or restart this device." ja="よろしいですか？このデバイスの電源がオフまたは再起動されます。"/>
   <translation tag="Arrows" ja="方向キー"/>
   <translation tag="Arrows + Home" ja="方向キー + ホーム"/>
@@ -3470,7 +3471,6 @@
   <translation tag="Not added" ja="未追加"/>
   <translation tag="Not available here. Update from a terminal." ja="ここでは利用できません。ターミナルから更新してください。"/>
   <translation tag="Not available now" ja="現在は利用できません"/>
-  <translation tag="Not available on Android" ja="Androidでは利用できません"/>
   <translation tag="Not calibrated" ja="キャリブレーション未実施"/>
   <translation tag="Not checked yet" ja="未確認"/>
   <translation tag="Not compared yet" ja="まだ比較していません"/>
@@ -6855,6 +6855,8 @@
   <translation tag="{} is tighter" ja="{}の方が張っている"/>
   <translation tag="{} is too cold to extrude" ja="{} の温度が低すぎて押し出せません"/>
   <translation tag="{} is too large to search for [{}]" ja="{} は大きすぎて [{}] を検索できません"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、画面を暗くしています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。"/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." ja="{}はこのプリンターでは遅すぎるため、代わりに{}を表示しています。ディスプレイ設定の「スクリーンセーバーをテスト」で再試行できます。"/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." ja="{}はロードされていません。必要になった時点で印刷が一時停止します。"/>
   <translation tag="{} kept changing while saving" ja="{} が保存中に変更され続けました"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" ja="{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください"/>

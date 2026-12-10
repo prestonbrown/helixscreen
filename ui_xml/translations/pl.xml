@@ -529,6 +529,7 @@
   <translation tag="Archive Spool?" pl="Zarchiwizować szpulę?"/>
   <translation tag="Arctic White" pl="Arktyczna biel"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." pl="Na pewno anulować ten druk? Cały postęp zostanie utracony."/>
+  <translation tag="Are you sure? This will power off or restart the printer." pl="Na pewno? To wyłączy lub zrestartuje drukarkę."/>
   <translation tag="Are you sure? This will power off or restart this device." pl="Na pewno? To wyłączy lub zrestartuje to urządzenie."/>
   <translation tag="Arrows" pl="Strzałki"/>
   <translation tag="Arrows + Home" pl="Strzałki + bazowanie"/>
@@ -3518,7 +3519,6 @@
   <translation tag="Not added" pl="Nie dodano"/>
   <translation tag="Not available here. Update from a terminal." pl="Niedostępne tutaj. Zaktualizuj z terminala."/>
   <translation tag="Not available now" pl="Teraz niedostępne"/>
-  <translation tag="Not available on Android" pl="Niedostępne na Androidzie"/>
   <translation tag="Not calibrated" pl="Nieskalibrowany"/>
   <translation tag="Not checked yet" pl="Jeszcze nie sprawdzono"/>
   <translation tag="Not compared yet" pl="Jeszcze nieporównane"/>
@@ -6930,6 +6930,8 @@
   <translation tag="{} is tighter" pl="{} jest ciaśniejszy"/>
   <translation tag="{} is too cold to extrude" pl="{} jest za zimny do ekstruzji"/>
   <translation tag="{} is too large to search for [{}]" pl="{} jest za duży, by szukać w nim [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc ekran pozostaje czarny. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." pl="{} działa za wolno na tej drukarce, więc zamiast niego wyświetlany jest {}. Naciśnij „Testuj wygaszacz” w ustawieniach Ekranu, aby spróbować ponownie."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." pl="{} nie jest załadowany. Wydruk zatrzyma się, gdy będzie potrzebny."/>
   <translation tag="{} kept changing while saving" pl="{} zmieniał się w trakcie zapisu"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" pl="{} wielokrotnie wywoływał awarię panelu; wybierz drukarkę do połączenia"/>

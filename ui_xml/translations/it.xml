@@ -493,6 +493,7 @@
   <translation tag="Archive Spool?" it="Archiviare bobina?"/>
   <translation tag="Arctic White" it="Bianco artico"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." it="Sei sicuro di voler annullare questa stampa? Tutto il progresso verrà perso."/>
+  <translation tag="Are you sure? This will power off or restart the printer." it="Sei sicuro? Questo spegnerà o riavvierà la stampante."/>
   <translation tag="Are you sure? This will power off or restart this device." it="Sei sicuro? Questo spegnerà o riavvierà questo dispositivo."/>
   <translation tag="Arrows" it="Frecce"/>
   <translation tag="Arrows + Home" it="Frecce + Home"/>
@@ -3470,7 +3471,6 @@
   <translation tag="Not added" it="Non aggiunto"/>
   <translation tag="Not available here. Update from a terminal." it="Non disponibile qui. Aggiorna da un terminale."/>
   <translation tag="Not available now" it="Non disponibile ora"/>
-  <translation tag="Not available on Android" it="Non disponibile su Android"/>
   <translation tag="Not calibrated" it="Non calibrato"/>
   <translation tag="Not checked yet" it="Non ancora controllato"/>
   <translation tag="Not compared yet" it="Non ancora confrontato"/>
@@ -6855,6 +6855,8 @@
   <translation tag="{} is tighter" it="{} è più tesa"/>
   <translation tag="{} is too cold to extrude" it="{} è troppo fredda per estrudere"/>
   <translation tag="{} is too large to search for [{}]" it="{} è troppo grande per cercarvi [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." it="{} è troppo lento per questa stampante, quindi lo schermo resta nero. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." it="{} è troppo lento per questa stampante, quindi viene mostrato {}. Premi Prova salvaschermo nelle impostazioni Schermo per riprovare."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." it="{} non è caricato. La stampa andrà in pausa quando ne avrà bisogno."/>
   <translation tag="{} kept changing while saving" it="{} ha continuato a cambiare durante il salvataggio"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" it="{} ha bloccato ripetutamente lo schermo; scegli una stampante a cui connetterti"/>

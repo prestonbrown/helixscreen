@@ -499,6 +499,7 @@
   <translation tag="Archive Spool?" fr="Archiver la bobine ?"/>
   <translation tag="Arctic White" fr="Blanc arctique"/>
   <translation tag="Are you sure you want to cancel this print? All progress will be lost." fr="Êtes-vous sûr de vouloir annuler cette impression ? Toute la progression sera perdue."/>
+  <translation tag="Are you sure? This will power off or restart the printer." fr="Êtes-vous sûr ? Cela va éteindre ou redémarrer l&apos;imprimante."/>
   <translation tag="Are you sure? This will power off or restart this device." fr="Êtes-vous sûr ? Cela va éteindre ou redémarrer cet appareil."/>
   <translation tag="Arrows" fr="Flèches"/>
   <translation tag="Arrows + Home" fr="Flèches + Origine"/>
@@ -3476,7 +3477,6 @@
   <translation tag="Not added" fr="Non ajouté"/>
   <translation tag="Not available here. Update from a terminal." fr="Indisponible ici. Mettez à jour depuis un terminal."/>
   <translation tag="Not available now" fr="Indisponible pour le moment"/>
-  <translation tag="Not available on Android" fr="Non disponible sur Android"/>
   <translation tag="Not calibrated" fr="Non calibré"/>
   <translation tag="Not checked yet" fr="Pas encore vérifié"/>
   <translation tag="Not compared yet" fr="Pas encore comparé"/>
@@ -6861,6 +6861,8 @@
   <translation tag="{} is tighter" fr="{} est plus tendue"/>
   <translation tag="{} is too cold to extrude" fr="{} est trop froid pour extruder"/>
   <translation tag="{} is too large to search for [{}]" fr="{} est trop volumineux pour y chercher [{}]"/>
+  <translation tag="{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry." fr="{} est trop lent sur cette imprimante, l&apos;écran reste donc noir. Appuyez sur Tester l&apos;économiseur d&apos;écran dans les réglages Affichage pour réessayer."/>
+  <translation tag="{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry." fr="{} est trop lent sur cette imprimante, {} s&apos;affiche donc à la place. Appuyez sur Tester l&apos;économiseur d&apos;écran dans les réglages Affichage pour réessayer."/>
   <translation tag="{} isn&apos;t loaded. The print will pause when it needs it." fr="{} n&apos;est pas chargé. L&apos;impression se mettra en pause quand elle en aura besoin."/>
   <translation tag="{} kept changing while saving" fr="{} a continué de changer pendant l&apos;enregistrement"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" fr="{} a planté l&apos;écran à plusieurs reprises ; choisissez une imprimante à connecter"/>
