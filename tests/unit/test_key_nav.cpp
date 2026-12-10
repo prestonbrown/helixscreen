@@ -484,7 +484,7 @@ TEST_CASE_METHOD(KeyNavModalFx, "the focus ring shows over a child that fills it
     lv_obj_set_style_radius(chart, 0, 0);
     lv_obj_set_style_bg_color(chart, lv_color_hex(0xFF0000), 0);
     lv_obj_set_style_bg_opa(chart, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(chart, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(chart, false);
     lv_obj_update_layout(test_screen());
     keys.press(LV_KEY_DOWN);
     keys.press(LV_KEY_DOWN);
