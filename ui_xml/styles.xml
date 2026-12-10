@@ -89,7 +89,7 @@
     <style name="text_tone_warning" text_color="#warning"/>
     <style name="text_tone_info" text_color="#info"/>
 
-    <!-- A printer connection dot: connected, connecting or reconnecting, down. -->
+    <!-- A printer status dot: connected or working, connecting or held up, down or failed. -->
     <style name="connection_dot_up" bg_color="#success"/>
     <style name="connection_dot_trying" bg_color="#warning"/>
     <style name="connection_dot_down" bg_color="#danger"/>

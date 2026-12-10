@@ -95,6 +95,7 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `control_buttons` | Print Controls | No | |
 | `print_stats` | Print Stats | No | |
 | `display_message` | Printer Message | No | |
+| `printer_state` | Printer State | No | |
 | `speed_flow` | Speed / Flow | No | |
 | `z_offset` | Z-Offset | No | |
 | `exclude_map` | Exclude Objects | No | Klipper `exclude_object` |

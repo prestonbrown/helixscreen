@@ -3727,6 +3727,7 @@ translations:
   'Off:': 'Apagado:'
   'Off: runs with these values without asking': 'Desactivado: ejecuta con estos valores sin preguntar'
   Offer to save Z-offset changes to the printer config: 'Ofrecer guardar los cambios de Z-Offset en la configuración de la impresora'
+  Offline: 'Sin conexión'
   Offset: Desfase
   Offset per material: "Offset por material"
   Offsets Saved: Offsets guardados
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 'Config. Impresora: Revisión'
   'Printer Setup: Touch Calibration': 'Config. Impresora: Calibración Táctil'
   Printer Shutdown: Apagado de Impresora
+  Printer State: 'Estado de la impresora'
   Printer Type: Tipo de Impresora
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): La impresora aceptó el trabajo pero no está imprimiendo — revise la cubierta, el papel y el tipo de etiqueta (status del firmware=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'El comando de impresora ''{}'' falló: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: Imprimiendo
   Printing test label...: Imprimiendo etiqueta de prueba...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Imprimir con el material incorrecto puede causar atascos, mala adhesión o impresiones fallidas.
+  Printing, paused, idle or offline at a glance: 'Imprimiendo, en pausa, inactiva o sin conexión de un vistazo'
   'Printing: start after this job': 'Imprimiendo: inicia tras esta impresión'
   Prints: Impresiones
   Prints Trend: Tendencia de Impresiones
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: 'Reiniciar para aplicar'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Reinicia, vuelve a asentar el cabezal y comprueba que el hotend esté totalmente insertado.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Reinicie la impresora. Si SSH sigue rechazando la conexión, consulte la guía de instalación del Snapmaker U1'
+  Restarting: 'Reiniciando'
   Restarting HelixScreen...: Reiniciando HelixScreen...
   Restarting Klipper to drop the results...: 'Reiniciando Klipper para descartar los resultados...'
   Restarting Klipper...: Reiniciando Klipper...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: Inicie la calibración de nuevo
   Start the calibration again from the screen.: 'Vuelve a iniciar la calibración desde la pantalla.'
   Started: Iniciado
+  Starting: 'Iniciando'
   Starting Print...: Iniciando impresión...
   Starting download...: Iniciando descarga...
   Starting nozzle clean...: Iniciando limpieza de boquilla...

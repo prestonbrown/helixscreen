@@ -63,6 +63,7 @@ void register_exclude_map_widget();
 void register_active_spool_widget();
 void register_bypass_widget();
 void register_display_message_widget();
+void register_printer_state_widget();
 #if HELIX_HAS_CAMERA
 void register_camera_widget();
 #endif
@@ -112,6 +113,7 @@ void init_widget_registrations() {
     register_active_spool_widget();
     register_bypass_widget();
     register_display_message_widget();
+    register_printer_state_widget();
     register_tool_switcher_widget();
     register_nozzle_temps_widget();
     register_speed_flow_widget();

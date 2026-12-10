@@ -122,6 +122,7 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 | `filament_buffer` | `FilamentBufferWidget` | `buffer_present` |
 | `print_stats` | `PrintStatsWidget` | - |
 | `display_message` | `DisplayMessageWidget` | - |
+| `printer_state` | `PrinterStateWidget`; the state is `printer_state_model`'s `printer_machine_status`, classified by `include/machine_status.h` | - |
 | `gcode_console` | `GCodeConsoleWidget` | - |
 | `camera` | `CameraWidget`, `HELIX_HAS_CAMERA` builds only | - |
 | `notifications` | `TileWidget` (sizing only) | - |

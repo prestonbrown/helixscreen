@@ -3588,6 +3588,7 @@
   <translation tag="Off:" it="Off:"/>
   <translation tag="Off: runs with these values without asking" it="Disattivato: esegue con questi valori senza chiedere"/>
   <translation tag="Offer to save Z-offset changes to the printer config" it="Proponi di salvare le modifiche allo Z-Offset nella configurazione della stampante"/>
+  <translation tag="Offline" it="Offline"/>
   <translation tag="Offset" it="Offset"/>
   <translation tag="Offset per material" it="Offset per materiale"/>
   <translation tag="Offsets Saved" it="Offset salvati"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" it="Config. stampante: Riepilogo"/>
   <translation tag="Printer Setup: Touch Calibration" it="Config. stampante: Calibrazione touch"/>
   <translation tag="Printer Shutdown" it="Arresto stampante"/>
+  <translation tag="Printer State" it="Stato stampante"/>
   <translation tag="Printer Type" it="Tipo stampante"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" it="La stampante ha accettato il lavoro ma non sta stampando — controlla coperchio, carta e tipo di etichetta (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" it="Comando stampante &apos;{}&apos; fallito: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" it="Stampa in corso"/>
   <translation tag="Printing test label..." it="Stampa etichetta di prova..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." it="Stampare con il materiale sbagliato può causare ostruzioni, scarsa adesione o stampe fallite."/>
+  <translation tag="Printing, paused, idle or offline at a glance" it="In stampa, in pausa, inattiva o offline a colpo d&apos;occhio"/>
   <translation tag="Printing: start after this job" it="In stampa: avvia dopo questa stampa"/>
   <translation tag="Prints" it="Stampe"/>
   <translation tag="Prints Trend" it="Tendenza stampe"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" it="Riavvia la stampante. Se SSH rifiuta ancora la connessione, consulta la guida di installazione dello Snapmaker U1"/>
   <translation tag="Restart to apply" it="Riavvia per applicare"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." it="Riavvia, riposiziona la testina e verifica che l&apos;hotend sia inserito a fondo."/>
+  <translation tag="Restarting" it="Riavvio"/>
   <translation tag="Restarting HelixScreen..." it="Riavvio HelixScreen..."/>
   <translation tag="Restarting Klipper to drop the results..." it="Riavvio di Klipper per scartare i risultati..."/>
   <translation tag="Restarting Klipper..." it="Riavvio Klipper..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" it="Avvia di nuovo la calibrazione"/>
   <translation tag="Start the calibration again from the screen." it="Avvia di nuovo la calibrazione dallo schermo."/>
   <translation tag="Started" it="Avviato"/>
+  <translation tag="Starting" it="Avvio"/>
   <translation tag="Starting Print..." it="Avvio stampa..."/>
   <translation tag="Starting download..." it="Avvio del download..."/>
   <translation tag="Starting nozzle clean..." it="Avvio pulizia ugello..."/>

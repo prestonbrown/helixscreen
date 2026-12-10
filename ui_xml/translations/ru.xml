@@ -3636,6 +3636,7 @@
   <translation tag="Off:" ru="Выкл:"/>
   <translation tag="Off: runs with these values without asking" ru="Выкл.: запуск с этими значениями без запроса"/>
   <translation tag="Offer to save Z-offset changes to the printer config" ru="Предлагать сохранить изменения Z-Offset в конфигурации принтера"/>
+  <translation tag="Offline" ru="Не в сети"/>
   <translation tag="Offset" ru="Смещение"/>
   <translation tag="Offset per material" ru="Смещение по материалу"/>
   <translation tag="Offsets Saved" ru="Смещения сохранены"/>
@@ -4050,6 +4051,7 @@
   <translation tag="Printer Setup: Review" ru="Настройка принтера: Обзор"/>
   <translation tag="Printer Setup: Touch Calibration" ru="Настройка принтера: Калибровка сенсора"/>
   <translation tag="Printer Shutdown" ru="Остановка принтера"/>
+  <translation tag="Printer State" ru="Состояние принтера"/>
   <translation tag="Printer Type" ru="Тип принтера"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" ru="Принтер принял задание, но не печатает — проверьте крышку, бумагу и тип этикеток (статус прошивки=0x{:02X} ошибка=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" ru="Команда принтера &apos;{}&apos; не выполнена: {}"/>
@@ -4091,6 +4093,7 @@
   <translation tag="Printing now" ru="Печать"/>
   <translation tag="Printing test label..." ru="Печать тестовой этикетки..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." ru="Печать неподходящим материалом может привести к засорам, плохой адгезии или неудачным печатям."/>
+  <translation tag="Printing, paused, idle or offline at a glance" ru="Печать, пауза, ожидание или не в сети — с одного взгляда"/>
   <translation tag="Printing: start after this job" ru="Идёт печать: начать после этой печати"/>
   <translation tag="Prints" ru="Печати"/>
   <translation tag="Prints Trend" ru="Тренд печатей"/>
@@ -4435,6 +4438,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" ru="Перезапустите принтер. Если SSH по-прежнему отклоняет подключение, см. руководство по установке Snapmaker U1"/>
   <translation tag="Restart to apply" ru="Перезапустить для применения"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." ru="Перезапустите, заново установите печатающую головку и проверьте, что хотэнд вставлен до конца."/>
+  <translation tag="Restarting" ru="Перезапуск"/>
   <translation tag="Restarting HelixScreen..." ru="Перезапуск HelixScreen..."/>
   <translation tag="Restarting Klipper to drop the results..." ru="Перезапуск Klipper для отмены результатов..."/>
   <translation tag="Restarting Klipper..." ru="Перезапуск Klipper..."/>
@@ -5052,6 +5056,7 @@
   <translation tag="Start the calibration again" ru="Запустите калибровку снова"/>
   <translation tag="Start the calibration again from the screen." ru="Снова запустите калибровку с экрана."/>
   <translation tag="Started" ru="Начато"/>
+  <translation tag="Starting" ru="Запуск"/>
   <translation tag="Starting Print..." ru="Запуск печати..."/>
   <translation tag="Starting download..." ru="Начало загрузки..."/>
   <translation tag="Starting nozzle clean..." ru="Запуск очистки сопла..."/>

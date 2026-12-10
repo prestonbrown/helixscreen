@@ -106,6 +106,7 @@ static std::vector<PanelWidgetDef> s_widget_defs = {
     {"filament_buffer",  TR_NOOP("Filament Buffer"),   "arrow_up_down",    TR_NOOP("Filament buffer position against its target"), "buffer_present", "Requires a filament pressure sensor or sync feedback", kCatFilament, false, 2, 2, 2, 2, 4, 2, true, false, false},
     // One half-row tall is a status line: a single line of the message, scrolling when it
     // is too long. Taller boxes wrap it.
+    {"printer_state",    TR_NOOP("Printer State"),     "printer_3d",       TR_NOOP("Printing, paused, idle or offline at a glance"), nullptr, nullptr,                       kCatPrint,    false, 4, 1, 1, 1, kBandColspan, 2, true, true, true, false},
     {"display_message",  TR_NOOP("Printer Message"),   "message",          TR_NOOP("The message your printer's macros show (M117)"), nullptr,  nullptr,                           kCatPrint,    false, 4, 2, 2, 1, kBandColspan, 6, true, true, true},
     {"print_stats",      TR_NOOP("Print Stats"),       "printer_3d",       TR_NOOP("Print hours this week and lifetime totals"),      nullptr,              nullptr,                               kCatPrint,    false, 4, 4, 2, 1, 6, 4, true, true, true},
     {"maintenance",      TR_NOOP("Maintenance"),       "wrench",           TR_NOOP("Service hours for the parts that wear"), nullptr,           nullptr,                               kCatSystem,   false, 2, 2, 1, 1, 8, 4, true, true, true},

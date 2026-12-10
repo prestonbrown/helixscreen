@@ -3588,6 +3588,7 @@
   <translation tag="Off:" pt="Desligado:"/>
   <translation tag="Off: runs with these values without asking" pt="Desativado: executa com estes valores sem perguntar"/>
   <translation tag="Offer to save Z-offset changes to the printer config" pt="Oferecer salvar alterações de Z-Offset na configuração da impressora"/>
+  <translation tag="Offline" pt="Offline"/>
   <translation tag="Offset" pt="Deslocamento"/>
   <translation tag="Offset per material" pt="Offset por material"/>
   <translation tag="Offsets Saved" pt="Offsets salvos"/>
@@ -3993,6 +3994,7 @@
   <translation tag="Printer Setup: Review" pt="Config. Impressora: Revisão"/>
   <translation tag="Printer Setup: Touch Calibration" pt="Config. Impressora: Calibração Touch"/>
   <translation tag="Printer Shutdown" pt="Desligamento da Impressora"/>
+  <translation tag="Printer State" pt="Estado da impressora"/>
   <translation tag="Printer Type" pt="Tipo de Impressora"/>
   <translation tag="Printer accepted job but isn&apos;t printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X})" pt="A impressora aceitou o trabalho mas não está imprimindo — verifique a tampa, o papel e o tipo de etiqueta (firmware status=0x{:02X} error=0x{:02X})"/>
   <translation tag="Printer command &apos;{}&apos; failed: {}" pt="O comando da impressora &apos;{}&apos; falhou: {}"/>
@@ -4034,6 +4036,7 @@
   <translation tag="Printing now" pt="Imprimindo"/>
   <translation tag="Printing test label..." pt="Imprimindo etiqueta de teste..."/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." pt="Imprimir com o material errado pode causar entupimentos, má aderência ou falhas de impressão."/>
+  <translation tag="Printing, paused, idle or offline at a glance" pt="Imprimindo, pausada, ociosa ou offline num relance"/>
   <translation tag="Printing: start after this job" pt="Imprimindo: inicie depois desta impressão"/>
   <translation tag="Prints" pt="Impressões"/>
   <translation tag="Prints Trend" pt="Tendência de Impressões"/>
@@ -4375,6 +4378,7 @@
   <translation tag="Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide" pt="Reinicie a impressora. Se o SSH continuar recusando a conexão, consulte o guia de instalação da Snapmaker U1"/>
   <translation tag="Restart to apply" pt="Reiniciar para aplicar"/>
   <translation tag="Restart, seat the toolhead again and check that the hotend is fully inserted." pt="Reinicie, encaixe o cabeçote novamente e verifique se o hotend está totalmente inserido."/>
+  <translation tag="Restarting" pt="Reiniciando"/>
   <translation tag="Restarting HelixScreen..." pt="Reiniciando HelixScreen..."/>
   <translation tag="Restarting Klipper to drop the results..." pt="Reiniciando o Klipper para descartar os resultados..."/>
   <translation tag="Restarting Klipper..." pt="Reiniciando Klipper..."/>
@@ -4986,6 +4990,7 @@
   <translation tag="Start the calibration again" pt="Inicie a calibração novamente"/>
   <translation tag="Start the calibration again from the screen." pt="Inicie a calibração novamente pela tela."/>
   <translation tag="Started" pt="Iniciado"/>
+  <translation tag="Starting" pt="Iniciando"/>
   <translation tag="Starting Print..." pt="Iniciando impressão..."/>
   <translation tag="Starting download..." pt="Iniciando download..."/>
   <translation tag="Starting nozzle clean..." pt="Iniciando limpeza do bico..."/>

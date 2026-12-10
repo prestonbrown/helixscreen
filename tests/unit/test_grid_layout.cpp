@@ -459,6 +459,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"job_queue", {true, true}},         // list rows
         {"print_stats", {true, true}},       // stat rows
         {"display_message", {true, true}},   // one scrolling line to wrapped text
+        {"printer_state", {true, true}},     // decide_printer_state_layout() is measured
         {"ams", {true, true}},               // lane slots side by side
         {"active_spool", {true, true}},      // measured compact/wide switch
         {"nozzle_temps", {true, true}},      // decide_nozzle_layout() is measured

@@ -3727,6 +3727,7 @@ translations:
   'Off:': 'Aus:'
   'Off: runs with these values without asking': 'Aus: führt diese Werte aus, ohne zu fragen'
   Offer to save Z-offset changes to the printer config: 'Anbieten, Z-Offset-Änderungen in der Druckerkonfiguration zu speichern'
+  Offline: 'Offline'
   Offset: Versatz
   Offset per material: "Offset pro Material"
   Offsets Saved: Offsets gespeichert
@@ -4138,6 +4139,7 @@ translations:
   'Printer Setup: Review': 'Druckereinrichtung: Überprüfung'
   'Printer Setup: Touch Calibration': 'Druckereinrichtung: Touch-Kalibrierung'
   Printer Shutdown: Drucker-Abschaltung
+  Printer State: 'Druckerstatus'
   Printer Type: Druckertyp
   Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Drucker hat Auftrag angenommen, druckt aber nicht – prüfen Sie Abdeckung, Papier und Etikettentyp (firmware status=0x{:02X} error=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Druckerbefehl ''{}'' fehlgeschlagen: {}'
@@ -4178,6 +4180,7 @@ translations:
   Printing now: Drucken
   Printing test label...: Testetikett wird gedruckt...
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: Das Drucken mit dem falschen Material kann zu Verstopfungen, schlechter Haftung oder fehlgeschlagenen Drucken führen.
+  Printing, paused, idle or offline at a glance: 'Druckt, pausiert, bereit oder offline auf einen Blick'
   'Printing: start after this job': 'Druck läuft: nach diesem Auftrag starten'
   Prints: Drucke
   Prints Trend: Drucktrend
@@ -4525,6 +4528,7 @@ translations:
   Restart to apply: 'Neustart zum Übernehmen'
   Restart, seat the toolhead again and check that the hotend is fully inserted.: 'Neu starten, den Werkzeugkopf neu einsetzen und prüfen, ob das Hotend vollständig eingesetzt ist.'
   Restart the printer. If SSH still refuses, see the Snapmaker U1 install guide: 'Drucker neu starten. Wird SSH weiterhin abgelehnt, siehe die Installationsanleitung für den Snapmaker U1'
+  Restarting: 'Neustart'
   Restarting HelixScreen...: HelixScreen wird neu gestartet...
   Restarting Klipper to drop the results...: 'Klipper wird neu gestartet, um die Ergebnisse zu verwerfen...'
   Restarting Klipper...: Klipper wird neu gestartet...
@@ -5150,6 +5154,7 @@ translations:
   Start the calibration again: Starten Sie die Kalibrierung erneut
   Start the calibration again from the screen.: 'Kalibrierung erneut am Bildschirm starten.'
   Started: Gestartet
+  Starting: 'Startet'
   Starting Print...: Druck starten...
   Starting download...: Download wird gestartet...
   Starting nozzle clean...: Düsenreinigung starten...
