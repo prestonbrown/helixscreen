@@ -54,13 +54,13 @@ namespace {
 /// Return SoundManager to its pre-test state on every exit path. It is a
 /// process-global singleton, so a backend left installed here leaks a live
 /// sequencer thread into every later test in the shard and makes their
-/// "no backend" assertions lie. Shutdown BEFORE clearing the client, the same
+/// "no backend" assertions lie. Reset BEFORE clearing the client, the same
 /// ordering Application::shutdown uses — the M300 drop path joins the
 /// sequencer thread while the captured client is still valid.
 struct SoundManagerClean {
     ~SoundManagerClean() {
         auto& sm = SoundManager::instance();
-        sm.shutdown();
+        SoundManagerTestAccess::reset(sm);
         sm.set_moonraker_client(nullptr);
     }
 };

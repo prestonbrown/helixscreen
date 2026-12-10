@@ -11,9 +11,14 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 
+#include <algorithm>
 #include <chrono>
 #include <lvgl.h>
+#include <memory>
+#include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -45,13 +50,42 @@ TEST_CASE_METHOD(LVGLTestFixture, "emergency_stop_and_restart sends M112 then a 
                 get_printer_state().network_state().get_klippy_state_subject())) ==
             helix::KlippyState::READY);
 
+    // Every webhooks state the client announces, in order. The return to READY
+    // is announced from the mock's restart thread, so the record is shared and
+    // locked, and outlives this frame for a thread that reports late.
+    struct WebhookStates {
+        std::mutex mutex;
+        std::vector<std::string> seen;
+    };
+    auto states = std::make_shared<WebhookStates>();
+    client.register_notify_update([states](const nlohmann::json& notification) {
+        const auto params = notification.find("params");
+        if (params == notification.end() || !params->is_array() || params->empty()) {
+            return;
+        }
+        const auto webhooks = (*params)[0].find("webhooks");
+        if (webhooks == (*params)[0].end() || !webhooks->contains("state")) {
+            return;
+        }
+        std::lock_guard<std::mutex> lock(states->mutex);
+        states->seen.push_back((*webhooks)["state"].get<std::string>());
+    });
+    const auto announced = [&states] {
+        std::lock_guard<std::mutex> lock(states->mutex);
+        return states->seen;
+    };
+
     helix::emergency_stop_and_restart(&api, "Test");
 
-    // restart_firmware ran inside M112's success callback, synchronously, and
-    // the return to READY needs a real ~10 ms — so the client is in STARTUP
-    // the moment the helper returns.
-    const bool saw_startup = client.get_klippy_state() == MoonrakerClientMock::KlippyState::STARTUP;
-    REQUIRE(saw_startup);
+    // restart_firmware ran inside M112's success callback, synchronously: the
+    // restart had begun by the time the helper returned. The client's own state
+    // cannot say so, since its restart thread may already have returned it to
+    // READY on a slow runner.
+    const auto at_return = announced();
+    const auto startup = std::find(at_return.begin(), at_return.end(), "startup");
+    REQUIRE(startup != at_return.end());
+    // The mock announces M112's shutdown to this client too, ahead of the restart.
+    CHECK(std::find(at_return.begin(), startup, "shutdown") != startup);
 
     bool saw_shutdown = false;
     bool back_to_ready = false;

@@ -7075,6 +7075,8 @@ translations:
   '{} is tighter': "{} туже"
   '{} is too cold to extrude': '{}: слишком холодно для экструзии'
   '{} is too large to search for [{}]': "{} слишком велик для поиска [{}]"
+  '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} работает слишком медленно на этом принтере, поэтому экран остаётся чёрным. Нажмите «Проверить заставку» в настройках дисплея, чтобы попробовать снова.'
+  '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} работает слишком медленно на этом принтере, поэтому вместо него показывается {}. Нажмите «Проверить заставку» в настройках дисплея, чтобы попробовать снова.'
   "{} isn't loaded. The print will pause when it needs it.": '{}: филамент не загружен. Печать приостановится, когда он понадобится.'
   '{} kept changing while saving': "{} продолжал меняться во время сохранения"
   '{} kept crashing the panel; pick a printer to connect': '{} постоянно вызывал сбой экрана; выберите принтер для подключения'

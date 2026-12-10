@@ -684,6 +684,8 @@ void DisplaySleepController::wake() {
                                                               : helix::SaverRunEnd::OTHER);
         m_screensaver_active = false;
     }
+    // Told now, with the screen awake, rather than over the saver that replaced it.
+    ScreensaverManager::instance().announce_too_heavy();
     // Resume only a suspend this manager requested. enter_sleep() stops the
     // screensaver without resuming, so gating on m_screensaver_active alone
     // would leave the view deactivated after a sleep that followed a dim — but

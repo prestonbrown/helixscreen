@@ -3,8 +3,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <!-- Which screensaver runs, shared by Settings > Display and the setup wizard. The list
-       is the savers this board can run, published by publish_screensaver_choices(); the
-       labels are translation keys in the screensaver registry. Hidden in builds without
+       is every saver this build has, one the CPU gate marked too heavy shown as too slow,
+       published by publish_screensaver_choices(); the labels are translation keys in the
+       screensaver registry. Hidden in builds without
        screensavers (settings_has_screensaver = 0), and starts hidden for wherever that
        cannot resolve. -->
   <view name="row_screensaver"

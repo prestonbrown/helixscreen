@@ -58,7 +58,6 @@
 
 // Platform-specific includes for process restart and the sudo capability probe
 #if defined(__unix__) || defined(__APPLE__)
-#include <fcntl.h>    // open (redirect the probe child to /dev/null)
 #include <sys/wait.h> // waitpid, WNOHANG
 #include <unistd.h>   // fork, execv, usleep
 using namespace helix;
@@ -596,30 +595,21 @@ static bool probe_passwordless_sudo() {
     constexpr auto kPollInterval = std::chrono::milliseconds(20);
     constexpr auto kTermGrace = std::chrono::milliseconds(100);
 
-    pid_t pid = fork();
-    if (pid < 0) {
-        spdlog::warn("[Updates] fork() for sudo probe failed: {}", strerror(errno));
-        return false;
+    // Built before the fork, on the main thread: the child of this threaded
+    // process may not allocate or call setenv(). systemd services can start
+    // with PATH unset, which would misreport a sudo-capable box as not.
+    auto env = ChildEnvironment::snapshot();
+    env.ensure_path();
+    const std::string sudo = env.find_program("sudo");
+    if (sudo.empty()) {
+        return false; // no sudo binary
     }
-
-    if (pid == 0) {
-        // Child — discard sudo's output; only the exit status matters.
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
-            close(devnull);
-        }
-        // systemd services can start with PATH unset, which would break the
-        // execvp lookup and misreport a sudo-capable box as not.
-        const char* cur_path = std::getenv("PATH");
-        if (!cur_path || cur_path[0] == '\0') {
-            setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
-        }
-        char* const argv[] = {const_cast<char*>("sudo"), const_cast<char*>("-n"),
-                              const_cast<char*>("true"), nullptr};
-        execvp("sudo", argv);
-        _exit(127); // no sudo binary
+    const char* argv[] = {"sudo", "-n", "true", nullptr};
+    // Only the exit status matters: sudo's output goes to /dev/null.
+    const pid_t pid = spawn_child(sudo.c_str(), argv, env.envp(), ChildIo{});
+    if (pid < 0) {
+        spdlog::warn("[Updates] spawning the sudo probe failed: {}", strerror(errno));
+        return false;
     }
 
     const ChildWaitResult wait = terminate_and_reap(

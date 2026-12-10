@@ -44,31 +44,63 @@ class TuneFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("clamp_speed_percent bounds to the shipped range", "[tune_controller]") {
-    REQUIRE(helix::tune::clamp_speed_percent(10) == 50);
-    REQUIRE(helix::tune::clamp_speed_percent(100) == 100);
-    REQUIRE(helix::tune::clamp_speed_percent(500) == 200);
+TEST_CASE("a speed step inside the range moves by the step", "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(100, 5) == 105);
+    REQUIRE(helix::tune::step_speed_percent(100, -5) == 95);
 }
 
-TEST_CASE("clamp_flow_percent bounds to the shipped range", "[tune_controller]") {
-    REQUIRE(helix::tune::clamp_flow_percent(10) == 75);
-    REQUIRE(helix::tune::clamp_flow_percent(100) == 100);
-    REQUIRE(helix::tune::clamp_flow_percent(500) == 125);
+TEST_CASE("a speed step stops at the edge of the range", "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(12, -5) == 10);
+    REQUIRE(helix::tune::step_speed_percent(198, 5) == 200);
+    REQUIRE(helix::tune::step_speed_percent(10, -5) == 10);
+    REQUIRE(helix::tune::step_speed_percent(200, 5) == 200);
 }
 
-TEST_CASE_METHOD(TuneFixture, "set_speed_percent sends a clamped M220", "[tune_controller][mock]") {
-    helix::tune::set_speed_percent(api.get(), 500);
-    REQUIRE(last_sent() == "M220 S200");
+// #2302: a value another client set steps from where it is.
+TEST_CASE("a speed of 30 percent steps by 5 both ways", "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(30, 5) == 35);
+    REQUIRE(helix::tune::step_speed_percent(30, -5) == 25);
 }
 
-TEST_CASE_METHOD(TuneFixture, "set_flow_percent sends a clamped M221", "[tune_controller][mock]") {
-    helix::tune::set_flow_percent(api.get(), 10);
-    REQUIRE(last_sent() == "M221 S75");
+TEST_CASE("a speed set below the range by another client steps from where it is",
+          "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(5, 5) == 10);
+    REQUIRE(helix::tune::step_speed_percent(5, -5) == 5);
+}
+
+TEST_CASE("a speed set above the range by another client steps from where it is",
+          "[tune_controller]") {
+    REQUIRE(helix::tune::step_speed_percent(250, -5) == 245);
+    REQUIRE(helix::tune::step_speed_percent(250, 5) == 250);
+}
+
+TEST_CASE("a flow step outside its range never moves against the button", "[tune_controller]") {
+    REQUIRE(helix::tune::step_flow_percent(70, 1) == 71);
+    REQUIRE(helix::tune::step_flow_percent(70, -1) == 70);
+    REQUIRE(helix::tune::step_flow_percent(130, -1) == 129);
+    REQUIRE(helix::tune::step_flow_percent(130, 1) == 130);
+    REQUIRE(helix::tune::step_flow_percent(124, 5) == 125);
+}
+
+TEST_CASE_METHOD(TuneFixture, "set_speed_percent sends a value outside the step range as is",
+                 "[tune_controller][mock]") {
+    helix::tune::set_speed_percent(api.get(), 5);
+    CHECK(last_sent() == "M220 S5");
+    helix::tune::set_speed_percent(api.get(), 250);
+    REQUIRE(last_sent() == "M220 S250");
+}
+
+TEST_CASE_METHOD(TuneFixture, "set_speed_percent never sends S0", "[tune_controller][mock]") {
+    helix::tune::set_speed_percent(api.get(), 0);
+    REQUIRE(last_sent() == "M220 S1");
+}
+
+TEST_CASE_METHOD(TuneFixture, "set_flow_percent never sends S0", "[tune_controller][mock]") {
+    helix::tune::set_flow_percent(api.get(), -3);
+    REQUIRE(last_sent() == "M221 S1");
 }
 
 TEST_CASE_METHOD(TuneFixture, "an in-range value is sent unmodified", "[tune_controller][mock]") {
-    // Guards against a clamp that rewrites everything, which would make the
-    // two clamping tests above pass for the wrong reason.
     helix::tune::set_speed_percent(api.get(), 120);
     REQUIRE(last_sent() == "M220 S120");
 }

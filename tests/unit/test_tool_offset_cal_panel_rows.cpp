@@ -476,6 +476,11 @@ struct RunHoldProbe {
     static void settle() {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
+    /// A completion's toast waits out a 2 s grace on an LVGL timer, which no
+    /// fixture removes: it fires inside this case, not in whichever runs next.
+    static void outlast_completion_grace() {
+        UITest::advance_ms(3000);
+    }
 };
 
 } // namespace
@@ -496,6 +501,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
             cal::set_progress_sink(nullptr);
             RunHoldProbe::idle_timeout("Ready");
             RunHoldProbe::settle();
+            RunHoldProbe::outlast_completion_grace();
         }
     } unhook;
     cal::end_progress_run();
@@ -556,6 +562,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
             cal::set_progress_sink(nullptr);
             RunHoldProbe::idle_timeout("Ready");
             RunHoldProbe::settle();
+            RunHoldProbe::outlast_completion_grace();
         }
     } unhook;
     cal::end_progress_run();
@@ -591,6 +598,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset entry: each Z-Mod run takes th
             cal::set_progress_sink(nullptr);
             RunHoldProbe::idle_timeout("Ready");
             RunHoldProbe::settle();
+            RunHoldProbe::outlast_completion_grace();
         }
     } unhook;
     cal::end_progress_run();

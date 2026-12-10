@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../test_helpers/scoped_env.h"
 #include "system/child_process.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <fcntl.h>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -350,4 +353,126 @@ TEST_CASE("spawn_child wires a pipe that landed on a standard stream's number", 
     int status = 0;
     ::waitpid(pid, &status, 0);
     CHECK(out == "hello\n");
+}
+
+TEST_CASE("ChildEnvironment sets and removes a child's variables, never the app's",
+          "[child_process]") {
+    helix::ScopedEnv kept("HELIX_CHILD_ENV_KEPT", "app");
+    helix::ScopedEnv replaced("HELIX_CHILD_ENV_REPLACED", "app");
+    helix::ScopedEnv removed("HELIX_CHILD_ENV_REMOVED", "app");
+    helix::ScopedEnv added("HELIX_CHILD_ENV_ADDED", nullptr);
+
+    auto env = helix::ChildEnvironment::snapshot();
+    env.set("HELIX_CHILD_ENV_REPLACED", "child");
+    env.unset("HELIX_CHILD_ENV_REMOVED");
+    env.set("HELIX_CHILD_ENV_ADDED", "new");
+    CHECK(std::string(env.get("HELIX_CHILD_ENV_ADDED")) == "new");
+    CHECK(env.get("HELIX_CHILD_ENV_REMOVED") == nullptr);
+
+    int fds[2];
+    REQUIRE(::pipe(fds) == 0);
+    helix::ChildIo io;
+    io.stdout_fd = fds[1];
+    const char* argv[] = {"sh", "-c",
+                          "printf '%s|%s|%s|%s' \"$HELIX_CHILD_ENV_KEPT\" "
+                          "\"$HELIX_CHILD_ENV_REPLACED\" \"${HELIX_CHILD_ENV_REMOVED-unset}\" "
+                          "\"$HELIX_CHILD_ENV_ADDED\"",
+                          nullptr};
+    const pid_t pid = helix::spawn_child("/bin/sh", argv, env.envp(), io);
+    ::close(fds[1]);
+    REQUIRE(pid > 0);
+    char buf[64] = {};
+    const ssize_t n = ::read(fds[0], buf, sizeof(buf) - 1);
+    ::close(fds[0]);
+    int status = 0;
+    ::waitpid(pid, &status, 0);
+    CHECK(std::string(buf, n > 0 ? static_cast<size_t>(n) : 0) == "app|child|unset|new");
+
+    CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REPLACED")) == "app");
+    CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REMOVED")) == "app");
+    CHECK(std::getenv("HELIX_CHILD_ENV_ADDED") == nullptr);
+}
+
+TEST_CASE("spawn_child: new_session starts the child in a session of its own", "[child_process]") {
+    const char* argv[] = {"sleep", "5", nullptr};
+    for (const bool new_session : {false, true}) {
+        helix::ChildOptions options;
+        options.search_path = true;
+        options.new_session = new_session;
+        const pid_t pid = helix::spawn_child(argv[0], argv, nullptr, {}, options);
+        REQUIRE(pid > 0);
+        // setsid() runs before exec, so the session id is settled once the
+        // child runs the program; wait for that rather than racing it.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        std::string comm;
+        while (comm != "sleep\n" && std::chrono::steady_clock::now() < deadline) {
+            std::ifstream in("/proc/" + std::to_string(pid) + "/comm");
+            std::getline(in, comm);
+            comm += "\n";
+        }
+        const pid_t session = ::getsid(pid);
+        ::kill(pid, SIGKILL);
+        ::waitpid(pid, nullptr, 0);
+        INFO("new_session " << new_session);
+        CHECK((session == pid) == new_session);
+    }
+}
+
+TEST_CASE("ChildEnvironment finds a program only on the child's own PATH", "[child_process]") {
+    namespace fs = std::filesystem;
+    const fs::path dir =
+        fs::temp_directory_path() / ("helix-find-program-" + std::to_string(getpid()));
+    fs::create_directories(dir / "bin");
+    const fs::path tool = dir / "bin" / "helix-find-program-tool";
+    { std::ofstream(tool) << "#!/bin/sh\n"; }
+    fs::permissions(tool, fs::perms::owner_all);
+    const fs::path cwd = fs::current_path();
+    REQUIRE(::chdir((dir / "bin").c_str()) == 0);
+
+    helix::ChildEnvironment env;
+    // No PATH: the default one, never the working directory.
+    env.ensure_path();
+    CHECK(std::string(env.get("PATH")) == helix::kDefaultChildPath);
+    CHECK(env.find_program("helix-find-program-tool").empty());
+    env.set("PATH", "/nonexistent:" + (dir / "bin").string());
+    CHECK(env.find_program("helix-find-program-tool") == tool.string());
+    // A set PATH is left alone.
+    env.ensure_path();
+    CHECK(std::string(env.get("PATH")) == "/nonexistent:" + (dir / "bin").string());
+
+    REQUIRE(::chdir(cwd.c_str()) == 0);
+    fs::remove_all(dir);
+}
+
+TEST_CASE("ChildEnvironment snapshots stay whole while another thread changes the environment",
+          "[child_process][threading]") {
+    // The timezone path rewrites TZ at runtime, and each new variable can make libc
+    // move environ to a new array and free the old one. A snapshot on another thread
+    // must never copy from the freed one.
+    helix::ScopedEnv tz("TZ");
+    helix::ScopedEnv kept("HELIX_ENV_RACE_KEPT", "1");
+    constexpr int kChanges = 400;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < kChanges; ++i) {
+            helix::set_process_env("TZ", (i % 2) != 0 ? "UTC0" : nullptr);
+            const std::string grow = "HELIX_ENV_RACE_GROW_" + std::to_string(i);
+            helix::set_process_env(grow.c_str(), "x");
+        }
+        done.store(true);
+    });
+    int snapshots = 0;
+    int whole = 0;
+    while (!done.load()) {
+        const auto env = helix::ChildEnvironment::snapshot();
+        const char* value = env.get("HELIX_ENV_RACE_KEPT");
+        whole += (value != nullptr && std::string(value) == "1") ? 1 : 0;
+        ++snapshots;
+    }
+    writer.join();
+    for (int i = 0; i < kChanges; ++i) {
+        helix::set_process_env(("HELIX_ENV_RACE_GROW_" + std::to_string(i)).c_str(), nullptr);
+    }
+    REQUIRE(snapshots > 0);
+    CHECK(whole == snapshots);
 }
