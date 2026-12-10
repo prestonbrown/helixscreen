@@ -125,5 +125,9 @@ struct GradientEnds {
  * dark filament reads against it; light mode keeps both ends near the card.
  */
 GradientEnds theme_gradient_ends(lv_color_t card, lv_color_t text, bool dark);
+
+/// The gradient every canvas draws now: the loaded theme's ends, or the
+/// widget's untinted grays when no theme is loaded.
+GradientEnds gradient_canvas_theme_ends(bool dark);
 } // namespace helix::ui
 #endif

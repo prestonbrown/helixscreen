@@ -34,11 +34,12 @@ constexpr uint8_t kDarkEndMix = 14;
 constexpr uint8_t kLightStartMix = 24;
 constexpr uint8_t kLightEndMix = 80;
 
-// The default theme's card and text colors, used until a theme is loaded.
-constexpr uint32_t kFallbackDarkCard = 0x202023;
-constexpr uint32_t kFallbackDarkText = 0xE8E8EC;
-constexpr uint32_t kFallbackLightCard = 0xFFFFFF;
-constexpr uint32_t kFallbackLightText = 0x2A2A2E;
+// The widget's untinted gradient, top-right gray to bottom-left gray, drawn
+// when no theme is loaded to tint it.
+constexpr uint8_t kUntintedDarkStartGray = 123;
+constexpr uint8_t kUntintedDarkEndGray = 43;
+constexpr uint8_t kUntintedLightStartGray = 235;
+constexpr uint8_t kUntintedLightEndGray = 188;
 
 // Pre-rendered gradient buffer size
 // 256x256 on normal devices, 128x128 on constrained (saves 192KB at 32 bpp, 96KB at 16 bpp)
@@ -174,24 +175,12 @@ static void render_gradient_buffer(GradientData* data) {
                            data->end_g, data->end_b, data->dither);
 }
 
-/// The current theme's gradient ends.
-static helix::ui::GradientEnds current_theme_ends(bool dark) {
-    lv_color_t card = theme_manager_get_color("card_bg");
-    lv_color_t text = theme_manager_get_color("text");
-    // Before a theme loads both lookups come back black; the default theme's
-    // card and text stand in so the preview still has its gradient.
-    if (lv_color_eq(card, text)) {
-        card = lv_color_hex(dark ? kFallbackDarkCard : kFallbackLightCard);
-        text = lv_color_hex(dark ? kFallbackDarkText : kFallbackLightText);
-    }
-    return helix::ui::theme_gradient_ends(card, text, dark);
-}
-
 /// Apply current theme colors to GradientData
 static void apply_theme_colors(GradientData* data) {
     if (!data || !data->theme_colors)
         return;
-    const helix::ui::GradientEnds ends = current_theme_ends(theme_manager_is_dark_mode());
+    const helix::ui::GradientEnds ends =
+        helix::ui::gradient_canvas_theme_ends(theme_manager_is_dark_mode());
     const lv_color32_t a = lv_color_to_32(ends.start, LV_OPA_COVER);
     const lv_color32_t b = lv_color_to_32(ends.end, LV_OPA_COVER);
     data->start_r = a.red;
@@ -482,7 +471,7 @@ lv_draw_buf_t* ui_gradient_canvas_create_buf(int32_t width, int32_t height, bool
         return nullptr;
     }
 
-    const helix::ui::GradientEnds ends = current_theme_ends(dark_mode);
+    const helix::ui::GradientEnds ends = helix::ui::gradient_canvas_theme_ends(dark_mode);
     const lv_color32_t a = lv_color_to_32(ends.start, LV_OPA_COVER);
     const lv_color32_t b = lv_color_to_32(ends.end, LV_OPA_COVER);
     render_gradient_to_buf(buf, a.red, a.green, a.blue, b.red, b.green, b.blue, true);
@@ -497,6 +486,18 @@ lv_draw_buf_t* ui_gradient_canvas_create_buf(int32_t width, int32_t height, bool
 }
 
 namespace helix::ui {
+
+GradientEnds gradient_canvas_theme_ends(bool dark) {
+    const lv_color_t card = theme_manager_get_color("card_bg");
+    const lv_color_t text = theme_manager_get_color("text");
+    // Before a theme loads both lookups come back black: nothing to tint with.
+    if (lv_color_eq(card, text)) {
+        const uint8_t start = dark ? kUntintedDarkStartGray : kUntintedLightStartGray;
+        const uint8_t end = dark ? kUntintedDarkEndGray : kUntintedLightEndGray;
+        return {lv_color_make(start, start, start), lv_color_make(end, end, end)};
+    }
+    return theme_gradient_ends(card, text, dark);
+}
 
 lv_draw_buf_t* gradient_canvas_create_opaque_buf(int32_t width, int32_t height, bool dark_mode,
                                                  int32_t radius, lv_color_t behind,

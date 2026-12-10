@@ -161,8 +161,8 @@ TEST_CASE("gradient canvas: each theme tints its preview gradient", "[gradient_c
     using helix::ui::theme_gradient_ends;
     auto gray = [](lv_color_t c) { return std::array<int, 3>{c.red, c.green, c.blue}; };
 
-    // The default theme's dark and light card/text pairs keep the grays the
-    // preview has always drawn: 123 to 43 dark, 235 to 188 light.
+    // For the default theme's card and text colors, the ends land at 123 to 43
+    // dark and 235 to 188 light.
     const auto dark = theme_gradient_ends(lv_color_hex(0x202023), lv_color_hex(0xE8E8EC), true);
     CHECK(std::abs(dark.start.red - 123) <= 2);
     CHECK(std::abs(dark.end.red - 43) <= 2);
