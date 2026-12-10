@@ -66,8 +66,9 @@ struct Registry {
 };
 
 Registry& registry() {
-    static Registry r;
-    return r;
+    // Never destroyed: LVGL still points into it while static destructors run.
+    static Registry* r = new Registry;
+    return *r;
 }
 
 } // namespace
