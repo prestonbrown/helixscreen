@@ -97,7 +97,13 @@ SLOW_SHARDS ?= 16
 # rewrites it. SHARD_PLAN=0 splits by position. CI's unit legs run the plan
 # land-gate's full CI_SHARDS sweep runs, so that sweep puts the same cases in
 # one process as CI; a selected sweep plans only its subset.
+# Only a sweep of at most SHARD_PLAN_MAX shards (the cores this process may
+# use) is planned: with more shards than cores the shards queue for the CPU,
+# the slowest no longer sets the wall time, and the plan's listing (6 s at 96
+# shards) is pure cost, so those split by position. CI's layout (CI_SHARDS) is
+# always planned, on a host of any size, so land-gate matches CI's composition.
 SHARD_PLAN ?= 1
+SHARD_PLAN_MAX ?= $(shell n=$$(nproc 2>/dev/null || echo 4); echo $$(( n > $(CI_SHARDS) ? n : $(CI_SHARDS) )))
 SHARD_WEIGHTS ?= tests/shard_weights.tsv
 
 # Catch2 shards by position, so declaration order packs a file's slow cases into
@@ -141,7 +147,7 @@ define run_tests_parallel
 	shard_dir=$$(mktemp -d "$(SHARD_ARTIFACT_ROOT)/helix-shards-XXXXXX"); \
 	export shard_dir; \
 	shard_plan=""; shard_layout=$(or $(2),$(NPROCS)); \
-	if [ "$(SHARD_PLAN)" = 1 ] && [ -z "$(strip $(3))" ]; then \
+	if [ "$(SHARD_PLAN)" = 1 ] && [ -z "$(strip $(3))" ] && [ $(or $(2),$(NPROCS)) -le $(SHARD_PLAN_MAX) ]; then \
 		if [ ! -f scripts/shard_plan.py ] || [ ! -f "$(SHARD_WEIGHTS)" ]; then \
 			echo "$(YELLOW)⚠ shards split by position: scripts/shard_plan.py or $(SHARD_WEIGHTS) is not in this tree$(RESET)"; \
 		else \
