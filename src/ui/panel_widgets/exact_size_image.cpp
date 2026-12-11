@@ -252,6 +252,12 @@ void ExactSizeImage::on_generated(const std::string& source, const std::string& 
     }
     if (!generated) {
         spdlog::warn("[{}] Cache generation failed, using scaled source", log_tag_);
+        // The frame still up was cut for an older palette; the plain source is
+        // closer to the spools now loaded than that frame is.
+        if (palette_refresh_pending_) {
+            palette_refresh_pending_ = false;
+            show_scaled(source);
+        }
         return;
     }
     lv_obj_t* img = image_ ? image_() : nullptr;

@@ -13,6 +13,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -27,6 +28,11 @@ class ExactSizeImageTestAccess {
     }
     static void palette(ExactSizeImage& image, const PrinterImageFilamentPalette& palette) {
         image.update_filament_palette(palette);
+    }
+    /// Delivers a worker's result as the generation's completion would.
+    static void generated(ExactSizeImage& image, const std::string& source,
+                          const PrinterImageFilamentPalette& palette, bool ok) {
+        image.on_generated(source, "unused.bin", palette, 60, 60, ok);
     }
 };
 } // namespace helix::ui
@@ -64,6 +70,37 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(refreshes == (owner_refresh ? 2 : 0));
         exact.show_scaled("A:different-printer.png");
         CHECK(shown.back() == "A:different-printer.png");
+        exact.cancel();
+    }
+    lv_obj_delete(img);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a failed palette generation falls back to the plain source",
+                 "[exact_size_image][filament_image]") {
+    // A full or read-only cache dir fails the new palette's generation; the old
+    // palette's frame (a spool since unloaded) must not stay up.
+    lv_obj_t* img = lv_image_create(test_screen());
+    lv_obj_set_size(img, 60, 60);
+    std::vector<std::string> shown;
+    {
+        ExactSizeImage exact(
+            "PaletteFailTest", [img]() { return img; },
+            [&](lv_obj_t*, const std::string& source) { shown.push_back(source); });
+        const std::string source = "A:no-such-printer.png";
+        helix::ui::ExactSizeImageTestAccess::display(exact, img, source);
+        helix::PrinterImageFilamentPalette palette{};
+        palette[0] = {0x00ff00, false, true};
+        helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
+        REQUIRE(shown.size() == 1);
+
+        helix::ui::ExactSizeImageTestAccess::generated(exact, source, palette, false);
+        REQUIRE(shown.size() == 2);
+        CHECK(shown.back() == source);
+
+        // Later scaled requests for the source are honored again.
+        shown.clear();
+        exact.show_scaled(source);
+        CHECK(shown.size() == 1);
         exact.cancel();
     }
     lv_obj_delete(img);
