@@ -884,6 +884,45 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
     helix::ui::gcode_viewer_clear(src);
 }
 
+TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
+                 "a hidden print status that downloads its file starts the render tick on load",
+                 "[print_render][print_status][slow]") {
+    // [slow]: a real download and parse of the mock printer's file.
+    constexpr const char* kFile = "pause_markers_demo.gcode";
+    transfers_.hold_transfers = false;
+    lv_obj_t* thumb = lv_image_create(test_screen());
+    lv_obj_t* viewer = make_2d_viewer(test_screen());
+    lv_obj_set_size(viewer, 120, 120);
+    lv_obj_update_layout(viewer);
+
+    PrintLifecycleState lifecycle;
+    helix::ui::PrintPreviewController controller("TestPrintRenderLoad", state_, lifecycle,
+                                                 helix::ui::PrintPreviewController::Host{
+                                                     .show_viewer = [](bool) {},
+                                                     .parsed_file_loaded = []() {},
+                                                     .is_active = []() { return false; },
+                                                 });
+    controller.set_api(api_.get());
+    controller.attach_widgets(thumb, viewer, nullptr);
+    state_.print_state().begin_preparing(helix::PrintJobRef{kFile, "", ""});
+    auto& render = helix::ui::ActivePrintRender::instance();
+    render.add_view();
+    lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE);
+
+    // No parked parse to adopt: the file is fetched and parsed.
+    controller.ensure_current();
+    REQUIRE_FALSE(controller.background_pump_running());
+    REQUIRE(wait_until([&] { return helix::ui::gcode_viewer_has_content(viewer); }, 30000));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(controller.background_pump_running());
+
+    render.remove_view();
+    controller.detach_widgets();
+    controller.on_print_ended();
+    controller.cancel_pending_load();
+    helix::ui::gcode_viewer_clear(viewer);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "a job ending takes the tile's render down", "[print_render]") {
     helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     helix::ui::UpdateQueue::instance().drain_until_empty();
