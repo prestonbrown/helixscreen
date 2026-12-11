@@ -217,9 +217,6 @@ class AfcTestAccess {
     template <class B> static auto& buffer_names(B& b) {
         return b.buffer_names_;
     }
-    template <class B> static auto& bowden_length(B& b) {
-        return b.bowden_length_;
-    }
     template <class B> static auto& unit_infos(B& b) {
         return b.unit_infos_;
     }

@@ -72,6 +72,9 @@ bool is_ace_unit_type(const std::string& type) {
     return type.rfind("ACE", 0) == 0;
 }
 
+/// Why the bowden length cannot be set yet. Translated where it is shown.
+constexpr const char* kBowdenUnknownReason = TR_NOOP("Waiting for the hub's bowden length");
+
 /// What an AFC unit type differs in from AFC's defaults. A type with no row has none.
 struct AfcUnitTypeRow {
     const char* type; ///< AFC.units' type token
@@ -80,12 +83,14 @@ struct AfcUnitTypeRow {
     bool refuses_calibration;
     /// The unit prints its lanes 1 to N, as its lane names count them.
     bool lanes_count_from_one;
+    /// Its lanes have no espooler motor, so AFC registers no AFC_RESET_MOTOR_TIME.
+    bool no_lane_motor_timer;
 };
 
 constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
     // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
-    // CANVAS_1..4 under labels 1-4 on its front.
-    {"canvas", true, true},
+    // CANVAS_1..4 under labels 1-4 on its front, each driven by a DC motor, not an espooler.
+    {"canvas", true, true, true},
 };
 
 const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
@@ -598,8 +603,8 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         float speed = 100.0f;
         if (afc_config_ && afc_config_->is_loaded())
             speed = afc_config_->parser().get_float("AFC", "long_moves_speed", speed);
-        if (speed > 0.0f && bowden_length_ > 0.0f)
-            info.bowden_move_ms = static_cast<int>(bowden_length_ / speed * 1000.0f);
+        if (speed > 0.0f && bowden_length_ && *bowden_length_ > 0.0f)
+            info.bowden_move_ms = static_cast<int>(*bowden_length_ / speed * 1000.0f);
     }
     // Each unit with a toolhead sensor carries its reading, for the path to draw.
     const bool head_reads = toolhead_sensor_reads_locked();
@@ -3540,7 +3545,7 @@ void AmsBackendAfc::apply_hub(const std::string& hub_name, const afc::HubDelta& 
     // bowden tube to the toolhead so last-writer-wins is acceptable here
     if (data.bowden_length) {
         bowden_length_ = *data.bowden_length;
-        spdlog::trace("[AMS AFC] Hub bowden length: {}mm", bowden_length_);
+        spdlog::trace("[AMS AFC] Hub bowden length: {}mm", *bowden_length_);
     }
 }
 
@@ -7265,7 +7270,12 @@ std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() 
 namespace {
 
 /// A bowden length outside 100mm to the larger of 2000mm and 1.5x the current length.
-AmsError check_bowden_length(float length, float current) {
+AmsError check_bowden_length(float length, std::optional<float> known) {
+    if (!known) {
+        return AmsError(AmsResult::WRONG_STATE, "Bowden length not reported yet",
+                        lv_tr("Not available now"), lv_tr(kBowdenUnknownReason));
+    }
+    const float current = *known;
     const float max_len = std::max(2000.0f, current * 1.5f);
     if (length >= 100.0f && length <= max_len) {
         return AmsErrorHelper::success();
@@ -7357,9 +7367,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
     // Overlay dynamic values onto default actions
     for (auto& a : actions) {
-        if (a.id == "bowden_length") {
-            a.current_value = bowden_length_;
-            a.max_value = std::max(2000.0f, bowden_length_ * 1.5f);
+        if (a.id == "bowden_length" && bowden_length_) {
+            a.current_value = *bowden_length_;
+            a.max_value = std::max(2000.0f, *bowden_length_ * 1.5f);
         }
         if (a.id == "unload_at_end") {
             a.current_value = SettingsManager::instance().get_unload_after_print();
@@ -7390,8 +7400,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         for (int i = 0; i < static_cast<int>(extruders_.size()); ++i) {
             DeviceAction a =
                 DeviceAction::slider("bowden_T" + std::to_string(i), "Bowden Length", "setup",
-                                     bowden_length_, // shared default until per-extruder tracking
-                                     100.0f, std::max(2000.0f, bowden_length_ * 1.5f), "mm",
+                                     // shared default until per-extruder tracking
+                                     bowden_length_.value_or(100.0f), 100.0f,
+                                     std::max(2000.0f, bowden_length_.value_or(0.0f) * 1.5f), "mm",
                                      "ruler", "Bowden tube length to this tool");
             a.tool_index = i;
             a.extruder = klipper_extruder_name_unlocked(extruders_[static_cast<size_t>(i)].name);
@@ -7516,18 +7527,34 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
                       actions.end());
     }
 
-    // A slider cannot show a value outside its range, and the first touch would send
-    // one inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a
-    // bowden slider that starts at 100 mm.
-    actions.erase(std::remove_if(actions.begin(), actions.end(),
-                                 [](const DeviceAction& a) {
-                                     if (a.type != ActionType::SLIDER) {
-                                         return false;
-                                     }
-                                     const auto* v = std::any_cast<float>(&a.current_value);
-                                     return v && (*v < a.min_value || *v > a.max_value);
-                                 }),
-                  actions.end());
+    // Until a hub states its bowden length there is none to edit, and a default shown in
+    // its place would be sent on the first touch.
+    if (!bowden_length_) {
+        for (auto& a : actions) {
+            if (a.id == "bowden_length" || a.id.rfind("bowden_T", 0) == 0) {
+                a.enabled = false;
+                a.disable_reason = kBowdenUnknownReason;
+            }
+        }
+    }
+
+    // A slider cannot show a value outside its range, and the first touch would send one
+    // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
+    // slider that starts at 100 mm. Such a row stays, disabled, saying why.
+    for (auto& a : actions) {
+        const auto* v = std::any_cast<float>(&a.current_value);
+        if (a.type == ActionType::SLIDER && a.enabled && v &&
+            (*v < a.min_value || *v > a.max_value)) {
+            a.enabled = false;
+            a.disable_reason = fmt::format(
+                fmt::runtime(lv_tr("Set to {} in the config, outside this control's range")),
+                fmt::format("{:g} {}", *v, a.unit));
+        }
+    }
+
+    if (every_unit_type(unit_infos_, &AfcUnitTypeRow::no_lane_motor_timer)) {
+        erase_action_ids(actions, {"reset_motor"});
+    }
 
     // AFC answers a calibration request on these units with a prompt saying they have none.
     if (every_unit_type(unit_infos_, &AfcUnitTypeRow::refuses_calibration)) {

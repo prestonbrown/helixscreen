@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -58,6 +59,14 @@ namespace helix {
 
 class AfcCanvasHelper : public AmsBackendAfc {
   public:
+    /// A Box Turtle with four lanes into hub Turtle_1, before any status.
+    AfcCanvasHelper() : AmsBackendAfc(nullptr, nullptr) {
+        const std::vector<std::string> lanes{"lane1", "lane2", "lane3", "lane4"};
+        set_discovered_lanes(lanes, {"Turtle_1"});
+        AfcTestAccess::initialize_slots(*this, lanes);
+        running_ = true;
+    }
+
     explicit AfcCanvasHelper(const PrinterDiscovery& hw) : AmsBackendAfc(nullptr, nullptr) {
         // As start() does: the discovered lanes become the slots before the first frame.
         set_discovered_lanes(hw.afc_lane_names(), hw.afc_hub_names());
@@ -91,6 +100,12 @@ class AfcCanvasHelper : public AmsBackendAfc {
             }
         }
         feed(frame);
+    }
+
+    [[nodiscard]] size_t sent(std::string_view prefix) const {
+        return static_cast<size_t>(
+            std::count_if(gcodes.begin(), gcodes.end(),
+                          [prefix](const std::string& g) { return g.rfind(prefix, 0) == 0; }));
     }
 
     [[nodiscard]] const helix::printer::DeviceAction* action(const std::string& id) const {
@@ -172,14 +187,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: no control sends calibration or a bow
     AfcCanvasHelper backend(hw);
     backend.feed_fixture(hw);
 
-    // The hub sits 8 mm from the gears; the bowden slider starts at 100 mm. No length the
-    // slider could offer reaches the hub.
-    CHECK(backend.action("bowden_length") == nullptr);
+    // The hub sits 8 mm from the gears; the bowden slider starts at 100 mm. The row says
+    // why it cannot be set, and no length reaches the hub.
+    const auto* bowden = backend.action("bowden_length");
+    REQUIRE(bowden != nullptr);
+    CHECK_FALSE(bowden->enabled);
+    CHECK_FALSE(bowden->disable_reason.empty());
     for (const float length : {100.0f, 450.0f}) {
         CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(length)));
     }
-    CHECK(std::none_of(backend.gcodes.begin(), backend.gcodes.end(),
-                       [](const std::string& g) { return g.rfind("SET_BOWDEN_LENGTH", 0) == 0; }));
+    CHECK(backend.sent("SET_BOWDEN_LENGTH") == 0);
+    // Its lanes have no espooler, so AFC registers no motor timer to reset.
+    CHECK(backend.action("reset_motor") == nullptr);
     const auto* wizard = backend.action("calibration_wizard");
     REQUIRE(wizard != nullptr);
     CHECK_FALSE(wizard->enabled);
@@ -226,4 +245,35 @@ TEST_CASE_METHOD(LVGLTestFixture, "CANVAS: lanes are numbered 1-4 as the unit pr
         ams.sync_from_backend();
         CHECK(helix::ui::lane_number(0) == 0);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC: no bowden length is sent before a hub states one",
+                 "[afc][afc_canvas][device_actions]") {
+    AfcCanvasHelper backend;
+
+    const auto* bowden = backend.action("bowden_length");
+    REQUIRE(bowden != nullptr);
+    CHECK_FALSE(bowden->enabled);
+    CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(450.0f)));
+    CHECK(backend.sent("SET_BOWDEN_LENGTH") == 0);
+
+    // Once the hub states it, the slider sets it.
+    backend.feed({{"AFC_hub Turtle_1", {{"state", false}, {"afc_bowden_length", 1285.0}}}});
+    REQUIRE(backend.action("bowden_length")->enabled);
+    CHECK(backend.execute_device_action("bowden_length", std::any(1300.0f)));
+    CHECK(backend.sent("SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=1300") == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC: a bowden length outside the slider's range is shown, not sent",
+                 "[afc][afc_canvas][device_actions]") {
+    AfcCanvasHelper backend;
+    backend.feed({{"AFC_hub Turtle_1", {{"state", false}, {"afc_bowden_length", 50.0}}}});
+
+    const auto* bowden = backend.action("bowden_length");
+    REQUIRE(bowden != nullptr);
+    CHECK_FALSE(bowden->enabled);
+    CHECK(bowden->disable_reason.find("50") != std::string::npos);
+    CHECK_FALSE(backend.execute_device_action("bowden_length", std::any(100.0f)));
+    CHECK(backend.sent("SET_BOWDEN_LENGTH") == 0);
 }

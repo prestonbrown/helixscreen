@@ -1752,7 +1752,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::string last_message_type_;      ///< Type of last system message ("error", "warning", etc.)
     std::vector<std::string> hub_names_; ///< Discovered hub names
     std::vector<std::string> buffer_names_; ///< Discovered buffer names
-    float bowden_length_{450.0f};           ///< Bowden tube length from hub (default 450mm)
+    /// The hub's afc_bowden_length; unset until a hub's status states it.
+    std::optional<float> bowden_length_;
 
     /// T-commands AFC has actually registered with Klipper (AFC.maps, v1.2.0+).
     /// Kept as a cross-check against the mapping we derive from each lane's

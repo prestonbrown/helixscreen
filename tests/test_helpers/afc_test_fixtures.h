@@ -617,9 +617,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     bool get_led_state() const {
         return AfcTestAccess::afc_led_state(*this);
     }
-    float get_bowden_length() const {
-        return AfcTestAccess::bowden_length(*this);
-    }
 
     // Feed AFC_hub update
     void feed_afc_hub(const std::string& hub_name, const nlohmann::json& data) {

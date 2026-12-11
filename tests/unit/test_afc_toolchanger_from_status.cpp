@@ -426,6 +426,8 @@ TEST_CASE("Per-extruder actions resolve names discovered from the status payload
     }
 
     SECTION("bowden_T1 resolves the hub from the same frame") {
+        // The hub states its length, as AFC_hub.py always does; until then nothing is sent.
+        afc.feed({{"AFC_hub Turtle_1", {{"state", false}, {"afc_bowden_length", 450.0}}}});
         REQUIRE(afc.execute_device_action("bowden_T1", std::any(500.0f)));
         CHECK(afc.sent("SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=500"));
     }
