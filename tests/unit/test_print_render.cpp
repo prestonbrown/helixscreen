@@ -248,6 +248,53 @@ TEST_CASE_METHOD(LVGLTestFixture, "2D frame version moves with each kind of chan
     }
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "2D frame version moves when a selection change clears the picture",
+                 "[print_render][gcode_layer_renderer]") {
+    GCodeLayerRenderer renderer;
+    auto tower = make_tower();
+    renderer.set_gcode(tower.get());
+    renderer.set_canvas_size(64, 64);
+    renderer.set_ghost_mode(false);
+    renderer.set_ssao_enabled(false);
+    renderer.set_current_layer(3);
+    REQUIRE(advance_until_settled(renderer));
+
+    const uint32_t before = renderer.frame_version();
+    renderer.set_excluded_objects({"box"});
+    CHECK(renderer.frame_version() != before);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a ghost-only 2D frame moves the version as it appears and goes",
+                 "[print_render][gcode_layer_renderer]") {
+    GCodeLayerRenderer renderer;
+    auto tower = make_tower();
+    renderer.set_gcode(tower.get());
+    renderer.set_ghost_mode(true);
+    renderer.set_current_layer(kTowerLayers - 1);
+    const uint32_t empty = renderer.frame_version();
+
+    // The pre-print preview builds the ghost alone, with no solid cache.
+    bool published = false;
+    for (int i = 0; i < 2000 && !published; ++i) {
+        renderer.pump_offscreen_build(64, 64);
+        published = renderer.has_ghost_output();
+        if (!published) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    REQUIRE(published);
+    REQUIRE(draw_on_canvas(32, 32, [&](lv_layer_t* layer, const lv_area_t& a) {
+                return renderer.draw_frame_scaled(layer, a);
+            }).painted);
+    CHECK(renderer.frame_version() != empty);
+
+    // A selection change drops the ghost.
+    const uint32_t shown = renderer.frame_version();
+    renderer.set_excluded_objects({"box"});
+    CHECK(renderer.frame_version() != shown);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a scaled draw of the 2D frame leaves the owner's buffer size",
                  "[print_render][gcode_layer_renderer]") {
     GCodeLayerRenderer renderer;
@@ -1301,4 +1348,24 @@ TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
 
     helix::ui::gcode_viewer_clear_all_active();
     CHECK(render_ready() == 0);
+}
+
+TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
+                 "closing the print status overlay keeps the load the home tile waits on",
+                 "[print_render][print_status]") {
+    constexpr const char* kFile = "pause_markers_demo.gcode";
+    helix::ui::gcode_viewer_set_render_mode(viewer_, helix::GcodeViewerRenderMode::Layer2D);
+    helix::test::set_wire_state(state_, PrintJobState::PRINTING);
+    drain();
+    auto& render = ActivePrintRender::instance();
+    render.add_view();
+    report_print(kFile);
+    REQUIRE(transfers_.held_count() == 0);
+
+    panel_->on_deactivating(DeactivateReason::NavigateAway);
+
+    CHECK(wait_until([&] { return transfers_.held_count() > 0; }, 2000));
+    render.remove_view();
+    transfers_.release(kFile);
+    drain();
 }
