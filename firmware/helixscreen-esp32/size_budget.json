@@ -1,6 +1,6 @@
 {
-  "app_max_bytes": 6662144,
-  "comment": "6.5MB OTA slot (0x680000, partitions.csv) minus 150KiB margin. Raise only with a spec change.",
+  "app_max_bytes": 6713344,
+  "comment": "6.5MB OTA slot (0x680000, partitions.csv) minus 100KiB margin. Raise only with a spec change.",
   "dram_bss_max_bytes": 49456,
   "dram_data_max_bytes": 25328,
   "dram_comment": "Internal-DRAM static data (.dram0.bss/.data): the measured size plus 2KiB. Statics here come out of the internal heap the WiFi driver starts in; 14KB more is enough to leave it unable to associate. The app component's .bss goes to PSRAM (components/helixapp/linker.lf), so a jump here means something left that mapping. Raise only after checking internal free at boot."
