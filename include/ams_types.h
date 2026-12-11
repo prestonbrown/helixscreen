@@ -119,18 +119,13 @@ struct AmsTypeTraits {
     /// False where every filament path is its own or the box has no bypass, so
     /// enable_bypass() always refuses and the override is not offered.
     bool bypass_overridable = true;
-    /// Every load, unload or tool change the system accepts moves its action off
-    /// IDLE within a few seconds, so an action still at IDLE after that means the
-    /// firmware ignored the command. False where the action can stay at IDLE
-    /// through a real load (a box that reports only tool changes).
-    bool action_reports_operation_start = false;
 };
 
 // i18n: do not translate - the names below are product names
 inline constexpr AmsTypeTraits kAmsTypeTraits[] = {
     {AmsType::NONE, "None", "", "unknown", "", AmsBufferRows::None, nullptr},
     {AmsType::HAPPY_HARE, "Happy Hare", "Happy Hare MMU", "happy_hare", "mmu",
-     AmsBufferRows::SyncDrive, nullptr, true, true, true},
+     AmsBufferRows::SyncDrive, nullptr, true},
     {AmsType::AFC, "AFC", "AFC (Armored Turtle)", "afc", "AFC", AmsBufferRows::UnitBuffer,
      TR_NOOP("AFC buffer"), true},
     {AmsType::ACE, "ACE", "ACE", "ace", "ace", AmsBufferRows::None, nullptr},
@@ -2047,12 +2042,6 @@ struct AmsSystemInfo {
 
     [[nodiscard]] bool is_busy() const {
         return ams_action_holds_system(action);
-    }
-
-    /// AmsTypeTraits::action_reports_operation_start for this system: an action
-    /// still at IDLE a few seconds after a command means the firmware ignored it.
-    [[nodiscard]] bool action_reports_operation_start() const {
-        return ams_type_traits(type).action_reports_operation_start;
     }
 
     // Multi-unit helpers

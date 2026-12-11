@@ -91,6 +91,7 @@ void AmsState::init_subjects(bool register_xml) {
     // Backend registry subjects
     INIT_SUBJECT_INT(backend_count, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_data_revision, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_operation_ignored, 0, subjects_, register_xml);
 
     // System-level subjects
     INIT_SUBJECT_INT(ams_type, static_cast<int>(AmsType::NONE), subjects_, register_xml);
@@ -789,6 +790,7 @@ void AmsState::register_xml_subject_names() {
     // Backend registry subjects
     helix::xml::register_subject_in_current_scope("backend_count", &backend_count_);
     helix::xml::register_subject_in_current_scope("ams_data_revision", &ams_data_revision_);
+    helix::xml::register_subject_in_current_scope("ams_operation_ignored", &ams_operation_ignored_);
 
     // System-level subjects
     helix::xml::register_subject_in_current_scope("ams_type", &ams_type_);

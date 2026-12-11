@@ -677,6 +677,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     if (core.action) {
         bool recognized = true;
         system_info_.action = ams_action_from_string(*core.action, &recognized);
+        if (system_info_.action != AmsAction::IDLE) {
+            filament_op_left_idle_ = true;
+        }
         action_word_ = *core.action;
         system_info_.operation_detail = recognized ? std::string() : *core.action;
         spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(system_info_.action),
@@ -2866,11 +2869,18 @@ AmsError AmsBackendHappyHare::do_unload_filament(int /*slot_index*/) {
 }
 
 AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
+    uint64_t op = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        op = ++filament_op_seq_;
+        filament_op_left_idle_ = false;
+    }
     // Happy Hare publishes nothing for a command it refuses (paused, disabled,
     // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
-    // gcode error is the only end such an operation gets.
+    // gcode error is the only end such an operation gets. A command it ignores
+    // answers ok with the action still at Idle, which only the reply shows.
     return ensure_homed_then(
-        std::move(cmd), nullptr,
+        cmd, [this, op, cmd]() { on_filament_op_answered(op, cmd); },
         [this](const MoonrakerError& err) {
             spdlog::error("[AMS HappyHare] Filament operation failed: {}", err.message);
             emit_event(kEventError, err.message);
@@ -2879,6 +2889,19 @@ AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
         // The callback above only logs, so Klipper's `!!` broadcast stays the
         // thing that shows the user why.
         /*caller_surfaces_errors=*/false);
+}
+
+void AmsBackendHappyHare::on_filament_op_answered(uint64_t op, const std::string& cmd) {
+    bool ignored = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        ignored = op == filament_op_seq_ && !filament_op_left_idle_ &&
+                  system_info_.action == AmsAction::IDLE;
+    }
+    if (ignored) {
+        spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", cmd);
+        emit_event(kEventOperationIgnored, cmd);
+    }
 }
 
 AmsError AmsBackendHappyHare::do_select_slot(int slot_index) {

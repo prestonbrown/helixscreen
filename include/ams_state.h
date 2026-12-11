@@ -832,6 +832,12 @@ class AmsState {
         return &ams_data_revision_;
     }
 
+    /// Ticks each time the backend reports an operation the firmware answered
+    /// without starting (AmsBackend::kEventOperationIgnored), after the sync.
+    lv_subject_t* get_ams_operation_ignored_subject() {
+        return &ams_operation_ignored_;
+    }
+
     /// Tick ams_data_revision. Main thread only; call it AFTER the sync it
     /// announces, so an observer that re-reads the backend sees synced values.
     void bump_data_revision() {
@@ -2602,6 +2608,7 @@ class AmsState {
 
     helix::Subject backend_count_{};
     helix::Subject ams_data_revision_{};
+    helix::Subject ams_operation_ignored_{};
 
     // System-level subjects
     helix::Subject ams_type_{};

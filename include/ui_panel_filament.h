@@ -163,12 +163,6 @@ class FilamentPanel : public PanelBase {
     /// How long a filament operation may run before the panel gives up on it
     /// (a purge or extrude at a slow feedrate).
     static constexpr uint32_t kOperationTimeoutMs = 120000;
-    /// How long a backend op may leave the filament system's action at IDLE
-    /// before the panel decides the firmware ignored it. Happy Hare leaves Idle
-    /// about 0.65 s after MMU_LOAD or MMU_EJECT on a QIDI Box; status arrives
-    /// every 250 ms, so 5 s is several times the real start and still ends a
-    /// dead op nearly two minutes before kOperationTimeoutMs.
-    static constexpr uint32_t kBackendStartWindowMs = 5000;
 
     /**
      * @brief Construct FilamentPanel with injected dependencies
@@ -570,13 +564,9 @@ class FilamentPanel : public PanelBase {
     /// Whether the purge started before its preamble is still the op on screen.
     [[nodiscard]] bool purge_still_running() const;
     void handle_operation_timeout(); ///< main-thread: toast + tear down the stalled op
-    /// Watch a backend op whose backend reports its start: fail it if the action
-    /// is still IDLE after kBackendStartWindowMs.
-    void arm_backend_start_window();
-    /// main-thread: the backend op never left IDLE, so the firmware did not run it.
+    /// main-thread: the backend reported the firmware answered the op without
+    /// starting it (AmsState's ams_operation_ignored ticked).
     void handle_backend_not_started();
-    /// One-shot timer for kBackendStartWindowMs; neutered on reset and destruction.
-    helix::ui::LvglTimerGuard backend_start_timer_;
 
     // Extrude length state
     int extrude_length_index_ = 1; ///< length button chosen; its length is a setting
@@ -732,7 +722,8 @@ class FilamentPanel : public PanelBase {
     ObserverGuard ams_type_observer_;       ///< Adjusts temp card size when AMS hidden
     ObserverGuard chamber_temp_observer_;   ///< Chamber temperature observer
     ObserverGuard chamber_target_observer_; ///< Chamber target temperature observer
-    ObserverGuard ams_action_observer_; ///< Ends operation guard when AMS action returns to idle
+    ObserverGuard ams_action_observer_;  ///< Ends operation guard when AMS action returns to idle
+    ObserverGuard ams_ignored_observer_; ///< Fails a backend op the firmware never started
     ObserverGuard
         orientation_observer_; ///< Rebinds widgets after the portrait/landscape <if> rebuild
     ObserverGuard breakpoint_observer_; ///< Rebinds widgets after the ui_breakpoint <if> rebuilds

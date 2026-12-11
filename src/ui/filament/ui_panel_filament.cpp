@@ -653,6 +653,11 @@ void FilamentPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         },
         AmsState::instance().get_subjects_lifetime());
 
+    ams_ignored_observer_ = observe<int>(
+        AmsState::instance().get_ams_operation_ignored_subject(), this,
+        [](FilamentPanel* self, int /*count*/) { self->handle_backend_not_started(); },
+        AmsState::instance().get_subjects_lifetime());
+
     // Load persisted preset-material assignments (default PLA/PETG/ABS/TPU if unset)
     helix::MaterialSettingsManager::instance().init(); // idempotent
 
@@ -1752,37 +1757,14 @@ void FilamentPanel::handle_operation_timeout() {
     }
 }
 
-void FilamentPanel::arm_backend_start_window() {
-    backend_start_timer_.reset();
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || !backend->get_system_info().action_reports_operation_start() ||
-        lv_subject_get_int(AmsState::instance().get_ams_action_subject()) !=
-            static_cast<int>(AmsAction::IDLE)) {
-        return;
-    }
-    // `this` is an immortal singleton, and backend_start_timer_ neuters the timer
-    // on reset and destruction.
-    lv_timer_t* t = lv_timer_create(
-        [](lv_timer_t* timer) {
-            auto* self = static_cast<FilamentPanel*>(lv_timer_get_user_data(timer));
-            self->backend_start_timer_.release(); // repeat_count 1: LVGL frees it
-            self->handle_backend_not_started();
-        },
-        kBackendStartWindowMs, this);
-    lv_timer_set_repeat_count(t, 1);
-    backend_start_timer_.reset(t);
-}
-
 // Moonraker answers `ok` for a filament-system command the firmware ignored, and
-// the action then never moves, so no edge would ever end the op.
+// the action then never moves, so no edge would ever end the op. The backend
+// tells the two apart from the reply and ticks ams_operation_ignored.
 void FilamentPanel::handle_backend_not_started() {
-    if (!backend_op_active_ || !op_in_flight_ ||
-        lv_subject_get_int(AmsState::instance().get_ams_action_subject()) !=
-            static_cast<int>(AmsAction::IDLE)) {
+    if (!backend_op_active_ || !op_in_flight_) {
         return;
     }
-    spdlog::warn("[{}] Filament system action still idle {} ms after the command: not started",
-                 get_name(), kBackendStartWindowMs);
+    spdlog::warn("[{}] The filament system answered without starting the operation", get_name());
     const FilamentOp op = *op_in_flight_;
     operation_guard_.end();
     backend_op_active_ = false;
@@ -2876,9 +2858,6 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
         backend_op_active_ = plan.tier == helix::ui::FilamentTier::AmsBackend;
         op_in_flight_ = op;
         op_started(op); // on-button spinner replaces the start toast
-        if (backend_op_active_) {
-            arm_backend_start_window();
-        }
     };
 
     surface.on_failed = [this, op](const helix::ui::FilamentOpPlan&, const AmsError&,
