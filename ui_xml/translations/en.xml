@@ -2802,6 +2802,7 @@
   <translation tag="Last print canceled" en="Last print canceled"/>
   <translation tag="Last print failed" en="Last print failed"/>
   <translation tag="Last run {}" en="Last run {}"/>
+  <translation tag="Last seen {}" en="Last seen {}"/>
   <translation tag="Last strip" en="Last strip"/>
   <translation tag="Last tuned {}" en="Last tuned {}"/>
   <translation tag="Later" en="Later"/>
@@ -3638,6 +3639,7 @@
   <translation tag="Open motion controls for jogging" en="Open motion controls for jogging"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." en="Open the .3mf in Print Files to print this plate again."/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" en="Open the CFS unit and remove the broken filament from the slot"/>
+  <translation tag="Open the Printers dashboard at startup" en="Open the Printers dashboard at startup"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." en="Open the door or lid to let it cool, check the exhaust fan, then resume."/>
   <translation tag="Open the extruder as your manual shows." en="Open the extruder as your manual shows."/>
   <translation tag="Open the slot editor when you load a new spool" en="Open the slot editor when you load a new spool"/>
@@ -5005,6 +5007,7 @@
   <translation tag="Start failed" en="Start failed"/>
   <translation tag="Start next" en="Start next"/>
   <translation tag="Start next: {}" en="Start next: {}"/>
+  <translation tag="Start on Printers" en="Start on Printers"/>
   <translation tag="Start options for prints from other apps" en="Start options for prints from other apps"/>
   <translation tag="Start over" en="Start over"/>
   <translation tag="Start print anyway?" en="Start print anyway?"/>

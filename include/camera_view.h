@@ -61,6 +61,13 @@ class CameraView {
     bool start(const std::string& source, const nlohmann::json& transform_config,
                std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status);
 
+    /// start() for a feed the caller already resolved, with absolute URLs: a
+    /// camera on a printer other than the active one. @p target_w x @p target_h
+    /// is the size to decode to; 0 decodes at display size.
+    bool start_feed(const WebcamInfo& feed, const nlohmann::json& transform_config,
+                    std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status,
+                    int target_w = 0, int target_h = 0);
+
     /// Stop the stream. Every image in @p images showing a frame is cleared
     /// first, and the render thread is waited on, so freeing the frame buffers
     /// cannot race a draw. Queued frames and statuses are dropped. The

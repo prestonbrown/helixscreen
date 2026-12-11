@@ -189,6 +189,10 @@ class PrinterNetworkState {
         return &printer_connection_state_;
     }
 
+    /// Whether the Moonraker connection is up or on its way up; false only when it is
+    /// disconnected or has failed. Main thread only.
+    [[nodiscard]] bool connection_live();
+
     /// Status message string (128-byte buffer)
     lv_subject_t* get_printer_connection_message_subject() {
         return &printer_connection_message_;

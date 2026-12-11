@@ -2802,6 +2802,7 @@
   <translation tag="Last print canceled" ja="前回の印刷がキャンセルされました"/>
   <translation tag="Last print failed" ja="前回の印刷が失敗しました"/>
   <translation tag="Last run {}" ja="前回の実行 {}"/>
+  <translation tag="Last seen {}" ja="最終接続 {}"/>
   <translation tag="Last strip" ja="最後のストリップ"/>
   <translation tag="Last tuned {}" ja="最終調整: {}"/>
   <translation tag="Later" ja="後で"/>
@@ -3638,6 +3639,7 @@
   <translation tag="Open motion controls for jogging" ja="ジョグ操作を開く"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." ja="このプレートを再印刷するには、印刷ファイルで .3mf を開いてください。"/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" ja="CFS ユニットを開け、スロットから折れたフィラメントを取り除いてください"/>
+  <translation tag="Open the Printers dashboard at startup" ja="起動時にプリンター一覧を開く"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." ja="ドアまたはふたを開けて冷まし、排気ファンを確認してから再開してください。"/>
   <translation tag="Open the extruder as your manual shows." ja="マニュアルに従ってエクストルーダーを開きます。"/>
   <translation tag="Open the slot editor when you load a new spool" ja="新しいスプールを装填したときにスロットエディタを開く"/>
@@ -5005,6 +5007,7 @@
   <translation tag="Start failed" ja="開始に失敗"/>
   <translation tag="Start next" ja="次を開始"/>
   <translation tag="Start next: {}" ja="次を開始：{}"/>
+  <translation tag="Start on Printers" ja="プリンター一覧で起動"/>
   <translation tag="Start options for prints from other apps" ja="他のアプリからの印刷の開始オプション"/>
   <translation tag="Start over" ja="最初からやり直す"/>
   <translation tag="Start print anyway?" ja="それでも印刷を開始しますか？"/>

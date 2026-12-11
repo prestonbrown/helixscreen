@@ -171,6 +171,11 @@ void MoonrakerClient::stop_health_timer() {
     spdlog::debug("[Moonraker Client] Health check timer stopped");
 }
 
+void MoonrakerClient::set_watch_only(std::string api_key) {
+    watch_api_key_ = std::move(api_key);
+    watch_only_.store(true, std::memory_order_release);
+}
+
 void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
@@ -325,7 +330,9 @@ void MoonrakerClient::set_last_url(const std::string& url) {
 
 void MoonrakerClient::set_connection_state(ConnectionState new_state) {
     ConnectionState old_state = connection_state_.exchange(new_state);
-    helix::telemetry_context::conn_state.publish(static_cast<int>(new_state));
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        helix::telemetry_context::conn_state.publish(static_cast<int>(new_state));
+    }
 
     if (old_state != new_state) {
         const char* state_names[] = {"DISCONNECTED", "CONNECTING", "CONNECTED", "RECONNECTING",
@@ -542,7 +549,10 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // loop thread, so the header is written there too: through open()'s merge when
     // there is a key, and ahead of open() when there is none. The request is captured,
     // not this: a client destroyed before the loop runs the erase must not be touched.
-    if (const std::string key = helix::moonraker_auth::key_for_url(url ? url : ""); !key.empty()) {
+    const std::string key = watch_only_.load(std::memory_order_acquire)
+                                ? watch_api_key_
+                                : helix::moonraker_auth::key_for_url(url ? url : "");
+    if (!key.empty()) {
         headers[helix::moonraker_auth::kApiKeyHeader] = key;
     } else {
         const HttpRequestPtr upgrade_request = upgrade_request_;
@@ -653,7 +663,9 @@ void MoonrakerClient::on_ws_open() {
     start_health_timer();
 
     // Reset notification flags on successful connection
-    reset_notification_flags();
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        reset_notification_flags();
+    }
     // The initial connection this escalation tracks has been achieved. Only
     // connect() re-arms it (new host, wizard, force_reconnect); libhv's own
     // auto-reconnect never re-enters connect(), so a session that came up and
@@ -721,8 +733,10 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             }
             if (j.is_null() || j.is_discarded()) {
                 LOG_ERROR_INTERNAL("[Moonraker Client] JSON parse error: {}", e.what());
-                TelemetryManager::instance().record_error("websocket", "parse_error",
-                                                          fmt::format("JSON parse: {}", e.what()));
+                if (!watch_only_.load(std::memory_order_acquire)) {
+                    TelemetryManager::instance().record_error(
+                        "websocket", "parse_error", fmt::format("JSON parse: {}", e.what()));
+                }
                 return;
             }
             spdlog::trace("[Moonraker Client] Read non-finite numbers in a frame as null");
@@ -814,12 +828,15 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                     break;
                 }
 
-                get_printer_state().set_klippy_state(klippy->state);
+                if (!watch_only_.load(std::memory_order_acquire)) {
+                    get_printer_state().set_klippy_state(klippy->state);
+                }
 
                 if (klippy->abandon_requests) {
                     tracker_.cleanup_all();
                 }
-                if (klippy->kind == KlippyNotificationKind::Disconnected) {
+                if (klippy->kind == KlippyNotificationKind::Disconnected &&
+                    !watch_only_.load(std::memory_order_acquire)) {
                     start_klippy_state_poll();
                 }
 
@@ -876,7 +893,9 @@ void MoonrakerClient::on_ws_close() {
         // genuinely-current frames look older than the last session's and be
         // rejected for the life of the process. Touches two POD fields under their
         // own lock, no LVGL: safe from this event-loop thread.
-        get_printer_state().network_state().reset_klippy_state_freshness();
+        if (!watch_only_.load(std::memory_order_acquire)) {
+            get_printer_state().network_state().reset_klippy_state_freshness();
+        }
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.
         snapshot_freshness_.stop();
@@ -887,7 +906,7 @@ void MoonrakerClient::on_ws_close() {
             // A close inside the suppression window is one this app asked for
             // (disconnect(), an expected Klippy restart), not a dropped link, so it
             // is not reported as an error. connection_stability still counts it.
-            if (!suppressed) {
+            if (!suppressed && !watch_only_.load(std::memory_order_acquire)) {
                 TelemetryManager::instance().record_error("websocket", "disconnected",
                                                           "connection closed unexpectedly");
             }
@@ -898,7 +917,8 @@ void MoonrakerClient::on_ws_close() {
 
             if (!suppressed) {
                 // Emit event with rate limiting to prevent spam during reconnect loop
-                if (!g_already_notified_disconnect.load()) {
+                if (!watch_only_.load(std::memory_order_acquire) &&
+                    !g_already_notified_disconnect.load()) {
                     emit_event(moonraker_event::connection_lost_reconnecting());
                     g_already_notified_disconnect.store(true);
                 }
@@ -965,9 +985,12 @@ void MoonrakerClient::on_ws_close() {
                     }
                     endpoint = format_ws_endpoint(endpoint);
 
-                    spdlog::error("[Moonraker Client] Never reached {} after {}ms — giving up on "
-                                  "the initial connection (retries continue)",
-                                  endpoint, elapsed);
+                    // A watched printer being off is normal, not an error of this app.
+                    spdlog::log(watch_only_.load(std::memory_order_acquire) ? spdlog::level::info
+                                                                            : spdlog::level::err,
+                                "[Moonraker Client] Never reached {} after {}ms — giving up on "
+                                "the initial connection (retries continue)",
+                                endpoint, elapsed);
                     set_connection_state(ConnectionState::FAILED);
                     // "Check that the printer is powered on and that this
                     // address is correct" is wrong advice when the address is
@@ -1075,6 +1098,9 @@ void MoonrakerClient::emit_event(const MoonrakerEvent& evt) {
         } catch (const std::exception& e) {
             spdlog::error("[Moonraker Client] Event handler threw exception: {}", e.what());
         }
+    } else if (watch_only_.load(std::memory_order_acquire)) {
+        // A watched printer's events are the dashboard's to show, through its own state.
+        spdlog::debug("[Moonraker Event] {}: {}", static_cast<int>(evt.type), evt.message);
     } else {
         // No handler registered - just log the event
         if (evt.is_error) {
@@ -1148,8 +1174,10 @@ void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapsh
         } catch (const std::exception& e) {
             LOG_ERROR_INTERNAL(
                 "[Moonraker Client] dispatch_status_update callback threw exception: {}", e.what());
-            TelemetryManager::instance().record_error("websocket", "status_dispatch_exception",
-                                                      e.what());
+            if (!watch_only_.load(std::memory_order_acquire)) {
+                TelemetryManager::instance().record_error("websocket", "status_dispatch_exception",
+                                                          e.what());
+            }
         } catch (...) {
             LOG_ERROR_INTERNAL(
                 "[Moonraker Client] dispatch_status_update callback threw unknown exception");

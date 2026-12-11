@@ -530,6 +530,20 @@ class SettingsManager {
         return settings_.subject(Key::ShowPrinterSwitcher);
     }
 
+    /** @brief Whether startup opens the Printers dashboard when several printers are set up */
+    bool get_start_on_dashboard() const {
+        return settings_.get_bool(Key::StartOnDashboard);
+    }
+
+    void set_start_on_dashboard(bool start) {
+        settings_.set(Key::StartOnDashboard, start);
+    }
+
+    /** @brief Start-on-dashboard subject (integer: 0=off, 1=on) */
+    lv_subject_t* subject_start_on_dashboard() {
+        return settings_.subject(Key::StartOnDashboard);
+    }
+
     /**
      * @brief Death signal for the subjects this SettingsManager owns.
      *
@@ -1230,6 +1244,7 @@ class SettingsManager {
         ToolheadStyle,
         ToolNumberStyle,
         ShowPrinterSwitcher,
+        StartOnDashboard,
         ShowWidgetLabels,
         AutoColorMap,
         UnloadAfterPrint,

@@ -39,6 +39,8 @@ components/calibration_run_result_row.xml
 components/calibration_run_step_row.xml
 components/camera_config_modal.xml
 components/camera_fullscreen.xml
+components/dashboard_row.xml
+components/dashboard_tile.xml
 components/firmware_update_entry_row.xml
 components/firmware_update_image_row.xml
 components/first_layer_samples.xml
@@ -66,6 +68,7 @@ motor_ripple_panel.xml
 pa_nonlinear_overlay.xml
 pa_tuning_overlay.xml
 panel_belt_tension.xml
+printer_dashboard_overlay.xml
 printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml
 rotation_probe_screen.xml

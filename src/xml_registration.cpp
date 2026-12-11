@@ -52,6 +52,7 @@
 #include "ui_pluck_animation.h"
 #include "ui_plugin_feature_row.h"
 #include "ui_plugin_menu_rows.h"
+#include "ui_printer_dashboard_overlay.h"
 #include "ui_printer_switch_menu.h"
 #include "ui_progress_bar.h"
 #include "ui_settings_fans.h"
@@ -401,8 +402,15 @@ void register_xml_components() {
     lv_xml_register_event_cb(nullptr, "on_edit_add_widget_clicked",
                              [](lv_event_t*) { get_global_home_panel().open_widget_catalog(); });
     helix::nav::register_navbar_callback();
-    lv_xml_register_event_cb(nullptr, "on_nav_printer_badge_clicked",
-                             [](lv_event_t*) { helix::nav::toggle_printer_menu(); });
+    // The printer badge opens the Printers dashboard; the K-Touch, without room
+    // for one, keeps the compact switcher menu.
+    lv_xml_register_event_cb(nullptr, "on_nav_printer_badge_clicked", [](lv_event_t*) {
+#if defined(HELIX_PLATFORM_ESP32)
+        helix::nav::toggle_printer_menu();
+#else
+        helix::ui::open_printer_dashboard();
+#endif
+    });
     lv_xml_register_event_cb(nullptr, "on_edit_delete_page_clicked", [](lv_event_t*) {
         get_global_home_panel().request_delete_edit_page();
     });

@@ -2802,6 +2802,7 @@
   <translation tag="Last print canceled" zh="上次打印已取消"/>
   <translation tag="Last print failed" zh="上次打印失败"/>
   <translation tag="Last run {}" zh="上次运行 {}"/>
+  <translation tag="Last seen {}" zh="最后在线 {}"/>
   <translation tag="Last strip" zh="最后一条"/>
   <translation tag="Last tuned {}" zh="上次调校：{}"/>
   <translation tag="Later" zh="稍后"/>
@@ -3638,6 +3639,7 @@
   <translation tag="Open motion controls for jogging" zh="打开手动移动控制"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." zh="请在打印文件中打开该 .3mf 以再次打印此板。"/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" zh="请打开 CFS 单元并从槽位中取出断裂的耗材"/>
+  <translation tag="Open the Printers dashboard at startup" zh="启动时打开打印机总览"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." zh="请打开门或顶盖降温，检查排风扇，然后恢复。"/>
   <translation tag="Open the extruder as your manual shows." zh="按手册打开挤出机。"/>
   <translation tag="Open the slot editor when you load a new spool" zh="装入新料盘时打开槽位编辑器"/>
@@ -5005,6 +5007,7 @@
   <translation tag="Start failed" zh="启动失败"/>
   <translation tag="Start next" zh="开始下一个"/>
   <translation tag="Start next: {}" zh="开始下一个：{}"/>
+  <translation tag="Start on Printers" zh="启动时显示打印机"/>
   <translation tag="Start options for prints from other apps" zh="其他应用发起的打印的启动选项"/>
   <translation tag="Start over" zh="重新开始"/>
   <translation tag="Start print anyway?" zh="仍要开始打印吗？"/>

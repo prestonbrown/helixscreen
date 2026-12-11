@@ -308,6 +308,9 @@ src/ui/notify/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_frequency_response_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_loader.cpp  # not in the v1 Core+AMS cut
 src/ui/printers/ui_overlay_printer_image_tagger.cpp  # compiled out by HELIX_HAS_IMAGE_TAGGER=0
+src/printer/printer_dashboard_model.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
+src/printer/printer_peek.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
+src/ui/printers/ui_printer_dashboard_overlay.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
 src/ui/components/ui_overlay_qr_scanner.cpp  # not in the v1 Core+AMS cut
 src/ui/print/ui_overlay_timelapse_install.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
 src/ui/print/ui_overlay_timelapse_settings.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget

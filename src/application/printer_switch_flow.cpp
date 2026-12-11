@@ -82,9 +82,7 @@ void forget_previous_connection() {
 } // namespace
 
 bool printer_connection_live() {
-    const auto state = static_cast<ConnectionState>(lv_subject_get_int(
-        get_printer_state().network_state().get_printer_connection_state_subject()));
-    return state != ConnectionState::DISCONNECTED && state != ConnectionState::FAILED;
+    return get_printer_state().network_state().connection_live();
 }
 
 PrinterSwitchFlow::PrinterSwitchFlow(Config*& config, AsyncLifetimeGuard& async, Restart restart)

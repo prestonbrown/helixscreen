@@ -53,6 +53,12 @@ class PrinterImageManager {
     /// screen_width determines 300px vs 150px variant.
     std::string get_active_image_path(int screen_width);
 
+    /// The image a configured printer shows when it is not the active one (the
+    /// multi-printer dashboard): its chosen image, else its printer type's
+    /// database image, else the generic one. Hardware-matched variants need the
+    /// printer connected, so they are not considered.
+    std::string get_image_path_for_printer(const std::string& printer_id, int screen_width);
+
     /// The auto-detected image: the configured printer type's database image,
     /// or the first of its `image_variants` the detected hardware matches.
     /// Main thread only (reads AmsState's backends).
@@ -173,6 +179,9 @@ class PrinterImageManager {
 
     PrinterImageManager() = default;
     ~PrinterImageManager() = default;
+
+    /// The LVGL path for an image id ("shipped:..." or "custom:..."); "" for "".
+    std::string image_path_for_id(const std::string& id, int screen_width);
 
     std::string custom_dir_;                 // e.g., "config/custom_images/"
     helix::Subject image_changed_subject_{}; // Version counter bumped on set_active_image()

@@ -111,3 +111,29 @@ TEST_CASE_METHOD(CloseTelemetryFixture, "WS telemetry: a frame that is not JSON 
     helix::ui::UpdateQueue::instance().drain();
     CHECK(websocket_error_events("parse_error") == 1);
 }
+
+TEST_CASE_METHOD(CloseTelemetryFixture,
+                 "WS telemetry: a watched printer leaves the active connection's state alone",
+                 "[telemetry][error][moonraker_ws_telemetry][printer-peek]") {
+    MoonrakerClientMock watched(MoonrakerClientMock::PrinterType::VORON_24);
+    watched.set_watch_only("");
+    int lost_notices = 0;
+    client_.register_event_handler([&](const MoonrakerEvent& evt) {
+        if (evt.type == MoonrakerEventType::CONNECTION_LOST) {
+            ++lost_notices;
+        }
+    });
+
+    client_.on_ws_open();
+    const int active_state = helix::telemetry_context::conn_state.code.load();
+    watched.on_ws_open();
+    watched.on_ws_close();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helix::telemetry_context::conn_state.code.load() == active_state);
+    CHECK(websocket_disconnect_events() == 0);
+
+    // The active printer's own drop still tells the user.
+    client_.on_ws_close();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lost_notices == 1);
+}

@@ -2850,6 +2850,7 @@
   <translation tag="Last print canceled" ru="Последняя печать отменена"/>
   <translation tag="Last print failed" ru="Последняя печать не удалась"/>
   <translation tag="Last run {}" ru="Последний запуск {}"/>
+  <translation tag="Last seen {}" ru="Последний раз в сети {}"/>
   <translation tag="Last strip" ru="Последняя полоска"/>
   <translation tag="Last tuned {}" ru="Последняя настройка: {}"/>
   <translation tag="Later" ru="Позже"/>
@@ -3686,6 +3687,7 @@
   <translation tag="Open motion controls for jogging" ru="Управление перемещением осей"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." ru="Откройте .3mf в разделе «Файлы Gcode», чтобы снова напечатать эту пластину."/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" ru="Откройте блок CFS и извлеките сломанный филамент из слота"/>
+  <translation tag="Open the Printers dashboard at startup" ru="Открывать панель принтеров при запуске"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." ru="Откройте дверцу или крышку, чтобы охладить, проверьте вытяжной вентилятор, затем продолжите."/>
   <translation tag="Open the extruder as your manual shows." ru="Откройте экструдер по руководству."/>
   <translation tag="Open the slot editor when you load a new spool" ru="Открывать редактор слота при установке новой катушки"/>
@@ -5071,6 +5073,7 @@
   <translation tag="Start failed" ru="Ошибка запуска"/>
   <translation tag="Start next" ru="Запустить следующую"/>
   <translation tag="Start next: {}" ru="Запустить следующую: {}"/>
+  <translation tag="Start on Printers" ru="Запуск на экране принтеров"/>
   <translation tag="Start options for prints from other apps" ru="Параметры запуска для печати из других приложений"/>
   <translation tag="Start over" ru="Начать заново"/>
   <translation tag="Start print anyway?" ru="Всё равно начать печать?"/>

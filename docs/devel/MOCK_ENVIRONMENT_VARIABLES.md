@@ -399,6 +399,20 @@ The simulated print start runs a motors-sync motor sync after homing only when t
 HELIX_MOCK_OBJECTS="motors_sync" HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6 -vv
 ```
 
+### `HELIX_MOCK_DASHBOARD_REAL`
+
+Keep the mock printer but let the Printers dashboard watch the configured printers over real connections. The watch connections subscribe and read only, so a real printer's state and settings are untouched; the mock stands in for the active printer, which would publish its own state if it were real.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1`, `true`, `yes` or `on` enables; anything else leaves it off |
+| **Default** | unset (each dashboard printer is a mock: printing, paused, idle or unreachable by its position) |
+| **File** | `src/application/moonraker_manager.cpp` (`create_watch_client`) |
+
+```bash
+HELIX_MOCK_DASHBOARD_REAL=1 ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_REPLAY`
 
 Replay a captured print-start sequence through the mock client's real dispatch paths (`notify_gcode_response`, `notify_status_update`) so the full observer chain — manager wiring, MoonrakerAPI callbacks, collector — runs against real data with no printer attached. Pair with `HELIX_MOCK_PRINTER=k1` (the K1C capture's persona) and `--sim-speed` to fast-forward: a 386s capture replays in ~7s at `--sim-speed 60`.

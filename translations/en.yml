@@ -2919,6 +2919,7 @@ translations:
   Last print canceled: Last print canceled
   Last print failed: Last print failed
   Last run {}: Last run {}
+  Last seen {}: Last seen {}
   Last strip: Last strip
   Last tuned {}: Last tuned {}
   Later: Later
@@ -3754,6 +3755,7 @@ translations:
   Open motion controls for jogging: Open motion controls for jogging
   Open the .3mf in Print Files to print this plate again.: Open the .3mf in Print Files to print this plate again.
   Open the CFS unit and remove the broken filament from the slot: Open the CFS unit and remove the broken filament from the slot
+  Open the Printers dashboard at startup: Open the Printers dashboard at startup
   Open the door or lid to let it cool, check the exhaust fan, then resume.: Open the door or lid to let it cool, check the exhaust fan, then resume.
   Open the extruder as your manual shows.: Open the extruder as your manual shows.
   Open the slot editor when you load a new spool: Open the slot editor when you load a new spool
@@ -5138,6 +5140,7 @@ translations:
   Start failed: Start failed
   Start next: Start next
   'Start next: {}': 'Start next: {}'
+  Start on Printers: Start on Printers
   Start options for prints from other apps: Start options for prints from other apps
   Start over: Start over
   Start print anyway?: Start print anyway?

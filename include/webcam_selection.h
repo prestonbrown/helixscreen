@@ -56,6 +56,20 @@ namespace webcam {
 /// fills it after its health checks).
 [[nodiscard]] WebcamInfo parse_webcam_entry(const nlohmann::json& entry);
 
+/**
+ * @brief Resolve a relative webcam URL against a printer's HTTP base, in place.
+ *
+ * Moonraker webcam URLs are often relative paths ("/webcam/?action=stream").
+ * @p base is "http://HOST" or "http://HOST:PORT". Port handling:
+ *   - Moonraker's own API port (7125): the webcam is served by the reverse proxy,
+ *     conventionally nginx on :80, so the port is dropped.
+ *   - Any other port (a reverse-proxy port such as a K2's :4408): the frontend that
+ *     serves the webcam is on that port, so it is kept.
+ *   - No port: the base as-is.
+ * Absolute URLs, and any URL when @p base is empty, are left unchanged.
+ */
+void resolve_webcam_url_against(const std::string& base, std::string& url);
+
 /// MJPEG-family service identifiers ("mjpegstreamer", "mjpegstreamer-adaptive",
 /// "ustreamer", ...). These are the only families CameraStream decodes as a live
 /// stream; every other service (webrtc-*, ipcamera, hlsstream, ...) returns

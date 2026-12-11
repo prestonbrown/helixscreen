@@ -31,6 +31,13 @@ std::string active_printer_http_url(const std::string& default_host = "");
 /// 127.0.0.1 (moonraker_connect_host()), with the saved name kept in saved_host.
 moonraker_auth::Credential active_printer_credential(const std::string& default_host = "");
 
+/// The host, port and API key configured for @p printer_id, active or not.
+moonraker_auth::Credential printer_credential(const std::string& printer_id);
+
+/// The credential stored in the printer entry at @p entry_path ("/printers/<id>/").
+moonraker_auth::Credential credential_at(const std::string& entry_path,
+                                         const std::string& default_host);
+
 /// Sets the API key in @p printer_id's settings entry, trimmed; a blank @p api_key
 /// stores `false`, the value a printer with no key has.
 /// The caller saves the config. The key never leaves that entry.

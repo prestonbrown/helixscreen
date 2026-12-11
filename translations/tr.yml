@@ -3724,6 +3724,7 @@ translations:
   "Open motion controls for jogging": "Hassas hareket kontrollerini aç"
   "Open the .3mf in Print Files to print this plate again.": "Bu plakayı yeniden yazdırmak için Baskı Dosyaları bölümünden .3mf dosyasını açın."
   "Open the CFS unit and remove the broken filament from the slot": "CFS ünitesini açın ve yuvadaki kopmuş filamenti çıkarın"
+  Open the Printers dashboard at startup: 'Başlangıçta yazıcı panosunu aç'
   "Open the door or lid to let it cool, check the exhaust fan, then resume.": "Soğutmak için kapağı açın, egzoz fanını kontrol edin ve ardından baskıya devam edin."
   "Open the extruder as your manual shows.": "Ekstrüderi kullanım kılavuzunda gösterildiği şekilde açın."
   "Open the slot editor when you load a new spool": "Yeni makara yüklerken yuva düzenleyicisini aç"
@@ -5099,6 +5100,7 @@ translations:
   "Start failed": "Başlatma başarısız"
   "Start next": "Sonrakini başlat"
   "Start next: {}": "Sıradakini başlat: {}"
+  Start on Printers: 'Yazıcılar ile başla'
   "Start options for prints from other apps": "Diğer uygulamalardan gelen baskılar için başlangıç seçenekleri"
   "Start over": "Baştan başla"
   "Start print anyway?": "Baskı yine de başlatılsın mı?"
@@ -7111,6 +7113,7 @@ translations:
   "Keep dry": "Kuru tut"
   "Keep dry cannot turn on while the dryer is offline or faulted.": "Kurutucu çevrimdışı veya arızalıyken kuru tutma etkinleştirilemez."
   "Keep dry change failed": "Kuru tutma ayarı değiştirilemedi"
+  Last seen {}: 'Son görülme {}'
   "Last strip": "Son şerit"
   "Next strip: {} higher": "Sonraki şerit: {} daha yüksek"
   "Next strip: {} lower": "Sonraki şerit: {} daha düşük"

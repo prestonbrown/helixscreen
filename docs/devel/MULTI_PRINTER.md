@@ -296,6 +296,16 @@ PrinterListOverlay::handle_switch_printer()
 
 ---
 
+## Printers Dashboard
+
+The navbar printer badge opens the Printers dashboard (`PrinterDashboardOverlay`, `src/ui/printers/ui_printer_dashboard_overlay.cpp`) on every build but ESP32, which keeps the switcher menu. It shows each configured printer as a tile (camera frame, or the printer's picture) or a row, attention-first, and a tap switches to that printer.
+
+- **Watching:** while the overlay is active, each printer has a `PrinterPeek` (`src/printer/printer_peek.cpp`) over its own watch-only client (`MoonrakerManager::create_watch_client`). A watch-only client writes nothing global: no PrinterState, telemetry connection state or lost-connection notice. Deactivating the overlay destroys every peek, so a printer switch starts with no peer connections open.
+- **Model:** `include/printer_dashboard_model.h` holds the pure rules: status deltas, tile state, order, grid fit and tile text. Its cases are `[printer-dashboard]`; the peek's are `[printer-peek]`.
+- **Cameras:** one `CameraView::start_feed` per visible tile, at most 10 fps, paused while the display sleeps, and retried 30 s after a stream gives up.
+- **Saved state:** `/dashboard/view` (tiles or rows), `/printers/<id>/dashboard_last_seen` (written when the overlay closes), and the `start_on_dashboard` setting, which opens the dashboard at startup when more than one printer is set up.
+- **Dev:** `HELIX_MOCK_DASHBOARD_REAL=1` watches the configured real printers from a `--test` session (`MOCK_ENVIRONMENT_VARIABLES.md`).
+
 ## Add Printer Flow
 
 ```

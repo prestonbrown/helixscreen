@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One printer on the Printers dashboard: its camera frame (or its picture when it
+     has no camera) filling the tile, and over the bottom of it the name, a state
+     pill, the headline (time left, the problem, Done) and progress. Bound to the
+     dash_tile_<index>_* subjects PrinterDashboardOverlay publishes; the tile's size
+     is set from C++ (fit_dashboard_grid).
+     dash_tile_<i>_state is a dashboard::TileState: 0 connecting, 1 offline, 2 idle,
+     3 printing, 4 paused, 5 complete, 6 canceled, 7 error, 8 Klipper not ready.
+     dash_detail is a dashboard::TileDetail: 0 small, 1 medium, 2 large. -->
+<component>
+  <api>
+    <prop name="index" type="string" default="0"/>
+  </api>
+  <styles>
+    <!-- The border shows only through the bound styles below: a local
+         style_border_opa would outrank them. -->
+    <style name="tile_base" border_opa="0"/>
+    <style name="tile_active" border_color="#primary" border_opa="255"/>
+    <style name="tile_attention" border_color="#warning" border_opa="255"/>
+    <style name="tile_failed" border_color="#danger" border_opa="255"/>
+    <style name="tile_dimmed" opa="60%"/>
+    <!-- A dot's color comes only from styles, so the bound ones below can win. -->
+    <style name="dot_base" bg_color="#text_muted"/>
+    <style name="dot_primary" bg_color="#primary"/>
+    <style name="dot_warning" bg_color="#warning"/>
+    <style name="dot_success" bg_color="#success"/>
+    <style name="dot_danger" bg_color="#danger"/>
+    <!-- Clear at the top, the screen color under the text, so it reads over any frame. -->
+    <style name="caption_scrim"
+           bg_color="#screen_bg" bg_grad_color="#screen_bg" bg_grad_dir="ver" bg_main_opa="0" bg_grad_opa="230"
+           bg_main_stop="0" bg_grad_stop="110" bg_opa="255"/>
+  </styles>
+  <view name="dashboard_tile"
+        extends="lv_button" width="200" height="180" style_pad_all="0" style_radius="#border_radius"
+        style_clip_corner="true" style_bg_color="#card_bg" style_bg_opa="255" style_border_width="#space_xxs"
+        style_shadow_width="0" scrollable="false" clickable="true">
+    <style name="tile_base"/>
+    <style name="styles.press_wash" selector="pressed"/>
+    <bind_style_if name="tile_attention" cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
+    <bind_style_if name="tile_failed" cond="dash_tile_${index}_state eq 7"/>
+    <!-- Last, so the active printer keeps its frame whatever its state; the pill,
+         dot and headline color still say the state. -->
+    <bind_style name="tile_active" subject="dash_tile_${index}_active" ref_value="1"/>
+    <bind_style_if name="tile_dimmed" cond="dash_tile_${index}_state le 1"/>
+    <event_cb trigger="clicked" callback="on_dashboard_tile_clicked" user_data="$index"/>
+    <!-- The printer's picture: shown until a camera frame arrives, and for good
+         on a printer without a camera. -->
+    <lv_image name="tile_picture"
+              width="100%" height="100%" bind_src="dash_tile_${index}_picture" inner_align="contain"
+              style_pad_bottom="#space_xl" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="dash_tile_${index}_camera" flag="hidden" ref_value="1"/>
+    </lv_image>
+    <!-- Camera frames, set as they decode. -->
+    <lv_image name="tile_camera" width="100%" height="100%" inner_align="cover" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="dash_tile_${index}_camera" flag="hidden" ref_value="0"/>
+    </lv_image>
+    <lv_obj name="tile_caption"
+            width="100%" height="content" align="bottom_mid" flex_flow="column" style_pad_hor="#space_md"
+            style_pad_top="#space_xl" style_pad_bottom="#space_sm" style_pad_gap="#space_xxs" style_border_width="0"
+            style_radius="0" scrollable="false" clickable="false" event_bubble="true">
+      <style name="caption_scrim"/>
+      <!-- Name, and the state pill when there is room for it -->
+      <lv_obj width="100%"
+              height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+              style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false"
+              event_bubble="true">
+        <!-- The state as a dot, where a pill would not fit -->
+        <lv_obj width="#space_sm"
+                height="#space_sm" style_radius="9999" style_bg_opa="255" style_border_width="0" clickable="false"
+                event_bubble="true">
+          <style name="dot_base"/>
+          <bind_flag_if cond="dash_detail ge 1" flag="hidden"/>
+          <bind_style_if name="dot_primary" cond="dash_tile_${index}_state eq 3"/>
+          <bind_style_if name="dot_warning" cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
+          <bind_style_if name="dot_success" cond="dash_tile_${index}_state eq 5"/>
+          <bind_style_if name="dot_danger" cond="dash_tile_${index}_state eq 7"/>
+        </lv_obj>
+        <text_body width="1"
+                   flex_grow="1" bind_text="dash_tile_${index}_name" long_mode="dots" style_text_font="#font_body_bold"
+                   clickable="false" event_bubble="true"/>
+        <lv_obj width="content"
+                height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                clickable="false" event_bubble="true">
+          <bind_flag_if cond="dash_detail lt 1" flag="hidden"/>
+          <status_pill text="Printing" variant="primary" clickable="false" event_bubble="true">
+            <bind_flag_if_not_eq subject="dash_tile_${index}_state" flag="hidden" ref_value="3"/>
+          </status_pill>
+          <status_pill text="Paused" variant="warning" clickable="false" event_bubble="true">
+            <bind_flag_if_not_eq subject="dash_tile_${index}_state" flag="hidden" ref_value="4"/>
+          </status_pill>
+        </lv_obj>
+      </lv_obj>
+      <!-- Headline (time left, the problem, Done), then what goes with it on a line of its own -->
+      <text_body width="100%"
+                 bind_text="dash_tile_${index}_headline" long_mode="dots" style_text_font="#font_xl" clickable="false"
+                 event_bubble="true">
+        <bind_style_if name="styles.text_tone_warning"
+                       cond="dash_tile_${index}_state eq 4 or dash_tile_${index}_state eq 8"/>
+        <bind_style_if name="styles.text_tone_danger" cond="dash_tile_${index}_state eq 7"/>
+        <bind_style_if name="styles.text_tone_success" cond="dash_tile_${index}_state eq 5"/>
+      </text_body>
+      <text_small width="100%"
+                  bind_text="dash_tile_${index}_detail" long_mode="dots" style_text_color="#text_muted"
+                  clickable="false" event_bubble="true">
+        <bind_flag_if cond="dash_detail lt 1" flag="hidden"/>
+      </text_small>
+      <progress_bar bind_value="dash_tile_${index}_progress" clickable="false" event_bubble="true">
+        <bind_flag_if cond="dash_detail lt 1 or dash_tile_${index}_progress lt 0" flag="hidden"/>
+      </progress_bar>
+      <text_small width="100%"
+                  bind_text="dash_tile_${index}_extra" long_mode="dots" style_text_color="#text_muted" clickable="false"
+                  event_bubble="true">
+        <bind_flag_if cond="dash_detail lt 2" flag="hidden"/>
+      </text_small>
+    </lv_obj>
+  </view>
+</component>

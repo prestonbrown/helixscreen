@@ -88,6 +88,21 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     MoonrakerClient(const MoonrakerClient&) = delete;
     MoonrakerClient& operator=(const MoonrakerClient&) = delete;
 
+    /**
+     * @brief Make this a watch-only client: one that follows a printer other than the
+     *        active one, for the multi-printer dashboard.
+     *
+     * The app's client is the active printer's: Klippy notifications and socket
+     * closes write into PrinterState, and transport errors count in telemetry. A
+     * watch-only client does none of that; its owner reads the printer through its own
+     * subscription. Set once, before the first connect().
+     *
+     * @param api_key The watched printer's Moonraker API key, empty for none. The
+     *        recorded credential belongs to the active printer, so a watch-only
+     *        client carries its own.
+     */
+    void set_watch_only(std::string api_key);
+
     // GcodeStoreEntry is defined in moonraker_types.h; the alias lets callers
     // name it as MoonrakerClient::GcodeStoreEntry
     using GcodeStoreEntry = ::GcodeStoreEntry;
@@ -807,6 +822,11 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
   private:
     // Request tracker (pending requests, timeouts, response routing)
     MoonrakerRequestTracker tracker_;
+
+    /// set_watch_only(): this client writes nothing to the active printer's state.
+    std::atomic_bool watch_only_{false};
+    /// The watched printer's API key; read only when watch_only_ is set.
+    std::string watch_api_key_;
 
     // Connection state tracking
     std::atomic_bool was_connected_;

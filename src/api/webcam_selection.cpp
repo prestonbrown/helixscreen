@@ -6,6 +6,7 @@
 #include "core/text_io.h"
 #include "host_identity.h"
 #include "json_utils.h"
+#include "utils/network_validation.h"
 
 #include <spdlog/spdlog.h>
 
@@ -78,6 +79,31 @@ WebcamInfo parse_webcam_entry(const nlohmann::json& entry) {
     cam.screen_server =
         extra != nullptr && json_util::safe_bool(*extra, kRemoteScreenWebcamMarker, false);
     return cam;
+}
+
+void resolve_webcam_url_against(const std::string& base, std::string& url) {
+    if (url.empty() || url[0] != '/' || base.empty()) {
+        return;
+    }
+    const auto scheme_end = base.find("://");
+    if (scheme_end == std::string::npos) {
+        url = base + url;
+        return;
+    }
+    const auto port_pos = base.find(':', scheme_end + 3);
+    if (port_pos == std::string::npos) {
+        url = base + url;
+        return;
+    }
+    int base_port = 0;
+    for (size_t i = port_pos + 1; i < base.size(); ++i) {
+        const char c = base[i];
+        if (c < '0' || c > '9') {
+            break;
+        }
+        base_port = base_port * 10 + (c - '0');
+    }
+    url = (base_port == kDefaultMoonrakerPort ? base.substr(0, port_pos) : base) + url;
 }
 
 bool is_mjpeg_service(const std::string& service) {
