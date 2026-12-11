@@ -43,6 +43,10 @@ PrinterPeek::PrinterPeek(PeerTarget target, std::unique_ptr<IMoonrakerClient> cl
     // Frames arrive on the client's thread; the token drops them once this peek is gone.
     notify_id_ = client_->register_notify_update([tok = lifetime_.token(),
                                                   this](const nlohmann::json& notification) {
+        // File-list notices share this channel; only status frames carry printer objects.
+        if (json_util::safe_string(notification, "method", "") != "notify_status_update") {
+            return;
+        }
         const auto* params = json_util::find_array(notification, "params");
         if (!params || params->empty() || !(*params)[0].is_object()) {
             return;
@@ -209,7 +213,15 @@ void PrinterPeek::fetch_job_metadata() {
                 notify_changed();
             });
         },
-        [](const MoonrakerError&) {}, 0, /*silent=*/true);
+        [tok = lifetime_.token(), this, file = status_.filename](const MoonrakerError&) {
+            // Asked again on the next frame for the same job.
+            tok.defer("PrinterPeek::metadata_failed", [this, file]() {
+                if (metadata_requested_for_ == file) {
+                    metadata_requested_for_.clear();
+                }
+            });
+        },
+        0, /*silent=*/true);
 }
 
 void PrinterPeek::fetch_last_job_end() {

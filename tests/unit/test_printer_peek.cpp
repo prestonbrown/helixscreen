@@ -89,6 +89,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek is online once its subscription a
     CHECK(rig.peek->time_left_s() > 0);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek asks for a job's estimate again after a failure",
+                 "[printer-peek]") {
+    PeekRig rig;
+    json status = ready();
+    status["print_stats"] = {{"state", "printing"}, {"filename", "a.gcode"}};
+    rig.come_online(status);
+    REQUIRE(rig.client->fail_last("server.files.metadata", MoonrakerError{}));
+    rig.drain();
+    rig.push(json{{"print_stats", {{"print_duration", 30}}}});
+    CHECK(rig.client->rpc_count("server.files.metadata") == 2);
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek gives a printer the grace period to answer",
                  "[printer-peek]") {
     PeekRig rig;
