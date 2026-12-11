@@ -39,6 +39,10 @@ class BypassToggleController {
     /// backend has not yet reported the change. Happy Hare's disable homes the
     /// selector (MMU_HOME), which takes several seconds on a QIDI Box.
     static constexpr uint32_t kInFlightMs = 15000;
+    /// How long an armed unload-then-enable chain holds off taps. A Happy Hare
+    /// unload runs 15-40 s; one that fails without an ERROR leaves the lane
+    /// loaded and the chain armed, so a tap after this starts over.
+    static constexpr uint32_t kPendingChainMs = 90000;
 
     BypassToggleController() = default;
     ~BypassToggleController();
@@ -99,6 +103,8 @@ class BypassToggleController {
     /// An enable or disable went out and the backend has not reported it yet:
     /// is_bypass_active() still reads in_flight_from_, and kInFlightMs has not
     /// passed since in_flight_since_ (lv_tick).
+    /// lv_tick when the pending unload-then-enable chain was armed.
+    uint32_t pending_since_ = 0;
     bool in_flight_ = false;
     bool in_flight_from_ = false;
     uint32_t in_flight_since_ = 0;

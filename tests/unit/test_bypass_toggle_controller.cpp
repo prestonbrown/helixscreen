@@ -89,12 +89,12 @@ class ActionRecorder {
 /// back the raw pointer — the controller resolves its backend through
 /// AmsState::instance().get_backend(), so the mock must live there, not beside
 /// the fixture. Same idiom as test_ams_bypass_preflight_wiring.cpp.
-class BypassToggleFixture : public LVGLTestFixture {
+template <class Backend> class BypassToggleFixtureOf : public LVGLTestFixture {
   public:
-    helix::test::ChainingMockBackend* backend = nullptr;
+    Backend* backend = nullptr;
     BypassToggleController controller;
 
-    BypassToggleFixture() {
+    BypassToggleFixtureOf() {
         // PrinterState's subjects first — AmsState's init_subjects() observers
         // the print_state_enum subject, and the controller reads it raw. Same
         // order as test_abort_manager.cpp.
@@ -102,14 +102,14 @@ class BypassToggleFixture : public LVGLTestFixture {
         auto& ams = AmsState::instance();
         ams.init_subjects(false);
 
-        auto owned = std::make_unique<helix::test::ChainingMockBackend>(4);
+        auto owned = std::make_unique<Backend>(4);
         backend = owned.get();
         backend->set_operation_delay(0);
         ams.set_backend(std::move(owned));
         REQUIRE(backend->start());
     }
 
-    ~BypassToggleFixture() override {
+    ~BypassToggleFixtureOf() override {
         controller.cancel_pending();
         // Join any in-flight simulated op BEFORE detaching: the mock's threads
         // must not outlive the backend AmsState owns.
@@ -122,6 +122,7 @@ class BypassToggleFixture : public LVGLTestFixture {
         AmsState::instance().set_backend(nullptr);
     }
 };
+using BypassToggleFixture = BypassToggleFixtureOf<helix::test::ChainingMockBackend>;
 
 } // namespace
 
@@ -215,6 +216,36 @@ TEST_CASE("bypass toggle: a second tap while the disable is in flight sends noth
     fx.process_lvgl(BypassToggleController::kInFlightMs + 100);
     fx.controller.toggle();
     CHECK(fx.backend->disable_calls == 2);
+}
+
+namespace {
+/// Happy Hare's failed unload: acked, Unloading then Idle, the lane still
+/// loaded, and no ERROR, so the unload-first chain never settles.
+class StuckUnloadBackend : public helix::test::ChainingMockBackend {
+  public:
+    using ChainingMockBackend::ChainingMockBackend;
+    int unload_calls = 0;
+    AmsError unload_filament(int /*slot_index*/) override {
+        ++unload_calls;
+        return AmsErrorHelper::success();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass toggle chain: a stuck unload holds taps only for a while", "[ams][bypass-home]") {
+    BypassToggleFixtureOf<StuckUnloadBackend> fx;
+    seed_print_state(PrintJobState::STANDBY);
+
+    fx.controller.toggle();
+    REQUIRE(fx.controller.pending_enable());
+    REQUIRE(fx.backend->unload_calls == 1);
+
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 1);
+
+    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
+    fx.controller.toggle();
+    CHECK(fx.backend->unload_calls == 2);
 }
 
 TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
