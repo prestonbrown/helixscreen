@@ -42,8 +42,9 @@ target_compile_definitions(main PRIVATE
     HELIX_PLATFORM_IOS
     # Crash reports name the build they came from, as each cross target does.
     HELIX_BINARY_VARIANT="ios"
-    # The timelapse player decodes with the platform's codec, and iOS has no
-    # VideoToolbox frame source yet.
+    # The timelapse player decodes with an ffmpeg child process or the platform's codec,
+    # and an iOS app can spawn no process and has no platform frame source, so the viewer
+    # is compiled out. Capture control (settings, render) stays.
     HELIX_HAS_TIMELAPSE_VIEWER=0
 )
 
