@@ -539,6 +539,11 @@ class SettingsManager {
         settings_.set(Key::StartOnDashboard, start);
     }
 
+    /** @brief Start-on-dashboard subject (integer: 0=off, 1=on) */
+    lv_subject_t* subject_start_on_dashboard() {
+        return settings_.subject(Key::StartOnDashboard);
+    }
+
     /**
      * @brief Death signal for the subjects this SettingsManager owns.
      *

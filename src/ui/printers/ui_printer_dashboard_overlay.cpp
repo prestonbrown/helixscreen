@@ -5,7 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_change_host_modal.h"
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 #include "ui_printer_list_overlay.h"
 #include "ui_utils.h"
 
@@ -511,7 +511,7 @@ void PrinterDashboardOverlay::handle_tile_clicked(int slot) {
     queue_update("PrinterDashboardOverlay::handle_tile_clicked", [id]() {
         helix::nav::go_back();
         queue_update("PrinterDashboardOverlay::switch",
-                     [id]() { NavigationManager::instance().trigger_printer_switch(id); });
+                     [id]() { helix::nav::trigger_printer_switch(id); });
     });
 }
 

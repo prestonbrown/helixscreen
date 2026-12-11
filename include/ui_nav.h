@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 
 struct _lv_obj_t;
 typedef struct _lv_obj_t lv_obj_t;
@@ -63,6 +64,9 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
+
+/// Switch the app to @p printer_id; see NavigationManager::trigger_printer_switch().
+void trigger_printer_switch(const std::string& printer_id);
 
 /// Registers the XML callback a back control fires before its own, so the pop
 /// it causes counts as the user's (NavigationManager::mark_user_back()).

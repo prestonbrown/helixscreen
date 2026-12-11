@@ -134,6 +134,8 @@ TileState classify(const PeerStatus& status) {
     if (!status.job_known) {
         return TileState::Connecting;
     }
+    // RAW_PRINT_STATE_OK: a watched printer has no PrinterState or lifecycle; the tile
+    // shows the print_stats.state that printer reports, and a start macro reads as printing.
     switch (status.job) {
     case PrintJobState::PRINTING:
         return TileState::Printing;
@@ -145,6 +147,7 @@ TileState classify(const PeerStatus& status) {
         return TileState::Canceled;
     case PrintJobState::ERROR:
         return TileState::Error;
+    // RAW_PRINT_STATE_OK: the same print_stats.state switch as above.
     case PrintJobState::STANDBY:
         break;
     }
@@ -233,7 +236,7 @@ std::string layer_line(const PeerStatus& s) {
            std::to_string(s.total_layer);
 }
 
-std::string join(const std::string& a, const std::string& b) {
+std::string dot_join(const std::string& a, const std::string& b) {
     if (a.empty()) {
         return b;
     }
@@ -293,8 +296,8 @@ TileText tile_text(const PeerStatus& status, TileState state, int time_left_s, d
         } else {
             text.headline = percent_text.empty() ? std::string("--") : percent_text;
         }
-        text.detail = join(job, percent_text);
-        text.extra = join(layer_line(status), heaters_line(status));
+        text.detail = dot_join(job, percent_text);
+        text.extra = dot_join(layer_line(status), heaters_line(status));
         text.progress = std::max(percent, 0);
         break;
     case TileState::Complete:
@@ -308,7 +311,7 @@ TileText tile_text(const PeerStatus& status, TileState state, int time_left_s, d
             when = display_format::format_relative_time(
                 static_cast<uint64_t>((now_epoch_s - status.job_end_time) * 1000.0));
         }
-        text.detail = join(job, when);
+        text.detail = dot_join(job, when);
         text.extra = heaters_line(status);
         break;
     }

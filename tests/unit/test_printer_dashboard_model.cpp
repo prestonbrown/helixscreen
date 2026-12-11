@@ -207,7 +207,7 @@ PeerStatus printing_status() {
     return s;
 }
 
-bool contains(const std::string& haystack, const std::string& needle) {
+bool mentions(const std::string& haystack, const std::string& needle) {
     REQUIRE_FALSE(needle.empty());
     return haystack.find(needle) != std::string::npos;
 }
@@ -219,10 +219,10 @@ TEST_CASE("tile_text leads a printing tile with the time left", "[printer-dashbo
     const TileText known = tile_text(s, TileState::Printing, 3700, 0.0);
     CHECK(known.headline == helix::format::duration(3700));
     CHECK(known.progress == 42);
-    CHECK(contains(known.detail, "42%"));
-    CHECK(contains(known.detail, "benchy"));
-    CHECK_FALSE(contains(known.detail, ".gcode"));
-    CHECK(contains(known.extra, "80"));
+    CHECK(mentions(known.detail, "42%"));
+    CHECK(mentions(known.detail, "benchy"));
+    CHECK_FALSE(mentions(known.detail, ".gcode"));
+    CHECK(mentions(known.extra, "80"));
 
     // No estimate yet: the percent stands in for it.
     CHECK(tile_text(s, TileState::Printing, -1, 0.0).headline == "42%");
@@ -245,8 +245,8 @@ TEST_CASE("tile_text shows no bar for a printer without a job", "[printer-dashbo
     s.bed_target = 60.0;
     const TileText idle = tile_text(s, TileState::Idle, -1, 0.0);
     CHECK(idle.progress == -1);
-    CHECK(contains(idle.detail, "25°"));
-    CHECK(contains(idle.detail, "60° / 60°"));
+    CHECK(mentions(idle.detail, "25°"));
+    CHECK(mentions(idle.detail, "60° / 60°"));
     CHECK(tile_text(s, TileState::Offline, -1, 0.0).progress == -1);
     CHECK(tile_text(s, TileState::Offline, -1, 0.0).headline !=
           tile_text(s, TileState::Connecting, -1, 0.0).headline);
@@ -257,10 +257,10 @@ TEST_CASE("tile_text says how long ago a finished job ended", "[printer-dashboar
     s.job = PrintJobState::COMPLETE;
     s.job_end_time = 1000.0;
     const TileText done = tile_text(s, TileState::Complete, -1, 1000.0 + 600.0);
-    CHECK(contains(done.detail, helix::display_format::format_relative_time(600'000)));
+    CHECK(mentions(done.detail, helix::display_format::format_relative_time(600'000)));
     CHECK(done.progress == -1);
     // An end time the clock has not reached yet says nothing about when.
-    CHECK_FALSE(contains(tile_text(s, TileState::Complete, -1, 10.0).detail,
+    CHECK_FALSE(mentions(tile_text(s, TileState::Complete, -1, 10.0).detail,
                          helix::display_format::format_relative_time(0)));
 }
 
@@ -268,7 +268,7 @@ TEST_CASE("tile_text says when an offline printer last answered", "[printer-dash
     PeerStatus s;
     s.reach = Reach::Offline;
     const std::string ago = helix::display_format::format_relative_time(7'200'000);
-    CHECK(contains(tile_text(s, TileState::Offline, -1, 10'000.0, 10'000.0 - 7200.0).detail, ago));
+    CHECK(mentions(tile_text(s, TileState::Offline, -1, 10'000.0, 10'000.0 - 7200.0).detail, ago));
     CHECK(tile_text(s, TileState::Offline, -1, 10'000.0, 0.0).detail.empty());
 }
 

@@ -51,6 +51,7 @@ struct PeerStatus {
     std::string klippy_state;
     std::string klippy_message;
 
+    // RAW_PRINT_STATE_OK: a watched printer's own print_stats.state; it has no lifecycle.
     PrintJobState job = PrintJobState::STANDBY;
     bool job_known = false;
     std::string filename;

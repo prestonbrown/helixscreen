@@ -2017,6 +2017,10 @@ bool go_back() {
     return NavigationManager::instance().go_back();
 }
 
+void trigger_printer_switch(const std::string& printer_id) {
+    NavigationManager::instance().trigger_printer_switch(printer_id);
+}
+
 void register_user_back_callback() {
     lv_xml_register_event_cb(nullptr, "on_header_back_user_input",
                              [](lv_event_t*) { NavigationManager::instance().mark_user_back(); });

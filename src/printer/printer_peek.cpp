@@ -275,6 +275,8 @@ void PrinterPeek::apply_frame(const nlohmann::json& objects) {
 }
 
 void PrinterPeek::recompute_time_left() {
+    // RAW_PRINT_STATE_OK: a watched printer has no PrinterState or lifecycle; its own
+    // print_stats.state is the only print state there is.
     if (status_.job != PrintJobState::PRINTING && status_.job != PrintJobState::PAUSED) {
         time_left_s_ = PrintEtaEstimator::kNoEstimate;
         return;
