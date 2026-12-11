@@ -190,7 +190,7 @@ void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
         s_tray.env_pill.y = top;
         s_tray.env_pill.height = bottom - top + 1;
     }
-    update_env_pill();
+    record_env_pill_plan(s_tray.env_pill, pill);
 }
 
 /// The unit a view shows: the whole-backend view of a one-unit system counts as that unit.
@@ -1204,7 +1204,7 @@ void place_env_pill(lv_obj_t* pill, lv_point_t origin, const UnitViewArt* art, b
         plan.height = std::max<int32_t>(1, pill_bottom - pill_top + 1);
         plan.in_row = true;
     }
-    update_env_pill();
+    record_env_pill_plan(plan, pill);
 }
 
 /// ams_detail_update_tray(), once. Labels that would rise past the container's top push the
