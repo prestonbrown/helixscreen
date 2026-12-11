@@ -1752,6 +1752,45 @@ void FilamentPanel::handle_operation_timeout() {
     }
 }
 
+void FilamentPanel::arm_backend_start_window() {
+    backend_start_timer_.reset();
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend || !backend->get_system_info().action_reports_operation_start() ||
+        lv_subject_get_int(AmsState::instance().get_ams_action_subject()) !=
+            static_cast<int>(AmsAction::IDLE)) {
+        return;
+    }
+    // `this` is an immortal singleton, and backend_start_timer_ neuters the timer
+    // on reset and destruction.
+    lv_timer_t* t = lv_timer_create(
+        [](lv_timer_t* timer) {
+            auto* self = static_cast<FilamentPanel*>(lv_timer_get_user_data(timer));
+            self->backend_start_timer_.release(); // repeat_count 1: LVGL frees it
+            self->handle_backend_not_started();
+        },
+        kBackendStartWindowMs, this);
+    lv_timer_set_repeat_count(t, 1);
+    backend_start_timer_.reset(t);
+}
+
+// Moonraker answers `ok` for a filament-system command the firmware ignored, and
+// the action then never moves, so no edge would ever end the op.
+void FilamentPanel::handle_backend_not_started() {
+    if (!backend_op_active_ || !op_in_flight_ ||
+        lv_subject_get_int(AmsState::instance().get_ams_action_subject()) !=
+            static_cast<int>(AmsAction::IDLE)) {
+        return;
+    }
+    spdlog::warn("[{}] Filament system action still idle {} ms after the command: not started",
+                 get_name(), kBackendStartWindowMs);
+    const FilamentOp op = *op_in_flight_;
+    operation_guard_.end();
+    backend_op_active_ = false;
+    op_in_flight_.reset();
+    op_failed(op);
+    NOTIFY_WARNING(lv_tr("The filament system didn't start the operation. Check the console."));
+}
+
 // Klipper aborts a macro body at an unknown command and reports it through
 // respond_info (a `//` line, not `!!`), while Moonraker still answers `ok` for
 // the script — so every success callback below fires for a macro that did
@@ -2837,6 +2876,9 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
         backend_op_active_ = plan.tier == helix::ui::FilamentTier::AmsBackend;
         op_in_flight_ = op;
         op_started(op); // on-button spinner replaces the start toast
+        if (backend_op_active_) {
+            arm_backend_start_window();
+        }
     };
 
     surface.on_failed = [this, op](const helix::ui::FilamentOpPlan&, const AmsError&,

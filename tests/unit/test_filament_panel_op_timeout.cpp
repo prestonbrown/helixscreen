@@ -293,6 +293,44 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: AmsAction::IDLE still completes the 
     CHECK_FALSE(TA::op_in_flight(*h.panel));
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A backend load the firmware ignores ends once the start window passes",
+                 "[ui_integration][filament][backend_start_window]") {
+    // Moonraker answers ok for MMU_LOAD and Happy Hare's action never leaves Idle.
+    TimeoutHarness h(*this);
+    h.mock->sys_.type = AmsType::HAPPY_HARE; // reports its operation start
+
+    TA::execute_load(*h.panel);
+    REQUIRE(TA::op_load_state(*h.panel) == 1);
+
+    process_lvgl(FilamentPanel::kBackendStartWindowMs - 200);
+    REQUIRE(TA::op_load_state(*h.panel) == 1);
+
+    process_lvgl(400);
+    CHECK(TA::op_load_state(*h.panel) == 0);
+    CHECK_FALSE(TA::operation_active(*h.panel));
+    CHECK_FALSE(TA::backend_op_active(*h.panel));
+    CHECK_FALSE(TA::op_in_flight(*h.panel));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A backend load keeps running past the start window",
+                 "[ui_integration][filament][backend_start_window]") {
+    TimeoutHarness h(*this);
+
+    SECTION("the backend's action moved to Loading") {
+        h.mock->sys_.type = AmsType::HAPPY_HARE; // reports its operation start
+        TA::execute_load(*h.panel);
+        h.publish_action(AmsAction::LOADING, 10);
+    }
+    SECTION("the backend does not report its start") {
+        TA::execute_load(*h.panel);
+    }
+
+    process_lvgl(FilamentPanel::kBackendStartWindowMs + 400);
+    CHECK(TA::op_load_state(*h.panel) == 1);
+    CHECK(TA::operation_active(*h.panel));
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "#1183: a timed-out gcode op stops its spinner too",
                  "[ui_integration][filament][regression][1183]") {
     // Extrude is one of the six non-backend begin() callsites (raw gcode, no AMS

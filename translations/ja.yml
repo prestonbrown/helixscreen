@@ -5565,6 +5565,7 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'フィラメントセンサーがフィラメントの停止を検出しました: スプールが空か、フィラメントが動いていません。'
   The filament sensor still reads empty, so the firmware refused to resume.: フィラメントセンサーがまだ空を示しているため、ファームウェアが再開を拒否しました。
   The filament stopped moving on its way to the head.: 'ヘッドへ送る途中でフィラメントが止まりました。'
+  The filament system didn't start the operation. Check the console.: 'フィラメントシステムが操作を開始しませんでした。コンソールを確認してください。'
   The filament system is busy. Try again when it is idle.: 'フィラメントシステムが動作中です。待機状態になってから再試行してください。'
   The filament system needs attention: 'フィラメントシステムの対応が必要です'
   The filament system reported an error: フィラメントシステムがエラーを報告しました

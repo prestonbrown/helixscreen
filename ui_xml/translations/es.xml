@@ -5380,6 +5380,7 @@
   <translation tag="The filament sensor saw the filament stop: the spool is empty, or the filament is not moving." es="El sensor de filamento detectó que el filamento se detuvo: la bobina está vacía o el filamento no se mueve."/>
   <translation tag="The filament sensor still reads empty, so the firmware refused to resume." es="El sensor de filamento sigue leyendo vacío, así que el firmware se negó a reanudar."/>
   <translation tag="The filament stopped moving on its way to the head." es="El filamento dejó de moverse de camino al cabezal."/>
+  <translation tag="The filament system didn&apos;t start the operation. Check the console." es="El sistema de filamento no inició la operación. Revisa la consola."/>
   <translation tag="The filament system is busy. Try again when it is idle." es="El sistema de filamento está ocupado. Inténtelo de nuevo cuando esté libre."/>
   <translation tag="The filament system needs attention" es="El sistema de filamento requiere atención"/>
   <translation tag="The filament system reported an error" es="El sistema de filamento informó un error"/>

@@ -5482,6 +5482,7 @@ translations:
   "The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.": "Filament sensörü hareketin durduğunu algıladı: makara boş veya filament ilerlemiyor."
   "The filament sensor still reads empty, so the firmware refused to resume.": "Filament sensörü hâlâ boş gösterdiğinden ürün yazılımı baskıyı sürdürmeyi reddetti."
   "The filament stopped moving on its way to the head.": "Filament baskı kafasına giderken hareket etmeyi durdurdu."
+  The filament system didn't start the operation. Check the console.: 'Filament sistemi işlemi başlatmadı. Konsolu kontrol edin.'
   "The filament system is busy. Try again when it is idle.": "Filament sistemi meşgul. Boşa çıktığında tekrar deneyin."
   "The filament system needs attention": "Filament sistemi kontrol gerektiriyor"
   "The filament system reported an error": "Filament sistemi hata bildirdi"

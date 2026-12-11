@@ -5565,6 +5565,7 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 'Датчик филамента зафиксировал остановку филамента: катушка пуста или филамент не движется.'
   The filament sensor still reads empty, so the firmware refused to resume.: Датчик филамента всё ещё показывает пусто, поэтому прошивка отказалась продолжить печать.
   The filament stopped moving on its way to the head.: 'Филамент остановился на пути к головке.'
+  The filament system didn't start the operation. Check the console.: 'Система подачи филамента не начала операцию. Проверьте консоль.'
   The filament system is busy. Try again when it is idle.: 'Система подачи занята. Повторите, когда она освободится.'
   The filament system needs attention: 'Системе подачи филамента требуется внимание'
   The filament system reported an error: Система филамента сообщила об ошибке

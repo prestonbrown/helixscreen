@@ -5565,6 +5565,7 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': 耗材传感器检测到耗材停止：料盘已空，或耗材未移动。
   The filament sensor still reads empty, so the firmware refused to resume.: 耗材传感器仍显示为空，固件拒绝恢复。
   The filament stopped moving on its way to the head.: '耗材在送往工具头的途中停止移动。'
+  The filament system didn't start the operation. Check the console.: '耗材系统未开始该操作。请查看控制台。'
   The filament system is busy. Try again when it is idle.: '耗材系统正忙，请在空闲后重试。'
   The filament system needs attention: '耗材系统需要处理'
   The filament system reported an error: 耗材系统报告错误

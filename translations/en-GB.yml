@@ -5535,6 +5535,7 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': ''
   The filament sensor still reads empty, so the firmware refused to resume.: ''
   The filament stopped moving on its way to the head.: ''
+  The filament system didn't start the operation. Check the console.: ''
   The filament system is busy. Try again when it is idle.: ''
   The filament system needs attention: ''
   The filament system reported an error: ''

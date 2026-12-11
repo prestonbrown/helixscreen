@@ -5565,6 +5565,7 @@ translations:
   'The filament sensor saw the filament stop: the spool is empty, or the filament is not moving.': "Le capteur de filament a vu le filament s'arrêter : la bobine est vide, ou le filament n'avance pas."
   The filament sensor still reads empty, so the firmware refused to resume.: Le capteur de filament indique toujours vide, le firmware a donc refusé de reprendre.
   The filament stopped moving on its way to the head.: 'Le filament s''est arrêté en chemin vers la tête.'
+  The filament system didn't start the operation. Check the console.: 'Le système de filament n''a pas lancé l''opération. Consultez la console.'
   The filament system is busy. Try again when it is idle.: 'Le système de filament est occupé. Réessayez quand il sera libre.'
   The filament system needs attention: 'Le système de filament demande votre attention'
   The filament system reported an error: Le système de filament a signalé une erreur
