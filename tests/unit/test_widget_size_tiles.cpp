@@ -10,6 +10,7 @@
  * Run with: ./build/bin/helix-tests "[widget_size][tile]"
  */
 
+#include "ui_ams_mini_status.h"
 #include "ui_humidity_drop.h"
 #include "ui_tile_rung.h"
 
@@ -1299,4 +1300,62 @@ TEST_CASE("a captioned ams tile places its caption as the Files tile does",
         CHECK(top_in_tile(ams.root(), ams_caption) == top_in_tile(files.root(), files_caption));
     }
     CHECK(compared > 0);
+}
+
+TEST_CASE("an ams tile's caption never squeezes the spool view below its least height",
+          "[widget_size][tile][ams_caption][icon_min_h]") {
+    LVGLUITestFixture fixture;
+    helix::init_widget_registrations();
+    helix::test::ScopedWidgetLabelsShown labels;
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    AmsBackendMock* backend = owned.get();
+    backend->set_operation_delay(0);
+    REQUIRE(backend->start());
+    AmsState::instance().set_backend(std::move(owned));
+    AmsState::instance().sync_from_backend();
+    struct BackendGone {
+        AmsBackendMock* backend;
+        ~BackendGone() {
+            backend->wait_for_operation_thread();
+            AmsState::instance().set_backend(nullptr);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } gone{backend};
+
+    const auto* ams_def = find_widget_def("ams");
+    REQUIRE(ams_def != nullptr);
+    RegistryWidgetHarness ams(fixture.test_screen(), *ams_def);
+    REQUIRE(ams.created());
+    lv_obj_t* spool_view = lv_obj_find_by_name(ams.root(), "ams_mini_status_widget");
+    REQUIRE(spool_view != nullptr);
+    lv_subject_t* label = lv_xml_get_subject(nullptr, "ams_tile_label");
+    lv_subject_t* min_h = lv_xml_get_subject(nullptr, "ams_tile_icon_min_h");
+    REQUIRE(label != nullptr);
+    REQUIRE(min_h != nullptr);
+
+    int yielded = 0;
+    // A wide tile draws the spool view; the height sweeps through boxes where
+    // the caption would leave it too little.
+    constexpr int kWidth = 360;
+    for (int edge = 60; edge <= 200; edge += 5) {
+        CAPTURE(edge);
+        ams.resize(2, 1, kWidth, edge);
+        // The grid tells the spool view its width, as it does on the home panel.
+        ui_ams_mini_status_set_width(spool_view, kWidth);
+        for (int i = 0; i < 3; ++i) {
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            lv_obj_update_layout(fixture.test_screen());
+        }
+        const int need = lv_subject_get_int(min_h);
+        const bool captioned = lv_subject_get_int(label) == static_cast<int>(TileLabelRung::Label);
+        CAPTURE(need, captioned);
+        if (need <= 0 || need > lv_obj_get_content_height(ams.root()))
+            continue;
+        if (captioned) {
+            CHECK(lv_obj_get_height(spool_view) >= need);
+        } else {
+            ++yielded;
+        }
+    }
+    CHECK(yielded > 0);
 }
