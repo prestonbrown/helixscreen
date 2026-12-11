@@ -411,6 +411,50 @@ and a rewrite would map every tool twice. A Creator 5 with the afclite plugin
 (`toolchanger_addon::firmware_picks_lanes_at_print()`) opens that plugin's own lane picker at
 print start, so it keeps the GcodeRewrite remap and is sent no map.
 
+## WonderMaker ZR Ultra
+
+The WonderMaker ZR Ultra / ZR Ultra S is a four-head tool changer on Makerbase's Klipper
+(host `TM-T1`, an RK3308 board with an 800x480 panel). It has no klipper-toolchanger and no
+`[toolchanger]` object: its own `T<n>` macros swap the heads (slot n, through the firmware's
+`box_modify_t<n>` slot mapping) and `PARK_CURRENT_TOOL` docks the mounted one. Each head has its
+own tool board with a heater, an extruder driver and two switches, `filament_switch_sensor
+docked<n>` (head in its dock) and `filament_switch_sensor filament<n>` (filament in the head).
+The row in `src/printer/toolchanger_addon.cpp#providers` (`kZrProviderName`) is keyed on the
+`custom_hall` carriage sensor, `save_variables` and `docked0`:
+
+| Action / reading | Source |
+|--------|---------|
+| Mount | `T<n>` |
+| Unmount | `PARK_CURRENT_TOOL` |
+| Mounted head | `save_variables.variables.current_extruder` (99 = none) |
+| Docks | `docked<n>.filament_detected` |
+| Filament in a head | `filament<n>.filament_detected` (`ToolReading::head_filament`) |
+| Nozzle clean | `WIPE_NOZZLE` |
+| Load / Unload a head | `LOAD_FILAMENT T=<n>` / `UNLOAD_FILAMENT T=<n>`, only with the marker macro `_ZR_LOAD_UNLOAD_MOUNTS_TOOL` |
+
+The stock `LOAD_FILAMENT`/`UNLOAD_FILAMENT T=<n>` heat head n and move its filament wherever the
+head stands, in its dock or over the plate. A config whose macros mount a docked head, purge and
+unload beside the bed and put the carriage back declares that with `_ZR_LOAD_UNLOAD_MOUNTS_TOOL`
+([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes), fixes
+12 and 13); only then does the row fill `ToolFeed::head_gcode` and `head_unload_gcode`. The
+firmware owns those operations whole (mount, heat, move, wipe, restore the carriage), so the
+backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. A head whose
+`filament<n>` switch reads filament is an Unload target
+(`AmsBackendToolChanger::slot_has_filament_at_toolhead()`).
+
+`read_tool(status, provider_name)` routes the frame to this row's reader only for this row:
+`save_variables` and plain `filament_switch_sensor` objects are not unique to the machine.
+
+Tool offsets: the printer measures each head against T0 on its load-cell post
+(`[probe_air]`, `[tools_calibrate]`) and keeps them in `save_variables` `t<n>_offset` = `[x, y, z]`
+mm; its tool change applies them with `SET_GCODE_OFFSET`. The `helix::tool_offsets` row "WonderMaker
+ZR save_variables" reads them (read-only) and names T0 as the probe's reference tool: the bed
+probe (`[probe]` on the main board) is T0's, Z homing always mounts T0. The database entry sets
+`tool_change_resets_z_offset` and `z_offset_calibration_strategy: probe_calibrate`. The manual Z
+calibration stays available there (`PrinterProfileState::z_offset_cal_refused()` refuses only the
+`firmware_managed` strategy, whose result is an absolute `SET_GCODE_OFFSET`); its mounted-tool
+question asks for T0.
+
 ## Automatic tool offset calibration
 
 klipper-toolchanger's example config (`examples/calibrate-offsets.cfg`) defines a
