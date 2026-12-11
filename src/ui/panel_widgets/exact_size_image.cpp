@@ -82,6 +82,9 @@ void ExactSizeImage::update_filament_palette(const PrinterImageFilamentPalette& 
         return;
     }
     palette_ = next;
+    // Art without an authored mask looks the same under every palette.
+    if (printer_image_filament_mask(source_).empty())
+        return;
     palette_refresh_pending_ = !displayed_path_.empty() && displayed_source_ == source_;
     if (!starting_filament_watch_ && !source_.empty()) {
         const std::string source = source_;
@@ -132,8 +135,12 @@ bool ExactSizeImage::show_cached(const std::string& source) {
     if (source == applied_source_ && w == applied_w_ && h == applied_h_)
         applied_exact_ = true;
     const std::string lvgl_path = "A:" + cache_path;
-    if (lvgl_path == displayed_path_)
-        return true; // already showing it; re-setting would invalidate for nothing
+    if (lvgl_path == displayed_path_) {
+        // Already showing it; re-setting would invalidate for nothing. It is the
+        // current palette's frame, so nothing is pending any more.
+        palette_refresh_pending_ = false;
+        return true;
+    }
 
     show_exact(img, lvgl_path);
     spdlog::debug("[{}] Exact-size image: {} ({}x{})", log_tag_, cache_path, w, h);
