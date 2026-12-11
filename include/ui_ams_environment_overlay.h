@@ -33,6 +33,7 @@
 
 namespace helix {
 class AmsBackend;
+struct AmsSystemInfo;
 class IZoneHost;
 struct DryingPreset;
 struct DryingRequest;
@@ -222,6 +223,10 @@ class AmsEnvironmentOverlay : public OverlayBase {
 
     /// Push the selected zone's values into the detail subjects.
     void publish_selected_zone();
+    /// Shows @p zone's drawing in the picture, as large as its frame allows.
+    void show_art(const helix::printer::EnvironmentZone& zone, const AmsSystemInfo* info);
+    /// Fits the shown drawing again after its frame changed size.
+    void refit_art();
     /// Offer a chip per heated gate on the acting unit when its dryer takes a gate
     /// selection, and the rotate chip when it can turn spools; none otherwise.
     void publish_dry_gates();

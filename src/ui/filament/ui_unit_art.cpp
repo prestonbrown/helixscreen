@@ -1041,6 +1041,30 @@ bool unit_art_drawn_area(lv_obj_t* art, lv_area_t& out) {
     return true;
 }
 
+bool unit_art_fit_drawing(lv_obj_t* art) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    lv_obj_t* box = art ? lv_obj_get_parent(art) : nullptr;
+    if (!data || !data->geom || !box || data->geom->aspect <= 0.0f)
+        return false;
+    lv_obj_update_layout(box);
+    const float room_w = (float)lv_obj_get_content_width(box);
+    const float room_h = (float)lv_obj_get_content_height(box);
+    // The drawn bounds are in units of the drawing's width, on both axes.
+    const float* d = data->geom->drawn;
+    const float drawn_w = d[2] - d[0];
+    const float drawn_h = d[3] - d[1];
+    if (room_w <= 0 || room_h <= 0 || drawn_w <= 0 || drawn_h <= 0)
+        return false;
+    const float w = std::min(room_w / drawn_w, room_h / drawn_h);
+    const float h = w / data->geom->aspect;
+    // DECLARATIVE_OK: measured layout; the size comes from the drawing's baked bounds.
+    lv_obj_set_size(art, (int32_t)std::lround(w), (int32_t)std::lround(h));
+    // Center-aligned, the offset moves the drawn bounds' middle onto the box's middle.
+    lv_obj_set_pos(art, (int32_t)std::lround(w / 2 - w * (d[0] + d[2]) / 2),
+                   (int32_t)std::lround(h / 2 - w * (d[1] + d[3]) / 2));
+    return true;
+}
+
 bool unit_art_bottom_edge(lv_obj_t* art, lv_point_t& a, lv_point_t& b) {
     ArtData* data = art ? data_of(art) : nullptr;
     if (!data || !data->geom)

@@ -240,6 +240,8 @@ void AmsEnvironmentOverlay::register_callbacks() {
                  get_ams_environment_overlay().toggle_dry_gate(static_cast<size_t>(atoi(ud)));
              }
          }},
+        {"on_ams_env_art_frame_resized",
+         [](lv_event_t*) { get_ams_environment_overlay().refit_art(); }},
         {"on_env_dry_rotate_clicked",
          [](lv_event_t*) { get_ams_environment_overlay().toggle_dry_rotate(); }},
         {"on_all_zones_clicked",
@@ -870,13 +872,8 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
                           helix::ui::UnitArtScope::Device)
             : helix::ui::unit_art_drawing_available(zone.drawing);
     lv_subject_set_int(&unit_art_visible_subject_, has_art ? 1 : 0);
-    lv_obj_t* const unit_art = lv_obj_find_by_name(overlay_root_, "unit_art_picture");
-    if (filament_system && info)
-        helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
-                                     helix::ui::unit_reports_climate(zone.unit_index),
-                                     helix::ui::UnitArtScope::Device);
-    else if (!filament_system)
-        helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
+    if (has_art)
+        show_art(zone, info.get());
 
     // A standalone dryer has no lanes; the line says who drives it instead.
     const std::string gates = filament_system ? zone_slot_text(zone, slot_noun) : zone.source_note;
@@ -1370,6 +1367,42 @@ void AmsEnvironmentOverlay::handle_start_stop() {
 
         refresh();
     }
+}
+
+void AmsEnvironmentOverlay::show_art(const helix::printer::EnvironmentZone& zone,
+                                     const AmsSystemInfo* info) {
+    lv_obj_t* const unit_art =
+        overlay_root_ ? lv_obj_find_by_name(overlay_root_, "unit_art_picture") : nullptr;
+    if (!unit_art)
+        return;
+    auto show = [&] {
+        if (zone.host == helix::printer::ZoneHostKind::FilamentSystem) {
+            if (info)
+                helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
+                                             helix::ui::unit_reports_climate(zone.unit_index),
+                                             helix::ui::UnitArtScope::Device);
+        } else {
+            helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
+        }
+    };
+    // The drawing's bounds are known once it is shown; a fit that resizes the widget shows
+    // it again, so the drawing is built at the size it is seen at.
+    show();
+    const int32_t w = lv_obj_get_width(unit_art);
+    const int32_t h = lv_obj_get_height(unit_art);
+    if (helix::ui::unit_art_fit_drawing(unit_art)) {
+        lv_obj_update_layout(unit_art);
+        if (lv_obj_get_width(unit_art) != w || lv_obj_get_height(unit_art) != h)
+            show();
+    }
+}
+
+void AmsEnvironmentOverlay::refit_art() {
+    if (selected_zone_ >= zones_.size() || lv_subject_get_int(&unit_art_visible_subject_) == 0)
+        return;
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const auto info = backend ? AmsState::instance().system_info() : nullptr;
+    show_art(zones_[selected_zone_], info.get());
 }
 
 void AmsEnvironmentOverlay::handle_keep_dry(bool on) {
