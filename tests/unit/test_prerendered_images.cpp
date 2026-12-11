@@ -13,6 +13,7 @@
 #include "../../include/lvgl_image_writer.h"
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
+#include "core/data_root_resolver.h"
 #include "helix_fs.h"
 
 #include <array>
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -27,6 +29,54 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+
+TEST_CASE("A broken filament mask still builds the plain exact-size cache",
+          "[assets][printer][cache][filament_image]") {
+    const auto tmp =
+        std::filesystem::temp_directory_path() / ("helix_bad_mask_" + std::to_string(::getpid()));
+    struct Cleanup {
+        std::string root = helix::asset_root();
+        std::filesystem::path dir;
+        ~Cleanup() {
+            helix::set_asset_root(root);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } cleanup{helix::asset_root(), tmp};
+    const auto printers = tmp / "assets/images/printers";
+    const auto masks = tmp / "assets/images/printer_filament";
+    std::filesystem::create_directories(printers);
+    std::filesystem::create_directories(masks);
+    const auto fixture = std::filesystem::path("tests/fixtures/printer_images/blue_source.png");
+    std::filesystem::copy_file(fixture, printers / "testbot.png",
+                               std::filesystem::copy_options::overwrite_existing);
+    const auto mask = masks / "testbot.png";
+    SECTION("decode failure") {
+        std::ofstream(mask, std::ios::binary) << "not a PNG";
+    }
+    SECTION("decoded mask has invalid lane labels") {
+        std::filesystem::copy_file(fixture, mask,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
+    SECTION("mask aspect no longer matches the source") {
+        std::filesystem::copy_file("tests/fixtures/printer_images/wide_filament_mask.png", mask,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
+    helix::set_asset_root(tmp.string());
+    PrinterImageFilamentPalette palette{};
+    palette[0] = {0xff0000, true, true};
+    const std::string source = "A:" + (printers / "testbot.png").string();
+    REQUIRE_FALSE(helix::printer_image_filament_mask(source).empty());
+    const auto plain = (tmp / "plain.bin").string();
+    const auto fallback = (tmp / "fallback.bin").string();
+    REQUIRE(generate_cached_printer_image(source, 60, 60, plain));
+    REQUIRE(generate_cached_printer_image(source, 60, 60, fallback, palette));
+    const auto bytes = [](const std::string& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::vector<char>(std::istreambuf_iterator<char>(input), {});
+    };
+    CHECK(bytes(fallback) == bytes(plain));
+}
 
 namespace helix {
 class PrinterImageManagerTestAccess {

@@ -144,7 +144,8 @@ class PrinterImageWidget : public PanelWidget {
         [this]() -> lv_obj_t* {
             return widget_obj_ ? lv_obj_find_by_name(widget_obj_, "printer_image") : nullptr;
         },
-        [](lv_obj_t* img, const std::string& path) { lv_image_set_src(img, path.c_str()); }};
+        [](lv_obj_t* img, const std::string& path) { lv_image_set_src(img, path.c_str()); },
+        [this]() { schedule_image_refresh(); }};
 
     /// Re-resolves the image when the printer type settles mid-session:
     /// auto-detection finishes after the home panel is built on a fresh

@@ -1974,6 +1974,7 @@ class ScopedLaneTrayGate {
     explicit ScopedLaneTrayGate(int value)
         : gate_(lv_xml_get_subject(nullptr, "has_filament_system_or_multi_tool")) {
         REQUIRE(gate_ != nullptr);
+        UpdateQueue::instance().drain();
         original_ = lv_subject_get_int(gate_);
         set(value);
     }
@@ -1982,8 +1983,12 @@ class ScopedLaneTrayGate {
         UpdateQueue::instance().drain();
     }
     void set(int value) {
+        // Settle TargetTool's queued initial publication before overriding its
+        // derived gate for this layout-only case.
+        UpdateQueue::instance().drain();
         lv_subject_set_int(gate_, value);
         UpdateQueue::instance().drain();
+        REQUIRE(lv_subject_get_int(gate_) == value);
     }
 
   private:

@@ -2,6 +2,8 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
+#include "printer_image_filament.h"
 
 #include <cstddef>
 #include <functional>
@@ -29,7 +31,11 @@ class ExactSizeImage {
     /// the print status tile publishes it through its bound subject.
     using SetSource = std::function<void(lv_obj_t* img, const std::string& lvgl_path)>;
 
-    ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src);
+    ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src,
+                   std::function<void()> request_refresh = {});
+    ~ExactSizeImage();
+    ExactSizeImage(const ExactSizeImage&) = delete;
+    ExactSizeImage& operator=(const ExactSizeImage&) = delete;
 
     /// Shows the cached copy of `source` for the image's declared size, when one
     /// is on disk. False when the image has no size yet or nothing is cached.
@@ -56,24 +62,41 @@ class ExactSizeImage {
     static size_t generations_started();
 
   private:
+    friend class ExactSizeImageTestAccess;
     void show_exact(lv_obj_t* img, const std::string& lvgl_path);
-    void on_generated(const std::string& source, const std::string& cache_path, int gen_w,
-                      int gen_h, bool generated);
+    void on_generated(const std::string& source, const std::string& cache_path,
+                      const PrinterImageFilamentPalette& palette, int gen_w, int gen_h,
+                      bool generated);
+    void watch_filament();
+    void refresh_filament();
+    void update_filament_palette(const PrinterImageFilamentPalette& next);
+    /// Prunes the cache, keeping every file an instance shows or a worker writes.
+    static void prune_cache();
 
     const char* log_tag_;
     ImageLookup image_;
     SetSource set_src_;
+    std::function<void()> request_refresh_;
     /// The source the owner asked for last; a generation for another is stale.
     std::string source_;
     /// What the image was last pointed at, so a repeat does not invalidate it.
     std::string displayed_path_;
+    std::string displayed_source_;
+    /// The cache file the image points at, kept until show_scaled() replaces
+    /// it; forget_displayed() leaves it, since the widget still shows it.
+    std::string shown_cache_file_;
+    bool palette_refresh_pending_ = false;
     /// The (source, size) apply() last resolved, and whether that was a hit.
     std::string applied_source_;
     int32_t applied_w_ = 0;
     int32_t applied_h_ = 0;
     bool applied_exact_ = false;
+    PrinterImageFilamentPalette applied_palette_{};
     /// One generation at a time: every relayout or navigation back asks again.
     bool inflight_ = false;
+    ObserverGuard filament_observer_;
+    bool starting_filament_watch_ = false;
+    PrinterImageFilamentPalette palette_{};
     /// The latest request refused while a generation ran. The running one's
     /// result asks again, or cancel() hands it to the worker.
     struct Deferred {
@@ -81,6 +104,7 @@ class ExactSizeImage {
         std::string cache_path;
         int w = 0;
         int h = 0;
+        PrinterImageFilamentPalette palette{};
     };
     std::optional<Deferred> deferred_;
     helix::AsyncLifetimeGuard lifetime_;
