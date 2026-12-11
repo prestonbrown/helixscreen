@@ -549,16 +549,16 @@ bool slot_fits_grid(const json& slot, int col, int row, int cols, int rows) {
 /// alternative of each slot. An anchor @p disabled_owner switches off at @p bp
 /// is never placed, so where it would land does not count. A grid of 0x0 fits
 /// anything.
-TierFit tier_fit(const json& list, const json* disabled_owner, UiBreakpoint bp, int cols,
-                 int rows) {
-    const json* disabled = tier_disabled_ids(disabled_owner, bp, cols, rows);
+TierFit tier_fit(const json& list, const json* disabled_owner, UiBreakpoint bp, int cols, int rows,
+                 const std::function<int(const std::string&)>& subject_value) {
+    const json* disabled = tier_disabled_ids(disabled_owner, bp, cols, rows, subject_value);
     bool authored = false;
     for (const auto& entry : list) {
         const json* placements = entry.is_object() ? ju::find_member(entry, "placements") : nullptr;
         if (!placements || !placements->is_object()) {
             continue;
         }
-        const std::string key = choose_placement_key(*placements, bp, cols, rows);
+        const std::string key = choose_placement_key(*placements, bp, cols, rows, subject_value);
         const json* p = key.empty() ? nullptr : ju::find_member(*placements, key.c_str());
         if (!p || !p->is_object()) {
             continue;
@@ -592,8 +592,10 @@ TierFit tier_fit(const json& list, const json* disabled_owner, UiBreakpoint bp, 
 /// no tier fits: @p bp if the table authors it, else -1. Substituting the whole tier, rather
 /// than letting each widget inherit on its own, keeps one tier's coordinates
 /// from landing beside another's.
-int effective_tier(const json& list, const json* disabled_owner, int bp, int cols, int rows) {
-    const TierFit own = tier_fit(list, disabled_owner, as_breakpoint(bp), cols, rows);
+int effective_tier(const json& list, const json* disabled_owner, int bp, int cols, int rows,
+                   const std::function<int(const std::string&)>& subject_value) {
+    const TierFit own =
+        tier_fit(list, disabled_owner, as_breakpoint(bp), cols, rows, subject_value);
     if (own == TierFit::Fits) {
         return bp;
     }
@@ -601,7 +603,8 @@ int effective_tier(const json& list, const json* disabled_owner, int bp, int col
     for (int d = 1; d < kTiers; ++d) {
         for (const int t : {bp - d, bp + d}) {
             if (t >= 0 && t < kTiers &&
-                tier_fit(list, disabled_owner, as_breakpoint(t), cols, rows) == TierFit::Fits) {
+                tier_fit(list, disabled_owner, as_breakpoint(t), cols, rows, subject_value) ==
+                    TierFit::Fits) {
                 return t;
             }
         }
@@ -657,7 +660,14 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
         }
     }
 
-    const int tier_bp = list ? effective_tier(*list, disabled_owner, bp, cols, rows) : bp;
+    // The fit check reads capability keys as the resolver does, and what it reads
+    // goes into the signature: a subject that changes the chosen tier re-resolves.
+    std::map<std::string, int> fit_consulted;
+    const auto fit_subject = [&caps, &fit_consulted](const std::string& name) {
+        return fit_consulted[name] = caps.get(name);
+    };
+    const int tier_bp =
+        list ? effective_tier(*list, disabled_owner, bp, cols, rows, fit_subject) : bp;
     if (tier_bp != bp) {
         spdlog::debug("[DefaultLayoutResolver] table {} has no {} placements on {}x{}; using {}",
                       variant_used, tier, cols, rows,
@@ -680,7 +690,9 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
 
     out.placed = r.take_placed();
     out.disabled = r.disabled();
-    out.signature = make_signature(tier, cols, rows, variant_chain, preset, r.consulted(),
+    std::map<std::string, int> consulted = r.consulted();
+    consulted.insert(fit_consulted.begin(), fit_consulted.end());
+    out.signature = make_signature(tier, cols, rows, variant_chain, preset, consulted,
                                    ju::safe_int(doc, "version", 0));
     out.ok = !out.placed.empty();
     spdlog::debug("[DefaultLayoutResolver] tier={} grid={}x{} table={} placed={} disabled={} "

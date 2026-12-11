@@ -1,5 +1,5 @@
 sha256	patch	kind	dir	file	marker	label	note
-d8a6970db5403e463600258890db938b26568f12e546828f8918db6ff8541497	lvgl_sdl_window.patch	+	LVGL_DIR	src/drivers/sdl/lv_sdl_window.c	#include <android/log.h>	LVGL SDL window patch	
+98c0c4bd0fb9fc31c95469141a1df1b0d5066e5cb6aa1408f57c25a935a4c9d6	lvgl_sdl_window.patch	+	LVGL_DIR	src/drivers/sdl/lv_sdl_window.c	#include <android/log.h>	LVGL SDL window patch	
 75346389ec7ce488655fb42c22c588af5d33e1c9a800ce4b4e6e66fb8a8b6267	lvgl_sdl_sw.patch	+	LVGL_DIR	src/drivers/sdl/lv_sdl_sw.c	/*Rows of the framebuffer flushed since the last upload; the texture holds the rest.	LVGL SDL SW partial upload + blendmode fix patch	
 1caf2134ae5298769a4e3ddec2410032ad2885d7c7b53d76f771309c9bd9336a	lvgl_sdl_keyboard_select.patch	+	LVGL_DIR	src/drivers/sdl/lv_sdl_keyboard.c	static bool is_sdl_keyboard(const lv_indev_t * indev);	LVGL SDL keyboard SELECT key patch	
 2a07a4a8a4c010c59c616810e40a08a47c87638337ba3b9590284aec39d876e6	lvgl_theme_breakpoints.patch	+	LVGL_DIR	src/themes/default/lv_theme_default.c	#define PAD_DEF     LV_DPX_CALC(theme->disp_dpi, theme->disp_size == DISP_LARGE ? 20 : theme->disp_size == DISP_MEDIUM ? 16 : 12)	LVGL theme breakpoints patch	

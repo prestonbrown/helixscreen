@@ -174,6 +174,18 @@ TEST_CASE("resolver: an authored tier that runs off the grid takes the nearest t
         require_cell(r, "clock", 12, 0, 4, 2);
         require_cell(r, "printer_image", 0, 0, 4, 4);
     }
+    SECTION("a capability key is judged as the resolver will read it") {
+        const json c = parse(R"json({"anchors": [
+          {"id": "clock", "placements": {
+            "xlarge": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2},
+            "xlarge+ams_is_tool_changer": {"col": 12, "row": 0, "colspan": 4, "rowspan": 2},
+            "medium": {"col": 6, "row": 0, "colspan": 4, "rowspan": 2}}}]})json");
+        const auto changer = resolve(c, "xlarge", {{{"ams_is_tool_changer", 1}}}, 14, 12);
+        require_cell(changer, "clock", 6, 0, 4, 2);
+        CHECK(changer.signature.find("ams_is_tool_changer=1") != std::string::npos);
+        require_cell(resolve(c, "xlarge", {{{"ams_is_tool_changer", 0}}}, 14, 12), "clock", 8, 0, 4,
+                     2);
+    }
 }
 
 TEST_CASE("resolver: a null grid placement leaves a slot off that grid",
