@@ -126,3 +126,25 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_observer_delete(eta_obs);
     subjects.deinit_all();
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "Print status: the finish text follows the time left",
+                 "[print_status][progress_text][finish_text]") {
+    SubjectManager subjects;
+    PrintLifecycleState lifecycle;
+    helix::ui::PrintProgressText progress(get_printer_state(), lifecycle);
+    progress.init_subjects(subjects);
+
+    lv_subject_t* finish = lv_xml_get_subject(nullptr, "print_finish_text");
+    REQUIRE(finish != nullptr);
+    CHECK(std::string(lv_subject_get_string(finish)).empty());
+
+    progress.show_time_left(2 * 3600);
+    const std::string shown = lv_subject_get_string(finish);
+    CHECK(shown.rfind("Done ", 0) == 0);
+    CHECK(shown.size() > std::string("Done ").size());
+
+    progress.show_remaining(0);
+    CHECK(std::string(lv_subject_get_string(finish)).empty());
+
+    subjects.deinit_all();
+}
