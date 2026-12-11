@@ -16,6 +16,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/print_status_panel_fixture.h"
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "../test_helpers/subject_initializer_test_access.h"
 #include "active_print_render.h"
@@ -1114,4 +1115,23 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a theme change rebuilds each view's backdro
 
     theme_manager_toggle_dark_mode();
     helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
+                 "a memory-pressure clear of the print status viewer takes the tile's render down",
+                 "[print_render][print_status][memory_pressure]") {
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
+    REQUIRE(viewer != nullptr);
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Layer2D);
+    helix::test_access::gcode_viewer_install_loaded_file(viewer, make_tower());
+    REQUIRE(pump_viewer(viewer));
+    auto& render = ActivePrintRender::instance();
+    render.refresh();
+    REQUIRE(render_ready() == 1);
+
+    helix::ui::gcode_viewer_clear_all_active();
+    CHECK(render_ready() == 0);
 }
