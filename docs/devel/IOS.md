@@ -1,0 +1,126 @@
+# iOS App
+
+The iPhone and iPad app is a remote screen: it runs the full HelixScreen UI and talks to a
+printer's Moonraker over the LAN, as the Android app does. It builds with CMake outside the
+Makefile and shares the Android app's library list through `cmake/helix_app.cmake`. The app is
+not published yet; it will come through TestFlight and the App Store.
+
+## Build
+
+Needs a Mac with Xcode 16.4 (the iOS 18.5 SDKs), `cmake`, `ninja`, and GNU `make` 4.2 or newer
+for the patch step (Apple's `/usr/bin/make` is 3.81; `brew install make ninja`).
+
+```bash
+git submodule update --init --recursive
+make apply-patches                    # LVGL, libhv and SDL patches; idempotent
+cmake -S ios -B build/ios-sim -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
+      -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
+      -DCMAKE_BUILD_TYPE=Debug
+ninja -C build/ios-sim                # produces build/ios-sim/HelixScreen.app
+```
+
+The simulator build needs no signing. CI runs exactly this on every push (`build-ios` in
+`.github/workflows/build.yml`) and runs no tests on the runner.
+
+`ios/CMakeLists.txt` takes the bundle id from `HELIX_IOS_BUNDLE_ID` (`org.helixscreen.app`) and the
+oldest supported iOS from `CMAKE_OSX_DEPLOYMENT_TARGET` (16.0).
+
+### Running in the simulator
+
+```bash
+xcrun simctl boot "iPhone 16"                      # any installed device name or UDID
+xcrun simctl install booted build/ios-sim/HelixScreen.app
+xcrun simctl launch --console-pty booted org.helixscreen.app --test -vv
+```
+
+`--test` runs against the mock printer. Without it the app starts the setup wizard, where you
+enter a real printer's address. Launch arguments after the bundle id reach the app; a variable
+prefixed `SIMCTL_CHILD_` reaches its environment. The simulator never shows the Local Network
+prompt, so discovery and connection to a real Moonraker are verified on a device.
+
+## Bundle layout
+
+The signed bundle is read-only, so what the app reads ships in it and only user data is written
+elsewhere (`include/system/ios_storage.h#ios_storage_layout`):
+
+| Where | What |
+|-------|------|
+| `HelixScreen.app/ui_xml/` | The XML UI, read in place. Translation files no locale loads are left out |
+| `HelixScreen.app/assets/` | Images, sounds and data, read in place. `assets/fonts/*.c` and the paths `RELEASE_ASSETS_EXCLUDE` in `mk/cross.mk` names are left out |
+| `Application Support/HelixScreen/config/` | The live config: `settings.json` and the user layer. Seeded on first launch and kept across app updates |
+| App container (`$HOME`) | Cache and state, through their ordinary `$HOME` fallbacks |
+
+`ios_configure_storage` (`src/platform/ios_storage.cpp`) points `HELIX_DATA_DIR` at the bundle and
+`HELIX_CONFIG_DIR` at the config directory before the data root resolves. A variable already set
+is kept, which is how a simulator launch overrides either one. The copy into the bundle is a
+post-build step on the `main` target.
+
+`ios/Info.plist.in` declares landscape on iPhone and iPad, `NSLocalNetworkUsageDescription`, and
+`NSBonjourServices` for `_moonraker._tcp`. Without the last two, discovery and connections to LAN
+hosts fail silently.
+
+## Platform model
+
+The build defines `HELIX_PLATFORM_IOS`, and its platform key is `"ios"`
+(`src/platform/platform_table.cpp`). Android and iOS are both sandboxed store apps: the OS owns
+the network, power and storage, there is no shell, and the app cannot spawn processes. Code that
+means that asks one question, `helix::is_sandboxed_app_platform()` (`include/platform_info.h`) at
+runtime or `HELIX_SANDBOXED_APP_BUILD` (`include/platform_build.h`) at compile time, never
+`__ANDROID__` or `__APPLE__` alone. `__APPLE__` also covers iOS, so macOS-only code tests
+`HELIX_MACOS_BUILD`.
+
+An app update is not an installer run: `installs_from_release_asset` is false for `"ios"`, so the
+update check points at the App Store or TestFlight listing and never downloads a release asset.
+
+HTTPS (update check, telemetry, https camera snapshots) goes through `NSURLSession` in
+`ios/ios_https.mm`, because libhv is built without SSL here. Safe-area insets come from
+`ios/ios_safe_area.m`.
+
+## Build number
+
+`CFBundleVersion` is the Android versionCode packing of `VERSION.txt`, from
+`scripts/android-version-code.sh`; `ios/CMakeLists.txt` calls it and nothing else computes it.
+The number only goes up, and a prerelease sorts below the release it leads to.
+`CFBundleShortVersionString` is `major.minor.patch`.
+
+## Signing and release
+
+A device build needs an Apple Developer Program membership. The release workflow's iOS jobs
+(`ios-config`, `build-ios`, `publish-ios` in `.github/workflows/release.yml`) stay inert until all
+six repository secrets exist, as `publish-android` does without `PLAY_SERVICE_ACCOUNT_JSON`:
+
+| Secret | Holds |
+|--------|-------|
+| `IOS_CERTIFICATE_P12_BASE64` | The Apple Distribution certificate and its private key, `base64` of the `.p12` |
+| `IOS_CERTIFICATE_PASSWORD` | The `.p12` password |
+| `IOS_PROVISIONING_PROFILE_BASE64` | An App Store provisioning profile for `org.helixscreen.app`, `base64` of the file |
+| `APP_STORE_CONNECT_KEY_ID` | The App Store Connect API key id |
+| `APP_STORE_CONNECT_ISSUER_ID` | The issuer id shown beside the keys |
+| `APP_STORE_CONNECT_API_KEY` | The text of the `.p8` key file |
+
+The team id and the profile name are read out of the profile, so neither is a secret.
+
+Once configured:
+
+- **Build.** `build-ios` runs on every release and on a `workflow_dispatch` dry run. It
+  configures with `-G Xcode -DCMAKE_OSX_SYSROOT=iphoneos`, because `xcodebuild archive` and
+  `-exportArchive` do the signing and a Ninja build cannot produce an archive. It uploads the
+  signed IPA as the `release-ios` artifact, so a dry run proves the IPA before any tag.
+- **Publish.** `publish-ios` uploads that IPA to TestFlight with `xcrun altool`. It runs only
+  after the GitHub release is published, and only on the stable channel, for the reason
+  `publish-android` does: App Store Connect never accepts a build number twice, and the number is
+  a one-way ratchet.
+
+The Xcode-generator archive path has not run on a real runner yet; the first dry run with the
+secrets in place is its verification.
+
+## Not supported
+
+- **Plugins.** App Store rule 2.5.2 forbids downloading executable code, so nothing installs at
+  runtime.
+- **Host terminal and anything that runs a program.** iOS has no `fork`, `exec`, `system` or
+  `popen`; the child-process paths are compiled out.
+- **Timelapse playback.** `HELIX_HAS_TIMELAPSE_VIEWER` is 0 in this build: the player decodes with
+  the platform codec, and iOS has no frame source for it yet.
+- **Power controls for the device itself.** An app cannot shut down or restart the phone, so power
+  controls act on the printer only.

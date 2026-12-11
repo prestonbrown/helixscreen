@@ -16,6 +16,7 @@ If you are a developer building from source, see [DEVELOPMENT.md](../devel/DEVEL
 - [Installer options](#installer-options)
 - [Remote Screen Setup (Run on a Separate Device)](#remote-screen-setup-run-on-a-separate-device)
 - [Android App (Experimental)](#android-app-experimental)
+- [iPhone and iPad App](#iphone-and-ipad-app)
 - [Generic Linux Install (Raspberry Pi, BTT, x86)](#generic-linux-install-raspberry-pi-btt-x86)
 - [First Boot & Setup Wizard](#first-boot--setup-wizard)
 - [Display Configuration](#display-configuration)
@@ -245,6 +246,14 @@ adb shell am start -n org.helixscreen.app/.KioskSwitchActivity --ez enable false
 A tablet left on its charger all the time ages its battery faster. A smart plug on a timer, or a charge limiter if the tablet has one, helps.
 
 **Google Play.** HelixScreen is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), which installs and updates it like any other app. An install from Play is signed differently from the APKs on the release page, so moving from a downloaded APK to the Play version means uninstalling first and setting the app up again.
+
+---
+
+## iPhone and iPad App
+
+HelixScreen is being built for iPhone and iPad as a remote screen, like the Android app: it talks to your printer's Moonraker over your network and installs nothing on the printer.
+
+**It is not published yet.** There is nothing to download today. When it is ready it will come through TestFlight and then the App Store, and this section will say how to get it.
 
 ---
 
