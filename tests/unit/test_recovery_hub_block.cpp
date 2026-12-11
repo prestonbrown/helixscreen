@@ -12,6 +12,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "ams_backend_mock.h"
+#include "ams_error_bridge.h"
 #include "ams_lane_move.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -290,6 +291,39 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(presenter.is_visible());
 
     scope.backend->finish_move();
+    presenter.dismiss();
+    process_lvgl(20);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the tapped load starting keeps its fault answered",
+                 "[hub_blocked][modal][ams-bridge]") {
+    // The load the tap sent leaving Idle is that answer at work, not a new
+    // operation: the same fault re-sent meanwhile must not put live buttons
+    // back over it, and Resume still follows the load.
+    HubScope scope;
+    scope.backend->hub = false;
+    helix::ui::RecoveryModalPresenter presenter(api());
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+    presenter.present(hub_blocked_event());
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    lv_obj_send_event(named("btn_primary"), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.watching_load());
+
+    helix::AmsState::instance().set_action(helix::AmsAction::LOADING);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    presenter.present(hub_blocked_event());
+    process_lvgl(20);
+    CHECK_FALSE(presenter.is_visible());
+    CHECK(presenter.watching_load());
+
+    helix::AmsState::instance().set_action(helix::AmsAction::IDLE);
+    helix::ui::UpdateQueue::instance().drain();
     presenter.dismiss();
     process_lvgl(20);
 }

@@ -170,8 +170,10 @@ void AmsErrorBridge::on_action_changed(int action) {
     // A new operation starting closes whatever fault episode came before it. A
     // fault raised from the console (Happy Hare's load failure) never takes the
     // action through ERROR, so without this boundary the same text failing on
-    // the next load would stay suppressed as "already answered".
-    if (was_idle && !now_error && action != static_cast<int>(AmsAction::IDLE)) {
+    // the next load would stay suppressed as "already answered". The load a
+    // recovery tap started is that answer at work, not a new operation.
+    if (was_idle && !now_error && action != static_cast<int>(AmsAction::IDLE) &&
+        !presenter_.watching_load()) {
         presenter_.forget_handled_fault();
     }
     if (now_error && !was_error) {
