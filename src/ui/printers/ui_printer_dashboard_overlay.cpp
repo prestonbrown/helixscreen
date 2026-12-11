@@ -106,6 +106,7 @@ struct PrinterDashboardOverlay::Entry {
     bool answered = false;
     /// lv_tick time before which a camera that gave up is not started again.
     uint32_t camera_retry_at = 0;
+    bool camera_waiting = false;
 #if HELIX_HAS_CAMERA
     std::unique_ptr<CameraView> camera;
 #endif
@@ -232,7 +233,8 @@ void PrinterDashboardOverlay::stop_watching() {
     for (size_t i = 0; i < entries_.size(); ++i) {
         stop_camera(i);
         if (entries_[i]->answered) {
-            remember_last_seen(*entries_[i], false);
+            Config::get_instance()->set<double>(last_seen_path(entries_[i]->id),
+                                                entries_[i]->last_seen);
             seen = true;
         }
     }
@@ -241,15 +243,6 @@ void PrinterDashboardOverlay::stop_watching() {
     }
     entries_.clear();
     order_.clear();
-}
-
-void PrinterDashboardOverlay::remember_last_seen(Entry& entry, bool save) {
-    auto* cfg = Config::get_instance();
-    cfg->set<double>(last_seen_path(entry.id), entry.last_seen);
-    entry.answered = false;
-    if (save) {
-        cfg->save();
-    }
 }
 
 // =============================================================================
@@ -341,15 +334,11 @@ void PrinterDashboardOverlay::refresh() {
     states.reserve(entries_.size());
     const double now_s = static_cast<double>(std::time(nullptr));
     for (auto& entry : entries_) {
-        const TileState before = entry->state;
         entry->state = dashboard::classify(entry->peek->status());
         states.push_back(entry->state);
         if (entry->peek->status().reach == dashboard::Reach::Online) {
             entry->answered = true;
             entry->last_seen = now_s;
-        } else if (entry->state == TileState::Offline && before != TileState::Offline &&
-                   entry->answered) {
-            remember_last_seen(*entry, true);
         }
     }
     std::vector<size_t> order = dashboard::tile_order(states);
@@ -459,10 +448,14 @@ void PrinterDashboardOverlay::update_cameras() {
             stop_camera(i);
             refresh();
             entry.camera_retry_at = now + kCameraRetryMs;
+            entry.camera_waiting = true;
             continue;
         }
-        if (static_cast<int32_t>(now - entry.camera_retry_at) < 0) {
-            continue;
+        if (entry.camera_waiting) {
+            if (static_cast<int32_t>(now - entry.camera_retry_at) < 0) {
+                continue;
+            }
+            entry.camera_waiting = false;
         }
         if (!entry.camera) {
             entry.camera = std::make_unique<CameraView>();
@@ -524,6 +517,10 @@ void PrinterDashboardOverlay::handle_tile_clicked(int slot) {
 
 void PrinterDashboardOverlay::handle_view_toggled() {
     const int view = tiles_view() ? kViewRows : kViewTiles;
+    // Before the view flips: each camera lets go of the tile image it paints.
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        stop_camera(i);
+    }
     lv_subject_set_int(s_view.get(), view);
     auto* cfg = Config::get_instance();
     cfg->set<int>(kViewConfigPath, view);

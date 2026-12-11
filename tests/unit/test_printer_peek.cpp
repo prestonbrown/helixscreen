@@ -109,9 +109,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek shows a dropped connection as off
         CHECK(rig.peek->poll(5000));
         CHECK(rig.peek->status().reach == Reach::Offline);
     }
-    SECTION("the client calls its disconnect handler") {
+    SECTION("the socket closes") {
         PeekRig rig;
         rig.come_online(ready());
+        rig.client->connection_state = ConnectionState::RECONNECTING;
         REQUIRE(rig.client->fire_disconnected());
         rig.drain();
         CHECK(rig.peek->status().reach == Reach::Offline);
@@ -121,6 +122,34 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek shows a dropped connection as off
         peek.start(0);
         CHECK(peek.status().reach == Reach::Offline);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek reads a Klipper restart as not ready, not offline",
+                 "[printer-peek]") {
+    PeekRig rig;
+    rig.come_online(ready());
+    // Moonraker still answers: only Klipper went away.
+    rig.client->connection_state = ConnectionState::CONNECTED;
+    REQUIRE(rig.client->fire_disconnected());
+    rig.drain();
+    CHECK(rig.peek->status().reach == Reach::Online);
+    CHECK(rig.peek->status().klippy_state != "ready");
+    rig.peek->poll(PrinterPeek::kResubscribeMs);
+    CHECK(rig.client->rpc_count(kSubscribe) == 2);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "PrinterPeek forgets a ready Klipper when a reconnect's subscribe fails",
+                 "[printer-peek]") {
+    PeekRig rig;
+    rig.come_online(ready());
+    REQUIRE(rig.client->fire_connected());
+    rig.drain();
+    REQUIRE(rig.client->fail_last(kSubscribe, MoonrakerError{}));
+    rig.drain();
+    CHECK(rig.peek->status().klippy_state != "ready");
+    rig.peek->poll(PrinterPeek::kResubscribeMs);
+    CHECK(rig.client->rpc_count(kSubscribe) == 3);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "PrinterPeek asks again until Klipper is ready",

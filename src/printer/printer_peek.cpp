@@ -122,6 +122,16 @@ void PrinterPeek::on_connected() {
 }
 
 void PrinterPeek::on_disconnected() {
+    // Klipper dropping while Moonraker still answers is a restart, not an offline printer:
+    // the tile reads not ready, and poll() asks again until it is.
+    if (client_ && client_->get_connection_state() == ConnectionState::CONNECTED) {
+        spdlog::debug("[PrinterPeek] '{}' Klipper disconnected", target_.printer_id);
+        status_.reach = Reach::Online;
+        status_.klippy_state = "startup";
+        subscribed_ms_ = now_ms_;
+        notify_changed();
+        return;
+    }
     spdlog::debug("[PrinterPeek] '{}' disconnected", target_.printer_id);
     set_reach(Reach::Offline);
 }
@@ -146,9 +156,7 @@ void PrinterPeek::subscribe() {
             // poll() asks again until Klipper is ready.
             tok.defer("PrinterPeek::subscribe_failed", [this]() {
                 set_reach(Reach::Online);
-                if (status_.klippy_state.empty()) {
-                    status_.klippy_state = "startup";
-                }
+                status_.klippy_state = "startup";
                 notify_changed();
             });
         },
