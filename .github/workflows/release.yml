@@ -1098,10 +1098,10 @@ jobs:
         set -euo pipefail
         mkdir -p "$HOME/.appstoreconnect/private_keys"
         printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
         xcrun altool --upload-app --type ios \
           --file release-ios/*.ipa \
           --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
-        rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
   # ============================================================================
   # Build the ESP32 (BTT K-Touch) firmware zip, beta

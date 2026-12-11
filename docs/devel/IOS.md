@@ -120,7 +120,7 @@ secrets in place is its verification.
   runtime.
 - **Host terminal and anything that runs a program.** iOS has no `fork`, `exec`, `system` or
   `popen`; the child-process paths are compiled out.
-- **Timelapse playback.** `HELIX_HAS_TIMELAPSE_VIEWER` is 0 in this build: the player decodes with
-  the platform codec, and iOS has no frame source for it yet.
+- **Timelapse playback.** `HELIX_HAS_TIMELAPSE_VIEWER` is 0 in this build: the viewer is
+  compiled out because an iOS app can spawn no ffmpeg process and has no platform frame source.
 - **Power controls for the device itself.** An app cannot shut down or restart the phone, so power
   controls act on the printer only.
