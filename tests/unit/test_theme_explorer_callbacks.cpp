@@ -223,3 +223,46 @@ TEST_CASE_METHOD(ThemeExplorerFixture,
 
     lv_subject_set_int(available, saved);
 }
+
+TEST_CASE_METHOD(ThemeExplorerFixture,
+                 "ThemeExplorer: closing undoes an unsaved preview of the open theme's look",
+                 "[theme][ui][theme_restore]") {
+    const helix::ThemeData original = theme_manager_get_active_theme();
+    helix::ThemeData edited = original;
+
+    // The editor previews unsaved changes under the theme's own name and palette.
+    SECTION("button style") {
+        edited.properties.button_style =
+            original.properties.button_style == helix::ButtonStyle::Outline
+                ? helix::ButtonStyle::Solid
+                : helix::ButtonStyle::Outline;
+    }
+    SECTION("progress style") {
+        edited.properties.progress_style =
+            original.properties.progress_style == helix::ProgressStyle::Flat
+                ? helix::ProgressStyle::Glow
+                : helix::ProgressStyle::Flat;
+    }
+    SECTION("card style") {
+        edited.properties.card_style = original.properties.card_style == helix::CardStyle::Separate
+                                           ? helix::CardStyle::Fused
+                                           : helix::CardStyle::Separate;
+    }
+    SECTION("widget spacing") {
+        edited.properties.widget_spacing = original.properties.widget_spacing == 2 ? 1 : 2;
+    }
+    SECTION("button corner radius") {
+        edited.properties.button_radius_size = original.properties.border_radius_size + 7;
+    }
+    theme_manager_preview(edited);
+    REQUIRE(theme_manager_get_active_theme().name == original.name);
+
+    close_explorer();
+
+    const helix::ThemeProperties& shown = theme_manager_get_active_theme().properties;
+    CHECK(shown.button_style == original.properties.button_style);
+    CHECK(shown.progress_style == original.properties.progress_style);
+    CHECK(shown.card_style == original.properties.card_style);
+    CHECK(shown.widget_spacing == original.properties.widget_spacing);
+    CHECK(shown.button_radius_size == original.properties.button_radius_size);
+}
