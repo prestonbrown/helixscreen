@@ -41,10 +41,10 @@ void WizardCalibrationStep::init_subjects() {
         lv_subject_set_string(&time_text_, time.c_str());
         return;
     }
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(steps_text_, steps_text_buf_, names.c_str(),
-                                        "wizard_calibration_steps");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(time_text_, time_text_buf_, time.c_str(),
-                                        "wizard_calibration_time");
+    UI_MANAGED_SUBJECT_STRING(steps_text_, steps_text_buf_, names.c_str(),
+                              "wizard_calibration_steps", subjects_);
+    UI_MANAGED_SUBJECT_STRING(time_text_, time_text_buf_, time.c_str(), "wizard_calibration_time",
+                              subjects_);
 }
 
 void WizardCalibrationStep::register_callbacks() {

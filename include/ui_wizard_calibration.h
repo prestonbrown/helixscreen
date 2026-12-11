@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/subject.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 namespace helix::wizard {
@@ -30,6 +31,9 @@ class WizardCalibrationStep : public Step {
     void cleanup() override;
 
   private:
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject steps_text_{};
     char steps_text_buf_[256]{};
     helix::Subject time_text_{};

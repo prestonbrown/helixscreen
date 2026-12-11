@@ -10,6 +10,7 @@
 #include "lvgl/lvgl.h"
 #include "mdns_discovery.h"
 #include "printer_discovery_list.h"
+#include "subject_managed_panel.h"
 #include "utils/network_validation.h"
 #include "wizard_step.h"
 
@@ -173,6 +174,9 @@ class WizardConnectionStep : public helix::wizard::Step {
     lv_obj_t* screen_root_ = nullptr;
 
     // Subjects
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject connection_ip_{};
     helix::Subject connection_port_{};
     /// StatusKind: which icon the status line shows (wizard_connection.xml)

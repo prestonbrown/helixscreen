@@ -5,6 +5,7 @@
 
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -122,6 +123,9 @@ class WizardSummaryStep : public helix::wizard::Step {
     lv_obj_t* screen_root_ = nullptr;
 
     // Subjects (14 total)
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject printer_name_{};
     helix::Subject printer_type_{};
     helix::Subject wifi_ssid_{};

@@ -67,8 +67,8 @@ void WizardTelemetryStep::init_info_text_subject() {
         "printers crash most, which features nobody uses, and where to spend our "
         "limited time. **You can view the exact data in Settings > System > View "
         "Telemetry Data anytime.**";
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(telemetry_info_text_, telemetry_info_text_buffer_,
-                                        telemetry_info_md, "telemetry_info_text");
+    UI_MANAGED_SUBJECT_STRING(telemetry_info_text_, telemetry_info_text_buffer_, telemetry_info_md,
+                              "telemetry_info_text", subjects_);
 }
 
 // ============================================================================

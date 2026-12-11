@@ -6,6 +6,7 @@
 #include "ui_widget_ref.h"
 
 #include "core/subject.h"
+#include "subject_managed_panel.h"
 #include "touch_calibration_controller.h"
 #include "touch_calibration_layout.h"
 #include "touch_calibration_panel.h"
@@ -151,6 +152,9 @@ class WizardTouchCalibrationStep : public helix::wizard::Step,
     helix::ui::TouchCalibrationController controller_;
 
     // Subjects for UI state (instruction text uses wizard_subtitle instead)
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject current_step_{}; // 0, 1, 2, 3 (3 = verify)
     helix::Subject calibration_valid_{};
     /// The panel's TouchCalibrationPanel::State as an int; the capture surface,

@@ -7,6 +7,7 @@
 
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -164,6 +165,9 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     lv_obj_t* tile_cache_container_ = nullptr;
 
     // Subjects
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject printer_name_{};
     helix::Subject printer_type_selected_{};
     helix::Subject printer_detection_status_{};

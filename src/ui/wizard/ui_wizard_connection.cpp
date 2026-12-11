@@ -157,14 +157,7 @@ void WizardConnectionStep::init_subjects() {
     // Every visit re-seeds the subjects below, so a revisit drops the previous visit's
     // observers first: init on a live subject would orphan them.
     if (subjects_initialized_) {
-        for (helix::Subject* subject :
-             {std::addressof(connection_ip_), std::addressof(connection_port_),
-              std::addressof(connection_status_kind_), std::addressof(connection_status_text_),
-              std::addressof(connection_testing_), std::addressof(connection_discovering_),
-              std::addressof(connection_api_key_), std::addressof(connection_login_required_),
-              std::addressof(mdns_status_), std::addressof(discovery_active_)}) {
-            subject->reset();
-        }
+        subjects_.deinit_all();
     }
 
     // The macro snprintf()s initial_value INTO buffer; passing the buffer as
@@ -173,24 +166,24 @@ void WizardConnectionStep::init_subjects() {
     const std::string ip_seed = connection_ip_buffer_;
     const std::string port_seed = connection_port_buffer_;
     const std::string key_seed = connection_api_key_buffer_;
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_ip_, connection_ip_buffer_, ip_seed.c_str(),
-                                        "connection_ip");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_port_, connection_port_buffer_,
-                                        port_seed.c_str(), "connection_port");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_status_kind_, static_cast<int>(StatusKind::None),
-                                     "connection_status_kind");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_status_text_, connection_status_text_buffer_, "",
-                                        "connection_status_text");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_testing_, 0, "connection_testing");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_discovering_, 0, "connection_discovering");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(connection_api_key_, connection_api_key_buffer_,
-                                        key_seed.c_str(), "connection_api_key");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(connection_login_required_, key_seed.empty() ? 0 : 1,
-                                     "connection_login_required");
+    UI_MANAGED_SUBJECT_STRING(connection_ip_, connection_ip_buffer_, ip_seed.c_str(),
+                              "connection_ip", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_port_, connection_port_buffer_, port_seed.c_str(),
+                              "connection_port", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_status_kind_, static_cast<int>(StatusKind::None),
+                           "connection_status_kind", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_status_text_, connection_status_text_buffer_, "",
+                              "connection_status_text", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_testing_, 0, "connection_testing", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_discovering_, 0, "connection_discovering", subjects_);
+    UI_MANAGED_SUBJECT_STRING(connection_api_key_, connection_api_key_buffer_, key_seed.c_str(),
+                              "connection_api_key", subjects_);
+    UI_MANAGED_SUBJECT_INT(connection_login_required_, key_seed.empty() ? 0 : 1,
+                           "connection_login_required", subjects_);
 
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(mdns_status_, mdns_status_buffer_, lv_tr("Scanning..."),
-                                        "mdns_status");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(discovery_active_, 0, "connection_discovery_active");
+    UI_MANAGED_SUBJECT_STRING(mdns_status_, mdns_status_buffer_, lv_tr("Scanning..."),
+                              "mdns_status", subjects_);
+    UI_MANAGED_SUBJECT_INT(discovery_active_, 0, "connection_discovery_active", subjects_);
 
     lv_subject_set_int(&connection_test_passed, 0);
 

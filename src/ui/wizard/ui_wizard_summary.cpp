@@ -110,13 +110,7 @@ void WizardSummaryStep::init_subjects() {
     // Every screen load re-seeds these from the config, and create() seeds them again:
     // drop the previous seed's observers first so the re-init never lands on a live subject.
     if (subjects_initialized_) {
-        for (lv_subject_t* subject :
-             {&printer_name_, &printer_type_, &wifi_ssid_, &moonraker_connection_, &bed_, &hotend_,
-              &part_fan_, &part_fan_visible_, &hotend_fan_, &hotend_fan_visible_, &led_strip_,
-              &led_strip_visible_, &filament_sensor_, &filament_sensor_visible_, &ams_type_,
-              &ams_visible_, &input_shaper_, &input_shaper_visible_, &telemetry_visible_}) {
-            helix::subject_reset(subject);
-        }
+        subjects_.deinit_all();
         subjects_initialized_ = false;
     }
 
@@ -185,34 +179,34 @@ void WizardSummaryStep::init_subjects() {
     // NOTE: Pass std::string.c_str() as initial_value, NOT the buffer itself.
     // The macro copies initial_value to buffer - passing the same pointer for both
     // is undefined behavior (overlapping source/dest in snprintf).
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(printer_name_, printer_name_buffer_, printer_name.c_str(),
-                                        "summary_printer_name");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(printer_type_, printer_type_buffer_, printer_type.c_str(),
-                                        "summary_printer_type");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(wifi_ssid_, wifi_ssid_buffer_, wifi_ssid.c_str(),
-                                        "summary_wifi_ssid");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(moonraker_connection_, moonraker_connection_buffer_,
-                                        moonraker_connection.c_str(),
-                                        "summary_moonraker_connection");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(bed_, bed_buffer_, bed_summary.c_str(), "summary_bed");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(hotend_, hotend_buffer_, hotend_summary.c_str(),
-                                        "summary_hotend");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(part_fan_, part_fan_buffer_, part_fan.c_str(),
-                                        "summary_part_fan");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(part_fan_visible_, part_fan_visible,
-                                     "summary_part_fan_visible");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(hotend_fan_, hotend_fan_buffer_, hotend_fan.c_str(),
-                                        "summary_hotend_fan");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(hotend_fan_visible_, hotend_fan_visible,
-                                     "summary_hotend_fan_visible");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(led_strip_, led_strip_buffer_, led_strip.c_str(),
-                                        "summary_led_strip");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(led_strip_visible_, led_strip_visible,
-                                     "summary_led_strip_visible");
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(filament_sensor_, filament_sensor_buffer_,
-                                        filament_sensor.c_str(), "summary_filament_sensor");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(filament_sensor_visible_, filament_sensor_visible,
-                                     "summary_filament_sensor_visible");
+    UI_MANAGED_SUBJECT_STRING(printer_name_, printer_name_buffer_, printer_name.c_str(),
+                              "summary_printer_name", subjects_);
+    UI_MANAGED_SUBJECT_STRING(printer_type_, printer_type_buffer_, printer_type.c_str(),
+                              "summary_printer_type", subjects_);
+    UI_MANAGED_SUBJECT_STRING(wifi_ssid_, wifi_ssid_buffer_, wifi_ssid.c_str(), "summary_wifi_ssid",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(moonraker_connection_, moonraker_connection_buffer_,
+                              moonraker_connection.c_str(), "summary_moonraker_connection",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(bed_, bed_buffer_, bed_summary.c_str(), "summary_bed", subjects_);
+    UI_MANAGED_SUBJECT_STRING(hotend_, hotend_buffer_, hotend_summary.c_str(), "summary_hotend",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(part_fan_, part_fan_buffer_, part_fan.c_str(), "summary_part_fan",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(part_fan_visible_, part_fan_visible, "summary_part_fan_visible",
+                           subjects_);
+    UI_MANAGED_SUBJECT_STRING(hotend_fan_, hotend_fan_buffer_, hotend_fan.c_str(),
+                              "summary_hotend_fan", subjects_);
+    UI_MANAGED_SUBJECT_INT(hotend_fan_visible_, hotend_fan_visible, "summary_hotend_fan_visible",
+                           subjects_);
+    UI_MANAGED_SUBJECT_STRING(led_strip_, led_strip_buffer_, led_strip.c_str(), "summary_led_strip",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(led_strip_visible_, led_strip_visible, "summary_led_strip_visible",
+                           subjects_);
+    UI_MANAGED_SUBJECT_STRING(filament_sensor_, filament_sensor_buffer_, filament_sensor.c_str(),
+                              "summary_filament_sensor", subjects_);
+    UI_MANAGED_SUBJECT_INT(filament_sensor_visible_, filament_sensor_visible,
+                           "summary_filament_sensor_visible", subjects_);
 
     std::string ams_type_str = "None";
     int ams_visible = 0;
@@ -229,9 +223,9 @@ void WizardSummaryStep::init_subjects() {
         ams_visible = 1;
     }
 
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(ams_type_, ams_type_buffer_, ams_type_str.c_str(),
-                                        "summary_ams_type");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(ams_visible_, ams_visible, "summary_ams_visible");
+    UI_MANAGED_SUBJECT_STRING(ams_type_, ams_type_buffer_, ams_type_str.c_str(), "summary_ams_type",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(ams_visible_, ams_visible, "summary_ams_visible", subjects_);
 
     std::string input_shaper_str = "Not available";
     int input_shaper_visible = 0;
@@ -242,15 +236,14 @@ void WizardSummaryStep::init_subjects() {
         input_shaper_str = "Accelerometer detected (not calibrated)";
     }
 
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(input_shaper_, input_shaper_buffer_,
-                                        input_shaper_str.c_str(), "summary_input_shaper");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(input_shaper_visible_, input_shaper_visible,
-                                     "summary_input_shaper_visible");
+    UI_MANAGED_SUBJECT_STRING(input_shaper_, input_shaper_buffer_, input_shaper_str.c_str(),
+                              "summary_input_shaper", subjects_);
+    UI_MANAGED_SUBJECT_INT(input_shaper_visible_, input_shaper_visible,
+                           "summary_input_shaper_visible", subjects_);
 
     // The telemetry opt-in is asked once, on the first printer's wizard
-    UI_SUBJECT_INIT_AND_REGISTER_INT(telemetry_visible_,
-                                     config->get_printer_ids().size() > 1 ? 0 : 1,
-                                     "summary_telemetry_visible");
+    UI_MANAGED_SUBJECT_INT(telemetry_visible_, config->get_printer_ids().size() > 1 ? 0 : 1,
+                           "summary_telemetry_visible", subjects_);
 
     // The info modal's text belongs to the telemetry step; this step's modal binds to it.
     get_wizard_telemetry_step()->init_info_text_subject();
