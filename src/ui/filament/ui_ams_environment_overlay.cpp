@@ -137,6 +137,8 @@ void AmsEnvironmentOverlay::init_subjects() {
                                   "ams_env_overlay_title_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(slots_text_subject_, slots_text_buf_, "",
                                   "ams_env_overlay_slots_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(slots_visible_subject_, 0, "ams_env_overlay_slots_visible",
+                               subjects_);
         UI_MANAGED_SUBJECT_INT(dryer_visible_subject_, 0, "ams_env_overlay_dryer_visible",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(no_dryer_visible_subject_, 0, "ams_env_overlay_no_dryer_visible",
@@ -811,6 +813,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
         lv_subject_set_string(&queued_banner_subject_, queued_banner_buf_);
         slots_text_buf_[0] = '\0';
         lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
+        lv_subject_set_int(&slots_visible_subject_, 0);
         publish_dry_gates();
         return;
     }
@@ -889,6 +892,7 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     const std::string gates = filament_system ? zone_slot_text(zone, slot_noun) : zone.source_note;
     snprintf(slots_text_buf_, sizeof(slots_text_buf_), "%s", gates.c_str());
     lv_subject_set_string(&slots_text_subject_, slots_text_buf_);
+    lv_subject_set_int(&slots_visible_subject_, gates.empty() ? 0 : 1);
 
     const float temp_c = zone.env.temperature_c;
     // An offline dryer's readings are the last it sent: no number is better than a stale one.

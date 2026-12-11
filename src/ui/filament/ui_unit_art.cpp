@@ -955,9 +955,18 @@ void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id) {
         lv_obj_set_hidden(art, true);
         return;
     }
-    // Nothing reports what the device holds, so every bay is drawn as a bare reel.
-    show_shell(art, data, shell, std::vector<UnitArtLane>(static_cast<size_t>(shell->art_lanes)),
-               {});
+    // Nothing reports what the device holds, so each bay shows a stand-in spool: a few
+    // plausible colors at different fill levels, so the box reads as holding filament
+    // rather than drying empty reels. Only the drawing shows them; no chip or text does.
+    constexpr uint32_t kStandInColors[] = {0x2F6FD6, 0x3FA34D, 0xD9822B, 0x9B59B6};
+    constexpr float kStandInFill[] = {0.9f, 0.5f, 0.7f, 0.35f};
+    std::vector<UnitArtLane> lanes(static_cast<size_t>(shell->art_lanes));
+    for (size_t i = 0; i < lanes.size(); ++i) {
+        lanes[i].filled = true;
+        lanes[i].color = kStandInColors[i % std::size(kStandInColors)];
+        lanes[i].fill = kStandInFill[i % std::size(kStandInFill)];
+    }
+    show_shell(art, data, shell, lanes, {});
 }
 
 void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,

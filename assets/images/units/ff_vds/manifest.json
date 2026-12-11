@@ -1,6 +1,6 @@
 {
   "id": "ff_vds",
-  "lanes": 2,
+  "lanes": 4,
   "tiers": {
     "full": {
       "width": 320,
@@ -22,6 +22,22 @@
           "glow": "full_lane1_glow.png",
           "face": "full_lane1_face.png",
           "far_face": "full_lane1_far_face.png"
+        },
+        {
+          "color": "full_lane2.png",
+          "shade": "full_lane2_shade.png",
+          "body": "full_lane2_body.png",
+          "glow": "full_lane2_glow.png",
+          "face": "full_lane2_face.png",
+          "far_face": "full_lane2_far_face.png"
+        },
+        {
+          "color": "full_lane3.png",
+          "shade": "full_lane3_shade.png",
+          "body": "full_lane3_body.png",
+          "glow": "full_lane3_glow.png",
+          "face": "full_lane3_face.png",
+          "far_face": "full_lane3_far_face.png"
         }
       ],
       "vents": "full_vents.png",
@@ -42,6 +58,16 @@
           "color": "thumb_lane1.png",
           "shade": "thumb_lane1_shade.png",
           "body": "thumb_lane1_body.png"
+        },
+        {
+          "color": "thumb_lane2.png",
+          "shade": "thumb_lane2_shade.png",
+          "body": "thumb_lane2_body.png"
+        },
+        {
+          "color": "thumb_lane3.png",
+          "shade": "thumb_lane3_shade.png",
+          "body": "thumb_lane3_body.png"
         }
       ]
     }
@@ -61,12 +87,12 @@
   "geometry": [
     {
       "far": [
-        0.27839,
-        0.41882
+        0.20916,
+        0.40676
       ],
       "near": [
-        0.38743,
-        0.43782
+        0.3182,
+        0.42576
       ],
       "ey": [
         0.07937,
@@ -79,26 +105,26 @@
       "wound": 0.93,
       "core": 0.2381,
       "box": [
-        0.19902,
-        0.24612,
-        0.4668,
-        0.61053
+        0.1298,
+        0.23405,
+        0.39757,
+        0.59847
       ],
       "outlet": [
-        0.2225,
-        0.73178
+        0.15328,
+        0.71972
       ],
       "prep": [],
       "mark": []
     },
     {
       "far": [
-        0.58435,
-        0.47214
+        0.34762,
+        0.43089
       ],
       "near": [
-        0.69339,
-        0.49114
+        0.45665,
+        0.44989
       ],
       "ey": [
         0.07937,
@@ -111,14 +137,78 @@
       "wound": 0.93,
       "core": 0.2381,
       "box": [
-        0.50498,
-        0.29944,
-        0.77276,
-        0.66385
+        0.26825,
+        0.25818,
+        0.53602,
+        0.62259
       ],
       "outlet": [
-        0.52846,
-        0.7851
+        0.29173,
+        0.74384
+      ],
+      "prep": [],
+      "mark": []
+    },
+    {
+      "far": [
+        0.51513,
+        0.46008
+      ],
+      "near": [
+        0.62417,
+        0.47908
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.43576,
+        0.28737,
+        0.70354,
+        0.65178
+      ],
+      "outlet": [
+        0.45924,
+        0.77304
+      ],
+      "prep": [],
+      "mark": []
+    },
+    {
+      "far": [
+        0.65358,
+        0.48421
+      ],
+      "near": [
+        0.76262,
+        0.50321
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.57421,
+        0.3115,
+        0.84199,
+        0.67591
+      ],
+      "outlet": [
+        0.59769,
+        0.79716
       ],
       "prep": [],
       "mark": []
@@ -126,6 +216,8 @@
   ],
   "lane_order": [
     0,
-    1
+    1,
+    2,
+    3
   ]
 }

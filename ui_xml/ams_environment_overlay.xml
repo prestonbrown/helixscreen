@@ -125,7 +125,7 @@
                  name the lanes on a dryer that has them. -->
             <text_small name="zone_slots_label"
                         bind_text="ams_env_overlay_slots_text" style_text_color="#text_muted" style_text_align="center">
-              <bind_flag_if_not_eq subject="env_dry_gate_count" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="env_dry_gate_count ne 0 or ams_env_overlay_slots_visible eq 0" flag="hidden"/>
             </text_small>
 
             <!-- Temperature (current, and the target while a cycle runs) and humidity
@@ -139,11 +139,13 @@
                 <bind_flag_if_eq subject="ams_env_overlay_temp_visible" flag="hidden" ref_value="0"/>
                 <icon src="thermometer" size="md" variant="primary"/>
                 <text_heading bind_text="ams_env_overlay_temp_text"/>
+                <!-- The target, while a cycle runs. A tiny screen leaves it to the Temp field
+                     beside it, so the readout keeps one line and the picture keeps its size. -->
                 <icon src="arrow_right" size="sm" variant="warning" hidden="true">
-                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                  <bind_flag_if cond="ams_env_overlay_drying_active eq 0 or ui_breakpoint le 1" flag="hidden"/>
                 </icon>
                 <text_heading bind_text="ams_env_overlay_target_temp_text" hidden="true">
-                  <bind_flag_if_eq subject="ams_env_overlay_drying_active" flag="hidden" ref_value="0"/>
+                  <bind_flag_if cond="ams_env_overlay_drying_active eq 0 or ui_breakpoint le 1" flag="hidden"/>
                 </text_heading>
               </lv_obj>
               <lv_obj name="humidity_readout"

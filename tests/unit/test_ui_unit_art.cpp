@@ -294,7 +294,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: hides itself with no art", "
 
 TEST_CASE_METHOD(
     LVGLTestFixture,
-    "unit art widget: a standalone dryer shows its provider's drawing, a bay a chamber",
+    "unit art widget: a standalone dryer shows its provider's drawing, stand-in spools in its bays",
     "[ams][unit-art][standalone_dryer]") {
     PrinterDiscovery hw;
     hw.set_printer_objects({"toolhead", "ff_vds"});
@@ -309,11 +309,17 @@ TEST_CASE_METHOD(
     CHECK_FALSE(lv_obj_is_hidden(art));
     lv_area_t spool;
     lv_point_t outlet;
-    const int chambers = static_cast<int>(vds.zones.size());
-    CHECK(unit_art_lane_place(art, chambers - 1, spool, outlet));
-    CHECK_FALSE(unit_art_lane_place(art, chambers, spool, outlet));
-    // A chamber holds no spool anyone reported: its bay is a bare reel.
-    CHECK(lv_obj_is_hidden(unit_art_lane_color_obj(art, 0)));
+    // The VDS takes two spools in each of its chambers.
+    const int bays = 2 * static_cast<int>(vds.zones.size());
+    CHECK(unit_art_lane_place(art, bays - 1, spool, outlet));
+    CHECK_FALSE(unit_art_lane_place(art, bays, spool, outlet));
+    // Nothing reports what the dryer holds, yet each bay shows filament, and neighbours
+    // differ in color so the spools read apart.
+    CHECK_FALSE(lv_obj_is_hidden(unit_art_lane_color_obj(art, 0)));
+    CHECK_FALSE(lv_obj_is_hidden(unit_art_lane_color_obj(art, bays - 1)));
+    CHECK_FALSE(
+        lv_color_eq(lv_obj_get_style_image_recolor(unit_art_lane_color_obj(art, 0), LV_PART_MAIN),
+                    lv_obj_get_style_image_recolor(unit_art_lane_color_obj(art, 1), LV_PART_MAIN)));
 
     unit_art_set_drawing(art, "");
     CHECK(lv_obj_is_hidden(art));

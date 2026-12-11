@@ -1268,6 +1268,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, a
     };
     // A provider's dryer with a drawing beside a plugin dryer that names none.
     std::vector<EnvironmentZone> zones{standalone("vds/a", "ff_vds"), standalone("plugin/a", "")};
+    zones[1].source_note = "Plugin: Demo";
 
     auto& overlay = get_ams_environment_overlay();
     overlay.show_zone(lv_screen_active(), zones, 0, true);
@@ -1276,9 +1277,14 @@ TEST_CASE_METHOD(XMLTestFixture, "A standalone zone shows its dryer's drawing, a
     REQUIRE(art != nullptr);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
     CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
+    // No caption to show: its line takes no room under the picture.
+    lv_obj_t* caption = lv_obj_find_by_name(lv_screen_active(), "zone_slots_label");
+    REQUIRE(caption != nullptr);
+    CHECK(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
 
     overlay.select_zone(1);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 0);
+    CHECK_FALSE(lv_obj_has_flag(caption, LV_OBJ_FLAG_HIDDEN));
 
     overlay.select_zone(0);
     CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Flashforge VDS: a standalone two-chamber dryer. Each spool stands side-on under its own
-half-round smoked lid on one black base. The display is on the left end, out of the camera's
+"""Flashforge VDS: a standalone two-chamber dryer. Each chamber holds two spools side by side
+on one axle under its own half-round smoked lid, on one black base. The display is on the left end, out of the camera's
 view, so the front shows only each chamber's latch."""
 from pathlib import Path
 
@@ -20,6 +20,8 @@ EDGE_R = 14 * MM  # the soft round where each lid's half-circle end meets its ar
 SPOOL_Y, SPOOL_Z = D / 2, BODY_Z
 LID_Y0, LID_Y1 = SPOOL_Y - LID_R, SPOOL_Y + LID_R
 CHAMBERS = [(0.008, W / 2 - GAP), (W / 2 + GAP, W - 0.008)]
+# Two 70 mm spools share each chamber's axle, a quarter of the chamber in from each end.
+SPOOL_XS = [x0 + (x1 - x0) * f for x0, x1 in CHAMBERS for f in (0.27, 0.73)]
 BODY, PLINTH, FLOOR = "#232428", "#151619", "#0d0e10"
 SMOKE, EDGE = "#15171b", "#8d939b"
 LATCH, LATCH_EDGE = "#c4c7cc", "#7d8188"
@@ -52,8 +54,8 @@ def draw_art(sc, colors, tier):
         kit.lid_back(sc, prof, x0, x1, SMOKE, 0.85, 0.8, EDGE_R)
         sc.poly(_top(x0, x1, LID_Y0, LID_Y1), FLOOR)
 
-    for lane, ((x0, x1), col) in enumerate(zip(CHAMBERS, colors)):
-        spool.draw_spool(sc, ((x0 + x1) / 2, SPOOL_Y, SPOOL_Z), SPOOL_R, col, c, lane, detail=detail)
+    for lane, (x, col) in enumerate(zip(SPOOL_XS, colors)):
+        spool.draw_spool(sc, (x, SPOOL_Y, SPOOL_Z), SPOOL_R, col, c, lane, detail=detail)
 
     sc.layer = "front"
     # The base holds each spool's lower half: its top, up to the axles, stands in front of them.
@@ -98,7 +100,7 @@ def _tray_shell():
     )
 
 
-UNIT = UnitDef("ff_vds", 2, draw_art, _tray_shell())
+UNIT = UnitDef("ff_vds", 4, draw_art, _tray_shell())
 
 # A dryer: each chamber's filament leaves on its own and nothing merges.
 UNIT.tray.combiner = "none"
