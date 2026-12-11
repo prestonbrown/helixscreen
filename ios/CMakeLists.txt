@@ -47,6 +47,10 @@ target_compile_definitions(main PRIVATE
     HELIX_HAS_TIMELAPSE_VIEWER=0
 )
 
+# LVGL's SDL driver sizes the window to the device screen for an app build
+# (patches/lvgl_sdl_window.patch).
+target_compile_definitions(lvgl PRIVATE HELIX_PLATFORM_IOS)
+
 find_library(z-lib z)
 target_link_libraries(main
     SDL2main

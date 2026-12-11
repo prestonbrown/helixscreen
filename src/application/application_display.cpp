@@ -29,6 +29,7 @@
 #include "lvgl_log_handler.h"
 #include "memory_monitor.h"
 #include "moonraker_manager.h"
+#include "platform_build.h"
 #include "rotation_probe.h"
 #include "runtime_config.h"
 #include "splash_screen.h"
@@ -72,7 +73,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     int native_w = 0, native_h = 0;
     const int logical_w = lv_display_get_horizontal_resolution(display);
     const int logical_h = lv_display_get_vertical_resolution(display);
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     float ddpi = 0, hdpi = 0, vdpi = 0;
     if (SDL_GetDisplayDPI(0, &ddpi, &hdpi, &vdpi) == 0 && ddpi > 0) {
         native_dpi = static_cast<double>(ddpi);
@@ -83,7 +84,7 @@ helix::ScaleDecision decide_display_scale(lv_display_t* display) {
     if (auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display))) {
         SDL_GetRendererOutputSize(renderer, &native_w, &native_h);
     }
-    spdlog::info("[Application] Android display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
+    spdlog::info("[Application] App display DPI: diagonal={:.0f} h={:.0f} v={:.0f}; "
                  "{}x{} logical, {}x{} native",
                  ddpi, hdpi, vdpi, logical_w, logical_h, native_w, native_h);
 #endif
