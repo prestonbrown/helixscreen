@@ -5,6 +5,90 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.9] - 2026-12-10
+
+The ninth alpha of the 1.2 line, published to the dev channel only. The big changes are screen rotation while the app runs, a home screen where every widget can be placed more than once, a rebuilt Print Status tile that can show a live 3D or 2D render, Android TV support with remote and D-pad navigation, and sharp native-resolution drawing on Android. It also carries LVGL 9.6, Turkish, and a long list of fixes, among them the connection crash on the Pi (#2283) and the screen staying awake after the printer drops off the network (#2215). Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+**Home screen**
+
+- **Every home widget can be added more than once** (#2306) - place two Filament tiles, two temperature widgets or several copies of any other widget, each with its own settings. The Camera widget is the one exception.
+- **Rebuilt Print Status tile** - the tile now scales through a ladder of sizes, shows the file name across the top, a chevron that opens Print Status, a Skip button beside Pause and Stop when the print has objects to skip, and lays out preparing and paused prints correctly. The finish-time clock follows a pause.
+- **Live render in the Print Status tile** - the tile shows the same live 3D (or 2D) view as the Print Status screen in place of the thumbnail, scaled and cropped to the model, with rounded corners and the theme's tint. It stays off when there is no tile to show it.
+- **Tall printer picture with a side column of callouts** (#2305) - a tall printer picture gets its compact callouts in a column beside it, level with their points, and a larger tile never lays them out worse than a smaller one. The picture now spans the full grid.
+- **Printer State widget** - a dot and one word for what the machine is doing.
+- **Files tile** - opens the print file list.
+- **Widget labels default to on**, and the home grid has theme-controlled spacing and separate cards.
+
+**Screen and display**
+
+- **Screen rotation while the app runs** (#1261) - Settings > Display > Screen Orientation picks Auto, Landscape or Portrait on Android. A rotation rebuilds the screens you have open in place and keeps your scroll position, typed text and focus. The Android orientation lock is kept across restarts and holds from the first frame. The web settings page sets the same option.
+- **Switching to a text console with Ctrl+Alt+Fn** (#955) - on boards that draw through DRM and EGL, the screen hands over to the console and takes it back, and a crash puts the console back in text mode.
+- **Turkish** - Turkish is available as a language, with its own dates and weekday names, and it is back on the ESP32 firmware.
+
+**Android**
+
+- **Android TV** (#1871) - HelixScreen installs from the Android TV launcher with its own banner, and works with a remote or D-pad. Arrows move between controls, a held arrow repeats, the focus ring is visible across a room, a slider edits with the arrows, and Back goes back one step. Back at the home screen sends the app to the background instead of closing it.
+- **Printer power from Android** - Shutdown and Reboot now work from Android. On a screen that cannot power itself, the dialog names only the printer.
+
+**Themes**
+
+- **Bamboo theme** - Bambu Lab green on graphite.
+- **Button and progress styles in themes** - themes can set the button style, button corner size and progress bar style.
+
+### Fixed
+
+**Printing and motion**
+
+- **Z jogs never go below Z 0** (#2292) - a jog that would end below zero is refused, and a Z-up jog stays relative so a stale position estimate can no longer send the head down. The Z floor notice in Japanese uses glyphs the screen can draw.
+- **Speed and flow steps on the Tune screen** (#2302) - a step never moves the value against the button you pressed, and speed steps now go down to 10%.
+- **Toolchanger tool remaps** (#2297) - remapping a tool to another tool's number is a swap through a spare, each remap has its own script, and a print that would put two file tools on one toolhead is stopped with a clear message.
+- **Toolchanger load and unload** - a macro load or unload mounts the selected tool first, and tapping again during a pickup that is still being sent withdraws the step instead of changing tool a second time.
+- **Test prints on printers with a chamber start macro** - a start macro that reads a chamber target keeps its own default, and the test prints pass CHAMBER=0 where the macro needs it.
+- **Calibration hub on endstop-only printers** - the hub offers the Z offset step.
+- **Calibration stop buttons and every E-Stop button** stay solid red under any button style.
+
+**Filament**
+
+- **Runout guidance on K2 CFS** - when the printer pauses for a runout and the CFS never raises its own fault, HelixScreen now shows its guidance after 30 seconds instead of leaving you on a paused print with nothing on screen. Only the filament system's own dialog holds the guidance back.
+- **Spool kept through a brief empty reading** (#2275) - a lane that reads empty for a moment no longer clears its spool, including across a Klipper restart or a spool assigned during the settle.
+- **Runout dialog after an unload** - an unload's grace period covers every Print Status copy, so a second copy no longer raises the idle runout dialog.
+- **A second AMS tile builds** (#2306) - and a bell copy hides the history row.
+
+**Connection, crashes and downloads**
+
+- **Crash when the connection is made on the Pi** (#2283) - the 1.1.1 and 1.1.2 crash in the HTTP client (a restart of the app at random) happened once the process held more than 1024 open connections or files. Connects and Wi-Fi control requests no longer overrun the stack.
+- **Awake hold after the printer disconnects** (#2215) - after 10 minutes without Moonraker, a print or screen hold no longer keeps the display awake, and holds also lapse when Klipper is not ready. They return as soon as the connection does.
+- **Cut-off downloads and thumbnails** (#2215) - a download, camera stream, plugin request or thumbnail that is cut off before its end now reports it, says how much arrived, and retries from the start instead of showing a short file or "unsupported image".
+- **Printer detection on Z-Mod** (#1881) - the Creator 5 and Creator 5 Pro are told apart, and detection waits for the system info it needs.
+- **Updates** (#2299) - the updater starts its installer and tools from a prepared environment, so a rare hang or crash while updating is gone, a tool not on the path is never run from the current folder, and a failed start names what failed.
+- **COSMOS plugin** - the HelixPrint plugin installs and uninstalls on COSMOS through an overlay, a Klipper restart ends every print link that is not printing (#2298), and a print link never outlives its staged copy.
+- **Touch input** (#2284) - a libinput rescan with no context no longer errors.
+
+**Screensaver**
+
+- **Too-slow screensavers** (#2303) - the list shows a saver the speed check turned off as "(too slow)", and choosing it or pressing Test judges it again. The notice names the button and the saver it fell back to.
+- **Eyes screensaver** - much cheaper to draw, repainting only what moves, drawing correctly on 16-bit screens, and each pair of eyes holds for 20 to 40 seconds.
+
+**Display and layout**
+
+- **Android draws sharp at native resolution** - on TVs and high-density screens the UI is drawn at the device's real resolution, and the UI scale setting is now a percentage of the device's normal size. A surface exactly 1920 wide takes the lower scale.
+- **Print Status layout rebuilds** (#1261) - a rotation no longer loses a pending exclusion, parsed preview, queued start, or bypass.
+- **Sliders** - the fill starts at the track's end, and a key edit saves release-commit settings.
+- **Keyboard and key navigation** (#1871) - arrows work in the setup wizard and the first-run tour, the lock screen outranks a keyboard under it, Back on a closed dropdown goes back, and a wake touch hides the focus ring.
+- **Theme colors** - muted text is readable and primary colors visible across themes, Bamboo dark follows the printer screen's colors, and Gruvbox and Solarized pair blue with their usual second accent.
+- **Clock and tool switcher on the home screen** - a one-track clock keeps the time on one line, and the tool switcher drops parts by size instead of showing dots.
+- **Power dialog** - with confirmation off, Ask and Printer targets act at once on a printer-only screen.
+- **Print file list** - a file shown in a detail view reads only its own tools and preview.
+
+### Changed
+
+- **LVGL 9.6** - the UI library is updated to 9.6 with its latest fixes.
+- **ESP32 firmware** (#2300) - translations ship as compact packs and the app image is smaller, which makes room for Turkish.
+- **3D preview** - the 3D renderer draws a frame scaled and cropped to the model, and the 2D viewer zooms a scaled frame to the whole model.
+- **Telemetry** (#2215) - when turned on, memory reports also say what holds the screen awake, and viewer counts clear when a viewer is deleted.
+
 ## [1.2.0-alpha.8] - 2026-12-09
 
 The eighth alpha of the 1.2 line, published to the dev channel only. It brings standalone filament dryers, the Eyes screensaver, a First-Layer Coach, a coarser 3D preview instead of the 2D fallback on slow GPUs, the 3D preview back on Mali boards that use the panfrost driver, and an external-spool option for the K2 Plus on the community firmware, along with the fixes headed for stable 1.1.3. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11395,6 +11479,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.9]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.8...v1.2.0-alpha.9
 [1.2.0-alpha.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.7...v1.2.0-alpha.8
 [1.2.0-alpha.7]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.6...v1.2.0-alpha.7
 [1.2.0-alpha.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.5...v1.2.0-alpha.6
