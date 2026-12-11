@@ -242,7 +242,7 @@ The CANVAS, the four-color unit of the Centauri Carbon 2 Combo (also sold for th
 - **Four lanes, numbered 1 to 4** as on the unit's front, feeding tools T0 to T3 and meeting at a four-way hub on the toolhead.
 - **Load, unload and eject** work as on other AFC units. COSMOS cuts the filament at the toolhead and can unload with a cold nozzle when the printer is idle.
 - **RFID spool tags:** when you load a lane within two minutes of scanning a spool, COSMOS fills in that lane's material, color, weight and temperature. HelixScreen shows them like any other lane details. COSMOS's own pop-up for a scan also appears on the screen.
-- **No calibration:** the CANVAS has none, so **Run Calibration Wizard** is grayed out. The bowden length setting is hidden, because the CANVAS hub sits a few millimeters from the extruder.
+- **No calibration:** the CANVAS has none, so **Run Calibration Wizard** is grayed out. The bowden length setting is grayed out, showing its 8 mm, because the CANVAS hub sits that close to the extruder and the setting starts at 100 mm.
 - **No AFC.cfg settings:** COSMOS keeps AFC's configuration in its read-only firmware files, so the settings HelixScreen edits in `AFC.cfg` (hub cutter, purge, brush) are not shown.
 
 This support is **Preliminary**: it was built from the COSMOS configuration and has not been tested on a real CANVAS. [Tell us](settings/help-about.md) how it works for you.

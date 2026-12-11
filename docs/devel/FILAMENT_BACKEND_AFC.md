@@ -1152,9 +1152,15 @@ What HelixScreen does with it:
 - **No calibration.** AFC_canvas answers `UNIT_CALIBRATION`, lane, bowden and TD-1
   calibration with "Canvas does not support calibration", so the calibration wizard is
   disabled when every unit is a CANVAS (the same row).
-- **No bowden slider.** The 8 mm hub-to-gears length lies below the bowden slider's
-  100-2000 mm range, and CANVAS co-feeds that length past the toolhead sensor on every load,
-  so a slider whose value is outside its range is dropped rather than shown at its minimum.
+- **No bowden length sent.** The 8 mm hub-to-gears length lies below the bowden slider's
+  100-2000 mm range, and CANVAS co-feeds that length past the toolhead sensor on every load.
+  On any AFC unit, a slider whose value is outside its range stays, disabled, with its value
+  and why ("Set to 8 mm in the config, outside this control's range"), and the backend's
+  `bowden_length_` is unset until a hub's status states it, so the bowden sliders sit disabled
+  and `SET_BOWDEN_LENGTH` is refused until then. A disabled action is refused by
+  `device_action_refusal`, so neither path can send a value.
+- **No Reset Motor Timer.** AFC registers `AFC_RESET_MOTOR_TIME` only for a lane with an
+  espooler motor (AFC_assist.py); CANVAS lanes have none, so an all-CANVAS system drops the action.
 - **RFID.** COSMOS's `canvas_rfid.cfg` applies a scan to the next lane loaded within 120 s
   (`AFC_POST_PREP`), or to the lane picked in its action prompt, with `SET_COLOR`,
   `SET_MATERIAL`, `SET_WEIGHT` and `AFC_SET_SPOOL_TEMP`: the lane fields above carry it, and
