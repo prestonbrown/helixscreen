@@ -75,7 +75,7 @@ $(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_VARIANTS) $(TRANS_LANG_STAMP
 TRANS_HXTR := ui_xml/translations/_keys.hxtr
 TRANS_PACK_SCRIPT := scripts/compact_translation_pack.py
 TRANS_PACK_INPUTS := $(filter-out ui_xml/translations/translations.xml,$(wildcard ui_xml/translations/*.xml)) \
-	$(TRANS_PACK_SCRIPT) scripts/translation_packs.py
+	$(TRANS_PACK_SCRIPT) scripts/translation_packs.py include/translation_loader.h
 
 $(TRANS_HXTR): $(TRANS_XML) $(TRANS_PACK_INPUTS)
 	$(ECHO) "$(CYAN)Writing compact translation packs...$(RESET)"
