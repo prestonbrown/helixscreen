@@ -28,6 +28,7 @@ All developer documentation lives here. When working on features, look up the re
 | `CHANGELOG_1_1_DRAFT.md` | Running 1.1 release notes for `main`; becomes the `## [1.1]` entry at release, then is deleted |
 | `CI_CD_GUIDE.md` | CI pipeline, GitHub Actions |
 | `ANDROID_PLAY_STORE.md` | Play Store publishing pipeline, one-time setup, promotion flow |
+| `IOS.md` | The iOS app: simulator build, bundle layout, platform model, signing secrets and the TestFlight job, what it leaves out |
 | `ANDROID_ASSETS.md` | How assets reach the APK and on-device storage. Read before touching `android/app/src/main/assets/` (a Gradle output, not source) |
 
 ## UI & XML

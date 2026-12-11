@@ -510,6 +510,7 @@ is_unencodable() {
 
 CONSUMERS="android/app/build.gradle
 scripts/generate-whatsnew.sh
+ios/CMakeLists.txt
 .github/workflows/release.yml"
 
 # Strip comments, then look for `* <lane constant>`.

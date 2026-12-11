@@ -48,7 +48,7 @@ PY
 
 # An allowlist: a step that is not gated on publish may not use a secret,
 # publish through an action, or make a mutating call, except the signing steps
-# (the Android build needs its keystore; the manifest signing step reads its key
+# (the Android build needs its keystore, the iOS build its certificate; the manifest signing step reads its key
 # only in a release) and R2 steps that write only under a dry-run-asserted
 # R2_PREFIX. Prints one line per offender.
 lint_publish_guards() {
@@ -66,6 +66,8 @@ MUTATING = [r"\bs3api\b", r"\bwrangler\b", r"\brclone\b", r"\bgh\s+release\b",
 SIGNING = {("build-android", "Materialize upload keystore"),
            ("build-android", "Build Android APKs (release)"),
            ("build-android", "Build Android AAB (release)"),
+           ("ios-config", "Check the iOS signing secrets"),
+           ("build-ios", "Install the signing certificate and provisioning profile"),
            ("upload-r2", "Generate and sign channel manifests")}
 STEP_GATE = "env.RELEASE_MODE == 'publish'"
 JOB_GATE = "needs.plan.outputs.mode == 'publish'"

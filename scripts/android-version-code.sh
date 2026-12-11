@@ -28,13 +28,15 @@
 # hard error: every ordinal this script could invent for an unknown suffix
 # either collides with a real one or breaks the ratchet.
 #
-# Three places need this number and they all call here rather than repeating
+# Four places need this number and they all call here rather than repeating
 # the arithmetic:
 #
 #   android/app/build.gradle           the APK/AAB versionCode itself
+#   ios/CMakeLists.txt                 the iOS CFBundleVersion (build number)
 #   scripts/generate-whatsnew.sh       names the Play "What's new" file
 #                                      android/fastlane/.../changelogs/<code>.txt
 #   .github/workflows/release.yml      reads that same file back to upload it
+#   ios/CMakeLists.txt                 the iOS CFBundleVersion (build number)
 #
 # A second copy of the arithmetic drifts silently rather than loudly: the APK
 # keeps a correct versionCode because Gradle owns that number, while the
