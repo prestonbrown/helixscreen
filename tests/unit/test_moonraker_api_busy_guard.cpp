@@ -568,14 +568,14 @@ IdleTimeoutBusy::clock::time_point observe_episode_start(PrinterState& state,
 
 } // namespace
 
-TEST_CASE_METHOD(BusyGuardApiFixture, "a jog refused for another client's command says so",
+TEST_CASE_METHOD(BusyGuardApiFixture, "busy refusal reaches the user as the busy reason",
                  "[busy_guard][mock][motion][errors]") {
-    // Another client holds Klipper: idle_timeout reads Printing, print_stats standby.
+    // The jog is refused in every case; only another client's command is
+    // named as such, with how long it has run.
     set_print_state(PrintJobState::STANDBY);
     set_idle_printing(true);
     observe_episode_start(state, std::chrono::seconds(45));
-    const std::string other_client =
-        "Another client has been running a command for 45s — try again when it finishes";
+    const std::string generic = "Printer is busy — try again in a moment";
     auto jog = [this]() {
         error_called = false;
         api->motion().move_axis('X', 10.0, 3000.0, nullptr,
@@ -585,12 +585,31 @@ TEST_CASE_METHOD(BusyGuardApiFixture, "a jog refused for another client's comman
     };
 
     SECTION("the episode is another client's") {
-        CHECK(jog() == other_client);
+        const std::string other =
+            "Another client has been running a command for 45s — try again when it finishes";
+        CHECK(jog() == other);
+        CHECK(captured_error.message == other); // the log line reads the same
     }
     SECTION("a manual probe holds the printer") {
         set_manual_probe(true);
-        CHECK(jog() == "Printer is busy — try again in a moment");
+        CHECK(jog() == generic);
         set_manual_probe(false);
+    }
+    SECTION("a print is starting") {
+        set_print_start_phase(state, PrintStartPhase::HOMING);
+        CHECK(jog() == generic);
+        set_print_start_phase(state, PrintStartPhase::IDLE);
+    }
+    SECTION("this screen's own silent macro is running") {
+        // Happy Hare's G28 and MMU_LOAD go out silent from the filament op.
+        state.app_macro_activity().note_sent();
+        CHECK(jog() == generic);
+        state.app_macro_activity().note_done();
+    }
+    SECTION("this screen started the episode") {
+        const auto start = observe_episode_start(state, std::chrono::seconds(5));
+        state.app_command_episode().note_untracked_send(start - std::chrono::milliseconds(100));
+        CHECK(jog() == generic);
     }
 }
 

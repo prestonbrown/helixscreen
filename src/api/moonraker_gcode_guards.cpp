@@ -48,6 +48,7 @@ MoonrakerError busy_refusal(helix::PrinterState& state, const std::string& metho
         method, TR_NOOP("Another client has been running a command for {} — try again when it "
                         "finishes"));
     err.message_args = {helix::format::duration(static_cast<int>(held->count()))};
+    err.message = err.user_message(); // logs read the English text, placeholders filled
     return err;
 }
 
