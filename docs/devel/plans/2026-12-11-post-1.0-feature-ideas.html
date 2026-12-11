@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelixScreen ideas, December</title>
+<meta name="claude:search" content="A review and refresh of post-1.0 feature ideas for HelixScreen, a touchscreen interface for Klipper 3D printers. It shows which earlier ideas have shipped, then ten current ideas, each with a dark touchscreen mockup, rationale, existing building blocks and open questions. Reads like a product brainstorm or feature roadmap document.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a product brainstorm read by the maintainer
+   IDEA the device itself: dark touchscreen mockups set in bezels
+   PICTURE the September scorecard, then one mockup per idea
+   COLOUR white or near-black ground, ink, Helix teal and a burnt-orange accent
+   TYPE system UI stack, as before
+   LAYOUT title and finding, scorecard table, lineup, then mockup beside text per idea; stacks below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1116);--card:light-dark(#ffffff,#171a21);--ink:light-dark(#1a1d24,#e8eaf0);--mute:light-dark(#5d6373,#9299ab);--line:light-dark(#dfe2e8,#282c37);--accent:light-dark(#c2410c,#fb923c);--chip:light-dark(#eef0f4,#222633);--ship:light-dark(#1f7a44,#6fd394);--part:light-dark(#8a5a00,#e3b341);--none:light-dark(#6b7284,#9299ab)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:0 auto;padding-block:32px 80px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+.lede{font-size:18px;max-width:62ch;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 28px;font-size:14px}
+h2{font-size:1.3rem;margin:0;letter-spacing:-.01em}
+.sec{font-size:1.45rem;margin:44px 0 6px;letter-spacing:-.01em}
+.secsub{color:var(--mute);margin:0 0 14px;max-width:70ch}
+h3{font-size:13px;font-weight:700;color:var(--mute);margin:16px 0 4px}
+p{margin:0 0 10px}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin-bottom:4px}
+.tally{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.tally div{border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:9em}
+.tally b{display:block;font-size:28px;line-height:1.1}
+.tally span{color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--chip);font-size:13px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+td a{color:var(--ink);font-weight:600;text-decoration:none}
+td a:hover{text-decoration:underline}
+td.nm{font-weight:600;white-space:nowrap}
+td.num,td.sz{white-space:nowrap}
+.st,.kd{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.st-ship{color:var(--ship);background:color-mix(in srgb,var(--ship) 14%,transparent)}
+.st-part{color:var(--part);background:color-mix(in srgb,var(--part) 16%,transparent)}
+.st-none,.st-flight{color:var(--none);background:var(--chip)}
+.kd{background:var(--chip);color:var(--mute)}
+.kd-new{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 24px}
+.idea header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.num{font-weight:700;color:var(--accent);font-size:1.1rem}
+.tag{font-size:12px;background:var(--chip);border-radius:999px;padding:2px 10px;color:var(--mute)}
+.tagline{color:var(--mute);margin:0 0 16px}
+.cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:1fr}}
+figure{margin:0}
+.bezel{background:#050608;border-radius:14px;padding:8px}
+.bezel svg{display:block;width:100%;height:auto;border-radius:7px}
+code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:.85em;overflow-wrap:anywhere}
+.note a{color:var(--accent);font-weight:600}
+.wow{border-top:1px dashed var(--line);margin-top:14px;padding-top:10px}
+.wow b{color:var(--accent)}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:0 0 24px}
+footer{color:var(--mute);font-size:14px;margin-top:40px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 8px}.stack td[data-l]::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}}
+.bg{fill:#12141a}.pn{fill:#1c1f27;stroke:#2a2e3a}.dk{fill:#0b0c10;stroke:#2a2e3a}
+.ac{fill:#3fb6c4}.acs{stroke:#3fb6c4;fill:none}.or{fill:#f08a3c}.ors{stroke:#f08a3c;fill:none}
+.gn{fill:#5bbf7a}.rd{fill:#e5534b}.yl{fill:#e3b341}
+.tx{fill:#e6e8ee;font:600 11px system-ui,sans-serif}.mu{fill:#8b90a0;font:10px system-ui,sans-serif}
+.big{fill:#e6e8ee;font:700 26px system-ui,sans-serif}.md{fill:#e6e8ee;font:700 15px system-ui,sans-serif}
+.ln{stroke:#2a2e3a;fill:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>HelixScreen ideas, December review</h1>
+<p class="lede">Eight of September's ten ideas have shipped in whole or in part since 1.0. This version drops three, narrows the rest to what is still missing, and adds two new ideas built on what 1.1 and 1.2 brought.</p>
+<p class="sub">Reviewed 2026-12-11 against 1.2.0-alpha.9. Ideas only, not a plan or a commitment.</p>
+
+<div class="note"><b>Top three to look at first:</b> <a href="#rescue">Rescue: resume from a layer</a>, the largest payoff and only one step left. <a href="#auto">Automations</a>, which the plugin work has made feasible. <a href="#doctor">Print Doctor</a>, a single entry point to the calibration tools that grew in 1.1 and 1.2.</div>
+
+<h2 class="sec">What happened to the September list</h2>
+<p class="secsub">Status comes from <code>CHANGELOG.md</code> (1.0.0 through 1.2.0-alpha.9) and a search of the current tree.</p>
+<div class="tally"><div><b>1</b><span>shipped</span></div><div><b>7</b><span>partly shipped</span></div><div><b>2</b><span>not started</span></div></div>
+<div class="scroll"><table class="stack"><thead><tr><th>September idea</th><th>Status</th><th>What exists now</th><th>What's left, and where it went</th></tr></thead><tbody>
+<tr><td class="nm">First-Layer Coach</td><td><span class="st st-ship">Shipped</span></td><td data-l="Now">A different design shipped in 1.2.0-alpha.8: it prints test strips at stepped Z offsets and you pick the best one.</td><td data-l="Left">Watching layer 1 of a real print on camera. Carried forward as idea 7.</td></tr><tr><td class="nm">Color Studio</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">The 3D preview colors by tool. Per-tool chips flag material mismatches in amber or red. A shared mapper skips incompatible materials.</td><td data-l="Left">Tapping the model to assign a lane, and a purge estimate. Kept as idea 4.</td></tr><tr><td class="nm">Machine Health</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Maintenance hour meters with reminders (1.1). Hardware Health rework, calibration history with belt comparisons, pluck tuner.</td><td data-l="Left">Spotting resonance drift over time. Kept as idea 5, extended to stale calibrations.</td></tr><tr><td class="nm">Tuning Dial</td><td><span class="st st-none">Not started</span></td><td data-l="Now">Print Tune only changed its speed and flow steps.</td><td data-l="Left">Everything. Kept as idea 8, at lower priority.</td></tr><tr><td class="nm">Spool Station</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Barcode and QR scanning, scan to assign a lane, New Spool, and Print Label after saving. NFC tags have an approved design.</td><td data-l="Left">Only a retail barcode-to-product lookup. Retired; NFC tags cover the rest.</td></tr><tr><td class="nm">Rescue Mode</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Guided power-loss resume, guided cold pull from the clog alert, spaghetti detection on K2 and U1, pause at a layer.</td><td data-l="Left">Resuming from a layer you choose. Kept as idea 1.</td></tr><tr><td class="nm">Showpiece Mode</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Screensavers show print progress, LED auto-state, a print-complete sound event and tracker music.</td><td data-l="Left">Nothing ties them together. Kept as idea 6.</td></tr><tr><td class="nm">Cost & Energy</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Cost per print: filament per tool plus electricity from a wattage you type in (#2132).</td><td data-l="Left">Metered power and a monthly total. Narrowed to idea 9.</td></tr><tr><td class="nm">Automations</td><td><span class="st st-none">Not started</span></td><td data-l="Now">Nearest are Lua plugins with event subscription and the Print Watcher example plugin.</td><td data-l="Left">Everything. Kept as idea 2.</td></tr><tr><td class="nm">Material IQ</td><td><span class="st st-part">Partly shipped</span></td><td data-l="Now">Per-material pressure advance, Z offset, max flow and temperatures. Per-lane drying, standalone dryers, Keep dry.</td><td data-l="Left">Retraction per material and drying schedules. Retired as a headliner; left as small follow-ups.</td></tr>
+</tbody></table></div>
+
+<h2 class="sec">The current ten</h2>
+<p class="secsub">Size is a gut feel: S is a few days, L is a multi-phase project. Mockups are about 480&times;288 sketches of the idea, not layouts.</p>
+<div class="scroll"><table><thead><tr><th>#</th><th>Idea</th><th>vs Sept</th><th>One line</th><th>Size</th></tr></thead><tbody><tr><td class="num">1</td><td><a href="#rescue">Rescue: resume from a layer</a></td><td><span class="kd kd-narrowed">Narrowed</span></td><td>Detection and guided recovery exist. The missing step is choosing where to restart.</td><td class="sz">L</td></tr><tr><td class="num">2</td><td><a href="#auto">Automations</a></td><td><span class="kd kd-unchanged">Unchanged</span></td><td>When this happens, do that, set up on the touchscreen with no config file.</td><td class="sz">L</td></tr><tr><td class="num">3</td><td><a href="#doctor">Print Doctor</a></td><td><span class="kd kd-new">New</span></td><td>Start from what the print looks like and end at the right tool.</td><td class="sz">M</td></tr><tr><td class="num">4</td><td><a href="#color">Color Studio: touch to map</a></td><td><span class="kd kd-narrowed">Narrowed</span></td><td>The colors and mismatch checks are done. The remaining step is mapping by touching the model.</td><td class="sz">M</td></tr><tr><td class="num">5</td><td><a href="#health">Health drift & stale tuning</a></td><td><span class="kd kd-extended">Extended</span></td><td>Maintenance meters track hours. This tracks change.</td><td class="sz">L</td></tr><tr><td class="num">6</td><td><a href="#show">Showpiece Mode</a></td><td><span class="kd kd-sharpened">Sharpened</span></td><td>Screen, LEDs and sound all exist. This makes them act as one.</td><td class="sz">M</td></tr><tr><td class="num">7</td><td><a href="#watch">Live first-layer watch</a></td><td><span class="kd kd-reworked">Reworked</span></td><td>The Coach calibrates. This watches the real print.</td><td class="sz">S–M</td></tr><tr><td class="num">8</td><td><a href="#dial">Tuning Dial</a></td><td><span class="kd kd-unchanged">Unchanged</span></td><td>One radial control for speed, flow, pressure advance, fan and Z.</td><td class="sz">S–M</td></tr><tr><td class="num">9</td><td><a href="#fleet">Next Free Printer</a></td><td><span class="kd kd-new">New</span></td><td>The Printers dashboard watches other printers. Next, let it pick one.</td><td class="sz">M</td></tr><tr><td class="num">10</td><td><a href="#energy">Energy ledger</a></td><td><span class="kd kd-narrowed">Narrowed</span></td><td>Print cost has shipped. This replaces the typed-in wattage with measured power.</td><td class="sz">S</td></tr></tbody></table></div>
+
+<h2 class="sec">The ideas</h2>
+<section class="idea" id="rescue">
+<header><span class="num">1</span><h2>Rescue: resume from a layer</h2><span class="kd kd-narrowed">Narrowed</span><span class="tag">recovery</span></header>
+<p class="tagline">Detection and guided recovery exist. The missing step is choosing where to restart.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Rescue Mode mockup: step list and layer picker">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18" style="fill:#e5534b">Clog detected at layer 147</text>
+        <g>
+          <circle cx="28" cy="60" r="9" class="gn"/><text class="tx" x="26" y="64" style="fill:#0b0c10">&#10003;</text><text class="tx" x="46" y="64">Paused, lifted, parked</text>
+          <line x1="28" y1="70" x2="28" y2="92" class="ln"/>
+          <circle cx="28" cy="102" r="9" class="ac"/><text class="tx" x="25" y="106" style="fill:#0b0c10">2</text><text class="tx" x="46" y="106">Clear the jam</text>
+          <text class="mu" x="46" y="120">Nozzle at 240&deg;C. Pull filament.</text>
+          <line x1="28" y1="112" x2="28" y2="156" class="ln"/>
+          <circle cx="28" cy="166" r="9" fill="#2a2e3a"/><text class="mu" x="25" y="170">3</text><text class="mu" x="46" y="170">Re-prime</text>
+          <line x1="28" y1="176" x2="28" y2="198" class="ln"/>
+          <circle cx="28" cy="208" r="9" fill="#2a2e3a"/><text class="mu" x="25" y="212">4</text><text class="mu" x="46" y="212">Choose where to resume</text>
+        </g>
+        <rect class="pn" x="262" y="42" width="206" height="200" rx="8"/>
+        <text class="mu" x="274" y="58">Resume point</text>
+        <g>
+          <rect x="300" y="68" width="110" height="5" fill="#5bbf7a"/><rect x="300" y="75" width="110" height="5" fill="#5bbf7a"/>
+          <rect x="300" y="82" width="110" height="5" fill="#5bbf7a"/><rect x="300" y="89" width="110" height="5" fill="#5bbf7a"/>
+          <rect x="300" y="96" width="110" height="5" fill="#5bbf7a"/><rect x="300" y="103" width="108" height="5" fill="#5bbf7a"/>
+          <rect x="300" y="110" width="104" height="5" fill="#5bbf7a"/><rect x="300" y="117" width="100" height="5" fill="#5bbf7a"/>
+          <rect x="300" y="124" width="98" height="5" fill="#e3b341"/><rect x="300" y="131" width="96" height="5" fill="#e5534b"/>
+          <rect x="300" y="138" width="92" height="5" fill="#e5534b" opacity=".5"/>
+        </g>
+        <line x1="288" y1="124" x2="424" y2="124" stroke="#3fb6c4" stroke-width="2"/>
+        <text class="tx" x="274" y="128" style="fill:#3fb6c4">&#9654;</text>
+        <text class="mu" x="430" y="128">142</text><text class="mu" x="430" y="138" style="fill:#e5534b">147</text>
+        <text class="md" x="274" y="172">Resume at layer 142</text>
+        <text class="mu" x="274" y="188">5 layers of margin before the failure</text>
+        <rect x="274" y="204" width="86" height="28" rx="6" fill="#2a2e3a"/><text class="tx" x="290" y="222">Cancel print</text>
+        <rect x="368" y="204" width="90" height="28" rx="6" class="ac"/><text class="tx" x="384" y="222" style="fill:#0b0c10">Resume</text>
+        <text class="mu" x="12" y="270">Camera snapshot at the failure is attached to the step for reference.</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>After a clog, runout or spaghetti alert, the guided steps that already exist (park, cold pull, re-prime) end in a layer picker on the live viewer. The picker defaults to a few layers below the failure. It offers to restart there on a part still stuck to the bed.</p><h3>Why now</h3><p>Of the ten, this has the biggest payoff: a 12-hour print saved instead of scraped. Most of the flow has shipped since September, so only the last step is missing.</p><h3>Builds on</h3><p>Guided cold pull from the clog alert, <code>printer_recovery_service</code>, power-loss resume (<code>docs/devel/POWER_LOSS_RECOVERY.md</code>), pause at a layer (#1703), the live layer viewer.</p><h3>Open questions</h3><ul><li><b>Generating resume g-code is the risk.</b> It must restore temperatures, positions, extruder state, fan and Z, and it can be wrong in quiet ways. Power-loss resume does a version of this, but only from its saved point.</li><li>It should keep the probe-before-resume safety rule from power-loss recovery.</li><li>Be honest in the UI: a part that has cooled will usually show a seam.</li></ul><p class="wow"><b>Wow:</b> a long print rescued instead of reprinted.</p></div></div>
+</section>
+<section class="idea" id="auto">
+<header><span class="num">2</span><h2>Automations</h2><span class="kd kd-unchanged">Unchanged</span><span class="tag">platform</span><span class="tag">plugins</span></header>
+<p class="tagline">When this happens, do that, set up on the touchscreen with no config file.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Automations rules list mockup">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">Automations</text><text class="mu" x="396" y="18">3 rules on</text>
+        <g>
+          <rect class="pn" x="12" y="40" width="456" height="58" rx="8"/>
+          <rect x="24" y="56" width="104" height="26" rx="13" fill="#1f3a44" stroke="#3fb6c4"/><text class="tx" x="36" y="73" style="fill:#7fd6e2">Print finishes</text>
+          <path d="M136 69h18m-5-5 5 5-5 5" stroke="#6b7284" stroke-width="2" fill="none"/>
+          <rect x="162" y="56" width="80" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="176" y="73">Run PARK</text>
+          <rect x="248" y="56" width="74" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="260" y="73">LEDs off</text>
+          <rect x="328" y="56" width="62" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="342" y="73">Chime</text>
+          <rect x="420" y="60" width="36" height="20" rx="10" class="gn"/><circle cx="446" cy="70" r="7" fill="#0b0c10"/>
+          <rect class="pn" x="12" y="106" width="456" height="58" rx="8"/>
+          <rect x="24" y="122" width="132" height="26" rx="13" fill="#1f3a44" stroke="#3fb6c4"/><text class="tx" x="36" y="139" style="fill:#7fd6e2">Chamber &ge; 45&deg;C</text>
+          <path d="M164 135h18m-5-5 5 5-5 5" stroke="#6b7284" stroke-width="2" fill="none"/>
+          <rect x="190" y="122" width="120" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="204" y="139">Exhaust fan on</text>
+          <rect x="420" y="126" width="36" height="20" rx="10" class="gn"/><circle cx="446" cy="136" r="7" fill="#0b0c10"/>
+          <rect class="pn" x="12" y="172" width="456" height="58" rx="8"/>
+          <rect x="24" y="188" width="116" height="26" rx="13" fill="#1f3a44" stroke="#3fb6c4"/><text class="tx" x="36" y="205" style="fill:#7fd6e2">Filament runout</text>
+          <path d="M148 201h18m-5-5 5 5-5 5" stroke="#6b7284" stroke-width="2" fill="none"/>
+          <rect x="174" y="188" width="64" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="188" y="205">Pause</text>
+          <rect x="244" y="188" width="86" height="26" rx="13" fill="#2a2e3a"/><text class="tx" x="258" y="205">Notify me</text>
+          <rect x="420" y="192" width="36" height="20" rx="10" fill="#3a3f4d"/><circle cx="430" cy="202" r="7" fill="#8b90a0"/>
+        </g>
+        <rect x="12" y="240" width="130" height="30" rx="8" class="ac"/><text class="tx" x="30" y="259" style="fill:#0b0c10">+ New rule</text>
+        <text class="mu" x="156" y="259">Triggers, conditions and actions can come from plugins.</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>A rules list on the touchscreen. Triggers are printer events and thresholds. Actions are macros, power, LEDs, fans, sounds and notifications. Plugins can add triggers and actions of their own.</p><h3>Why now</h3><p>The plumbing now exists: Lua plugins can subscribe to Moonraker events, and Print Watcher shows that people want event-to-notification rules. A touchscreen front end makes this available to everyone, not just plugin authors.</p><h3>Builds on</h3><p>Lua plugin event subscription (<code>docs/devel/PLUGIN_DEVELOPMENT.md</code>), the Print Watcher example plugin, the macro executor, <code>LedAutoState</code>, notifications.</p><h3>Open questions</h3><ul><li>Safety rails: no motion during a print unless asked for explicitly, loop detection, and a log of when each rule last fired.</li><li>Should rules be stored as plugin-style Lua, or as data that a built-in engine runs? Data is easier to edit on screen and safer.</li><li>Start small: about eight triggers and eight actions.</li></ul><p class="wow"><b>Wow:</b> "when the print finishes, park and turn the lights off," set up in ten seconds.</p></div></div>
+</section>
+<section class="idea" id="doctor">
+<header><span class="num">3</span><h2>Print Doctor</h2><span class="kd kd-new">New</span><span class="tag">new</span><span class="tag">calibration</span></header>
+<p class="tagline">Start from what the print looks like and end at the right tool.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Print Doctor mockup: symptom tiles and a suggested test">
+<rect class="bg" width="480" height="288"/>
+<rect class="pn" width="480" height="28" stroke="none"/>
+<text class="tx" x="12" y="18">What looks wrong?</text><text class="mu" x="352" y="18">Tap the closest match</text>
+<g>
+<rect class="pn" x="12" y="38" width="80" height="72" rx="8"/>
+<path d="M30 58v30M52 58v30M74 58v30" stroke="#d98a3d" stroke-width="6"/><path d="M33 66q8 4 16 0M55 76q8 4 16 0M33 82q8 -3 16 1" stroke="#c9ced8" stroke-width="1" fill="none"/>
+<text class="tx" x="24" y="104">Stringing</text>
+<rect x="100" y="38" width="80" height="72" rx="8" fill="#1c1f27" stroke="#3fb6c4" stroke-width="2"/>
+<rect x="116" y="56" width="48" height="30" fill="#d98a3d"/><path d="M164 60q6 2 0 4q6 2 0 4q6 2 0 4q6 2 0 4" stroke="#f3c08b" fill="none" stroke-width="1.5"/>
+<text class="tx" x="114" y="104">Ringing</text>
+<rect class="pn" x="188" y="38" width="80" height="72" rx="8"/>
+<rect x="204" y="74" width="40" height="14" fill="#d98a3d"/><rect x="212" y="58" width="40" height="16" fill="#d98a3d"/>
+<text class="tx" x="198" y="104">Layer shift</text>
+<rect class="pn" x="12" y="118" width="80" height="72" rx="8"/>
+<rect x="30" y="136" width="44" height="30" fill="#d98a3d"/><rect x="26" y="162" width="52" height="6" fill="#d98a3d"/>
+<text class="tx" x="18" y="184">Elephant foot</text>
+<rect class="pn" x="100" y="118" width="80" height="72" rx="8"/>
+<g fill="#d98a3d"><rect x="116" y="136" width="48" height="4"/><rect x="116" y="144" width="30" height="4"/><rect x="152" y="144" width="12" height="4"/><rect x="116" y="152" width="48" height="4"/><rect x="116" y="160" width="20" height="4"/><rect x="142" y="160" width="22" height="4"/></g>
+<text class="tx" x="104" y="184">Gaps / thin</text>
+<rect class="pn" x="188" y="118" width="80" height="72" rx="8"/>
+<path d="M204 166q24 -14 48 0v-24h-48z" fill="#d98a3d"/>
+<text class="tx" x="208" y="184">Warping</text>
+</g>
+<rect class="pn" x="278" y="38" width="190" height="152" rx="8"/>
+<text class="md" x="290" y="62">Ringing</text>
+<text class="mu" x="290" y="80">Ripples after sharp corners.</text>
+<text class="mu" x="290" y="100">Most likely, in order:</text>
+<circle cx="296" cy="116" r="3" class="ac"/><text class="tx" x="306" y="120">Input shaper stale</text>
+<text class="mu" x="306" y="133">Last run 5 months ago</text>
+<circle cx="296" cy="150" r="3" fill="#6b7284"/><text class="tx" x="306" y="154">Belt tension</text>
+<circle cx="296" cy="170" r="3" fill="#6b7284"/><text class="tx" x="306" y="174">Too-high accel</text>
+<rect x="12" y="200" width="160" height="32" rx="8" class="ac"/><text class="tx" x="28" y="220" style="fill:#0b0c10">Run input shaper</text>
+<rect x="180" y="200" width="120" height="32" rx="8" fill="#2a2e3a"/><text class="tx" x="196" y="220">Check belts</text>
+<text class="mu" x="12" y="262">Every fix opens a tool HelixScreen already has.</text>
+</svg></div></figure>
+<div><h3>What it is</h3><p>A symptom picker with drawings of stringing, ringing, layer shift, elephant foot, gaps and warping. Each symptom lists its likely causes, ranked using what the printer knows: how long since each calibration last ran, the material, and recent maintenance. Each cause opens the tool that fixes it.</p><h3>Why now</h3><p>HelixScreen now has a deep calibration shelf: pressure advance tuners, input shaper, belt tension and pluck tuning, the First-Layer Coach and cold pull. People who need those tools usually don't know which one to open. Print Doctor is the way in, and it uses only tools that already exist.</p><h3>Builds on</h3><p>The shared calibration routine screen (#2150), the calibration wizard (<code>plans/2026-11-20-calibration-wizard-design.md</code>), calibration history, maintenance meters.</p><h3>Open questions</h3><ul><li>The ranking can start as a fixed table and later learn from calibration history. Don't promise diagnosis.</li><li>The drawings matter more than the logic. Photos are clearer but cost space on the smallest builds.</li><li>Could share screens with the calibration wizard rather than becoming a second entry point that drifts from it.</li></ul><p class="wow"><b>Wow:</b> "my corners ripple" leads straight to the input shaper, with a reason.</p></div></div>
+</section>
+<section class="idea" id="color">
+<header><span class="num">4</span><h2>Color Studio: touch to map</h2><span class="kd kd-narrowed">Narrowed</span><span class="tag">multi-material</span></header>
+<p class="tagline">The colors and mismatch checks are done. The remaining step is mapping by touching the model.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Color Studio mockup: colored 3D model and lane assignment list">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">Assign colors</text><text class="mu" x="350" y="18">4 colors &middot; 4 lanes</text>
+        <rect class="dk" x="12" y="38" width="262" height="206" rx="8"/>
+        <polygon points="80,200 150,228 230,196 160,170" fill="#d8dce6"/>
+        <polygon points="80,200 80,160 150,188 150,228" fill="#b5bac8"/><polygon points="150,228 150,188 230,156 230,196" fill="#9aa0b0"/>
+        <polygon points="110,150 150,166 200,146 160,130" fill="#e5534b"/>
+        <polygon points="110,150 110,118 150,134 150,166" fill="#c0443d"/><polygon points="150,166 150,134 200,114 200,146" fill="#a83a34"/>
+        <polygon points="132,110 150,118 176,106 158,98" fill="#4a7fd6"/>
+        <polygon points="132,110 132,88 150,96 150,118" fill="#3c69b3"/><polygon points="150,118 150,96 176,84 176,106" fill="#335c9e"/>
+        <circle cx="156" cy="146" r="18" class="acs" stroke-width="2" stroke-dasharray="4 3"/>
+        <rect x="160" y="50" width="108" height="22" rx="6" fill="#1c1f27" stroke="#3fb6c4"/><text class="tx" x="170" y="65">Red &rarr; Lane 3</text>
+        <text class="mu" x="22" y="236">Tap a color on the model, then pick a lane</text>
+        <g>
+          <rect class="pn" x="288" y="38" width="180" height="36" rx="6"/><circle cx="308" cy="56" r="9" fill="#e8eaf0"/><text class="tx" x="326" y="52">Lane 1 &middot; PLA</text><text class="mu" x="326" y="66">White &middot; 620 g</text>
+          <rect class="pn" x="288" y="80" width="180" height="36" rx="6"/><circle cx="308" cy="98" r="9" fill="#4a7fd6"/><text class="tx" x="326" y="94">Lane 2 &middot; PLA</text><text class="mu" x="326" y="108">Blue &middot; 310 g</text>
+          <rect x="288" y="122" width="180" height="36" rx="6" fill="#1c1f27" stroke="#3fb6c4" stroke-width="2"/><circle cx="308" cy="140" r="9" fill="#e5534b"/><text class="tx" x="326" y="136">Lane 3 &middot; PLA</text><text class="mu" x="326" y="150">Red &middot; 880 g</text>
+          <rect class="pn" x="288" y="164" width="180" height="36" rx="6"/><circle cx="308" cy="182" r="9" fill="#2b2f3a"/><text class="tx" x="326" y="178">Lane 4 &middot; PETG</text><text class="mu" x="326" y="192">Black &middot; 450 g</text>
+        </g>
+        <rect x="288" y="206" width="180" height="38" rx="6" fill="#2a2415" stroke="#e3b341"/>
+        <text class="tx" x="298" y="222" style="fill:#e3b341">Lane 4 is PETG</text><text class="mu" x="298" y="236">Hotter purge. Unused by Red.</text>
+        <text class="mu" x="12" y="270">Est. purge 18 g &middot; 4 swaps &middot; 6 min added</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>In filament mapping, tap a colored part of the 3D preview to select its tool, then tap a lane. Add a rough purge and time cost for the chosen mapping.</p><h3>Why now</h3><p>The preview already colors by tool and the mapper already knows which materials are compatible. Touching the model is the step that makes the mapping obvious at a glance.</p><h3>Builds on</h3><p><code>include/filament_mapper.h</code>, <code>src/ui/filament/ui_filament_mapping_modal.cpp</code>, per-tool preview colors, object picking in the g-code pipeline.</p><h3>Open questions</h3><ul><li>Can object picking return a tool instead of an object? That is the main technical question.</li><li>A purge estimate is reliable only where the backend reports one (Happy Hare's purge volume does today). Elsewhere, show nothing rather than a guess.</li></ul><p class="wow"><b>Wow:</b> "red goes in lane 3," by touching the red part.</p></div></div>
+</section>
+<section class="idea" id="health">
+<header><span class="num">5</span><h2>Health drift & stale tuning</h2><span class="kd kd-extended">Extended</span><span class="tag">accelerometer</span></header>
+<p class="tagline">Maintenance meters track hours. This tracks change.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Machine health mockup: resonance drift chart and component health bars">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">Machine Health</text><text class="mu" x="368" y="18">Last scan 3 days ago</text>
+        <rect class="pn" x="12" y="38" width="286" height="150" rx="8"/>
+        <text class="mu" x="22" y="54">X resonance, baseline vs now</text>
+        <line class="ln" x1="24" y1="170" x2="288" y2="170"/>
+        <polyline points="24,164 60,160 90,150 112,112 130,74 146,110 170,146 210,158 250,164 288,166" fill="none" stroke="#6b7284" stroke-width="2"/>
+        <polyline points="24,164 60,160 90,148 108,118 122,88 140,70 160,112 184,146 214,158 250,164 288,166" fill="none" stroke="#f08a3c" stroke-width="2.5"/>
+        <rect x="108" y="64" width="64" height="106" fill="#f08a3c" opacity=".08"/>
+        <text class="tx" x="176" y="68" style="fill:#f08a3c">Peak shifted</text><text class="mu" x="176" y="80">+6 Hz</text>
+        <rect class="pn" x="310" y="38" width="158" height="150" rx="8"/>
+        <text class="mu" x="320" y="54">Condition</text>
+        <text class="tx" x="320" y="76">Belt A</text><rect x="320" y="82" width="138" height="8" rx="4" fill="#2a2e3a"/><rect x="320" y="82" width="132" height="8" rx="4" class="gn"/>
+        <text class="tx" x="320" y="114">Belt B</text><rect x="320" y="120" width="138" height="8" rx="4" fill="#2a2e3a"/><rect x="320" y="120" width="98" height="8" rx="4" class="yl"/>
+        <text class="tx" x="320" y="152">X fan bearing</text><rect x="320" y="158" width="138" height="8" rx="4" fill="#2a2e3a"/><rect x="320" y="158" width="126" height="8" rx="4" class="gn"/>
+        <rect x="12" y="198" width="456" height="50" rx="8" fill="#2a2415" stroke="#e3b341"/>
+        <text class="tx" x="24" y="218" style="fill:#e3b341">Belt B looks looser than your baseline</text>
+        <text class="mu" x="24" y="234">Tension check takes about 4 minutes.</text>
+        <rect x="380" y="208" width="78" height="30" rx="6" class="ac"/><text class="tx" x="392" y="227" style="fill:#0b0c10">Walk me</text>
+        <text class="mu" x="12" y="270">Also stale: pressure advance, tuned before the nozzle swap 3 months ago</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>Two signals beside the maintenance meters. First, resonance drift: compare new captures with a baseline and flag belts or bearings that have moved. Second, stale tuning: flag calibrations made before something they depend on changed, such as pressure advance tuned on the old nozzle or an input shaper run before a toolhead swap.</p><h3>Why now</h3><p>Stale tuning costs almost nothing: calibration history and maintenance events are already recorded. Drift is the ambitious half and builds on the belt comparisons that already exist.</p><h3>Builds on</h3><p><code>include/maintenance_meters.h</code>, <code>docs/devel/MAINTENANCE.md</code>, calibration history and belt comparisons, the Hardware Health screen.</p><h3>Open questions</h3><ul><li><b>Drift needs real data first.</b> The belt tooling has thresholds that have never been checked on real belts. Start with a data-collection phase.</li><li>Stale tuning can ship alone. It also gives Print Doctor its best ranking signal.</li></ul><p class="wow"><b>Wow:</b> "pressure advance was tuned on the old nozzle. Re-run it?"</p></div></div>
+</section>
+<section class="idea" id="show">
+<header><span class="num">6</span><h2>Showpiece Mode</h2><span class="kd kd-sharpened">Sharpened</span><span class="tag">delight</span></header>
+<p class="tagline">Screen, LEDs and sound all exist. This makes them act as one.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Showpiece mode mockup: poster-style print display">
+        <defs>
+          <linearGradient id="led" x1="0" x2="1"><stop offset="0" stop-color="#3fb6c4"/><stop offset=".55" stop-color="#7c5cf0"/><stop offset="1" stop-color="#2a2e3a"/></linearGradient>
+          <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3fb6c4" stop-opacity=".25"/><stop offset="1" stop-color="#3fb6c4" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="480" height="288" fill="#07080b"/>
+        <circle cx="240" cy="132" r="130" fill="url(#glow)"/>
+        <g transform="translate(240 132)">
+          <circle r="96" fill="none" stroke="#1c1f27" stroke-width="6"/>
+          <circle r="96" fill="none" stroke="#3fb6c4" stroke-width="6" stroke-linecap="round" stroke-dasharray="370 603" transform="rotate(-90)"/>
+        </g>
+        <g transform="translate(240 150)">
+          <polygon points="-44,30 0,48 44,30 0,12" fill="#8f7cf0"/>
+          <polygon points="-44,30 -44,-6 0,12 0,48" fill="#6c59c4"/><polygon points="44,30 44,-6 0,12 0,48" fill="#5646a3"/>
+          <polygon points="-34,-6 0,8 34,-6 0,-20" fill="#b2a4f7" opacity=".8"/>
+          <polygon points="-34,-6 -34,-30 0,-14 0,8" fill="#8f7cf0" opacity=".5"/><polygon points="34,-6 34,-30 0,-14 0,8" fill="#6c59c4" opacity=".5"/>
+        </g>
+        <text x="240" y="98" text-anchor="middle" fill="#e6e8ee" style="font:700 30px system-ui,sans-serif">64%</text>
+        <text x="240" y="256" text-anchor="middle" fill="#8b90a0" style="font:12px system-ui,sans-serif">1 h 42 min left &middot; Layer 153 / 240</text>
+        <rect x="60" y="270" width="360" height="6" rx="3" fill="url(#led)"/>
+        <text x="60" y="264" fill="#8b90a0" style="font:10px system-ui,sans-serif">LED strip mirrors progress</text>
+        <text x="396" y="264" fill="#8b90a0" text-anchor="end" style="font:10px system-ui,sans-serif">&#9834; Dm &middot; layer 153</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>One switch that ties together what already exists: the progress screensaver as an ambient poster, LEDs that fill with print progress, and a completion fanfare from the tracker engine. These are bundled as swappable "looks."</p><h3>Why now</h3><p>Each part works but nothing coordinates them. Coordinating them costs little and makes the printer feel like a finished product.</p><h3>Builds on</h3><p>Progress screensavers, <code>LedAutoState</code> (<code>docs/devel/LED_CONTROL.md</code>), the <code>print_complete</code> sound event, tracker music in <code>assets/sounds/</code>, the theme system.</p><h3>Open questions</h3><ul><li>LEDs filling with progress is a new LED state. Decide which LED backends can show a gradient or partial fill.</li><li>Quiet hours and an easy mute are required.</li><li>A "look" could ship as a theme extension so the community can make them.</li></ul><p class="wow"><b>Wow:</b> finishing a print feels like an event.</p></div></div>
+</section>
+<section class="idea" id="watch">
+<header><span class="num">7</span><h2>Live first-layer watch</h2><span class="kd kd-reworked">Reworked</span><span class="tag">camera</span></header>
+<p class="tagline">The Coach calibrates. This watches the real print.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="First-layer coach mockup: zoomed camera view, squish gallery, Z-offset control">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">First layer &middot; live print</text><text class="mu" x="380" y="18">Layer 1 / 240</text>
+        <rect class="dk" x="12" y="38" width="270" height="206" rx="8"/>
+        <g stroke="#d98a3d" stroke-width="9" stroke-linecap="round" opacity=".85">
+          <line x1="30" y1="150" x2="250" y2="150"/><line x1="30" y1="162" x2="250" y2="162"/>
+          <line x1="30" y1="174" x2="250" y2="174"/><line x1="30" y1="186" x2="190" y2="186"/>
+        </g>
+        <polygon points="190,62 230,62 217,118 203,118" fill="#7d8494"/><rect x="200" y="118" width="18" height="10" fill="#b8bfce"/>
+        <circle cx="210" cy="152" r="44" class="acs" stroke-width="2"/>
+        <text class="mu" x="22" y="56">4&times; nozzle lock</text>
+        <text class="mu" x="22" y="236">Live MJPEG, cropped to nozzle</text>
+        <text class="tx" x="294" y="52">Squish</text>
+        <g>
+          <rect class="pn" x="294" y="60" width="56" height="74" rx="6"/>
+          <ellipse cx="308" cy="108" rx="6" ry="6" fill="#d98a3d"/><ellipse cx="322" cy="108" rx="6" ry="6" fill="#d98a3d"/><ellipse cx="336" cy="108" rx="6" ry="6" fill="#d98a3d"/>
+          <text class="mu" x="306" y="126">High</text>
+          <rect x="356" y="60" width="56" height="74" rx="6" fill="#1c1f27" stroke="#3fb6c4" stroke-width="2"/>
+          <rect x="362" y="100" width="44" height="10" rx="3" fill="#d98a3d"/>
+          <text class="tx" x="370" y="126">Good</text>
+          <rect class="pn" x="418" y="60" width="56" height="74" rx="6"/>
+          <rect x="422" y="104" width="48" height="6" rx="2" fill="#d98a3d"/><rect x="422" y="100" width="48" height="2" fill="#d98a3d" opacity=".6"/>
+          <text class="mu" x="432" y="126">Low</text>
+        </g>
+        <rect class="pn" x="294" y="146" width="180" height="98" rx="8"/>
+        <text class="mu" x="306" y="164">Z offset</text><text class="big" x="306" y="196">-0.12 mm</text>
+        <rect x="306" y="208" width="72" height="26" rx="6" fill="#2a2e3a"/><text class="md" x="336" y="227">&minus;</text>
+        <rect x="390" y="208" width="72" height="26" rx="6" fill="#2a2e3a"/><text class="md" x="420" y="227">+</text>
+        <text class="mu" x="12" y="270">Adjust while watching the extrusion widen. Uses the Tune Z ruler; offers to save at layer 2.</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>While a real print lays down layer 1, the print screen shows the camera cropped to the nozzle next to the existing Tune Z ruler, with a small reference for good and bad squish. You adjust live and save at layer 2.</p><h3>Why now</h3><p>The First-Layer Coach finds the right offset once. This catches the day-to-day drift of a new sheet or a different material, at the moment it matters.</p><h3>Builds on</h3><p><code>ui_xml/components/tune_z_offset.xml</code>, the camera stream, <code>include/first_layer_coach.h</code> for squish references and saving.</p><h3>Open questions</h3><ul><li>How does the crop follow the nozzle: a fixed region per printer, or toolhead position mapped onto the image?</li><li>With no camera it adds nothing over the Tune ruler, so hide it.</li></ul><p class="wow"><b>Wow:</b> a perfect first layer without kneeling at the bed.</p></div></div>
+</section>
+<section class="idea" id="dial">
+<header><span class="num">8</span><h2>Tuning Dial</h2><span class="kd kd-unchanged">Unchanged</span><span class="tag">in-print UX</span></header>
+<p class="tagline">One radial control for speed, flow, pressure advance, fan and Z.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Radial tuning dial mockup">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">Tune</text><text class="mu" x="380" y="18">Layer 88 / 240</text>
+        <g transform="translate(240 154) rotate(-90)" fill="none" stroke-width="16" stroke-linecap="butt">
+          <circle r="80" stroke="#2a2e3a" stroke-dasharray="86 416.65" stroke-dashoffset="0"/>
+          <circle r="80" stroke="#2a2e3a" stroke-dasharray="86 416.65" stroke-dashoffset="-100.53"/>
+          <circle r="80" stroke="#3fb6c4" stroke-dasharray="86 416.65" stroke-dashoffset="-201.06"/>
+          <circle r="80" stroke="#2a2e3a" stroke-dasharray="86 416.65" stroke-dashoffset="-301.59"/>
+          <circle r="80" stroke="#2a2e3a" stroke-dasharray="86 416.65" stroke-dashoffset="-402.12"/>
+        </g>
+        <text class="mu" x="240" y="124" text-anchor="middle">Selected: PA</text>
+        <text class="big" x="240" y="158" text-anchor="middle">0.042</text>
+        <text class="mu" x="240" y="178" text-anchor="middle">drag to adjust</text>
+        <g class="mu" text-anchor="middle">
+          <text x="308" y="60">Speed 105%</text>
+          <text x="358" y="192">Flow 98%</text>
+          <text x="240" y="268">Pressure advance</text>
+          <text x="122" y="192">Fan 70%</text>
+          <text x="172" y="60">Z &minus;0.05</text>
+        </g>
+        <rect class="pn" x="12" y="210" width="96" height="60" rx="8"/><text class="mu" x="22" y="228">Chamber</text><text class="md" x="22" y="252">42&deg;C</text>
+        <rect class="pn" x="372" y="210" width="96" height="60" rx="8"/><text class="mu" x="382" y="228">Flow actual</text><text class="tx" x="382" y="252">11.4 mm&sup3;/s</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>One radial surface in Print Tune. Tap a segment to pick a value, then drag around the ring to change it.</p><h3>Why now</h3><p>It could feel like a real knob. Print Tune's step changes in #2302 suggest the current controls are still being refined.</p><h3>Builds on</h3><p><code>include/ui_print_tune_overlay.h</code>, gesture recognition.</p><h3>Open questions</h3><ul><li>Prototype it against the current sliders on real hardware before committing. It may only look better.</li><li>Revert to slicer values with one tap.</li></ul><p class="wow"><b>Wow:</b> nudging flow with a thumb, like a mixing desk.</p></div></div>
+</section>
+<section class="idea" id="fleet">
+<header><span class="num">9</span><h2>Next Free Printer</h2><span class="kd kd-new">New</span><span class="tag">new</span><span class="tag">multi-printer</span></header>
+<p class="tagline">The Printers dashboard watches other printers. Next, let it pick one.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Next Free Printer mockup: printers ranked by readiness for a file">
+<rect class="bg" width="480" height="288"/>
+<rect class="pn" width="480" height="28" stroke="none"/>
+<text class="tx" x="12" y="18">Print bracket.gcode on&hellip;</text><text class="mu" x="352" y="18">PLA &middot; red &middot; 0.4 mm</text>
+<rect x="12" y="38" width="456" height="62" rx="8" fill="#1c1f27" stroke="#3fb6c4" stroke-width="2"/>
+<circle cx="38" cy="69" r="8" class="gn"/>
+<text class="md" x="56" y="64">Voron 2.4</text><text class="mu" x="56" y="82">Idle &middot; red PLA in lane 2 &middot; bed clear</text>
+<rect x="378" y="54" width="78" height="30" rx="6" class="ac"/><text class="tx" x="400" y="73" style="fill:#0b0c10">Send</text>
+<rect class="pn" x="12" y="108" width="456" height="62" rx="8"/>
+<circle cx="38" cy="139" r="8" class="yl"/>
+<text class="md" x="56" y="134">K1 Max</text><text class="mu" x="56" y="152">Printing &middot; free in 41 min &middot; red PLA loaded</text>
+<rect x="378" y="124" width="78" height="30" rx="6" fill="#2a2e3a"/><text class="tx" x="394" y="143">Queue</text>
+<rect class="pn" x="12" y="178" width="456" height="62" rx="8"/>
+<circle cx="38" cy="209" r="8" class="rd"/>
+<text class="md" x="56" y="204">Prusa MK4</text><text class="mu" x="56" y="222">Idle &middot; PETG loaded, no red &middot; 0.6 mm nozzle</text>
+<text class="mu" x="380" y="213">2 mismatches</text>
+<text class="mu" x="12" y="266">Ranked on material, color, nozzle and time to free.</text>
+</svg></div></figure>
+<div><h3>What it is</h3><p>From the file browser, choose "print on…" to see your printers ranked by readiness for that file: right material and color loaded, right nozzle, idle or about to be. Send it, or add it to that printer's queue.</p><h3>Why now</h3><p>The Printers dashboard, the print queue and filament mapping now exist. Combining them answers the question every owner of several printers asks.</p><h3>Builds on</h3><p>The Printers dashboard, the print queue, <code>filament_mapper</code>, nozzle size capability (<code>plans/2026-11-26-nozzle-size-capability.md</code>), multi-printer config.</p><h3>Open questions</h3><ul><li>Sending a file to another printer needs an upload path and authentication to that printer's Moonraker. This is network-facing work, so it needs a threat check first.</li><li>Bed clear is unknown without a sensor or camera. Ask before sending.</li><li>This is remote-flavored. It is justified only because you are standing at one of your printers.</li></ul><p class="wow"><b>Wow:</b> "which printer can take this right now?" answered in one tap.</p></div></div>
+</section>
+<section class="idea" id="energy">
+<header><span class="num">10</span><h2>Energy ledger</h2><span class="kd kd-narrowed">Narrowed</span><span class="tag">cost</span></header>
+<p class="tagline">Print cost has shipped. This replaces the typed-in wattage with measured power.</p>
+<div class="cols"><figure><div class="bezel"><svg viewBox="0 0 480 288" role="img" aria-label="Cost dashboard mockup">
+        <rect class="bg" width="480" height="288"/>
+        <rect class="pn" width="480" height="28" stroke="none"/>
+        <text class="tx" x="12" y="18">Print cost</text><text class="mu" x="384" y="18">benchy.gcode</text>
+        <rect class="pn" x="12" y="38" width="200" height="126" rx="8"/>
+        <text class="mu" x="24" y="56">This print</text><text class="big" x="24" y="90">$2.45</text>
+        <rect x="24" y="104" width="176" height="10" rx="5" fill="#2a2e3a"/><rect x="24" y="104" width="154" height="10" rx="5" class="or"/>
+        <circle cx="30" cy="132" r="4" class="or"/><text class="mu" x="40" y="136">Filament $2.14 &middot; 38 g</text>
+        <circle cx="30" cy="150" r="4" fill="#3fb6c4"/><text class="mu" x="40" y="154">Power $0.31 &middot; 0.9 kWh</text>
+        <rect class="pn" x="224" y="38" width="244" height="126" rx="8"/>
+        <text class="mu" x="236" y="56">Last 12 prints</text>
+        <g class="or" opacity=".9">
+          <rect x="240" y="124" width="14" height="30"/><rect x="259" y="108" width="14" height="46"/><rect x="278" y="132" width="14" height="22"/>
+          <rect x="297" y="92" width="14" height="62"/><rect x="316" y="116" width="14" height="38"/><rect x="335" y="128" width="14" height="26"/>
+          <rect x="354" y="80" width="14" height="74"/><rect x="373" y="120" width="14" height="34"/><rect x="392" y="112" width="14" height="42"/>
+          <rect x="411" y="126" width="14" height="28"/><rect x="430" y="100" width="14" height="54"/>
+        </g>
+        <rect x="449" y="118" width="14" height="36" fill="#3fb6c4"/>
+        <line class="ln" x1="236" y1="154" x2="462" y2="154"/>
+        <rect class="pn" x="12" y="176" width="146" height="64" rx="8"/><text class="mu" x="24" y="194">Live draw</text><text class="md" x="24" y="222">212 W</text>
+        <rect class="pn" x="166" y="176" width="146" height="64" rx="8"/><text class="mu" x="178" y="194">This month</text><text class="md" x="178" y="222">$41.80</text>
+        <rect class="pn" x="320" y="176" width="148" height="64" rx="8"/><text class="mu" x="332" y="194">Avg per print</text><text class="md" x="332" y="222">$2.61</text>
+        <text class="mu" x="12" y="270">Power measured by the plug, not a typed-in wattage.</text>
+      </svg></div></figure>
+<div><h3>What it is</h3><p>Where a power device reports power or energy, use the measured kWh for each print instead of the typed-in wattage. Add a monthly total to the history dashboard.</p><h3>Why now</h3><p>It is a small step from #2132 that makes the electricity number real.</p><h3>Builds on</h3><p><code>include/print_cost.h</code>, <code>power_device_state</code>, the history dashboard.</p><h3>Open questions</h3><ul><li>Check which Moonraker power device types actually report energy. Keep the wattage setting as the fallback.</li></ul><p class="wow"><b>Wow:</b> the cost of a print, from what the plug actually measured.</p></div></div>
+</section>
+
+<h2 class="sec">Retired</h2>
+<div class="note" style="border-left-color:var(--line)"><ul style="margin:0">
+<li><b>Spool Station.</b> Scanning, scan to lane, New Spool and printing a label after saving have all shipped. The remaining gap, looking up a retail barcode, is small. The NFC spool tags design (<code>plans/2026-10-22-spool-tags-design.md</code>, #1861) is the better path forward.</li>
+<li><b>Material IQ.</b> Per-material pressure advance, Z offset, max flow, temperatures and per-lane drying have shipped. Retraction per material and drying schedules are small follow-ups, not a headliner.</li>
+<li><b>First-Layer Coach (camera version).</b> It shipped as a strip-based calibration instead. The camera half lives on as idea 7.</li>
+</ul></div>
+
+<footer>Published from <code>docs/devel/plans/2026-12-11-post-1.0-feature-ideas.html</code>. Like every file in <code>plans/</code>, delete it when the work it describes ships.</footer>
+</div>
+</body>
+</html>
