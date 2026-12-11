@@ -34,6 +34,7 @@ DryerSpec vds_spec() {
     spec.supports_keep_dry = true;
     spec.keep_dry_off_stops_cycle = true;
     spec.zones = {{"a", "Chamber A"}, {"b", "Chamber B"}};
+    spec.drawing = "vds_drawing";
     return spec;
 }
 
@@ -205,6 +206,7 @@ TEST_CASE_METHOD(RegistryFixture, "Readings merge field by field", "[standalone_
     REQUIRE(reg().update_dryer("t1", "vds", r2).empty());
 
     auto zone = reg().environment_zones(h)[0];
+    CHECK(zone.drawing == "vds_drawing");
     CHECK(zone.env.temperature_c == Catch::Approx(41.5f));
     CHECK(zone.env.humidity_pct == Catch::Approx(23.0f));
     CHECK(zone.env.has_humidity);
