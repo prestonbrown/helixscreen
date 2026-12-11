@@ -96,10 +96,17 @@ enum class UnitArtScope { Unit, Device };
 bool unit_art_available(const AmsSystemInfo& info, int unit_index, bool has_dryer = false,
                         UnitArtScope scope = UnitArtScope::Unit);
 
+/// Whether the drawing named @p drawing_id (a tray::UnitShell id) has art at its own lane count.
+bool unit_art_drawing_available(const std::string& drawing_id);
+
 void register_unit_art_widget();
 lv_obj_t* unit_art_create(lv_obj_t* parent, UnitArtTier tier);
 void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index,
                        bool has_dryer = false, UnitArtScope scope = UnitArtScope::Unit);
+
+/// Show the drawing named @p drawing_id for a device with no filament system behind it, such as
+/// a standalone dryer: every bay a bare reel. Hides the widget when the drawing has no art.
+void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id);
 
 /// Whether the widget currently shows its single flattened image.
 bool unit_art_is_flattened(lv_obj_t* art);

@@ -7,6 +7,8 @@
 #include "ams_types.h"
 #include "ams_unit_shell.h"
 #include "display_settings_manager.h"
+#include "printer_discovery.h"
+#include "standalone_dryer_providers.h"
 #include "theme_manager.h"
 #include "unit_art_geometry.h"
 
@@ -287,6 +289,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: hides itself with no art", "
     unit.slot_count = 4;
     info.units.push_back(unit);
     unit_art_set_unit(art, info, 0);
+    CHECK(lv_obj_is_hidden(art));
+}
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "unit art widget: a standalone dryer shows its provider's drawing, a bay a chamber",
+    "[ams][unit-art][standalone_dryer]") {
+    PrinterDiscovery hw;
+    hw.set_printer_objects({"toolhead", "ff_vds"});
+    const auto dryers = standalone_dryer::native_dryers(hw);
+    REQUIRE(dryers.size() == 1);
+    const standalone_dryer::DryerSpec& vds = dryers[0];
+    REQUIRE(unit_art_drawing_available(vds.drawing));
+
+    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
+    lv_obj_set_size(art, 320, 240);
+    unit_art_set_drawing(art, vds.drawing);
+    CHECK_FALSE(lv_obj_is_hidden(art));
+    lv_area_t spool;
+    lv_point_t outlet;
+    const int chambers = static_cast<int>(vds.zones.size());
+    CHECK(unit_art_lane_place(art, chambers - 1, spool, outlet));
+    CHECK_FALSE(unit_art_lane_place(art, chambers, spool, outlet));
+    // A chamber holds no spool anyone reported: its bay is a bare reel.
+    CHECK(lv_obj_is_hidden(unit_art_lane_color_obj(art, 0)));
+
+    unit_art_set_drawing(art, "");
     CHECK(lv_obj_is_hidden(art));
 }
 

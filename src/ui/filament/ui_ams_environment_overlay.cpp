@@ -862,18 +862,21 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_int(&unit_logo_color_subject_, logo.color ? 1 : 0);
     lv_subject_set_int(&unit_logo_visible_subject_, has_logo ? 1 : 0);
     // The dryer belongs to the whole device, so a unit that is one slice of a device shows all
-    // of it.
+    // of it. A standalone dryer shows the drawing its provider names.
     const bool has_art =
-        filament_system && info &&
-        helix::ui::unit_art_available(*info, zone.unit_index,
-                                      helix::ui::unit_reports_climate(zone.unit_index),
-                                      helix::ui::UnitArtScope::Device);
+        filament_system
+            ? info && helix::ui::unit_art_available(
+                          *info, zone.unit_index, helix::ui::unit_reports_climate(zone.unit_index),
+                          helix::ui::UnitArtScope::Device)
+            : helix::ui::unit_art_drawing_available(zone.drawing);
     lv_subject_set_int(&unit_art_visible_subject_, has_art ? 1 : 0);
     lv_obj_t* const unit_art = lv_obj_find_by_name(overlay_root_, "unit_art_picture");
     if (filament_system && info)
         helix::ui::unit_art_set_unit(unit_art, *info, zone.unit_index,
                                      helix::ui::unit_reports_climate(zone.unit_index),
                                      helix::ui::UnitArtScope::Device);
+    else if (!filament_system)
+        helix::ui::unit_art_set_drawing(unit_art, zone.drawing);
 
     // A standalone dryer has no lanes; the line says who drives it instead.
     const std::string gates = filament_system ? zone_slot_text(zone, slot_noun) : zone.source_note;

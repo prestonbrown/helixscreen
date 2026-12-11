@@ -165,9 +165,9 @@ TEST_CASE("unit type: the choices are every drawing with art for the unit's bays
             }
         }
     }
-    // Every baked drawing can be picked, but for the halves of a device drawn whole: a new one
-    // with no choice row fails here.
-    const std::set<std::string> halves{"yammu_upper", "yammu_lower"};
+    // Every baked drawing can be picked, but for the halves of a device drawn whole and the
+    // standalone dryers, which no filament unit is: a new one with no choice row fails here.
+    const std::set<std::string> halves{"yammu_upper", "yammu_lower", "ff_vds"};
     for (const auto& dir : std::filesystem::directory_iterator("assets/images/units")) {
         if (dir.is_directory()) {
             const std::string id = dir.path().filename().string();

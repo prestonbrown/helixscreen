@@ -888,22 +888,13 @@ lv_obj_t* unit_art_create(lv_obj_t* parent, UnitArtTier tier) {
     return make_widget(parent, tier);
 }
 
-void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,
-                       UnitArtScope scope) {
-    ArtData* data = art ? data_of(art) : nullptr;
-    if (!data)
-        return;
-    if (!unit_art_available(info, unit_index, has_dryer, scope)) {
-        lv_obj_set_hidden(art, true);
-        return;
-    }
-    const tray::DeviceShell drawn = art_shell_for(info, unit_index, has_dryer, scope);
-    const tray::UnitShell* shell = drawn.shell;
-    const AmsUnit& unit = info.units[static_cast<size_t>(unit_index)];
-    const std::vector<UnitArtLane> lanes = art_lanes(info, drawn.unit_indices);
+namespace {
+
+/// Shows @p shell on @p art with @p lanes, building its layers when the drawing, its lane count or
+/// its colors changed.
+void show_shell(lv_obj_t* art, ArtData* data, const tray::UnitShell* shell,
+                const std::vector<UnitArtLane>& lanes, const std::vector<UnitColorLayer>& regions) {
     const int lane_count = static_cast<int>(lanes.size());
-    const std::vector<UnitColorLayer> regions =
-        unit_color_layers(shell->color_regions, unit_art_colors(unit));
     const uint64_t colors_key = unit_color_layers_key(regions);
     if (data->built_id != shell->id || data->built_lanes != lane_count ||
         data->built_colors != colors_key)
@@ -934,6 +925,49 @@ void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index,
     data->lane_key = key;
     flatten(art, data, key ^ marks_key(data));
     refresh_spins(art, data);
+}
+
+/// The drawing named @p drawing_id, when it has art at its own lane count.
+const tray::UnitShell* drawing_with_art(const std::string& drawing_id) {
+    const tray::UnitShell* shell =
+        drawing_id.empty() ? nullptr : tray::unit_shell_by_id(drawing_id.c_str());
+    return shell && tray::unit_shell_has_art_for(*shell, shell->art_lanes) ? shell : nullptr;
+}
+
+} // namespace
+
+bool unit_art_drawing_available(const std::string& drawing_id) {
+    return drawing_with_art(drawing_id) != nullptr;
+}
+
+void unit_art_set_drawing(lv_obj_t* art, const std::string& drawing_id) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    if (!data)
+        return;
+    const tray::UnitShell* shell = drawing_with_art(drawing_id);
+    if (!shell) {
+        lv_obj_set_hidden(art, true);
+        return;
+    }
+    // Nothing reports what the device holds, so every bay is drawn as a bare reel.
+    show_shell(art, data, shell, std::vector<UnitArtLane>(static_cast<size_t>(shell->art_lanes)),
+               {});
+}
+
+void unit_art_set_unit(lv_obj_t* art, const AmsSystemInfo& info, int unit_index, bool has_dryer,
+                       UnitArtScope scope) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    if (!data)
+        return;
+    if (!unit_art_available(info, unit_index, has_dryer, scope)) {
+        lv_obj_set_hidden(art, true);
+        return;
+    }
+    const tray::DeviceShell drawn = art_shell_for(info, unit_index, has_dryer, scope);
+    const tray::UnitShell* shell = drawn.shell;
+    const AmsUnit& unit = info.units[static_cast<size_t>(unit_index)];
+    show_shell(art, data, shell, art_lanes(info, drawn.unit_indices),
+               unit_color_layers(shell->color_regions, unit_art_colors(unit)));
 
     if (data->track) {
         const int gate = info.current_slot - unit.first_slot_global_index;

@@ -39,7 +39,8 @@ struct EnvironmentZone {
     std::string device_id;    ///< Standalone: the dryer the zone belongs to; empty otherwise
     std::string device_label; ///< Standalone: the dryer's name, for titles and group headers
     std::string source_note;  ///< Standalone: who drives it ("Plugin: VDS Dryer"); may be empty
-    std::string setup_hint;   ///< Standalone: shown while dryer.offline; may be empty
+    std::string drawing;    ///< Standalone: the dryer's unit drawing (a UnitShell id); may be empty
+    std::string setup_hint; ///< Standalone: shown while dryer.offline; may be empty
 };
 
 /**
