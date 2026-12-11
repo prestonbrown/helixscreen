@@ -10,6 +10,8 @@
 #include "klippy_state.h"
 #include "tile_grid_fit.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -253,7 +255,8 @@ std::string unavailable_headline(const std::string& klippy_state) {
 
 } // namespace
 
-TileText tile_text(const PeerStatus& status, TileState state, int time_left_s, double now_epoch_s) {
+TileText tile_text(const PeerStatus& status, TileState state, int time_left_s, double now_epoch_s,
+                   double last_seen_epoch_s) {
     TileText text;
     const double progress = job_progress(status);
     const int percent = progress >= 0.0
@@ -269,6 +272,11 @@ TileText tile_text(const PeerStatus& status, TileState state, int time_left_s, d
         break;
     case TileState::Offline:
         text.headline = lv_tr("Offline");
+        if (last_seen_epoch_s > 0.0 && now_epoch_s >= last_seen_epoch_s) {
+            text.detail = fmt::format(fmt::runtime(lv_tr("Last seen {}")),
+                                      display_format::format_relative_time(static_cast<uint64_t>(
+                                          (now_epoch_s - last_seen_epoch_s) * 1000.0)));
+        }
         break;
     case TileState::Unavailable:
         text.headline = unavailable_headline(status.klippy_state);

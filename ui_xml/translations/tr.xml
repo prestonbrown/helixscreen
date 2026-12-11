@@ -2802,6 +2802,7 @@
   <translation tag="Last print canceled" tr="Son baskı iptal edildi"/>
   <translation tag="Last print failed" tr="Son baskı başarısız oldu"/>
   <translation tag="Last run {}" tr="Son çalıştırma {}"/>
+  <translation tag="Last seen {}" tr="Son görülme {}"/>
   <translation tag="Last strip" tr="Son şerit"/>
   <translation tag="Last tuned {}" tr="Son ayarlama {}"/>
   <translation tag="Later" tr="Daha Sonra"/>
@@ -3638,6 +3639,7 @@
   <translation tag="Open motion controls for jogging" tr="Hassas hareket kontrollerini aç"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." tr="Bu plakayı yeniden yazdırmak için Baskı Dosyaları bölümünden .3mf dosyasını açın."/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" tr="CFS ünitesini açın ve yuvadaki kopmuş filamenti çıkarın"/>
+  <translation tag="Open the Printers dashboard at startup" tr="Başlangıçta yazıcı panosunu aç"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." tr="Soğutmak için kapağı açın, egzoz fanını kontrol edin ve ardından baskıya devam edin."/>
   <translation tag="Open the extruder as your manual shows." tr="Ekstrüderi kullanım kılavuzunda gösterildiği şekilde açın."/>
   <translation tag="Open the slot editor when you load a new spool" tr="Yeni makara yüklerken yuva düzenleyicisini aç"/>
@@ -5005,6 +5007,7 @@
   <translation tag="Start failed" tr="Başlatma başarısız"/>
   <translation tag="Start next" tr="Sonrakini başlat"/>
   <translation tag="Start next: {}" tr="Sıradakini başlat: {}"/>
+  <translation tag="Start on Printers" tr="Yazıcılar ile başla"/>
   <translation tag="Start options for prints from other apps" tr="Diğer uygulamalardan gelen baskılar için başlangıç seçenekleri"/>
   <translation tag="Start over" tr="Baştan başla"/>
   <translation tag="Start print anyway?" tr="Baskı yine de başlatılsın mı?"/>

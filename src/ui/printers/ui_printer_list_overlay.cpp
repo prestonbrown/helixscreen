@@ -110,6 +110,10 @@ void PrinterListOverlay::register_callbacks() {
              }
              get_printer_list_overlay().handle_delete_printer(id);
          }},
+        {"on_start_on_dashboard_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_start_on_dashboard(event_checked(e));
+         }},
         {"on_printer_switcher_changed",
          [](lv_event_t* e) {
              bool enabled = event_checked(e);

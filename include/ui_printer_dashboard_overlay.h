@@ -74,6 +74,8 @@ class PrinterDashboardOverlay : public OverlayBase {
     void tick();
     void update_cameras();
     void stop_camera(size_t entry_index);
+    /// Stores when @p entry last answered, so the next session can say.
+    void remember_last_seen(Entry& entry, bool save);
     [[nodiscard]] lv_obj_t* grid() const;
     [[nodiscard]] lv_obj_t* camera_image_for(size_t entry_index) const;
     [[nodiscard]] int slot_of(size_t entry_index) const;

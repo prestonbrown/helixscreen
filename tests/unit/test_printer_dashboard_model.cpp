@@ -264,6 +264,14 @@ TEST_CASE("tile_text says how long ago a finished job ended", "[printer-dashboar
                          helix::display_format::format_relative_time(0)));
 }
 
+TEST_CASE("tile_text says when an offline printer last answered", "[printer-dashboard]") {
+    PeerStatus s;
+    s.reach = Reach::Offline;
+    const std::string ago = helix::display_format::format_relative_time(7'200'000);
+    CHECK(contains(tile_text(s, TileState::Offline, -1, 10'000.0, 10'000.0 - 7200.0).detail, ago));
+    CHECK(tile_text(s, TileState::Offline, -1, 10'000.0, 0.0).detail.empty());
+}
+
 TEST_CASE("tile_text names why Klipper is not ready", "[printer-dashboard]") {
     PeerStatus s;
     s.reach = Reach::Online;

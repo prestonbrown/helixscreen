@@ -2802,6 +2802,7 @@
   <translation tag="Last print canceled" de="Letzter Druck abgebrochen"/>
   <translation tag="Last print failed" de="Letzter Druck fehlgeschlagen"/>
   <translation tag="Last run {}" de="Zuletzt ausgeführt {}"/>
+  <translation tag="Last seen {}" de="Zuletzt gesehen {}"/>
   <translation tag="Last strip" de="Letzter Streifen"/>
   <translation tag="Last tuned {}" de="Zuletzt abgestimmt: {}"/>
   <translation tag="Later" de="Später"/>
@@ -3638,6 +3639,7 @@
   <translation tag="Open motion controls for jogging" de="Bewegungssteuerung öffnen"/>
   <translation tag="Open the .3mf in Print Files to print this plate again." de="Öffne die .3mf in Druckdateien, um diese Platte erneut zu drucken."/>
   <translation tag="Open the CFS unit and remove the broken filament from the slot" de="CFS-Einheit öffnen und das gebrochene Filament aus dem Slot entfernen"/>
+  <translation tag="Open the Printers dashboard at startup" de="Beim Start die Druckerübersicht öffnen"/>
   <translation tag="Open the door or lid to let it cool, check the exhaust fan, then resume." de="Tür oder Deckel zum Abkühlen öffnen, den Abluftlüfter prüfen, dann fortsetzen."/>
   <translation tag="Open the extruder as your manual shows." de="Extruder wie im Handbuch gezeigt öffnen."/>
   <translation tag="Open the slot editor when you load a new spool" de="Slot-Editor öffnen, wenn eine neue Spule eingelegt wird"/>
@@ -5005,6 +5007,7 @@
   <translation tag="Start failed" de="Start fehlgeschlagen"/>
   <translation tag="Start next" de="Nächstes starten"/>
   <translation tag="Start next: {}" de="Nächstes starten: {}"/>
+  <translation tag="Start on Printers" de="Mit Druckern starten"/>
   <translation tag="Start options for prints from other apps" de="Startoptionen für Drucke aus anderen Apps"/>
   <translation tag="Start over" de="Neu starten"/>
   <translation tag="Start print anyway?" de="Druck trotzdem starten?"/>

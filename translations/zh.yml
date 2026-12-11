@@ -2933,6 +2933,7 @@ translations:
   Last print canceled: 上次打印已取消
   Last print failed: 上次打印失败
   Last run {}: "上次运行 {}"
+  Last seen {}: '最后在线 {}'
   Last strip: 最后一条
   Last tuned {}: 上次调校：{}
   Later: 稍后
@@ -3779,6 +3780,7 @@ translations:
   Open motion controls for jogging: 打开手动移动控制
   Open the .3mf in Print Files to print this plate again.: '请在打印文件中打开该 .3mf 以再次打印此板。'
   Open the CFS unit and remove the broken filament from the slot: 请打开 CFS 单元并从槽位中取出断裂的耗材
+  Open the Printers dashboard at startup: '启动时打开打印机总览'
   Open the door or lid to let it cool, check the exhaust fan, then resume.: '请打开门或顶盖降温，检查排风扇，然后恢复。'
   Open the extruder as your manual shows.: "按手册打开挤出机。"
   Open the slot editor when you load a new spool: '装入新料盘时打开槽位编辑器'
@@ -5168,6 +5170,7 @@ translations:
   Start failed: 启动失败
   Start next: '开始下一个'
   'Start next: {}': '开始下一个：{}'
+  Start on Printers: '启动时显示打印机'
   Start options for prints from other apps: '其他应用发起的打印的启动选项'
   Start over: '重新开始'
   Start print anyway?: 仍要开始打印吗？

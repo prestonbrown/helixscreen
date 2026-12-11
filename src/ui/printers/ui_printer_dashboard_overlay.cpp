@@ -46,6 +46,13 @@ constexpr int kViewTiles = 0;
 constexpr int kViewRows = 1;
 /// The most frames a second a tile's camera decodes: several streams share the CPU.
 constexpr int kTileMaxFps = 10;
+/// Where each printer keeps when it last answered the dashboard (epoch seconds).
+constexpr const char* kLastSeenKey = "dashboard_last_seen";
+
+std::string last_seen_path(const std::string& printer_id) {
+    return "/printers/" + printer_id + "/" + kLastSeenKey;
+}
+
 /// How long a camera whose stream gave up waits before it is tried again.
 constexpr uint32_t kCameraRetryMs = 30000;
 
@@ -94,6 +101,9 @@ struct PrinterDashboardOverlay::Entry {
     TileState state = TileState::Connecting;
     /// A camera frame is showing in this entry's tile.
     bool has_frame = false;
+    /// When the printer last answered (epoch seconds), and whether it has this session.
+    double last_seen = 0.0;
+    bool answered = false;
     /// lv_tick time before which a camera that gave up is not started again.
     uint32_t camera_retry_at = 0;
 #if HELIX_HAS_CAMERA
@@ -199,6 +209,7 @@ void PrinterDashboardOverlay::start_watching() {
         entry->name = cfg->get_printer_display_name(ids[i], ids[i]);
         entry->picture =
             PrinterImageManager::instance().get_image_path_for_printer(ids[i], screen_w);
+        entry->last_seen = cfg->get<double>(last_seen_path(ids[i]), 0.0);
         auto on_changed = [this]() { refresh(); };
         entry->peek =
             s_peek_factory ? s_peek_factory(ids[i], static_cast<int>(i), on_changed) : nullptr;
@@ -217,11 +228,28 @@ void PrinterDashboardOverlay::start_watching() {
 }
 
 void PrinterDashboardOverlay::stop_watching() {
+    bool seen = false;
     for (size_t i = 0; i < entries_.size(); ++i) {
         stop_camera(i);
+        if (entries_[i]->answered) {
+            remember_last_seen(*entries_[i], false);
+            seen = true;
+        }
+    }
+    if (seen) {
+        Config::get_instance()->save();
     }
     entries_.clear();
     order_.clear();
+}
+
+void PrinterDashboardOverlay::remember_last_seen(Entry& entry, bool save) {
+    auto* cfg = Config::get_instance();
+    cfg->set<double>(last_seen_path(entry.id), entry.last_seen);
+    entry.answered = false;
+    if (save) {
+        cfg->save();
+    }
 }
 
 // =============================================================================
@@ -311,9 +339,18 @@ void PrinterDashboardOverlay::refresh() {
     }
     std::vector<TileState> states;
     states.reserve(entries_.size());
+    const double now_s = static_cast<double>(std::time(nullptr));
     for (auto& entry : entries_) {
+        const TileState before = entry->state;
         entry->state = dashboard::classify(entry->peek->status());
         states.push_back(entry->state);
+        if (entry->peek->status().reach == dashboard::Reach::Online) {
+            entry->answered = true;
+            entry->last_seen = now_s;
+        } else if (entry->state == TileState::Offline && before != TileState::Offline &&
+                   entry->answered) {
+            remember_last_seen(*entry, true);
+        }
     }
     std::vector<size_t> order = dashboard::tile_order(states);
     if (order != order_) {
@@ -330,11 +367,10 @@ void PrinterDashboardOverlay::refresh() {
     }
 
     const std::string active_id = Config::get_instance()->get_active_printer_id();
-    const double now_s = static_cast<double>(std::time(nullptr));
     for (size_t slot = 0; slot < order_.size(); ++slot) {
         const Entry& entry = *entries_[order_[slot]];
-        const dashboard::TileText text = dashboard::tile_text(entry.peek->status(), entry.state,
-                                                              entry.peek->time_left_s(), now_s);
+        const dashboard::TileText text = dashboard::tile_text(
+            entry.peek->status(), entry.state, entry.peek->time_left_s(), now_s, entry.last_seen);
         set_string_if_changed(s_name, slot, entry.name);
         set_string_if_changed(s_picture, slot, entry.picture);
         set_int_if_changed(s_state, slot, static_cast<int>(entry.state));

@@ -2933,6 +2933,7 @@ translations:
   Last print canceled: 前回の印刷がキャンセルされました
   Last print failed: 前回の印刷が失敗しました
   Last run {}: "前回の実行 {}"
+  Last seen {}: '最終接続 {}'
   Last strip: 最後のストリップ
   Last tuned {}: '最終調整: {}'
   Later: 後で
@@ -3779,6 +3780,7 @@ translations:
   Open motion controls for jogging: ジョグ操作を開く
   Open the .3mf in Print Files to print this plate again.: 'このプレートを再印刷するには、印刷ファイルで .3mf を開いてください。'
   Open the CFS unit and remove the broken filament from the slot: CFS ユニットを開け、スロットから折れたフィラメントを取り除いてください
+  Open the Printers dashboard at startup: '起動時にプリンター一覧を開く'
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'ドアまたはふたを開けて冷まし、排気ファンを確認してから再開してください。'
   Open the extruder as your manual shows.: "マニュアルに従ってエクストルーダーを開きます。"
   Open the slot editor when you load a new spool: '新しいスプールを装填したときにスロットエディタを開く'
@@ -5168,6 +5170,7 @@ translations:
   Start failed: 開始に失敗
   Start next: '次を開始'
   'Start next: {}': '次を開始：{}'
+  Start on Printers: 'プリンター一覧で起動'
   Start options for prints from other apps: '他のアプリからの印刷の開始オプション'
   Start over: '最初からやり直す'
   Start print anyway?: それでも印刷を開始しますか？

@@ -12,6 +12,10 @@
                             label="Show Printer Switcher" icon="printer_3d"
                             description="Show printer icon in navigation bar" subject="show_printer_switcher"
                             callback="on_printer_switcher_changed"/>
+        <setting_toggle_row name="row_start_on_dashboard"
+                            label="Start on Printers" icon="view_grid"
+                            description="Open the Printers dashboard at startup" subject="start_on_dashboard"
+                            callback="on_start_on_dashboard_changed"/>
       </setting_group>
       <setting_group name="group_printers">
         <setting_group_header title="PRINTERS"/>

@@ -860,6 +860,11 @@ int Application::run(int argc, char** argv) {
 
         // Phase 13: Apply startup CLI actions (if not in wizard)
         if (!m_wizard_active) {
+            // First, so a screen the command line asks for opens on top of it.
+            if (SettingsManager::instance().get_start_on_dashboard() && m_config &&
+                m_config->get_printer_ids().size() > 1) {
+                helix::ui::open_printer_dashboard();
+            }
             apply_startup_cli_actions();
             // No wizard will run — finalize the home panel immediately so its
             // default layout reflects currently-connected hardware.

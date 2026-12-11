@@ -2933,6 +2933,7 @@ translations:
   Last print canceled: Последняя печать отменена
   Last print failed: Последняя печать не удалась
   Last run {}: "Последний запуск {}"
+  Last seen {}: 'Последний раз в сети {}'
   Last strip: Последняя полоска
   Last tuned {}: 'Последняя настройка: {}'
   Later: Позже
@@ -3779,6 +3780,7 @@ translations:
   Open motion controls for jogging: Управление перемещением осей
   Open the .3mf in Print Files to print this plate again.: 'Откройте .3mf в разделе «Файлы Gcode», чтобы снова напечатать эту пластину.'
   Open the CFS unit and remove the broken filament from the slot: Откройте блок CFS и извлеките сломанный филамент из слота
+  Open the Printers dashboard at startup: 'Открывать панель принтеров при запуске'
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Откройте дверцу или крышку, чтобы охладить, проверьте вытяжной вентилятор, затем продолжите.'
   Open the extruder as your manual shows.: "Откройте экструдер по руководству."
   Open the slot editor when you load a new spool: 'Открывать редактор слота при установке новой катушки'
@@ -5168,6 +5170,7 @@ translations:
   Start failed: Ошибка запуска
   Start next: 'Запустить следующую'
   'Start next: {}': 'Запустить следующую: {}'
+  Start on Printers: 'Запуск на экране принтеров'
   Start options for prints from other apps: 'Параметры запуска для печати из других приложений'
   Start over: 'Начать заново'
   Start print anyway?: Всё равно начать печать?

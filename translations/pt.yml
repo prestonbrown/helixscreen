@@ -2933,6 +2933,7 @@ translations:
   Last print canceled: Última impressão cancelada
   Last print failed: Última impressão falhou
   Last run {}: "Última execução {}"
+  Last seen {}: 'Visto pela última vez {}'
   Last strip: Última faixa
   Last tuned {}: 'Último ajuste: {}'
   Later: Depois
@@ -3779,6 +3780,7 @@ translations:
   Open motion controls for jogging: Abrir os controles de movimento
   Open the .3mf in Print Files to print this plate again.: 'Abra o .3mf em Arquivos de Impressão para imprimir esta placa novamente.'
   Open the CFS unit and remove the broken filament from the slot: Abra a unidade CFS e remova o filamento partido do slot
+  Open the Printers dashboard at startup: 'Abrir o painel de impressoras ao iniciar'
   Open the door or lid to let it cool, check the exhaust fan, then resume.: 'Abra a porta ou a tampa para esfriar, verifique o exaustor e retome.'
   Open the extruder as your manual shows.: "Abra o extrusor como mostra o manual."
   Open the slot editor when you load a new spool: 'Abrir o editor de slot ao carregar um novo carretel'
@@ -5168,6 +5170,7 @@ translations:
   Start failed: Falha ao iniciar
   Start next: 'Iniciar próximo'
   'Start next: {}': 'Iniciar próximo: {}'
+  Start on Printers: 'Iniciar em Impressoras'
   Start options for prints from other apps: 'Opções de início para impressões de outros apps'
   Start over: 'Recomeçar'
   Start print anyway?: Iniciar impressão mesmo assim?

@@ -154,9 +154,10 @@ struct TileText {
  * line.
  *
  * @param time_left_s Seconds left, or negative when unknown
- * @param now_epoch_s Wall clock, for how long ago a job ended
+ * @param now_epoch_s Wall clock, for how long ago a job ended or the printer answered
+ * @param last_seen_epoch_s When an offline printer last answered; 0 for never
  */
 [[nodiscard]] TileText tile_text(const PeerStatus& status, TileState state, int time_left_s,
-                                 double now_epoch_s);
+                                 double now_epoch_s, double last_seen_epoch_s = 0.0);
 
 } // namespace helix::dashboard
