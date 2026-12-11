@@ -565,6 +565,96 @@ jobs:
         path: build/bin/helix-screen
         retention-days: 7
 
+  # The iOS app for the simulator: the one place CI proves ios/ and the shared
+  # cmake/helix_app.cmake still configure and link for an Apple SDK. Nothing runs
+  # on the runner: the app is built, not booted. Like build-macos it is not in
+  # build-status's needs: a runner or Xcode image change shows as this job's own
+  # red mark and never turns the Build verdict red.
+  build-ios:
+    name: Build (iOS simulator)
+    runs-on: macos-15
+    needs: [changes, test-shell, test-telemetry-worker]
+    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
+    # About 25 minutes cold; the ceiling is for a hung submodule fetch.
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    # The macos-15 image carries several Xcodes and its default moves between
+    # images, so the one the iOS 16 deployment target and the SDK were
+    # verified with is named.
+    - name: Select Xcode
+      run: |
+        sudo xcode-select -s /Applications/Xcode_16.4.app
+        xcodebuild -version
+        xcrun --sdk iphonesimulator --show-sdk-path
+
+    - name: Install dependencies
+      run: |
+        brew install ninja ccache make
+        # The patch step needs GNU make >= 4.2; /usr/bin/make is Apple's 3.81.
+        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+    # Restored from the newest generation and saved from main only, as in
+    # build-macos. The key family is not build-macos's: a simulator build shares
+    # no objects with a macOS one.
+    - name: Restore ccache
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/Library/Caches/ccache
+        key: ccache-ios-sim-macos-15-${{ github.sha }}
+        restore-keys: |
+          ccache-ios-sim-macos-15-
+
+    - name: Configure ccache
+      run: |
+        echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
+        ccache --set-config=max_size=2G
+        ccache --set-config=compression=true
+        ccache -z
+
+    - name: Apply submodule patches
+      run: make apply-patches
+
+    - name: Configure
+      run: |
+        cmake -S ios -B build/ios-sim -G Ninja \
+          -DCMAKE_SYSTEM_NAME=iOS \
+          -DCMAKE_OSX_SYSROOT=iphonesimulator \
+          -DCMAKE_OSX_ARCHITECTURES=arm64 \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+
+    - name: Build HelixScreen.app (simulator)
+      timeout-minutes: 45
+      run: |
+        ninja -C build/ios-sim
+        test -x build/ios-sim/HelixScreen.app/HelixScreen
+        ccache -s
+
+    - name: Trim ccache
+      if: success() && github.ref == 'refs/heads/main'
+      run: |
+        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
+        ccache -s | grep -i 'cache size'
+
+    - name: Save ccache
+      if: always() && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/Library/Caches/ccache
+        key: ccache-ios-sim-macos-15-${{ github.sha }}
+
   build-android:
     name: Build (Android)
     runs-on: ubuntu-22.04
@@ -937,7 +1027,7 @@ jobs:
   # deletes a family's newest entry.
   prune-ccache:
     name: Prune superseded ccaches
-    needs: [changes, compile-ubuntu, build-macos, build-android, link-aux-binaries]
+    needs: [changes, compile-ubuntu, build-macos, build-ios, build-android, link-aux-binaries]
     if: >-
       ${{ always() && needs.changes.outputs.docs_only != 'true' && github.event_name == 'push'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) }}
