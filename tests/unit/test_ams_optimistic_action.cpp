@@ -603,6 +603,47 @@ TEST_CASE_METHOD(OptimisticSidebarFixture, "Happy Hare cold unload: heats first,
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "Happy Hare: a preheat that ends during the firmware's own load waits for it",
+                 "[ams][optimistic_action][happy_hare][preheat][busy_dispatch]") {
+    // Happy Hare starts a load of its own while the sidebar preheats. Sending T0
+    // then is refused as busy; the load waits for Idle and is sent once.
+    auto& hh = build_hh();
+    std::vector<std::string> errors;
+    helix::ui::set_test_notification_error_hook(
+        [&errors](const std::string& msg) { errors.push_back(msg); });
+    auto settle = [&]() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        AmsState::instance().sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    set_nozzle(25, 0);
+    sidebar_->handle_load_with_preheat(1);
+    REQUIRE(heater_.get().pending());
+
+    hh.feed_mmu({{"action", "Loading"}});
+    settle();
+    set_nozzle(220, 220);
+    settle();
+    REQUIRE_FALSE(heater_.get().pending());
+    CHECK(api_.sent.empty());
+
+    SECTION("the firmware's load ends elsewhere: ours is sent once") {
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        REQUIRE(api_.sent.size() == 1);
+        CHECK(api_.sent[0].find("GATE=1") != std::string::npos);
+    }
+    SECTION("the firmware loaded the lane we wanted: nothing is sent") {
+        hh.seat(1);
+        hh.feed_mmu({{"action", "Idle"}});
+        settle();
+        CHECK(api_.sent.empty());
+    }
+    CHECK(errors.empty());
+    helix::ui::set_test_notification_error_hook(nullptr);
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare: the load still runs after the sidebar closes mid-preheat",
                  "[ams][optimistic_action][happy_hare][preheat]") {
     build_hh();
