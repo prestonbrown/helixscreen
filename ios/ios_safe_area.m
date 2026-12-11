@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The safe area of the app's window, for LVGL's SDL driver
-// (patches/lvgl_sdl_window.patch), which sizes the UI to avoid the notch or
-// Dynamic Island. SDL2 itself has no safe-area query on UIKit.
+// (patches/lvgl_sdl_window.patch), which keeps the UI clear of the notch or
+// Dynamic Island, the status area and the home indicator. SDL2 itself has no
+// safe-area query on UIKit.
 
 #import <UIKit/UIKit.h>
 
 #include <SDL.h>
 #include <SDL_syswm.h>
 
-/// The window's left and right safe-area insets in native pixels, 0 when unknown.
-void helix_ios_safe_area_side_insets(SDL_Window* window, int* left, int* right) {
-    *left = 0;
-    *right = 0;
+#include "render_scale.h"
+
+/// The window's safe-area insets in native pixels, all 0 when unknown.
+void helix_ios_safe_area_insets(SDL_Window* window, helix_render_insets_t* out) {
+    *out = (helix_render_insets_t){0, 0, 0, 0};
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_UIKIT ||
@@ -22,6 +24,8 @@ void helix_ios_safe_area_side_insets(SDL_Window* window, int* left, int* right) 
     UIWindow* uiwindow = info.info.uikit.window;
     const UIEdgeInsets insets = uiwindow.safeAreaInsets;
     const CGFloat scale = uiwindow.screen.nativeScale;
-    *left = (int)(insets.left * scale + 0.5);
-    *right = (int)(insets.right * scale + 0.5);
+    out->left = (int)(insets.left * scale + 0.5);
+    out->top = (int)(insets.top * scale + 0.5);
+    out->right = (int)(insets.right * scale + 0.5);
+    out->bottom = (int)(insets.bottom * scale + 0.5);
 }

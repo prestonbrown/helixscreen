@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..538a5ce62 100644
+index 76d2497ef..e770cc8d1 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,16 @@
@@ -19,7 +19,7 @@ index 21d1de0a9..538a5ce62 100644
  #if LV_COLOR_DEPTH == 1 && LV_SDL_RENDER_MODE != LV_DISPLAY_RENDER_MODE_PARTIAL
      #error SDL LV_COLOR_DEPTH 1 requires LV_SDL_RENDER_MODE LV_DISPLAY_RENDER_MODE_PARTIAL
  #endif
-@@ -41,6 +51,9 @@ static lv_result_t window_create(lv_display_t * disp);
+@@ -40,6 +50,9 @@ static lv_result_t window_create(lv_display_t * disp);
  static void sdl_event_handler(lv_timer_t * t);
  static void release_disp_cb(lv_event_t * e);
  static void res_chg_event_cb(lv_event_t * e);
@@ -29,7 +29,7 @@ index 21d1de0a9..538a5ce62 100644
  
  /**********************
   *  STATIC VARIABLES
-@@ -48,6 +61,18 @@ static void res_chg_event_cb(lv_event_t * e);
+@@ -47,6 +60,18 @@ static void res_chg_event_cb(lv_event_t * e);
  static bool inited = false;
  static lv_timer_t * event_handler_timer;
  
@@ -48,7 +48,7 @@ index 21d1de0a9..538a5ce62 100644
  /**********************
   *      MACROS
   **********************/
-@@ -83,18 +108,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
+@@ -82,18 +107,25 @@ lv_display_t * lv_sdl_window_create(int32_t hor_res, int32_t ver_res)
          return NULL;
      }
      lv_display_set_driver_data(disp, dsc);
@@ -79,7 +79,7 @@ index 21d1de0a9..538a5ce62 100644
      /*Process the initial events*/
      sdl_event_handler(NULL);
  
-@@ -129,9 +161,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
+@@ -128,9 +160,13 @@ void lv_sdl_window_set_zoom(lv_display_t * disp, float zoom)
  
  float lv_sdl_window_get_zoom(lv_display_t * disp)
  {
@@ -95,7 +95,7 @@ index 21d1de0a9..538a5ce62 100644
      return dsc->zoom;
  }
  
-@@ -263,12 +299,79 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -257,12 +293,79 @@ static void sdl_event_handler(lv_timer_t * t)
                      lv_sdl_backend_ops.redraw(disp);
                      break;
                  case SDL_WINDOWEVENT_RESIZED:
@@ -180,7 +180,7 @@ index 21d1de0a9..538a5ce62 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,16 +381,136 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -272,15 +375,152 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -203,9 +203,9 @@ index 21d1de0a9..538a5ce62 100644
 +            extern void helix_notify_app_foregrounded(void);
 +            helix_notify_app_foregrounded();
 +        }
-     }
- }
- 
++    }
++}
++
 +#ifdef HELIX_SDL_APP_SCREEN
 +/* On Android LVGL draws at the native surface size: how large the UI reads on a
 + * dense panel is the UI scale's job (src/application/application_display.cpp),
@@ -225,8 +225,8 @@ index 21d1de0a9..538a5ce62 100644
 +    SDL_LogMessage(SDL_LOG_CATEGORY_APPLICATION, (prio), "HelixSDL: " fmt, ##__VA_ARGS__)
 +/* The scale rule lives in src/platform/render_scale.cpp so the desktop unit
 + * tests can run it. */
-+extern float helix_render_scale_for_density(int native_w, float ddpi);
-+extern int helix_render_logical_size(int native, float scale);
++#include "render_scale.h"
++extern void helix_ios_safe_area_insets(SDL_Window * window, helix_render_insets_t * insets);
 +#endif
 +
 +/* Size LVGL's canvas from the native surface and push it into LVGL + SDL.  Called at startup from window_create() (after
@@ -264,22 +264,26 @@ index 21d1de0a9..538a5ce62 100644
 +    int32_t logical_h = native_h;
 +    float scale = 1.0f;
 +#ifdef HELIX_PLATFORM_IOS
++    /* The UI keeps clear of the notch or Dynamic Island, the status area and the
++     * home indicator: the canvas fits inside the safe area, which UIKit reports
++     * for the orientation the window now has. */
++    helix_render_placement_t placement;
 +    {
 +        /* UIKit's diagonal figure is the panel density times sqrt(2); the
 +         * horizontal one is the density itself. */
 +        float hdpi = 0.0f;
 +        if(SDL_GetDisplayDPI(0, NULL, &hdpi, NULL) != 0) hdpi = 0.0f;
-+        scale = helix_render_scale_for_density(native_w, hdpi);
-+        /* The UI keeps clear of the notch or Dynamic Island: the canvas narrows by
-+         * the side insets, and SDL's logical-size scaling centres it, which in
-+         * landscape, where the two insets are equal, puts it exactly inside the
-+         * safe area. */
-+        extern void helix_ios_safe_area_side_insets(SDL_Window * window, int * left, int * right);
-+        int inset_l = 0, inset_r = 0;
++        helix_render_insets_t insets = {0, 0, 0, 0};
 +        lv_sdl_window_t * win = lv_display_get_driver_data(disp);
-+        helix_ios_safe_area_side_insets(win->window, &inset_l, &inset_r);
-+        logical_w = helix_render_logical_size(native_w - inset_l - inset_r, scale);
-+        logical_h = helix_render_logical_size(native_h, scale);
++        helix_ios_safe_area_insets(win->window, &insets);
++        placement = helix_render_safe_placement(native_w, native_h, insets, hdpi);
++        scale = placement.scale;
++        logical_w = placement.logical_w;
++        logical_h = placement.logical_h;
++        HELIX_APP_LOG(HELIX_APP_LOG_INFO,
++            "safe area insets l%d t%d r%d b%d (native %dx%d): canvas %dx%d at (%d,%d) %dx%d",
++            insets.left, insets.top, insets.right, insets.bottom, native_w, native_h,
++            logical_w, logical_h, placement.x, placement.y, placement.w, placement.h);
 +    }
 +#endif
 +    int32_t prev_w = lv_display_get_horizontal_resolution(disp);
@@ -294,13 +298,26 @@ index 21d1de0a9..538a5ce62 100644
 +
 +    /* SDL presents the canvas at this size and maps touch to it. */
 +    SDL_RenderSetLogicalSize(renderer, logical_w, logical_h);
++#ifdef HELIX_PLATFORM_IOS
++    /* SDL centres a logical size on the whole surface; the safe area is not
++     * centred (the top inset outgrows the bottom one upright), so the canvas is
++     * placed in it by hand. SDL maps touch through this viewport and scale, and
++     * resets both on each size change, before this runs again for the
++     * SDL_WINDOWEVENT_RESIZED that comes with it. */
++    {
++        const SDL_Rect viewport = {placement.x, placement.y, placement.w, placement.h};
++        SDL_RenderSetScale(renderer, 1.0f, 1.0f);
++        SDL_RenderSetViewport(renderer, &viewport);
++        SDL_RenderSetScale(renderer, scale, scale);
++    }
++#endif
 +
 +    if(logical_w == prev_w && logical_h == prev_h) {
 +        HELIX_APP_LOG(HELIX_APP_LOG_DEBUG,
 +            "logical resolution unchanged: %dx%d (native %dx%d, %.1fx)",
 +            logical_w, logical_h, native_w, native_h, (double)scale);
 +        return;
-+    }
+     }
 +
 +    lv_sdl_window_t * dsc = lv_display_get_driver_data(disp);
 +    dsc->ignore_size_chg = 1;
@@ -314,13 +331,12 @@ index 21d1de0a9..538a5ce62 100644
 +    HELIX_APP_LOG(HELIX_APP_LOG_INFO,
 +        "logical %dx%d -> %dx%d (native %dx%d, %.1fx)",
 +        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)scale);
-+}
+ }
 +#endif
-+
+ 
  static lv_result_t window_create(lv_display_t * disp)
  {
-     LV_ASSERT(disp != NULL);
-@@ -303,24 +526,124 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -297,24 +537,124 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -447,7 +463,7 @@ index 21d1de0a9..538a5ce62 100644
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +668,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -339,19 +679,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {
