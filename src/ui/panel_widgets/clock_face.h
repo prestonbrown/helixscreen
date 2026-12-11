@@ -40,9 +40,8 @@ const char* clock_face_label(ClockFace face);
 
 #if HELIX_ENABLE_SCREENSAVER
 
-/// Smallest dial diameter, in px, each analog face is shown at. The chronograph's subdials and
-/// date window need more room than a plain dial.
-inline constexpr int32_t kClockMinChronoDialPx = 110;
+/// Smallest dial diameter, in px, an analog face is shown at. A chronograph too small for its
+/// subdials draws as a plain dial.
 inline constexpr int32_t kClockMinDialPx = 72;
 /// Smallest digit width, in px, with the four digits of HH:MM in one row: a flip card, a nixie
 /// tube (its glass is narrower than a card for the same glyph).

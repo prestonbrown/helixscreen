@@ -310,7 +310,13 @@ bool ClockWidget::has_edit_configure() const {
 
 bool ClockWidget::on_edit_configure() {
 #if HELIX_ENABLE_SCREENSAVER
-    picker_.show_for(parent_screen_, widget_obj_, face_, [this](ClockFace f) { select_face(f); });
+    picker_.show_for(
+        parent_screen_, widget_obj_, face_,
+        [this](ClockFace f) {
+            ClockCanvasSize canvas;
+            return face_on_tile(f, canvas) == f;
+        },
+        [this](ClockFace f) { select_face(f); });
 #endif
     return false; // no rebuild: the face is applied in place
 }
@@ -332,6 +338,26 @@ void ClockWidget::on_display_sleep(bool sleeping) {
 #endif
 }
 
+#if HELIX_ENABLE_SCREENSAVER
+ClockFace ClockWidget::face_on_tile(ClockFace face, ClockCanvasSize& canvas) const {
+    canvas = {};
+    const lv_obj_t* root = widget_obj_.get();
+    if (root == nullptr || !has_granted_size()) {
+        return ClockFace::TEXT;
+    }
+    // The face fills the tile inside its padding, within the board's memory budget.
+    const int32_t w =
+        granted_width_px() - static_cast<int32_t>(lv_obj_get_style_pad_left(root, LV_PART_MAIN) +
+                                                  lv_obj_get_style_pad_right(root, LV_PART_MAIN));
+    const int32_t h =
+        granted_height_px() - static_cast<int32_t>(lv_obj_get_style_pad_top(root, LV_PART_MAIN) +
+                                                   lv_obj_get_style_pad_bottom(root, LV_PART_MAIN));
+    canvas = clock_face_canvas(face, w, h,
+                               clock_face_area_budget_px(PlatformCapabilities::cached().tier));
+    return clock_face_shown(face, canvas.w, canvas.h);
+}
+#endif
+
 void ClockWidget::apply_face() {
 #if HELIX_ENABLE_SCREENSAVER
     lv_obj_t* root = widget_obj_.get();
@@ -340,20 +366,8 @@ void ClockWidget::apply_face() {
         face_view_.pause();
         return;
     }
-    ClockFace shown = ClockFace::TEXT;
     ClockCanvasSize canvas{};
-    if (root != nullptr && has_granted_size()) {
-        // The face fills the tile inside its padding, within the board's memory budget.
-        const int32_t w = granted_width_px() -
-                          static_cast<int32_t>(lv_obj_get_style_pad_left(root, LV_PART_MAIN) +
-                                               lv_obj_get_style_pad_right(root, LV_PART_MAIN));
-        const int32_t h = granted_height_px() -
-                          static_cast<int32_t>(lv_obj_get_style_pad_top(root, LV_PART_MAIN) +
-                                               lv_obj_get_style_pad_bottom(root, LV_PART_MAIN));
-        canvas = clock_face_canvas(face_, w, h,
-                                   clock_face_area_budget_px(PlatformCapabilities::cached().tier));
-        shown = clock_face_shown(face_, canvas.w, canvas.h);
-    }
+    const ClockFace shown = face_on_tile(face_, canvas);
     if (shown == ClockFace::TEXT) {
         face_view_.hide();
         lv_subject_set_int(&face_subject_, 0);

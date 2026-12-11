@@ -26,6 +26,8 @@ constexpr size_t kPaintedFaces = kClockFaceCount - 1;
 
 struct PickerSubjects {
     xml::IndexedSubjectPool names{"clock_face_name", xml::IndexedSubjectPool::Type::String};
+    /// 1 where the tile shows the row's face at its current size.
+    xml::IndexedSubjectPool fits{"clock_face_fits", xml::IndexedSubjectPool::Type::Int};
     helix::Subject count{};
     helix::Subject selected{};
 };
@@ -40,7 +42,10 @@ PickerSubjects& picker_subjects() {
             UI_MANAGED_SUBJECT_INT(s_picker.count, 0, "clock_face_count", s_picker_subjects);
             UI_MANAGED_SUBJECT_INT(s_picker.selected, 0, "clock_face_selected", s_picker_subjects);
         },
-        [] { s_picker.names.reclaim(); });
+        [] {
+            s_picker.names.reclaim();
+            s_picker.fits.reclaim();
+        });
     return s_picker;
 }
 
@@ -73,14 +78,16 @@ void ClockFacePicker::on_menu_deleted(lv_event_t* e) {
 }
 
 void ClockFacePicker::show_for(lv_obj_t* parent, lv_obj_t* anchor, ClockFace current,
-                               OnPick on_pick) {
+                               const Fits& fits, OnPick on_pick) {
     if (is_visible() || parent == nullptr || anchor == nullptr) {
         return;
     }
     auto& subs = picker_subjects();
     subs.names.ensure_size(kPaintedFaces);
+    subs.fits.ensure_size(kPaintedFaces);
     for (size_t i = 0; i < kPaintedFaces; ++i) {
         subs.names.set_string(i, lv_tr(clock_face_label(painted_face(i))));
+        subs.fits.set_int(i, !fits || fits(painted_face(i)) ? 1 : 0);
     }
     lv_subject_set_int(&subs.selected, static_cast<int>(current));
     lv_subject_set_int(&subs.count, static_cast<int>(kPaintedFaces));

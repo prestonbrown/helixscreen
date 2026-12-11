@@ -6023,6 +6023,7 @@ translations:
   This AFC system does not support bypass mode: Ten system AFC nie obsługuje trybu obejścia
   This CFS firmware exposes no external spool slot: To firmware CFS nie udostępnia slotu szpuli zewnętrznej
   This Happy Hare system does not support bypass mode: Ten system Happy Hare nie obsługuje trybu obejścia
+  Needs a bigger tile: 'Wymaga większego kafelka'
   Needs a newer Moonraker to hold uploads.: Wymaga nowszego Moonrakera do przechowywania przesłanych plików.
   This also stops the running cycle.: 'To także zatrzyma trwający cykl.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Zmiana działa od razu. Limit ekstruzji Klippera zmieni się przy następnym restarcie."

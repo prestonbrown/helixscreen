@@ -3260,6 +3260,7 @@
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." it="Azioni con nome nel widget Controlli LED. Non mostrate nella selezione LED."/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." it="Indicare la ventola pezzo permette a MPC di considerarne il raffreddamento. Klipper si riavvia, poi questo riscaldatore viene calibrato. Richiede alcuni minuti in temperatura."/>
   <translation tag="Needed for Web Setup, and for control when required" it="Necessario per Web Setup e per il controllo quando richiesto"/>
+  <translation tag="Needs a bigger tile" it="Serve un riquadro più grande"/>
   <translation tag="Needs a newer Moonraker to hold uploads." it="Richiede un Moonraker più recente per trattenere i caricamenti."/>
   <translation tag="Needs attention" it="Richiede attenzione"/>
   <translation tag="Needs file analysis, which isn&apos;t running." it="Richiede l&apos;analisi dei file, che non è attiva."/>

@@ -134,8 +134,6 @@ int32_t clock_face_min_px(ClockFace face) {
     switch (face) {
     case ClockFace::TEXT:
         return 0;
-    case ClockFace::CHRONOGRAPH:
-        return kClockMinChronoDialPx;
     case ClockFace::FLIP:
         return kClockMinFlipCardPx;
     case ClockFace::NIXIE:

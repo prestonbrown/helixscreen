@@ -3308,6 +3308,7 @@
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." ru="Именованные действия в виджете «Управление LED». Не отображаются в разделе «Выбор LED»."/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." ru="Указание вентилятора детали позволяет MPC учитывать его охлаждение. Klipper перезапустится, затем этот нагреватель будет откалиброван. Это займёт несколько минут при рабочей температуре."/>
   <translation tag="Needed for Web Setup, and for control when required" ru="Нужен для Web Setup, а также для управления, если он требуется"/>
+  <translation tag="Needs a bigger tile" ru="Нужна плитка побольше"/>
   <translation tag="Needs a newer Moonraker to hold uploads." ru="Нужен более новый Moonraker, чтобы задерживать загрузки."/>
   <translation tag="Needs attention" ru="Требует внимания"/>
   <translation tag="Needs file analysis, which isn&apos;t running." ru="Нужен анализ файлов, который не запущен."/>

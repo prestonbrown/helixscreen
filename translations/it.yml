@@ -5941,6 +5941,7 @@ translations:
   This AFC system does not support bypass mode: 'Questo sistema AFC non supporta la modalità bypass'
   This CFS firmware exposes no external spool slot: 'Questo firmware CFS non offre uno slot per bobine esterne'
   This Happy Hare system does not support bypass mode: 'Questo sistema Happy Hare non supporta la modalità bypass'
+  Needs a bigger tile: 'Serve un riquadro più grande'
   Needs a newer Moonraker to hold uploads.: "Richiede un Moonraker più recente per trattenere i caricamenti."
   This also stops the running cycle.: 'Questo ferma anche il ciclo in corso.'
   This applies now. Klipper's extrusion limit follows at its next restart.: "Si applica subito. Il limite di estrusione di Klipper segue al prossimo riavvio."

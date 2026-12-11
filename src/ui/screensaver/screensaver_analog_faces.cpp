@@ -183,6 +183,11 @@ void chrono_subdial(APainter& p, APt s, float r, float hand_deg, Rgb hand, float
 void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32_t min_text_px,
                  std::vector<AnalogText>& texts) {
     const float k = scale_of(AnalogStyle::CHRONOGRAPH, g);
+    // A box shorter than the smallest legible text is left out with the frame drawn for it: the
+    // date window, and a subdial, whose reading sits inside its radius.
+    const auto legible = [min_text_px](float box_h) {
+        return box_h >= static_cast<float>(min_text_px);
+    };
     const APt c{g.cx, g.cy};
     const float R = 225.0f * k;
     const bool printing = shows_print(rd);
@@ -233,7 +238,10 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
     const float val_h = 24.0f * k;
     const auto captions = !g.compact;
 
-    if (!printing) {
+    // Where the side subdials have no room for a reading, the chronograph is a plain dial.
+    const bool subdials = legible(sr);
+
+    if (subdials && !printing) {
         const float day_deg = static_cast<float>(rd.time.hour_of_day * 60 + rd.time.minute) * 0.25f;
         chrono_subdial(p, left, sr, day_deg, chrono::kSubIdleHand, k, true);
         if (captions) {
@@ -247,7 +255,7 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
             add_text(texts, AnalogTextRole::WEEKDAY_LETTER, at.x, at.y, 14.0f * k, 13.0f * k,
                      chrono::kSubTick, AnalogAlign::CENTER, d);
         }
-    } else {
+    } else if (subdials) {
         const int32_t pct = shown_progress(rd);
         chrono_subdial(p, left, sr, pct * 3.6f, accent, k, true);
         if (captions) {
@@ -271,7 +279,9 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
                      val_h, accent);
         }
 
-        if (knows_end(rd)) {
+        // The smaller subdial above 6 shows where it has room for its reading.
+        const bool bottom_dial = legible(br);
+        if (bottom_dial && knows_end(rd)) {
             const float eta_deg = static_cast<float>(rd.eta_minute_of_day % 720) * 0.5f;
             chrono_subdial(p, bottom, br, eta_deg, accent, k, true);
             if (captions) {
@@ -280,7 +290,7 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
             }
             add_text(texts, AnalogTextRole::VALUE_ENDS, bottom.x, bottom.y + br * 0.42f, br * 1.7f,
                      val_h * 0.9f, accent);
-        } else if (rd.mode != ClockMode::PROGRESS) {
+        } else if (bottom_dial && rd.mode != ClockMode::PROGRESS) {
             chrono_subdial(p, bottom, br, 0.0f, accent, k, true);
             add_text(texts, AnalogTextRole::STATE_WORD, bottom.x, bottom.y + br * 0.42f, br * 1.8f,
                      val_h * 0.9f, accent);
@@ -292,7 +302,7 @@ void chrono_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd, int32
     const float dw = 52.0f * k;
     const float dh = 24.0f * k;
     const float dy = c.y - 106.0f * k;
-    if (dh - 2.0f * k >= static_cast<float>(min_text_px)) {
+    if (legible(dh - 2.0f * k)) {
         p.round_rect(c.x - dw * 0.5f, dy - dh * 0.5f, c.x + dw * 0.5f, dy + dh * 0.5f, 3.0f * k,
                      chrono::kDateWindow);
         add_text(texts, AnalogTextRole::DATE_WINDOW, c.x, dy, dw - 4.0f * k, dh - 2.0f * k,

@@ -202,7 +202,7 @@ To choose one, enter Edit Mode, tap the clock to select it, tap it again to open
 
 <!-- TODO: screenshot of the Clock Face picker -->
 
-A face needs room. When the tile is too small for the face you chose, the tile shows the Text Clock instead and keeps your choice, so the face returns as soon as you make the tile bigger. A dial needs a square about 72 pixels across (the Chronograph, with its small dials and date window, about 110), and a flip card or a nixie tube needs room for the four digits of the hour and minute in one row. Where the screen has little memory, a face is drawn smaller inside its tile.
+A face needs room. When the tile is too small for the face you chose, the tile shows the Text Clock instead and keeps your choice, so the face returns as soon as you make the tile bigger. The Face picker marks each face that is too big for the tile's current size with "Needs a bigger tile". A dial needs a square about 72 pixels across (a small Chronograph leaves out its small dials and date window), and a flip card or a nixie tube needs room for the four digits of the hour and minute in one row. Where the screen has little memory, a face is drawn smaller inside its tile.
 
 Dials show a seconds hand where the screen can keep up; on a slower screen they move once a minute. A face stops moving while the screen is asleep or the tile is not on the visible page.
 

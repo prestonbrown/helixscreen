@@ -156,7 +156,8 @@ struct AnalogClockOptions {
     /// legible on a light card.
     std::optional<Rgb> backdrop;
     /// Text boxes shorter than this many px are left out, with any frame drawn for them (the
-    /// chronograph's date window); 0 keeps every one.
+    /// chronograph's date window, and its subdials where their radius is shorter, which leaves
+    /// a plain dial); 0 keeps every one.
     int32_t min_text_px = 0;
 };
 
