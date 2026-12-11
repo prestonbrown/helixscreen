@@ -338,3 +338,43 @@ TEST_CASE("console line spans: prompt, line colour and span markup",
     CHECK(std::string(afc[1].color_token) == "danger");
     CHECK(std::string(afc[3].color_token) == "info");
 }
+
+namespace {
+
+/// A printer whose gcode store holds more lines than the tail keeps.
+class LongStoreAPI : public MoonrakerAPIMock {
+  public:
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+    static constexpr int kStored = 80;
+    void get_gcode_store(int /*count*/,
+                         std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
+                         helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/) override {
+        std::vector<GcodeStoreEntry> entries;
+        for (int i = 0; i < kStored; ++i) {
+            entries.push_back({"// history " + std::to_string(i), 1000.0 + i, "response"});
+        }
+        on_success(entries);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps only the newest lines of a long history",
+                 "[gcode_console_tail][panel_widget]") {
+    LongStoreAPI long_api{client_, get_printer_state()};
+    set_moonraker_api(&long_api);
+    {
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
+        h.resize(4, 8, kW, kTallH);
+        drain();
+
+        const auto& lines = gcode_console_model::lines();
+        REQUIRE(LongStoreAPI::kStored > static_cast<int>(GCodeConsoleWidget::MAX_LINES));
+        REQUIRE(lines.size() == GCodeConsoleWidget::MAX_LINES);
+        CHECK(lines.back().message == "// history 79");
+        CHECK(lines.front().message ==
+              "// history " + std::to_string(LongStoreAPI::kStored -
+                                             static_cast<int>(GCodeConsoleWidget::MAX_LINES)));
+    }
+    set_moonraker_api(&api_);
+}
