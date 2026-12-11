@@ -71,3 +71,58 @@ def test_check_fails_on_margin_then_passes_after_trim(monkeypatch, tmp_path):
     regions = trim_printer_images.json.loads((tmp_path / "regions.json").read_text())
     assert regions["p"]["size"] == [44, 64]
     assert regions["p"]["nozzle"] == [round((40 - 18) / 44, 3), round((40 - 8) / 64, 3)]
+
+
+def _masked_printer(monkeypatch, tmp_path, lane):
+    """A picture with a red winding, its spec and its mask, as the tool keeps them."""
+    import printer_filament_mask as tool
+
+    masks, specs = tmp_path / "masks", tmp_path / "specs"
+    masks.mkdir()
+    specs.mkdir()
+    monkeypatch.setattr(tool, "SOURCE_DIR", tmp_path)
+    monkeypatch.setattr(tool, "MASK_DIR", masks)
+    monkeypatch.setattr(tool, "SPEC_DIR", specs)
+    im = _art((100, 80), (20, 10, 60, 70))
+    im.paste((90, 90, 90, 255), (20, 10, 60, 70))
+    im.paste((220, 30, 30, 255), (30, 20, 50, 40))
+    im.save(tmp_path / "p.png")
+    (tmp_path / "regions.json").write_text("{}")
+    spec = {"source": "p.png", "provenance": {"status": "unconfirmed", "evidence": [], "note": ""},
+            "hardware_points": [[25, 60]], "lanes": [lane]}
+    tool.write_spec(specs / "p.json", spec)
+    tool.generate(specs / "p.json")
+    return tool, masks / "p.png", specs / "p.json"
+
+
+def test_a_crop_moves_the_mask_spec_and_rebuilds_the_mask(monkeypatch, tmp_path):
+    lane = {"label": 1, "position": "front", "point": [40, 30],
+            "winding": {"include": [{"rect": [26, 16, 54, 44]}], "select": {"min_saturation": 0.5}}}
+    tool, mask_path, spec_path = _masked_printer(monkeypatch, tmp_path, lane)
+    assert _run(monkeypatch, tmp_path) == 0
+    spec = trim_printer_images.json.loads(spec_path.read_text())
+    box = (20 - MARGIN, 10 - MARGIN)
+    assert spec["lanes"][0]["point"] == [40 - box[0], 30 - box[1]]
+    assert spec["lanes"][0]["winding"]["include"][0]["rect"] == [26 - box[0], 16 - box[1], 54 - box[0], 44 - box[1]]
+    assert spec["hardware_points"] == [[25 - box[0], 60 - box[1]]]
+    mask = Image.open(mask_path)
+    assert mask.size == Image.open(tmp_path / "p.png").size == (44, 64)
+    x, y = spec["lanes"][0]["point"]
+    assert mask.getpixel((x, y))[0] == 1
+    hx, hy = spec["hardware_points"][0]
+    assert mask.getpixel((hx, hy)) == (0, 0, 0, 0)
+
+
+def test_a_mask_that_cannot_follow_the_crop_stops_the_run(monkeypatch, tmp_path):
+    lane = {"label": 1, "position": "front", "point": [40, 30],
+            "winding": {"include": [{"rect": [26, 16, 54, 44]}], "select": {"min_saturation": 0.5}}}
+    tool, mask_path, spec_path = _masked_printer(monkeypatch, tmp_path, lane)
+    picture = (tmp_path / "p.png").read_bytes()
+    hand_made = trim_printer_images.json.loads(spec_path.read_text())
+    del hand_made["lanes"][0]["winding"]
+    tool.write_spec(spec_path, hand_made)
+    assert _run(monkeypatch, tmp_path) == 1
+    assert (tmp_path / "p.png").read_bytes() == picture
+    spec_path.unlink()
+    assert _run(monkeypatch, tmp_path) == 1
+    assert (tmp_path / "p.png").read_bytes() == picture

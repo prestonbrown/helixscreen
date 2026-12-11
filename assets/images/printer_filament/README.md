@@ -96,5 +96,6 @@ picture recolored with a fixed test palette.
    within 80% of the others, and a generated mask still matches its spec.
 4. Commit the spec and the mask together.
 
-Re-cropping a picture (`scripts/trim_printer_images.py`) changes its aspect: regenerate
-its mask from the spec afterwards.
+`scripts/trim_printer_images.py` keeps masks in step with a re-cropped picture: it
+moves the spec's coordinates by the crop and rebuilds the mask. It refuses to crop a
+picture whose mask has no spec or a hand-made one, and names the mask.

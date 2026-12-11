@@ -8,6 +8,9 @@ MARGIN px, with no aspect normalization: every transparent column is width the
 home widget's contain-fit spends on nothing, and narrows the band its callout
 chips need. regions.json is rewritten for every cropped image (new size, every
 normalized point remapped to the same content pixel), so tags survive a crop.
+A picture with a live-filament mask has its spec moved by the crop and its mask
+rebuilt (scripts/printer_filament_mask.py); a mask that cannot be rebuilt (no
+spec, or a hand-made one) stops the run before any file is written.
 
 Idempotent. Needs Pillow.
 
@@ -71,6 +74,36 @@ def write_regions(regions: dict) -> None:
     REGIONS.write_text("{\n" + ",\n".join(lines) + "\n}\n")
 
 
+def mask_blockers(names) -> list[str]:
+    """Why each of these pictures' masks could not follow a crop; empty when all can."""
+    # Imported here: --check runs at commit and needs Pillow alone, not the mask tool's numpy.
+    import printer_filament_mask
+
+    blockers = []
+    for stem in names:
+        if not (printer_filament_mask.MASK_DIR / f"{stem}.png").exists():
+            continue
+        spec_path = printer_filament_mask.spec_for(stem)
+        if spec_path is None:
+            blockers.append(f"{stem}: its filament mask has no spec in "
+                            f"{printer_filament_mask.SPEC_DIR}")
+        elif not printer_filament_mask.is_generated(json.loads(spec_path.read_text())):
+            blockers.append(f"{stem}: its filament mask is hand-made; re-author it for the new crop")
+    return blockers
+
+
+def follow_crop(stem: str, box) -> None:
+    """Move a picture's mask spec by the crop and rebuild the mask from it."""
+    import printer_filament_mask
+
+    spec_path = printer_filament_mask.spec_for(stem)
+    if spec_path is None:
+        return
+    spec = json.loads(spec_path.read_text())
+    printer_filament_mask.write_spec(spec_path, printer_filament_mask.translate_spec(spec, box[0], box[1]))
+    printer_filament_mask.generate(spec_path)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group()
@@ -79,7 +112,7 @@ def main() -> int:
     args = ap.parse_args()
 
     regions = json.loads(REGIONS.read_text())
-    untrimmed = []
+    crops = []
     for path in sorted(IMAGES_DIR.glob("*.png")):
         im = Image.open(path)
         im.load()
@@ -87,14 +120,23 @@ def main() -> int:
         if box == (0, 0, im.width, im.height):
             continue
         new_w, new_h = box[2] - box[0], box[3] - box[1]
-        untrimmed.append(path.name)
+        crops.append((path, im, box))
         print(f"{path.name}: {im.width}x{im.height} -> {new_w}x{new_h}")
-        if args.dry_run or args.check:
-            continue
-        info = {k: im.info[k] for k in ("transparency", "icc_profile", "dpi") if k in im.info}
-        im.crop(box).save(path, "PNG", optimize=True, **info)
-        if path.stem in regions:
-            regions[path.stem] = remap_entry(regions[path.stem], box)
+    untrimmed = [path.name for path, _, _ in crops]
+
+    if not (args.dry_run or args.check):
+        blockers = mask_blockers(path.stem for path, _, _ in crops)
+        if blockers:
+            for reason in blockers:
+                print(f"FAIL: {reason}", file=sys.stderr)
+            print("Nothing was cropped.", file=sys.stderr)
+            return 1
+        for path, im, box in crops:
+            info = {k: im.info[k] for k in ("transparency", "icc_profile", "dpi") if k in im.info}
+            im.crop(box).save(path, "PNG", optimize=True, **info)
+            if path.stem in regions:
+                regions[path.stem] = remap_entry(regions[path.stem], box)
+            follow_crop(path.stem, box)
 
     if args.check:
         if untrimmed:

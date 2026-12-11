@@ -23,6 +23,7 @@ confirmed the mapping and how, and a new mask still needs a look against a photo
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -238,6 +239,68 @@ def preview(source_rgba, mask, palette=None):
     return canvas
 
 
+def spec_for(image_stem):
+    """The spec (and sidecar) of a picture's mask, or None when it has no mask."""
+    path = SPEC_DIR / f"{image_stem}.json"
+    return path if path.exists() else None
+
+
+def is_generated(spec):
+    """True when the spec has shapes to build its mask from; False for a hand-made mask's sidecar."""
+    return all("winding" in lane for lane in spec["lanes"])
+
+
+def _moved(point, dx, dy):
+    return [point[0] - dx, point[1] - dy]
+
+
+def _moved_shape(shape, dx, dy):
+    if "rect" in shape:
+        x0, y0, x1, y1 = shape["rect"]
+        return {**shape, "rect": [x0 - dx, y0 - dy, x1 - dx, y1 - dy]}
+    if "ellipse" in shape:
+        cx, cy, rx, ry = shape["ellipse"]
+        return {**shape, "ellipse": [cx - dx, cy - dy, rx, ry]}
+    if "polygon" in shape:
+        return {**shape, "polygon": [_moved(p, dx, dy) for p in shape["polygon"]]}
+    raise SpecError(f"unknown shape (ellipse, polygon or rect): {shape}")
+
+
+def _moved_region(area, dx, dy):
+    out = dict(area)
+    for key in ("include", "exclude"):
+        if key in area:
+            out[key] = [_moved_shape(shape, dx, dy) for shape in area[key]]
+    return out
+
+
+def translate_spec(spec, dx, dy):
+    """The spec for its picture cropped by (dx, dy) at the top left: every source-pixel
+    coordinate moves, sizes do not."""
+    out = dict(spec)
+    out["hardware_points"] = [_moved(p, dx, dy) for p in spec.get("hardware_points", [])]
+    lanes = []
+    for lane in spec["lanes"]:
+        moved = dict(lane)
+        moved["point"] = _moved(lane["point"], dx, dy)
+        if "silhouette_point" in lane:
+            moved["silhouette_point"] = _moved(lane["silhouette_point"], dx, dy)
+        for key in ("winding", "silhouette"):
+            if key in lane:
+                moved[key] = _moved_region(lane[key], dx, dy)
+        lanes.append(moved)
+    out["lanes"] = lanes
+    return out
+
+
+def write_spec(path, spec):
+    """Indented JSON with every list of numbers kept on one line."""
+    text = json.dumps(spec, indent=2)
+    text = re.sub(r"\[\s*(-?\d+(?:\.\d+)?(?:,\s*-?\d+(?:\.\d+)?)*)\s*\]",
+                  lambda m: "[" + ", ".join(v.strip() for v in m.group(1).split(",")) + "]", text)
+    path.write_text(text + "\n")
+
+
 def generate(spec_path, preview_path=None):
     spec = json.loads(spec_path.read_text())
     for key in ("source", "lanes", "provenance"):
@@ -256,7 +319,7 @@ def generate(spec_path, preview_path=None):
         int(l): int(np.median(mask[..., 1][(mask[..., 0] == l) & (mask[..., 3] == 255)]))
         for l in np.unique(mask[..., 0]) if l
     }
-    print(f"{mask_path.relative_to(REPO_ROOT)}: {mask.shape[1]}x{mask.shape[0]}, lane medians {medians}")
+    print(f"{mask_path.name}: {mask.shape[1]}x{mask.shape[0]}, lane medians {medians}")
     return mask_path
 
 
