@@ -4150,6 +4150,7 @@ translations:
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : Filament nie dotarł do dyszy. CFS nie zgłosił błędu, ale czujnik głowicy nadal nie widzi filamentu. Sprawdź, czy szpula jest osadzona i ścieżka drożna, potem spróbuj ponownie.
   The filament may not have fully retracted — try again or manually pull: Filament mógł nie zostać w pełni cofnięty — spróbuj ponownie lub wyciągnij ręcznie
+  The filament system is still busy, so the load was not sent: System filamentu jest nadal zajęty, więc ładowanie nie zostało wysłane
   The filament system needs attention: System filamentu wymaga uwagi
   The filament system reported an error: System filamentu zgłosił błąd
   The gap didn't close (moved {:.1f} Hz). Try a bigger turn.: Różnica się nie zmniejszyła (przesunięcie {:.1f} Hz). Spróbuj większego obrotu.
