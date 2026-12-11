@@ -273,6 +273,10 @@ TEST_CASE("PrinterProfileState publishes whether each head's own offset is re-ap
     CHECK(profile.z_offset_reapplied_per_head());
     CHECK(reapplied() == 1);
     CHECK(hint() == ZOffsetTuneHint::SAVE_ALL_HEADS);
+    CHECK(profile.z_offset_cal_refused() == (profile.z_offset_calibration_strategy() ==
+                                             ZOffsetCalibrationStrategy::FIRMWARE_MANAGED));
+    CHECK(lv_subject_get_int(profile.get_z_offset_cal_refused_subject()) ==
+          (profile.z_offset_cal_refused() ? 1 : 0));
 
     profile.deinit_subjects();
 }

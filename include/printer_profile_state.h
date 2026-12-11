@@ -209,12 +209,30 @@ class PrinterProfileState {
      * True where discovery found per-head storage (set_z_offset_per_head()) or the
      * database says a tool change re-applies the head's stored offset
      * (`tool_change_resets_z_offset`). An absolute SET_GCODE_OFFSET Z= there lands
-     * on the mounted head's offset, so adjustments go relative and the manual
-     * Z-offset calibration, which ends in one, is not offered. Published as
+     * on the mounted head's offset, so adjustments go relative, and the manual
+     * Z-offset calibration is not offered where it ends in one
+     * (z_offset_cal_refused()). Published as
      * `z_offset_reapplied_per_head`.
      */
     bool z_offset_reapplied_per_head() const {
         return z_offset_per_head_ || db_tool_change_resets_z_offset_;
+    }
+
+    /**
+     * @brief Whether the manual Z-offset calibration is refused
+     *
+     * Only the firmware_managed strategy ends in an absolute SET_GCODE_OFFSET,
+     * which would land on the mounted head where each pickup re-applies the
+     * head's own offset. probe_calibrate and endstop store their result in the
+     * probe's z_offset or the endstop position, which a pickup leaves alone (a
+     * WonderMaker ZR, whose per-tool offsets are measured against T0's probe;
+     * the panel's mounted-tool question covers which head the probe belongs to,
+     * tool_offsets::probe_reference_tool()).
+     * Published as `z_offset_cal_refused`.
+     */
+    bool z_offset_cal_refused() const {
+        return z_offset_reapplied_per_head() &&
+               z_offset_calibration_strategy_ == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     }
 
     /// Default for the synthesized timelapse option: the global
@@ -305,6 +323,10 @@ class PrinterProfileState {
     lv_subject_t* get_z_offset_reapplied_per_head_subject() {
         return &z_offset_reapplied_per_head_;
     }
+    /// 1 when z_offset_cal_refused(), as an int for XML.
+    lv_subject_t* get_z_offset_cal_refused_subject() {
+        return &z_offset_cal_refused_;
+    }
 
   private:
     friend class PrinterProfileStateTestAccess;
@@ -343,6 +365,7 @@ class PrinterProfileState {
     helix::Subject z_offset_can_save_{};
     helix::Subject z_offset_tune_hint_{};
     helix::Subject z_offset_reapplied_per_head_{};
+    helix::Subject z_offset_cal_refused_{};
 };
 
 } // namespace helix

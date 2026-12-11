@@ -432,15 +432,22 @@ TEST_CASE_METHOD(StepFixture, "the plugin probe publishes the plugin's features 
 
 TEST_CASE_METHOD(
     StepFixture,
-    "a manual probe at connect does not open Z calibration where heads keep their own offset",
+    "a manual probe at connect does not open Z calibration where its accept would land on a "
+    "head's own offset",
     "[discovery_steps][per_head]") {
     auto& ps = get_printer_state();
     auto& panel = get_global_zoffset_cal_panel();
     panel.set_api(nullptr);
     lv_subject_set_int(ps.calibration_state().get_manual_probe_active_subject(), 1);
+    // Per-head offsets on a firmware-managed strategy: Accept sends an absolute
+    // SET_GCODE_OFFSET.
+    ps.set_printer_type_sync("FlashForge Adventurer 5X");
+    REQUIRE(ps.profile_state().z_offset_calibration_strategy() ==
+            helix::ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     ps.profile_state().set_z_offset_per_head(true);
     struct Restore {
         ~Restore() {
+            get_printer_state().set_printer_type_sync("");
             get_printer_state().profile_state().set_z_offset_per_head(false);
             lv_subject_set_int(
                 get_printer_state().calibration_state().get_manual_probe_active_subject(), 0);

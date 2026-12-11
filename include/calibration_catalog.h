@@ -111,7 +111,9 @@ struct CatalogInputs {
     bool supports_ripple_check = false;
     /// The filament system forms tips on unloads that the screen can tune.
     bool has_tip_forming_tuning = false;
-    /// The firmware applies each head's own Z offset at pickup.
+    /// The firmware applies each head's own Z offset at pickup. Hides the Z
+    /// offset step only with the firmware_managed strategy, whose result is an
+    /// absolute SET_GCODE_OFFSET (PrinterProfileState::z_offset_cal_refused()).
     bool z_offset_reapplied_per_head = false;
     /// The tool offset calibration also sets the reference tool's Z.
     bool hide_manual_z_calibration = false;

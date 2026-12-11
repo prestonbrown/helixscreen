@@ -38,7 +38,7 @@ class ProbeOverlayZOffsetFixture : public XMLTestFixture {
     }
 
     ~ProbeOverlayZOffsetFixture() override {
-        set("z_offset_reapplied_per_head", 0);
+        set("z_offset_cal_refused", 0);
         set("printer_has_tool_offset_cal", 0);
         set("hide_manual_z_calibration", 0);
     }
@@ -65,12 +65,12 @@ TEST_CASE_METHOD(ProbeOverlayZOffsetFixture,
                  "[probe][xml][per_head][tool_offsets]") {
     set("printer_has_tool_offset_cal", 0);
     set("hide_manual_z_calibration", 0);
-    set("z_offset_reapplied_per_head", 0);
+    set("z_offset_cal_refused", 0);
     CHECK_FALSE(button_hidden());
 
-    set("z_offset_reapplied_per_head", 1);
+    set("z_offset_cal_refused", 1);
     CHECK(button_hidden());
-    set("z_offset_reapplied_per_head", 0);
+    set("z_offset_cal_refused", 0);
 
     set("printer_has_tool_offset_cal", 1);
     set("hide_manual_z_calibration", 1);

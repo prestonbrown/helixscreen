@@ -1134,15 +1134,30 @@ TEST_CASE_METHOD(ToolGateFixture,
 // --- per-head offsets -------------------------------------------------------
 
 TEST_CASE_METHOD(ToolGateFixture,
-                 "Calibration start: a printer that applies head offsets at pickup refuses",
+                 "Calibration start: a firmware-managed printer that applies head offsets at "
+                 "pickup refuses",
                  "[zoffset][calibration][per_head]") {
-    // T0 mounted on the probe strategy would otherwise start and send.
+    // Its Accept would end in an absolute SET_GCODE_OFFSET on the mounted head.
+    use_strategy(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     PerHeadScope per_head;
     panel.on_activate();
     mount(0);
     start();
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
     CHECK(client.last_send_script().empty());
+}
+
+TEST_CASE_METHOD(ToolGateFixture, "Calibration start: per-head offsets keep the probe calibration",
+                 "[zoffset][calibration][per_head]") {
+    // PROBE_CALIBRATE stores the probe's z_offset, which a pickup leaves alone
+    // (WonderMaker ZR: head offsets measured against T0's probe).
+    PerHeadScope per_head;
+    panel.on_activate();
+    mount(0);
+    start();
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
+    CHECK_FALSE(client.last_send_script().empty());
 }
 
 TEST_CASE_METHOD(
