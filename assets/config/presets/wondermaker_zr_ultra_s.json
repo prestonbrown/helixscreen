@@ -1,0 +1,150 @@
+{
+  "preset": "wondermaker_zr_ultra_s",
+  "wizard_completed": false,
+  "display": {
+    "rotate": 0,
+    "rotation_probed": true,
+    "animations_enabled": false,
+    "backlight_enable_ioctl": false
+  },
+  "printer": {
+    "heaters": {
+      "bed": "heater_bed",
+      "hotend": "extruder",
+      "hotend1": "extruder1",
+      "hotend2": "extruder2",
+      "hotend3": "extruder3",
+      "chamber": "heater_generic chamber"
+    },
+    "temp_sensors": {
+      "bed": "heater_bed",
+      "hotend": "extruder",
+      "chamber": "heater_generic chamber"
+    },
+    "fans": {
+      "part": "fan",
+      "hotend": "heater_fan hotend0_fan",
+      "chamber": "controller_fan chamber_fan1",
+      "aux": "fan_generic auxiliary_fan",
+      "exhaust": "fan_generic air_fan",
+      "names": {
+        "fan_generic auxiliary_fan": "Aux Fan",
+        "fan_generic air_fan": "Air Filter",
+        "controller_fan chamber_fan1": "Chamber Heater Fan 1",
+        "controller_fan chamber_fan2": "Chamber Heater Fan 2",
+        "controller_fan motherboard_fan": "Board Fan"
+      }
+    },
+    "filament_sensors": {
+      "master_enabled": true,
+      "sensors": [
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor filament0",
+          "lane": 0,
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor filament1",
+          "lane": 1,
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor filament2",
+          "lane": 2,
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor filament3",
+          "lane": 3,
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor path_0",
+          "lane": 0,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor path_1",
+          "lane": 1,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor path_2",
+          "lane": 2,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor path_3",
+          "lane": 3,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor docked0",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor docked1",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor docked2",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor docked3",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor sensor_a",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": false,
+          "klipper_name": "filament_switch_sensor sensor_b",
+          "role": "none",
+          "type": "switch"
+        }
+      ]
+    },
+    "default_macros": {
+      "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=0\nSET_HEATER_TEMPERATURE HEATER=extruder2 TARGET=0\nSET_HEATER_TEMPERATURE HEATER=extruder3 TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=0",
+      "macro_1": {
+        "label": "Park Tool",
+        "gcode": "PARK_CURRENT_TOOL"
+      },
+      "macro_2": {
+        "label": "Wipe Nozzle",
+        "gcode": "WIPE_NOZZLE"
+      }
+    },
+    "capability_overrides": {
+      "speaker": "disable"
+    }
+  }
+}
