@@ -7,6 +7,7 @@
 #include "printer_image_regions.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 
 namespace helix {
@@ -21,20 +22,55 @@ std::string printer_image_filament_mask(const std::string& source) {
     return helix::fs::exists(mask) ? mask : std::string{};
 }
 
+PrinterImageFilamentPalette::PrinterImageFilamentPalette(
+    std::initializer_list<PrinterImageFilamentSlot> slots) {
+    size_t index = 0;
+    for (const auto& slot : slots) {
+        set(index++, slot);
+    }
+}
+
+const PrinterImageFilamentSlot& PrinterImageFilamentPalette::operator[](size_t index) const {
+    static const PrinterImageFilamentSlot kUnknown{};
+    return index < slots_.size() ? slots_[index] : kUnknown;
+}
+
+bool PrinterImageFilamentPalette::set(size_t index, const PrinterImageFilamentSlot& slot) {
+    if (index >= kMaxSlots) {
+        return false;
+    }
+    if (index >= slots_.size()) {
+        if (!slot.known) {
+            return true;
+        }
+        slots_.resize(index + 1);
+    }
+    slots_[index] = slot;
+    while (!slots_.empty() && !slots_.back().known) {
+        slots_.pop_back();
+    }
+    return true;
+}
+
 std::string printer_image_filament_key(const PrinterImageFilamentPalette& palette) {
+    // Unknown and empty slots carry no color, so the longest key is 7 bytes a slot.
     constexpr char kHex[] = "0123456789abcdef";
     std::string key;
-    bool any_known = false;
-    for (const auto& slot : palette) {
-        any_known |= slot.known;
-        key += slot.known ? (slot.present ? 'p' : 'e') : 'u';
-        // An unloaded lane's remembered color must not create another cache entry.
-        const uint32_t color = slot.known && slot.present ? slot.color : 0;
-        for (int shift = 20; shift >= 0; shift -= 4) {
-            key += kHex[(color >> shift) & 15];
+    for (size_t i = 0; i < palette.size(); ++i) {
+        const auto& slot = palette[i];
+        if (!slot.known) {
+            key += 'u';
+        } else if (!slot.present) {
+            // An unloaded lane's remembered color must not create another cache entry.
+            key += 'e';
+        } else {
+            key += 'p';
+            for (int shift = 20; shift >= 0; shift -= 4) {
+                key += kHex[(slot.color >> shift) & 15];
+            }
         }
     }
-    return any_known ? key : std::string{};
+    return key;
 }
 
 namespace {
@@ -61,9 +97,15 @@ bool recolor_printer_image_filament(std::vector<uint8_t>& rgba, int width, int h
         return false;
     }
     for (size_t i = 0; i < mask_bytes; i += 4) {
-        if (mask[i] > palette.size() || mask[i + 2] > palette.size()) {
+        if (mask[i] > PrinterImageFilamentPalette::kMaxSlots ||
+            mask[i + 2] > PrinterImageFilamentPalette::kMaxSlots) {
             return false;
         }
+    }
+    // A flat table: the per-pixel lookups stay inline, and every valid label indexes it.
+    std::array<PrinterImageFilamentSlot, PrinterImageFilamentPalette::kMaxSlots> slots{};
+    for (size_t i = 0; i < palette.size(); ++i) {
+        slots[i] = palette[i];
     }
     for (int y = 0; y < height; ++y) {
         const size_t my = static_cast<size_t>(y) * mask_height / height;
@@ -72,16 +114,15 @@ bool recolor_printer_image_filament(std::vector<uint8_t>& rgba, int width, int h
             const size_t m = (my * mask_width + mx) * 4;
             const unsigned empty_lane = mask[m + 2];
             const size_t p = (static_cast<size_t>(y) * width + x) * 4;
-            if (empty_lane != 0 && palette[empty_lane - 1].known &&
-                !palette[empty_lane - 1].present) {
+            if (empty_lane != 0 && slots[empty_lane - 1].known && !slots[empty_lane - 1].present) {
                 rgba[p] = rgba[p + 1] = rgba[p + 2] = rgba[p + 3] = 0;
                 continue;
             }
             const unsigned lane = mask[m];
-            if (lane == 0 || mask[m + 3] == 0 || !palette[lane - 1].known) {
+            if (lane == 0 || mask[m + 3] == 0 || !slots[lane - 1].known) {
                 continue;
             }
-            const auto& slot = palette[lane - 1];
+            const auto& slot = slots[lane - 1];
             if (!slot.present) {
                 rgba[p + 3] = static_cast<uint8_t>((rgba[p + 3] * (255 - mask[m + 3]) + 127) / 255);
                 if (rgba[p + 3] == 0) {
