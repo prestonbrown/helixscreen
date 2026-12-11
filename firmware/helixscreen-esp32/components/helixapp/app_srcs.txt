@@ -425,9 +425,9 @@ src/core/log_redact.cpp
 src/settings/preset_materials.cpp
 src/content/prerender_size_class.cpp
 src/content/prerendered_images.cpp
+src/content/printer_image_filament.cpp  # link-only on ESP32: no generation worker or staged printer_filament masks
 src/content/printer_image_manager.cpp
 src/content/stb_alloc_budget.cpp  # empty on the firmware: its stb_impl.c keeps the C allocator, and stb_alloc_budget.h gives printer_image_manager inline no-ops
-src/content/printer_image_filament.cpp
 src/content/printer_image_regions.cpp
 src/printer/printer_name_sync.cpp
 src/settings/runtime_config.cpp

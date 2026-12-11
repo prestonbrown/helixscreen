@@ -18,6 +18,57 @@
 
 using helix::ui::ExactSizeImage;
 
+namespace helix::ui {
+class ExactSizeImageTestAccess {
+  public:
+    static void display(ExactSizeImage& image, lv_obj_t* obj, const std::string& source) {
+        image.source_ = source;
+        image.show_exact(obj, "A:already-generated.bin");
+    }
+    static void palette(ExactSizeImage& image, const PrinterImageFilamentPalette& palette) {
+        image.update_filament_palette(palette);
+    }
+};
+} // namespace helix::ui
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "palette refresh retains the image until its replacement is ready",
+                 "[exact_size_image][filament_image]") {
+    lv_obj_t* img = lv_image_create(test_screen());
+    lv_obj_set_size(img, 60, 60);
+    std::vector<std::string> shown;
+    int refreshes = 0;
+    const bool owner_refresh = GENERATE(true, false);
+    const std::function<void()> refresh =
+        owner_refresh ? std::function<void()>([&]() { ++refreshes; }) : std::function<void()>{};
+    {
+        ExactSizeImage exact(
+            "PaletteTest", [img]() { return img; },
+            [&](lv_obj_t*, const std::string& source) { shown.push_back(source); }, refresh);
+        const std::string source = "A:no-such-printer.png";
+        helix::ui::ExactSizeImageTestAccess::display(exact, img, source);
+        helix::PrinterImageFilamentPalette palette{};
+        palette[0] = {0x00ff00, true, true};
+        helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
+        CHECK(refreshes == (owner_refresh ? 1 : 0));
+        CHECK_FALSE(exact.show_cached(source));
+        exact.show_scaled(source);
+        REQUIRE(shown.size() == 1);
+        CHECK(shown.back() == "A:already-generated.bin");
+        helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
+        CHECK(refreshes == (owner_refresh ? 1 : 0));
+        palette[0].present = false;
+        helix::ui::ExactSizeImageTestAccess::palette(exact, palette);
+        exact.show_scaled(source);
+        CHECK(shown.size() == 1);
+        CHECK(refreshes == (owner_refresh ? 2 : 0));
+        exact.show_scaled("A:different-printer.png");
+        CHECK(shown.back() == "A:different-printer.png");
+        exact.cancel();
+    }
+    lv_obj_delete(img);
+}
+
 namespace {
 
 /// A generation decodes and resizes a real PNG on a worker thread; a sharded

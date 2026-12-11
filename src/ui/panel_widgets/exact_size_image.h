@@ -29,7 +29,8 @@ class ExactSizeImage {
     /// the print status tile publishes it through its bound subject.
     using SetSource = std::function<void(lv_obj_t* img, const std::string& lvgl_path)>;
 
-    ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src);
+    ExactSizeImage(const char* log_tag, ImageLookup image, SetSource set_src,
+                   std::function<void()> request_refresh = {});
 
     /// Shows the cached copy of `source` for the image's declared size, when one
     /// is on disk. False when the image has no size yet or nothing is cached.
@@ -53,22 +54,28 @@ class ExactSizeImage {
     void cancel();
 
   private:
+    friend class ExactSizeImageTestAccess;
     void show_exact(lv_obj_t* img, const std::string& lvgl_path);
     void watch_filament();
     void refresh_filament();
+    void update_filament_palette(const PrinterImageFilamentPalette& next);
 
     const char* log_tag_;
     ImageLookup image_;
     SetSource set_src_;
+    std::function<void()> request_refresh_;
     /// The source the owner asked for last; a generation for another is stale.
     std::string source_;
     /// What the image was last pointed at, so a repeat does not invalidate it.
     std::string displayed_path_;
+    std::string displayed_source_;
+    bool palette_refresh_pending_ = false;
     /// The (source, size) apply() last resolved, and whether that was a hit.
     std::string applied_source_;
     int32_t applied_w_ = 0;
     int32_t applied_h_ = 0;
     bool applied_exact_ = false;
+    PrinterImageFilamentPalette applied_palette_{};
     /// One generation at a time: every relayout or navigation back asks again.
     bool inflight_ = false;
     ObserverGuard filament_observer_;
