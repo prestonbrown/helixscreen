@@ -11,6 +11,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -136,4 +137,32 @@ TEST_CASE_METHOD(CloseTelemetryFixture,
     client_.on_ws_close();
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lost_notices == 1);
+}
+
+TEST_CASE_METHOD(CloseTelemetryFixture,
+                 "WS telemetry: a watched printer's frames never write the active printer's state",
+                 "[telemetry][error][moonraker_ws_telemetry][printer-peek]") {
+    MoonrakerClientMock watched(MoonrakerClientMock::PrinterType::VORON_24);
+    watched.set_watch_only("peer-key");
+    // Its own key, to its own host: the recorded credential belongs to the active printer.
+    CHECK(watched.api_key_for_connect("ws://10.9.8.7:7125/websocket") == "peer-key");
+    auto& network = get_printer_state().network_state();
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    const uint64_t epoch = network.klippy_epoch();
+    watched.register_notify_update(
+        [](const nlohmann::json&) { throw std::runtime_error("watched callback"); });
+
+    watched.on_ws_open();
+    watched.on_ws_message(
+        R"({"jsonrpc": "2.0", "method": "notify_klippy_shutdown", "params": []})");
+    watched.on_ws_message(R"({"jsonrpc": "2.0", "method": )");
+    watched.dispatch_status_update(nlohmann::json{{"webhooks", {{"state", "ready"}}}});
+    watched.on_ws_close();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(lv_subject_get_int(network.get_klippy_state_subject()) ==
+          static_cast<int>(KlippyState::READY));
+    CHECK(network.klippy_epoch() == epoch);
+    CHECK(websocket_error_events("parse_error") == 0);
+    CHECK(websocket_error_events("status_dispatch_exception") == 0);
 }
