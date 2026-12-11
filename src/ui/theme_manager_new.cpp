@@ -56,11 +56,12 @@ void ThemeManager::init() {
 
     register_style_configs();
 
-    // If palettes weren't explicitly set, apply sensible Nord defaults
-    // This ensures tests and fallback scenarios have readable colors
+    // A palette nobody set gets Nord defaults, so tests and fallbacks have readable colors.
+    // One color alone cannot tell: a theme may set black text on a light background.
     auto is_palette_empty = [](const ThemePalette& p) {
-        // Check if text color is unset (all zeros = black = likely uninitialized)
-        return p.text.red == 0 && p.text.green == 0 && p.text.blue == 0;
+        auto black = [](lv_color_t c) { return c.red == 0 && c.green == 0 && c.blue == 0; };
+        return black(p.text) && black(p.screen_bg) && black(p.card_bg) && black(p.primary) &&
+               black(p.danger);
     };
 
     if (is_palette_empty(dark_palette_)) {

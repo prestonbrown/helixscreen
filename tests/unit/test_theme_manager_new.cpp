@@ -381,6 +381,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "Styles update when mode changes",
     REQUIRE(different);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "A light palette with pure black text keeps its own colors",
+                 "[theme-manager][palette]") {
+    auto& tm = ThemeManager::instance();
+    tm.init();
+    struct SavedPalettes {
+        ThemePalette light;
+        ThemePalette dark;
+        ~SavedPalettes() {
+            ThemeManager::instance().set_palettes(light, dark);
+        }
+    } saved{tm.light_palette(), tm.dark_palette()};
+
+    ThemePalette light = tm.light_palette();
+    light.text = lv_color_hex(0x000000);
+    light.screen_bg = lv_color_hex(0xF2F2F7);
+    light.primary = lv_color_hex(0x007AFF);
+    light.danger = lv_color_hex(0xFF3B30);
+    tm.shutdown();
+    tm.set_palettes(light, tm.dark_palette());
+    tm.init();
+    tm.set_dark_mode(false);
+
+    CHECK(lv_color_to_u32(tm.get_color("danger")) == lv_color_to_u32(lv_color_hex(0xFF3B30)));
+    CHECK(lv_color_to_u32(tm.get_color("primary")) == lv_color_to_u32(lv_color_hex(0x007AFF)));
+    CHECK(lv_color_to_u32(tm.get_color("text")) == lv_color_to_u32(lv_color_hex(0x000000)));
+}
+
 // ============================================================================
 // Phase 4: Color Lookup API Tests
 // ============================================================================
