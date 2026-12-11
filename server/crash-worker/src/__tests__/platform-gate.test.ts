@@ -21,6 +21,7 @@ const RELEASE_PLATFORMS = [
   "android",
   "armv7",
   "esp32",
+  "ios",
   "k2",
   "mips",
   "pi",

@@ -252,6 +252,7 @@ const KNOWN_PLATFORMS = new Set([
   "android",
   "armv7",
   "esp32",
+  "ios",
   "k2",
   "mips",
   "pi",
