@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
 
+#include "ui_panel_home.h"
+
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/home_panel_test_access.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/process_async_timers.h"
+#include "../test_helpers/scoped_home_layout.h"
 #include "../test_helpers/typed_mock_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -791,4 +795,64 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget gives a bigger tile's pictu
     CHECK(margin() == two_cells);
 
     w.detach();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "Every printer image copy on Home shows a newly chosen image",
+                 "[panel_widget][printer_image][home_copies]") {
+    helix::test::init_panel_widget_subjects();
+    helix::init_widget_registrations();
+    auto& images = helix::PrinterImageManager::instance();
+    images.init();
+    const std::string prior_image = images.get_active_image_id();
+
+    helix::test::ScopedHomeLayout layout(nlohmann::json::array({{{"id", "printer_image"},
+                                                                 {"enabled", true},
+                                                                 {"col", 0},
+                                                                 {"row", 0},
+                                                                 {"colspan", 4},
+                                                                 {"rowspan", 4}},
+                                                                {{"id", "printer_image:2"},
+                                                                 {"enabled", true},
+                                                                 {"col", 4},
+                                                                 {"row", 0},
+                                                                 {"colspan", 4},
+                                                                 {"rowspan", 4}}}));
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 800, 480);
+    lv_obj_update_layout(container);
+    HomePanelTestAccess::set_single_page_container(panel, container);
+    HomePanelTestAccess::populate(panel);
+    lv_obj_update_layout(container);
+
+    const auto image_of = [container](const char* tile_name) -> lv_obj_t* {
+        lv_obj_t* tile = lv_obj_find_by_name(container, tile_name);
+        REQUIRE(tile != nullptr);
+        lv_obj_t* img = lv_obj_find_by_name(tile, "printer_image");
+        REQUIRE(img != nullptr);
+        return img;
+    };
+    const auto src_of = [](lv_obj_t* img) {
+        const auto* s = static_cast<const char*>(lv_image_get_src(img));
+        return std::string(s ? s : "");
+    };
+    const auto settle = [] {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_async_timers();
+        }
+    };
+    lv_obj_t* first = image_of("printer_image");
+    lv_obj_t* copy = image_of("printer_image:2");
+    settle();
+
+    images.set_active_image("shipped:anycubic-kobra");
+    settle();
+    CHECK(src_of(first).find("anycubic-kobra") != std::string::npos);
+    CHECK(src_of(copy).find("anycubic-kobra") != std::string::npos);
+
+    images.set_active_image(prior_image);
+    settle();
+    HomePanelTestAccess::clear_page_containers(panel);
+    lv_obj_delete(container);
 }
